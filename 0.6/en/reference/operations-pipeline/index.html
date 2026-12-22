@@ -1,0 +1,2117 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../variables-environnement/">
+      
+      
+        <link rel="next" href="../cel/">
+      
+      
+        
+          <link rel="alternate" href="../../../reference/operations-pipeline/" hreflang="fr">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Opérations de pipeline - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#reference-des-operations-de-pipeline" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Opérations de pipeline
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../reference/operations-pipeline/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#lecteurs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lecteurs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transformations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transformations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ecritures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Écritures
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#lecteurs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lecteurs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transformations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transformations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ecritures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Écritures
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="reference-des-operations-de-pipeline">Référence des opérations de pipeline</h1>
+<blockquote>
+<p>Fichier <strong>généré</strong> par <code>core/scripts/gen_reference_docs.py</code> — ne pas l'éditer ; <code>core/tests/test_reference_docs.py</code> échoue s'il est périmé.</p>
+</blockquote>
+<p>140 opérations. Les schémas complets des paramètres sont servis par <code>GET /v1/pipelines/ops</code> et l'outil MCP <code>list_pipeline_ops</code>.</p>
+<h2 id="lecteurs">Lecteurs</h2>
+<table>
+<thead>
+<tr>
+<th>Op</th>
+<th>Description</th>
+<th>Paramètres (* requis)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reader.cityjson</code></td>
+<td>Lit un fichier CityJSON (modèle de ville 3D) en une ligne par objet (bâtiment, pont…) : id, type, lod, attributs (JSON), altitudes min/max et géométrie : empreinte 2D (union des faces projetées à plat, <code>geometry: footprint</code>) ou modèle 3D (<code>geometry: solid3d</code> : toutes les faces en MULTIPOLYGON Z, coordonnées réelles X/Y/Z ; l'écrire dans une collection typée 2D échoue à l'insertion). <code>lod</code> filtre le niveau de détail (sinon le plus fin). Fichier local, mêmes conditions que reader.file.</td>
+<td><code>path</code>*, <code>lod</code>, <code>geometry</code>, <code>maxObjects</code>, <code>srid</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.collection</code></td>
+<td></td>
+<td><code>collectionId</code>*, <code>waitForLake</code>, <code>maxWaitSeconds</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>reader.connector.blob</code></td>
+<td>Lecture d'un fichier tabulaire unique (CSV/JSONL/Parquet) depuis un objet de stockage S3 (ou compatible), résolu par un secret de connexion lié à un bucket (champ <code>bucketUrl</code> du secret, REV-197) — jamais un upload ni une URL arbitraire : <code>path</code> doit être sous ce <code>bucketUrl</code>, sinon <code>ConnectorRuntimeError</code> à l'exécution (Task 15, Vague 2 §6.1). Diffère des autres <code>reader.connector.*</code> : pas de requête SQL, la source dlt <code>filesystem</code> (fsspec) fournie par le paquet <code>dlt</code> de base.</td>
+<td><code>incremental</code>, <code>geometryColumn</code>, <code>geometryFormat</code>, <code>geometrySrid</code>, <code>secretName</code><em>, <code>path</code></em>, <code>format</code>*</td>
+<td>pilote optionnel (extra « connectors »)</td>
+</tr>
+<tr>
+<td><code>reader.connector.mssql</code></td>
+<td>Lecture d'une requête SQL libre (SELECT uniquement) sur un Microsoft SQL Server distant, via un secret de connexion dédié (mssql_dsn).</td>
+<td><code>incremental</code>, <code>geometryColumn</code>, <code>geometryFormat</code>, <code>geometrySrid</code>, <code>secretName</code><em>, <code>query</code></em></td>
+<td>pilote optionnel (extra « connectors »)</td>
+</tr>
+<tr>
+<td><code>reader.connector.oracle</code></td>
+<td>Lecture d'une requête SQL libre (SELECT uniquement) sur une base Oracle Database distante, via un secret de connexion dédié (oracle_dsn).</td>
+<td><code>incremental</code>, <code>geometryColumn</code>, <code>geometryFormat</code>, <code>geometrySrid</code>, <code>secretName</code><em>, <code>query</code></em></td>
+<td>pilote optionnel (extra « connectors »)</td>
+</tr>
+<tr>
+<td><code>reader.connector.postgres</code></td>
+<td>Lecture d'une requête SQL libre (SELECT uniquement) sur un Postgres distant, via un secret de connexion dédié. Fonctionne aussi contre un cluster Amazon Redshift, mêmes identifiants — attention : le SQL Redshift diverge du SQL PostgreSQL sur plusieurs points (types/fonctions non supportés), une requête acceptée ici peut malgré tout échouer côté Redshift avec une erreur explicite.</td>
+<td><code>incremental</code>, <code>geometryColumn</code>, <code>geometryFormat</code>, <code>geometrySrid</code>, <code>secretName</code><em>, <code>query</code></em></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>reader.connector.rest</code></td>
+<td>Lecture d'une ressource REST paginée, avec authentification optionnelle (clé API, jeton, identifiants, ou OAuth2 client_credentials) et pagination configurable. <code>recordsPath</code> pointe vers le tableau d'enregistrements dans le corps de réponse (ex. "data.items") ; laissé vide, le corps de réponse EST directement le tableau.</td>
+<td><code>incremental</code>, <code>geometryColumn</code>, <code>geometryFormat</code>, <code>geometrySrid</code>, <code>baseUrl</code>*, <code>path</code>, <code>method</code>, <code>query</code>, <code>headers</code>, <code>recordsPath</code>, <code>paginator</code>, <code>paginatorConfig</code>, <code>secretName</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>reader.erdasImagine</code></td>
+<td>Lit une bande d'un raster ERDAS IMAGINE (.img, pilote HFA) en une ligne par cellule valide (x, y, value). Fichier local, mêmes conditions que reader.file.</td>
+<td><code>path</code>*, <code>band</code>, <code>maxCells</code>, <code>srid</code>, <code>output</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.file</code></td>
+<td>reader.file (design desktop-etl §3) : chemin local absolu, lu via ST_Read() (DuckDB spatial/GDAL) — jamais une collection. srid optionnel : si absent, détecté depuis le CRS du fichier (st_crs()), repli sur 4326 si le fichier n'en porte aucun (même repli que table_info.srid or 4326 pour reader.collection).</td>
+<td><code>path</code>*, <code>srid</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.ftp</code></td>
+<td>Lit un fichier tabulaire (CSV, JSON Lines, Parquet ou GeoJSON) sur un serveur FTPS (FTP sur TLS explicite, certificat vérifié ; le FTP en clair et SFTP ne sont pas pris en charge). <code>secretName</code> = secret basic_auth dont le <code>baseUrl</code> (https://<hôte>) désigne l'hôte du serveur : le secret n'est jamais envoyé à un autre hôte.</td>
+<td><code>host</code><em>, <code>port</code>, <code>path</code></em>, <code>secretName</code>*, <code>format</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>reader.grib</code></td>
+<td>Lit un message (bande) d'un fichier météorologique GRIB en une ligne par cellule valide (x, y, value). Fichier local, mêmes conditions que reader.file.</td>
+<td><code>path</code>*, <code>band</code>, <code>maxCells</code>, <code>srid</code>, <code>output</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.jpeg2000</code></td>
+<td>Lit une bande d'un raster JPEG 2000 géoréférencé (GeoJP2/GMLJP2, pilote OpenJPEG) en une ligne par cellule valide (x, y, value). Fichier local, mêmes conditions que reader.file.</td>
+<td><code>path</code>*, <code>band</code>, <code>maxCells</code>, <code>srid</code>, <code>output</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.landsat8</code></td>
+<td>Lit un produit Landsat-8/9 déjà présent sur disque (dossier de fichiers <em>_B<n>.TIF, MTL, QA_PIXEL) : une bande (<code>band</code>, colonne <code>value</code>) ou plusieurs (<code>bands</code>, colonnes B1…B11), en une ligne par cellule valide ou en raster hébergé (<code>output: rasterItem</code>). Options : réflectance (coefficients du MTL ; niveau 1 : réflectance au sommet de l'atmosphère corrigée de l'élévation solaire, niveau 2 SR_B</em> : réflectance de surface), masque qualité QA_PIXEL (<code>maskQa</code> : fill, dilatedCloud, cirrus, cloud, cloudShadow, snow, water), bande <code>qa_pixel</code> et métadonnées MTL en sortie. Aucun téléchargement catalogue.</td>
+<td><code>maxCells</code>, <code>srid</code>, <code>reflectance</code>, <code>includeQuality</code>, <code>includeMetadata</code>, <code>output</code>, <code>title</code>, <code>path</code>*, <code>band</code>, <code>bands</code>, <code>maskQa</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.mongodb</code></td>
+<td>Lit les documents d'une collection MongoDB externe (filtre, projection, plafond de documents) et les aplatit en colonnes : sous-documents en colonnes <code>a.b</code>, tableaux en JSON, ObjectId en texte, dates typées, erreurs par document dans <code>_error</code>. <code>secretName</code> = secret mongodb_uri ; TLS toujours exigé. <code>geometryField</code> (facultatif) désigne un champ GeoJSON converti en géométrie (WGS84).</td>
+<td><code>secretName</code><em>, <code>database</code>, <code>collection</code></em>, <code>filter</code>, <code>projection</code>, <code>geometryField</code>, <code>maxDocuments</code></td>
+<td>pilote optionnel (extra « connectors »)</td>
+</tr>
+<tr>
+<td><code>reader.netcdf</code></td>
+<td>Lit une variable d'un fichier NetCDF (classique ou NetCDF-4/HDF5) en une ligne par cellule valide (x, y, value). Un fichier à plusieurs variables exige <code>variable</code> ; lecture décimée au-delà de maxCells. Fichier local, mêmes conditions que reader.file.</td>
+<td><code>path</code>*, <code>band</code>, <code>maxCells</code>, <code>srid</code>, <code>output</code>, <code>title</code>, <code>variable</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.osm</code></td>
+<td>Lit une couche d'un fichier OpenStreetMap (XML .osm ou binaire .pbf) : points, lignes, multilignes, multipolygones ou autres relations ; balises restantes dans <code>other_tags</code>. Plafond d'entités. Fichier local, mêmes conditions que reader.file.</td>
+<td><code>path</code>*, <code>layer</code>, <code>maxFeatures</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.raster</code></td>
+<td>Lit une bande d'un raster (item <code>raster</code>) en une ligne par cellule valide.</td>
+<td><code>itemId</code>*, <code>band</code>, <code>maxCells</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.rasterItems</code></td>
+<td>Référence des rasters hébergés (items <code>raster</code>) : une ligne par raster avec son id, sa taille, son nombre de bandes et son SRID — point d'entrée des ops raster du pipeline.</td>
+<td><code>itemIds</code>*</td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.sentinel2</code></td>
+<td>Lit un produit Sentinel-2 SAFE (L1C ou L2A) déjà présent sur disque (dossier .SAFE) : une bande (<code>band</code>, colonne <code>value</code>) ou plusieurs (<code>bands</code>, une colonne par bande, grille commune de la première bande), en une ligne par cellule valide ou en raster hébergé (<code>output: rasterItem</code>, toutes les bandes demandées). Options : réflectance (DN convertis avec la quantification et les décalages du MTD), masque de scène L2A (<code>maskScl</code> : classes SCL écartées, ex. 3 ombre, 8-10 nuages/cirrus), bande <code>scl</code> et métadonnées (satellite, date, couverture nuageuse) en sortie. Aucun téléchargement catalogue.</td>
+<td><code>maxCells</code>, <code>srid</code>, <code>reflectance</code>, <code>includeQuality</code>, <code>includeMetadata</code>, <code>output</code>, <code>title</code>, <code>path</code>*, <code>band</code>, <code>bands</code>, <code>resolution</code>, <code>maskScl</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>reader.wcs</code></td>
+<td>Lit une couverture d'un service WCS (GetCoverage en GeoTIFF, emprise et taille bornées) en une ligne par cellule valide (x, y, band_1..band_n : valeurs brutes). Requête via la garde d'egress, services publics sans secret. En 2.0.1 les noms d'axes (x/y) varient selon les serveurs.</td>
+<td><code>url</code><em>, <code>bbox</code></em>, <code>srid</code>, <code>width</code>, <code>height</code>, <code>coverage</code>*, <code>version</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>reader.wfs</code></td>
+<td>Lit les entités d'une couche d'un service WFS (GetFeature, sortie GeoJSON) : adresse du service, nom de la couche (typeName), plafond d'entités et CRS demandé.</td>
+<td><code>url</code><em>, <code>typeName</code></em>, <code>version</code>, <code>maxFeatures</code>, <code>srid</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>reader.wms</code></td>
+<td>Lit une image d'un service WMS (GetMap, emprise et taille bornées) en une ligne par pixel (x, y, band_1..band_n : valeurs RGB[A] du rendu, pas des données brutes — pour des valeurs mesurées, utiliser un WCS). Requête via la garde d'egress, services publics sans secret.</td>
+<td><code>url</code><em>, <code>bbox</code></em>, <code>srid</code>, <code>width</code>, <code>height</code>, <code>layers</code>*, <code>version</code>, <code>styles</code>, <code>format</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="transformations">Transformations</h2>
+<table>
+<thead>
+<tr>
+<th>Op</th>
+<th>Description</th>
+<th>Paramètres (* requis)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>transform.affineWarp</code></td>
+<td>Recale les coordonnées par la transformation affine (moindres carrés) qui amène au mieux chaque <code>source</code> sur sa <code>target</code> — au moins 3 vecteurs de contrôle non alignés. La coordonnée Z éventuelle est conservée.</td>
+<td><code>controlVectors</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.aggregate</code></td>
+<td></td>
+<td><code>groupBy</code>, <code>metrics</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.aggregateFilter</code></td>
+<td>Garde (<code>passed</code>) ou écarte (<code>failed</code>) les lignes dont le groupe (<code>groupBy</code>, vide = tout le flux) satisfait la condition <code>having</code>, écrite sur les métriques (agrégats SQL nommés, ex. <code>{"n": "count(*)"}</code> et <code>n &gt;= 2</code>). Les lignes ne sont pas fusionnées : chacune reçoit les colonnes de métrique de son groupe (équivalent d'un HAVING qui conserve le détail).</td>
+<td><code>groupBy</code>, <code>metrics</code><em>, <code>having</code></em>, <code>output</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.amalgamateAreas</code></td>
+<td>Généralise une couverture de polygones : relie les polygones distants d'au plus <code>distance</code>, fusionne les voisins et comble les trous de surface au plus <code>fillHolesBelowArea</code>. Une ligne par polygone résultant ; seules les colonnes <code>groupBy</code> sont conservées. <code>distance</code> en mètres et <code>fillHolesBelowArea</code> en m² par défaut (<code>unit</code>) ; ex. <code>{"distance": 25, "fillHolesBelowArea": 100}</code>.</td>
+<td><code>distance</code>, <code>fillHolesBelowArea</code>, <code>unit</code>, <code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.assert</code></td>
+<td>Contrôles de qualité de la sortie (à la dbt) : le run échoue avec le nom de chaque contrôle en défaut et le nombre de lignes fautives. Les lignes passent inchangées : à placer juste avant le writer.</td>
+<td><code>nonNullColumns</code>, <code>uniqueColumns</code>, <code>minRows</code>, <code>maxRows</code>, <code>freshness</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.attributeManager</code></td>
+<td>Ajoute/calcule, renomme, supprime et réordonne des attributs en un seul nœud. Les expressions <code>derive</code> lisent toutes les colonnes d'entrée (avant renommage) ; une colonne existante du même nom est remplacée. Ordre d'application : derive, rename, remove, order.</td>
+<td><code>derive</code>, <code>rename</code>, <code>remove</code>, <code>order</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.attributeRangeFilter</code></td>
+<td>Route les lignes selon la plage numérique [min, max[ où tombe la valeur de <code>column</code>. <code>passed</code> garde celles qui tombent dans au moins une plage, <code>failed</code> les autres (valeur hors plage, NULL ou non numérique) ; <code>annotate</code> garde tout et ajoute <code>rangeColumn</code> = rang (base 0) de la PREMIÈRE plage correspondante dans l'ordre de la liste (NULL si aucune) — la priorité de FME en cas de chevauchement.</td>
+<td><code>column</code><em>, <code>ranges</code></em>, <code>output</code>, <code>rangeColumn</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.boundingGeometry</code></td>
+<td>Remplace la géométrie par sa boîte englobante : rectangle aligné aux axes ("envelope") ou rectangle orienté minimal ("orientedRectangle").</td>
+<td><code>mode</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.buffer</code></td>
+<td></td>
+<td><code>distance</code>*, <code>unit</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.buildAreas</code></td>
+<td>Construit des polygones (avec leurs trous) à partir d'un réseau de lignes formant des boucles fermées : les lignes sont d'abord noeudées à leurs intersections. Une ligne ouverte ou pendante ne produit aucun polygone. Une ligne par polygone ; seules les colonnes <code>groupBy</code> sont conservées.</td>
+<td><code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.bulkRemoveAttributes</code></td>
+<td>Supprime toutes les colonnes dont le nom correspond à un motif regex.</td>
+<td><code>pattern</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.bulkRenameAttributes</code></td>
+<td>Renomme en masse les colonnes correspondant à un motif regex, par gabarit de remplacement avec rétro-référence (ex. pattern="foo_(.*)", replacement="\1_bar").</td>
+<td><code>pattern</code><em>, <code>replacement</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.centroid</code></td>
+<td>Remplace la géométrie par son centre de gravité (barycentre).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.chop</code></td>
+<td>Découpe les lignes et polygones en morceaux plus petits, attributs recopiés : au plus <code>maxVertices</code> sommets par morceau et/ou <code>maxLength</code> de longueur (lignes seulement). Les polygones sont découpés par bissection de leur emprise. Les points passent inchangés. <code>maxLength</code> en mètres au sol par défaut (<code>unit</code>) ; ex. <code>{"maxLength": 100}</code>.</td>
+<td><code>maxVertices</code>, <code>maxLength</code>, <code>unit</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.cleanAreaGapsOverlaps</code></td>
+<td>Nettoie une couverture de polygones : un chevauchement est attribué au premier polygone (ordre d'entrée), les interstices de surface au plus <code>maxGapArea</code> sont comblés en les rattachant au voisin partageant la plus longue frontière. <code>gapTolerance</code> (&gt; 0) ferme aussi les interstices ouverts plus étroits que cette distance. <code>groupBy</code> nettoie chaque groupe séparément. <code>maxGapArea</code> en m² et <code>gapTolerance</code> en mètres par défaut (<code>unit</code>) ; ex. <code>{"maxGapArea": 50, "gapTolerance": 0.5}</code>.</td>
+<td><code>maxGapArea</code>*, <code>gapTolerance</code>, <code>unit</code>, <code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.coerceGeometry</code></td>
+<td>Convertit le type de géométrie : <code>point</code> (multipoint éclaté en points), <code>line</code> (polygone en ses contours, multiligne éclatée), <code>area</code> (ligne fermée en polygone), <code>multi</code> (regroupe les parties homogènes en une géométrie multi-parties). <code>onUnconvertible</code> <code>null</code> met la géométrie à NULL pour les lignes non convertibles, <code>error</code> échoue.</td>
+<td><code>target</code>*, <code>onUnconvertible</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.combineLines</code></td>
+<td>Fusionne les segments de lignes qui partagent une extrémité en lignes continues (la fusion s'arrête aux nœuds où trois segments ou plus se rejoignent). Une ligne par ligne résultante ; seules les colonnes <code>groupBy</code> sont conservées.</td>
+<td><code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.concatCoordinates</code></td>
+<td>Construit la géométrie (un point) à partir de deux colonnes attribut X/Y existantes — remplace la géométrie courante.</td>
+<td><code>xColumn</code><em>, <code>yColumn</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.convertCrsDescription</code></td>
+<td>Convertit une description de système de coordonnées (code EPSG, WKT, PROJ.4, PROJJSON, nom) contenue dans la colonne <code>sourceColumn</code> vers le format <code>targetFormat</code>, écrit dans <code>outputColumn</code> (remplacée si elle existe). Une description illisible donne NULL.</td>
+<td><code>sourceColumn</code>*, <code>outputColumn</code>, <code>targetFormat</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.convexHull</code></td>
+<td>Remplace la géométrie par son enveloppe convexe.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.countVertices</code></td>
+<td>Nombre de sommets de la géométrie → colonne attribut.</td>
+<td><code>column</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.countWithin</code></td>
+<td></td>
+<td><code>withCollectionId</code>, <code>countColumn</code>, <code>predicate</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.createGeometry</code></td>
+<td>Remplace la géométrie de chaque ligne par une géométrie WKT littérale (ex. "POINT(2.35 48.85)"). Utile pour créer une géométrie constante ou tester un pipeline sans source spatiale réelle.</td>
+<td><code>wkt</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.databaseJoin</code></td>
+<td>Joint à chaque ligne les lignes d'une table d'une base Postgres externe (secret de connexion) dont les colonnes clés valent celles de la ligne. Seules les valeurs de clé présentes en entrée sont demandées à la base (au plus 10 000 clés distinctes) ; le nombre de lignes distantes est plafonné. <code>left</code> garde les lignes sans correspondance (colonnes jointes à NULL), <code>inner</code> les écarte ; plusieurs correspondances donnent plusieurs lignes.</td>
+<td><code>secretName</code><em>, <code>table</code></em>, <code>inputKeys</code>*, <code>tableKeys</code>, <code>columns</code>, <code>joinType</code>, <code>prefix</code>, <code>maxRows</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.densify</code></td>
+<td>Ajoute des sommets le long de chaque segment de la géométrie pour qu'aucun ne dépasse la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely. Une géométrie déjà assez fine est rendue à l'identique ; sur une géométrie densifiée, les sommets d'origine peuvent bouger d'environ 1e-14° (aller-retour de projection).</td>
+<td><code>maxSegmentLength</code>*, <code>unit</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.derive</code></td>
+<td></td>
+<td><code>column</code><em>, <code>expr</code></em></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.detectChanges</code></td>
+<td>Compare l'entrée principale (« avant ») à la seconde (« après ») sur <code>keyColumns</code>. Statuts : inserted/deleted/updated/unchanged, et <code>invalid</code> pour une ligne dont une partie de la clé est NULL (jamais rapprochable ; writer.collection la rejette en quarantaine). Une clé dupliquée d'un côté fait échouer le nœud.</td>
+<td><code>withCollectionId</code>, <code>keyColumns</code><em>, <code>statusColumn</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.explodeGeometry</code></td>
+<td>Explose une géométrie multi-partie (MULTIPOINT/MULTILINESTRING/MULTIPOLYGON/ GEOMETRYCOLLECTION) en une ligne par sous-géométrie simple. Sans effet sur une géométrie déjà simple (le nombre de lignes ne change pas).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.explodeList</code></td>
+<td>Explose une colonne LIST en plusieurs lignes (une par élément), autres colonnes dupliquées.</td>
+<td><code>column</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.exposeAttributes</code></td>
+<td>Expose les champs d'une colonne STRUCT (ou LIST-de-STRUCT) source comme colonnes top-level, sans connaître leurs noms à l'avance.</td>
+<td><code>column</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.extractCoordinates</code></td>
+<td>X et Y de la géométrie → deux colonnes attribut séparées.</td>
+<td><code>xColumn</code>, <code>yColumn</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.extractDimension</code></td>
+<td>Dimension de COORDONNÉES de la géométrie (2 ou 3 selon la présence d'un Z) → colonne attribut.</td>
+<td><code>column</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.extractDonutHoles</code></td>
+<td>Extrait les trous (anneaux intérieurs) des polygones comme polygones distincts, une ligne par trou, attributs de l'entité d'origine recopiés. Les polygones sans trou sont écartés.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.extractElevation</code></td>
+<td>Composante Z de la géométrie → colonne attribut (NULL si la géométrie n'a pas de Z).</td>
+<td><code>column</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.extractSrid</code></td>
+<td>SRID (code EPSG) du système de coordonnées courant du pipeline → colonne attribut constante.</td>
+<td><code>column</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.featureTypeFilter</code></td>
+<td>Garde (<code>passed</code>) ou écarte (<code>failed</code>) les lignes d'un flux hétérogène dont la colonne <code>typeColumn</code> (type d'entité d'origine) figure dans <code>types</code>. Chaque source étant déjà un nœud reader homogène, ce filtre ne sert que pour un flux mixte portant son type en colonne.</td>
+<td><code>typeColumn</code>, <code>types</code>*, <code>output</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.filter</code></td>
+<td></td>
+<td><code>expr</code>*</td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.formatCoordinates</code></td>
+<td>Formate une colonne attribut numérique (coordonnée en degrés décimaux) : soit arrondie à une précision donnée (reste numérique), soit convertie en texte degrés/minutes/secondes (DMS, sans indicateur d'hémisphère — à concaténer séparément si besoin).</td>
+<td><code>sourceColumn</code><em>, <code>targetColumn</code></em>, <code>format</code>, <code>precision</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.geocode</code></td>
+<td>Géocode l'adresse formée par la concaténation (séparée par un espace) des colonnes <code>addressColumns</code> : ajoute une géométrie Point (EPSG:4326), <code>geocode_label</code> (libellé retourné par le géocodeur) et <code>geocode_status</code> (trouvé, non_trouvé, erreur). Les lignes non géocodées sont conservées avec une géométrie NULL.</td>
+<td><code>addressColumns</code>*</td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.geometryFilter</code></td>
+<td>Garde (<code>passed</code>) ou écarte (<code>failed</code>) les lignes selon le type de leur géométrie : point, ligne, polygone, agrégat (multi-géométries et collections) ou nulle (<code>null</code>). Une même liste <code>types</code> avec <code>passed</code> puis <code>failed</code> partitionne l'entrée.</td>
+<td><code>types</code>*, <code>output</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.h3Aggregate</code></td>
+<td></td>
+<td><code>resolution</code><em>, <code>metrics</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.htmlExtractor</code></td>
+<td>Extrait d'un contenu HTML (colonne <code>column</code>) : <code>text</code> = tout le texte visible ; <code>elementText</code> = le texte de chaque élément <code>tag</code> (filtrable par <code>className</code>) ; <code>attribute</code> = la valeur de <code>attribute</code> sur chaque élément <code>tag</code> (ex. a/href, img/src). Les résultats multiples sont joints par <code>separator</code>. Analyse tolérante (parseur HTML de la bibliothèque standard), sans sélecteurs CSS ni exécution de script.</td>
+<td><code>column</code><em>, <code>outputColumn</code></em>, <code>mode</code>, <code>tag</code>, <code>attribute</code>, <code>className</code>, <code>separator</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.httpCall</code></td>
+<td>Appelle un service HTTP une fois par ligne d'entrée et ajoute la réponse en colonnes (corps, code HTTP, statut, erreur). L'URL, les en-têtes et le corps sont des expressions SQL évaluées sur chaque ligne ; l'authentification vient d'un secret (clé API, jeton, identifiants, OAuth2) dont l'URL de base doit couvrir chaque URL appelée. Réessaie sur délai dépassé/5xx/429 (en respectant <code>Retry-After</code>), borne la concurrence et le débit ; un échec est consigné sur sa ligne sans interrompre l'exécution. Avec une pagination, toutes les pages sont agrégées en un tableau JSON dans la colonne de réponse. En aperçu, seuls des GET sont exécutés.</td>
+<td><code>urlExpr</code>*, <code>method</code>, <code>headersExpr</code>, <code>bodyType</code>, <code>bodyExpr</code>, <code>multipartFields</code>, <code>secretName</code>, <code>paginator</code>, <code>paginatorConfig</code>, <code>recordsPath</code>, <code>maxConcurrency</code>, <code>requestsPerSecond</code>, <code>maxRetries</code>, <code>initialBackoffSeconds</code>, <code>timeoutSeconds</code>, <code>responseColumn</code>, <code>statusCodeColumn</code>, <code>statusColumn</code>, <code>errorColumn</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.imageFetch</code></td>
+<td>Télécharge l'image (PNG, JPEG ou GeoTIFF) dont l'URL figure dans la colonne <code>urlColumn</code> de chaque ligne et la publie comme raster hébergé (au plus 10 images, 20 Mo, 4 millions de pixels). Une image PNG/JPEG n'a pas de géoréférence : <code>bounds</code> [ouest, sud, est, nord] en EPSG <code>srid</code> est obligatoire ; un GeoTIFF garde la sienne. Appel réseau gardé par l'egress SSRF (hôtes internes refusés, IP épinglée) ; refusé en aperçu.</td>
+<td><code>urlColumn</code>, <code>bounds</code>, <code>srid</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.intersection</code></td>
+<td></td>
+<td><code>withCollectionId</code>, <code>how</code>, <code>outputGeometry</code>, <code>invalidGeometry</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.intersector</code></td>
+<td>Fragmente les lignes (ou les polygones) à chaque intersection entre entités du même groupe : une ligne de sortie par fragment, attributs de l'entité d'origine recopiés (un fragment commun à deux polygones est émis une fois par polygone). Un groupe ne mélange pas lignes et polygones. Le port des nœuds de FME n'est pas fourni.</td>
+<td><code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.isochrone</code></td>
+<td>Remplace chaque ligne (origine = centroïde de sa géométrie) par un polygone d'accessibilité par durée de trajet : une ligne par contour, colonne <code>contour_minutes</code>. Pas de solution = ligne conservée, géométrie NULL, <code>routing_status</code> non_trouvé.</td>
+<td><code>minutes</code>*, <code>costing</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.join</code></td>
+<td>Jointure attributaire sur <code>on</code> (même nom des deux côtés). La sortie garde toutes les colonnes de l'entrée principale (dont sa géométrie) puis les colonnes de la seconde entrée hors clé et hors géométrie ; une colonne déjà présente à gauche est préfixée par <code>rightPrefix</code>.</td>
+<td><code>withCollectionId</code>, <code>on</code>*, <code>how</code>, <code>rightPrefix</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.latLongToMgrs</code></td>
+<td>Calcule la référence MGRS (grille militaire) de chaque point (centroïde pour une autre géométrie) et l'écrit dans <code>column</code>. Exige un flux en EPSG:4326 ; une géométrie nulle ou hors du domaine MGRS (latitude invalide) donne NULL. <code>precision</code> : 5 = 1 m, 4 = 10 m … 0 = 100 km.</td>
+<td><code>column</code>, <code>precision</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.lineOnAreaOverlayer</code></td>
+<td>Superpose, dans un même flux, des lignes et des polygones. Mode <code>splitLines</code> : les lignes sont coupées aux frontières des polygones (colonne <code>overlay_inside</code> : fragment à l'intérieur ou non) ; les polygones sont écartés. Mode <code>splitAreas</code> : les polygones sont subdivisés par les lignes ; les lignes sont écartées.</td>
+<td><code>mode</code>, <code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.localCoordinateSystem</code></td>
+<td>Système de coordonnées local (plan de chantier, DAO) défini par une origine géographique (longitude/latitude WGS84), une rotation et une échelle. <code>fromLocal</code> : les coordonnées d'entrée (SRID 0 exigé : passer d'abord par transform.removeSrid, pour ne jamais lire comme locales des coordonnées géoréférencées) sont converties dans le SRID <code>targetSrid</code> ; <code>toLocal</code> : des coordonnées géoréférencées sont exprimées dans le repère local (SRID 0 en sortie).</td>
+<td><code>direction</code>, <code>originLon</code><em>, <code>originLat</code></em>, <code>rotation</code>, <code>scale</code>, <code>targetSrid</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.mapSchema</code></td>
+<td>Reprojette le schéma de l'entrée sur une liste de colonnes cible statique, dans l'ordre : correspondance par nom de colonne identique, colonne cible absente de la source → NULL, colonne source hors de la liste cible → éliminée.</td>
+<td><code>targetColumns</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.matcher</code></td>
+<td>Repère les doublons sans les supprimer : ajoute à chaque ligne l'effectif de son groupe de lignes identiques (<code>matchCountColumn</code>), un identifiant de groupe (<code>groupIdColumn</code>) et un indicateur <code>isDuplicateColumn</code> (vrai pour toute ligne après la première du groupe). Deux lignes sont identiques quand les colonnes <code>keyColumns</code> sont égales et, si <code>matchGeometry</code>, que leurs géométries sont strictement identiques (même WKB, pas d'égalité topologique) ; deux géométries nulles sont considérées identiques.</td>
+<td><code>keyColumns</code>, <code>matchGeometry</code>, <code>matchCountColumn</code>, <code>groupIdColumn</code>, <code>isDuplicateColumn</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.measure</code></td>
+<td>Ajoute une mesure par géométrie. <code>planar</code> : unités du SCR (mètres pour un SCR projeté métrique). <code>geodesic</code> : mètres / m² sur l'ellipsoïde WGS84, quel que soit le SCR d'entrée (reprojection interne en EPSG:4326).</td>
+<td><code>measure</code><em>, <code>method</code>, <code>column</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.merge</code></td>
+<td>Empile deux flux ligne à ligne (UNION ALL BY NAME) : les colonnes communes fusionnent par nom, celles propres à un seul flux sont complétées à vide pour l'autre. La seconde entrée vient soit de <code>withCollectionId</code>, soit d'une connexion secondaire sur le canevas — jamais les deux à la fois, jamais ni l'une ni l'autre.</td>
+<td><code>withCollectionId</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.mergeChildren</code></td>
+<td>Rattache à chaque ligne principale (parent) la liste des lignes correspondantes de l'entrée secondaire (enfants), regroupées en une colonne LIST de STRUCT — schéma des enfants résolu à l'exécution. <code>parentOn</code>/<code>childOn</code> peuvent désigner des colonnes de noms différents (ex. <code>id</code> côté parent, <code>parentId</code> côté enfant) : contrairement à <code>transform.join</code> (clé <code>on</code>, qui impose un nom identique des deux côtés), cette jointure s'écrit <code>t.col = o.col</code> et n'a pas cette contrainte. Un parent sans enfant correspondant reçoit une liste vide (<code>[]</code>), jamais <code>[{...: NULL}]</code>.</td>
+<td><code>withCollectionId</code>, <code>parentOn</code><em>, <code>childOn</code></em>, <code>childrenColumn</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.mgrsToLatLong</code></td>
+<td>Convertit la référence MGRS de la colonne <code>column</code> en géométrie Point EPSG:4326 (coin sud-ouest de la cellule désignée), qui remplace/crée la colonne <code>geometry</code>. Une référence invalide ou NULL donne une géométrie NULL.</td>
+<td><code>column</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.minimumBoundingCircle</code></td>
+<td>Remplace la géométrie par le plus petit cercle qui la contient entièrement. Calculé en process via Shapely (agrège toutes les lignes de l'entrée en un seul cercle).</td>
+<td><code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.neighborFinder</code></td>
+<td>Associe à chaque ligne ses <code>count</code> plus proches voisines parmi les autres lignes de l'entrée (distance au sol en mètres par défaut, <code>unit='native'</code> pour l'unité du CRS). Une ligne par couple (ligne, voisine), colonnes <code>source_index</code>, <code>neighbor_index</code> (rang 1-based dans l'entrée), <code>neighbor_distance</code>, <code>neighbor_rank</code> ; une ligne sans voisine (aucune dans <code>maxDistance</code>) est conservée avec des valeurs NULL.</td>
+<td><code>count</code>, <code>maxDistance</code>, <code>unit</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.planarityFilter</code></td>
+<td>Route selon la planéité des surfaces 3D : <code>planar</code> (tous les sommets de chaque polygone sont coplanaires, à <code>tolerance</code> près — écart RMS au plan d'ajustement, en unités du CRS), <code>notPlanar</code>, ou <code>rejected</code> (géométrie nulle, vide ou non surfacique). Une géométrie sans coordonnée Z est plane.</td>
+<td><code>output</code>, <code>tolerance</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.rasterBandCombine</code></td>
+<td>Empile en un seul raster multi-bandes les bandes des rasters de toutes les lignes (rasters coïncidents : même grille ; au plus 16 bandes au total ; type = le plus large).</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>nodata</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterBandNodata</code></td>
+<td>Définit (ou retire, si <code>nodata</code> est vide) la valeur nodata du raster de chaque ligne sans toucher aux valeurs de cellule. La valeur s'applique au raster entier (GeoTIFF : un seul nodata pour toutes les bandes).</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>nodata</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterBandRemove</code></td>
+<td>Supprime des bandes (numérotées à partir de 1) du raster de chaque ligne et publie le raster restant. Refusé si aucune bande ne resterait.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>removeBands</code>*</td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterBandSeparate</code></td>
+<td>Sépare le raster de chaque ligne en un raster mono-bande par bande : une ligne de sortie par (raster, bande) avec <code>raster_band</code>.</td>
+<td><code>itemColumn</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterCalc</code></td>
+<td>Calcule cellule à cellule une opération (somme, différence, produit, quotient, minimum, maximum, moyenne) entre le raster de chaque ligne et un second raster : publie un raster flottant 32 bits (nodata -9999 si l'une des cellules est invalide ou si la division est par zéro). Les deux rasters doivent avoir exactement la même grille.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>otherItemId</code><em>, <code>operation</code></em>, <code>band</code>, <code>otherBand</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterConvolve</code></td>
+<td>Applique un noyau de convolution (au plus 7x7, dimensions impaires) à toutes les bandes du raster de chaque ligne : lissage, accentuation, contours. Les cellules invalides sont ignorées du voisinage (noyau renormalisé) et restent invalides ; le résultat est flottant 32 bits. Noyau appliqué en corrélation (identique à une convolution pour un noyau symétrique).</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>kernel</code>*, <code>normalize</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterExtract</code></td>
+<td>Encode le raster de chaque ligne (au plus 1 million de pixels) en PNG ou GeoTIFF dans une colonne binaire <code>raster_blob</code> (avec <code>raster_format</code>, <code>raster_width</code>, <code>raster_height</code>). PNG : types 8/16 bits, 1 à 4 bandes.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>format</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterGcpExtract</code></td>
+<td>Extrait les points de contrôle au sol attachés au raster de chaque ligne (GCP GDAL ou balise <code>GS_GCPS</code> posée par <code>transform.rasterGcpSet</code>) : une ligne par point (<code>gcp_col</code>, <code>gcp_row</code>, <code>gcp_x</code>, <code>gcp_y</code>, <code>gcp_z</code>). Un raster sans point ne produit aucune ligne.</td>
+<td><code>itemColumn</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterGcpSet</code></td>
+<td>Géoréférence le raster de chaque ligne à partir de points de contrôle au sol (au moins 3 non alignés, au plus 100) : ajuste par moindres carrés une transformation affine (ordre 1 ; pas de polynôme d'ordre supérieur ni de spline), publie le raster géoréférencé (cellules inchangées, points conservés dans la balise <code>GS_GCPS</code>) et ajoute <code>raster_gcp_rmse</code> (erreur quadratique moyenne en unités du CRS). <code>srid</code> = EPSG des coordonnées x/y.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>gcps</code><em>, <code>srid</code></em></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterGeoreference</code></td>
+<td>Re-géoréférence le raster de chaque ligne sans modifier les cellules ni rééchantillonner : soit par coins (<code>ulx</code>/<code>uly</code> haut-gauche, <code>lrx</code>/<code>lry</code> bas-droite, raster nord en haut), soit par origine + taille de cellule + rotation (degrés, sens trigonométrique). <code>srid</code> = code EPSG du résultat. Un raster hébergé a toujours un CRS : l'op remplace sa géoréférence.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>mode</code><em>, <code>srid</code></em>, <code>ulx</code>, <code>uly</code>, <code>lrx</code>, <code>lry</code>, <code>originX</code>, <code>originY</code>, <code>cellWidth</code>, <code>cellHeight</code>, <code>rotation</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterMosaic</code></td>
+<td>Fusionne en un seul raster les rasters de toutes les lignes (même CRS, même taille de cellule, grilles alignées, même nombre de bandes) : où ils se recouvrent, le premier raster valide l'emporte (<code>first</code>) ou le dernier (<code>last</code>). Publie un raster unique ; pas de rééchantillonnage (des grilles décalées sont refusées).</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>onOverlap</code>, <code>nodata</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterPyramid</code></td>
+<td>Rééchantillonne le raster de chaque ligne en plusieurs résolutions (chaque niveau divise la taille par 2 ; au plus 4 niveaux) et publie un raster par niveau : une ligne de sortie par (raster, niveau) avec <code>raster_level</code>. Moyenne des cellules valides.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>levels</code>, <code>resampling</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.rasterStats</code></td>
+<td>Calcule les statistiques de bandes du raster de chaque ligne (nombre de cellules valides, minimum, maximum, moyenne, écart-type) et les ajoute en colonnes <code>raster_b&lt;N&gt;_&lt;stat&gt;</code>. Lecture par blocs : aucun raster entier en mémoire.</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>bands</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.removeSpikes</code></td>
+<td>Supprime les pics : sommets dont l'angle entre les deux segments adjacents est inférieur à <code>angleThreshold</code> degrés, et les sommets consécutifs dupliqués. Les extrémités d'une ligne sont toujours conservées. Applicable aux points (inchangés), lignes et polygones.</td>
+<td><code>angleThreshold</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.removeSrid</code></td>
+<td>Retire le système de coordonnées du flux SANS toucher aux coordonnées : le SRID devient 0 (« non défini »). Toute reprojection ultérieure est refusée tant qu'un SRID n'est pas réassigné (transform.setSrid ou transform.localCoordinateSystem) ; l'écriture dans une collection est refusée, writer.file écrit le fichier sans système de coordonnées.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.removeVertices</code></td>
+<td>Supprime (mode <code>remove</code>) ou conserve seuls (mode <code>keep</code>) les sommets dont la position est dans <code>indices</code>. Position comptée à partir de 0 sur chaque ligne ou anneau (le sommet de fermeture d'un anneau n'est pas compté) ; les négatifs comptent depuis la fin. Un résultat dégénéré (moins de 2 sommets pour une ligne, 3 pour un anneau) donne une géométrie vide.</td>
+<td><code>indices</code>*, <code>mode</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.reproject</code></td>
+<td></td>
+<td><code>targetCrs</code>*</td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.reprojectAttribute</code></td>
+<td>Reprojette une paire de coordonnées portée par DEUX COLONNES ATTRIBUT (pas la géométrie de la feature) — distinct de transform.reproject qui reprojette la géométrie. Écrase xColumn/yColumn en place.</td>
+<td><code>xColumn</code><em>, <code>yColumn</code></em>, <code>sourceCrs</code><em>, <code>targetCrs</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.resolveOverlaps</code></td>
+<td>Décompose un ensemble de géométries qui se chevauchent en features géométriques disjointes (parties non chevauchantes + parties communes). Géométrie uniquement — n'associe pas les attributs des features d'origine à chaque morceau de sortie.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.rotateGeometry</code></td>
+<td>Rotation de la géométrie autour de son propre centroïde.</td>
+<td><code>radians</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.roundCoordinates</code></td>
+<td>Réduit la précision des coordonnées de la géométrie à une taille de grille donnée (ex. gridSize=1 = grille de 1 m au sol ; <code>unit: "native"</code> pour l'ancien sens, gridSize=0.0001 ≈ 11 m en EPSG:4326).</td>
+<td><code>gridSize</code>*, <code>unit</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.route</code></td>
+<td>Calcule l'itinéraire de l'origine (centroïde de la géométrie) vers la destination donnée par deux colonnes lon/lat : la géométrie devient la LineString, avec <code>route_distance_km</code> et <code>route_duration_s</code>. Pas d'itinéraire = géométrie NULL, <code>routing_status</code> non_trouvé.</td>
+<td><code>destLonColumn</code><em>, <code>destLatColumn</code></em>, <code>costing</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.rubberSheet</code></td>
+<td>Déplace chaque sommet d'un déplacement interpolé (pondération par l'inverse de la distance à la puissance <code>power</code>) entre les vecteurs de contrôle : exact aux points de contrôle, dont l'influence décroît avec la distance. Au moins 1 vecteur ; la coordonnée Z éventuelle est conservée.</td>
+<td><code>controlVectors</code>*, <code>power</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.sampler</code></td>
+<td>Échantillonne les lignes : les <code>value</code> premières (first), une sur <code>value</code> (everyNth) ou <code>value</code> lignes tirées au hasard (random, graine fixe donc reproductible).</td>
+<td><code>mode</code>, <code>value</code>*, <code>seed</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.scaleGeometry</code></td>
+<td>Mise à l'échelle de la géométrie autour de l'origine (0, 0) — PAS autour du centre de la géométrie (vérifié empiriquement contre DuckDB spatial réel).</td>
+<td><code>xs</code><em>, <code>ys</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.scanSchema</code></td>
+<td>Retourne une ligne par colonne de l'entrée (column_name, column_type) — méta-introspection du schéma, sans transformation ligne à ligne.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.select</code></td>
+<td></td>
+<td><code>columns</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.setSrid</code></td>
+<td>Réassigne le SRID du pipeline SANS reprojeter les coordonnées — à utiliser quand les coordonnées sont correctes mais le SRID détecté à la lecture est faux.</td>
+<td><code>targetSrid</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.simplify</code></td>
+<td>Réduit le nombre de sommets de la géométrie selon une tolérance spatiale. preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés. En mètres, le repère aeqd local a une erreur d'échelle ~0,4 % pour les très grandes géométries (&gt; 1000 km).</td>
+<td><code>tolerance</code>*, <code>unit</code>, <code>preserveTopology</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.snapToLayer</code></td>
+<td>Ajuste (« snap ») la géométrie sur l'union des géométries de l'entrée secondaire dans une tolérance donnée (mètres au sol par défaut). L'entrée secondaire est réduite à une seule géométrie (<code>ST_Union_Agg</code>) : le nombre de lignes de sortie égale celui de l'entrée. Une entrée secondaire vide laisse les géométries inchangées.</td>
+<td><code>withCollectionId</code>, <code>tolerance</code>*, <code>unit</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.sort</code></td>
+<td>Trie les lignes par une liste de colonnes et/ou par proximité spatiale (courbe de Hilbert sur la géométrie). L'ordre est transmis en aval par les filtres, calculs d'attributs et transformations géométriques 1→1, jusqu'aux writers et à l'échantillonnage (premières lignes, une sur N) ; les ex-aequo sont départagés de façon stable (DATA-02). L'ordre de Hilbert reste celui de la géométrie au moment du tri, même après une transformation qui la réécrit (reprojection, tampon…).</td>
+<td><code>by</code>, <code>bySpatialHilbert</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.spatialJoin</code></td>
+<td>Jointure spatiale avec report des attributs de la seconde entrée, préfixés par <code>prefix</code>. <code>match</code> : <code>all</code> (une ligne par correspondance), <code>first</code> (une seule : la première dans l'ordre stable des lignes de la seconde entrée — reproductible), <code>largestOverlap</code> (celle de plus grande surface d'intersection — polygones). <code>how=left</code> garde les lignes sans correspondance (attributs NULL). La géométrie de sortie est celle de l'entrée principale, ou l'intersection.</td>
+<td><code>withCollectionId</code>, <code>predicate</code>, <code>distance</code>, <code>how</code>, <code>match</code>, <code>prefix</code>, <code>outputGeometry</code>, <code>unit</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.spatialRelator</code></td>
+<td>Compare chaque ligne (Requestor) aux entités de la seconde entrée (Supplier) selon un prédicat OGC (<code>predicate</code>, du Requestor vers le Supplier : <code>contains</code> = le Requestor contient le Supplier) et ajoute <code>countColumn</code> = nombre d'entités en relation. <code>output</code> : <code>all</code> (tout, avec le compte), <code>related</code> (au moins une relation) ou <code>unrelated</code>. Les Suppliers ne sont jamais réémis ; leurs attributs ne sont pas copiés.</td>
+<td><code>withCollectionId</code>, <code>predicate</code>, <code>output</code>, <code>countColumn</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.sqlExecutor</code></td>
+<td>Exécute une requête SQL SELECT (lecture seule) sur l'entrée, nommée <code>input</code> dans la requête. Le résultat devient le flux de sortie : garder la colonne <code>geometry</code> pour la suite d'un pipeline spatial. Toute instruction qui n'est pas un SELECT unique est refusée.</td>
+<td><code>sql</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.surfaceDrape</code></td>
+<td>Drape les points de l'entrée sur un raster d'élévation (MNT) : ajoute <code>drape_z</code> (valeur du raster sous le point), et <code>drape_slope</code> (pente en degrés) / <code>drape_aspect</code> (exposition, degrés depuis le nord, sens horaire) calculées sur le voisinage 3x3 (méthode de Horn). Points hors raster, sur cellule invalide ou géométries non ponctuelles : NULL. La géométrie d'entrée est conservée (2D). Pas de triangulation de nuage de points ni de breaklines (contrairement à FME). Au plus 20 000 points.</td>
+<td><code>itemId</code>*, <code>band</code>, <code>slopeAspect</code>, <code>mode</code>, <code>densify</code>, <code>outsideZ</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.swapCoordinates</code></td>
+<td>Permute X et Y de la géométrie (ex. données saisies en latitude/longitude au lieu de longitude/latitude).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.terminator</code></td>
+<td>Arrête le run en erreur dès qu'une ligne satisfait la condition SQL <code>condition</code> (la ligne « invalide »), avec <code>message</code> ; sinon le flux passe tel quel. Pour router les lignes invalides sans interrompre l'exécution, utiliser <code>transform.testFilter</code>.</td>
+<td><code>condition</code>*, <code>message</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.testFilter</code></td>
+<td>Garde les lignes qui réussissent (<code>passed</code>) ou échouent (<code>failed</code>) à des conditions SQL booléennes combinées par ET/OU. Une condition NULL compte comme un échec ; avec les mêmes tests, <code>passed</code> et <code>failed</code> partitionnent l'entrée.</td>
+<td><code>tests</code>*, <code>combine</code>, <code>output</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.textDecoder</code></td>
+<td>Décode la colonne binaire <code>column</code> depuis le jeu de caractères <code>encoding</code> vers du texte UTF-8 dans <code>outputColumn</code>. Un octet invalide donne NULL (<code>errors="strict"</code>) ou le caractère de remplacement (<code>"replace"</code>) ; NULL reste NULL.</td>
+<td><code>column</code><em>, <code>encoding</code></em>, <code>outputColumn</code>*, <code>errors</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.textEncoder</code></td>
+<td>Encode la colonne texte <code>column</code> vers le jeu de caractères <code>encoding</code> (latin-1, utf-16, cp1252, …) dans la colonne binaire <code>outputColumn</code>. Un caractère non représentable donne NULL (<code>errors="strict"</code>) ou <code>?</code> (<code>"replace"</code>) ; NULL reste NULL.</td>
+<td><code>column</code><em>, <code>encoding</code></em>, <code>outputColumn</code>*, <code>errors</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.translateGeometry</code></td>
+<td>Translation de la géométrie.</td>
+<td><code>dx</code><em>, <code>dy</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.triangulate</code></td>
+<td>Triangulation de Delaunay de la géométrie (points) en entrée — une ligne de sortie par triangle. Calculée en process via Shapely (BSD-3-Clause), pas en SQL.</td>
+<td><code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.triangulatePolygon</code></td>
+<td>Décompose chaque polygone en triangles (triangulation de Delaunay contrainte, trous respectés) : une ligne par triangle, attributs recopiés. Les géométries vides sont écartées ; seuls les polygones sont acceptés (pour trianguler un nuage de points, voir l'opération de triangulation de Delaunay).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.validateAttributes</code></td>
+<td>Valide des attributs explicites et écrit un booléen par vérification demandée. <code>nonNull</code> : toutes les colonnes non NULL. <code>notBlank</code> : non NULL et non vides après suppression des espaces. <code>unique</code> : la combinaison est unique ; NULL si une partie de la clé est NULL (indéterminé, jamais « unique »).</td>
+<td><code>nonNullColumns</code>, <code>nonNullResultColumn</code>, <code>notBlankColumns</code>, <code>notBlankResultColumn</code>, <code>uniqueColumns</code>, <code>uniqueResultColumn</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.validateGeometry</code></td>
+<td>Contrôle OGC de chaque géométrie. <code>flag</code> : ajoute <code>validColumn</code> (booléen, NULL si géométrie absente) et, si <code>reasonColumn</code> est renseigné, la raison de l'invalidité. <code>repair</code> : remplace aussi la géométrie par <code>ST_MakeValid</code> (le drapeau décrit l'état AVANT réparation).</td>
+<td><code>mode</code>, <code>validColumn</code>, <code>reasonColumn</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>transform.vectorOnRaster</code></td>
+<td>Rasterise les géométries de l'entrée sur un raster EXISTANT (<code>itemId</code>) : les cellules couvertes prennent la valeur <code>burnValue</code> (ou celle de <code>valueColumn</code>) dans la bande <code>band</code>, les autres sont inchangées. Publie un nouveau raster (l'original n'est jamais modifié) ; <code>all_touched</code> brûle toute cellule touchée. Au plus 10 000 géométries.</td>
+<td><code>itemId</code>*, <code>band</code>, <code>burnValue</code>, <code>valueColumn</code>, <code>allTouched</code>, <code>title</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.webMapTiler</code></td>
+<td>Découpe le raster de chaque ligne en tuiles PNG 256x256 Web Mercator (schéma XYZ) pour les niveaux de zoom <code>minZoom</code> à <code>maxZoom</code> : une ligne par tuile (<code>z</code>, <code>x</code>, <code>y</code>, <code>tile</code>). Au plus 256 tuiles par nœud ; les tuiles entièrement vides sont omises. Données 8 bits utilisées telles quelles, sinon étirées entre <code>scale</code> (ou min/max de la bande 1).</td>
+<td><code>itemColumn</code>, <code>title</code>, <code>minZoom</code><em>, <code>maxZoom</code></em>, <code>bands</code>, <code>scale</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>transform.zonalStats</code></td>
+<td>Statistiques d'une bande raster (item <code>raster</code>) sous chaque polygone de l'entrée : ajoute une colonne <code>zonal_&lt;stat&gt;</code> par statistique (géométries non polygonales : NULL). Mêmes contrôles et plafonds que POST /v1/raster/{item}/zonal-stats (1 000 polygones, budget de pixels et de durée).</td>
+<td><code>itemId</code>*, <code>band</code>, <code>stats</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ecritures">Écritures</h2>
+<table>
+<thead>
+<tr>
+<th>Op</th>
+<th>Description</th>
+<th>Paramètres (* requis)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>writer.collection</code></td>
+<td></td>
+<td><code>collectionId</code>*, <code>mode</code>, <code>keyColumns</code>, <code>statusColumn</code>, <code>onInvalid</code>, <code>rejectWhenFalse</code>, <code>maxRejectRate</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>writer.connector.postgres.delete</code></td>
+<td>Supprime, dans une table d'une base Postgres externe, les lignes dont les colonnes clés valent celles de chaque ligne reçue (une requête DELETE par ligne, dans une seule transaction). Aucune suppression sans clé ; une clé NULL fait échouer le nœud.</td>
+<td><code>secretName</code><em>, <code>table</code></em>, <code>keyColumns</code>*</td>
+<td></td>
+</tr>
+<tr>
+<td><code>writer.connector.postgres.update</code></td>
+<td>Met à jour, dans une table d'une base Postgres externe, <code>updateColumns</code> de la ligne dont les colonnes clés valent celles de la ligne reçue (une requête UPDATE par ligne, dans une seule transaction). Aucune mise à jour sans clé ; une clé NULL fait échouer le nœud. Les lignes sans correspondance distante sont comptées (<code>unmatched</code>), pas créées.</td>
+<td><code>secretName</code><em>, <code>table</code></em>, <code>keyColumns</code><em>, <code>updateColumns</code></em></td>
+<td></td>
+</tr>
+<tr>
+<td><code>writer.dataset</code></td>
+<td></td>
+<td><code>collectionId</code>*, <code>datasetId</code>, <code>title</code>, <code>mode</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>writer.email</code></td>
+<td>Envoie un e-mail par ligne via un secret SMTP du coffre (TLS obligatoire hors localhost) : le destinataire vient de <code>toColumn</code>, le corps de <code>bodyColumn</code> (sinon la ligne en JSON). <code>allowedRecipientDomains</code> borne les domaines destinataires. Livraison au moins une fois : un rejeu renvoie les e-mails déjà partis. Aucun aperçu.</td>
+<td><code>secretName</code><em>, <code>maxMessages</code>, <code>payloadColumns</code>, <code>ratePerSecond</code>, <code>toColumn</code></em>, <code>subject</code>*, <code>bodyColumn</code>, <code>allowedRecipientDomains</code></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>writer.export</code></td>
+<td></td>
+<td><code>format</code><em>, <code>key</code></em></td>
+<td>essentielle</td>
+</tr>
+<tr>
+<td><code>writer.file</code></td>
+<td>writer.file (design desktop-etl §3) : chemin local absolu, écrit via COPY ... FORMAT GDAL DRIVER <driver> — n'importe quel driver vectoriel GDAL (GPKG par défaut, vérifié empiriquement ; GeoJSON aussi vérifié). Les drivers non vectoriels (ex. CSV) échouent à l'écriture d'une colonne géométrie — pas garanti par ce schéma, mais par COPY lui-même à l'exécution.</td>
+<td><code>path</code>*, <code>driver</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+<tr>
+<td><code>writer.ftp</code></td>
+<td>Dépose les lignes reçues dans un fichier d'un serveur FTPS (CSV, JSON Lines ou Parquet ; FTP sur TLS explicite, certificat vérifié). Le fichier cible est remplacé à chaque exécution (rejeu idempotent). Les colonnes géométrie ne sont pas prises en charge. <code>secretName</code> = secret basic_auth dont le <code>baseUrl</code> (https://<hôte>) désigne l'hôte du serveur.</td>
+<td><code>host</code><em>, <code>port</code>, <code>path</code></em>, <code>secretName</code>*, <code>format</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>writer.rabbitmq</code></td>
+<td>Publie un message RabbitMQ (AMQP 0-9-1 sur TLS) par ligne (corps = ligne JSON, persistant, confirmation de l'éditeur, <code>mandatory</code> : un message non routé fait échouer le nœud) vers <code>exchange</code>/<code>routingKey</code>. Secret basic_auth dont le baseUrl est <code>https://&lt;hôte&gt;:&lt;port&gt;</code>. <code>messageIdColumn</code> renseigne la propriété AMQP message_id (dédoublonnage côté consommateur lors d'un rejeu). Aucun aperçu.</td>
+<td><code>host</code><em>, <code>port</code>, <code>vhost</code>, <code>secretName</code></em>, <code>maxMessages</code>, <code>payloadColumns</code>, <code>ratePerSecond</code>, <code>exchange</code>, <code>routingKey</code>*, <code>messageIdColumn</code></td>
+<td>pilote optionnel (extra « connectors »)</td>
+</tr>
+<tr>
+<td><code>writer.topojson</code></td>
+<td>Écrit l'entrée dans un fichier TopoJSON local (une couche <code>objects.&lt;objectName&gt;</code>, arcs partagés entre géométries voisines, propriétés = colonnes non géométriques). Coordonnées écrites dans le système du pipeline (TopoJSON ne porte pas de CRS : reprojeter en EPSG:4326 avant pour un usage web). Fichier local, mêmes conditions que writer.file (CORE_PIPELINE_FILE_IO_ENABLED) ; au plus 100 000 entités et 1 million de sommets.</td>
+<td><code>path</code>*, <code>objectName</code></td>
+<td>conditionnelle (capacité d'instance)</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

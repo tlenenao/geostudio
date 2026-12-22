@@ -1,0 +1,1405 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../demarrage/">
+      
+      
+        <link rel="next" href="../montee-de-version/">
+      
+      
+        
+          <link rel="alternate" href="../../../guides/deploiement/" hreflang="fr">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Déployer - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#deploying-geostudio" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Déployer
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../guides/deploiement/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#compose-general-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compose (general case)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sizing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sizing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After installation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#compose-general-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compose (general case)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sizing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sizing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After installation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="deploying-geostudio">Deploying GeoStudio</h1>
+<p>Four targets, all based on the <strong>published images</strong> <code>ghcr.io/tlenenao/geostudio-*</code>
+(no build on the host). The tag is always explicit: <code>GEOSTUDIO_VERSION</code> is
+<strong>mandatory</strong> in <code>.env</code> (the production compose refuses to start without it;
+there is no longer a fallback to <code>latest</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Entry point</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Docker Compose on a host</td>
+<td><code>scripts/install.sh</code> (guided installer)</td>
+<td>one VM or server, the common case</td>
+</tr>
+<tr>
+<td>Proxmox</td>
+<td><a href="https://github.com/tlenenao/geostudio/blob/main/deploy/proxmox/README.md"><code>deploy/proxmox/README.md</code></a></td>
+<td>VM provisioned by OpenTofu + Ansible</td>
+</tr>
+<tr>
+<td>Oracle Cloud (Ampere A1, arm64, free tier)</td>
+<td><a href="https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md"><code>deploy/oci/README.md</code></a></td>
+<td>cloud, arm64</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td><a href="https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md">Helm runbook</a> (chart <code>deploy/helm/geostudio</code>)</td>
+<td>existing cluster</td>
+</tr>
+</tbody>
+</table>
+<h2 id="compose-general-case">Compose (general case)</h2>
+<pre><code class="language-bash">git clone https://github.com/tlenenao/geostudio &amp;&amp; cd geostudio
+git checkout vX.Y.Z                 # the repository and the images must carry the same version
+./scripts/install.sh                # generates .env and the secrets, sets GEOSTUDIO_VERSION, starts
+</code></pre>
+<p>The installer first asks for the <strong>network entry mode</strong> (<code>INSTALL_INGRESS</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>For whom</th>
+<th>What you need</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acme</code> (default)</td>
+<td>exposed server, public DNS</td>
+<td>a DNS record pointing to the host, ports 80/443, <code>INSTALL_ACME_EMAIL</code></td>
+</tr>
+<tr>
+<td><code>proxy</code></td>
+<td>IT department with an existing reverse proxy (certificates…)</td>
+<td>the proxy terminates TLS and forwards <code>Host</code>, <code>X-Forwarded-For</code>, <code>X-Forwarded-Proto: https</code> to <code>INSTALL_HTTP_BIND</code> (default <code>127.0.0.1:8080</code>); its IPs in <code>INSTALL_TRUSTED_PROXY_IPS</code></td>
+</tr>
+<tr>
+<td><code>tailscale</code></td>
+<td>no port can be opened</td>
+<td>a Tailscale account, <code>TS_AUTHKEY</code> (Funnel)</td>
+</tr>
+</tbody>
+</table>
+<p>It then generates the strong secrets (including the vault key), configures
+Keycloak, enables the optional profiles (<code>raster</code>, <code>routing</code>, <code>export</code>,
+<code>appexport</code>, <code>observability</code>) and the <strong>encrypted backups</strong>, then writes
+<code>COMPOSE_FILE</code> and <code>COMPOSE_PROFILES</code> to <code>.env</code>: a <code>docker compose …</code> without <code>-f</code>
+afterwards targets the same configuration. Non-interactive variables:
+<code>INSTALL_YES=1</code>, <code>INSTALL_INGRESS</code>, <code>INSTALL_ACME_EMAIL</code>, <code>INSTALL_HTTP_BIND</code>,
+<code>INSTALL_TRUSTED_PROXY_IPS</code>, <code>INSTALL_PROFILES</code>, <code>INSTALL_SEED_DEMO</code>, <code>INSTALL_CORE_ETL_ENABLED</code>,
+<code>INSTALL_LLM_PROVIDER</code> (<code>none</code>, <code>openai</code> = any OpenAI-compatible API, or <code>vllm</code> = self-hosted vLLM
+on the private network, optional key, see the <a href="../mcp/#fournisseur-llm-auto-hébergé-vllm">MCP guide</a>),
+<code>INSTALL_LLM_API_URL</code>, <code>INSTALL_LLM_API_KEY</code>, <code>INSTALL_LLM_MODEL</code>,
+<code>INSTALL_ADMIN_EMAIL</code>, <code>GEOSTUDIO_PUBLIC_HOST</code>, <code>GEOSTUDIO_S3_PUBLIC_HOST</code>, <code>GEOSTUDIO_VERSION</code>,
+<code>TS_AUTHKEY</code> (<code>tailscale</code> mode only) and <code>BACKUP_S3_ENDPOINT</code>/<code>_ACCESS_KEY</code>/<code>_SECRET_KEY</code>/<code>_BUCKET</code>
+(off-site backup, optional) — this is what the Proxmox/OCI Ansible playbook passes
+(<code>geostudio_ingress</code>, <code>tailscale</code> by default for these two targets).</p>
+<p><strong>Public submission (collection)</strong>: proof of work is required by default
+(<code>CORE_PUBLIC_SUBMIT_POW_DISABLED=0</code>, wired in the compose file and the Helm chart).
+Only disable it (<code>1</code>) for tests or a closed demo: third-party clients otherwise
+have to solve the challenge <code>GET /v1/public/submit/{token}/challenge</code> (see the
+<code>CHANGELOG.md</code>).</p>
+<p><strong>Updating an existing instance</strong>: first read the breaking-change notes of the
+<a href="https://github.com/tlenenao/geostudio/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> (secrets to recreate, Postgres settings, flags).</p>
+<p>Verify the authenticity of the images before starting:
+<code>INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh</code> (requires <code>cosign</code>) — see
+<a href="https://github.com/tlenenao/geostudio/blob/main/docs/supply-chain.md">the supply chain</a>.</p>
+<h2 id="sizing">Sizing</h2>
+<p>Two presets, chosen by <code>GEOSTUDIO_SIZE</code> (single table: <a href="https://github.com/tlenenao/geostudio/blob/main/deploy/sizing/presets.env"><code>deploy/sizing/presets.env</code></a>):</p>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>VM</th>
+<th>postgis</th>
+<th>core</th>
+<th>worker (concurrency)</th>
+<th>cdc-worker</th>
+<th>Keycloak</th>
+<th>MinIO</th>
+<th>Reserved for <code>etl-worker</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mini</code> (default)</td>
+<td>8 GB / 40 GB / 4 vCPU</td>
+<td>1280 MB</td>
+<td>1 GB</td>
+<td>1 GB (2)</td>
+<td>640 MB</td>
+<td>1 GB</td>
+<td>384 MB</td>
+<td>1.5 GB</td>
+</tr>
+<tr>
+<td><code>standard</code></td>
+<td>16 GB / 100 GB / 8 vCPU</td>
+<td>3 GB</td>
+<td>1.5 GB</td>
+<td>2 GB (4)</td>
+<td>2 GB</td>
+<td>1.5 GB</td>
+<td>512 MB</td>
+<td>2.5 GB</td>
+</tr>
+</tbody>
+</table>
+<p>The ceilings cover the services started without a profile; each added profile
+costs extra memory (<code>raster</code> +1 GB, <code>export</code> +1 GB, <code>observability</code> ~1.5 GB,
+<code>routing</code> depending on the OSM extract): in <code>mini</code>, at most one heavy profile.
+The preset also sets <code>PG_SHARED_BUFFERS</code>, <code>PG_EFFECTIVE_CACHE_SIZE</code>,
+<code>PG_MAX_SLOT_WAL_KEEP_SIZE</code>, <code>CORE_WORKER_CONCURRENCY</code> and the <code>*_CPUS</code>.</p>
+<p><strong>Changing preset</strong>: set <code>GEOSTUDIO_SIZE</code> to <code>standard</code> (or <code>mini</code>) in <code>.env</code>,
+re-run <code>scripts/install.sh</code> (it rewrites all the preset's ceilings; non-interactive:
+<code>GEOSTUDIO_SIZE=standard scripts/install.sh</code>), then <code>docker compose up -d</code>.
+Re-running the installer with the same preset does not touch the ceilings: a
+manual setting (<code>PG_MEM_LIMIT=…</code>) survives, but is overwritten when the preset
+changes. Beyond 16 GB, first raise <code>PG_MEM_LIMIT</code> together with
+<code>PG_SHARED_BUFFERS</code> (~25%) and <code>PG_EFFECTIVE_CACHE_SIZE</code>, then <code>WORKER_MEM_LIMIT</code>.</p>
+<h2 id="after-installation">After installation</h2>
+<ul>
+<li><strong>Health</strong>: <code>GET /health</code>; <code>docker compose ps</code> should show the services <code>healthy</code>.</li>
+<li><strong>Configuration validated at startup</strong>: the core and the worker read all their
+  variables once (<code>core/app/settings.py</code>) and refuse to start on a badly typed
+  value (unknown boolean, negative integer…) or, outside <code>CORE_ENV=development</code>,
+  on an example value <code>ChangezMoi…</code> from <code>.env.example</code>. The message names the
+  variable, never its value.</li>
+<li><strong>Proprietary connectors</strong> (SQL Server, Oracle, MongoDB, RabbitMQ and S3
+  storage): their drivers are no longer in the default image (CORE-07). To use
+  them, build the image with <code>--build-arg CORE_EXTRAS=connectors</code>. Without the
+  driver, the run fails before any execution with a message naming the op.
+  Snowflake, BigQuery, Databricks, Azure Blob, GCS, Slack and CKAN (op) have been
+  removed; <code>reader.connector.blob</code> now only reads <code>s3://</code>.</li>
+<li><strong>Upgrading</strong>: <a href="../montee-de-version/">guide</a>
+  (backup, new tag, verification, rollback).</li>
+<li><strong>Backup / restore</strong>: <a href="https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md">runbook</a> (in French).</li>
+<li><strong>Operations alerts</strong>: <a href="https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md">on-call</a> (in French).</li>
+<li><strong>A single core replica is supported in 1.0</strong> (decision CORE-08). Several
+  replicas work (shared limiter, locked migrations, stateless MCP) but remain an
+  <strong>unsupported preview</strong>: proof-of-work anti-replay, SSE leases, pipeline
+  checkpoints and several caches are per process. Supported HA is post-1.0;
+  current state: <a href="https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-haute-disponibilite-bornee.md">bounded HA runbook</a> (in French).</li>
+<li><strong>Existing Keycloak</strong>: <a href="https://github.com/tlenenao/geostudio/blob/main/deploy/keycloak/README.md"><code>deploy/keycloak/README.md</code></a>.</li>
+<li><strong>Public demo mode</strong> (read-only): <code>CORE_READ_ONLY_MODE=true</code>.</li>
+<li><strong>Sovereignty</strong>: <code>CORE_EXTERNAL_BASEMAPS_ENABLED=false</code> removes third-party basemaps.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

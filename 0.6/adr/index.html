@@ -1,0 +1,1518 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../guides/mcp-outils/">
+      
+      
+        <link rel="next" href="../securite/auto-evaluation-1.0/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../en/adr/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Décisions (ADR) - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#architecture-decision-records-adr" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href=".." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Décisions (ADR)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../en/adr/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#format-madr-lite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Format (MADR-lite)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quand-ecrire-un-adr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quand écrire un ADR
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comment-proposer-un-adr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comment proposer un ADR
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Index
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#format-madr-lite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Format (MADR-lite)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quand-ecrire-un-adr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quand écrire un ADR
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comment-proposer-un-adr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comment proposer un ADR
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Index
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="architecture-decision-records-adr">Architecture Decision Records (ADR)</h1>
+<p>Ce dossier consigne les décisions d'architecture qui contraignent durablement
+le code de GeoStudio — le pendant, au niveau du code, des arbitrages <code>Axx</code> de
+<code>docs/vision/2026-07-04-feuille-de-route-geostudio.md</code> §7-8 et des
+« Décisions figées » de <code>CLAUDE.md</code>. Une décision qui mérite un ADR est une
+décision qu'on ne veut pas re-débattre à chaque session — si elle doit
+changer, un nouvel ADR la remplace explicitement (voir « Statut » ci-dessous),
+il ne modifie jamais un ADR existant en silence.</p>
+<h2 id="format-madr-lite">Format (MADR-lite)</h2>
+<p>Un fichier par décision : <code>docs/adr/NNNN-titre-court.md</code>, avec :</p>
+<ul>
+<li>Un en-tête <code>Statut: acceptée</code> ou <code>Statut: remplacée par ADR-xxxx</code>.</li>
+<li>Une ligne <code>Source :</code> pointant vers l'arbitrage <code>Axx</code> du document vision
+  d'origine (ou vers <code>CLAUDE.md</code> « Décisions figées » quand aucun <code>Axx</code> dédié
+  n'existe) — traçabilité vers le tableau complet options/avantages/
+  inconvénients, jamais dupliqué ici.</li>
+<li><code>## Contexte</code> — résumé de 3-6 lignes du problème, pas une reformulation du
+  tableau source.</li>
+<li><code>## Décision</code> — l'option retenue, en une phrase.</li>
+<li><code>## Conséquences</code> — ce que ce choix implique concrètement pour le code.</li>
+</ul>
+<h2 id="quand-ecrire-un-adr">Quand écrire un ADR</h2>
+<p>Toute décision qui contraint durablement l'architecture et qu'on ne veut pas
+re-débattre — pas chaque choix d'implémentation. Les 35+ arbitrages <code>Axx</code> du
+document vision ne sont pas tous dupliqués ici : ce dossier n'en retient
+qu'un sous-ensemble représentatif des décisions les plus fondamentales et les
+plus susceptibles d'être re-débattues sans ce filet. Le document vision reste
+la référence complète pour tout arbitrage non repris ici.</p>
+<h2 id="comment-proposer-un-adr">Comment proposer un ADR</h2>
+<p>Une pull request normale (cf. <code>CONTRIBUTING.md</code>) qui ajoute un fichier
+<code>docs/adr/NNNN-titre-court.md</code> suivant le format ci-dessus, et met à jour le
+tableau ci-dessous. Aucun outillage automatisé (pas de générateur de numéro,
+pas de lint de format) — un seul committer humain à ce stade ne justifie pas
+plus.</p>
+<h2 id="index">Index</h2>
+<table>
+<thead>
+<tr>
+<th>N°</th>
+<th>Titre</th>
+<th>Statut</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="0001-moteur-autorisation-can/">0001</a></td>
+<td>Moteur d'autorisation maison + <code>can()</code> unique</td>
+<td>acceptée</td>
+<td>A1</td>
+</tr>
+<tr>
+<td><a href="0002-groupes-geres-par-le-coeur/">0002</a></td>
+<td>Groupes gérés par le cœur, pas par Keycloak</td>
+<td>acceptée</td>
+<td>A2</td>
+</tr>
+<tr>
+<td><a href="0003-rls-postgis-differee/">0003</a></td>
+<td>RLS PostGIS différée à SP-3, données métier seulement</td>
+<td>acceptée</td>
+<td>A3</td>
+</tr>
+<tr>
+<td><a href="0004-ogc-api-features-ecriture/">0004</a></td>
+<td>OGC API Features comme API d'écriture</td>
+<td>acceptée</td>
+<td>A4</td>
+</tr>
+<tr>
+<td><a href="0005-procrastinate-file-jobs/">0005</a></td>
+<td>procrastinate comme file de jobs</td>
+<td>acceptée</td>
+<td>A5</td>
+</tr>
+<tr>
+<td><a href="0006-cel-langage-expressions/">0006</a></td>
+<td>CEL comme langage d'expressions</td>
+<td>acceptée</td>
+<td>A8</td>
+</tr>
+<tr>
+<td><a href="0007-web-components-lit-sdk/">0007</a></td>
+<td>Web Components (Lit) comme technique de SDK</td>
+<td>acceptée</td>
+<td>A10</td>
+</tr>
+<tr>
+<td><a href="0008-structure-depot-core/">0008</a></td>
+<td>Structure du dépôt / module <code>core/</code></td>
+<td>acceptée</td>
+<td>A14</td>
+</tr>
+<tr>
+<td><a href="0009-tenant-id-audit-log-partout/">0009</a></td>
+<td><code>tenant_id</code>+<code>audit_log</code> sur toute table dès la première migration</td>
+<td>acceptée</td>
+<td>CLAUDE.md « Décisions figées »</td>
+</tr>
+<tr>
+<td><a href="0010-client-ts-genere-openapi/">0010</a></td>
+<td>Client TS généré depuis l'OpenAPI du cœur</td>
+<td>acceptée</td>
+<td>A11</td>
+</tr>
+<tr>
+<td><a href="0011-sortie-geonode-superset-redis/">0011</a></td>
+<td>Sortie de GeoNode/Superset/Redis, jalon M1</td>
+<td>acceptée</td>
+<td>CLAUDE.md « Décisions figées »</td>
+</tr>
+<tr>
+<td><a href="0012-positionnement-connecteurs/">0012</a></td>
+<td>Positionnement des connecteurs : entrepôts/SQL/objet d'abord, le reste à la demande</td>
+<td>acceptée</td>
+<td>Q2 (2026-09-15), REV-123</td>
+</tr>
+<tr>
+<td><a href="0013-script-src-extensions-origines-declarees/">0013</a></td>
+<td><code>script-src</code> : origines des extensions déclarées (table <code>extensions</code>)</td>
+<td>acceptée avec limite assumée</td>
+<td>Spec clôture 38 REV, arbitrage 166 ; REV-166</td>
+</tr>
+<tr>
+<td><a href="0014-supply-chain-cosign-digests/">0014</a></td>
+<td>Chaîne d'approvisionnement : cosign keyless, SBOM, digests</td>
+<td>acceptée</td>
+<td>Spec clôture 38 REV, arbitrage 281 b ; REV-281</td>
+</tr>
+<tr>
+<td><a href="0015-tombstone-rgpd-statu-quo/">0015</a></td>
+<td>Tombstone RGPD : statu quo (conditionnel DPO)</td>
+<td>conditionnelle (avis écrit du DPO requis)</td>
+<td>Spec clôture 38 REV, arbitrage 272 a ; REV-272</td>
+</tr>
+<tr>
+<td><a href="0016-cles-api-service/">0016</a></td>
+<td>Clés d'API de service : secret machine, identité du créateur, porte <code>can()</code> unique</td>
+<td>acceptée</td>
+<td>ARC-06</td>
+</tr>
+<tr>
+<td><a href="0017-soumission-publique-moderee/">0017</a></td>
+<td>Soumission publique anonyme : écriture <code>pending</code> seulement, derrière un jeton</td>
+<td>acceptée</td>
+<td>ARC-10</td>
+</tr>
+<tr>
+<td><a href="0018-ows-wfs-par-le-coeur/">0018</a></td>
+<td>OWS (WFS 2.0, OGC API Tiles) servis par le cœur, sans sidecar GPL</td>
+<td>acceptée</td>
+<td>ARC-11</td>
+</tr>
+<tr>
+<td><a href="0019-borne-ha-documentee/">0019</a></td>
+<td>HA : borne de la Vague 1, puis HA multi-réplicas livrée (limiteur partagé, élection CDC, verrou de migration)</td>
+<td>acceptée</td>
+<td>ARC-18/19/32</td>
+</tr>
+<tr>
+<td><a href="0020-rendu-wms-wmts-interne/">0020</a></td>
+<td>WMS/WMTS : renderer interne du cœur, sans sidecar GPL</td>
+<td>acceptée</td>
+<td>ARC-20</td>
+</tr>
+<tr>
+<td><a href="0021-relations-entre-collections/">0021</a></td>
+<td>Relations entre collections : clé étrangère logique déclarée</td>
+<td>acceptée</td>
+<td>ARC-21</td>
+</tr>
+<tr>
+<td><a href="0022-groupes-externes-alimentes-par-claims/">0022</a></td>
+<td>Groupes externes : appartenance alimentée par les claims</td>
+<td>acceptée</td>
+<td>ARC-24</td>
+</tr>
+<tr>
+<td><a href="0024-raster-cog-proxy-titiler-authentifie/">0024</a></td>
+<td>Raster : COG seul, proxy TiTiler authentifié par <code>can()</code></td>
+<td>acceptée</td>
+<td>ARC-33</td>
+</tr>
+<tr>
+<td><a href="0025-routage-valhalla-service-externe/">0025</a></td>
+<td>Routage/isochrones : Valhalla (MIT) en service externe</td>
+<td>acceptée</td>
+<td>ARC-34</td>
+</tr>
+<tr>
+<td><a href="0027-webhooks-sortants-et-declencheurs/">0027</a></td>
+<td>Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle</td>
+<td>acceptée</td>
+<td>rang 6 FME</td>
+</tr>
+<tr>
+<td><a href="0028-fermeture-fme-statuts-terminaux/">0028</a></td>
+<td>Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués</td>
+<td>acceptée</td>
+<td>Fermeture FME</td>
+</tr>
+<tr>
+<td><a href="0029-collecte-terrain-hors-ligne/">0029</a></td>
+<td>Collecte de terrain hors-ligne : file locale idempotente et PWA en liste blanche</td>
+<td>acceptée</td>
+<td>L8 (AUD-004/070/071)</td>
+</tr>
+<tr>
+<td><a href="0030-stabilite-et-depreciation-du-contrat/">0030</a></td>
+<td>Stabilité et dépréciation du contrat public (REST, MCP, documents, webhooks, env)</td>
+<td>acceptée</td>
+<td>CORE-16, GEO-03</td>
+</tr>
+<tr>
+<td><a href="0031-sdk-ouvert-sandbox-iframe/">0031</a></td>
+<td>SDK d'extensions ouvert aux tiers : sandbox iframe, mode de confiance réservé à l'opérateur</td>
+<td>acceptée</td>
+<td>D6, GEO-20, SEC-09</td>
+</tr>
+<tr>
+<td><a href="0032-perimetre-ogc-1-0/">0032</a></td>
+<td>Périmètre OGC 1.0 : on n'annonce que ce qui est vérifié</td>
+<td>acceptée</td>
+<td>couloir v0.6-I</td>
+</tr>
+<tr>
+<td><a href="0033-standards-ogc-en-lecture-par-defaut/">0033</a></td>
+<td>Standards OGC en lecture actifs par défaut</td>
+<td>acceptée</td>
+<td>GEO-11</td>
+</tr>
+<tr>
+<td><a href="0036-rebasage-alembic-sur-v0-2-0/">0036</a></td>
+<td>Rebasage Alembic sur le schéma de v0.2.0 (<code>0163</code>) : instantané prouvé en 1.0, révision de base reportée</td>
+<td>proposée</td>
+<td>CORE-24, D-L1 ; REV-532</td>
+</tr>
+<tr>
+<td><a href="0037-perimetre-multi-tenant-une-instance-un-tenant/">0037</a></td>
+<td>Périmètre multi-tenant : une instance = un tenant</td>
+<td>proposée</td>
+<td>issue #277, D1</td>
+</tr>
+<tr>
+<td><a href="0038-menace-donnees-collecte-hors-ligne/">0038</a></td>
+<td>Menace sur les données de collecte hors ligne</td>
+<td>proposée</td>
+<td>issue #278, ADR 0029</td>
+</tr>
+<tr>
+<td><a href="0039-politique-qualification-ops-pipeline/">0039</a></td>
+<td>Politique de qualification des opérations de pipeline</td>
+<td>proposée</td>
+<td>issue #279, DATA-08</td>
+</tr>
+<tr>
+<td><a href="0040-ui-generative-et-plateforme-de-composants/">0040</a></td>
+<td>UI générative et plateforme de composants : cadrage</td>
+<td>proposée</td>
+<td>issues #281, #283</td>
+</tr>
+</tbody>
+</table>
+<p>Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
+0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

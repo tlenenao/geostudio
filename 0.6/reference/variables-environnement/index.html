@@ -1,0 +1,2051 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../../guides/2026-07-13-ecrire-un-widget-web-component/">
+      
+      
+        <link rel="next" href="../operations-pipeline/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../../en/reference/variables-environnement/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Variables d'environnement - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#reference-des-variables-denvironnement" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Variables d'environnement
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/reference/variables-environnement/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="reference-des-variables-denvironnement">Référence des variables d'environnement</h1>
+<blockquote>
+<p>Fichier <strong>généré</strong> par <code>core/scripts/gen_reference_docs.py</code> — ne pas l'éditer ; <code>core/tests/test_reference_docs.py</code> échoue s'il est périmé.</p>
+</blockquote>
+<p>Source : <code>core/app/settings.py</code> (types, défauts) et <code>.env.example</code> (descriptions). Toute variable est validée au démarrage du cœur et du worker. Les valeurs secrètes n'ont pas de défaut documenté.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Défaut</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>APPEXPORT_RUNTIME_DIR</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CDC_DATABASE_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_ADMIN_SUBS</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Sub(s) OIDC (identifiant Keycloak) à promouvoir admin — liste séparée par des virgules, lue par le cœur à chaque requête (core/app/auth/dependency.py). Sans au moins un sub ici, personne ne peut jamais devenir admin après un déploiement propre (voir installeur, SP-Deploy-c, création du premier compte Keycloak).</td>
+</tr>
+<tr>
+<td><code>CORE_ADMIN_TOOLS_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Admin tools (TiTiler, Grafana) montés derrière Traefik à des URLs cohérentes /admin/<tool> — les routeurs titiler existent toujours (labels compose statiques), celui de grafana seulement si le profil "observability" est actif (service otel-lgtm) ; "false" (défaut) ne monte pas les routes /admin-tools/* du cœur, donc la cible du forwardAuth Traefik répond 404 : ferme à clé par défaut, mais visible comme un 404 (pas "aucune route") si on débogue. "true" monte les routes ; le vrai contrôle d'accès est alors le gate cookie de session décrit par CORE_ADMIN_TOOLS_TOKEN_SECRET ci-dessous.</td>
+</tr>
+<tr>
+<td><code>CORE_ADMIN_TOOLS_GATEWAY_URL</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_ADMIN_TOOLS_TOKEN_SECRET</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>Secret HMAC signant le jeton de lancement (60s) et le cookie de session (30 min) du gate /admin/*. Même format que CORE_EXPORT_TOKEN_SECRET, requis seulement si CORE_ADMIN_TOOLS_ENABLED=true. Générer avec : openssl rand -base64 32</td>
+</tr>
+<tr>
+<td><code>CORE_ALERTS_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Allowlist d'hôtes pour la garde d'egress SSRF des webhooks d'alerte (AlertRule, SP-16b) — liste séparée par des virgules ; vide (défaut) = seules les plages réseau internes/privées sont bloquées, aucune restriction d'hôte supplémentaire.</td>
+</tr>
+<tr>
+<td><code>CORE_ANALYSIS_MAX_FEATURES</code></td>
+<td><code>int</code></td>
+<td><code>100000</code></td>
+<td>Plafond d'entités lues par une analyse (widget Analyse, ARC-25) ; vide = 100000.</td>
+</tr>
+<tr>
+<td><code>CORE_ANALYST_SUBS</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Rôle analyste (SP-11c) — subs OIDC autorisés à /analytics/sql, séparés par des virgules. Vide = personne.</td>
+</tr>
+<tr>
+<td><code>CORE_APPEXPORT_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Export d'apps/dashboards en bundle statique autoporté (zip : runtime prébâti + config gelée, aucun backend GeoStudio requis à l'exécution) — "false" (défaut) ne monte pas le routeur app.appexport ; le point d'entrée d'export du builder disparaît aussi. Service compose dédié (<code>appexport-runtime-builder</code>) derrière le profil <code>appexport</code>. Active aussi le mode Connecté (SP-18b, bundle qui continue d'appeler le cœur en anonyme) : ce flag installe alors un middleware CORS origine-wildcard, sans credentials, sur un jeu restreint d'endpoints déjà anonymes en lecture seule (cf. _APPEXPORT_CORS_RULES dans app/main.py).</td>
+</tr>
+<tr>
+<td><code>CORE_APPEXPORT_MAX_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>2147483648</code></td>
+<td>Plafond (octets) du zip d'export d'app (défaut 2 Gio) : au-delà, le job finit en erreur.</td>
+</tr>
+<tr>
+<td><code>CORE_AUDIT_RETENTION_DAYS</code></td>
+<td><code>int</code></td>
+<td><code>0</code></td>
+<td>Chaque limite peut être surchargée pour un tenant dans la table <code>tenant_limits</code> (colonne NULL = limite d'instance ci-dessus). Rétention de l'audit_log en jours (AUD-092) : 0 = conservation illimitée ; sinon les lignes plus vieilles sont archivées sur S3 (bucket des exports) puis supprimées.</td>
+</tr>
+<tr>
+<td><code>CORE_AUTH_MODE</code></td>
+<td><code>str</code></td>
+<td><code>oidc</code></td>
+<td>"mock" pour dev/e2e (aucun accès réseau à Keycloak requis) ; "oidc" en usage réel.</td>
+</tr>
+<tr>
+<td><code>CORE_BASE_URL</code></td>
+<td><code>str</code></td>
+<td><code>http://localhost:8200</code></td>
+<td>URL externe joignable du cœur — sert à construire l'identifiant de ressource /mcp et le document de métadonnées RFC 9728. Également embarquée telle quelle dans chaque bundle d'export d'app en mode Connecté (SP-18b) : c'est l'URL que le navigateur du bundle appellera. Un déploiement réel derrière un reverse proxy/domaine doit donc fixer cette valeur sur son URL joignable de l'extérieur, pas laisser le défaut localhost.</td>
+</tr>
+<tr>
+<td><code>CORE_CDC_COMPACTION_MONTHLY</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Balayage mensuel (le 1er, 03:30) de TOUTES les partitions CDC, pas seulement les récentes (REV-280e) ; fusion de fichiers uniquement, aucune ligne supprimée. Éteint par défaut.</td>
+</tr>
+<tr>
+<td><code>CORE_CDC_COMPACTION_RECENT_DAYS</code></td>
+<td><code>int</code></td>
+<td><code>7</code></td>
+<td>Fenêtre (jours) des partitions CDC récentes recompactées (P25.03).</td>
+</tr>
+<tr>
+<td><code>CORE_CORS_ALLOWED_ORIGINS</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Origines autorisées à appeler le cœur depuis un navigateur (CORS complet, séparées par des virgules). Défaut du compose de base : le shell du démarrage rapide (http://localhost:8300 → cœur :8200). Vide en production (overlay prod) : shell et cœur partagent le même hôte.</td>
+</tr>
+<tr>
+<td><code>CORE_CSP_MODE</code></td>
+<td><code>str</code></td>
+<td><code>report-only</code></td>
+<td>"enforce" (défaut recommandé en production, cf. overlay prod) bascule la CSP en Content-Security-Policy (bloquant) ; "report-only" repasse en Content-Security-Policy-Report-Only sans redéployer d'image — rollback opérateur en cas de faux positif imprévu sur l'allowlist calculée (HarvestSource/MapConfig/Extension déjà en base, recalculée toutes les 5 min par le worker et poussée à Traefik). Non fixé ici : chaque compose garde son défaut (base : report-only, overlay prod : enforce) ; décommenter seulement pour forcer un mode (rollback).</td>
+</tr>
+<tr>
+<td><code>CORE_DB_API_IDLE_TX_TIMEOUT_MS</code></td>
+<td><code>int</code></td>
+<td><code>300000</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_DB_API_STATEMENT_TIMEOUT_MS</code></td>
+<td><code>int</code></td>
+<td><code>60000</code></td>
+<td>CORE-14 : bornes de CHAQUE transaction de l'API (ms ; 0 = désactivé). Le worker n'est pas borné (jobs longs). La borne « idle in transaction » doit rester au-dessus de toute étape longue d'une requête (CORE_DUCKDB_STATEMENT_TIMEOUT_S, CORE_PIPELINES_PREVIEW_TIMEOUT_S, délai d'un tour de copilote, /v1/geocode/batch), la transaction restant ouverte pendant. L'enregistrement d'une collection (DDL) lève la borne de requête localement.</td>
+</tr>
+<tr>
+<td><code>CORE_DB_STATEMENT_TIMEOUT_MS</code></td>
+<td><code>int</code></td>
+<td><code>60000</code></td>
+<td>Plafond SQL des lectures sous scope RLS (OGC Features, tuiles) ; 0 = désactivé.</td>
+</tr>
+<tr>
+<td><code>CORE_DEFAULT_LOCALE</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Langue par défaut des messages (fr|en).</td>
+</tr>
+<tr>
+<td><code>CORE_DEFAULT_ROLE</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>SEC-06/D3 : rôle d'un compte créé à sa première connexion OIDC (hors CORE_ADMIN_SUBS et CORE_ANALYST_SUBS) : reader (Lecteur, défaut), analyst ou creator. Jamais admin.</td>
+</tr>
+<tr>
+<td><code>CORE_DUCKDB_MAX_TEMP_SIZE</code></td>
+<td><code>str</code></td>
+<td><code>5GB</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_DUCKDB_MEMORY_LIMIT</code></td>
+<td><code>str</code></td>
+<td><code>512MB</code></td>
+<td>Par connexion DuckDB (une par requête analytique) : nettement sous CORE_MEM_LIMIT.</td>
+</tr>
+<tr>
+<td><code>CORE_DUCKDB_STATEMENT_TIMEOUT_S</code></td>
+<td><code>float</code></td>
+<td><code>30</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_DUCKDB_THREADS</code></td>
+<td><code>int</code></td>
+<td><code>4</code></td>
+<td>Threads DuckDB et délai max d'une requête analytique (s) (P25).</td>
+</tr>
+<tr>
+<td><code>CORE_EMBEDDING_API_KEY</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_EMBEDDING_API_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Requis seulement si CORE_EMBEDDING_PROVIDER=openai — endpoint HTTP compatible OpenAI (POST {input, model} -&gt; {data:[{embedding}]}), ex. https://api.openai.com/v1/embeddings ou un endpoint Voyage compatible.</td>
+</tr>
+<tr>
+<td><code>CORE_EMBEDDING_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Garde d'egress SSRF (REV-042) — liste blanche d'hôtes séparés par des virgules ; vide = seules les plages réseau internes/privées sont bloquées.</td>
+</tr>
+<tr>
+<td><code>CORE_EMBEDDING_MODEL</code></td>
+<td><code>str</code></td>
+<td><code>text-embedding-3-small</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_EMBEDDING_PROVIDER</code></td>
+<td><code>str</code></td>
+<td><code>fake</code></td>
+<td>"fake" pour dev/test/mock (aucun accès réseau) ; "openai" en usage réel.</td>
+</tr>
+<tr>
+<td><code>CORE_ENV</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Marqueur explicite requis quand CORE_AUTH_MODE=mock (SP-26/3.1) — le cœur refuse de démarrer sinon. DEV UNIQUEMENT : ne jamais mettre "development" sur une instance exposée publiquement (il neutralise la garde S3_PUBLIC_ENDPOINT_URL, REV-315) ; scripts/install.sh le repasse en "production" pour un hôte public.</td>
+</tr>
+<tr>
+<td><code>CORE_ETL_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>D8 : moteur de pipelines actif par défaut (runs isolés dans etl-worker, AUD-029). false = routes /v1/pipelines en 404/503 et file etl inactive.</td>
+</tr>
+<tr>
+<td><code>CORE_ETL_KILL_GRACE_S</code></td>
+<td><code>float</code></td>
+<td><code>30.0</code></td>
+<td>Délai (s) laissé à un run annulé ou à échéance avant SIGKILL du sous-processus.</td>
+</tr>
+<tr>
+<td><code>CORE_ETL_RUN_ISOLATION</code></td>
+<td><code>str</code></td>
+<td><code>subprocess</code></td>
+<td>Mode d'isolation (<code>subprocess</code>, posé en dur sur etl-worker ; <code>inline</code> réservé aux tests).</td>
+</tr>
+<tr>
+<td><code>CORE_ETL_RUN_MEMORY_MB</code></td>
+<td><code>int</code></td>
+<td><code>0</code></td>
+<td>Plafond RLIMIT_DATA d'un run en Mo ; 0 (défaut) = aucun. Mesuré : un enfant ne démarre pas sous ~1200 Mo (imports numpy/pandas/GDAL), donc ne le poser qu'au-dessus de 1536.</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Hôtes publics que ce Chromium peut joindre (vide = tous les hôtes publics).</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_ITEMS_MAX</code></td>
+<td><code>int</code></td>
+<td><code>100000</code></td>
+<td>Plafond d'entités du moissonnage ArcGIS FS (P29.04) uniquement : il ne plafonne plus GET /collections/{id}/export/items (cf. CORE_EXPORT_SYNC_MAX/JOB_MAX ci-dessous). Défaut 100000.</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_JOB_MAX</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_RUNNING_TIMEOUT_MINUTES</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Durée (minutes) au-delà de laquelle un export <code>running</code> est repris en <code>failed</code> (worker tué) ; à relever si un export légitime dépasse 60 min.</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_SYNC_MAX</code></td>
+<td><code>int</code></td>
+<td><code>100000</code></td>
+<td>Export asynchrone de collection (REV-283e) : au-delà de CORE_EXPORT_SYNC_MAX entités (total exact), GET /collections/{id}/export/items répond 202 {jobId} et le fichier est produit par le worker (file <code>dataexport</code>, lien présigné, 24 h). CORE_EXPORT_JOB_MAX plafonne ce job (413 au-delà). Défauts 100000 / 1000000 pour CSV et GeoJSON (écrits en flux, REV-324 : 500000 mesuré à 125 Mo de pic par export), 200000 pour GPKG et XLSX (en mémoire). Posé, CORE_EXPORT_JOB_MAX vaut pour tous les formats.</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_TOKEN_SECRET</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>Secret HMAC signant les jetons d'export éphémères (SP-17a) — chaîne quelconque, pas de format base64 requis (contrairement à CORE_SECRETS_MASTER_KEY). Lu paresseusement (os.environ[...], échec rapide) seulement quand un jeton est réellement minté/décodé — une instance qui n'active jamais CORE_EXPORT_ENABLED n'a pas besoin de le définir. Générer avec : openssl rand -base64 32</td>
+</tr>
+<tr>
+<td><code>CORE_EXPORT_TRUSTED_ORIGINS</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Garde d'egress du Chromium d'export (profil <code>export</code>). Le shell, le cœur publié et S3_PUBLIC_ENDPOINT_URL sont toujours joignables ; toute autre adresse privée est bloquée, sauf les origines listées ici (ex. http://tiles.lan:8080).</td>
+</tr>
+<tr>
+<td><code>CORE_EXTENSIONS_TRUSTED_ORIGINS</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>D6 / SEC-09 : origines https (séparées par des virgules) dont les extensions peuvent tourner in-DOM (« trusted », même realm JS que le shell et son jeton). Vide = toutes en sandbox iframe. Réservé à l'opérateur : l'admin d'un tenant ne peut pas l'élargir.</td>
+</tr>
+<tr>
+<td><code>CORE_EXTERNAL_BASEMAPS_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>True</code></td>
+<td>AUD-122 : false = fond vierge local par défaut et fonds tiers (MapLibre démo, Carto, IGN Géoplateforme) masqués — pour un déploiement souverain ou sans accès Internet. Périmètre réel : nouvelles cartes (création, import) et sélecteurs de fond ; les origines de ces fonds sortent aussi de la CSP dynamique (Traefik). NE couvre PAS : les cartes existantes dont le style pointe déjà un tiers (à éditer), l'aperçu carte du pipeline builder, le gabarit « swipe », la CSP statique du chart Helm (shell.csp, à régler à part). Même valeur sur <code>core</code> et <code>worker</code> (import, calcul de la CSP). Défaut des nouvelles cartes : Plan IGN (Géoplateforme, SEC-19) ; les fonds Carto et démo MapLibre restent proposés au choix.</td>
+</tr>
+<tr>
+<td><code>CORE_GEOCODING_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td><code>data.geopf.fr</code></td>
+<td>Garde d'egress SSRF dédiée — hôtes séparés par des virgules ; vide = seules les plages réseau internes/privées sont bloquées. Sert aussi au chargeur de référentiels IGN (UX-16) : retirer data.geopf.fr coupe ce chargeur.</td>
+</tr>
+<tr>
+<td><code>CORE_GEOCODING_PROVIDER</code></td>
+<td><code>str</code></td>
+<td><code>ban</code></td>
+<td>CORE_GEOCODING_URL doit se terminer par /search (le cœur n'ajoute aucun chemin).</td>
+</tr>
+<tr>
+<td><code>CORE_GEOCODING_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_GEOCODING_USER_AGENT</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Point d'entrée BAN de la Géoplateforme (api-adresse.data.gouv.fr est déprécié, sunset 2026-01-31). Vide = géocodage désactivé (GET /v1/geocode répond 503). Fournisseur : ban (défaut) ou nominatim. Pour nominatim, régler ensemble l'URL (https://nominatim.openstreetmap.org/search) et l'allowlist d'egress (nominatim.openstreetmap.org) ; respecter la politique d'usage OSM. L'URL est obligatoire avec nominatim (503 explicite sinon, pas de repli sur l'instance publique). USER_AGENT : identité de l'opérateur envoyée à Nominatim (vide = défaut).</td>
+</tr>
+<tr>
+<td><code>CORE_HARVEST_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Allowlist d'hôtes pour la garde d'egress SSRF du moissonnage (connecteurs STAC/ArcGIS FS/WMS/WFS/WMTS/CSW/CKAN, SP-12) — liste séparée par des virgules ; vide (défaut) = seules les plages réseau internes/privées sont bloquées, aucune restriction d'hôte supplémentaire. Documentée ici mais jamais câblée dans docker-compose.yml jusqu'à SP-21 (angle mort de core_env_vars(), corrigé en même temps que cette ligne).</td>
+</tr>
+<tr>
+<td><code>CORE_HARVEST_MAX_RESPONSE_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>10485760</code></td>
+<td>Plafond de taille (octets) d'une réponse distante lue par le moissonnage (SP-50, GAP-59) — un catalogue distant hostile/mal formé ne peut plus saturer la mémoire du worker. Défaut 10 Mio (10485760) si absent/vide.</td>
+</tr>
+<tr>
+<td><code>CORE_IDENTITY_SYNC_CLIENT_SECRET</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>SEC-05 : secret du client Keycloak <code>geostudio-identity-sync</code> (compte de service, view-users) avec lequel le worker lit l'état des comptes chaque minute. Vide = synchronisation coupée (mode mock, IdP autre que Keycloak : désactiver depuis /admin/users). Généré par install.sh.</td>
+</tr>
+<tr>
+<td><code>CORE_INTERNAL_BASE_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Cible INTERNE du rappel HTTP que le copilote (SP-20) fait vers /mcp depuis le process <code>core</code> lui-même. Distincte de CORE_BASE_URL ci-dessus, qui est l'identité publique : derrière un reverse proxy, CORE_BASE_URL vaut https://<hôte>/api, que le conteneur ne peut pas joindre depuis l'intérieur du réseau Docker (hairpin NAT) et que la garde anti-DNS-rebinding du serveur MCP rejette de toute façon. À laisser sur localhost:8200 (le process lui-même) dans tous les déploiements packagés.</td>
+</tr>
+<tr>
+<td><code>CORE_JOBS_RETENTION_DAYS</code></td>
+<td><code>int</code></td>
+<td><code>30</code></td>
+<td>CORE-01 : rétention (jours) des jobs procrastinate terminés (réussis, échoués, annulés). Purge quotidienne à 04:07 par le worker, par lots ; 0 désactive.</td>
+</tr>
+<tr>
+<td><code>CORE_LAKE_SNAPSHOT_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>True</code></td>
+<td>Snapshot horaire d'état courant du lac (REV-280a) : les lectures analytiques lisent snapshot + delta au lieu de tout l'historique. Actif par défaut (AUD-013) ; une collection n'est snapshotée qu'à partir de MIN_DELTA_FILES fichiers récents ; KEEP = nombre de snapshots conservés par collection (&gt;= 2, plancher appliqué).</td>
+</tr>
+<tr>
+<td><code>CORE_LAKE_SNAPSHOT_GRACE_S</code></td>
+<td><code>int</code></td>
+<td><code>300</code></td>
+<td>GRACE_S : marge (s) entre la coupure du snapshot et maintenant — un fichier CDC écrit plus de GRACE_S après sa propre horodatation serait absent du snapshot (REV-323 B). MAX_AGE_HOURS : filet d'âge, rafraîchit un snapshot plus vieux même sous MIN_DELTA_FILES (la compaction fusionne les fichiers) ; 0 = éteint.</td>
+</tr>
+<tr>
+<td><code>CORE_LAKE_SNAPSHOT_KEEP</code></td>
+<td><code>int</code></td>
+<td><code>2</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_LAKE_SNAPSHOT_MAX_AGE_HOURS</code></td>
+<td><code>int</code></td>
+<td><code>24</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_LAKE_SNAPSHOT_MIN_DELTA_FILES</code></td>
+<td><code>int</code></td>
+<td><code>20</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_ALLOW_PRIVATE_ENDPOINT</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>D7b : fournisseur LLM auto-hébergé (vLLM, Ollama...) sur une IP privée (réseau Docker, LAN). true = l'hôte exact de CORE_LLM_API_URL est autorisé même privé (jamais link-local ni les métadonnées cloud). Clé vide acceptée (vLLM lancé sans --api-key). vLLM doit être lancé avec --enable-auto-tool-choice --tool-call-parser <parseur du modèle>.</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_API_KEY</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_API_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_DAILY_TOKENS</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Plafond quotidien de jetons LLM par organisation (copilote + générateurs MCP) ; vide = illimité. Surchargeable par tenant (PUT /v1/copilot/llm-settings).</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Allowlist d'hôtes de la garde d'egress SSRF sur l'appel LLM sortant du copilote (GAP-02, SP-45) — liste séparée par des virgules ; vide (défaut) = seules les plages réseau internes/privées sont bloquées, aucune restriction d'hôte supplémentaire. Mode souverain (SEC-22) : n'y lister que des hôtes hébergés dans l'UE ou sur votre réseau ; tout fournisseur d'organisation hors liste est refusé à l'enregistrement. Voir docs/conformite/flux-de-donnees.md.</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_MODEL</code></td>
+<td><code>str</code></td>
+<td><code>gpt-4o-mini</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_LLM_PROVIDER</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Vide (défaut) : le copilote est désactivé, le routeur POST /copilot/turn n'est pas monté, l'onglet n'apparaît pas dans le builder. "openai" active le fournisseur HTTP compatible OpenAI (chat completions + tool calling standard — vLLM/Ollama/LM Studio et la plupart des passerelles locales l'exposent aussi).</td>
+</tr>
+<tr>
+<td><code>CORE_MCP_AUDIENCE</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-mcp</code></td>
+<td>Audience distincte de CORE_OIDC_AUDIENCE — les tokens émis pour l'API REST du shell ne sont pas valides pour /mcp, et inversement.</td>
+</tr>
+<tr>
+<td><code>CORE_MCP_STATELESS</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>MCP sans état (pas d'en-tête mcp-session-id) : requis pour plusieurs réplicas <code>core</code> (ARC-32).</td>
+</tr>
+<tr>
+<td><code>CORE_MINIO_CONSOLE_PUBLISHED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_OIDC_AUDIENCE</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_OIDC_GROUPS_CLAIM</code></td>
+<td><code>str</code></td>
+<td><code>groups</code></td>
+<td>Claim du jeton OIDC portant les groupes de l'annuaire (liste de chaînes), lu pour alimenter l'appartenance aux groupes du cœur via le mapping administré (ARC-24, ADR 0022).</td>
+</tr>
+<tr>
+<td><code>CORE_OIDC_ISSUER</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_OIDC_JWKS_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>JWKS fetched from inside the core container, via the internal docker network — deliberately different from CORE_OIDC_ISSUER (which must match what a real browser's token actually carries as <code>iss</code>, i.e. the externally published port).</td>
+</tr>
+<tr>
+<td><code>CORE_OWS_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>True</code></td>
+<td>Services OGC en lecture servis par le cœur (ARC-11, ADR 0018) : WFS 2.0 (/v1/ows/wfs) + OGC API Tiles (/v1/collections/{id}/tiles/{tms}/{z}/{x}/{y}). "true" (défaut, ADR 0033) ; "false" ne monte aucune de ces routes. Même avec "true", une collection n'est exposée qu'après activation explicite (owsEnabled, PATCH /collections/{id}) ; mêmes droits, RLS et masquage de champs que l'API Features.</td>
+</tr>
+<tr>
+<td><code>CORE_OWS_WMS_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>True</code></td>
+<td>WMS 1.3.0 (/v1/ows/wms) + WMTS 1.0.0 (/v1/ows/wmts) rendus par le cœur (ARC-20, ADR 0020) : indépendant de CORE_OWS_ENABLED. "true" (défaut, ADR 0033) ; "false" ne monte aucune route. Même activation par collection (owsEnabled) ; lecture par la porte des Features (RLS, masquage, limites géographiques), plafonds d'entités/taille d'image.</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINE_CHECKPOINT_DIR</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Points de reprise d'un run de pipeline (retry/reprise par nœud) : répertoire local du worker et rétention (heures).</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINE_CHECKPOINT_RETENTION_HOURS</code></td>
+<td><code>float</code></td>
+<td><code>24</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Op de pipeline EXPÉRIMENTALES (messagerie email/Slack/SNS/Kinesis/RabbitMQ…, bases et entrepôts externes, OGC/STAC, routage, géocodage…) : jamais rejouées contre le vrai service. "false" (défaut) = masquées de la palette, refusées à l'écriture ET à l'exécution (config déjà enregistrée, cron, webhook). Liste et preuves : docs/revue/2026-10-16-ops-experimentales.md ; runbook docs/runbooks/2026-10-16-ops-experimentales.md.</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINE_FILE_IO_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>E/S fichier locales des pipelines (reader.file/writer.file) — "false" (défaut) hors périmètre serveur ; ne l'allumer que sciemment.</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_BLOB_MAX_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>1073741824</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_BLOB_MAX_FILES</code></td>
+<td><code>int</code></td>
+<td><code>100</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_BLOB_TIMEOUT_S</code></td>
+<td><code>int</code></td>
+<td><code>600</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_CONNECT_TIMEOUT_S</code></td>
+<td><code>int</code></td>
+<td><code>10</code></td>
+<td>Délais (secondes) et plafonds des lectures externes des pipelines, borne de l'aperçu, mémoire/disque temporaire de DuckDB (P16.03). Défauts ci-dessous.</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_CONNECTOR_MAX_PAGES</code></td>
+<td><code>int</code></td>
+<td><code>1000</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_CONNECTOR_MAX_ROWS</code></td>
+<td><code>int</code></td>
+<td><code>1000000</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_EGRESS_ALLOWLIST</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Allowlist d'hôtes pour la garde d'egress SSRF des connecteurs de pipeline (reader.connector.rest, SP-15f) — liste séparée par des virgules ; vide (défaut) = seules les plages réseau internes/privées sont bloquées, aucune restriction d'hôte supplémentaire.</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>5242880</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_HTTP_CALL_MAX_ROWS</code></td>
+<td><code>int</code></td>
+<td><code>10000</code></td>
+<td>transform.httpCall : plafond de lignes par nœud, taille max (octets décodés) d'une réponse et budget cumulé de réponses par nœud.</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_HTTP_CALL_MAX_TOTAL_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>268435456</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_PREVIEW_TIMEOUT_S</code></td>
+<td><code>float</code></td>
+<td><code>30</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_QUERY_TIMEOUT_S</code></td>
+<td><code>int</code></td>
+<td><code>60</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_PIPELINES_RUN_TIMEOUT_S</code></td>
+<td><code>float</code></td>
+<td><code>21600</code></td>
+<td>Durée maximale (s) d'un run de pipeline ; au-delà, le run échoue sans retry (AUD-029).</td>
+</tr>
+<tr>
+<td><code>CORE_PUBLIC_SUBMIT_POW_DISABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Preuve de travail (hashcash) de la soumission publique de collecte : EXIGÉE par défaut (0). "1" l'éteint (tests, démo) ; ne jamais le poser en production : les clients tiers doivent résoudre le défi <code>GET /v1/public/submit/{token}/challenge</code> (rupture v0.2.0, cf. CHANGELOG).</td>
+</tr>
+<tr>
+<td><code>CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT</code></td>
+<td><code>int</code></td>
+<td><code>1000</code></td>
+<td>Soumissions publiques acceptées par formulaire (jeton) et par heure, toutes IP confondues ; seules les soumissions acceptées comptent. Vide = 1000.</td>
+</tr>
+<tr>
+<td><code>CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Runs de pipeline simultanés (en file ou en cours) par tenant ; vide = pas de limite.</td>
+</tr>
+<tr>
+<td><code>CORE_QUOTA_MAX_COLLECTIONS_PER_TENANT</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Nombre maximal de collections par tenant, vide = pas de limite.</td>
+</tr>
+<tr>
+<td><code>CORE_QUOTA_MAX_ITEMS_PER_TENANT</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Nombre maximal d'items par tenant, vide = pas de limite.</td>
+</tr>
+<tr>
+<td><code>CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Les trois limites sont des ENTIERS (pas « 10GB ») : le cœur refuse de démarrer sur une valeur mal formée. Octets de stockage maximaux par tenant (défaut d'exemple : 10 Gio), vide = pas de limite. Cumule les 4 buckets tenant-préfixés + les 2 buckets de sortie de job (rendus d'export, bundles appexport).</td>
+</tr>
+<tr>
+<td><code>CORE_QUOTA_MAX_USERS_PER_TENANT</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Utilisateurs (comptes actifs) par tenant ; vide = pas de limite.</td>
+</tr>
+<tr>
+<td><code>CORE_QUOTAS_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Quotas par tenant (SP-58) — "false" (défaut) : aucune limite appliquée aux points de création (items/collections/stockage), comportement inchangé. "true" active la garde ; les 3 limites ci-dessous restent chacune vide = pas de limite pour cette ressource même capacité active (cf. app/quotas/service.py::max_items_per_tenant et consorts).</td>
+</tr>
+<tr>
+<td><code>CORE_RASTER_CONVERSION_TIMEOUT_SECONDS</code></td>
+<td><code>int</code></td>
+<td><code>900</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_RASTER_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Rasters COG (ARC-33, ADR 0024 : upload → validation/conversion COG côté worker → tuiles servies par le CŒUR via un proxy TiTiler sous can(), statistiques par zone) — "false" (défaut) ne monte pas le routeur app.raster. TiTiler reste sur le réseau interne (jamais publié) ; TITILER_URL ci-dessus s'applique aussi à cette capacité. S3_RASTER_BUCKET : figé en dur dans docker-compose.yml (comme S3_TERRAIN3D_BUCKET). TiTiler ne démarre qu'avec le profil <code>raster</code> (<code>docker compose --profile raster up -d</code>) ; scripts/install.sh règle ce flag selon ce profil.</td>
+</tr>
+<tr>
+<td><code>CORE_RASTER_MAX_UPLOAD_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>2147483648</code></td>
+<td>Taille max du raster uploadé (octets, défaut 2 Gio) et délai max de conversion GDAL (secondes, défaut 15 min), lus côté worker (ingest_raster_task).</td>
+</tr>
+<tr>
+<td><code>CORE_RATELIMIT_BACKEND</code></td>
+<td><code>str</code></td>
+<td><code>memory</code></td>
+<td>Backend du limiteur de débit : <code>postgres</code> (défaut, partagé entre réplicas <code>core</code>, ARC-32) ou <code>memory</code> (budget par process).</td>
+</tr>
+<tr>
+<td><code>CORE_RATELIMIT_SHARE_LINK_PER_MIN</code></td>
+<td><code>int</code></td>
+<td><code>60</code></td>
+<td>Budget par minute et par IP des liens de partage (route publique /v1/share-links/* et en-tête X-Share-Link-Token). Défaut 60.</td>
+</tr>
+<tr>
+<td><code>CORE_READ_ONLY_MODE</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>"true" pour une démo publique où toute écriture (REST + MCP) est refusée, quel que soit l'utilisateur, y compris admin ; "false" (défaut) en usage normal.</td>
+</tr>
+<tr>
+<td><code>CORE_ROUTING_URL</code></td>
+<td><code>str</code></td>
+<td>``</td>
+<td>Valhalla (MIT) en service externe, profil compose <code>routing</code> : <code>docker compose --profile routing up -d</code>. CORE_ROUTING_URL vide = POST /v1/routing/* répond 503 (service absent) ; avec le profil, mettre http://valhalla:8002 (le cœur et le worker en ont besoin). Garde d'egress : seul l'hôte de cette URL est joignable. Les données OSM sont à fournir par l'opérateur : déposer un extrait .pbf dans le volume <code>valhalla-data</code> (/custom_files) ou régler VALHALLA_TILE_URLS (URL(s) de .pbf, séparées par des espaces), puis laisser Valhalla construire ses tuiles au premier démarrage (minutes à heures selon l'extrait).</td>
+</tr>
+<tr>
+<td><code>CORE_SECRETS_MASTER_KEY</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>Clé maître AES-256 (32 octets, encodée base64) chiffrant les secrets connecteurs au repos. Générer avec : openssl rand -base64 32 Ne JAMAIS versionner la vraie valeur ; ce fichier ne contient qu'un exemple de format, pas une clé utilisable. Requise (pas de défaut) — le cœur refuse de démarrer sans elle (échec rapide, design SP-15e §4/§8).</td>
+</tr>
+<tr>
+<td><code>CORE_SHARE_LINK_TOKEN_SECRET</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>Secret HMAC signant les liens de partage à échéance (GAP-12, chantier 4.23) — même format que CORE_EXPORT_TOKEN_SECRET (chaîne quelconque), mais distinct : les deux ont une portée fonctionnelle différente (un lien de partage est présenté à un tiers externe, TTL de l'ordre du jour/semaine, révocable ; un jeton d'export authentifie un worker interne, TTL ~2 min, jamais révocable) — mélanger les deux secrets rendrait la rotation de l'un impossible sans invalider l'autre. Lu paresseusement, seulement quand un lien est réellement créé/résolu. Générer avec : openssl rand -base64 32</td>
+</tr>
+<tr>
+<td><code>CORE_SQL_EXECUTOR_TIMEOUT_S</code></td>
+<td><code>float</code></td>
+<td><code>60</code></td>
+<td>transform.sqlExecutor : durée max (s) d'une requête SQL lecture seule de pipeline, interrompue au-delà.</td>
+</tr>
+<tr>
+<td><code>CORE_STALLED_JOB_MINUTES</code></td>
+<td><code>int \| None</code></td>
+<td>``</td>
+<td>Seuil (minutes) au-delà duquel GET /v1/instance/status compte comme « bloqué » un job <code>doing</code> sans événement (REV-274c). Défaut 60 ; à relever si des jobs légitimes (gros import, pipeline) tournent plus longtemps.</td>
+</tr>
+<tr>
+<td><code>CORE_TERRAIN3D_CONVERSION_TIMEOUT_SECONDS</code></td>
+<td><code>int</code></td>
+<td><code>900</code></td>
+<td>Délai max de la conversion GDAL elle-même, en secondes (défaut 15 min) — passé ce délai, le job passe "error" plutôt que de bloquer la file terrain3d indéfiniment (conversion.convert_to_cog, process fils tué au délai — plus signal.alarm, cassé dans un thread worker procrastinate).</td>
+</tr>
+<tr>
+<td><code>CORE_TERRAIN3D_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Terrain DEM hébergé (upload GeoTIFF brut → conversion COG côté worker → proxy de tuiles terrarium via notre TiTiler) — "false" (défaut) ne monte pas le routeur app.terrain3d ; le sélecteur de DEM hébergé du shell disparaît aussi. Exige le profil compose <code>raster</code> (TiTiler) : scripts/install.sh remet ce flag à false sans lui.</td>
+</tr>
+<tr>
+<td><code>CORE_TERRAIN3D_MAX_UPLOAD_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>2147483648</code></td>
+<td>Taille max de l'upload GeoTIFF brut, en octets (défaut 2 Gio), vérifiée côté worker avant de lancer la conversion (convert_terrain3d_task).</td>
+</tr>
+<tr>
+<td><code>CORE_TILE_AGG_MAX_ZOOM</code></td>
+<td><code>int</code></td>
+<td><code>7</code></td>
+<td>REV-283a : une tuile vectorielle de plus de 5000 entités est remplacée par des cellules agrégées (propriété point_count, en-tête X-Tile-Aggregated) jusqu'à ce zoom inclus ; au-dessus, elle reste tronquée. 0 désactive l'agrégation.</td>
+</tr>
+<tr>
+<td><code>CORE_TILE_CACHE_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>67108864</code></td>
+<td>GEO-06 : cache serveur des tuiles vectorielles (mémoire de chaque processus core, en octets). Clé = tenant + version des données + rôle masqué + colonnes + limites géographiques + tuile : jamais partagé entre deux visibilités différentes. 0 désactive.</td>
+</tr>
+<tr>
+<td><code>CORE_TILE_PROXY_CACHE_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>67108864</code></td>
+<td>Cache et concurrence du proxy de tuiles TiTiler.</td>
+</tr>
+<tr>
+<td><code>CORE_TILE_PROXY_CONCURRENCY</code></td>
+<td><code>int</code></td>
+<td><code>16</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>CORE_TILESET3D_ENABLED</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Hébergement de tilesets 3D Tiles uploadés (zip → S3 → item, proxy de lecture authentifié) — "false" (défaut) ne monte pas le routeur app.tileset3d ; le point d'entrée d'upload du shell disparaît aussi.</td>
+</tr>
+<tr>
+<td><code>CORE_TILESET3D_MAX_ENTRIES</code></td>
+<td><code>int</code></td>
+<td><code>20000</code></td>
+<td>Garde-fous de validation du zip de tileset (lus par core/app/tileset3d/jobs.py) — optionnels, valeurs par défaut entre parenthèses, à ne surcharger que pour un usage atypique. Nombre maximal d'entrées du zip (défaut 20000).</td>
+</tr>
+<tr>
+<td><code>CORE_TILESET3D_MAX_ENTRY_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>2147483648</code></td>
+<td>Taille décompressée maximale d'une seule entrée, en octets (défaut 2 Gio), appliquée à la validation du zip à l'upload.</td>
+</tr>
+<tr>
+<td><code>CORE_TILESET3D_MAX_PROXY_READ_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>134217728</code></td>
+<td>Plafond de service par requête du proxy GET /tileset3d/{item_id}/{path}, en octets (défaut 128 Mio) — distinct (et bien plus bas) que le plafond de validation ci-dessus : une entrée validée mais plus grosse que ce plafond est refusée en 413 plutôt que servie.</td>
+</tr>
+<tr>
+<td><code>CORE_TILESET3D_MAX_TOTAL_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>21474836480</code></td>
+<td>Taille décompressée cumulée maximale, en octets (défaut 20 Gio).</td>
+</tr>
+<tr>
+<td><code>CORE_TRUSTED_PROXIES</code></td>
+<td><code>str</code></td>
+<td><code>127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7</code></td>
+<td>Proxys dont l'en-tête X-Forwarded-For est cru (liste d'IP/CIDR séparés par des virgules ; ne mettre « * » que si core n'est joignable QUE par le proxy). Défaut : loopback + réseaux privés RFC 1918 (sous-réseau Docker de Traefik). Distinct de TRUSTED_PROXY_IPS (entrée Traefik, mode proxy) : celui-ci couvre le saut Traefik → cœur. AUD-101 : en production, restreindre au sous-réseau du reverse-proxy ; toute machine de cette plage peut forger X-Forwarded-For.</td>
+</tr>
+<tr>
+<td><code>CORE_UPLOAD_MAX_BYTES</code></td>
+<td><code>int</code></td>
+<td><code>536870912</code></td>
+<td>Taille maximale (octets) d'un fichier importé, lu en mémoire par le cœur et le worker ; vide = 536870912 (512 Mio).</td>
+</tr>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Listées pour être découvrables ; ne pas les régler ici sauf besoin explicite. URL de base dérivées de PG_PASSWORD par le compose (cœur/worker, et worker CDC en direct).</td>
+</tr>
+<tr>
+<td><code>EXPORT_CORE_INTERNAL_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>AUD-133 : URL du cœur joignable depuis export-worker (réseau docker). Quand VITE_CORE_URL n'est pas joignable depuis ce conteneur (défaut local http://localhost:8200), l'export relaie les appels de la page vers cette URL : plus besoin de VITE_CORE_URL joignable des deux côtés pour un poste local. Le défaut du compose (http://core:8200) suffit ; ne surcharger que si le service cœur porte un autre nom.</td>
+</tr>
+<tr>
+<td><code>GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE</code></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+<td>Dérogation ponctuelle d'un <code>alembic downgrade</code> destructif (AUD-192), jamais en service.</td>
+</tr>
+<tr>
+<td><code>GEOSTUDIO_VERSION</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Tag des neuf images ghcr.io/tlenenao/geostudio-* à déployer (core, shell, postgis, titiler, backup, export-worker, appexport-runtime-builder, appexport-standalone, minio). <code>latest</code> suit la dernière image publiée : commode pour une première installation, mais NON reproductible — deux <code>docker compose pull</code> à deux dates donnent deux stacks différentes, et un rollback n'a plus rien à désigner. Ce défaut est donc un tag de release réel, publié par .github/workflows/release.yml — le remonter est un geste volontaire de mise à jour, pas un effet de bord d'un <code>docker compose pull</code>. À savoir (revue finale SP-21) : cette ligne est la seule qui décide du nombre de <code>:latest</code> dans le compose de production <strong>résolu</strong> (six si on la remet à <code>latest</code>). La mesure « 0 :latest » de SP-21 portait sur le compose de BASE — les images tierces (minio, keycloak, traefik, tailscale…), que nous pinnons nous-mêmes et qu'un opérateur ne choisit pas ; ce tag-ci est au contraire un choix d'opérateur, que <code>test_images_are_pinned</code> exempte pour cette raison sans rien affirmer sur sa valeur.</td>
+</tr>
+<tr>
+<td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Endpoint OTLP HTTP pour les traces/métriques de core/worker/cdc-worker. Positionné automatiquement par l'installeur guidé (scripts/install.sh) quand le profil compose <code>observability</code> est activé — vide sinon, sinon ces trois services retentent l'export en boucle contre un hôte qui n'existe pas (<code>otel-lgtm</code>), constaté en déploiement réel (bruit de log permanent, aucune requête applicative affectée mais gêne réelle au diagnostic).</td>
+</tr>
+<tr>
+<td><code>OTEL_SERVICE_NAME</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-core</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>PUBLIC_BASE_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Domaine PUBLIC du shell (SP-55, GAP-07) : utilisé par le cœur pour construire les URLs absolues de sitemap.xml/robots.txt et de l'aperçu social /sites/{slug}/social-preview (og:*, canonical). Distinct de CORE_BASE_URL ci-dessus (identité du cœur lui-même, pas du domaine public du shell) et de SHELL_BASE_URL plus bas (usage interne réseau Docker réservé à export-worker, jamais une URL publique valide). Un déploiement réel derrière un reverse proxy/domaine doit fixer cette valeur sur son URL publique joignable de l'extérieur (ex. https://gis.exemple.fr). D6 : c'est aussi l'origine autorisée dans la CSP de /sandbox/ (bridge.js des extensions isolées) — derrière Traefik, l'aligner sur https://${DOMAIN}, sinon en CORE_CSP_MODE=enforce toutes les extensions isolées sont bloquées.</td>
+</tr>
+<tr>
+<td><code>S3_ACCESS_KEY</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_APPEXPORTS_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-appexports</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_ATTACHMENTS_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-attachments</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_CDC_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-cdc</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_CDC_BUCKET_BASE_URI</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Couture de test : lac CDC sur disque local au lieu de S3 (jamais en production).</td>
+</tr>
+<tr>
+<td><code>S3_COMPLIANCE_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-compliance</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_ENDPOINT_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_EXPORTS_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-exports</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_MAPICONS_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-mapicons</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_PUBLIC_ENDPOINT_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>Hôte PUBLIC du stockage (RC-13) : base des liens signés (téléchargement d'export/rapport/bundle, envois présignés) remis à un navigateur ou à un destinataire hors réseau Docker. À renseigner dès que CORE_EXPORT_ENABLED ou CORE_APPEXPORT_ENABLED est allumé, et pour l'export asynchrone de données (au-delà de CORE_EXPORT_SYNC_MAX, téléchargé par lien présigné) : vide, les liens pointent sur http://minio:9000, injoignable. Le compose publie MinIO sur le port 9000 de l'hôte (ex. http://localhost:9000) ; derrière le proxy de production, exposer ce port ou router un hostname vers minio:9000. REV-315 : le cœur REFUSE de démarrer si cette variable est vide hors CORE_ENV=development. DEV UNIQUEMENT : le défaut ci-dessous est le dev local (MinIO publié sur l'hôte), inutilisable en production.</td>
+</tr>
+<tr>
+<td><code>S3_RASTER_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-raster</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_SECRET_KEY</code></td>
+<td><code>str \| None</code></td>
+<td><code>(secret, jamais documenté)</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_TERRAIN3D_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-terrain3d</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_THUMBNAILS_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-thumbnails</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_TILESET3D_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-tileset3d</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>S3_UPLOADS_BUCKET</code></td>
+<td><code>str</code></td>
+<td><code>geostudio-uploads</code></td>
+<td>(non documentée)</td>
+</tr>
+<tr>
+<td><code>SHELL_BASE_URL</code></td>
+<td><code>str \| None</code></td>
+<td>``</td>
+<td>URL interne (réseau docker) du service shell, utilisée UNIQUEMENT par export-worker pour naviguer vers la page runtime à exporter — jamais exposée publiquement. Le défaut du docker-compose.yml (http://shell:8300) suffit en développement ; à ne surcharger qu'en déploiement où le service shell n'est pas nommé "shell" sur le réseau docker.</td>
+</tr>
+<tr>
+<td><code>TITILER_URL</code></td>
+<td><code>str</code></td>
+<td><code>http://titiler:8000</code></td>
+<td>S3_TERRAIN3D_BUCKET : figé en dur dans docker-compose.yml, cf. le bloc S3/MinIO commenté plus haut dans ce fichier — pas une ligne à régler ici. URL interne (réseau docker) du service TiTiler — inchangée dans la plupart des déploiements, seule une topologie non standard la fait varier.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
