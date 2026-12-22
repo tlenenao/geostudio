@@ -185,3 +185,60 @@ def test_extension_contacting_hosts_requires_a_confirmed_mount(app_client):  # n
     assert result["mounts"] == [
         {"extensionId": "acme.gauge", "connectHosts": ["https://api.example.com"], "effects": []}
     ]
+
+
+# --- Descriptions étrangères traduites (ADR 0043 § 2 et § 7 ; tâche B15) ----------------------
+
+_A2UI = (
+    '[{"version": "1.0", "createSurface": {"surfaceId": "s", '
+    '"catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json", '
+    '"components": [{"id": "root", "component": "Text", "text": "Bonjour", "variant": "body"}]}}]'
+)
+
+
+def test_translates_an_openui_source(app_client):  # noqa: F811
+    with app_client:
+        result = call_tool(
+            app_client,
+            "compose_ui",
+            {"format": "openui", "source": 'root = TextContent("Bonjour", "large")'},
+        )
+    assert result["document"]["kind"] == "dashboard"
+    assert result["document"]["schemaVersion"] == CURRENT_SCHEMA_VERSION
+    [item] = result["document"]["layout"]["items"]
+    assert (item["widget"], item["props"]["text"]) == ("text", "Bonjour")
+    assert len(result["uiSha256"]) == 64
+
+
+def test_translates_an_a2ui_source(app_client):  # noqa: F811
+    with app_client:
+        result = call_tool(app_client, "compose_ui", {"format": "a2ui", "source": _A2UI})
+    [item] = result["document"]["layout"]["items"]
+    assert (item["widget"], item["props"]["text"]) == ("text", "Bonjour")
+
+
+def test_refused_translation_lists_the_unsupported_nodes(app_client):  # noqa: F811
+    with app_client:
+        text = call_tool_expecting_error(
+            app_client,
+            "compose_ui",
+            {"format": "openui", "source": 'root = Button("Go")'},
+        )
+        unknown = call_tool_expecting_error(
+            app_client, "compose_ui", {"format": "html", "source": "<p>x</p>"}
+        )
+    assert "compose_ui: refused" in text and "Button" in text
+    assert "unsupported_format" in unknown
+
+
+def test_requires_exactly_one_input_form(app_client):  # noqa: F811
+    with app_client:
+        both = call_tool_expecting_error(
+            app_client,
+            "compose_ui",
+            {"document": _doc("x"), "format": "openui", "source": "root = Separator()"},
+        )
+        none = call_tool_expecting_error(app_client, "compose_ui", {})
+        no_source = call_tool_expecting_error(app_client, "compose_ui", {"format": "openui"})
+    for text in (both, none, no_source):
+        assert "either `document`, or `format` with `source`" in text
