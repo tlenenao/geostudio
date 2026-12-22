@@ -299,3 +299,17 @@ test("TTL 30 j : réseau coupé, la saisie expirée reste ; seul un passage comp
   expect(await engine.syncNow()).toMatchObject({ sent: 1, purged: 1, remaining: 0 });
   expect(await getEntry(A, old.opId)).toBeUndefined();
 });
+
+test("TTL 30 j : une saisie expirée en attente de réessai n'est pas purgée sans avoir été retentée", async () => {
+  const s = fakeServer();
+  const e = await add({ nom: "vieille" });
+  clock.t += PENDING_MAX_AGE_MS + 10;
+  s.hooks.failCreate = () => new CoreUnreachableError();
+  const engine = createSyncEngine({ ownerKey: A, transport: s.transport, env });
+  await engine.syncNow();
+  s.hooks.failCreate = null;
+  clock.t += 1; // retour au premier plan avant l'échéance du réessai : rien n'est tenté
+  expect(await engine.syncNow()).toMatchObject({ sent: 0, purged: 0, remaining: 1 });
+  clock.t = (await getEntry(A, e.opId))!.nextTryAt + 1;
+  expect(await engine.syncNow()).toMatchObject({ sent: 1, purged: 0 });
+});

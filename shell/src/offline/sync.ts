@@ -167,10 +167,15 @@ export function createSyncEngine(opts: {
     if (!paused) {
       // Envoyer AVANT d'expirer : une saisie de plus de 30 j encore envoyable part au lieu
       // d'être perdue. La purge n'a lieu qu'après un passage complet (ni pause ni réessai),
-      // jamais pendant qu'un réseau coupé empêche d'envoyer.
+      // jamais pendant qu'un réseau coupé empêche d'envoyer — ni tant qu'une saisie attend son
+      // réessai : sautée ici, elle serait purgée sans avoir été retentée.
       let completed = true;
       for (const entry of await listEntries(ownerKey)) {
-        if (!ACTIVE.has(entry.state) || entry.nextTryAt > now()) continue;
+        if (!ACTIVE.has(entry.state)) continue;
+        if (entry.nextTryAt > now()) {
+          completed = false;
+          continue;
+        }
         const out = await sendOne(entry);
         if (out === "sent") summary.sent++;
         else if (out === "conflict") summary.conflicts++;
