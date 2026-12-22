@@ -12,6 +12,11 @@ a plus de repli sur `latest`).
 | Oracle Cloud (Ampere A1, arm64, tier gratuit) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md) | cloud, arm64 |
 | Kubernetes | [runbook Helm](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | cluster existant |
 
+**Une organisation = une instance** (une instance = un tenant, ADR 0037) : toutes les
+requêtes d'une instance appartiennent au tenant `default`, rien ne choisit un autre tenant.
+L'isolation entre organisations est celle de deux déploiements distincts ; servir une
+nouvelle organisation, c'est installer une nouvelle instance.
+
 ## Compose (cas général)
 
 ```bash

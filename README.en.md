@@ -38,7 +38,8 @@ the guides below.
   variables, themes, undo/redo, export as a Static/Connected/Standalone bundle.
 - **Import and manage your data**: GeoJSON, CSV, GeoPackage, zipped Shapefile,
   KML, XLSX, GeoParquet… dropped into the app become a PostGIS collection with
-  automatic multi-tenant RLS; an existing table can also be registered as a
+  PostGIS RLS bound to the instance's tenant (one instance = one tenant, ADR 0037);
+  an existing table can also be registered as a
   collection; forms with attachments (photos, documents) per entity.
 - **Automate without code**: graph-based ETL pipelines (REST/Postgres/BigQuery/
   MSSQL/Oracle/object readers, spatial and tabular transformations — a catalogue

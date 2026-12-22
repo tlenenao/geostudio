@@ -12,6 +12,11 @@ there is no longer a fallback to `latest`).
 | Oracle Cloud (Ampere A1, arm64, free tier) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md) | cloud, arm64 |
 | Kubernetes | [Helm runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | existing cluster |
 
+**One organisation = one instance** (one instance = one tenant, ADR 0037): every request
+to an instance belongs to the `default` tenant, nothing selects another tenant. Isolation
+between organisations is that of two separate deployments; serving a new organisation
+means installing a new instance.
+
 ## Compose (general case)
 
 ```bash
