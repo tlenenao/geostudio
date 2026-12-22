@@ -211,3 +211,17 @@ def test_manifest_matches_the_locked_duckdb_version():
     assert f"duckdb=={lock['duckdb']}" in standalone
     for ext in lock["extensions"].values():
         assert set(ext["sha256"]) == {"linux_amd64", "linux_arm64"}
+
+
+def test_pip_audit_exceptions_are_justified_and_not_expired():
+    """Chaque `--ignore-vuln` de ci.yml est couvert par une date d'expiration future (d25 §9)."""
+    import datetime
+
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    ignores = re.findall(r"--ignore-vuln\s+(\S+)", ci)
+    assert ignores, "aucune exception pip-audit : retirer ce test et le commentaire de ci.yml"
+    m = re.search(r"PIP_AUDIT_EXPIRES:\s*(\d{4}-\d{2}-\d{2})", ci)
+    assert m, "exceptions pip-audit sans PIP_AUDIT_EXPIRES"
+    assert datetime.date.fromisoformat(m.group(1)) > datetime.date.today(), (
+        "exceptions pip-audit expirées : réexaminer chaque avis (correctif publié ?) ou prolonger"
+    )

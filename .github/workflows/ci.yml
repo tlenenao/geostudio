@@ -296,7 +296,19 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
-      - run: uv run pip-audit --strict
+      # Risques acceptés (décision du propriétaire, 2026-12-22), sans correctif publié.
+      # Chaque --ignore-vuln est justifié ici et expire : test_supply_chain_guards.py échoue
+      # passé PIP_AUDIT_EXPIRES. Retirer dès qu'un correctif existe.
+      # - orjson 3.13.0 (dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt
+      #   (connecteurs de pipelines), jamais importé par app/ ; aucun correctif amont.
+      # - pillow CVE-2026-137940 : ImageMath uniquement ; app/ows/render.py n'utilise que
+      #   Image et ImageDraw (inatteignable).
+      # PIP_AUDIT_EXPIRES: 2027-03-01
+      - run: >-
+          uv run pip-audit --strict
+          --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+          --ignore-vuln CVE-2026-137940
       # AUD-111 : GPL/AGPL refusées, LGPL seulement si déclarée dans license-exceptions.json.
       - run: uv run python scripts/check_licenses.py license-exceptions.json
 
