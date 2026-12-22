@@ -1,0 +1,20 @@
+# Sources : archive — docs/FREE_PROVIDER_ROUTING.md (OpenRouter : variantes `:free` exactes,
+# 20 RPM publiés ; TPM/TPD = garde-fous locaux) et free_only_gateway.py (FREE_POLICIES["openrouter"]).
+# L'archive n'a PAS de liste d'identifiants : `google/gemma-4-26b-a4b-it:free` n'y apparaît que comme
+# donnée de test. Ni contexte ni max_output ne sont dans l'archive (valeurs prudentes, guardrail).
+# rpd : quota réel lu en direct via GET /api/v1/key dans l'archive, ici plafond local.
+# À confirmer par providers check --live (Task 16)
+id = "openrouter"
+enabled = false
+protocol = "openai-chat"
+base_url = "https://openrouter.ai/api/v1"
+key_env = "OPENROUTER_API_KEY"
+data_use = "may_train"
+
+[[models]]
+id = "google/gemma-4-26b-a4b-it:free"
+family = "gemma"
+context = 32000
+max_output = 4096
+limit_source = "guardrail"
+limits = { rpm = 20, rpd = 50, tpm = 12000, tpd = 50000 }

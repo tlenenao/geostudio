@@ -1,0 +1,18 @@
+# AI Horde (crowdsourcé, anonyme) : l'archive n'y fait référence qu'au commit « keep anonymous AI Horde
+# only » ; aucune URL, aucun modèle, aucune limite n'y figure. Tout ci-dessous est un emplacement.
+# Désactivé, entraînement/journalisation possible.
+# À confirmer par providers check --live (Task 16)
+id = "aihorde"
+enabled = false
+protocol = "openai-chat"
+base_url = "https://oai.aihorde.net/v1"
+key_env = "AIHORDE_API_KEY"
+data_use = "may_train"
+
+[[models]]
+id = "to-confirm"
+family = "aihorde-unknown"
+context = 4096
+max_output = 512
+limit_source = "guardrail"
+limits = { rpm = 2, rpd = 20 }

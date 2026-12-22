@@ -1,0 +1,18 @@
+# Sources : archive — free_only_gateway.py (FREE_POLICIES["nvidia"]) ;
+# https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b (liste « Free Endpoint »).
+# Limites = PLAFONDS LOCAUX prudents (guardrail), non publiés par NVIDIA.
+# Consentement d'usage des données accepté par le propriétaire (archive : NVIDIA_FREE_DATA_USE_ACCEPTED).
+id = "nvidia"
+enabled = true
+protocol = "openai-chat"
+base_url = "https://integrate.api.nvidia.com/v1"
+key_env = "NVIDIA_API_KEY"
+data_use = "may_train"
+
+[[models]]
+id = "nvidia/nemotron-3-ultra-550b-a55b"
+family = "nemotron"
+context = 1000000
+max_output = 16384
+limit_source = "guardrail"
+limits = { rpm = 1, rpd = 10, tpm = 8000, tpd = 40000 }

@@ -1,0 +1,46 @@
+# Sources : archive — docs/FREE_PROVIDER_ROUTING.md et free_only_gateway.py
+# (FREE_POLICIES["gemini"]). Les limites sont des PLAFONDS LOCAUX prudents
+# (guardrail), pas le quota publié par Google (quotas par projet/modèle, à lire dans AI Studio).
+# L'archive exige que le projet soit confirmé au palier gratuit (GEMINI_FREE_TIER_CONFIRMED)
+# avant tout usage : à vérifier côté workflow avant d'exposer la clé.
+# `context` n'est pas dans l'archive : valeur prudente (guardrail), à confirmer (Task 16).
+# reset_hour_utc = 8 : minuit Pacifique en UTC (à vérifier en Task 16).
+id = "gemini"
+enabled = true
+protocol = "openai-chat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+key_env = "GEMINI_API_KEY"
+data_use = "may_train"
+reset_hour_utc = 8
+
+[[models]]
+id = "gemini-3.8-flash"
+family = "gemini-flash"
+context = 32000
+max_output = 8192
+limit_source = "guardrail"
+limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
+
+[[models]]
+id = "gemini-3.6-flash"
+family = "gemini-flash"
+context = 32000
+max_output = 8192
+limit_source = "guardrail"
+limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
+
+[[models]]
+id = "gemini-3.5-flash-lite"
+family = "gemini-flash-lite"
+context = 32000
+max_output = 8192
+limit_source = "guardrail"
+limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
+
+[[models]]
+id = "gemini-3.1-flash-lite"
+family = "gemini-flash-lite"
+context = 32000
+max_output = 8192
+limit_source = "guardrail"
+limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
