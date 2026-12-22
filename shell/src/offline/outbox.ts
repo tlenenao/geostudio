@@ -235,6 +235,14 @@ export async function touchKit(ownerKey: string, key: string, now = Date.now()):
   });
 }
 
+export async function deleteKit(ownerKey: string, key: string): Promise<void> {
+  await inTx(["kits"], "readwrite", async (tx) => {
+    const store = tx.objectStore("kits");
+    const rec = (await wrap(store.get(key))) as KitRecord | undefined;
+    if (rec && rec.ownerKey === ownerKey) store.delete(key);
+  });
+}
+
 export async function purgeKits(): Promise<void> {
   await inTx(["kits"], "readwrite", async (tx) => {
     tx.objectStore("kits").clear();

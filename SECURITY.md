@@ -106,6 +106,10 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   Revoking the Keycloak session of a lost device stops sending, not local reading.
   Unsent entries expire 30 days after creation; signing out on the device
   clears form kits and, when nothing is waiting to be sent, the local queue.
+  A collection patched with `offlineEnabled: false` (ADR 0038 option 5, meant
+  for C3 data) is flagged `offline: false` in its schema and collect kits: the
+  shell then never queues an entry nor keeps the kit on the device (an app form
+  whose schema could not be loaded still queues).
 - **Embed origin restriction stops framing, not reading (SEC-17).** A share
   link may list the sites allowed to frame `/embed/:token`. The core computes
   the page's `frame-ancestors` for that link and the shell's nginx sets it

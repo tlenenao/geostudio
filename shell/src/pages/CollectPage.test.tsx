@@ -194,3 +194,28 @@ test("cœur injoignable pendant l'envoi : mise en file avec le même clientOpId"
   await waitFor(() => expect(submitPublic.mock.calls.length).toBeGreaterThanOrEqual(2));
   expect(submitPublic.mock.calls[1][2].clientOpId).toBe(submitPublic.mock.calls[0][2].clientOpId);
 });
+
+test("collection interdite hors ligne (ADR 0038 option 5) : rien n'est mis en file, l'échec est affiché", async () => {
+  fetchPublicKit.mockResolvedValue(
+    kit({
+      schema: {
+        geometry: { column: "geom", type: "Point", srid: 4326 },
+        fields: [{ name: "nom", type: "string", required: true, label: "Nom" }],
+        offline: false,
+      },
+    }),
+  );
+  const { CoreUnreachableError } = await import("../api/CoreUnreachableError");
+  submitPublic.mockRejectedValue(new CoreUnreachableError());
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByLabelText(/^Nom/);
+  await user.type(screen.getByLabelText(/^Nom/), "Marie");
+  await user.click(screen.getByRole("button", { name: "Envoyer" }));
+  await waitFor(() => expect(submitPublic).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText(/Hors-ligne : saisie enregistrée/)).toBeNull();
+  expect(screen.queryByText("En attente d'envoi")).toBeNull();
+  expect(screen.getByLabelText(/^Nom/)).toHaveValue("Marie");
+  online.mockRestore();
+});

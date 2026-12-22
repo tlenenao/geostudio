@@ -45,7 +45,7 @@ collecte ; seule la classe décide si le hors-ligne convient.
 | C0 public | relevés destinés à l'open data, inventaires de mobilier urbain | oui |
 | C1 interne | observations techniques, état d'ouvrages, identifiant pseudonyme de l'agent | oui |
 | C2 personnel ordinaire | nom ou téléphone d'un riverain, photo où une personne est reconnaissable, position d'un domicile | oui, sur appareil professionnel verrouillé, file vidée en fin de mission ; signaler la perte de l'appareil |
-| C3 sensible | santé, données de l'article 9 RGPD, infractions, mineurs, personnes vulnérables localisées, espèces protégées localisées, secrets d'exploitation | **non**. Tant que le drapeau `offline: false` par collection (ADR 0038, option 5) n'est pas livré, tout formulaire de collecte peut mettre en file : ne pas en publier sur une collection C3 |
+| C3 sensible | santé, données de l'article 9 RGPD, infractions, mineurs, personnes vulnérables localisées, espèces protégées localisées, secrets d'exploitation | **non**. Poser `offlineEnabled: false` sur la collection (`PATCH /v1/collections/{id}`, ADR 0038 option 5) : schéma et kits portent alors `offline: false`, la page publique et le formulaire d'app ne mettent rien en file et le kit n'est pas gardé sur l'appareil. Limite : un formulaire d'app dont le schéma n'a pas pu être chargé met encore en file. Pas encore de case dans l'écran d'administration |
 
 ## Diagnostiquer une saisie qui ne part pas
 

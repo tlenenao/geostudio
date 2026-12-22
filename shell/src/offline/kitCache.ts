@@ -3,7 +3,7 @@
 // réécrire) ; hors ligne : dernier kit connu ; jamais chargé et hors ligne : erreur explicite.
 import { CoreUnreachableError } from "../api/CoreUnreachableError";
 import type { CollectKit } from "../api/types";
-import { getKit, putKit, touchKit } from "./outbox";
+import { deleteKit, getKit, putKit, touchKit } from "./outbox";
 
 export type KitResult = {
   kit: CollectKit;
@@ -54,6 +54,8 @@ export async function loadKit(
     await safely(() => touchKit(ownerKey, key, now), undefined);
     return { kit: cached.kit, fromCache: false, expired: false };
   }
-  await safely(() => putKit(ownerKey, key, fresh, now), undefined);
+  // ADR 0038 option 5 : collection interdite hors ligne, rien n'est gardé sur l'appareil.
+  if (fresh.schema.offline === false) await safely(() => deleteKit(ownerKey, key), undefined);
+  else await safely(() => putKit(ownerKey, key, fresh, now), undefined);
   return { kit: fresh, fromCache: false, expired: false };
 }

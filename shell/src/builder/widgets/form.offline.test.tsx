@@ -36,10 +36,12 @@ const fields = [
 function setup(
   enqueue: OutboxApi["enqueue"],
   createFeature = vi.fn().mockResolvedValue({ id: 1 }),
+  getCollectionSchema?: ItemClient["getCollectionSchema"],
 ) {
   const client = {
     createFeature,
     getCollectionPermission: vi.fn().mockResolvedValue(true),
+    ...(getCollectionSchema ? { getCollectionSchema } : {}),
   } as unknown as ItemClient;
   const api: OutboxApi = {
     ownerKey: "t:u",
@@ -112,4 +114,24 @@ test("en ligne mais cœur injoignable : l'envoi échoue puis la saisie est mise 
   await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
   const key = (createFeature.mock.calls[0][2] as { idempotencyKey: string }).idempotencyKey;
   expect((enqueue.mock.calls[0][0] as { opId: string }).opId).toBe(key);
+});
+
+test("collection interdite hors ligne (ADR 0038 option 5) : aucune mise en file, même hors réseau", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const schema = vi.fn().mockResolvedValue({
+    collection: "incidents",
+    pk: "id",
+    geometry: null,
+    fields: [{ name: "titre", type: "string", required: true }],
+    offline: false,
+  });
+  const createFeature = vi.fn().mockRejectedValue(new CoreUnreachableError());
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  setup(enqueue, createFeature, schema);
+  await waitFor(() => expect(schema).toHaveBeenCalled());
+  await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(createFeature).toHaveBeenCalledTimes(1));
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
 });

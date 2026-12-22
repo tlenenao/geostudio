@@ -391,7 +391,10 @@ export function FormComponent({
     const geometry = geometryNow;
     // L8 : hors réseau, une CRÉATION part dans la file locale (jamais une modification : elle
     // exige l'ETag courant). Le formulaire n'est vidé qu'une fois l'écriture locale réussie.
-    const queueable = editingId === null && outbox !== null;
+    // ADR 0038 option 5 : jamais pour une collection interdite hors ligne.
+    // Limite : schéma inconnu (requête échouée) = file permise, comme avant l'option 5 ;
+    // fermer ce cas exigerait un schéma mis en cache sur l'appareil.
+    const queueable = editingId === null && outbox !== null && schemaQuery.data?.offline !== false;
     if (queueable && navigator.onLine === false) {
       await queueEntry(properties, geometry);
       return;

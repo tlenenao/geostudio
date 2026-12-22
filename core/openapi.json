@@ -2655,6 +2655,17 @@
             ],
             "title": "Lineage"
           },
+          "offlineEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offlineenabled"
+          },
           "owsEnabled": {
             "anyOf": [
               {

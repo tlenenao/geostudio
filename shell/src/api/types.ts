@@ -760,6 +760,8 @@ export type CollectionSchema = {
   geometry: { column: string; type: string | null; srid: number; required?: boolean } | null;
   fields: CollectionSchemaField[];
   subtypes?: CollectionSubtypes;
+  /** ADR 0038 option 5 : présent (false) seulement si la collection interdit la collecte hors ligne. */
+  offline?: false;
 };
 
 // L8 : kit de collecte (GET /collections/{id}/collect-kit, GET /public/submit/{token}/kit) : tout

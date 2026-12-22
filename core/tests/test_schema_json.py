@@ -124,3 +124,13 @@ def test_geometry_required_is_exposed_only_when_set():
     assert "required" not in table_info_to_schema(info)["geometry"]
     required = dataclasses.replace(info, geometry_required=True)
     assert table_info_to_schema(required)["geometry"]["required"] is True
+
+
+def test_offline_flag_is_exposed_only_when_offline_is_disabled():
+    """ADR 0038 option 5 : `offline: false` seulement quand la collection l'interdit."""
+    import dataclasses
+
+    info = _info([])
+    assert "offline" not in table_info_to_schema(info)
+    off = dataclasses.replace(info, offline_enabled=False)
+    assert table_info_to_schema(off)["offline"] is False

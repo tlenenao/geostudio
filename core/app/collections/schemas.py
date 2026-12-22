@@ -159,6 +159,7 @@ class CollectionPatch(BaseModel):
     editable: bool | None = None
     geometryRequired: bool | None = None
     owsEnabled: bool | None = None
+    offlineEnabled: bool | None = None
     attachmentFields: list[AttachmentFieldSpec] | None = None
     sensitiveFields: list[str] | None = None
     # ARC-13 : null explicite (subtypes) = effacer ; fieldDomains {} = effacer tous.

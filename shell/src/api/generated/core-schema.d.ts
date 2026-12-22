@@ -5339,6 +5339,8 @@ export interface components {
             licenseUri?: string | null;
             /** Lineage */
             lineage?: string | null;
+            /** Offlineenabled */
+            offlineEnabled?: boolean | null;
             /** Owsenabled */
             owsEnabled?: boolean | null;
             /** Producer */
