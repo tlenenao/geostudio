@@ -1,0 +1,67 @@
+# ADR 0041 — Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée
+
+- Statut : **proposée** (2026-12-22)
+- Source : plan `docs/superpowers/plans/2026-12-22-gsllm-stack-automatisation-llm.md` ; piège n°12 de `CLAUDE.md`
+  (un constat est une hypothèse).
+
+## Contexte
+
+La branche `origin/agent/runtime-reliability-p0-p1` (archivée par tag, jamais fusionnée) a produit une
+automatisation LLM de ~3 500 lignes de passerelle et d'orchestrateur, avec la politique par fournisseur
+écrite en dur (`kilo`, `nvidia`, `cloudflare` dans le code), des modules spéculatifs et un « registre P2 »
+imposé dans `CLAUDE.md`. Elle a généré beaucoup de bruit (issues et PR peu vérifiées). Surtout, elle
+présente une **faille d'injection** : le texte d'une issue, d'une PR ou d'un commentaire entre tel quel
+dans le prompt, et le job qui appelle le modèle détient aussi des droits d'écriture GitHub. Un texte
+hostile peut donc piloter une écriture.
+
+## Décision
+
+Une pile `tools/gsllm/`, Python stdlib seule, en quatre couches :
+
+1. **Fournisseurs = données** : un manifeste TOML par fournisseur ; aucune logique par fournisseur dans le
+   code ; protocoles = adaptateurs enregistrés (`openai-chat` d'abord).
+2. **Registre de quotas + routeur**, politique « use it or lose it » (dépenser avant la remise à zéro).
+   Gratuit seulement, fermé par défaut : modèle hors manifeste, fournisseur sans clé ou `data_use` non
+   accepté = jamais routé. Aucun repli payant ; un 429/402 bloque la route.
+3. **Pipeline adverse** : proposer, contester (autre famille de modèle), vérifier mécaniquement (les
+   citations existent dans le code au SHA donné), juger. Seul le survivant est publiable.
+4. **Jobs séparés** : `collect` (lecture) → `think` (clés fournisseurs, aucun jeton d'écriture) → `publish`
+   (écriture d'issues, aucun LLM, aucune clé fournisseur) → `persist` (une seule branche d'état, liste
+   blanche de chemins). Garde par test.
+
+Toute donnée non fiable n'entre dans un prompt qu'encadrée par `sanitize.wrap_untrusted`. Une sortie LLM
+n'est jamais appliquée : constat publiable (issue `llm-finding`) ou état seulement.
+
+## Règles de consentement
+
+- Chaque manifeste déclare `data_use` explicitement (entraînement sur les prompts, rétention).
+- Un fournisseur n'est routable que si son `data_use` est accepté via la variable de dépôt
+  `GSLLM_DATA_USE_ACCEPTED` (liste de fournisseurs). Par défaut vide : rien ne part.
+- Une clé = un compte par fournisseur ; pas de rotation de comptes pour contourner un quota.
+
+## Conséquences
+
+- Ajouter ou retirer un fournisseur = un fichier TOML, sans code.
+- Plafonds gratuits faibles : la pile priorise la valeur, elle ne « brûle » pas à vide.
+- Qualité des modèles gratuits non garantie, d'où la vérification mécanique et la contestation croisée.
+- Le constat reste une hypothèse : Claude le reproduit avant d'agir.
+- Les 9 variables/secrets existants sont réutilisés.
+
+## Alternatives rejetées
+
+- **Fusionner la branche archivée** : politique en dur, 3 500 lignes non revues, faille d'injection
+  structurelle, doc imposée dans `CLAUDE.md`.
+- **GitHub Models seul** : un seul fournisseur, plafond unique, aucune contestation par une autre famille
+  de modèle.
+- **Supprimer toute automatisation** : perd la revue adverse des changements de Claude et l'audit tournant,
+  pour un coût nul tant que les quotas sont gratuits.
+
+## Limites assumées
+
+Quotas gratuits susceptibles de changer sans préavis (valeurs à revérifier, Task 6) ; précision des
+modèles gratuits inégale ; pas de garantie de disponibilité.
+
+## Critère de clôture
+
+7 jours en mode `dry-run`, précision des constats ≥ 50 % jugée par Claude (reproduction), puis
+`GSLLM_PUBLISH=on` et passage du statut à « acceptée ».
