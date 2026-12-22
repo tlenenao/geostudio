@@ -10,7 +10,15 @@ Contracts:
 - Every reservation is settled or released, whatever is raised (``finally: release``; release
   after settle is a no-op). A ProviderError blocks the route and records one failure.
 - Statuses: confirmed | refuted | unverified | single-family. Only an ``upheld`` verdict from a
-  different family confirms; anything unparseable stays unverified.
+  different family confirms; anything unparseable stays unverified. ``single-family`` only when
+  NO usable provider of another family is configured (``Router.has_other_family``); another family
+  that is blocked, exhausted or failing leaves the finding ``unverified`` (retried later).
+- QuotaExceeded at reservation blocks the route for QUOTA_BLOCK seconds (no call, no failure recorded).
+- Router bookkeeping: exactly one ok/fail per provider call. A refuted finding records
+  ``accepted=False`` for the proposer (weak negative signal, machine-judged); an LLM ``upheld``
+  never records ``accepted=True`` (precision gains stay human-feedback driven).
+- ``aborted``/``abort_reason`` (no-route | provider | format) say why run() returned [] without
+  a genuine answer; reset at each run.
 - ``Verdict.notes`` holds verify reasons and the challenger's reason: model text, to defang
   before publishing (Task 12).
 """
@@ -33,6 +41,7 @@ MAX_VERDICT_CHARS = 20000
 MAX_REASON = 500
 BLOCK_SECONDS = {"gone": 86400, "auth": 21600}
 DEFAULT_BLOCK = 300
+QUOTA_BLOCK = 60
 VERDICTS = {"upheld": "confirmed", "refuted": "refuted", "unclear": "unverified"}
 
 SCHEMA_HINT = ('Schéma : {"findings":[{"kind":"bug|security|test-gap|doc-drift|stale-issue",'
@@ -78,6 +87,7 @@ class Panel:
     def __init__(self, router, ledger, env, read_file, call=_client.chat):
         self.router, self.ledger, self.env, self.read_file, self.call = router, ledger, env, read_file, call
         self.calls_made = 0
+        self.aborted, self.abort_reason = False, None
 
     # -- metered call ----------------------------------------------------
     def _ask(self, route, messages, need: Need) -> str:
@@ -85,7 +95,11 @@ class Panel:
         p, m = route.provider, route.model
         est_out = min(need.est_output, m.max_output)
         tokens = need.est_input + est_out
-        token = self.ledger.reserve(route.key, {"rpm": 1, "rpd": 1, "tpm": tokens, "tpd": tokens}, m.limits, p.reset_hour_utc)
+        try:
+            token = self.ledger.reserve(route.key, {"rpm": 1, "rpd": 1, "tpm": tokens, "tpd": tokens}, m.limits, p.reset_hour_utc)
+        except QuotaExceeded:
+            self.ledger.block(route.key, self.router.clock() + QUOTA_BLOCK, "quota")
+            raise
         try:
             self.calls_made += 1
             try:
@@ -121,15 +135,17 @@ class Panel:
 
     # -- phases ----------------------------------------------------------
     def _propose(self, messages: list):
-        """Returns (route, findings) or (None, []). At most 2 calls."""
+        """Returns (route, findings) or (None, []) with abort_reason set. At most 2 calls."""
         need = _need(messages)
         route = self.router.pick(need)
+        self.abort_reason = "no-route"
         attempts, fallback_used, retry_used = 0, False, False
         while route is not None and attempts < 2:
             attempts += 1
             try:
                 text = self._ask(route, messages, need)
             except (ProviderError, QuotaExceeded):
+                self.abort_reason = "provider"
                 if fallback_used:
                     break
                 fallback_used = True
@@ -139,21 +155,26 @@ class Panel:
             try:
                 found = parse_findings(text)
             except ValueError:
+                self.abort_reason = "format"
                 self.router.record(route, ok=False)
                 if retry_used:
                     break
                 retry_used = True
                 messages = messages + [{"role": "user", "content": FIX_PROMPT}]
+                need = _need(messages)
                 continue
             self.router.record(route, ok=True)
+            self.abort_reason = None
             return route, found
         return None, []
 
     def run(self, task: str, context: str, theme: str) -> list:
+        self.aborted, self.abort_reason = False, None
         wrapped_context = wrap_untrusted("contexte", context)
         user = "\n\n".join([PROPOSE_PROMPT.format(task=task, theme=theme), SCHEMA_HINT, wrapped_context])
         proposer, found = self._propose([{"role": "system", "content": SYSTEM_RULES}, {"role": "user", "content": user}])
         if proposer is None:
+            self.aborted = True
             return []
         out, challenged, fallback_used = [], 0, False
         for f in found:
@@ -179,7 +200,10 @@ class Panel:
             exclude = frozenset({proposer.model.family})
             challenger = self.router.pick(need, exclude_families=exclude)
             if challenger is None:
-                out.append(Verdict(f, fp, "single-family", base, ("aucun contestataire d'une autre famille",)))
+                if self.router.has_other_family(need, proposer.model.family):
+                    out.append(Verdict(f, fp, "unverified", base, ("contestataire indisponible (bloqué ou épuisé)",)))
+                else:
+                    out.append(Verdict(f, fp, "single-family", base, ("aucun contestataire d'une autre famille",)))
                 continue
             challenged += 1
             text = None
@@ -202,7 +226,7 @@ class Panel:
                 out.append(Verdict(f, fp, "unverified", models, ("verdict du contestataire illisible",)))
                 continue
             status = VERDICTS[parsed[0]]
-            if status != "unverified":
-                self.router.record(proposer, ok=True, accepted=status == "confirmed")
+            if status == "refuted":
+                self.router.record(proposer, ok=None, accepted=False)
             out.append(Verdict(f, fp, status, models, (parsed[1],)))
         return out

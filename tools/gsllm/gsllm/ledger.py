@@ -114,6 +114,11 @@ class Ledger:
                 if obs and self._fresh(obs, now):
                     obs["remaining"] = max(0, obs["remaining"] - amount)
 
+    def pending_count(self) -> int:
+        """Number of in-flight reservations (read-only, for callers and tests)."""
+        with self._lock:
+            return len(self._res)
+
     def release(self, token: str) -> None:
         with self._lock:
             self._res.pop(token, None)

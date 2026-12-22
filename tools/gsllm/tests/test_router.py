@@ -104,6 +104,32 @@ class RouterTests(unittest.TestCase):
             r.record(Route_of(self.providers["a"]), ok=False)
         self.assertNotEqual(r.pick(NEED).provider.id, "a")
 
+    def test_record_with_ok_none_only_touches_feedback(self):
+        r = self.router()
+        r.record(Route_of(self.providers["a"]), ok=None, accepted=False)
+        r.record(Route_of(self.providers["a"]), ok=None)
+        self.assertEqual(r.perf["a/a/m"], {"ok": 0, "fail": 0, "accepted": 0, "rejected": 1})
+
+    def test_has_other_family_ignores_blocks_and_budget_but_not_eligibility(self):
+        self.ledger.block("b/b/m", self.clock() + 3600, "rate_limit")
+        self.ledger.block("c/c/m", self.clock() + 3600, "gone")
+        self.assertEqual([c.key for c in self.router().candidates(NEED)], ["a/a/m"])
+        self.assertTrue(self.router().has_other_family(NEED, "fam-a"))   # blocked, still configured
+        self.providers = {"a": self.providers["a"], "b": provider("b", model("b/m", "fam-b", rpd=1))}
+        self.ledger.block("b/b/m", 0, "expired")
+        t = self.ledger.reserve("b/b/m", {"rpd": 1}, {"rpd": 1})
+        self.ledger.settle(t, {"rpd": 1})
+        self.assertEqual([c.key for c in self.router().candidates(NEED)], ["a/a/m"])
+        self.assertTrue(self.router().has_other_family(NEED, "fam-a"))   # exhausted, still configured
+        self.assertFalse(self.router(env={"A_KEY": "1"}).has_other_family(NEED, "fam-a"))  # no key
+        self.assertFalse(self.router().has_other_family(Need(31900, 500), "fam-a"))  # does not fit
+        self.providers["b"] = provider("b", Model("b/m", "fam-b", 32000, 4096, False, {"rpd": 9}, "published"))
+        self.assertFalse(self.router().has_other_family(Need(10, 10, json_mode=True), "fam-a"))
+        self.providers["b"] = provider("b", model("b/m", "fam-b", rpd=0))
+        self.assertFalse(self.router().has_other_family(NEED, "fam-a"))  # no usable limit
+        self.providers["b"] = provider("b", model("b/m", "fam-a"))
+        self.assertFalse(self.router().has_other_family(NEED, "fam-a"))  # same family only
+
     def test_model_without_limits_is_not_routable(self):
         self.providers["a"] = provider("a", Model("a/m", "fam-a", 32000, 4096, True, {}, "published"))
         r = self.router()

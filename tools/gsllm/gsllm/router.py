@@ -89,6 +89,14 @@ class Router:
                 return 0.0
         return worst
 
+    def _fits(self, m: Model, need: Need) -> bool:
+        return need.est_input + need.est_output <= m.context and (m.json_mode or not need.json_mode)
+
+    def has_other_family(self, need: Need, family: str) -> bool:
+        """A usable, budgetable model of another family is configured, ignoring blocks and remaining budget."""
+        return any(m.family != family and self._fits(m, need) and any(v > 0 for v in m.limits.values())
+                   for p in self.providers.values() if self._usable(p) for m in p.models)
+
     def candidates(self, need: Need) -> list:
         out = []
         for p in self.providers.values():
@@ -98,7 +106,7 @@ class Router:
                 r = Route(p, m)
                 if self.ledger.blocked(r.key):
                     continue
-                if need.est_input + need.est_output > m.context or (need.json_mode and not m.json_mode):
+                if not self._fits(m, need):
                     continue
                 if not self._budget(r, DAILY + MINUTE):  # None (no limit) and 0.0 (exhausted) both excluded
                     continue
@@ -141,9 +149,11 @@ class Router:
                 break
         return panel
 
-    def record(self, route: Route, ok: bool, accepted: bool | None = None) -> None:
+    def record(self, route: Route, ok: bool | None, accepted: bool | None = None) -> None:
+        """ok=None leaves reliability untouched (feedback-only record)."""
         s = self.perf.setdefault(route.key, {"ok": 0, "fail": 0, "accepted": 0, "rejected": 0})
-        s["ok" if ok else "fail"] += 1
+        if ok is not None:
+            s["ok" if ok else "fail"] += 1
         if accepted is True:
             s["accepted"] += 1
         elif accepted is False:

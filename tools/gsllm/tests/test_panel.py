@@ -3,7 +3,7 @@ import json
 import unittest
 
 from gsllm.client import Completion, ProviderError
-from gsllm.ledger import Ledger
+from gsllm.ledger import Ledger, QuotaExceeded
 from gsllm.manifest import Model, Provider
 from gsllm.panel import MAX_CHALLENGED, Panel
 from gsllm.router import Router
@@ -46,17 +46,23 @@ class Script:
         return Completion(json.dumps(a) if not isinstance(a, str) else a, {"input": 100, "output": 50}, {})
 
 
+class Clock:
+    def __init__(self, t): self.t = t
+    def __call__(self): return self.t
+
+
 class PanelTests(unittest.TestCase):
     def setUp(self):
-        self.ledger = Ledger(clock=lambda: NOW)
+        self.clock = Clock(NOW)
+        self.ledger = Ledger(clock=self.clock)
         self.providers = {"a": prov("a", "fam-a"), "b": prov("b", "fam-b")}
         self.env = {"A_KEY": "1", "B_KEY": "1", "C_KEY": "1"}
 
     def tearDown(self):
-        self.assertEqual(self.ledger._res, {}, "a reservation was left dangling")
+        self.assertEqual(self.ledger.pending_count(), 0, "a reservation was left dangling")
 
     def panel(self, script, providers=None, read_file=FILES.get, env=None):
-        router = Router(self.providers if providers is None else providers, self.ledger, env or self.env, clock=lambda: NOW)
+        router = Router(self.providers if providers is None else providers, self.ledger, env or self.env, clock=self.clock)
         return Panel(router, self.ledger, env or self.env, read_file, call=script), router
 
     # -- brief tests -------------------------------------------------------
@@ -68,8 +74,11 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(script.calls, ["a", "b"])
         self.assertEqual(out[0].models, ("a/a/m", "b/b/m"))
         self.assertEqual(panel.calls_made, 2)
-        self.assertEqual(router.perf["b/b/m"]["ok"], 1)
-        self.assertEqual(router.perf["a/a/m"]["accepted"], 1)
+        self.assertFalse(panel.aborted)
+        self.assertIsNone(panel.abort_reason)
+        # one ok per provider call; an LLM "upheld" never feeds the (human) precision counters
+        self.assertEqual(router.perf["a/a/m"], {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0})
+        self.assertEqual(router.perf["b/b/m"], {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0})
 
     def test_hallucinated_quote_is_dropped_without_a_challenge_call(self):
         script = Script({"a": FAKE, "b": UPHELD})
@@ -84,7 +93,8 @@ class PanelTests(unittest.TestCase):
         panel, router = self.panel(script)
         out = panel.run("audit", "contexte", "bug")
         self.assertEqual(out[0].status, "refuted")
-        self.assertEqual(router.perf["a/a/m"]["rejected"], 1)
+        self.assertEqual(router.perf["a/a/m"], {"ok": 1, "fail": 0, "accepted": 0, "rejected": 1})
+        self.assertEqual(router.perf["b/b/m"], {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0})
 
     def test_single_family_is_flagged(self):
         script = Script({"a": GOOD})
@@ -97,11 +107,14 @@ class PanelTests(unittest.TestCase):
         panel, router = self.panel(script)
         out = panel.run("audit", "contexte", "bug")
         self.assertTrue(self.ledger.blocked("a/a/m"))
-        self.assertEqual(self.ledger._blocks["a/a/m"]["until"], NOW + 60)  # max(30, 60)
         self.assertEqual(router.perf["a/a/m"]["fail"], 1)
         self.assertEqual(len(out), 1)
-        # the only other family (a) is blocked: the answer of b cannot be challenged
-        self.assertEqual(out[0].status, "single-family")
+        # the other family (a) is configured but blocked: retried later, never publishable single-family
+        self.assertEqual(out[0].status, "unverified")
+        self.clock.t = NOW + 59
+        self.assertTrue(self.ledger.blocked("a/a/m"))  # max(30, 60)
+        self.clock.t = NOW + 60
+        self.assertFalse(self.ledger.blocked("a/a/m"))
         self.assertEqual(script.calls, ["a", "b"])
 
     def test_invalid_json_gets_one_retry_then_gives_up(self):
@@ -111,6 +124,45 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(script.calls.count("a"), 2)
         self.assertIn("JSON valide uniquement", json.dumps(script.messages[1], ensure_ascii=False))
         self.assertEqual(router.perf["a/a/m"]["fail"], 2)
+        self.assertTrue(panel.aborted)
+        self.assertEqual(panel.abort_reason, "format")
+
+    def test_format_retry_recomputes_the_estimate(self):
+        script = Script({"a": ["pas du json", {"findings": []}]})
+        panel, _ = self.panel(script, providers={"a": self.providers["a"]})
+        seen, real = [], self.ledger.reserve
+        self.ledger.reserve = lambda key, amounts, *a, **kw: seen.append(amounts["tpd"]) or real(key, amounts, *a, **kw)
+        self.assertEqual(panel.run("audit", "c", "bug"), [])
+        self.assertFalse(panel.aborted)  # genuine empty result after the retry
+        self.assertEqual(len(seen), 2)
+        self.assertGreater(seen[1], seen[0])
+
+    def test_other_family_blocked_leaves_unverified(self):
+        self.ledger.block("b/b/m", NOW + 3600, "rate_limit")
+        script = Script({"a": GOOD})
+        panel, _ = self.panel(script)
+        self.assertEqual([v.status for v in panel.run("audit", "c", "bug")], ["unverified"])
+        self.assertEqual(script.calls, ["a"])
+
+    def test_challenger_429_leaves_this_and_later_findings_unverified(self):
+        many = {"findings": [finding(claim=f"constat {i}") for i in range(3)]}
+        script = Script({"a": many, "b": [ProviderError("rate_limit", "429")]})
+        panel, _ = self.panel(script)
+        self.assertEqual([v.status for v in panel.run("audit", "c", "bug")], ["unverified"] * 3)
+        self.assertEqual(script.calls, ["a", "b"])
+
+    def test_quota_exceeded_on_reserve_blocks_briefly_and_falls_back(self):
+        self.ledger.observe("a/a/m", "rpd", 0, NOW + 3600)  # router does not see it, reserve does
+        script = Script({"a": GOOD, "b": {"findings": []}})
+        panel, router = self.panel(script)
+        self.assertEqual(panel.run("audit", "c", "bug"), [])
+        self.assertFalse(panel.aborted)
+        self.assertEqual(script.calls, ["b"])
+        self.assertEqual(panel.calls_made, 1)
+        self.assertEqual(self.ledger.blocked("a/a/m"), "quota")
+        self.assertNotIn("a/a/m", router.perf)  # no call made, no failure recorded
+        self.clock.t = NOW + 60
+        self.assertIsNone(self.ledger.blocked("a/a/m"))
 
     def test_no_route_returns_empty_and_makes_no_call(self):
         script = Script({})
@@ -118,6 +170,8 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(panel.run("audit", "c", "bug"), [])
         self.assertEqual(script.calls, [])
         self.assertEqual(panel.calls_made, 0)
+        self.assertTrue(panel.aborted)
+        self.assertEqual(panel.abort_reason, "no-route")
 
     def test_untrusted_context_is_wrapped_in_the_prompt(self):
         script = Script({"a": {"findings": []}})
@@ -183,7 +237,7 @@ class PanelTests(unittest.TestCase):
         for reply in ({"verdict": "unclear", "reason": "?"}, "pas du json", {"verdict": "oui", "reason": "x"},
                       {"verdict": "upheld"}, '["upheld"]', "{" * 5000):
             with self.subTest(reply=str(reply)[:30]):
-                self.ledger = Ledger(clock=lambda: NOW)
+                self.ledger = Ledger(clock=self.clock)
                 script = Script({"a": GOOD, "b": reply})
                 panel, router = self.panel(script)
                 out = panel.run("audit", "contexte", "bug")
@@ -196,11 +250,15 @@ class PanelTests(unittest.TestCase):
     def test_provider_errors_block_for_the_right_duration(self):
         for kind, seconds in (("gone", 86400), ("auth", 21600), ("server", 300), ("rate_limit", 60)):
             with self.subTest(kind=kind):
-                self.ledger = Ledger(clock=lambda: NOW)
+                self.clock.t = NOW
+                self.ledger = Ledger(clock=self.clock)
                 script = Script({"a": ProviderError(kind, "x", None), "b": {"findings": []}})
                 panel, router = self.panel(script)
                 self.assertEqual(panel.run("audit", "c", "bug"), [])
-                self.assertEqual(self.ledger._blocks["a/a/m"], {"until": NOW + seconds, "reason": kind})
+                self.clock.t = NOW + seconds - 1
+                self.assertEqual(self.ledger.blocked("a/a/m"), kind)
+                self.clock.t = NOW + seconds
+                self.assertIsNone(self.ledger.blocked("a/a/m"))
                 self.assertEqual(router.perf["a/a/m"], {"ok": 0, "fail": 1, "accepted": 0, "rejected": 0})
 
     def test_at_most_one_fallback_never_a_loop(self):
@@ -210,6 +268,18 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(panel.run("audit", "c", "bug"), [])
         self.assertEqual(len(script.calls), 2)
         self.assertNotIn("c", script.calls)
+        self.assertTrue(panel.aborted)
+        self.assertEqual(panel.abort_reason, "provider")
+
+    def test_abort_state_is_reset_on_each_run(self):
+        script = Script({"a": [ProviderError("server", "500"), {"findings": []}], "b": ProviderError("server", "500")})
+        panel, _ = self.panel(script)
+        panel.run("audit", "c", "bug")
+        self.assertEqual(panel.abort_reason, "provider")
+        self.clock.t = NOW + 301  # blocks expired
+        self.assertEqual(panel.run("audit", "c", "bug"), [])
+        self.assertFalse(panel.aborted)
+        self.assertIsNone(panel.abort_reason)
 
     def test_challenger_failure_falls_back_once_to_another_family(self):
         providers = {**self.providers, "c": prov("c", "fam-c")}
@@ -248,7 +318,8 @@ class PanelTests(unittest.TestCase):
         script = Script({"a": reply})
         panel, router = self.panel(script, providers={"a": self.providers["a"]})
         self.assertEqual(panel.run("audit", "c", "bug"), [])
-        self.assertEqual(self.ledger._obs["a/a/m"]["rpd"]["remaining"], 0)
+        with self.assertRaises(QuotaExceeded):  # the observation (remaining 0) is enforced
+            self.ledger.reserve("a/a/m", {"rpd": 1}, {})
 
 
 if __name__ == "__main__":

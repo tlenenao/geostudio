@@ -30,6 +30,15 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(QuotaExceeded):
             self.l.reserve("p/m", {"rpd": 1}, self.limits)
 
+    def test_pending_count_tracks_in_flight_reservations(self):
+        self.assertEqual(self.l.pending_count(), 0)
+        t = self.l.reserve("p/m", {"rpd": 1}, self.limits)
+        u = self.l.reserve("p/m", {"rpd": 1}, self.limits)
+        self.assertEqual(self.l.pending_count(), 2)
+        self.l.settle(t, {"rpd": 1})
+        self.l.release(u)
+        self.assertEqual(self.l.pending_count(), 0)
+
     def test_release_frees_the_reservation(self):
         t = self.l.reserve("p/m", {"rpd": 2}, self.limits)
         self.l.release(t)
