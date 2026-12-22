@@ -8,8 +8,14 @@ Contracts:
   ``Rules.resolve_range`` (None = refused): ValueError, nothing enters the queue. State loaded from disk
   is re-validated; invalid entries go to ``dropped``.
 - Untrusted text (issue, commit messages, diff, file contents, CLAUDE.md) goes into ``context`` raw:
-  Panel wraps it once with ``wrap_untrusted``. Sizes are capped here (sum < panel.MAX_CONTEXT_CHARS).
+  Panel wraps it once with ``wrap_untrusted``. Sizes are capped here, then Panel cuts the context
+  (visibly) to what the best route takes: free-tier tpm limits (8-12k tokens) are the real bound.
+  challenge_change orders grid, commit messages, diff: a cut shortens the diff, never the grid.
 - Runners never touch the network or ``gh``: everything comes through ``JobContext`` callables.
+- Job.priority is clamped to [0, 100]. ``skips`` counts the ticks in which ``is_runnable`` rejected
+  the job; after MAX_SKIPS it is dropped ("never routable"). The rotation refill runs once per tick,
+  when the queue is empty OR none of its jobs is runnable. ``stopped="no-route"`` also covers jobs
+  left in the queue only because they were already tried (aborted) in this tick.
 - A runner raises JobAborted when the panel aborted (or input is missing). Tick re-queues a retryable
   abort with ``attempts + 1`` (not retried in the same tick), drops it after MAX_ATTEMPTS, never
   updates coverage for it, and stops on a "no-route" abort.
@@ -30,15 +36,19 @@ from pathlib import Path
 from typing import Callable
 
 from .findings import Finding, _safe_path
-from .panel import EST_OUTPUT, MAX_CONTEXT_CHARS, Verdict
+from .panel import EST_OUTPUT, Verdict
 from .router import Need
 
 THEMES_PATH = Path(__file__).resolve().parent.parent / "themes.toml"
 ROTATION_PRIORITY = 10
 MAX_ATTEMPTS = 3
+MAX_SKIPS = 6
+MIN_PRIORITY, MAX_PRIORITY = 0, 100
+MAX_NUMBER = 10**9
+MIN_USEFUL_CONTEXT = 6000  # chars: a route that cannot take this much is not worth a call
 MAX_DROPPED = 50
 GIT_TIMEOUT = 15
-DIFF_CAP, LOG_CAP, GRID_CAP = 30000, 4000, 7000
+DIFF_CAP, LOG_CAP, GRID_CAP = 30000, 2000, 7000
 AUDIT_CAP, FILE_CAP, MAX_SCANNED = 30000, 6000, 200
 ISSUE_CAP, ISSUE_FILES, MIN_ISSUE_CHARS = 6000, 3, 40
 PROMPT_OVERHEAD = 1500  # chars of system rules, prompt and schema around the context
@@ -68,6 +78,7 @@ class Job:
     priority: int
     created: float
     attempts: int = 0
+    skips: int = 0
 
 
 @dataclass(frozen=True)
@@ -87,7 +98,8 @@ def _range_parts(rng) -> list | None:
     if not isinstance(rng, str) or not RANGE.fullmatch(rng):
         return None
     parts = _SPLIT.split(rng, maxsplit=1)
-    return None if any(not p or p.startswith("-") for p in parts) else parts
+    bad = any(not p or p.startswith(("-", ".")) or p.endswith(".") or ".." in p for p in parts)
+    return None if bad else parts
 
 
 def git_range_resolves(repo: str, rng: str, run=subprocess.run) -> bool:
@@ -109,7 +121,7 @@ def git_range_resolves(repo: str, rng: str, run=subprocess.run) -> bool:
 def _number(v, rules: Rules) -> int:
     if type(v) is str and _NUMBER.fullmatch(v):
         v = int(v)
-    if type(v) is not int or v <= 0:
+    if type(v) is not int or not 0 < v < MAX_NUMBER:
         raise ValueError(f"number: entier positif attendu, reçu {v!r}")
     return v
 
@@ -139,14 +151,15 @@ def validate(job: Job, rules: Rules) -> Job:
     jt = JOB_TYPES.get(job.type)
     if jt is None:
         raise ValueError(f"type de job inconnu : {job.type!r}")
-    if type(job.priority) is not int or type(job.attempts) is not int or job.attempts < 0:
-        raise ValueError("priority/attempts : entiers attendus")
+    if any(type(v) is not int for v in (job.priority, job.attempts, job.skips)) or min(job.attempts, job.skips) < 0:
+        raise ValueError("priority/attempts/skips : entiers attendus")
     if type(job.created) not in (int, float) or not math.isfinite(job.created):
         raise ValueError("created : nombre fini attendu")
     if not isinstance(job.params, dict) or set(job.params) != set(jt.params):
         raise ValueError(f"paramètres attendus pour {job.type} : {sorted(jt.params)}")
     params = {k: FIELDS[kind](job.params[k], rules) for k, kind in jt.params.items()}
-    return replace(job, params=params, created=float(job.created))
+    priority = min(max(job.priority, MIN_PRIORITY), MAX_PRIORITY)
+    return replace(job, params=params, created=float(job.created), priority=priority)
 
 
 # -- queue -----------------------------------------------------------------------
@@ -154,8 +167,16 @@ class Queue:
     def __init__(self, state: dict, rules: Rules | None = None):
         self.rules = rules if rules is not None else load_rules()
         self._jobs: list[Job] = []
-        self.dropped = [d for d in state.get("dropped", []) if isinstance(d, dict)][-MAX_DROPPED:]
-        for raw in state.get("jobs", []):
+        self.dropped: list = []
+        if not isinstance(state, dict):
+            self.drop({}, f"état de file invalide ({type(state).__name__}) : ignoré")
+            state = {}
+        dropped, jobs = state.get("dropped"), state.get("jobs", [])
+        self.dropped[:0] = [d for d in dropped if isinstance(d, dict)][-MAX_DROPPED:] if isinstance(dropped, list) else []
+        if not isinstance(jobs, list):
+            self.drop({}, f"liste de jobs invalide ({type(jobs).__name__}) : ignorée")
+            jobs = []
+        for raw in jobs:
             try:
                 self.push(Job(**raw))
             except (TypeError, ValueError) as e:
@@ -182,6 +203,18 @@ class Queue:
         self.dropped.append({"id": str(get("id"))[:200], "type": str(get("type"))[:50], "reason": reason[:300]})
         del self.dropped[:-MAX_DROPPED]
 
+    def skip(self, ids) -> None:
+        """One more tick in which these queued jobs were not runnable; drop them at MAX_SKIPS."""
+        kept = []
+        for j in self._jobs:
+            if j.id in ids:
+                j = replace(j, skips=j.skips + 1)
+                if j.skips >= MAX_SKIPS:
+                    self.drop(j, f"never routable : refusé par is_runnable pendant {j.skips} ticks")
+                    continue
+            kept.append(j)
+        self._jobs = kept
+
     def to_state(self) -> dict:
         return {"jobs": [asdict(j) for j in self._jobs], "dropped": list(self.dropped)}
 
@@ -198,6 +231,12 @@ def rotation(coverage: dict, themes, modules, now: float, n: int) -> list:
 # -- runners -----------------------------------------------------------------------
 @dataclass(frozen=True)
 class JobContext:
+    """Injected I/O of the runners (fakes in tests, local checkout + inputs.json in Task 13).
+
+    ``read_file`` MUST be limited by the real implementation to git-tracked files of the checkout
+    (None otherwise): file contents are sent to third-party LLMs, so no .env, keys or build output.
+    ``module_files`` likewise lists tracked files only.
+    """
     panel: object  # Panel-like: run(task, context, theme), aborted, abort_reason
     read_file: Callable[[str], str | None]
     git_diff: Callable[[str], str]
@@ -316,23 +355,26 @@ def triage_issue(job: Job, ctx: JobContext) -> list:
 class JobType:
     run: Callable[[Job, JobContext], list]
     params: dict  # param name -> FIELDS key
-    context_chars: int  # upper bound of the context this type builds (routing size)
 
 
 # Adding a job type = one runner + one entry here.
 JOB_TYPES = {
-    "challenge_change": JobType(challenge_change, {"range": "range"}, DIFF_CAP + LOG_CAP + GRID_CAP),
-    "audit_module": JobType(audit_module, {"module": "module", "theme": "theme"}, AUDIT_CAP),
-    "triage_issue": JobType(triage_issue, {"number": "number"}, ISSUE_CAP + ISSUE_FILES * FILE_CAP),
+    "challenge_change": JobType(challenge_change, {"range": "range"}),
+    "audit_module": JobType(audit_module, {"module": "module", "theme": "theme"}),
+    "triage_issue": JobType(triage_issue, {"number": "number"}),
 }
-assert all(t.context_chars + 500 < MAX_CONTEXT_CHARS for t in JOB_TYPES.values())
 
 
 def routable(router) -> Callable[[Job], bool]:
-    """is_runnable for Tick: some route can take a job of this type right now."""
+    """is_runnable for Tick: some route can take the prompt plus a minimal useful context right now.
+
+    Panel fits the actual context to the best route, so the full job size is not required here.
+    json_mode is a preference (see panel._need), never required.
+    """
+    need = Need(est_input=(PROMPT_OVERHEAD + MIN_USEFUL_CONTEXT) // 3 + 500, est_output=EST_OUTPUT, json_mode=False)
+
     def check(job: Job) -> bool:
-        chars = JOB_TYPES[job.type].context_chars + PROMPT_OVERHEAD
-        return bool(router.candidates(Need(est_input=chars // 3 + 500, est_output=EST_OUTPUT, json_mode=True)))
+        return bool(router.candidates(need))
     return check
 
 
@@ -357,10 +399,15 @@ class Tick:
             self.coverage[f"{job.params['module']}|{job.params['theme']}"] = self.clock()
 
     def run(self) -> TickReport:
-        start, report, tried, refilled = self.clock(), TickReport(0), set(), False
+        start, report, tried, rejected, refilled = self.clock(), TickReport(0), set(), set(), False
 
         def ok(j: Job) -> bool:
-            return j.id not in tried and j.type in self.runners and self.is_runnable(j)
+            if j.id in tried:
+                return False
+            if j.type in self.runners and self.is_runnable(j):
+                return True
+            rejected.add(j.id)
+            return False
         while True:
             if report.jobs_run >= self.max_jobs:
                 report.stopped = "max-jobs"
@@ -369,7 +416,7 @@ class Tick:
                 report.stopped = "time"
                 break
             job = self.queue.pop_best(ok)
-            if job is None and not len(self.queue) and not refilled:
+            if job is None and not refilled:  # empty queue, or nothing in it is runnable
                 refilled = True
                 for j in rotation(self.coverage, self.themes, self.modules, self.clock(), self.max_jobs - report.jobs_run):
                     if j.id not in tried:  # a job dropped this tick is not re-created by the refill
@@ -395,6 +442,7 @@ class Tick:
             report.jobs_run += 1
             report.verdicts.extend(out)
             self._covered(job)
+        self.queue.skip(rejected - tried)
         return report
 
 
