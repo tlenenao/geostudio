@@ -277,6 +277,7 @@ jobs:
         with:
           name: conformance-results
           path: .conformance-results/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
       - name: Logs de core en cas d'échec

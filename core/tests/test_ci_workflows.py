@@ -249,3 +249,21 @@ def test_upgrade_test_from_edge_resolves_n_minus_1_through_install_tag():
     assert "git tag --list" not in params
     upgrade = next(s for s in steps if "upgrade-test.sh" in s.get("run", ""))
     assert upgrade.get("if") == "steps.p.outputs.from != ''"
+
+
+def test_hidden_upload_roots_include_hidden_files():
+    # #271 : upload-artifact (@actions/glob) écarte toute racine dont le nom commence par « . »
+    # si include-hidden-files est faux — « No files were found » sur runner (ci.yml
+    # ogc-conformance, run 51114852354), artefact jamais publié.
+    offenders = []
+    for path in sorted(WF.glob("*.yml")):
+        for job in (yaml.safe_load(path.read_text()).get("jobs") or {}).values():
+            for step in job.get("steps") or []:
+                if "actions/upload-artifact" not in str(step.get("uses", "")):
+                    continue
+                w = step.get("with") or {}
+                roots = [p.strip().rstrip("/") for p in str(w.get("path", "")).splitlines()]
+                hidden = any(r.rsplit("/", 1)[-1].startswith(".") for r in roots if r)
+                if hidden and w.get("include-hidden-files") is not True:
+                    offenders.append(f"{path.name}:{w.get('name')}")
+    assert not offenders, offenders

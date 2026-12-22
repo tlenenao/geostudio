@@ -43,6 +43,7 @@ jobs:
         with:
           name: nightly-journeys-report
           path: .audit-results/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
       - name: Journaux des services en cas d'échec
