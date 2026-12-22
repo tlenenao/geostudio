@@ -8,6 +8,8 @@ Fail-closed details:
 - empty / blank env values count as missing; empty entries in GSLLM_DATA_USE_ACCEPTED
   never match a provider.
 Per-minute dimensions use no reserve (the reserve protects the daily budget only).
+A request larger than the model's ``tpm`` limit can never be reserved, so it does not fit
+(``_fits`` uses min(context, tpm)).
 ``Router.perf`` is the dict given by the caller, mutated in place by ``record``
 (plain ints, JSON-serializable) so the caller can persist it.
 """
@@ -89,8 +91,20 @@ class Router:
                 return 0.0
         return worst
 
+    @staticmethod
+    def _window(m: Model) -> int:
+        """Largest single request (input + output tokens): the context, or the tpm limit when lower."""
+        tpm = m.limits.get("tpm")
+        return m.context if tpm is None else min(m.context, tpm)
+
     def _fits(self, m: Model, need: Need) -> bool:
-        return need.est_input + need.est_output <= m.context and (m.json_mode or not need.json_mode)
+        return need.est_input + need.est_output <= self._window(m) and (m.json_mode or not need.json_mode)
+
+    def max_input_tokens(self, need_output: int, json_mode: bool = False,
+                         exclude_families: frozenset = frozenset()) -> int:
+        """Largest est_input some current candidate accepts with ``need_output``; 0 if none."""
+        routes = [r for r in self.candidates(Need(0, need_output, json_mode)) if r.model.family not in exclude_families]
+        return max((self._window(r.model) - need_output for r in routes), default=0)
 
     def has_other_family(self, need: Need, family: str) -> bool:
         """A usable, budgetable model of another family is configured, ignoring blocks and remaining budget."""

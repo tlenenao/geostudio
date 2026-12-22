@@ -305,6 +305,52 @@ class PanelTests(unittest.TestCase):
             panel.run("audit", "c", "bug")
         # tearDown checks no reservation is left
 
+    def _sized(self, pid, family, json_mode=True, tpm=None, context=32000):
+        limits = {"rpd": 100, "tpd": 200000, **({"tpm": tpm} if tpm else {})}
+        m = Model(f"{pid}/m", family, context, 2048, json_mode, limits, "published")
+        return Provider(pid, True, "openai-chat", "http://x", f"{pid.upper()}_KEY", (), "none", 0, 0.1, (m,))
+
+    def test_json_mode_is_a_preference_not_a_routing_requirement(self):
+        from gsllm.protocols import ADAPTERS
+        bodies = []
+
+        def call(provider, model, env, messages, **kw):
+            bodies.append(ADAPTERS[provider.protocol].build(model, messages, kw["max_tokens"], kw["json_mode"])[1])
+            return Completion(json.dumps({"findings": []}), {"input": 10, "output": 5}, {})
+        for json_mode in (False, True):
+            bodies.clear()
+            panel, _ = self.panel(call, providers={"a": self._sized("a", "fam-a", json_mode=json_mode)})
+            panel.run("audit", "contexte", "bug")
+            self.assertFalse(panel.aborted, json_mode)
+            self.assertEqual("response_format" in bodies[0], json_mode)
+
+    def test_context_is_cut_to_the_tpm_of_the_best_route_with_a_visible_notice(self):
+        script = Script({"a": {"findings": []}})
+        panel, _ = self.panel(script, providers={"a": self._sized("a", "fam-a", tpm=8000)})
+        panel.run("audit", "y" * 60000 + "FIN-DU-CONTEXTE", "bug")
+        self.assertFalse(panel.aborted)
+        sent = script.messages[0]
+        chars = sum(len(m["content"]) for m in sent)
+        self.assertLessEqual(chars // 3 + 500 + 1500, 8000)
+        self.assertNotIn("FIN-DU-CONTEXTE", sent[1]["content"])
+        notice = sent[1]["content"].rsplit("<<<FIN:", 1)[0]
+        self.assertRegex(notice, r"\[contexte tronqué : \d+ caractères omis\]\n$")
+
+    def test_challenger_context_is_fitted_to_the_other_family(self):
+        providers = {"a": self._sized("a", "fam-a", context=128000),
+                     "b": self._sized("b", "fam-b", tpm=6000)}
+        script = Script({"a": GOOD, "b": UPHELD})
+        panel, _ = self.panel(script, providers=providers)
+        out = panel.run("audit", "z" * 60000, "bug")
+        self.assertEqual([v.status for v in out], ["confirmed"])
+        self.assertLessEqual(sum(len(m["content"]) for m in script.messages[1]) // 3 + 500 + 1500, 6000)
+
+    def test_oversized_challenge_is_unverified_not_single_family(self):
+        providers = {"a": self._sized("a", "fam-a", context=128000), "b": self._sized("b", "fam-b", tpm=1600)}
+        script = Script({"a": GOOD, "b": UPHELD})
+        panel, _ = self.panel(script, providers=providers)
+        self.assertEqual([v.status for v in panel.run("audit", "c", "bug")], ["unverified"])
+
     def test_large_job_context_reaches_the_proposer_untruncated(self):
         script = Script({"a": {"findings": []}})
         panel, _ = self.panel(script, providers={"a": self.providers["a"]})

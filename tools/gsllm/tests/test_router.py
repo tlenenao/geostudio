@@ -188,7 +188,7 @@ class RouterTests(unittest.TestCase):
             self.assertEqual(self.router().pick(NEED).provider.id, "a", hour)
 
     def test_minute_only_route_is_picked_when_alone(self):
-        only = {"z": provider("z", model("z/m", "fam-z", tpm=1000))}
+        only = {"z": provider("z", model("z/m", "fam-z", tpm=2000))}  # a request must fit within tpm
         self.env["Z_KEY"] = "1"
         self.assertEqual(self.router(providers=only).pick(NEED).provider.id, "z")
 
@@ -197,6 +197,25 @@ class RouterTests(unittest.TestCase):
         need = Need(1000, 500, json_mode=True)
         self.assertNotIn("a", {c.provider.id for c in self.router().candidates(need)})
         self.assertIn("a", {c.provider.id for c in self.router().candidates(NEED)})
+
+    def test_need_above_the_tpm_limit_is_not_a_candidate(self):
+        only = {"t": provider("t", model("t/m", "fam-t", rpd=100, tpm=3000))}
+        self.env["T_KEY"] = "1"
+        r = self.router(providers=only)
+        self.assertEqual(r.candidates(Need(2501, 500)), [])
+        self.assertEqual(len(r.candidates(Need(2500, 500))), 1)
+        self.assertFalse(r.has_other_family(Need(2501, 500), "other"))
+
+    def test_max_input_tokens_is_the_largest_input_a_usable_route_takes(self):
+        self.providers["a"] = provider("a", model("a/m", "fam-a", rpd=100, tpm=8000))
+        r = self.router()
+        self.assertEqual(r.max_input_tokens(1500), 32000 - 1500)  # b and c: no tpm, context 32000
+        self.ledger.block("b/b/m", self.clock.t + 600, "gone")
+        self.ledger.block("c/c/m", self.clock.t + 600, "gone")
+        self.assertEqual(r.max_input_tokens(1500), 8000 - 1500)
+        self.assertEqual(r.max_input_tokens(1500, exclude_families=frozenset({"fam-a"})), 0)
+        self.assertEqual(r.max_input_tokens(9000), 0)  # output alone exceeds the tpm
+        self.assertEqual(self.router(env={}).max_input_tokens(1500), 0)
 
     def test_missing_extra_env_excludes_provider(self):
         p = self.providers["a"]

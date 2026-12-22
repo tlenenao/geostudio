@@ -19,6 +19,10 @@ Contracts:
   never records ``accepted=True`` (precision gains stay human-feedback driven).
 - ``aborted``/``abort_reason`` (no-route | provider | format) say why run() returned [] without
   a genuine answer; reset at each run.
+- Sizing: each prompt's context is cut (visible notice inside the untrusted block) so the request fits
+  the largest current route, ``Router.max_input_tokens`` (min(context, tpm) - output); the challenger's
+  is fitted to the other families. ``json_mode`` is requested from the provider when the model supports
+  it but never required for routing.
 - ``Verdict.notes`` holds verify reasons and the challenger's reason: model text, to defang
   before publishing (Task 12).
 """
@@ -38,7 +42,9 @@ from .verify import SLACK, verify
 MAX_CHALLENGED = 5
 EST_OUTPUT = 1500
 MAX_VERDICT_CHARS = 20000
-MAX_CONTEXT_CHARS = 48000  # jobs cap their context below this (wrap_untrusted defaults to 6000)
+MAX_CONTEXT_CHARS = 48000  # upper bound only: the context is fitted to the best route (see _fit)
+BASE_TOKENS = 500  # _need's fixed overhead
+RETRY_SLACK_TOKENS = 100  # room for FIX_PROMPT on a format retry
 MAX_REASON = 500
 BLOCK_SECONDS = {"gone": 86400, "auth": 21600}
 DEFAULT_BLOCK = 300
@@ -69,7 +75,9 @@ class Verdict:
 
 def _need(messages: list) -> Need:
     chars = sum(len(m["content"]) for m in messages)
-    return Need(est_input=chars // 3 + 500, est_output=EST_OUTPUT, json_mode=True)
+    # json_mode is a preference (client.chat adds response_format only when the model supports it),
+    # never a routing requirement: prompts demand JSON-only output and a format retry follows.
+    return Need(est_input=chars // 3 + BASE_TOKENS, est_output=EST_OUTPUT, json_mode=False)
 
 
 def _parse_verdict(text: str):
@@ -134,6 +142,24 @@ class Panel:
         lo = max(1, start - SLACK)
         return "\n".join(f"{n}: {lines[n - 1]}" for n in range(lo, min(len(lines), end + SLACK) + 1))
 
+    def _fit(self, context: str, fixed_chars: int, exclude: frozenset = frozenset()) -> str:
+        """Wrapped context, cut so fixed_chars + wrapped fits the largest route (other families than exclude).
+
+        The cut is visible to the model (notice inside the untrusted block), never silent.
+        """
+        budget = self.router.max_input_tokens(EST_OUTPUT, exclude_families=exclude)
+        allowed = max(0, (budget - BASE_TOKENS - RETRY_SLACK_TOKENS) * 3)
+        keep = max(0, min(len(context), MAX_CONTEXT_CHARS, allowed - fixed_chars - 200))
+        for _ in range(4):  # wrapping may add a few chars (angle runs): shrink until it fits
+            body = context if keep >= len(context) else (
+                context[:keep] + f"\n[contexte tronqué : {len(context) - keep} caractères omis]\n")
+            wrapped = wrap_untrusted("contexte", body, max_chars=MAX_CONTEXT_CHARS + 200)
+            excess = fixed_chars + len(wrapped) - allowed
+            if excess <= 0 or keep == 0:
+                break
+            keep = max(0, keep - excess - 50)
+        return wrapped
+
     # -- phases ----------------------------------------------------------
     def _propose(self, messages: list):
         """Returns (route, findings) or (None, []) with abort_reason set. At most 2 calls."""
@@ -171,8 +197,9 @@ class Panel:
 
     def run(self, task: str, context: str, theme: str) -> list:
         self.aborted, self.abort_reason = False, None
-        wrapped_context = wrap_untrusted("contexte", context, max_chars=MAX_CONTEXT_CHARS)
-        user = "\n\n".join([PROPOSE_PROMPT.format(task=task, theme=theme), SCHEMA_HINT, wrapped_context])
+        head = [PROPOSE_PROMPT.format(task=task, theme=theme), SCHEMA_HINT]
+        fixed = len(SYSTEM_RULES) + sum(len(h) + 2 for h in head)
+        user = "\n\n".join([*head, self._fit(context, fixed)])
         proposer, found = self._propose([{"role": "system", "content": SYSTEM_RULES}, {"role": "user", "content": user}])
         if proposer is None:
             self.aborted = True
@@ -194,14 +221,16 @@ class Panel:
             claim = json.dumps({"kind": f.kind, "severity": f.severity, "claim": f.claim,
                                 "reproduction": f.reproduction}, ensure_ascii=False)
             code = "\n\n".join(wrap_untrusted("code", f"{e.path}\n{x}") for e, x in zip(f.evidence, excerpts))
-            messages = [{"role": "system", "content": SYSTEM_RULES},
-                        {"role": "user", "content": "\n\n".join([CHALLENGE_PROMPT, wrap_untrusted("constat", claim),
-                                                                 code, wrapped_context])}]
-            need = _need(messages)
             exclude = frozenset({proposer.model.family})
+            head = [CHALLENGE_PROMPT, wrap_untrusted("constat", claim), code]
+            fixed = len(SYSTEM_RULES) + sum(len(h) + 2 for h in head)
+            messages = [{"role": "system", "content": SYSTEM_RULES},
+                        {"role": "user", "content": "\n\n".join([*head, self._fit(context, fixed, exclude)])}]
+            need = _need(messages)
             challenger = self.router.pick(need, exclude_families=exclude)
             if challenger is None:
-                if self.router.has_other_family(need, proposer.model.family):
+                # "configured at all" (minimal need): a challenge too large for every other family stays unverified
+                if self.router.has_other_family(Need(0, EST_OUTPUT), proposer.model.family):
                     out.append(Verdict(f, fp, "unverified", base, ("contestataire indisponible (bloqué ou épuisé)",)))
                 else:
                     out.append(Verdict(f, fp, "single-family", base, ("aucun contestataire d'une autre famille",)))
