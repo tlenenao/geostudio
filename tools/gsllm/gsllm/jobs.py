@@ -1,0 +1,412 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Work queue, audit rotation, job runners and human feedback.
+
+Contracts:
+- Queue.push is the validation boundary: ``task``/``theme`` reach prompts unwrapped (Panel), so only
+  validated params may build them. Unknown type, missing/extra param, off-catalog module/theme,
+  non-positive or non-ASCII ``number``, a ``range`` that fails the regex or does not resolve through
+  ``Rules.resolve_range`` (None = refused): ValueError, nothing enters the queue. State loaded from disk
+  is re-validated; invalid entries go to ``dropped``.
+- Untrusted text (issue, commit messages, diff, file contents, CLAUDE.md) goes into ``context`` raw:
+  Panel wraps it once with ``wrap_untrusted``. Sizes are capped here (sum < panel.MAX_CONTEXT_CHARS).
+- Runners never touch the network or ``gh``: everything comes through ``JobContext`` callables.
+- A runner raises JobAborted when the panel aborted (or input is missing). Tick re-queues a retryable
+  abort with ``attempts + 1`` (not retried in the same tick), drops it after MAX_ATTEMPTS, never
+  updates coverage for it, and stops on a "no-route" abort.
+- triage_issue: only ``stale-issue`` verdicts keep the Panel status; any other outcome is an
+  ``unverified`` (never published) verdict with an explanatory note. ``duplicate`` is not produced
+  (no issue index in the context yet).
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+import subprocess
+import time
+import tomllib
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+from typing import Callable
+
+from .findings import Finding, _safe_path
+from .panel import EST_OUTPUT, MAX_CONTEXT_CHARS, Verdict
+from .router import Need
+
+THEMES_PATH = Path(__file__).resolve().parent.parent / "themes.toml"
+ROTATION_PRIORITY = 10
+MAX_ATTEMPTS = 3
+MAX_DROPPED = 50
+GIT_TIMEOUT = 15
+DIFF_CAP, LOG_CAP, GRID_CAP = 30000, 4000, 7000
+AUDIT_CAP, FILE_CAP, MAX_SCANNED = 30000, 6000, 200
+ISSUE_CAP, ISSUE_FILES, MIN_ISSUE_CHARS = 6000, 3, 40
+PROMPT_OVERHEAD = 1500  # chars of system rules, prompt and schema around the context
+PITFALLS_HEADING = "## Pièges récurrents de ce dépôt"
+NO_GRID = "grille des pièges absente : section introuvable dans CLAUDE.md"
+TRIAGE_ONLY_STALE = "triage : seul un constat stale-issue est publiable"
+
+_REF = r"[0-9A-Za-z._/~^-]{1,100}"
+RANGE = re.compile(rf"{_REF}(?:\.\.\.?{_REF})?")
+_SPLIT = re.compile(r"\.\.\.?")
+_ID = re.compile(r"[0-9A-Za-z._:/~^-]{1,200}")
+_NUMBER = re.compile(r"[0-9]{1,9}")
+_PATH = re.compile(r"(?<![\w./-])[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_.-]+)+")
+
+
+class JobAborted(RuntimeError):
+    def __init__(self, reason: str, retry: bool = True):
+        super().__init__(reason)
+        self.reason, self.retry = reason, retry
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    type: str
+    params: dict
+    priority: int
+    created: float
+    attempts: int = 0
+
+
+@dataclass(frozen=True)
+class Rules:
+    themes: tuple
+    modules: tuple
+    resolve_range: Callable[[str], bool] | None = None
+
+
+def load_rules(path: Path = THEMES_PATH, resolve_range=None) -> Rules:
+    doc = tomllib.loads(path.read_text(encoding="utf-8"))
+    return Rules(tuple(doc["themes"]), tuple(doc["modules"]), resolve_range)
+
+
+# -- git (real helpers; the range is re-validated, argv only, no shell) ------
+def _range_parts(rng) -> list | None:
+    if not isinstance(rng, str) or not RANGE.fullmatch(rng):
+        return None
+    parts = _SPLIT.split(rng, maxsplit=1)
+    return None if any(not p or p.startswith("-") for p in parts) else parts
+
+
+def git_range_resolves(repo: str, rng: str, run=subprocess.run) -> bool:
+    parts = _range_parts(rng)
+    if parts is None:
+        return False
+    for p in parts:
+        try:
+            r = run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{p}^{{commit}}"],
+                    shell=False, capture_output=True, timeout=GIT_TIMEOUT, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if r.returncode != 0:
+            return False
+    return True
+
+
+# -- validation ----------------------------------------------------------------
+def _number(v, rules: Rules) -> int:
+    if type(v) is str and _NUMBER.fullmatch(v):
+        v = int(v)
+    if type(v) is not int or v <= 0:
+        raise ValueError(f"number: entier positif attendu, reçu {v!r}")
+    return v
+
+
+def _range(v, rules: Rules) -> str:
+    if _range_parts(v) is None:
+        raise ValueError(f"range invalide : {v!r}")
+    if rules.resolve_range is None or not rules.resolve_range(v):
+        raise ValueError(f"range non résolue : {v!r}")
+    return v
+
+
+def _member(name: str):
+    def check(v, rules: Rules) -> str:
+        if not isinstance(v, str) or v not in getattr(rules, name):
+            raise ValueError(f"{name[:-1]} hors catalogue : {v!r}")
+        return v
+    return check
+
+
+FIELDS = {"number": _number, "range": _range, "module": _member("modules"), "theme": _member("themes")}
+
+
+def validate(job: Job, rules: Rules) -> Job:
+    if not isinstance(job.id, str) or not _ID.fullmatch(job.id):
+        raise ValueError(f"id de job invalide : {job.id!r}")
+    jt = JOB_TYPES.get(job.type)
+    if jt is None:
+        raise ValueError(f"type de job inconnu : {job.type!r}")
+    if type(job.priority) is not int or type(job.attempts) is not int or job.attempts < 0:
+        raise ValueError("priority/attempts : entiers attendus")
+    if type(job.created) not in (int, float) or not math.isfinite(job.created):
+        raise ValueError("created : nombre fini attendu")
+    if not isinstance(job.params, dict) or set(job.params) != set(jt.params):
+        raise ValueError(f"paramètres attendus pour {job.type} : {sorted(jt.params)}")
+    params = {k: FIELDS[kind](job.params[k], rules) for k, kind in jt.params.items()}
+    return replace(job, params=params, created=float(job.created))
+
+
+# -- queue -----------------------------------------------------------------------
+class Queue:
+    def __init__(self, state: dict, rules: Rules | None = None):
+        self.rules = rules if rules is not None else load_rules()
+        self._jobs: list[Job] = []
+        self.dropped = [d for d in state.get("dropped", []) if isinstance(d, dict)][-MAX_DROPPED:]
+        for raw in state.get("jobs", []):
+            try:
+                self.push(Job(**raw))
+            except (TypeError, ValueError) as e:
+                self.drop(raw if isinstance(raw, dict) else {}, f"invalide au chargement : {e}")
+
+    def __len__(self) -> int:
+        return len(self._jobs)
+
+    def push(self, job: Job) -> None:
+        job = validate(job, self.rules)
+        if any(j.id == job.id for j in self._jobs):
+            return
+        self._jobs.append(job)
+        self._jobs.sort(key=lambda j: (-j.priority, j.created))
+
+    def pop_best(self, is_runnable: Callable[[Job], bool]) -> Job | None:
+        for i, j in enumerate(self._jobs):
+            if is_runnable(j):
+                return self._jobs.pop(i)
+        return None
+
+    def drop(self, job, reason: str) -> None:
+        get = job.get if isinstance(job, dict) else lambda k: getattr(job, k, None)
+        self.dropped.append({"id": str(get("id"))[:200], "type": str(get("type"))[:50], "reason": reason[:300]})
+        del self.dropped[:-MAX_DROPPED]
+
+    def to_state(self) -> dict:
+        return {"jobs": [asdict(j) for j in self._jobs], "dropped": list(self.dropped)}
+
+
+def rotation(coverage: dict, themes, modules, now: float, n: int) -> list:
+    def last(m, t):
+        v = coverage.get(f"{m}|{t}")
+        return v if type(v) in (int, float) and math.isfinite(v) else -math.inf  # never audited first
+    pairs = sorted(((m, t) for m in modules for t in themes), key=lambda p: last(*p))
+    return [Job(f"audit:{m}:{t}", "audit_module", {"module": m, "theme": t}, ROTATION_PRIORITY, float(now))
+            for m, t in pairs[:max(n, 0)]]
+
+
+# -- runners -----------------------------------------------------------------------
+@dataclass(frozen=True)
+class JobContext:
+    panel: object  # Panel-like: run(task, context, theme), aborted, abort_reason
+    read_file: Callable[[str], str | None]
+    git_diff: Callable[[str], str]
+    git_log: Callable[[str], str]
+    get_issue: Callable[[int], dict | None]
+    module_files: Callable[[str], list]
+
+
+def _cap(text, n: int) -> str:
+    text = text if isinstance(text, str) else ""
+    return text if len(text) <= n else text[:n] + "\n[tronqué]"
+
+
+def _numbered(text: str, cap: int) -> str:
+    out, size = [], 0
+    for n, line in enumerate(text.splitlines(), 1):
+        row = f"{n}: {line}"
+        size += len(row) + 1
+        if size > cap:
+            out.append("[tronqué]")
+            break
+        out.append(row)
+    return "\n".join(out)
+
+
+def _section(title: str, body: str) -> str:
+    return f"### {title}\n{body}"
+
+
+def _run_panel(ctx: JobContext, task: str, context: str, theme: str) -> list:
+    out = ctx.panel.run(task, context, theme)
+    if ctx.panel.aborted:
+        raise JobAborted(ctx.panel.abort_reason or "aborted")
+    return out
+
+
+def pitfalls_grid(claude_md) -> str | None:
+    if not isinstance(claude_md, str) or PITFALLS_HEADING not in claude_md:
+        return None
+    body = claude_md.split(PITFALLS_HEADING, 1)[1].split("\n## ", 1)[0].strip()
+    return body or None
+
+
+def challenge_change(job: Job, ctx: JobContext) -> list:
+    rng = job.params["range"]
+    grid = pitfalls_grid(ctx.read_file("CLAUDE.md"))
+    parts = [_section("Grille : pièges récurrents du dépôt", _cap(grid, GRID_CAP))] if grid else []
+    parts += [_section("Messages de commit", _cap(ctx.git_log(rng), LOG_CAP)),
+              _section("Diff", _cap(ctx.git_diff(rng), DIFF_CAP))]
+    task = (f"Contester le changement {rng} : relever les défauts introduits par ce diff (régressions, cas oubliés, "
+            "garde-fou posé sur une surface et oublié sur sa jumelle)")
+    task += (" ; passer en revue chaque point de la section « Grille » du contexte comme liste de contrôle" if grid
+             else " (grille des pièges absente)")
+    out = _run_panel(ctx, task, "\n\n".join(parts), "correctness")
+    return out if grid else [replace(v, notes=v.notes + (NO_GRID,)) for v in out]
+
+
+def audit_module(job: Job, ctx: JobContext) -> list:
+    module, theme = job.params["module"], job.params["theme"]
+    files = [p for p in ctx.module_files(module) if _safe_path(p) and p.startswith(module + "/")]
+    # ponytail: the window start drifts with job.created; a per-module cursor in state if coverage must be exhaustive
+    start = int(job.created) % len(files) if files else 0
+    parts, used = [], 0
+    for p in (files[start:] + files[:start])[:MAX_SCANNED]:
+        text = ctx.read_file(p)
+        if text is None:
+            continue
+        block = _section(p, _numbered(text, FILE_CAP))
+        if used + len(block) > AUDIT_CAP:
+            break
+        parts.append(block)
+        used += len(block) + 2
+    if not parts:
+        raise JobAborted(f"aucun fichier lisible dans {module}", retry=False)
+    task = (f"Auditer le module {module} sous l'angle {theme} : relever les défauts réels dans les fichiers fournis "
+            "(chaque ligne est préfixée de son numéro « n: », préfixe à ne pas recopier dans les citations)")
+    return _run_panel(ctx, task, "\n\n".join(parts), theme)
+
+
+def _outcome(number: int, outcome: str, why: str) -> Verdict:
+    f = Finding("triage", "low", f"issue n°{number} : {outcome}", (), "", 0.0)
+    return Verdict(f, hashlib.sha256(f.claim.encode()).hexdigest()[:16], "unverified", (), (why,))
+
+
+def triage_issue(job: Job, ctx: JobContext) -> list:
+    number = job.params["number"]
+    issue = ctx.get_issue(number)
+    if not isinstance(issue, dict):
+        raise JobAborted(f"issue n°{number} introuvable", retry=False)
+    title, body = (v if isinstance(v := issue.get(k), str) else "" for k in ("title", "body"))
+    comments = [c for c in issue.get("comments") or [] if isinstance(c, str)]
+    if len("".join((title + body).split())) < MIN_ISSUE_CHARS:
+        return [_outcome(number, "needs-info", "issue trop courte pour être confrontée au code")]
+    raw = "\n\n".join([f"Titre : {title}", body, *comments])
+    parts = [_section(f"Issue n°{number}", _cap(raw, ISSUE_CAP))]
+    seen = set()
+    for m in _PATH.finditer(raw):
+        p = m.group(0).rstrip(".")
+        if p in seen or not _safe_path(p) or len(seen) >= ISSUE_FILES:
+            continue
+        text = ctx.read_file(p)
+        if text is not None:
+            seen.add(p)
+            parts.append(_section(p, _numbered(text, FILE_CAP)))
+    task = (f"Trier l'issue n°{number} contre le code actuel de la branche dev : si et seulement si le code fourni "
+            "prouve que l'affirmation de l'issue est fausse ou déjà corrigée, rendre un constat kind=stale-issue "
+            "dont les citations le prouvent ; sinon aucun constat")
+    out = [v if v.finding.kind == "stale-issue" else replace(v, status="unverified", notes=v.notes + (TRIAGE_ONLY_STALE,))
+           for v in _run_panel(ctx, task, "\n\n".join(parts), "correctness")]
+    if not any(v.finding.kind == "stale-issue" and v.status in ("confirmed", "single-family") for v in out):
+        out.append(_outcome(number, "valid", "aucune preuve dans le code que l'issue soit périmée"))
+    return out
+
+
+@dataclass(frozen=True)
+class JobType:
+    run: Callable[[Job, JobContext], list]
+    params: dict  # param name -> FIELDS key
+    context_chars: int  # upper bound of the context this type builds (routing size)
+
+
+# Adding a job type = one runner + one entry here.
+JOB_TYPES = {
+    "challenge_change": JobType(challenge_change, {"range": "range"}, DIFF_CAP + LOG_CAP + GRID_CAP),
+    "audit_module": JobType(audit_module, {"module": "module", "theme": "theme"}, AUDIT_CAP),
+    "triage_issue": JobType(triage_issue, {"number": "number"}, ISSUE_CAP + ISSUE_FILES * FILE_CAP),
+}
+assert all(t.context_chars + 500 < MAX_CONTEXT_CHARS for t in JOB_TYPES.values())
+
+
+def routable(router) -> Callable[[Job], bool]:
+    """is_runnable for Tick: some route can take a job of this type right now."""
+    def check(job: Job) -> bool:
+        chars = JOB_TYPES[job.type].context_chars + PROMPT_OVERHEAD
+        return bool(router.candidates(Need(est_input=chars // 3 + 500, est_output=EST_OUTPUT, json_mode=True)))
+    return check
+
+
+# -- tick -------------------------------------------------------------------------
+@dataclass
+class TickReport:
+    jobs_run: int
+    verdicts: list = field(default_factory=list)
+    stopped: str = "queue-empty"
+
+
+class Tick:
+    def __init__(self, *, queue: Queue, coverage: dict, modules, themes, is_runnable, max_seconds: float,
+                 max_jobs: int, clock=time.time, runners: dict | None = None, ctx: JobContext | None = None):
+        self.queue, self.coverage, self.modules, self.themes = queue, coverage, modules, themes
+        self.is_runnable, self.max_seconds, self.max_jobs, self.clock = is_runnable, max_seconds, max_jobs, clock
+        self.runners = runners if runners is not None else {k: t.run for k, t in JOB_TYPES.items()}
+        self.ctx = ctx
+
+    def _covered(self, job: Job) -> None:
+        if job.type == "audit_module":
+            self.coverage[f"{job.params['module']}|{job.params['theme']}"] = self.clock()
+
+    def run(self) -> TickReport:
+        start, report, tried, refilled = self.clock(), TickReport(0), set(), False
+
+        def ok(j: Job) -> bool:
+            return j.id not in tried and j.type in self.runners and self.is_runnable(j)
+        while True:
+            if report.jobs_run >= self.max_jobs:
+                report.stopped = "max-jobs"
+                break
+            if self.clock() - start >= self.max_seconds:
+                report.stopped = "time"
+                break
+            job = self.queue.pop_best(ok)
+            if job is None and not len(self.queue) and not refilled:
+                refilled = True
+                for j in rotation(self.coverage, self.themes, self.modules, self.clock(), self.max_jobs - report.jobs_run):
+                    if j.id not in tried:  # a job dropped this tick is not re-created by the refill
+                        self.queue.push(j)
+                job = self.queue.pop_best(ok)
+            if job is None:
+                report.stopped = "no-route" if len(self.queue) else "queue-empty"
+                break
+            tried.add(job.id)
+            try:
+                out = self.runners[job.type](job, self.ctx)
+            except JobAborted as e:
+                if e.retry and job.attempts + 1 < MAX_ATTEMPTS:
+                    self.queue.push(replace(job, attempts=job.attempts + 1))
+                else:
+                    self.queue.drop(job, f"abandonné après {job.attempts + 1} tentative(s) : {e.reason}")
+                    if not e.retry:
+                        self._covered(job)  # nothing to audit there: let the rotation move on
+                if e.reason == "no-route":
+                    report.stopped = "no-route"
+                    break
+                continue
+            report.jobs_run += 1
+            report.verdicts.extend(out)
+            self._covered(job)
+        return report
+
+
+def record_feedback(perf: dict, route_keys, accepted: bool) -> None:
+    """Human verdict on a published finding: credits/debits every route of Verdict.models.
+
+    Only confirmed/single-family findings are published, so the challenger (when any) upheld the
+    finding and shares the proposer's outcome. ``route_keys``: one key or Verdict.models.
+    """
+    if type(accepted) is not bool:
+        raise ValueError("accepted: bool attendu")
+    keys = (route_keys,) if isinstance(route_keys, str) else tuple(dict.fromkeys(route_keys))
+    for k in keys:
+        s = perf.setdefault(k, {"ok": 0, "fail": 0, "accepted": 0, "rejected": 0})
+        s["accepted" if accepted else "rejected"] += 1

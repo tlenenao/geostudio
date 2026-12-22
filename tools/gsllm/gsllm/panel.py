@@ -38,6 +38,7 @@ from .verify import SLACK, verify
 MAX_CHALLENGED = 5
 EST_OUTPUT = 1500
 MAX_VERDICT_CHARS = 20000
+MAX_CONTEXT_CHARS = 48000  # jobs cap their context below this (wrap_untrusted defaults to 6000)
 MAX_REASON = 500
 BLOCK_SECONDS = {"gone": 86400, "auth": 21600}
 DEFAULT_BLOCK = 300
@@ -170,7 +171,7 @@ class Panel:
 
     def run(self, task: str, context: str, theme: str) -> list:
         self.aborted, self.abort_reason = False, None
-        wrapped_context = wrap_untrusted("contexte", context)
+        wrapped_context = wrap_untrusted("contexte", context, max_chars=MAX_CONTEXT_CHARS)
         user = "\n\n".join([PROPOSE_PROMPT.format(task=task, theme=theme), SCHEMA_HINT, wrapped_context])
         proposer, found = self._propose([{"role": "system", "content": SYSTEM_RULES}, {"role": "user", "content": user}])
         if proposer is None:

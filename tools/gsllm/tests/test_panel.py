@@ -305,6 +305,13 @@ class PanelTests(unittest.TestCase):
             panel.run("audit", "c", "bug")
         # tearDown checks no reservation is left
 
+    def test_large_job_context_reaches_the_proposer_untruncated(self):
+        script = Script({"a": {"findings": []}})
+        panel, _ = self.panel(script, providers={"a": self.providers["a"]})
+        context = "x" * 40000 + "FIN-DU-CONTEXTE"
+        panel.run("audit", context, "bug")
+        self.assertIn("FIN-DU-CONTEXTE", script.messages[0][1]["content"])
+
     def test_read_file_returning_none_is_tolerated(self):
         script = Script({"a": GOOD, "b": UPHELD})
         panel, _ = self.panel(script, read_file=lambda p: None)
