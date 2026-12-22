@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: Apache-2.0
+# gsllm : audit continu par LLM gratuits (tools/gsllm). Frontière d'écriture gardée par
+# core/tests/test_supply_chain_guards.py :
+#   collect  lecture seule (issues/PR + état), aucun secret fournisseur, aucun LLM ;
+#   think    secrets fournisseurs, AUCUN jeton d'écriture, jamais `gh`, jamais GITHUB_TOKEN ;
+#   publish  `issues: write`, aucun LLM, aucun secret fournisseur ;
+#   persist  `contents: write`, seule la branche orpheline `automation/state`, aucun LLM.
+#
+# Variables de dépôt (GitHub > Settings > Variables, jamais des secrets ; absentes = éteint) :
+#   GSLLM_ENABLED            `true` pour activer le tick (sinon tous les jobs sont sautés) ;
+#   GSLLM_PUBLISH            `true` pour publier les issues, sinon dry-run (résumé de job seulement) ;
+#   GSLLM_DATA_USE_ACCEPTED  ids des fournisseurs `may_train` acceptés ;
+#   GROQ_FREE_PLAN_CONFIRMED, GEMINI_FREE_TIER_CONFIRMED, CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED,
+#   NVIDIA_NIM_ENDPOINT_ENABLED : portes `requires_env_true` des manifestes (`true` pour ouvrir).
+# Secrets : les `key_env`/`extra_env` de tools/gsllm/providers/*.toml (sauf GITHUB_TOKEN, jamais
+# passé au job think). Le workflow n'est actif qu'une fois présent sur la branche par défaut.
+name: gsllm tick
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "type de job à mettre en file (optionnel)"
+        required: false
+
+permissions: {}
+
+# Un seul écrivain de l'état à la fois ; un tick en cours n'est jamais annulé.
+concurrency:
+  group: gsllm-state
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.repository == 'tlenenao/geostudio' && vars.GSLLM_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Restaurer l'état depuis automation/state
+        env:
+          PYTHONPATH: tools/gsllm
+        run: |
+          state="$RUNNER_TEMP/inputs/state"
+          mkdir -p "$state"
+          set +e
+          git ls-remote --exit-code --heads origin automation/state >/dev/null
+          rc=$?
+          set -e
+          case "$rc" in
+            0) ;;
+            2) echo "premier passage : aucun état"; exit 0 ;;
+            *) echo "::error::ls-remote en échec ($rc)"; exit "$rc" ;;
+          esac
+          git fetch --no-tags --depth=1 origin refs/heads/automation/state
+          git ls-tree -z --name-only FETCH_HEAD | xargs -0 python3 -m gsllm.state validate-tree
+          for f in ledger.json queue.json perf.json coverage.json findings.json; do
+            if git cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then
+              git show "FETCH_HEAD:$f" >"$state/$f"
+            fi
+          done
+      - name: Rassembler issues et PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: tools/gsllm
+        run: python3 -m gsllm collect --out "$RUNNER_TEMP/inputs" --limit 50 --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inputs
+          path: ${{ runner.temp }}/inputs
+          retention-days: 1
+          if-no-files-found: error
+
+  think:
+    needs: collect
+    if: github.repository == 'tlenenao/geostudio' && vars.GSLLM_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      ticked: ${{ steps.tick.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inputs
+          path: ${{ runner.temp }}/inputs
+      # La pile se teste avant de dépenser : un échec arrête le job avant toute clé.
+      - name: Tests unitaires de la pile
+        run: python3 -m unittest discover -s tools/gsllm -t tools/gsllm
+      - name: Mettre un job en file (workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch' && inputs.job != ''
+        env:
+          JOB_TYPE: ${{ inputs.job }}
+          PYTHONPATH: tools/gsllm
+        run: python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" enqueue "$JOB_TYPE"
+      - name: Tick
+        id: tick
+        env:
+          PYTHONPATH: tools/gsllm
+          AIHORDE_API_KEY: ${{ secrets.AIHORDE_API_KEY }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OVH_AI_ENDPOINTS_ACCESS_TOKEN: ${{ secrets.OVH_AI_ENDPOINTS_ACCESS_TOKEN }}
+          CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED }}
+          GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
+          GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+          NVIDIA_NIM_ENDPOINT_ENABLED: ${{ vars.NVIDIA_NIM_ENDPOINT_ENABLED }}
+          GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
+        # --max-seconds laisse 10 min sous timeout-minutes au dernier job et aux étapes voisines.
+        run: >-
+          python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" --checkout . tick
+          --inputs "$RUNNER_TEMP/inputs/inputs.json" --out "$RUNNER_TEMP/outputs"
+          --bot-login 'github-actions[bot]' --max-seconds 1200 --max-jobs 12
+      # Même après un tick en échec : le quota dépensé (sauvé en `finally`) doit être persisté.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && (steps.tick.outcome == 'success' || steps.tick.outcome == 'failure') }}
+        with:
+          name: outputs
+          path: ${{ runner.temp }}/outputs
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: think
+    if: github.repository == 'tlenenao/geostudio' && vars.GSLLM_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          sparse-checkout: tools/gsllm
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: outputs
+          path: ${{ runner.temp }}/outputs
+      - name: Publier les constats
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: tools/gsllm
+          # Mode tiré de la seule variable de dépôt : rien qu'une PR ou un input puisse fixer.
+          MODE: ${{ vars.GSLLM_PUBLISH == 'true' && 'on' || 'dry-run' }}
+        run: >-
+          python3 -m gsllm publish --verdicts "$RUNNER_TEMP/outputs/verdicts/verdicts.json"
+          --repo "$GITHUB_REPOSITORY" --bot-login 'github-actions[bot]' --mode "$MODE" --limit 1000
+
+  persist:
+    needs: think
+    if: >-
+      ${{ !cancelled() && github.repository == 'tlenenao/geostudio' && vars.GSLLM_ENABLED == 'true'
+      && (needs.think.outputs.ticked == 'success' || needs.think.outputs.ticked == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Garde le jeton (liste blanche KEEP_CREDENTIALS) : seul `git push` de automation/state.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          sparse-checkout: tools/gsllm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: outputs
+          path: ${{ runner.temp }}/outputs
+      - name: Écrire automation/state
+        run: |
+          # Le validateur est copié hors de l'arbre : l'arbre devient la branche d'état.
+          cp -r tools/gsllm "$RUNNER_TEMP/gsllm"
+          export PYTHONPATH="$RUNNER_TEMP/gsllm"
+          set +e
+          git ls-remote --exit-code --heads origin automation/state >/dev/null
+          rc=$?
+          set -e
+          case "$rc" in
+            0) git fetch --no-tags --depth=1 origin refs/heads/automation/state
+               git switch -c automation/state FETCH_HEAD ;;
+            2) git switch --orphan automation/state ;;
+            *) echo "::error::ls-remote en échec ($rc)"; exit "$rc" ;;
+          esac
+          git sparse-checkout disable
+          for f in ledger.json queue.json perf.json coverage.json findings.json; do
+            src="$RUNNER_TEMP/outputs/$f"
+            if [ -f "$src" ] && [ ! -L "$src" ]; then cp "$src" "$f"; fi
+          done
+          git ls-files -z --cached --others | xargs -0 python3 -m gsllm.state validate-tree
+          git add -A
+          if git diff --cached --quiet; then echo "état inchangé"; exit 0; fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "chore(gsllm): état, run $GITHUB_RUN_ID"
+          git push origin automation/state

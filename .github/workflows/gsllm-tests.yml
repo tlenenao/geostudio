@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# gsllm : tests unitaires de la pile (stdlib, aucun réseau, aucun secret).
+name: gsllm tests
+
+on:
+  push:
+    branches: [dev]
+    paths: ["tools/gsllm/**", ".github/workflows/gsllm-*.yml"]
+  pull_request:
+    paths: ["tools/gsllm/**", ".github/workflows/gsllm-*.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/gsllm -t tools/gsllm
