@@ -44,7 +44,8 @@ jobs:
         env:
           IN_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
-          tag="${IN_TAG:-$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | head -n 1)}"
+          tag="$(scripts/ci/install-tag.sh "$IN_TAG")"
+          [ -n "$tag" ] || exit 0
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           git worktree add --detach "$RUNNER_TEMP/release" "$tag"
           # Une release antérieure à v0.4 n'a ni entrée `proxy` ni compose de base sur images.
@@ -101,7 +102,8 @@ jobs:
         env:
           IN_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
-          tag="${IN_TAG:-$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | head -n 1)}"
+          tag="$(scripts/ci/install-tag.sh "$IN_TAG")"
+          [ -n "$tag" ] || exit 0
           git worktree add --detach "$RUNNER_TEMP/release" "$tag"
           # Avant OPS-04, le compose de base compilait : pas de surcouche build séparée.
           if [ -f "$RUNNER_TEMP/release/docker-compose.build.yml" ]; then

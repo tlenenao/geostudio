@@ -193,3 +193,48 @@ def test_release_freeze_job_checks_the_floor_range():
     assert "scripts/release/check_freeze.py" in run
     assert "if" not in job  # la PR dev -> main est jugée comme les pushs
     assert "event.before" not in str(job)  # plage = plancher..HEAD, jamais event.before
+
+
+def _resolve_tag(tmp_path, tags, published, arg=None):
+    """#313 : install-tag.sh dans un dépôt jetable, `docker manifest inspect` simulé."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    for t in tags:
+        subprocess.run([*git, "tag", t], check=True)
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    fake = bin_ / "docker"
+    ok = " ".join(f"ghcr.io/tlenenao/geostudio-core:{t}" for t in published)
+    fake.write_text(f'#!/bin/sh\nfor i in {ok}; do [ "$3" = "$i" ] && exit 0; done\nexit 1\n')
+    fake.chmod(0o755)
+    env = {"PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    cmd = ["bash", str(REPO / "scripts/ci/install-tag.sh"), *([arg] if arg is not None else [])]
+    return subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True)
+
+
+def test_install_tag_skips_unpublished_latest_tag_on_schedule(tmp_path):
+    # Run planifié : v0.6.0 tagué mais jamais publié (#313) → dernière stable publiée.
+    r = _resolve_tag(tmp_path, ["v0.5.0", "v0.6.0", "v0.7.0-rc1"], ["v0.5.0"])
+    assert r.returncode == 0 and r.stdout.strip() == "v0.5.0", r
+    assert "v0.6.0" in r.stderr  # le saut est dit, pas silencieux
+
+
+def test_install_tag_prints_nothing_when_no_tag_is_published(tmp_path):
+    r = _resolve_tag(tmp_path, ["v0.6.0"], [])
+    assert r.returncode == 0 and r.stdout == "" and "rien à mesurer" in r.stderr, r
+
+
+def test_install_tag_keeps_an_explicit_tag_even_unpublished(tmp_path):
+    # Tag explicite (release publiée, dispatch) : l'absence d'images doit échouer plus loin.
+    r = _resolve_tag(tmp_path, ["v0.6.0"], [], arg="v0.6.0")
+    assert r.returncode == 0 and r.stdout.strip() == "v0.6.0", r
+
+
+def test_cold_install_jobs_resolve_the_tag_through_install_tag():
+    for name, job in _load("cold-install.yml")["jobs"].items():
+        runs = " ".join(s.get("run", "") for s in job["steps"])
+        assert "scripts/ci/install-tag.sh" in runs, name
+        assert "git tag --list" not in runs, name
