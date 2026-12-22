@@ -35,10 +35,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # #298 : sans login Docker Hub, aucun pull ne précède le code tiers (npm/uv)
+      # du job, le jeton y resterait sur disque pour rien. Miroir + repli anonyme.
       - uses: ./.github/actions/docker-mirror
-        with:
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Tag à installer
         id: t
         env:
@@ -111,6 +110,8 @@ jobs:
           else
             echo "Release ${tag} antérieure à OPS-04 (compose de base compilé) : rien à mesurer."
           fi
+      - uses: ./.github/actions/docker-mirror/logout
+        if: always()
       - name: Signaler l'échec (issue cold-install)
         if: failure()
         env:

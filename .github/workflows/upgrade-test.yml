@@ -40,10 +40,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # #298 : sans login Docker Hub, aucun pull ne précède le code tiers (npm/uv)
+      # du job, le jeton y resterait sur disque pour rien. Miroir + repli anonyme.
       - uses: ./.github/actions/docker-mirror
-        with:
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       # cosign (vérification de signature par upgrade.sh) lit la config Docker.
