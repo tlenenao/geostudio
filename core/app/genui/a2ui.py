@@ -16,7 +16,6 @@ inconnus) est refusé, et tous les refus sont listés dans l'ordre du parcours.
 from __future__ import annotations
 
 import json
-import math
 from typing import Any
 
 from app.genui.adapter import (
@@ -63,9 +62,13 @@ _PROPS: dict[str, dict[str, set[str] | None]] = {
 _PRESENTATION = {"Text", "Tabs", "Divider"}
 
 
+_MAX_WEIGHT = 1e6  # au-delà : somme inf/NaN ou OverflowError (int géant) dans _row
+
+
 def _weight(value: Any) -> float | None:
+    # Comparaison int/float exacte en Python, sans conversion : NaN, inf et entiers géants exclus.
     ok = isinstance(value, int | float) and not isinstance(value, bool)
-    return float(value) if ok and math.isfinite(value) and value > 0 else None
+    return float(value) if ok and 0 < value <= _MAX_WEIGHT else None
 
 
 class _Walker:
@@ -119,7 +122,7 @@ class _Walker:
                 continue
             elif key == "weight":
                 if _weight(value) is None:
-                    self.refuse(f"{path}/{key}", name, "unsupported_prop", "positive number")
+                    self.refuse(f"{path}/{key}", name, "unsupported_prop", "number in ]0, 1e6]")
             elif key not in allowed:
                 self.refuse(f"{path}/{key}", name, "unsupported_prop")
             elif (values := allowed[key]) is not None and not (

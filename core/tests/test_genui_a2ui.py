@@ -286,12 +286,38 @@ def test_row_narrower_than_children_refused() -> None:
     assert _reasons(out)[0][2] == "limit"
 
 
+def test_extreme_weights_do_not_crash() -> None:
+    # 1e308 + 1e308 = inf -> NaN ; 1e400 entier -> OverflowError : refus typé, jamais `internal`.
+    for weights in ([1e308, 1e308], [1e308], [10**400, 1]):
+        kids = [f"t{i}" for i in range(len(weights))]
+        msgs = _msgs(
+            {"id": "root", "component": "Row", "children": kids},
+            *(
+                {"id": k, "component": "Text", "text": k, "weight": w}
+                for k, w in zip(kids, weights, strict=True)
+            ),
+        )
+        out = translate("a2ui", json.dumps(msgs), validate=lambda d: [])
+        assert {r[2] for r in _reasons(out)} == {"unsupported_prop"}
+    ok = _msgs(
+        {"id": "root", "component": "Row", "children": ["a", "b"]},
+        {"id": "a", "component": "Text", "text": "a", "weight": 1e6},
+        {"id": "b", "component": "Text", "text": "b", "weight": 1},
+    )
+    assert [(i["x"], i["w"]) for i in _items(_run(ok))] == [(0, 11), (11, 1)]
+
+
 # --- fuzz ----------------------------------------------------------------------------------
 
 _NAMES = ["Text", "Column", "Row", "List", "Card", "Tabs", "Divider", "Image", "Button", "Zz"]
 _ids = st.sampled_from([f"n{i}" for i in range(8)] + ["root"])
 _scalar = st.one_of(
-    st.none(), st.booleans(), st.integers(-3, 20), st.floats(allow_nan=True), st.text(max_size=5)
+    st.none(),
+    st.booleans(),
+    st.integers(-3, 20),
+    st.integers(),
+    st.floats(allow_nan=True),
+    st.text(max_size=5),
 )
 _val = st.one_of(
     _scalar,
