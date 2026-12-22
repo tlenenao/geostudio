@@ -8,8 +8,10 @@ Fail-closed details:
 - empty / blank env values count as missing; empty entries in GSLLM_DATA_USE_ACCEPTED
   never match a provider.
 Per-minute dimensions use no reserve (the reserve protects the daily budget only).
-A request larger than the model's ``tpm`` limit can never be reserved, so it does not fit
-(``_fits`` uses min(context, tpm)).
+Routable means reservable now: a candidate's room (``_room``) is min(context, tpm - used this minute,
+tpd - used today), and a route with no rpm/rpd request left has no room. ``candidates`` and
+``max_input_tokens`` both use it, so Panel never picks a route the ledger would refuse (QuotaExceeded).
+``has_other_family`` ("configured at all") ignores usage: min(context, tpm).
 ``Router.perf`` is the dict given by the caller, mutated in place by ``record``
 (plain ints, JSON-serializable) so the caller can persist it.
 """
@@ -120,14 +122,30 @@ class Router:
         tpm = m.limits.get("tpm")
         return m.context if tpm is None else min(m.context, tpm)
 
-    def _fits(self, m: Model, need: Need) -> bool:
-        return need.est_input + need.est_output <= self._window(m) and (m.json_mode or not need.json_mode)
+    def _room(self, route: Route) -> int:
+        """Largest single request the ledger accepts right now (local limits, no reserve: same rule as reserve)."""
+        m, p = route.model, route.provider
+        room = m.context
+        for dim in ("rpm", "rpd", "tpm", "tpd"):
+            limit = m.limits.get(dim)
+            if limit is None:
+                continue
+            left = limit - self.ledger.used(route.key, dim, p.reset_hour_utc)
+            if dim in ("rpm", "rpd") and left < 1:
+                return 0
+            if dim in ("tpm", "tpd"):
+                room = min(room, left)
+        return max(room, 0)
+
+    def _fits(self, m: Model, need: Need, room: int | None = None) -> bool:
+        room = self._window(m) if room is None else room
+        return need.est_input + need.est_output <= room and (m.json_mode or not need.json_mode)
 
     def max_input_tokens(self, need_output: int, json_mode: bool = False,
                          exclude_families: frozenset = frozenset()) -> int:
         """Largest est_input some current candidate accepts with ``need_output``; 0 if none."""
         routes = [r for r in self.candidates(Need(0, need_output, json_mode)) if r.model.family not in exclude_families]
-        return max((self._window(r.model) - need_output for r in routes), default=0)
+        return max((self._room(r) - need_output for r in routes), default=0)
 
     def has_other_family(self, need: Need, family: str) -> bool:
         """A usable, budgetable model of another family is configured, ignoring blocks and remaining budget."""
@@ -137,7 +155,7 @@ class Router:
     def candidates(self, need: Need) -> list:
         # route_issue: usable, not blocked, budget neither None (no limit) nor 0.0 (exhausted)
         return [r for p in self.providers.values() for m in p.models
-                if self._fits(m, need) and self.route_issue(r := Route(p, m)) is None]
+                if self._fits(m, need, self._room(r := Route(p, m))) and self.route_issue(r) is None]
 
     # -- ordering ----------------------------------------------------------
     def pressure(self, route: Route) -> float:

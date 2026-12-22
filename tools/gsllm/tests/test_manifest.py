@@ -117,6 +117,15 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "acme/small"):
             load(GOOD.replace("rpm = 10", "rps = 10"))
 
+    def test_shipped_families_are_lineages_not_size_tiers(self):
+        """The challenger must be another family: Flash-Lite may never "confirm" Flash."""
+        providers = load_providers(Path(__file__).resolve().parent.parent / "providers")
+        self.assertEqual({m.family for m in providers["gemini"].models}, {"gemini"})
+        tiers = ("lite", "flash", "mini", "nano", "small", "large", "pro", "ultra")
+        for p in providers.values():
+            for m in p.models:
+                self.assertFalse(set(m.family.split("-")) & set(tiers), (p.id, m.id, m.family))
+
     def test_empty_directory(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(load_providers(Path(d)), {})

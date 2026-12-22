@@ -173,6 +173,16 @@ class PanelTests(unittest.TestCase):
         self.assertTrue(panel.aborted)
         self.assertEqual(panel.abort_reason, "no-route")
 
+    def test_route_that_cannot_reserve_is_no_route_not_a_provider_abort(self):
+        m = Model("a/m", "fam-a", 32000, 2048, True, {"rpd": 100, "tpd": 2000}, "published")
+        only = {"a": Provider("a", True, "openai-chat", "http://x", "A_KEY", (), "none", 0, 0.0, (m,))}
+        script = Script({"a": GOOD})
+        panel, _ = self.panel(script, providers=only)
+        self.assertEqual(panel.run("audit", "c" * 3000, "bug"), [])
+        self.assertEqual(script.calls, [])
+        self.assertEqual(panel.abort_reason, "no-route")
+        self.assertIsNone(self.ledger.blocked("a/a/m"))
+
     def test_untrusted_context_is_wrapped_in_the_prompt(self):
         script = Script({"a": {"findings": []}})
         panel, _ = self.panel(script)

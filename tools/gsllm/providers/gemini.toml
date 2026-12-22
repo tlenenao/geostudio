@@ -5,6 +5,8 @@
 # avant tout usage : à vérifier côté workflow avant d'exposer la clé.
 # `context` n'est pas dans l'archive : valeur prudente (guardrail), à confirmer (Task 16).
 # reset_hour_utc = 8 : minuit Pacifique en UTC (à vérifier en Task 16).
+# Une seule famille "gemini" pour tous les modèles : une famille = une lignée, pas un niveau de taille
+# (Flash-Lite ne peut pas « confirmer » Flash).
 # Porte économique (fail-closed) : requires_env_true reprend la variable de confirmation exacte de l archive
 # (free_only_gateway.py) ; sans elle = "true", aucune route.
 id = "gemini"
@@ -18,7 +20,7 @@ reset_hour_utc = 8
 
 [[models]]
 id = "gemini-3.8-flash"
-family = "gemini-flash"
+family = "gemini"
 context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
@@ -26,7 +28,7 @@ limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
 
 [[models]]
 id = "gemini-3.6-flash"
-family = "gemini-flash"
+family = "gemini"
 context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
@@ -34,7 +36,7 @@ limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
 
 [[models]]
 id = "gemini-3.5-flash-lite"
-family = "gemini-flash-lite"
+family = "gemini"
 context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
@@ -42,7 +44,7 @@ limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
 
 [[models]]
 id = "gemini-3.1-flash-lite"
-family = "gemini-flash-lite"
+family = "gemini"
 context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"

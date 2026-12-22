@@ -217,6 +217,24 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(r.max_input_tokens(9000), 0)  # output alone exceeds the tpm
         self.assertEqual(self.router(env={}).max_input_tokens(1500), 0)
 
+    def test_routable_means_reservable_now(self):
+        only = {"t": provider("t", model("t/m", "fam-t", rpm=5, rpd=100, tpm=8000, tpd=50000), reserve=0.0)}
+        self.env["T_KEY"] = "1"
+        r = self.router(providers=only)
+        self.assertEqual(r.max_input_tokens(1500), 8000 - 1500)
+        self.spend("t/t/m", "tpm", 6000, 8000)  # this minute: 2000 tokens left
+        self.assertEqual(r.candidates(Need(1000, 1500)), [])
+        self.assertEqual(r.max_input_tokens(1500), 500)
+        self.clock.t += 60  # next minute: the tpm window is fresh again
+        self.spend("t/t/m", "tpd", 47500, 50000)  # today: 2500 tokens left (budget still > 0)
+        self.assertIsNone(r.route_issue(Route_of(only["t"])))
+        self.assertEqual(r.candidates(Need(1500, 1500)), [])
+        self.assertEqual(r.max_input_tokens(1500), 1000)
+        self.clock.t += 60
+        self.spend("t/t/m", "rpm", 5, 5)  # no request left this minute
+        self.assertEqual(r.candidates(Need(0, 1)), [])
+        self.assertEqual(r.max_input_tokens(1), 0)
+
     def test_missing_extra_env_excludes_provider(self):
         p = self.providers["a"]
         self.providers["a"] = Provider(p.id, True, p.protocol, p.base_url, p.key_env, ("A_ACCOUNT",),
