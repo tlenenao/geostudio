@@ -73,6 +73,46 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "ACCT"):
             load(bad)
 
+    def test_rejects_wrong_typed_values(self):
+        cases = {
+            "enabled": GOOD.replace("enabled = true", 'enabled = "false"'),
+            "json_mode": GOOD.replace("json_mode = true", 'json_mode = "false"'),
+            "context": GOOD.replace("context = 32000", "context = true"),
+            "context ": GOOD.replace("context = 32000", "context = 0"),
+            "limits": GOOD.replace("limits = { rpm = 10, rpd = 100, tpm = 8000, tpd = 200000 }", "limits = 5"),
+            "models": GOOD[: GOOD.index("[[models]]")] + 'models = ["x"]\n',
+            "extra_env": GOOD.replace('key_env =', 'extra_env = "ACCT"\nkey_env ='),
+            "base_url": GOOD.replace('base_url = "https://api.acme.test/v1"', "base_url = 5"),
+            "reset_hour_utc": GOOD.replace("reset_hour_utc = 0", "reset_hour_utc = 2.7"),
+            "reserve": GOOD.replace("reserve = 0.1", 'reserve = "x"'),
+        }
+        for key, text in cases.items():
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ManifestError, key.strip()):
+                    load(text)
+
+    def test_rejects_out_of_range_and_invalid(self):
+        for key, text in {
+            "reset_hour_utc": GOOD.replace("reset_hour_utc = 0", "reset_hour_utc = 24"),
+            "limit_source": GOOD.replace('"published"', '"rumour"'),
+            "id": GOOD.replace('id = "acme/small"\n', ""),
+        }.items():
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ManifestError, key):
+                    load(text)
+
+    def test_syntax_error_names_the_file(self):
+        with self.assertRaisesRegex(ManifestError, "acme.toml"):
+            load("id = = 1")
+
+    def test_model_errors_name_the_model(self):
+        with self.assertRaisesRegex(ManifestError, "acme/small"):
+            load(GOOD.replace("rpm = 10", "rps = 10"))
+
+    def test_empty_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(load_providers(Path(d)), {})
+
 
 if __name__ == "__main__":
     unittest.main()
