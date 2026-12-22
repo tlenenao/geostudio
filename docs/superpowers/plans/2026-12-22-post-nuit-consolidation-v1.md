@@ -149,6 +149,120 @@ Couloirs proposés : **A** = R, O, D · **B** = S, Q · **C** = P, G (C garde le
 
 R 12 · S 18 · O 10 · Q 16 · P 22 · D 10 · G 8.
 
+## Extension « plateforme parfaite » (64 tâches, 8 lots, à arbitrer)
+
+> Ajoutée le 2026-12-23 à la demande de Tanguy. Ces tâches ne sont **pas** lancées avec les 96 premières : elles
+> forment une seconde vague, à arbitrer lot par lot. Les sources marquées « proposition » ne viennent pas d'une
+> dette déjà tracée : ce sont des manques que je constate par comparaison avec une plateforme de référence.
+
+### Lot E — Couverture des transformateurs et des formats (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| E01 | Livrer les 5 transformateurs `planned_duckdb` de la matrice FME, un test d'oracle chacun | matrice FME | L |
+| E02 | Livrer les 3 transformateurs `planned_otb` ou les reclasser `out_of_scope` par écrit | matrice FME | M |
+| E03 | Trancher les 3 transformateurs `unknown` (implémenter ou exclure, avec raison) | matrice FME | S |
+| E04 | Réexaminer les 10 `license_blocked` : alternative sous licence compatible ou retrait définitif documenté | matrice FME | M |
+| E05 | Réexaminer les 24 `capability_removed` : rétablir ceux qui ont un remplaçant libre | matrice FME | L |
+| E06 | Export PMTiles et FlatGeobuf depuis une collection | proposition | L |
+| E07 | Export GeoPackage multi-couches avec styles | proposition | L |
+| E08 | Ingestion de COG et de nuages de points (COPC) par référencement, sans copie | proposition | L |
+
+### Lot F — Expérience utilisateur et performance perçue (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| F01 | Palette de commandes globale (Ctrl+K) : navigation, actions, recherche d'items | proposition | L |
+| F02 | Recherche globale unifiée (items, collections, utilisateurs, docs) avec filtres | proposition | L |
+| F03 | Annuler/rétablir dans l'éditeur de cartes et le builder, avec historique borné | proposition | L |
+| F04 | Historique de versions d'une carte ou d'une app : comparer, restaurer | proposition | L |
+| F05 | Visite guidée du premier usage et galerie de gabarits depuis l'UI | V11 | M |
+| F06 | Mode sombre complet et contrastes vérifiés par jeton | proposition | M |
+| F07 | Mobile : parcours « ouvrir un tableau de bord partagé » sans défaut, gestes carte | V11 | L |
+| F08 | PWA : installation, cache applicatif versionné, mise à jour proposée à l'utilisateur | REV-120 | L |
+
+### Lot T — Tests et assurance qualité (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| T01 | Régression visuelle (captures Playwright) sur 15 pages et 10 widgets, seuils par zone | proposition | L |
+| T02 | Tests de charge (k6) : API, tuiles, jobs, avec budgets p95 de la porte V9 | V9 | L |
+| T03 | Fuzzing des analyseurs d'import (CSV, GeoJSON, KML, Shapefile, GPX) | proposition | L |
+| T04 | Tests de contrat entre le cœur et le shell sur les 30 routes les plus appelées | proposition | M |
+| T05 | Détection automatique des tests instables : rejeu nocturne, quarantaine proposée | V10 | M |
+| T06 | Plans d'exécution SQL gelés (EXPLAIN) sur les 20 requêtes les plus chaudes | proposition | L |
+| T07 | Tests de chaos : arrêt brutal du worker, de PgBouncer et de MinIO en plein job | proposition | L |
+| T08 | Données de test fabriquées par usine unique, fin des fixtures dupliquées | proposition | M |
+
+### Lot Z — Résilience, données et conformité (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| Z01 | Droit à l'effacement : tombstone RGPD complet et export des données d'un utilisateur | REV-272 | L |
+| Z02 | Rétention configurable des journaux d'audit, notifications et exécutions de jobs | proposition | M |
+| Z03 | Chaîne de hachage vérifiable sur `audit_log` et commande de vérification | proposition | L |
+| Z04 | Clés d'idempotence sur les écritures REST sensibles (import, export, partage) | proposition | L |
+| Z05 | Contre-pression : limites de file par type de job et réponse 503 explicite | proposition | M |
+| Z06 | Limites de débit par tenant et par jeton d'API, visibles dans l'administration | REV-490 | M |
+| Z07 | Temps réel : décision écrite (SSE ou WebSocket) puis premier cas, mise à jour live d'un widget | REV-114 | L |
+| Z08 | Pool de connexions et bornes de requête : profil par rôle Postgres vérifié sous charge | REV-405 | M |
+
+### Lot X — Extensibilité, SDK et automatisation (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| X01 | Publier le SDK `@geostudio/sdk` sur npm avec provenance (décision propriétaire) | REV-549 | M |
+| X02 | Client Python généré depuis l'OpenAPI, publié avec les versions du cœur | proposition | L |
+| X03 | CLI `gs` : sauvegarde, restauration, import, export, vérification de santé | proposition | L |
+| X04 | Webhooks v2 : signature à rotation, rejeu, journal des livraisons consultable | `docs/guides/webhooks-signature.md` | L |
+| X05 | Guide et gabarit de création d'une extension, avec test de conformité au manifeste v2 | ADR 0042 | M |
+| X06 | Modules Terraform ou chart Helm paramétré pour les trois profils de déploiement | runbook Helm | L |
+| X07 | Journal public des changements d'API (diff oasdiff par version, page générée) | V2 | M |
+| X08 | Outils MCP : tests de comportement par un client réel sur les 20 outils les plus utilisés | REV-485 | L |
+
+### Lot I — Interopérabilité et standards (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| I01 | OGC API Processes : exposer 3 pipelines comme processus asynchrones | proposition | L |
+| I02 | OGC API Maps et Coverages (sous-ensemble) sur les rasters | proposition | L |
+| I03 | OGC API Records pour le catalogue, aligné avec STAC et DCAT-AP | proposition | L |
+| I04 | Moissonnage CSW et CKAN (suite de l'ordre arrêté) | `CLAUDE.md` décisions figées | L |
+| I05 | WFS transactionnel minimal en lecture/écriture, sous les mêmes privilèges | proposition | L |
+| I06 | 3D Tiles : tuilage serveur d'une collection de bâtiments | décision 3D figée | L |
+| I07 | ISO 19115/19139 complet et validé par XSD sur les métadonnées d'item | V8 | M |
+| I08 | Interop GenUI : troisième traducteur (JSON Forms ou équivalent libre) après le bilan OpenUI/A2UI | ADR 0043 | M |
+
+### Lot K — Analytique et décision (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| K01 | Notebook de données (triptyque SQL Lab / notebook / pipeline) : cellule SQL et visualisation | vision ETL 2026-08-30 | L |
+| K02 | Séries temporelles : widget et opérateurs (fenêtre, rééchantillonnage, anomalies simples) | proposition | L |
+| K03 | Analyse spatiale guidée : zone tampon, jointure spatiale, isochrones, en no-code | proposition | L |
+| K04 | Rapports planifiés : mise en page, PDF/XLSX, destinataires, historique | SP-16/17 | L |
+| K05 | Alertes : seuils composés, fenêtres, silences, accusé de réception | SP-16 | L |
+| K06 | Géocodage par lot avec rapport de qualité et correction manuelle | `app/geocoding` | L |
+| K07 | Calcul d'itinéraires et matrices de temps (moteur libre embarqué ou service) | `app/routing` | L |
+| K08 | Qualité des données : règles déclaratives, score par dataset, tendance | `app/quality` | L |
+
+### Lot M — Maintenance, chaîne d'approvisionnement et expérience de contribution (8)
+
+| # | Tâche | Source | Eff. |
+|---|---|---|---|
+| M01 | Provenance SLSA et signature cosign des images et des artefacts de release | V7 | L |
+| M02 | SBOM par image, publié avec la release et vérifié par la porte | V7 | M |
+| M03 | Rapport de conformité des licences des dépendances, bloquant sur licence interdite | `CLAUDE.md` décisions | M |
+| M04 | Détection du code mort : vulture (cœur) et knip (shell), liste de suppression arbitrée | #276 | M |
+| M05 | Mises à jour de dépendances groupées, avec test de montée automatique | Dependabot | M |
+| M06 | Devcontainer et commande unique `make dev` : stack et tests en 30 minutes pour un externe | V12 | L |
+| M07 | Cache de CI mesuré (uv, npm, Docker) : temps médian d'un run divisé par deux | #276 | M |
+| M08 | Site de documentation versionné avec recherche et liens vérifiés | V12 | L |
+
+## Total avec l'extension : 160 tâches
+
+96 (lots R, S, O, Q, P, D, G) + 64 (lots E, F, T, Z, X, I, K, M).
+
 ## Décisions de Tanguy (2026-12-22)
 
 1. **Ordre** : R d'abord, puis S et O, puis Q et P ; D et G au fil de l'eau.
