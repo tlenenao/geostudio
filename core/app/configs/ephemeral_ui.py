@@ -7,13 +7,15 @@ par l'appelant (outil MCP `compose_ui`), qui a la session et l'utilisateur. Sign
 avec le `Validator` de `app.genui.adapter` (ADR 0043 § 7)."""
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.configs.component_manifests import native_manifests
 from app.configs.document_validation import document_warnings, widget_nodes
 from app.configs.schemas import BuilderConfig
+from app.extensions.manifest import ComponentManifest, WebComponentRuntime
 
 MAX_UI_CHARS = 32_000  # moitié de MAX_CONFIG_CHARS du copilote
 MAX_WIDGETS = 12
@@ -22,7 +24,7 @@ MAX_VARIABLES = 8
 
 # Natifs sans effet du manifeste v2, moins `map` (crée un item carte en édition, ADR 0043 § 1) et
 # `swipe` (couches de collections et styles externes hors `dataSources`, donc hors contrôle de
-# lecture). Extensions : liste blanche du tenant, vide tant qu'elle n'existe pas (tâche B12).
+# lecture). Extensions : liste blanche du tenant (`extensions` de `ephemeral_ui_errors`).
 _EXCLUDED_NATIVES = frozenset({"map", "swipe"})
 _SOURCE_TYPES = frozenset({"features", "statistics"})
 # Charges des autres kinds : jamais dans un dashboard éphémère.
@@ -45,8 +47,47 @@ COMPOSABLE_WIDGETS = (
 )
 
 
-def ephemeral_ui_errors(document: Any) -> list[str]:
-    """Erreurs du document (liste vide = accepté). Taille bornée avant toute analyse."""
+# (modèle de props, manifeste v2) d'une extension de la liste blanche du tenant (`widget_catalog`).
+ExtensionEntry = tuple[type[BaseModel] | None, ComponentManifest | None]
+
+
+def _extension_errors(config: BuilderConfig, node: dict, entry: ExtensionEntry) -> list[str]:
+    name = node.get("id") or node["widget"]
+    model, manifest = entry
+    # Sans SRI vérifiable (ligne héritée), le module chargé n'est pas celui que l'admin a vu.
+    if (
+        model is None
+        or manifest is None
+        or not isinstance(manifest.runtime, WebComponentRuntime)
+        or manifest.runtime.integrity is None
+    ):
+        return [f"widget '{name}': extension '{node['widget']}' has no valid manifest"]
+    try:
+        model.model_validate(node.get("props") or {})
+    except ValidationError as exc:
+        return [
+            f"widget '{name}' props.{'.'.join(str(p) for p in e['loc'])}: {e['msg']}"
+            for e in exc.errors()
+        ]
+    # § 4 : une extension ne reçoit que les sources de son `permissions.collections`. Le pont de la
+    # sandbox lui expose toutes les sources du document (setFilter) : toutes doivent y figurer.
+    allowed = manifest.runtime.permissions.collections
+    if allowed == "all":
+        return []
+    return [
+        f"widget '{name}': data source '{ds.id}' is outside the extension's permissions"
+        for ds in config.dataSources
+        if ds.datasetId or ds.layer not in allowed
+    ]
+
+
+def ephemeral_ui_errors(
+    document: Any, *, extensions: Mapping[str, ExtensionEntry] | None = None
+) -> list[str]:
+    """Erreurs du document (liste vide = accepté). Taille bornée avant toute analyse.
+    `extensions` : extensions composables du tenant (activées et sur sa liste blanche), vide par
+    défaut — l'appelant qui a la session les fournit (`compose_ui`)."""
+    extensions = extensions or {}
     if not isinstance(document, dict):
         return ["document must be a JSON object"]
     if len(json.dumps(document, ensure_ascii=False)) > MAX_UI_CHARS:
@@ -81,9 +122,11 @@ def ephemeral_ui_errors(document: Any) -> list[str]:
     nodes = widget_nodes(config.layout.model_dump() if config.layout else [])
     if len(nodes) > MAX_WIDGETS:
         errors.append(f"at most {MAX_WIDGETS} widgets")
-    errors += [
-        f"widget '{n.get('id') or '?'}': type '{n['widget']}' is not composable"
-        for n in nodes
-        if n["widget"] not in COMPOSABLE_WIDGETS
-    ]
+    for n in nodes:
+        if n["widget"] in COMPOSABLE_WIDGETS:
+            continue
+        if n["widget"] in extensions and n["widget"] not in native_manifests():
+            errors += _extension_errors(config, n, extensions[n["widget"]])
+        else:
+            errors.append(f"widget '{n.get('id') or '?'}': type '{n['widget']}' is not composable")
     return errors + document_warnings(config)

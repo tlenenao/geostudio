@@ -50,6 +50,7 @@ def _extension_json(ext) -> dict:
         "imgHosts": ext.img_hosts,
         "isolation": effective_isolation(ext),
         "enabled": ext.enabled,
+        "composable": ext.composable,
     }
 
 
@@ -126,6 +127,7 @@ def patch_extension(
         "permissions",
         "enabled",
         "isolation",
+        "composable",
     )
     if nulls := [k for k in required if k in fields and fields[k] is None]:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")

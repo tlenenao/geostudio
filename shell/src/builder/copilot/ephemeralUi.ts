@@ -5,8 +5,8 @@
 import type { AppConfig } from "../../api/types";
 
 /** Natifs sans effet du manifeste v2 moins `map` et `swipe` (COMPOSABLE_WIDGETS du cœur, parité
- * testée contre builtin_widget_capabilities.json). Extensions : aucune tant que la liste blanche
- * du tenant (B12) n'existe pas. */
+ * testée contre builtin_widget_capabilities.json). Extensions : celles que le cœur a admises
+ * (`extensionIds`, liste blanche du tenant) ; leur rendu passe toujours par la sandbox. */
 export const COMPOSABLE_WIDGETS: ReadonlySet<string> = new Set([
   "addressSearch",
   "basemapGallery",
@@ -34,6 +34,17 @@ export const COMPOSABLE_WIDGETS: ReadonlySet<string> = new Set([
   "variableInput",
 ]);
 
+/** Natifs exclus (à effet, `map`, `swipe`) : avec COMPOSABLE_WIDGETS, tous les natifs (parité
+ * testée). Un nom natif n'est jamais accepté comme id d'extension. */
+export const EXCLUDED_NATIVES: ReadonlySet<string> = new Set([
+  "analysis",
+  "button",
+  "form",
+  "hero",
+  "map",
+  "swipe",
+]);
+
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -47,13 +58,54 @@ function widgetTypes(node: unknown, out: string[] = []): string[] {
   return out;
 }
 
+/** Ids d'extension annoncés par le cœur, hors noms natifs (un natif n'est jamais une extension). */
+function extensionIds(args: Record<string, unknown>): Set<string> {
+  const ids = Array.isArray(args.extensionIds) ? args.extensionIds : [];
+  return new Set(
+    ids.filter(
+      (id): id is string =>
+        typeof id === "string" && !COMPOSABLE_WIDGETS.has(id) && !EXCLUDED_NATIVES.has(id),
+    ),
+  );
+}
+
 /** Document rendable, ou `null` s'il doit être écarté sans rendu. */
 export function ephemeralUiDocument(args: unknown): AppConfig | null {
-  const doc = isObject(args) ? args.document : undefined;
+  if (!isObject(args) || ephemeralUiMounts(args) === null) return null;
+  const doc = args.document;
   if (!isObject(doc) || doc.kind !== "dashboard") return null;
   // `pages: []` est ce que renvoie la normalisation du cœur (model_dump) : une page implicite.
   if (doc.pages != null && !(Array.isArray(doc.pages) && doc.pages.length === 0)) return null;
   if (!isObject(doc.layout) || !Array.isArray(doc.layout.items)) return null;
+  const extensions = extensionIds(args);
   const types = widgetTypes(doc.layout);
-  return types.every((t) => COMPOSABLE_WIDGETS.has(t)) ? (doc as unknown as AppConfig) : null;
+  return types.every((t) => COMPOSABLE_WIDGETS.has(t) || extensions.has(t))
+    ? (doc as unknown as AppConfig)
+    : null;
+}
+
+/** ADR 0043 § 4 : extension qui contacte des hôtes ou déclare des effets, montée seulement après
+ * un clic confirmé par le cœur (jeton signé lié à l'utilisateur, l'extension et `uiSha256`). */
+export type EphemeralMount = {
+  extensionId: string;
+  connectHosts: string[];
+  effects: string[];
+  mountToken: string;
+};
+
+const isStrings = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((s) => typeof s === "string");
+
+const isMount = (m: unknown): m is EphemeralMount =>
+  isObject(m) &&
+  typeof m.extensionId === "string" &&
+  typeof m.mountToken === "string" &&
+  isStrings(m.connectHosts) &&
+  isStrings(m.effects);
+
+/** Montages à confirmer, ou `null` si une entrée est mal formée : fermé par défaut, le document
+ * entier est alors écarté (une extension à hôtes ne doit jamais être montée faute d'entrée). */
+export function ephemeralUiMounts(args: unknown): EphemeralMount[] | null {
+  const mounts = isObject(args) ? (args.mounts ?? []) : [];
+  return Array.isArray(mounts) && mounts.every(isMount) ? mounts : null;
 }

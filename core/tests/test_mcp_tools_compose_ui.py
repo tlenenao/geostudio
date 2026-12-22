@@ -2,11 +2,14 @@
 """Outil MCP `compose_ui` (ADR 0043 § 2, tâche B09) : lecture seule, validation, `can()` sur
 les sources, audit `mcp.tool_call`, bornes."""
 
+import base64
+
 from sqlalchemy import select
 
 from app.audit.models import AuditLog
 from app.collections import repository as collections_repo
 from app.configs.document_migrations import CURRENT_SCHEMA_VERSION
+from app.extensions import repository as extensions_repo
 from app.mcp.tools.write_tools import WRITE_TOOL_NAMES
 from app.users.repository import get_or_create_user
 from tests.test_mcp_tools_create import (  # noqa: F401
@@ -111,3 +114,74 @@ def test_refuses_an_effectful_widget(app_client):  # noqa: F811
             app_client, "compose_ui", {"document": _doc(col, widget="form")}
         )
     assert "type 'form' is not composable" in text
+
+
+# --- Liste blanche d'extensions du tenant (ADR 0043 § 2, § 4 ; tâche B12) --------------------
+
+_SRI = "sha384-" + base64.b64encode(b"\x00" * 48).decode()
+
+
+def _extension(app_client, *, composable: bool, enabled: bool = True, hosts=()):  # noqa: F811
+    with app_client.session_factory() as session:
+        ext = extensions_repo.create_extension(
+            session,
+            tenant_id=app_client.tenant.id,
+            owner_id=app_client.mock_user.id,
+            id="acme.gauge",
+            tag="acme-gauge",
+            label="Jauge",
+            module_url="https://example.com/gauge.js",
+            props=[{"name": "max", "type": "number", "label": "Max", "default": 1}],
+            events=[],
+            actions=[],
+            default_size={"w": 4, "h": 3},
+            permissions={"collections": "all"},
+            integrity=_SRI,
+            connect_hosts=list(hosts),
+        )
+        ext.composable = composable
+        ext.enabled = enabled
+        session.commit()
+
+
+def test_extension_is_refused_unless_the_tenant_admin_made_it_composable(app_client):  # noqa: F811
+    col = _collection(app_client, owner=app_client.mock_user, public=True, table="ext_ui")
+    _extension(app_client, composable=False)
+    with app_client:
+        text = call_tool_expecting_error(
+            app_client, "compose_ui", {"document": _doc(col, widget="acme.gauge")}
+        )
+    assert "type 'acme.gauge' is not composable" in text
+
+
+def test_disabled_extension_is_refused_even_if_composable(app_client):  # noqa: F811
+    col = _collection(app_client, owner=app_client.mock_user, public=True, table="ext_ui_off")
+    _extension(app_client, composable=True, enabled=False)
+    with app_client:
+        text = call_tool_expecting_error(
+            app_client, "compose_ui", {"document": _doc(col, widget="acme.gauge")}
+        )
+    assert "type 'acme.gauge' is not composable" in text
+
+
+def test_composable_extension_is_accepted_and_listed_without_mount_when_inert(app_client):  # noqa: F811
+    col = _collection(app_client, owner=app_client.mock_user, public=True, table="ext_ui_ok")
+    _extension(app_client, composable=True)
+    doc = _doc(col, widget="acme.gauge")
+    doc["layout"]["items"][0]["props"] = {"max": 3}
+    with app_client:
+        result = call_tool(app_client, "compose_ui", {"document": doc})
+    assert result["extensionIds"] == ["acme.gauge"]
+    assert result["mounts"] == []
+
+
+def test_extension_contacting_hosts_requires_a_confirmed_mount(app_client):  # noqa: F811
+    col = _collection(app_client, owner=app_client.mock_user, public=True, table="ext_ui_net")
+    _extension(app_client, composable=True, hosts=["https://api.example.com"])
+    doc = _doc(col, widget="acme.gauge")
+    doc["layout"]["items"][0]["props"] = {"max": 3}
+    with app_client:
+        result = call_tool(app_client, "compose_ui", {"document": doc})
+    assert result["mounts"] == [
+        {"extensionId": "acme.gauge", "connectHosts": ["https://api.example.com"], "effects": []}
+    ]

@@ -83,6 +83,10 @@ MAX_TOOL_RESULT_CHARS = 8_000
 # ADR 0043 § 2 : opération client émise par le cœur seul, à partir d'un document accepté par
 # `compose_ui`. Nom interdit au LLM : jamais proposé, un appel du modèle qui le porte est écarté.
 RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi"
+# ADR 0043 § 4 : montage d'une extension à hôtes ou effets déclarés, confirmé par clic humain et
+# jeton signé (utilisateur, id d'extension, uiSha256, 600 s). Nom réservé, comme le précédent.
+MOUNT_EXTENSION_OP = "mountExtension"
+_RESERVED_OPS = frozenset({RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP})
 
 
 class CopilotMessage(BaseModel):
@@ -377,7 +381,7 @@ async def _run_turn(
         t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES and t["name"] in allowed
     ]
     all_tools = server_tools + [
-        t for t in request.clientTools if t.get("name") != RENDER_EPHEMERAL_UI_OP
+        t for t in request.clientTools if t.get("name") not in _RESERVED_OPS
     ]
     if ui_trace is None:
         ui_trace = {}
@@ -460,7 +464,7 @@ async def _run_turn(
 
         for tc in turn.tool_calls:
             refusal = None
-            if tc.name == RENDER_EPHEMERAL_UI_OP:
+            if tc.name in _RESERVED_OPS:
                 refusal = "refused: reserved name, call compose_ui instead"
             elif tc.name == "compose_ui" and "uiSha256" in ui_trace:
                 refusal = "refused: a single ephemeral UI per turn"
@@ -496,7 +500,7 @@ async def _run_turn(
                     502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}"
                 ) from exc
             if tc.name == "compose_ui" and not result.is_error:
-                op = _ephemeral_ui_op(result.text)
+                op = _ephemeral_ui_op(result.text, user_id)
                 if op is not None:
                     ui_trace["uiSha256"] = op.args["uiSha256"]
                     ui_trace["extensionIds"] = op.args["extensionIds"]
@@ -523,9 +527,10 @@ async def _run_turn(
     )
 
 
-def _ephemeral_ui_op(text: str | None) -> ClientOp | None:
+def _ephemeral_ui_op(text: str | None, user_id: str) -> ClientOp | None:
     """Résultat accepté de `compose_ui` -> opération réservée ; l'empreinte est recalculée ici
-    sur le document relayé (c'est elle que l'audit du tour retient)."""
+    sur le document relayé (c'est elle que l'audit du tour retient). Chaque extension à monter
+    sur confirmation reçoit son jeton signé, lié à cette empreinte."""
     try:
         result = json.loads(text or "")
     except ValueError:
@@ -534,14 +539,47 @@ def _ephemeral_ui_op(text: str | None) -> ClientOp | None:
     if not isinstance(document, dict):
         return None
     extension_ids = result.get("extensionIds")
+    ui_sha = args_sha256(document)
+    mounts = [
+        {
+            **m,
+            "mountToken": sign_confirmation(
+                user_id, MOUNT_EXTENSION_OP, _mount_arguments(m["extensionId"], ui_sha)
+            ),
+        }
+        for m in result.get("mounts") or []
+        if isinstance(m, dict) and isinstance(m.get("extensionId"), str)
+    ]
     return ClientOp(
         op=RENDER_EPHEMERAL_UI_OP,
         args={
             "document": document,
-            "uiSha256": args_sha256(document),
+            "uiSha256": ui_sha,
             "extensionIds": extension_ids if isinstance(extension_ids, list) else [],
+            "mounts": mounts,
         },
     )
+
+
+def _mount_arguments(extension_id: str, ui_sha256: str) -> dict[str, Any]:
+    return {"extensionId": extension_id, "uiSha256": ui_sha256}
+
+
+def _run_confirmed_mount(confirm: ConfirmWrite, user_id: str, surface: str) -> CopilotTurnResponse:
+    """§ 4 : vérifie le jeton de montage ; rien n'est exécuté côté cœur. La trace est l'audit
+    `copilot.turn` du tour (confirmedWrite = mountExtension, argsSha256)."""
+    args = confirm.arguments
+    if not SURFACES[surface].compose_ui or set(args) != {"extensionId", "uiSha256"}:
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : montage hors surface."
+        )
+    try:
+        verify_confirmation(confirm.confirmToken, user_id, MOUNT_EXTENSION_OP, args)
+    except ConfirmTokenError as exc:
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, f"Confirmation refusée : {exc}."
+        ) from exc
+    return CopilotTurnResponse(reply="", clientOps=[ClientOp(op=MOUNT_EXTENSION_OP, args=args)])
 
 
 def _record_usage_and_commit(
@@ -774,6 +812,8 @@ async def _execute_turn(
     ui_trace: dict[str, Any] = {}
     outcome = "ok"
     try:
+        if body.confirmWrite is not None and body.confirmWrite.name == MOUNT_EXTENSION_OP:
+            return _run_confirmed_mount(body.confirmWrite, user.id, body.surface)
         if body.confirmWrite is not None:
             return await _run_confirmed_write(
                 body.confirmWrite, mcp_session, tools_called, user.id, body.surface

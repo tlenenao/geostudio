@@ -14,7 +14,10 @@ from app.configs.component_manifests import native_manifests
 from app.configs.document_validation import widget_nodes
 from app.configs.ephemeral_ui import ephemeral_ui_errors
 from app.configs.schemas import BuilderConfig
+from app.configs.widget_registry import widget_catalog
 from app.db import request_scoped_session
+from app.extensions.manifest import WebComponentRuntime
+from app.extensions.repository import composable_extension_ids
 from app.mcp.tools.identity import require_access, require_collection_read, resolve_actor
 from app.users.models import User
 
@@ -43,23 +46,42 @@ def register(server: FastMCP, session_factory) -> None:
         """Validate an ephemeral UI answer (a restricted dashboard AppConfig) shown in the chat.
         Rules: kind "dashboard", schemaVersion of `schema://config/dashboard`, one `layout` (no
         `pages`, no `itemId`), at most 12 widgets (effect-free built-in types only: no form,
-        analysis, button, hero, map, swipe, no extensions), at most 4 data sources (type
+        analysis, button, hero, map, swipe; extensions only if the tenant admin made them
+        composable, see `manifests` of `schema://widgets`), at most 4 data sources (type
         "features" or "statistics", service "core", `layer` = a collection id or `datasetId` =
         a dataset item you can read), at most 8 variables, 32000 JSON characters. Returns the
         normalized document and its `uiSha256`, or the list of errors to fix."""
-        errors = ephemeral_ui_errors(document)
-        if not errors:
-            config = BuilderConfig.model_validate(document)
-            with request_scoped_session(session_factory) as session:
-                user = resolve_actor(session, get_access_token())
+        with request_scoped_session(session_factory) as session:
+            user = resolve_actor(session, get_access_token())
+            # Liste blanche du tenant (ADR 0043 § 2) : activée ne suffit pas.
+            allowed = composable_extension_ids(session, tenant_id=user.tenant_id)
+            catalog = widget_catalog(session, user.tenant_id, allowed) if allowed else {}
+            extensions = {t: e for t, e in catalog.items() if t in allowed}
+            errors = ephemeral_ui_errors(document, extensions=extensions)
+            if not errors:
+                config = BuilderConfig.model_validate(document)
                 errors = _source_errors(session, config, user=user)
         if errors:
             raise ValueError("compose_ui: invalid document: " + "; ".join(errors))
         normalized = config.model_dump(mode="json", by_alias=True)
         nodes = widget_nodes(normalized["layout"] or [])
         extension_ids = sorted({n["widget"] for n in nodes} - native_manifests().keys())
+        mounts = []  # § 4 : montage confirmé par l'utilisateur (hôtes contactés ou effets)
+        for ext_id in extension_ids:
+            manifest = extensions[ext_id][1]
+            assert manifest is not None and isinstance(manifest.runtime, WebComponentRuntime)
+            effects = list(manifest.capabilities.effects)
+            if manifest.runtime.connectHosts or effects:
+                mounts.append(
+                    {
+                        "extensionId": ext_id,
+                        "connectHosts": list(manifest.runtime.connectHosts),
+                        "effects": effects,
+                    }
+                )
         return {
             "document": normalized,
             "uiSha256": args_sha256(normalized),
             "extensionIds": extension_ids,
+            "mounts": mounts,
         }

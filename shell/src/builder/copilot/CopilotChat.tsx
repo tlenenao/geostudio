@@ -3,7 +3,7 @@
 // CopilotPanel.tsx (SP-20), neutre vis-à-vis du type de contexte
 // (AppConfig, SQL brut, état de requête visuelle...). Chaque appelant
 // fournit son propre contextPayload/clientTools/onClientOps.
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { ApiError } from "../../api/ApiError";
 import { useMe } from "../../api/hooks";
@@ -22,7 +22,9 @@ import "../../i18n/domains/automation";
 import { qk } from "../../api/queryKeys";
 import { Textarea } from "../../ui/kit/Textarea";
 import { AppRenderer } from "../AppRenderer";
-import { ephemeralUiDocument } from "./ephemeralUi";
+import { EphemeralSurfaceContext } from "../extensions/ephemeralSurface";
+import { useRegisterExtensions } from "../extensions/useRegisterExtensions";
+import { ephemeralUiDocument, ephemeralUiMounts, type EphemeralMount } from "./ephemeralUi";
 
 // Bornes du cœur (core/app/copilot/routes.py : MAX_MESSAGE_CHARS,
 // MAX_HISTORY_MESSAGES, MAX_HISTORY_MESSAGE_CHARS) — au-delà, 422 (P07.04).
@@ -33,6 +35,28 @@ const MAX_HISTORY_MESSAGE_CHARS = 8_000;
 /** ADR 0043 § 2 : opération réservée émise par le cœur seul (document `compose_ui` validé).
  * Jamais remise à `onClientOps` : ce n'est pas une édition de la surface. */
 export const RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi";
+/** ADR 0043 § 4 : réponse du cœur à un montage d'extension confirmé (jeton vérifié). */
+export const MOUNT_EXTENSION_OP = "mountExtension";
+
+type Ephemeral = {
+  doc: AppConfig;
+  replyIndex: number;
+  uiSha256: string;
+  mounts: EphemeralMount[];
+  confirmed: ReadonlySet<string>;
+};
+
+/** Carte éphémère : extensions du tenant enregistrées (lecteur compris), puis rendu `preview`
+ * sous la surface éphémère (sandbox imposée, montage soumis à `gate`). */
+function EphemeralCard({ doc, gate }: { doc: AppConfig; gate: (type: string) => ReactNode }) {
+  const ready = useRegisterExtensions();
+  if (!ready) return null;
+  return (
+    <EphemeralSurfaceContext.Provider value={{ gate }}>
+      <AppRenderer config={doc} mode="preview" />
+    </EphemeralSurfaceContext.Provider>
+  );
+}
 
 /** Écriture proposée : le jeton lie la confirmation à ces arguments exacts (AUD-102). */
 export type PendingWrite = {
@@ -141,8 +165,65 @@ export function CopilotChat({
   const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
   // ADR 0043 § 3/§ 8 : dernière surface éphémère, en mémoire seulement (ni cœur ni historique
   // local) ; perdue au démontage du panneau. `replyIndex` : message de l'assistant qui la nomme.
-  const [ephemeral, setEphemeral] = useState<{ doc: AppConfig; replyIndex: number } | null>(null);
+  const [ephemeral, setEphemeral] = useState<Ephemeral | null>(null);
   const replyIdPrefix = useId();
+
+  /** § 4 : le clic renvoie le jeton signé au cœur, qui le vérifie et l'audite ; l'extension n'est
+   * montée que sur sa réponse `mountExtension` pour ce même document. */
+  async function confirmMount(mount: EphemeralMount, uiSha256: string) {
+    setError(null);
+    try {
+      const result = await client.copilotTurn(itemId, {
+        message: t("copilot.confirmWriteMessage"),
+        history: [],
+        mcpToken: await getMcpToken(),
+        currentConfig: contextPayloadRef.current,
+        clientTools: [],
+        surface,
+        confirmWrite: {
+          name: MOUNT_EXTENSION_OP,
+          arguments: { extensionId: mount.extensionId, uiSha256 },
+          confirmToken: mount.mountToken,
+        },
+      });
+      const ok = result.clientOps.some(
+        (o) =>
+          o.op === MOUNT_EXTENSION_OP &&
+          o.args.extensionId === mount.extensionId &&
+          o.args.uiSha256 === uiSha256,
+      );
+      if (!ok) throw new Error("mount not confirmed");
+      setEphemeral((e) =>
+        e && e.uiSha256 === uiSha256
+          ? { ...e, confirmed: new Set([...e.confirmed, mount.extensionId]) }
+          : e,
+      );
+    } catch {
+      setError(t("copilot.requestFailed"));
+    }
+  }
+
+  function gate(type: string): ReactNode {
+    const mount = ephemeral?.mounts.find((m) => m.extensionId === type);
+    if (!ephemeral || !mount || ephemeral.confirmed.has(type)) return null;
+    const { uiSha256 } = ephemeral;
+    const promptId = `${replyIdPrefix}-mount-${type}`;
+    return (
+      <div className="flex flex-col gap-1 p-2 text-xs">
+        <p id={promptId}>{t("copilot.confirmWritePrompt", { name: type })}</p>
+        <p className="break-all text-ink-2">
+          {[...mount.connectHosts, ...mount.effects].join(", ")}
+        </p>
+        <Button
+          size="sm"
+          aria-describedby={promptId}
+          onClick={() => void confirmMount(mount, uiSha256)}
+        >
+          {t("copilot.confirmWriteYes")}
+        </Button>
+      </div>
+    );
+  }
 
   async function confirmWrite(write: PendingWrite) {
     setPendingWrite(null);
@@ -213,7 +294,17 @@ export function CopilotChat({
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
       const uiOp = result.clientOps.find((o) => o.op === RENDER_EPHEMERAL_UI_OP);
       const uiDoc = uiOp ? ephemeralUiDocument(uiOp.args) : null;
-      setEphemeral(uiDoc ? { doc: uiDoc, replyIndex: nextHistory.length } : null);
+      setEphemeral(
+        uiOp && uiDoc
+          ? {
+              doc: uiDoc,
+              replyIndex: nextHistory.length,
+              uiSha256: String(uiOp.args.uiSha256 ?? ""),
+              mounts: ephemeralUiMounts(uiOp.args) ?? [],
+              confirmed: new Set(),
+            }
+          : null,
+      );
       const uiDropped =
         uiOp && !uiDoc ? [t("copilot.opDropped", { op: RENDER_EPHEMERAL_UI_OP })] : [];
       const writeOp = result.clientOps.find((o) => o.op === "confirmWrite");
@@ -278,7 +369,7 @@ export function CopilotChat({
           tabIndex={0}
           className="max-h-96 overflow-auto rounded-md border border-rule"
         >
-          <AppRenderer config={ephemeral.doc} mode="preview" />
+          <EphemeralCard doc={ephemeral.doc} gate={gate} />
         </section>
       )}
       <div className="flex flex-col gap-1">

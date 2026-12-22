@@ -2,7 +2,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { COMPOSABLE_WIDGETS, ephemeralUiDocument } from "./ephemeralUi";
+import {
+  COMPOSABLE_WIDGETS,
+  EXCLUDED_NATIVES,
+  ephemeralUiDocument,
+  ephemeralUiMounts,
+} from "./ephemeralUi";
 
 const doc = (items: unknown[], extra: Record<string, unknown> = {}) => ({
   document: {
@@ -57,5 +62,42 @@ describe("ephemeralUiDocument (ADR 0043 § 2 : revalidation des types par le she
       .map(([type]) => type)
       .sort();
     expect([...COMPOSABLE_WIDGETS].sort()).toEqual(expected);
+    // Les exclus complètent exactement les natifs : aucun nom natif ne passe pour une extension.
+    expect([...COMPOSABLE_WIDGETS, ...EXCLUDED_NATIVES].sort()).toEqual(Object.keys(caps).sort());
+  });
+});
+
+describe("extensions de la liste blanche (ADR 0043 § 2/§ 4, B12)", () => {
+  const gauge = { ...text, widget: "acme.gauge", props: {} };
+  const mount = {
+    extensionId: "acme.gauge",
+    connectHosts: ["https://api.example.com"],
+    effects: [],
+    mountToken: "1.abc",
+  };
+
+  it("accepte une extension annoncée par le cœur dans extensionIds", () => {
+    expect(ephemeralUiDocument({ ...doc([gauge]), extensionIds: ["acme.gauge"] })).not.toBeNull();
+  });
+
+  it.each([
+    ["extension non annoncée", { ...doc([gauge]), extensionIds: ["other.ext"] }],
+    // Un natif à effet ne devient pas composable parce qu'il est annoncé comme extension.
+    [
+      "natif à effet annoncé comme extension",
+      { ...doc([{ ...text, widget: "form" }]), extensionIds: ["form"] },
+    ],
+    [
+      "montage mal formé (fermé par défaut)",
+      { ...doc([gauge]), extensionIds: ["acme.gauge"], mounts: [{ extensionId: "acme.gauge" }] },
+    ],
+  ])("refuse : %s", (_label, args) => {
+    expect(ephemeralUiDocument(args)).toBeNull();
+  });
+
+  it("lit les montages à confirmer", () => {
+    expect(ephemeralUiMounts({ mounts: [mount] })).toEqual([mount]);
+    expect(ephemeralUiMounts({})).toEqual([]);
+    expect(ephemeralUiMounts({ mounts: [{ ...mount, mountToken: 1 }] })).toBeNull();
   });
 });

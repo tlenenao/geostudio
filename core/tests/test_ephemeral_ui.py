@@ -2,16 +2,20 @@
 """Validateur structurel `EphemeralUi` (ADR 0043 § 1, tâche B09) : sous-ensemble d'AppConfig
 rendu dans le chat. Pur (sans base) : la lisibilité des sources est vérifiée par l'outil MCP."""
 
+import base64
 import json
 
 import pytest
 
+from app.configs.component_manifests import manifest_v1_to_v2
 from app.configs.document_migrations import CURRENT_SCHEMA_VERSION
 from app.configs.ephemeral_ui import (
     COMPOSABLE_WIDGETS,
     MAX_UI_CHARS,
     ephemeral_ui_errors,
 )
+from app.configs.widget_props import extension_props_model
+from app.extensions.models import Extension
 
 
 def _widget(i: int, widget: str = "text", props: dict | None = None) -> dict:
@@ -128,3 +132,85 @@ def test_size_bound_applies_before_parsing():
 
 def test_non_object_is_refused():
     assert ephemeral_ui_errors([]) == ["document must be a JSON object"]  # type: ignore[arg-type]
+
+
+# --- Extensions de la liste blanche du tenant (ADR 0043 § 1, § 4 ; tâche B12) ---------------
+
+_SRI = "sha384-" + base64.b64encode(b"\x00" * 48).decode()
+
+
+def _entry(**over):
+    fields = {
+        "id": "acme.gauge",
+        "tenant_id": "t1",
+        "owner_id": "u1",
+        "tag": "acme-gauge",
+        "label": "Jauge",
+        "module_url": "https://example.com/gauge.js",
+        "props": [{"name": "max", "type": "number", "label": "Max", "default": 1}],
+        "events": [],
+        "actions": [],
+        "default_size": {"w": 4, "h": 3},
+        "permissions": {"collections": "all"},
+        "sdk_version": 1,
+        "integrity": _SRI,
+        "connect_hosts": [],
+        "img_hosts": [],
+        "isolation": "sandbox",
+        "enabled": True,
+    }
+    ext = Extension(**{**fields, **over})
+    return extension_props_model(ext.id, ext.props), manifest_v1_to_v2(ext)
+
+
+def _ext_doc(props: dict | None = None) -> dict:
+    return _doc(layout={"type": "grid", "items": [_widget(0, "acme.gauge", props or {"max": 3})]})
+
+
+def test_extension_outside_the_allowlist_is_refused():
+    errors = ephemeral_ui_errors(_ext_doc())
+    assert any("type 'acme.gauge' is not composable" in e for e in errors), errors
+
+
+def test_allowlisted_extension_is_accepted():
+    assert ephemeral_ui_errors(_ext_doc(), extensions={"acme.gauge": _entry()}) == []
+
+
+def test_allowlisted_extension_props_are_typed_by_its_manifest():
+    errors = ephemeral_ui_errors(_ext_doc({"max": "<script>"}), extensions={"acme.gauge": _entry()})
+    assert any("props.max" in e for e in errors), errors
+    errors = ephemeral_ui_errors(_ext_doc({"html": "x"}), extensions={"acme.gauge": _entry()})
+    assert any("props.html" in e for e in errors), errors
+
+
+def test_extension_without_a_valid_manifest_or_sri_is_refused():
+    no_manifest = (_entry()[0], None)
+    for entry in (no_manifest, _entry(integrity=None)):
+        errors = ephemeral_ui_errors(_ext_doc(), extensions={"acme.gauge": entry})
+        assert any("has no valid manifest" in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    ("collections", "source", "ok"),
+    [
+        (["col-1"], {"layer": "col-1"}, True),
+        (["other"], {"layer": "col-1"}, False),
+        (["col-1"], {"datasetId": "ds-1"}, False),
+        ("all", {"datasetId": "ds-1"}, True),
+    ],
+)
+def test_extension_receives_only_sources_of_its_permissions(collections, source, ok):
+    doc = _ext_doc()
+    doc["dataSources"][0].update(source)
+    entry = _entry(permissions={"collections": collections})
+    errors = ephemeral_ui_errors(doc, extensions={"acme.gauge": entry})
+    assert (errors == []) is ok, errors
+    if not ok:
+        assert any("outside the extension's permissions" in e for e in errors), errors
+
+
+def test_a_native_type_name_never_routes_through_the_extension_path():
+    # Un natif à effet reste refusé même s'il figure dans `extensions` (nom réservé aux natifs).
+    doc = _doc(layout={"type": "grid", "items": [_widget(0, "form")]})
+    errors = ephemeral_ui_errors(doc, extensions={"form": _entry()})
+    assert any("type 'form' is not composable" in e for e in errors), errors
