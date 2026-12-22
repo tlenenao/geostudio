@@ -54,6 +54,14 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(e.kind, "rate_limit", bad)
             self.assertIn(e.retry_after, (None, 0.0), bad)
 
+    def test_oversized_body_is_a_clean_bad_response(self):
+        big = {"choices": [{"message": {"content": "x" * 500}}]}
+        with mock.patch("gsllm.client.MAX_RESPONSE_BYTES", 200):
+            e = self.kind_of(Response(200, big))
+            self.assertEqual(e.kind, "bad_response")
+            self.assertIn("too large", str(e))
+            self.assertEqual(self.kind_of(Response(500, "y" * 5000)).kind, "server")  # error body read bounded too
+
     def test_404_is_gone_so_the_router_can_drop_the_model(self):
         self.assertEqual(self.kind_of(Response(404, {"error": "model not found"})).kind, "gone")
 

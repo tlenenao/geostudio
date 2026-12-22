@@ -300,6 +300,21 @@ class FindingsTests(CliCase):
         doc = json.loads(self.run_cli("findings", "list", "--json")[1])
         self.assertEqual({d["fingerprint"] for d in doc}, {self.fp, "0" * 16})
 
+    def test_list_hides_triage_outcomes_unless_all(self):
+        store = load_state(self.state)["findings.json"]
+        store["1" * 16] = {"status": "unverified", "models": [], "notes": [], "first_seen": 3.0, "human": None,
+                           "reason": "", "finding": dict(store[self.fp]["finding"], kind="triage", claim="issue n°4 : valid")}
+        save_state(self.state, {"findings.json": store})
+        self.assertNotIn("1" * 16, self.run_cli("findings", "list")[1])
+        self.assertIn("1" * 16, self.run_cli("findings", "list", "--all")[1])
+        self.assertIn("0" * 16, self.run_cli("findings", "list")[1])  # a refuted real finding stays listed
+
+    def test_accept_refuses_a_non_publishable_entry(self):
+        code, _, err = self.run_cli("findings", "accept", "0" * 16)
+        self.assertEqual(code, 2)
+        self.assertIn("non publiable", err)
+        self.assertEqual(load_state(self.state)["perf.json"], {})
+
     def test_show_strips_control_characters(self):
         code, out, _ = self.run_cli("findings", "show", self.fp)
         self.assertEqual(code, 0)

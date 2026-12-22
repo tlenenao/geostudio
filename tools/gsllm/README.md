@@ -58,13 +58,13 @@ premier passage), `--checkout DIR` (défaut `.`). Codes de sortie : 0 ok, 2 usag
 | `providers sync ID` | | un GET `/models` ; propose les écarts, n'écrit rien |
 | `enqueue TYPE` | `--param k=v` (répétable) `[--priority N]` | met un job en file (`challenge_change`, `audit_module`, `triage_issue`) |
 | `challenge` | `--range A..B` | met en file une contestation de changement (priorité 90) |
-| `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables |
-| `findings list` | `[--status S] [--json]` | constats défangés sur une ligne |
+| `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N] [--no-rotation]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables (jamais une empreinte déjà jugée) ; `--no-rotation` : seuls les jobs en file tournent |
+| `findings list` | `[--status S] [--json] [--all]` | constats défangés sur une ligne ; `--all` inclut les issues triées (`kind = triage`) |
 | `findings show FP` | | entrée complète (JSON) |
-| `findings accept FP` | `[--reason R]` | marque le constat exact et nourrit la précision des modèles |
+| `findings accept FP` | `[--reason R]` | marque le constat exact et nourrit la précision des modèles (constat publiable seulement) |
 | `findings reject FP` | `--reason R` | marque le constat faux (raison obligatoire) |
 | `pause` / `resume` | | affiche la commande `gh variable set GSLLM_ENABLED --body false\|true`, ne l'exécute pas |
 | `collect` | `--out DIR [--limit N] [--repo OWNER/REPO]` | écrit `inputs.json` (issues et PR plafonnées) via `gh` |
-| `publish` | `--verdicts FILE --repo OWNER/REPO --bot-login LOGIN [--mode dry-run\|on] [--limit N]` | publie les constats confirmés ; `dry-run` par défaut |
+| `publish` | `--verdicts FILE --repo OWNER/REPO --bot-login LOGIN [--mode dry-run\|on] [--limit N] [--sha SHA]` | publie les constats confirmés ; `dry-run` par défaut ; `--sha` : commit vérifié, affiché dans l'issue |
 
 Tests : `python3 -m unittest discover -s tools/gsllm -t tools/gsllm` (depuis la racine, aucun réseau).

@@ -334,11 +334,18 @@ def _claim(e: dict) -> str:
     return " ".join(defang(claim if isinstance(claim, str) else "", max_chars=100, allowed_hosts=()).split())
 
 
+def _is_triage(e: dict) -> bool:
+    """A triage outcome (issue valid / needs-info): bookkeeping, never publishable."""
+    f = e.get("finding")
+    return isinstance(f, dict) and f.get("kind") == "triage"
+
+
 def cmd_findings_list(c: Ctx) -> int:
     store = _state(c).get("findings.json", {})
     rows = [{"fingerprint": fp, "status": e.get("status"), "human": e.get("human"), "first_seen": e.get("first_seen"),
              "models": e.get("models"), "claim": _claim(e)}
-            for fp, e in store.items() if isinstance(e, dict) and (c.args.status is None or e.get("status") == c.args.status)]
+            for fp, e in store.items() if isinstance(e, dict) and (c.args.all or not _is_triage(e))
+            and (c.args.status is None or e.get("status") == c.args.status)]
     rows.sort(key=lambda r: (r["first_seen"] if type(r["first_seen"]) in (int, float) else 0, r["fingerprint"]))
     if c.args.json:
         c.say(clean(json.dumps(rows, ensure_ascii=False)))
@@ -360,6 +367,8 @@ def _judge(c: Ctx, accepted: bool) -> int:
     st, store, entry = _store_entry(c)
     if entry.get("human") is not None:
         raise UsageError(f"constat déjà jugé ({clean(entry.get('human'))}) : aucun double comptage")
+    if accepted and entry.get("status") not in PUBLISHABLE:
+        raise UsageError(f"constat non publiable ({clean(entry.get('status'))}) : rien à créditer aux modèles")
     perf = _perf(st.get("perf.json"))
     models = [m for m in entry.get("models") or [] if isinstance(m, str)]
     record_feedback(perf, models, accepted)
@@ -492,6 +501,7 @@ def _parser() -> argparse.ArgumentParser:
     p = add(fnd, "list", cmd_findings_list)
     p.add_argument("--status")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--all", action="store_true", help="inclure les issues triées (kind=triage, jamais publiables)")
     add(fnd, "show", cmd_findings_show).add_argument("fp")
     p = add(fnd, "accept", cmd_findings_accept)
     p.add_argument("fp")

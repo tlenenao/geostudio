@@ -54,6 +54,8 @@ def _is_timeout(e: BaseException) -> bool:
 
 
 MAX_CATALOG_BYTES = 5 * 1024 * 1024
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024  # a chat answer: bounded read, never the whole stream in memory
+MAX_ERROR_BYTES = 4096  # error detail is scrubbed and cut to 300 chars anyway
 
 
 def list_models(provider, env, *, timeout: float = 30):
@@ -91,10 +93,10 @@ def chat(provider, model, env, messages, *, max_tokens: int, json_mode: bool = F
     secrets = [key] + [env.get(n, "") for n in provider.extra_env]
     try:
         with _OPENER.open(req, timeout=timeout) as resp:
-            raw, headers = resp.read(), dict(resp.headers)
+            raw, headers = resp.read(MAX_RESPONSE_BYTES + 1), dict(resp.headers)
     except urllib.error.HTTPError as e:
         try:
-            detail = _scrub(e.read().decode("utf-8", "replace"), secrets)
+            detail = _scrub(e.read(MAX_ERROR_BYTES).decode("utf-8", "replace"), secrets)
         except (OSError, http.client.HTTPException):
             detail = ""
         finally:
@@ -106,6 +108,8 @@ def chat(provider, model, env, messages, *, max_tokens: int, json_mode: bool = F
         if _is_timeout(e):
             raise ProviderError("timeout", "request timed out") from None
         raise ProviderError("server", _scrub(str(e), secrets)) from None
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ProviderError("bad_response", "response too large")
     try:
         payload = json.loads(raw)
         text, usage = adapter.parse(payload)

@@ -30,8 +30,31 @@ Les autres manifestes (`aihorde`, `kilo`, `openrouter`, `ovh`, `github-models`) 
 Une porte non confirmée, une clé absente ou un consentement manquant ferment la route ; `status` dit laquelle.
 Confirmer une porte (« je suis bien sur l'offre gratuite ») est une affirmation de Tanguy, pas de Claude.
 
-Ordre conseillé : secrets, portes, `GSLLM_DATA_USE_ACCEPTED`, `GSLLM_ENABLED=true`, **sept jours en dry-run**
-(`GSLLM_PUBLISH` absent), jugement de la précision, puis `GSLLM_PUBLISH=true`.
+Étiquettes (une fois, par le propriétaire, **avant** `GSLLM_PUBLISH=true`) : `gh issue create --label` ne crée jamais
+une étiquette absente, il échoue — et `publish` n'a aucun moyen d'en créer (liste blanche `gh issue create` seule) :
+
+```bash
+gh label create llm-finding --color D93F0B --description "Constat automatique gsllm (hypothèse à reproduire)"
+gh label create needs-claude-triage --color FBCA04 --description "À trier par Claude avant toute action"
+```
+
+Variables orphelines : `ENABLE_AI_HORDE_FREE` et `ENABLE_OVH_FREE` ne sont lues par aucun manifeste (`aihorde` et `ovh`
+sont `enabled = false`) ; à supprimer (`gh variable delete ENABLE_AI_HORDE_FREE`, idem `ENABLE_OVH_FREE`).
+
+Checklist de mise en service :
+
+- [ ] secrets des fournisseurs actifs et portes économiques confirmées par Tanguy ;
+- [ ] `GSLLM_DATA_USE_ACCEPTED` décidé par Tanguy ;
+- [ ] étiquettes `llm-finding` et `needs-claude-triage` créées (`gh label list | grep -E 'llm-finding|needs-claude-triage'`) ;
+- [ ] variables orphelines `ENABLE_*` supprimées ;
+- [ ] `GSLLM_ENABLED=true`, sept jours en dry-run, puis `GSLLM_PUBLISH=true`.
+
+Ordre conseillé : secrets, portes, `GSLLM_DATA_USE_ACCEPTED`, étiquettes, `GSLLM_ENABLED=true`, **sept jours en
+dry-run** (`GSLLM_PUBLISH` absent), jugement de la précision, puis `GSLLM_PUBLISH=true`.
+
+Remise à zéro de Gemini : `reset_hour_utc = 8` vaut minuit heure du Pacifique en hiver (PST) ; en été (PDT) Google
+remet le quota à 07:00 UTC. Le registre local remet alors à zéro une heure **après** Google : la route reste fermée
+une heure de trop, jamais ouverte trop tôt (écart sûr, pas à corriger).
 
 ## Arrêt d'urgence
 
@@ -41,19 +64,37 @@ la prochaine évaluation des jobs ; annuler un run en cours : `gh run cancel <id
 
 ## Lecture quotidienne
 
-Depuis un checkout frais de la branche d'état :
-`git fetch origin automation/state && git worktree add ../gsllm-state origin/automation/state` puis
-`python3 -m gsllm --state ../gsllm-state status` (routes, budgets, file, constats non jugés) et
-`python3 -m gsllm --state ../gsllm-state findings list --status confirmed`. Les noms de fichiers d'état sont ceux
-de la branche (`ledger.json`, `queue.json`, `perf.json`, `coverage.json`, `findings.json`).
+Le worktree se crée depuis la racine du dépôt, les commandes se lancent depuis `tools/gsllm` : un chemin relatif ne
+désigne pas le même dossier des deux côtés, d'où la variable `state` absolue.
+
+```bash
+# depuis la racine du dépôt
+git fetch origin automation/state
+git worktree add ../gsllm-state origin/automation/state   # worktree détaché (HEAD sans branche)
+state="$(cd ../gsllm-state && pwd)"
+cd tools/gsllm
+python3 -m gsllm --state "$state" status                  # routes, budgets, file, constats non jugés
+python3 -m gsllm --state "$state" findings list --status confirmed
+```
+
+`status` lu en local affiche « clé absente » pour toute route dont la clé n'est pas dans l'environnement du shell :
+c'est l'état vu depuis ce poste, pas celui du workflow (les budgets et blocages, eux, viennent de l'état). Les noms
+de fichiers d'état sont ceux de la branche (`ledger.json`, `queue.json`, `perf.json`, `coverage.json`,
+`findings.json`). `findings list` masque les issues triées (`kind = triage`, jamais publiables) ; `--all` les montre.
 
 ## Que faire d'un constat
 
 Un constat est une hypothèse. Reproduire sur `dev` (le SHA est dans l'issue). Si le défaut est réel : corriger, puis
 `python3 -m gsllm --state <état> findings accept <FP> --reason "<corrigé en …>"`. Sinon :
 `findings reject <FP> --reason "<pourquoi c'est faux>"` (raison obligatoire ; nourrit la précision des modèles).
-`findings show <FP>` donne l'entrée complète. Travailler sur un checkout frais de `automation/state` et pousser
-avant le prochain `collect`.
+`findings show <FP>` donne l'entrée complète ; `findings accept` refuse un constat non publiable (réfuté, non
+vérifié). Travailler sur un worktree frais de `automation/state` et pousser avant le prochain `collect`. Le
+worktree est détaché : `cd "$state" && git add -- findings.json perf.json && git commit -m "chore(gsllm): jugement"
+&& git push origin HEAD:automation/state`.
+
+Triage manuel : `enqueue triage_issue --param number=N` ne trie que les issues présentes dans `inputs.json` (les 50
+dernières collectées). Une issue plus ancienne est abandonnée « introuvable » et marquée couverte (`triage|N`) : elle
+ne sera pas retentée par le triage automatique avant 14 jours.
 
 ## Course au push de `persist`
 
@@ -85,3 +126,7 @@ commit) : 1) `gh variable set GSLLM_ENABLED --body false` ; 2) révoquer la clé
 - Création de la branche orpheline `automation/state` au premier passage (`persist` : `git switch --orphan`).
 - Restauration anonyme de l'état dans `collect` (dépôt public).
 - Exécution `dry-run` de `publish` : résumé de job lisible, aucune issue créée.
+- Découpe du contexte : `Panel._fit` taille le contexte sur la plus grande fenêtre disponible, ce qui peut écarter
+  les routes à petite fenêtre (et fausser « dépenser avant la remise à zéro ») : réglage à mesurer sur les vrais runs.
+- Durée réelle d'un job (`--max-seconds` 840 pour le tick, 240 pour le challenge, marge de 480 s avant le délai de
+  l'étape) : ajuster si un job dépasse ~8 min.
