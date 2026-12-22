@@ -116,9 +116,9 @@ positionnels mappés dans l'ordre des clés Zod ci-dessous ; argument excédenta
 |---|---|---|---|
 | `Stack(children, direction?, gap?, align?, justify?, wrap?)` | structure | `children` ; `direction: "row"` → côte à côte, sinon vertical ; le reste absorbé | — |
 | `Card(children, variant?, …flex)` | structure | aplati comme `Stack` vertical | — |
-| `CardHeader(title?, subtitle?)` | `richSection` | `## title` + `subtitle` en Markdown échappé | — |
+| `CardHeader(title?, subtitle?)` | `richSection` | `## title` + `subtitle` en Markdown échappé | `url` si URL nue (autolien GFM) |
 | `TextContent(text, size?)` | `text` | `text` → `props.text` ; `size` absorbé | — |
-| `MarkDownRenderer(textMarkdown, variant?)` | `richSection` | `textMarkdown` → `props.markdown` (assaini au rendu, `richSection.tsx`) | — |
+| `MarkDownRenderer(textMarkdown, variant?)` | `richSection` | `textMarkdown` → `props.markdown` (assaini au rendu, `richSection.tsx`) | `url` si lien, image, autolien, définition de référence ou balise HTML (ADR 0043 § 7) |
 | `Tabs(items)` / `TabItem(value, trigger, content)` | `tabs` | `value` → `id`, `trigger` → `label`, `content` → `items` | — |
 | `Separator(orientation?, decorative?)` | `richSection` | `"---"` | `orientation: "vertical"` |
 | `Table(columns)` / `Col(label, data, type?)` | — | — | Données inline (cf. § 7) |

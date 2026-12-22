@@ -6,8 +6,10 @@ modèle ``BuilderConfig`` + ``document_warnings``, et fuzz (hypothesis) : aucune
 typée, aucune sortie hors bornes, refus déterministe.
 """
 
+import json
 from typing import Any
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
@@ -332,3 +334,42 @@ def test_fuzz_grammar_soup(src: str) -> None:
 @given(st.text(max_size=200))
 def test_fuzz_arbitrary_text(src: str) -> None:
     _check(src)
+
+
+@pytest.mark.parametrize(
+    "md",
+    [
+        "![x](https://evil.test/p.png?d=1)",
+        "[click](https://phish.test)",
+        "[click] (javascript:alert(1))",
+        "[click][r]\n\n[r]: https://phish.test",
+        "  [r]: /relative",
+        "<https://phish.test>",
+        "<img src=x onerror=alert(1)>",
+        "</p><a href='//phish.test'>x</a>",
+        "<!-- c -->",
+        "voir https://phish.test",
+        "voir www.phish.test",
+        "HTTP://PHISH.TEST",
+        "écrire à victim@phish.test",
+        "mailto:victim@phish.test",
+    ],
+)
+def test_markdown_links_images_and_html_refused(md: str) -> None:
+    src = f"root = MarkDownRenderer({json.dumps(md)})"
+    assert _reasons(_run(src)) == [("root/textMarkdown", "MarkDownRenderer", "url")]
+
+
+def test_card_header_bare_url_refused() -> None:
+    assert _reasons(_run('root = CardHeader("https://phish.test", "sous")')) == [
+        ("root/title", "CardHeader", "url")
+    ]
+    assert _reasons(_run('root = CardHeader("t", "www.phish.test")')) == [
+        ("root/subtitle", "CardHeader", "url")
+    ]
+
+
+def test_plain_markdown_kept() -> None:
+    md = "## Titre\n\n**gras** et *it*, a < b, [note] seule, x@ y, 2 > 1\n\n- un\n- deux"
+    out = _items(_run(f"root = MarkDownRenderer({json.dumps(md)})"))
+    assert out[0]["props"] == {"markdown": md}

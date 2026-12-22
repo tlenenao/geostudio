@@ -310,6 +310,9 @@ class _Walker:
             out.append(_item(wid, "text", x, y, w, TEXT_HEIGHT, {"text": props["text"]}))
             return TEXT_HEIGHT
         if name in ("MarkDownRenderer", "CardHeader", "Separator"):
+            for key in ("textMarkdown", "title", "subtitle"):
+                if _LINKISH.search(props.get(key, "")):  # ADR 0043 § 7 : pas d'URL étrangère
+                    return self.refuse(f"{path}/{key}", name, "url", "link, image or html")
             markdown = props.get("textMarkdown", "---")
             if name == "CardHeader":
                 parts = [f"## {_escape(props.get('title', ''))}" if "title" in props else ""]
@@ -416,6 +419,14 @@ class _Walker:
         height = inner_height + 1  # barre d'onglets
         out.append(_item(wid, "tabs", x, y, w, height, {"tabs": result}))
         return height
+
+
+# Tout ce que marked (GFM) peut rendre en lien, image ou HTML brut : lien/image en ligne ou
+# par référence (`](`, `] (`, `]:`), balise/autolien `<x`, autolien GFM nu (schéma, www.,
+# courriel). Volontairement large : un faux positif est un refus typé, pas une fuite.
+_LINKISH = re.compile(
+    r"\]\s*[(:\[]|<[A-Za-z/!?]|\b[A-Za-z][A-Za-z0-9+.-]*:(?://|[^\s]*@)|\bwww\.|\w@\w"
+)
 
 
 def _escape(text: str) -> str:
