@@ -67,6 +67,12 @@ Précisions porteuses :
   - `{"kind": "webComponent", tag, moduleUrl, integrity, isolation, connectHosts, imgHosts,
     permissions, domContract: Literal[1]}` — **mêmes types annotés** que `ExtensionCreate` (`Tag`, `ModuleUrl`,
     `Integrity`, `Origin`, `Isolation`, `ExtensionPermissions`), importés, jamais redéfinis.
+    Seule exception : `integrity: Integrity | None`, **requis mais nullable** (clé absente refusée, `null`
+    accepté, chaîne mal formée refusée). Le modèle en base est plus lâche que `ExtensionCreate`
+    (`Extension.integrity: Mapped[str | None]`, `models.py:38`) et une valeur héritée peut être invalide
+    (`is_valid_integrity()`, `schemas.py:41-51`, revue T14 m5). `null` signifie « ligne héritée sans SRI
+    vérifiable », ce que le shell sert déjà aujourd'hui sans SRI (`moduleCache.ts:24`). Seul l'adaptateur
+    v1 → v2 (§ 4) produit `null`. Une future route d'enregistrement v2 (ADR § 8, hors C0) devra l'exiger non nul.
 
 ## 3. Natifs : `builtin_widget_capabilities.json` + génération
 
@@ -91,17 +97,37 @@ Fonction pure, sans écriture en base. Pour une ligne `extensions` v1 :
   `data.sources = "one"` si une prop `dataSource` existe, sinon `"none"` ; `data.kinds = ["features"]` ;
 - `a11y = {role: "region", labelProp: None, keyboard: False}` (déclaratif, « accessibilité non vérifiée » côté
   shell, ADR § 7) ;
-- `runtime = webComponent` avec les champs v1 et `domContract = row.sdk_version` (toujours 1).
+- `runtime = webComponent` avec les champs v1 et `domContract = row.sdk_version` (toujours 1), **sauf deux
+  champs normalisés** (frontière de sécurité, jumelle de `_extension_json()`, `extensions/routes.py:51`) :
+  - `isolation = effective_isolation(row)` (`schemas.py:78`), **jamais** `row.isolation`. Sinon un manifeste
+    publié par `GET /v1/schemas/widgets` (et lu par le runtime B06/B07) afficherait `trusted` pour une origine
+    dont l'opérateur a retiré la confiance ;
+  - `integrity = row.integrity if is_valid_integrity(row.integrity) else None` (§ 2, ligne héritée NULL ou mal
+    formée).
+
+**Ligne héritée invalide : règle.** L'adaptateur **ne lève jamais** pour une ligne activée, et la validation
+des configs n'en dépend pas :
+
+- les deux écarts connus (integrity, isolation) sont normalisés ci-dessus ;
+- tout autre écart hérité qui ferait échouer `ComponentManifest` (ex. `tag` devenu invalide après un
+  durcissement) : `manifest_v1_to_v2()` lève `ValidationError`. `widget_catalog()` (§ 5) l'attrape, journalise
+  un avertissement (id + tenant, sans valeurs) et **omet l'extension de `manifests` seulement**. Son modèle de
+  props reste au catalogue de validation.
+
+Résultat : une config v1 qui utilise une extension héritée reste valide avec les mêmes messages (ADR 0042 § 2,
+§ 5 ci-dessous). Ni 500, ni type « inconnu ».
 
 Contrat v1 **inchangé** : `ExtensionCreate`, `DOM_CONTRACT_V1`, `protocol.ts`, `bridge.js` ne sont pas touchés ;
 `domContract.test.tsx` doit rester vert et non modifié à chaque commit.
 
 ## 5. Validation unique et publication
 
-- `widget_type_errors()` : construit un catalogue `{type: manifest}` (natifs + exemples en mode `mock` + extensions
-  activées adaptées) et valide chaque nœud contre `manifest` → modèle de props (natif : `WIDGET_PROPS[t]` ;
-  extension : `extension_props_model`). Un seul chemin de décision, **messages d'erreur identiques** à aujourd'hui
-  (les tests existants de `widget_registry` servent de filet de non-régression).
+- `widget_type_errors()` : construit un catalogue `{type: (props_model, manifest | None)}` (natifs + exemples en
+  mode `mock` + extensions activées) et valide chaque nœud contre `props_model` (natif : `WIDGET_PROPS[t]` ;
+  extension : `extension_props_model`). `manifest` vaut `None` seulement pour une extension héritée dont
+  l'adaptation échoue (§ 4) : elle reste un type connu, validé de même. Un seul chemin de décision, **messages
+  d'erreur identiques** à aujourd'hui (les tests existants de `widget_registry` servent de filet de
+  non-régression). `manifests` publie les entrées dont `manifest` n'est pas `None`.
 - `GET /v1/schemas/widgets` : ajoute `manifests: dict[str, ComponentManifest]` (ajout seulement, `widgets` reste),
   avec un `response_model` pour que `ComponentManifest` entre dans l'OpenAPI. `experimental()`
   (`app/api_contract.py:16`) marque **tout un routeur** : l'appliquer au routeur de `schemas_routes.py` ferait passer

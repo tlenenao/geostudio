@@ -35,9 +35,10 @@ le runtime du shell derrière `AppRenderer`. Aucun widget réécrit ; contrat DO
    - refus : `manifestVersion: 1` ; `label` sans `en` ; `label.fr == ""` ; `a11y.role` absent ; `props` sans
      `additionalProperties: false` ; `props.type != "object"` ; effet inconnu (`"deleteAll"`) ; effet dupliqué ;
      deux événements de même nom ; champ inconnu (`extra="forbid"`) ; `version` non semver ;
-   - `runtime: webComponent` : refus si `domContract: 2`, si `integrity` absent, si `moduleUrl` non HTTPS — preuve
-     que les types annotés d'`ExtensionCreate` (`Tag`, `ModuleUrl`, `Integrity`, `Origin`, `Isolation`) sont
-     réutilisés ;
+   - `runtime: webComponent` : refus si `domContract: 2`, si la clé `integrity` est absente, si `integrity` est
+     une chaîne mal formée (`"sha384-xx"`), si `moduleUrl` n'est pas en HTTPS. Ces refus prouvent que les types
+     annotés d'`ExtensionCreate` (`Tag`, `ModuleUrl`, `Integrity`, `Origin`, `Isolation`) sont réutilisés.
+     **Accepté** : `integrity: null` (requis mais nullable, spec § 2, ligne héritée) ;
    - payload : accepte `{type: object, properties: {id: {type: string}}, required: [id], additionalProperties: false}` ;
      refuse une propriété `object`/`array`, un `$ref`, l'absence de `additionalProperties: false` (sous-ensemble,
      spec § 1.3) ;
@@ -55,17 +56,31 @@ Emplacement imposé par les couches (spec § 1.1) : `app.configs` → `app.exten
 1. Tests rouges :
    - une ligne v1 minimale (`Extension` en mémoire, non persistée) → manifeste v2 valide ; `label.fr == label.en ==`
      libellé v1 ; `effects == []` ; `selection` à faux ; événements/actions v1 avec `payload is None` ;
-     `runtime.kind == "webComponent"`, `domContract == 1`, `tag/moduleUrl/integrity/isolation/connectHosts/
-     imgHosts/permissions` recopiés ; `a11y.role == "region"` ;
+     `runtime.kind == "webComponent"`, `domContract == 1`, `tag/moduleUrl/connectHosts/imgHosts/permissions`
+     recopiés ; `a11y.role == "region"` ;
+   - **lignes héritées (spec § 4)** :
+     - `integrity=None` → manifeste valide, `runtime.integrity is None`, aucune exception ;
+     - `integrity="sha384-AAAA"` (mal formée, `is_valid_integrity` faux) → même résultat ;
+     - `integrity` valide → recopiée telle quelle ;
+   - **isolation effective** : `isolation="trusted"` avec une origine absente de
+     `CORE_EXTENSIONS_TRUSTED_ORIGINS` → `runtime.isolation == "sandbox"`. Origine présente → `"trusted"`.
+     Reprendre le patron de `tests/test_extensions_isolation.py` : `monkeypatch.setenv("CORE_EXTENSIONS_TRUSTED_ORIGINS",
+     …)` + `reset_settings()` (helper `_operator_trusts`) ;
+   - autre champ hérité invalide (ex. `tag="Pas-Valide"`) → `ValidationError` levée par l'adaptateur. La
+     tolérance relève de `widget_catalog()` (B05) ;
    - `props` du manifeste == `extension_props_model(id, row.props).model_json_schema()` (+ `additionalProperties:
      false`) : même modèle que la validation ;
    - `data.sources == "one"` ssi une prop v1 `dataSource` existe ;
    - fonction pure : appelée deux fois, aucune session requise, ligne non mutée.
 2. Implémenter `manifest_v1_to_v2(ext: Extension) -> ComponentManifest`. Lire les noms d'attributs réels de
-   `app/extensions/models.py` (ne pas se fier aux noms de l'API, piège 3).
+   `app/extensions/models.py` (ne pas se fier aux noms de l'API, piège 3). Réutiliser `effective_isolation()` et
+   `is_valid_integrity()` d'`app.extensions.schemas`, sans les redéfinir.
 3. Shell : aucun test nouveau, `domContract.test.tsx` est déjà le filet du contrat v1. Exécuter
    `npx vitest run src/builder/wc/domContract.test.tsx` et le consigner vert.
-4. Falsification : faire produire `domContract: 2` → validation du manifeste échoue (test rouge).
+4. Falsifications :
+   - faire produire `domContract: 2` → la validation du manifeste échoue (test rouge) ;
+   - remplacer `effective_isolation(row)` par `row.isolation` → le test d'isolation effective échoue ;
+   - recopier `row.integrity` brut → le test sur l'integrity mal formée échoue.
 
 ## B04 — 30 manifestes natifs + fichier de capacités
 
@@ -112,6 +127,14 @@ repointer `shell/src/builder/widgets/builtinWidgetTypes.test.ts` ; créer `core/
 1. Tests rouges :
    - `widget_catalog(session, tenant_id)` renvoie natifs + extensions activées adaptées (+ exemples en `mock`) ;
      une extension désactivée en est absente ;
+   - **extension activée héritée, `integrity` NULL en base** (insérer la ligne directement, sans passer par
+     `ExtensionCreate`) : `widget_type_errors()` sur une config qui l'utilise avec des props valides → `[]`
+     (ni exception, ni type inconnu). Avec des props invalides → le même message qu'avant B05. `GET
+     /v1/schemas/widgets` la publie avec `runtime.integrity: null` ;
+   - extension activée dont l'adaptation lève (ex. `tag` invalide en base) : absente de `manifests`, la config qui
+     l'utilise reste validée par `extension_props_model` (pas de 500, pas de type inconnu) ;
+   - extension `isolation="trusted"` en base, origine retirée de l'allowlist → `manifests[id].runtime.isolation ==
+     "sandbox"`. Même valeur que `GET /v1/extensions` ;
    - `widget_type_errors()` : **mêmes messages** qu'avant pour type inconnu, props d'extension invalides, props
      natives (les tests existants ne changent pas) ;
    - `GET /v1/schemas/widgets` anonyme : `manifests` a 30 entrées, `widgets` inchangé (égalité stricte avec la
@@ -120,11 +143,14 @@ repointer `shell/src/builder/widgets/builtinWidgetTypes.test.ts` ; créer `core/
    - le schéma OpenAPI de l'app (`app.openapi()`) contient `ComponentManifest` et la propriété `manifests` porte
      `x-experimental: true` ;
    - ressource MCP `schema://widgets` : contient `manifests` (natifs).
-2. Implémenter : `widget_catalog()` dans `widget_registry.py` ; `widget_type_errors()` boucle sur le catalogue
-   (un chemin) ; `response_model=WidgetSchemasRead` (`widgets: dict[str, dict]`, `manifests: dict[str,
+2. Implémenter : `widget_catalog()` dans `widget_registry.py`, qui renvoie `{type: (props_model, manifest | None)}`.
+   La `ValidationError` d'adaptation est attrapée, journalisée sans valeurs, et donne `manifest=None` (spec § 4-5).
+   `widget_type_errors()` boucle sur le catalogue (un chemin) ; `response_model=WidgetSchemasRead` (`widgets: dict[str, dict]`, `manifests: dict[str,
    ComponentManifest]` avec `json_schema_extra` alpha, spec § 5).
 3. Portes : ruff, `lint-imports`, pytest ciblé + pytest complet sous verrou (Postgres de couloir).
-4. Falsification : faire ignorer à `widget_catalog()` le filtre `tenant_id` → le test inter-tenant échoue.
+4. Falsifications :
+   - faire ignorer à `widget_catalog()` le filtre `tenant_id` → le test inter-tenant échoue ;
+   - retirer le `try/except ValidationError` de `widget_catalog()` → le test de la ligne à `tag` invalide échoue.
 5. **Signal A** (ledger + concerns) : régénérer `core/openapi.json` et `core-schema.d.ts` ; décider du marquage
    d'opération (risque oasdiff, spec § 5). B06 attend le type TS régénéré.
 
