@@ -34,7 +34,8 @@ runs:
       env:
         DH_USER: ${{ inputs.dockerhub-username }}
         DH_TOKEN: ${{ inputs.dockerhub-token }}
-      run: |
+      # Valeur écrite = chemin mktemp, jamais une entrée contrôlable.
+      run: | # zizmor: ignore[github-env]
         cfg="$(mktemp -d "$RUNNER_TEMP/docker-config.XXXXXX")"
         echo "DOCKER_CONFIG=$cfg" >> "$GITHUB_ENV"
         echo "$DH_TOKEN" | DOCKER_CONFIG="$cfg" docker login -u "$DH_USER" --password-stdin

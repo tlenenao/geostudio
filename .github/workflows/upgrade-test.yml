@@ -8,6 +8,8 @@ on:
       from: {type: string, required: true}
       to: {type: string, required: true}
       image_tag: {type: string, required: true}
+  # zizmor: ignore[dangerous-triggers] source = publish-edge (push sur main seulement),
+  # checkout de la branche par défaut, aucun artefact ni code du run amont consommé.
   workflow_run:
     workflows: ["Publish edge images"]
     types: [completed]

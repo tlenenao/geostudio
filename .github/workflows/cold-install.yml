@@ -59,6 +59,8 @@ jobs:
         if: steps.t.outputs.ok == 'true'
         with:
           node-version: 26
+          # #276 (zizmor cache-poisoning) : déclenché par une release, pas de cache partagé.
+          package-manager-cache: false
       - if: steps.t.outputs.ok == 'true'
         run: npm ci && npx playwright install --with-deps chromium
         working-directory: shell

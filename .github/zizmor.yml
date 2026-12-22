@@ -1,0 +1,6 @@
+# #276 : audit sécurité des workflows (job `workflow-audit` de ci.yml, sévérité >= medium).
+rules:
+  # Déjà gardé plus finement par core/tests/test_supply_chain_guards.py (KEEP_CREDENTIALS :
+  # liste blanche justifiée par job, entrée périmée refusée) : pas de double source de vérité.
+  artipacked:
+    disable: true

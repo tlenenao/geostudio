@@ -267,3 +267,18 @@ def test_hidden_upload_roots_include_hidden_files():
                 if hidden and w.get("include-hidden-files") is not True:
                     offenders.append(f"{path.name}:{w.get('name')}")
     assert not offenders, offenders
+
+
+def test_workflow_audit_job_runs_actionlint_and_zizmor():
+    """#276 : actionlint n'était qu'un hook pre-commit (contournable : CI muette sur un
+    workflow cassé) ; zizmor ajoute l'audit sécurité (injection, cache, déclencheurs)."""
+    import re
+
+    job = _load("ci.yml")["jobs"]["workflow-audit"]
+    assert SKIP_ON_DEV_PR in str(job.get("if", ""))
+    run = " ".join(s.get("run", "") for s in job["steps"])
+    hooks = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text())["repos"]
+    image = next(h["entry"] for r in hooks for h in r["hooks"] if h["id"] == "actionlint")
+    assert f"{image} " in run, "même image actionlint qu'en pre-commit"
+    assert re.search(r"uvx zizmor==\d+\.\d+\.\d+ --offline --min-severity medium \.github/", run)
+    assert (REPO / ".github/zizmor.yml").is_file()
