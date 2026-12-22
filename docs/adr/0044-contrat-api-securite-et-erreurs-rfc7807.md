@@ -1,6 +1,6 @@
 # ADR 0044 — Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI
 
-- Statut : **proposée** (2026-12-22).
+- Statut : **acceptée** (2026-12-22, Tanguy).
 - Source : issues #312 (sécurité optionnelle partout) et #310 (aucune erreur RFC 7807 documentée) ; ADR 0030
   (stabilité du contrat, porte `api-breaking`) ; ADR 0010 (client TS généré) ; vague W1 de
   `docs/revue/2026-12-22-brainstorm-reorg-depot.md`.
@@ -33,8 +33,15 @@ Comptages mécaniques sur `core/openapi.json` et sur l'application montée par `
   `Header(default="")` dans `forbid_api_key`, `get_current_user` et `get_current_user_optional`
   (`dependency.py:229,239,345`). `X-Share-Link-Token` est un paramètre libre (`core/app/configs/guest_access.py:147`).
 - **Le privilège n'est pas une dépendance.** `require_privilege(session, user, privilege)`
-  (`core/app/roles/guards.py:26`) est appelé dans le corps des handlers (92 appels, 0 sous `Depends`). « Route
-  d'admin » n'est donc pas dérivable du graphe de dépendances.
+  (`core/app/roles/guards.py:26`) est appelé dans le corps des fonctions : environ 90 appels, 0 sous `Depends`.
+  72 sont dans des `routes.py` ; 14 sont dans des services ou des outils MCP partagés (`items/service.py`,
+  `configs/service.py`, `pipelines/*`, `mcp/tools/*`, …). Certains sont dynamiques ou conditionnels, par exemple
+  `privilege_for_kind(config.kind)` (`core/app/configs/service.py:115`). S'y ajoutent 7 appels à
+  `require_any_privilege`. « Route d'admin » n'est donc pas dérivable aujourd'hui.
+- **Couches.** Dans le contrat `layers` d'`import-linter` (`core/pyproject.toml:245`), `app.roles` est **au-dessus**
+  d'`app.auth` (commentaire l. 419-429). Une dépendance placée dans `app/roles/guards.py` peut donc importer
+  `get_current_user`. Les modules de routes qui appellent déjà `require_privilege` importent déjà `app.roles.guards`,
+  directement ou par une exemption listée (l. 436-446) : la migration ne crée aucune arête nouvelle.
 - **Erreurs.** `problem()` est l'unique constructeur RFC 7807 (`core/app/errors.py:82-105` : `type`, `title`,
   `status`, `detail`, `code` + extensions). Le 422 de validation sert `detail` en **chaîne** et `errors[]
   {field, code, message}` (`core/app/bootstrap/errors.py:40-72`) ; le quota ajoute `quota`, `current` et `limit`
@@ -66,7 +73,7 @@ courant :
 Conclusion : la règle « ajouts seulement » ne permet pas de corriger #312 et #310. Les deux corrections sont des
 **ruptures documentaires** (aucun changement de comportement), à accepter explicitement avant le gel.
 
-## Décision proposée
+## Décision
 
 ### 1. Sécurité par opération, dérivée du code
 
@@ -79,8 +86,7 @@ Conclusion : la règle « ajouts seulement » ne permet pas de corriger #312 et 
   aucune → `[]`.
 - Le `security` global est retiré. Les en-têtes `authorization` des trois dépendances passent en
   `Header(default="", include_in_schema=False)` : le comportement à l'exécution est inchangé.
-- Le privilège (admin ou autre) **n'est pas exprimé** par `security` : OpenAPI n'a pas de rôles, et
-  `require_privilege` n'est pas une dépendance. Le 403 est documenté (§ 2). Voir QCM 3.
+- Le privilège **n'entre pas** dans `security` : c'est une extension d'opération, pas un schéma (§ 3 bis).
 - Garde : un test compare l'ensemble des opérations qui admettent l'anonyme à un fichier
   `core/tests/fixtures/anonymous_operations.txt`. Tout affaiblissement casse la CI et apparaît dans le diff oasdiff.
 
@@ -119,11 +125,41 @@ Précéder le bloc ajouté d'une ligne de commentaire `# ADR 0044 (#312) …` ou
 simulation complète (sécurité, retrait d'`authorization`, 422, statuts) : **437 lignes** générées, puis porte à 0
 avec le fichier enrichi. Le format `OPÉRATION /chemin texte` est celui des 22 lignes existantes.
 
-### 4. Types TS générés
+### 3 bis. Privilège déclaratif : `RequirePrivilege` et `x-required-privilege`
 
-`core-schema.d.ts` perd le paramètre `authorization` de 262 opérations, gagne `ProblemDetails` et perd
-`HTTPValidationError`. Aucun consommateur du shell n'est touché (constat ci-dessus). `ApiError` n'est **pas**
-réécrit sur les types générés en W1 : c'est un suivi possible, voir QCM 5.
+- Dépendance `RequirePrivilege("data.manage")` dans `core/app/roles/guards.py`. Elle **applique** le contrôle (même
+  `has_privilege`, même 403 `PRIVILEGE_REQUIRED`) et **expose** le privilège (attribut lu à l'export).
+  `RequireAnyPrivilege(...)` fait de même pour `require_any_privilege`. Elle dépend de `get_current_user` : toute
+  opération qui la porte est authentifiée.
+- L'export (même passe qu'au § 1, sur le graphe de dépendances aplati) pose `x-required-privilege: "<privilège>"`
+  (ou `{"anyOf": [...]}`) sur l'opération. Il n'y a **aucune table écrite à la main**. Rien n'entre dans `security`.
+- Le 403 `ProblemDetails` est documenté **globalement**, sur toute opération authentifiée (§ 2).
+- **Hors dérivation, assumé** : un contrôle dynamique (`privilege_for_kind`), conditionnel (selon le corps de la
+  requête) ou situé dans un service partagé avec le MCP reste impératif. L'opération porte alors
+  `x-required-privilege: "dynamic"`, dérivé d'une dépendance marqueur `PrivilegeCheckedInHandler()` posée par le
+  codemod. Le service garde son contrôle, car le MCP l'appelle aussi.
+- **Migration mécanique** : un codemod (`core/scripts/codemod_require_privilege.py`, à base d'AST) réécrit un
+  appel inconditionnel `require_privilege(session, user, X)` en tête de handler sous la forme
+  `dependencies=[Depends(RequirePrivilege(X))]` sur la route. Il traite **un module par lot** et produit un diff
+  relisible. Les cas non mécaniques sont listés et traités à la main ou marqués `dynamic`.
+- **Preuve de parité** : avant toute migration, un script AST fige `core/tests/fixtures/route_privileges.txt`
+  (`MÉTHODE /chemin privilège`, extrait des handlers actuels). Un test compare cette fixture au
+  `x-required-privilege` dérivé : il doit y avoir égalité pour toute route migrée. Pendant la migration, le contrôle
+  impératif **reste** dans le handler (double contrôle, sans effet de bord). Il n'est retiré, module par module,
+  qu'une fois la parité verte pour ce module. Un test de falsification par module retire le privilège à
+  l'utilisateur de test et attend le 403.
+
+### 4. Types TS générés et parseur d'erreurs du shell
+
+- `core-schema.d.ts` perd le paramètre `authorization` de 262 opérations, gagne `ProblemDetails` et perd
+  `HTTPValidationError`.
+- **Un seul parseur RFC 7807 typé** dans `shell/src/api/` : `parseProblem(response)` construit l'`ApiError` à partir
+  de `components["schemas"]["ProblemDetails"]` (type généré). `apiErrorMessage.ts` en devient le seul formateur.
+  Tout chemin d'affichage d'erreur le consomme : 15 appels d'`apiErrorMessage` et 5 lectures directes de `.detail`
+  dans des `.tsx`, recensés par grep, à revérifier au moment de la migration (piège 11).
+- **Rétrocompatibilité pendant la migration** : le parseur accepte aussi les formes actuelles (`detail` chaîne sans
+  `code`, corps non JSON, `Retry-After`, `type: "quota-exceeded"`), et ses tests figent ces cas avant le
+  changement.
 
 ### 5. Ordre des commits (chaque commit vert)
 
@@ -132,8 +168,16 @@ réécrit sur les types générés en W1 : c'est un suivi possible, voir QCM 5.
    C'est un seul commit, car `api-types-drift` et `api-breaking` jugent chaque commit.
 2. **Erreurs** : `ProblemDetails`, remplacement des 422/400, `default`, 401/403 dérivés, test « aucun
    `HTTPValidationError` et toute réponse 4xx en `problem+json` », régénération, lignes acceptées, CHANGELOG.
-3. **Statuts précis** (facultatif, au fil de l'eau) : `responses=` sur les routeurs à fort enjeu (`If-Match` →
-   412/428, quotas → 429, téléversements → 413). Purement additif.
+3. **Privilège déclaratif** (après 1 et 2) : fixture de parité et test, puis `RequirePrivilege` et le marqueur,
+   puis la passe `x-required-privilege` (régénération du contrat : ajouts seulement), puis un commit de codemod par
+   module avec le double contrôle, puis un commit de retrait des contrôles impératifs par module dont la parité est
+   verte.
+4. **Parseur d'erreurs du shell** : `parseProblem` typé et ses tests de rétrocompatibilité, puis le branchement
+   des points d'affichage par lots.
+5. **Documentation générée** (en dernier) : référence d'API (`gen_reference_docs.py`) et guide d'intégration
+   régénérés une fois le privilège et les erreurs dans le contrat.
+6. **Statuts précis** (au fil de l'eau) : `responses=` sur les routeurs à fort enjeu (`If-Match` → 412/428,
+   quotas → 429, téléversements → 413). Purement additif.
 
 ## Conséquences
 
@@ -150,18 +194,15 @@ réécrit sur les types générés en W1 : c'est un suivi possible, voir QCM 5.
 
 - **Ruptures documentaires acceptées avant le tag 1.0** : environ 437 lignes générées dans
   `core/api-breaking-accepted.txt` par la procédure du § 3, et une entrée CHANGELOG.
+- **`security` dérivé** par une passe sur le graphe de dépendances aplati, avec une table dépendance → exigence
+  (§ 1). `HTTPBearer` aurait changé le parsing de l'en-tête sur 261 routes.
+- **Privilège déclaratif** : `RequirePrivilege`, `x-required-privilege` dérivé, migration par codemod avec preuve de
+  parité, 403 global, hors de `security` (§ 3 bis, phase 3).
+- **Statuts** : `default` global, 401/403 dérivés, le reste déclaré par route quand un test le prouve (§ 2).
+- **Shell** : un parseur RFC 7807 typé unique, rétrocompatible pendant la migration (§ 4, phase 4).
+- **Schémas secondaires** : `shareLinkToken`, `adminSession` et `pipelineTriggerToken` déclarés (§ 1).
 
-## Recommandations retenues par défaut, à confirmer
 
-1. `security` dérivé par une passe sur le graphe de dépendances aplati, avec une table dépendance → exigence.
-   *Aucun changement à l'exécution ; `HTTPBearer` changerait le parsing de l'en-tête sur 261 routes.*
-2. Privilège « admin » absent de `security` ; 403 documenté. *OpenAPI n'a pas de rôles, et `require_privilege` n'est
-   pas une dépendance (92 appels dans les handlers).*
-3. Statuts : `default` global, 401/403 dérivés de l'auth, le reste déclaré par route quand un test le prouve. *Vrai
-   sans surpromettre.*
-4. Shell inchangé en W1 ; `ApiError` reste écrit à la main. *Aucun consommateur n'est cassé.*
-5. Déclarer `shareLinkToken`, `adminSession` et `pipelineTriggerToken` en `securitySchemes`. *Critère
-   d'acceptation de #312.*
 
 ## Plan d'implémentation par couloirs
 
@@ -171,7 +212,8 @@ autre couloir peut l'**importer**, jamais l'éditer.
 - **A — release, CI, ops, API, sécurité (dont l'ADR 0044).** Possède `core/app/bootstrap/`,
   `core/app/api_contract.py`, `core/app/auth/`, `core/app/admin_tools/`, `core/app/pipelines/routes.py`
   (en-tête du déclencheur), `core/tests/test_openapi_contract.py`, `core/tests/fixtures/anonymous_operations.txt`,
-  `core/api-breaking-accepted.txt`, `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
+  `core/api-breaking-accepted.txt`, `core/app/roles/guards.py` (`RequirePrivilege`), `core/tests/fixtures/route_privileges.txt`,
+  `shell/src/api/ApiError.ts`, `shell/src/api/apiErrorMessage.ts` (parseur RFC 7807 typé), `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
   et `shell/src/api/generated/core-schema.d.ts` : un autre couloir qui change une route ou un modèle le signale à A.
 - **B — manifeste v2, runtime des capacités, `compose_ui`, rendu éphémère.** Possède `core/app/extensions/`,
   `core/app/configs/` (`widget_registry.py`, `widget_props.py`, `builtin_widget_*.json`), `core/app/schemas_routes.py`,
@@ -193,6 +235,12 @@ Dépendances d'ordre :
 3. C commite `core/app/genui/` ; B branche alors `compose_ui(format=…)` sur les traducteurs.
 4. B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.
 5. A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.
+
+**Exception assumée, la seule** : la migration `RequirePrivilege` (ADR 0044, phase 3) et le branchement du parseur
+d'erreurs (phase 4) éditent des `routes.py` et des points d'affichage d'erreur détenus par B ou C. A les traite **par
+lots d'un module**, chaque lot dans un commit isolé, après avoir vérifié que le couloir propriétaire n'a pas de
+changement en cours sur ce fichier (`git log`/`git status` du lot) ; en cas de conflit, le propriétaire passe en
+premier et A rejoue son codemod, qui est mécanique.
 
 Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
 `CHANGELOG.md` n'a qu'une entrée par couloir, à la clôture, écrite par A.
