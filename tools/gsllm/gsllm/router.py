@@ -63,10 +63,31 @@ class Router:
         accepted = {p.strip() for p in (self.env.get("GSLLM_DATA_USE_ACCEPTED") or "").split(",")} - {""}
         return provider.id in accepted
 
+    def provider_issues(self, provider: Provider) -> list:
+        """Why the provider is not usable (empty = usable). Names env vars, never their values."""
+        out = [] if provider.enabled else ["désactivé"]
+        out += [f"clé absente ({n})" for n in (provider.key_env, *provider.extra_env) if not self._set(n)]
+        if not self._accepted(provider):
+            out.append(f"consentement data_use manquant (GSLLM_DATA_USE_ACCEPTED sans « {provider.id} »)")
+        out += [f"porte non confirmée ({n} != true)" for n in provider.requires_env_true
+                if (self.env.get(n) or "").strip().lower() != "true"]
+        return out
+
     def _usable(self, provider: Provider) -> bool:
-        return (provider.enabled and self._set(provider.key_env)
-                and all(self._set(n) for n in provider.extra_env) and self._accepted(provider)
-                and all((self.env.get(n) or "").strip().lower() == "true" for n in provider.requires_env_true))
+        return not self.provider_issues(provider)
+
+    def route_issue(self, route: Route) -> str | None:
+        """Why the route is not routable right now, ignoring request size; None = routable."""
+        issues = self.provider_issues(route.provider)
+        if issues:
+            return " ; ".join(issues)
+        blocked = self.ledger.blocked(route.key)
+        if blocked:
+            return f"bloqué ({blocked})"
+        budget = self._budget(route, DAILY + MINUTE)
+        if budget is None:
+            return "aucune limite exploitable"
+        return "budget épuisé" if budget == 0.0 else None
 
     def _budget(self, route: Route, dims: tuple) -> float | None:
         """None: no limit applies to dims. 0.0: exhausted. Else tightest remaining fraction (per hour left for daily dims)."""
@@ -112,20 +133,9 @@ class Router:
                    for p in self.providers.values() if self._usable(p) for m in p.models)
 
     def candidates(self, need: Need) -> list:
-        out = []
-        for p in self.providers.values():
-            if not self._usable(p):
-                continue
-            for m in p.models:
-                r = Route(p, m)
-                if self.ledger.blocked(r.key):
-                    continue
-                if not self._fits(m, need):
-                    continue
-                if not self._budget(r, DAILY + MINUTE):  # None (no limit) and 0.0 (exhausted) both excluded
-                    continue
-                out.append(r)
-        return out
+        # route_issue: usable, not blocked, budget neither None (no limit) nor 0.0 (exhausted)
+        return [r for p in self.providers.values() for m in p.models
+                if self._fits(m, need) and self.route_issue(r := Route(p, m)) is None]
 
     # -- ordering ----------------------------------------------------------
     def pressure(self, route: Route) -> float:

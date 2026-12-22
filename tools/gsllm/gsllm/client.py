@@ -53,6 +53,33 @@ def _is_timeout(e: BaseException) -> bool:
     return isinstance(e, TimeoutError) or (isinstance(e, urllib.error.URLError) and isinstance(e.reason, TimeoutError))
 
 
+MAX_CATALOG_BYTES = 5 * 1024 * 1024
+
+
+def list_models(provider, env, *, timeout: float = 30):
+    """GET {base_url}/models (provider catalog), parsed JSON. Read-only; errors are scrubbed."""
+    key = env.get(provider.key_env, "")
+    if not key or any(not env.get(n) for n in provider.extra_env):
+        raise ProviderError("auth", f"{provider.id}: credentials not configured")
+    secrets = [key] + [env.get(n, "") for n in provider.extra_env]
+    req = urllib.request.Request(_base_url(provider, env) + "/models", method="GET",
+                                 headers={"Authorization": f"Bearer {key}"})
+    try:
+        with _OPENER.open(req, timeout=timeout) as resp:
+            raw = resp.read(MAX_CATALOG_BYTES + 1)
+    except urllib.error.HTTPError as e:
+        e.close()
+        raise ProviderError("server", f"http {e.code}") from None
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+        raise ProviderError("timeout" if _is_timeout(e) else "server", _scrub(str(e), secrets)) from None
+    if len(raw) > MAX_CATALOG_BYTES:
+        raise ProviderError("bad_response", "catalog too large")
+    try:
+        return json.loads(raw)
+    except ValueError as e:
+        raise ProviderError("bad_response", _scrub(str(e), secrets)) from None
+
+
 def chat(provider, model, env, messages, *, max_tokens: int, json_mode: bool = False, timeout: float = 60) -> Completion:
     key = env.get(provider.key_env, "")
     if not key or any(not env.get(n) for n in provider.extra_env):

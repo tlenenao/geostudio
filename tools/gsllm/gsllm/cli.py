@@ -1,0 +1,491 @@
+# SPDX-License-Identifier: Apache-2.0
+"""``python3 -m gsllm``: the pilot's CLI (Claude locally, the workflows in CI).
+
+Exit codes: 0 ok (a tick that stopped on no-route/time is ok), 2 usage or validation error,
+1 internal or external failure (gh, git, provider). Output never contains an environment value:
+env vars are named, never printed. Network: only ``providers check --live`` (one minimal call per
+routable route), ``providers sync`` (one GET /models) and ``tick`` (the panel) reach a provider;
+``collect``/``publish`` only run ``gh`` through the injected runner and never load a provider.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from . import client
+from .jobs import JOB_TYPES, Job, JobContext, Queue, Tick, git_range_resolves, load_rules, record_feedback, routable
+from .ledger import Ledger, QuotaExceeded
+from .manifest import ManifestError, load_providers
+from .panel import Panel
+from .publish import (_REPO, MODES, apply_plan, count_published_today, existing_fingerprints_from,
+                      plan_publication, verdict_to_record)
+from .router import Need, Route, Router
+from .runtime import (Repo, catalog_items, clean, load_inputs, looks_free, merge_findings, normalize_item,
+                      write_json)
+from .sanitize import defang, redact
+from .state import StateError, load_state, save_state
+
+PROVIDERS_DIR = Path(__file__).resolve().parent.parent / "providers"
+PUBLISHABLE = ("confirmed", "single-family")
+PERF_FIELDS = ("ok", "fail", "accepted", "rejected")
+GH_TIMEOUT = 120
+GH_FIELDS = "number,title,body,labels,author,createdAt,comments"
+_FP = re.compile(r"[0-9a-f]{16}\Z")
+_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?\Z")
+_SENSITIVE = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|ACCOUNT", re.I)
+LIVE_PROMPT = [{"role": "user", "content": 'Réponds exactement {"ok": true}'}]
+
+
+class UsageError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Ctx:
+    args: argparse.Namespace
+    env: dict
+    run: Callable
+    out: object
+    err: object
+    clock: Callable[[], float]
+
+    def say(self, *lines) -> None:
+        for line in lines:
+            print(line, file=self.out)
+
+    def warn(self, line) -> None:
+        print(line, file=self.err)
+
+
+# -- shared loading --------------------------------------------------------------
+def _providers(c: Ctx) -> dict:
+    return load_providers(Path(c.args.providers))
+
+
+def _state(c: Ctx) -> dict:
+    return load_state(Path(c.args.state))
+
+
+def _save(c: Ctx, directory, partial: dict) -> None:
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    save_state(Path(directory), partial)
+
+
+def _perf(raw) -> dict:
+    """perf.json is semi-trusted: keep well-formed counters only."""
+    raw = raw if isinstance(raw, dict) else {}
+    return {k: {f: (v.get(f) if type(v.get(f)) is int and v.get(f) >= 0 else 0) for f in PERF_FIELDS}
+            for k, v in raw.items() if isinstance(k, str) and isinstance(v, dict)}
+
+
+def _rules(c: Ctx):
+    return load_rules(resolve_range=lambda r: git_range_resolves(c.args.checkout, r, run=c.run))
+
+
+def _gh(c: Ctx, argv: list, stdin: str | None = None):
+    kw = {"input": stdin.encode()} if stdin is not None else {}
+    return c.run(["gh", *argv], shell=False, capture_output=True, timeout=GH_TIMEOUT, check=False, **kw)
+
+
+def _text(r) -> str:
+    return r.stdout.decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
+
+
+def _read_json(path: Path, max_bytes: int = 20 * 1024 * 1024):
+    try:
+        if Path(path).stat().st_size > max_bytes:
+            raise UsageError(f"{path} : trop volumineux")
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise UsageError(f"{path} : illisible ({type(e).__name__})") from e
+
+
+# -- status ------------------------------------------------------------------------
+def cmd_status(c: Ctx) -> int:
+    st, providers, now = _state(c), _providers(c), c.clock()
+    ledger, perf = Ledger(st.get("ledger.json"), clock=c.clock), _perf(st.get("perf.json"))
+    router = Router(providers, ledger, c.env, perf, clock=c.clock)
+    routes = []
+    for p in providers.values():
+        for m in p.models:
+            r = Route(p, m)
+            s = perf.get(r.key, dict.fromkeys(PERF_FIELDS, 0))
+            judged = s["accepted"] + s["rejected"]
+            routes.append({
+                "route": r.key, "family": m.family, "state": clean(router.route_issue(r) or "prêt"),
+                "limits": {d: {"used": ledger.used(r.key, d, p.reset_hour_utc), "limit": v} for d, v in m.limits.items()},
+                "reserve": p.reserve, "hours_to_reset": round((ledger.window("rpd", p.reset_hour_utc, now)[1] - now) / 3600, 1),
+                "pressure": round(router.pressure(r), 4), "ok": s["ok"], "fail": s["fail"],
+                "precision": round(s["accepted"] / judged, 3) if judged else None})
+    jobs = (st.get("queue.json") or {}).get("jobs")
+    store = st.get("findings.json") or {}
+    pending = sum(1 for e in store.values() if isinstance(e, dict) and e.get("status") in PUBLISHABLE and e.get("human") is None)
+    doc = {"routes": routes, "queue": len(jobs) if isinstance(jobs, list) else 0, "findings": len(store),
+           "findings_pending": pending}
+    if c.args.json:
+        c.say(json.dumps(doc, ensure_ascii=False, indent=2))
+        return 0
+    for r in routes:
+        dims = " ".join(f"{d}={v['used']}/{v['limit']}" for d, v in r["limits"].items())
+        prec = "-" if r["precision"] is None else f"{r['precision']:.0%}"
+        c.say(f"{r['route']} [{r['family']}] : {r['state']} | {dims} | réserve {r['reserve']:.0%} | "
+              f"remise dans {r['hours_to_reset']} h | pression {r['pressure']} | ok/échec {r['ok']}/{r['fail']} | précision {prec}")
+    c.say(f"file : {doc['queue']} job(s) ; constats : {doc['findings']} dont {pending} publiable(s) non jugé(s)")
+    return 0
+
+
+# -- providers ---------------------------------------------------------------------
+def cmd_providers_check(c: Ctx) -> int:
+    providers = _providers(c)
+    st = _state(c) if c.args.live else {}
+    ledger = Ledger(st.get("ledger.json"), clock=c.clock)
+    router = Router(providers, ledger, c.env, _perf(st.get("perf.json")), clock=c.clock)
+    for p in providers.values():
+        issues = router.provider_issues(p)
+        c.say(f"{p.id} : {len(p.models)} modèle(s), data_use={p.data_use}, "
+              + ("utilisable" if not issues else "non utilisable : " + " ; ".join(issues)))
+    if not c.args.live:
+        c.say(f"{len(providers)} manifeste(s) valide(s) ; aucun appel réseau (--live pour sonder)")
+        return 0
+    panel = Panel(router, ledger, c.env, read_file=lambda path: None)
+    calls = 0
+    for p in providers.values():
+        for m in p.models:
+            r = Route(p, m)
+            issue = router.route_issue(r)
+            if issue:
+                c.say(f"  {r.key} : ignoré ({clean(issue)})")
+                continue
+            calls += 1
+            try:
+                panel._ask(r, LIVE_PROMPT, Need(est_input=20, est_output=16))
+            except QuotaExceeded:
+                c.say(f"  {r.key} : quota local atteint, aucun appel")
+                continue
+            except client.ProviderError as e:
+                c.say(f"  {r.key} : échec ({e.kind})")
+                continue
+            obs = ledger.to_state()["obs"].get(r.key, {})
+            seen = ", ".join(f"{d} reste {o['remaining']}" for d, o in obs.items()) or "aucun en-tête de quota"
+            c.say(f"  {r.key} : ok ({seen})")
+    _save(c, c.args.state, {"ledger.json": ledger.to_state(), "perf.json": router.perf})
+    c.say(f"{calls} appel(s) ; quotas observés enregistrés dans {c.args.state}/ledger.json")
+    return 0
+
+
+def cmd_providers_sync(c: Ctx) -> int:
+    providers = _providers(c)
+    p = providers.get(c.args.id)
+    if p is None:
+        raise UsageError(f"fournisseur inconnu : {c.args.id!r} (connus : {', '.join(sorted(providers))})")
+    try:
+        items = catalog_items(client.list_models(p, c.env))
+    except client.ProviderError as e:
+        c.warn(f"{p.id} : catalogue indisponible ({e.kind})")
+        return 1
+    if items is None:
+        c.say(f"{p.id} : format de catalogue non reconnu (attendu {{\"data\": [{{\"id\": ...}}]}}) ; aucune proposition")
+        return 1
+    ids, mine = {i["id"] for i in items}, {m.id for m in p.models}
+    free = sorted({i["id"] for i in items if looks_free(i)} - mine)
+    gone = sorted(mine - ids)
+    c.say(f"Proposition pour {p.id} (aucun fichier modifié, à reporter à la main dans {p.id}.toml) :",
+          "Modèles du catalogue qui semblent gratuits, absents du manifeste :",
+          *([f"  + {clean(i)[:200]}" for i in free] or ["  (aucun)"]),
+          "Modèles du manifeste absents du catalogue :",
+          *([f"  - {i}" for i in gone] or ["  (aucun)"]))
+    return 0
+
+
+# -- queue ---------------------------------------------------------------------------
+def _enqueue(c: Ctx, jtype: str, params: dict, priority: int) -> int:
+    digest = hashlib.sha256(json.dumps([jtype, params], sort_keys=True).encode()).hexdigest()[:12]
+    queue = Queue(_state(c).get("queue.json", {}), _rules(c))
+    try:
+        queue.push(Job(f"cli:{digest}", jtype, params, priority, float(c.clock())))
+    except ValueError as e:  # Queue.push is the validation boundary (unknown type included)
+        raise UsageError(f"{e} (types connus : {', '.join(sorted(JOB_TYPES))})") from e
+    _save(c, c.args.state, {"queue.json": queue.to_state()})
+    c.say(f"en file : {jtype} {json.dumps(params, ensure_ascii=False)} priorité {priority} ({len(queue)} job(s))")
+    return 0
+
+
+def cmd_enqueue(c: Ctx) -> int:
+    params = {}
+    for kv in c.args.param:
+        if "=" not in kv:
+            raise UsageError(f"--param attend k=v, reçu {kv!r}")
+        k, v = kv.split("=", 1)
+        params[k] = v
+    return _enqueue(c, c.args.type, params, c.args.priority)
+
+
+def cmd_challenge(c: Ctx) -> int:
+    return _enqueue(c, "challenge_change", {"range": c.args.range}, 90)
+
+
+def cmd_pause(c: Ctx) -> int:
+    c.say("gh variable set GSLLM_ENABLED --body false", "(commande à lancer soi-même : la CLI n'appelle pas gh)")
+    return 0
+
+
+def cmd_resume(c: Ctx) -> int:
+    c.say("gh variable set GSLLM_ENABLED --body true", "(commande à lancer soi-même : la CLI n'appelle pas gh)")
+    return 0
+
+
+# -- tick ------------------------------------------------------------------------------
+def cmd_tick(c: Ctx) -> int:
+    providers, st = _providers(c), _state(c)
+    try:
+        issues = load_inputs(Path(c.args.inputs) if c.args.inputs else None)
+    except (OSError, ValueError) as e:
+        raise UsageError(f"inputs illisibles ({type(e).__name__})") from e
+    try:
+        repo = Repo(c.args.checkout, run=c.run)
+    except ValueError as e:
+        raise UsageError(str(e)) from e
+    rules = load_rules(resolve_range=lambda r: git_range_resolves(str(repo.root), r, run=c.run))
+    ledger = Ledger(st.get("ledger.json"), clock=c.clock)
+    router = Router(providers, ledger, c.env, _perf(st.get("perf.json")), clock=c.clock)
+    queue = Queue(st.get("queue.json", {}), rules)
+    coverage = st.get("coverage.json", {})
+    store = st.get("findings.json", {})
+    panel = Panel(router, ledger, c.env, repo.read_file)
+    ctx = JobContext(panel, repo.read_file, repo.git_diff, repo.git_log, issues.get, repo.module_files)
+    report = Tick(queue=queue, coverage=coverage, modules=rules.modules, themes=rules.themes,
+                  is_runnable=routable(router), max_seconds=c.args.max_seconds, max_jobs=c.args.max_jobs,
+                  clock=c.clock, ctx=ctx).run()
+    merge_findings(store, report.verdicts, c.clock())
+    out = Path(c.args.out or c.args.state)
+    publishable = [verdict_to_record(v) for v in report.verdicts if v.status in PUBLISHABLE]
+    _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(), "perf.json": router.perf,
+                   "coverage.json": coverage, "findings.json": store})
+    write_json(out / "verdicts.json", publishable)
+    c.say(f"tick : {report.jobs_run} job(s), arrêt={report.stopped}, {len(report.verdicts)} verdict(s) dont "
+          f"{len(publishable)} publiable(s), {panel.calls_made} appel(s), file={len(queue)}")
+    return 0
+
+
+# -- findings ------------------------------------------------------------------------
+def _store_entry(c: Ctx):
+    if not _FP.match(c.args.fp):
+        raise UsageError("empreinte attendue : 16 caractères hexadécimaux minuscules")
+    st = _state(c)
+    store = st.get("findings.json", {})
+    if not isinstance(store.get(c.args.fp), dict):
+        raise UsageError(f"constat inconnu : {c.args.fp}")
+    return st, store, store[c.args.fp]
+
+
+def _claim(e: dict) -> str:
+    f = e.get("finding")
+    claim = f.get("claim") if isinstance(f, dict) else None
+    return " ".join(defang(claim if isinstance(claim, str) else "", max_chars=100, allowed_hosts=()).split())
+
+
+def cmd_findings_list(c: Ctx) -> int:
+    store = _state(c).get("findings.json", {})
+    rows = [{"fingerprint": fp, "status": e.get("status"), "human": e.get("human"), "first_seen": e.get("first_seen"),
+             "models": e.get("models"), "claim": _claim(e)}
+            for fp, e in store.items() if isinstance(e, dict) and (c.args.status is None or e.get("status") == c.args.status)]
+    rows.sort(key=lambda r: (r["first_seen"] if type(r["first_seen"]) in (int, float) else 0, r["fingerprint"]))
+    if c.args.json:
+        c.say(clean(json.dumps(rows, ensure_ascii=False)))
+        return 0
+    for r in rows:
+        c.say(clean(f"{r['fingerprint']} {r['status']} {r['human'] or '-'} {r['claim']}"))
+    c.say(f"{len(rows)} constat(s)")
+    return 0
+
+
+def cmd_findings_show(c: Ctx) -> int:
+    _, _, entry = _store_entry(c)
+    text = json.dumps({"fingerprint": c.args.fp, **entry}, ensure_ascii=False, indent=2, sort_keys=True)
+    c.say(*(clean(line) for line in text.splitlines()))
+    return 0
+
+
+def _judge(c: Ctx, accepted: bool) -> int:
+    st, store, entry = _store_entry(c)
+    if entry.get("human") is not None:
+        raise UsageError(f"constat déjà jugé ({clean(entry.get('human'))}) : aucun double comptage")
+    perf = _perf(st.get("perf.json"))
+    models = [m for m in entry.get("models") or [] if isinstance(m, str)]
+    record_feedback(perf, models, accepted)
+    entry["human"], entry["reason"] = ("accepted" if accepted else "rejected"), c.args.reason or ""
+    _save(c, c.args.state, {"perf.json": perf, "findings.json": store})
+    c.say(f"{c.args.fp} : {entry['human']} ; perf mise à jour pour {', '.join(models) or 'aucun modèle'}")
+    return 0
+
+
+def cmd_findings_accept(c: Ctx) -> int:
+    return _judge(c, True)
+
+
+def cmd_findings_reject(c: Ctx) -> int:
+    return _judge(c, False)
+
+
+# -- collect / publish (GitHub side, no LLM, no provider) ---------------------------
+def cmd_collect(c: Ctx) -> int:
+    if c.args.repo is not None and (not _REPO.match(c.args.repo) or ".." in c.args.repo):
+        raise UsageError("--repo attend owner/name")
+    doc = {}
+    for kind, key in (("issue", "issues"), ("pr", "pulls")):
+        argv = [kind, "list", "--state", "all", "--limit", str(c.args.limit), "--json", GH_FIELDS]
+        r = _gh(c, argv + (["--repo", c.args.repo] if c.args.repo else []))
+        if r.returncode != 0:
+            c.warn(f"gh {kind} list a échoué (code {r.returncode})")
+            return 1
+        try:
+            items = json.loads(_text(r))
+        except ValueError:
+            c.warn(f"gh {kind} list : sortie non JSON")
+            return 1
+        doc[key] = [i for i in map(normalize_item, items if isinstance(items, list) else []) if i]
+    path = Path(c.args.out) / "inputs.json"
+    write_json(path, doc)
+    c.say(f"collect : {len(doc['issues'])} issue(s), {len(doc['pulls'])} PR -> {path}")
+    return 0
+
+
+def cmd_publish(c: Ctx) -> int:
+    a = c.args
+    if not _REPO.match(a.repo) or ".." in a.repo:
+        raise UsageError("--repo attend owner/name")
+    if not _LOGIN.match(a.bot_login):
+        raise UsageError("--bot-login invalide")
+    verdicts = _read_json(Path(a.verdicts))
+    if not isinstance(verdicts, list):
+        raise UsageError("verdicts : liste JSON attendue")
+    r = _gh(c, ["issue", "list", "--repo", a.repo, "--state", "all", "--label", "llm-finding",
+                "--limit", str(a.limit), "--json", "body,labels,author,createdAt"])
+    if r.returncode != 0:
+        c.warn(f"gh issue list a échoué (code {r.returncode}) : publication annulée")
+        return 1
+    now = datetime.fromtimestamp(c.clock(), timezone.utc)
+    try:
+        existing = existing_fingerprints_from(_text(r), bot_logins=[a.bot_login], limit=a.limit)
+        today = count_published_today(_text(r), now, bot_logins=[a.bot_login], limit=a.limit)
+    except ValueError as e:
+        c.warn(f"publication annulée : {e}")
+        return 1
+    plan = plan_publication(verdicts, existing, published_today=today)
+
+    def gh(argv, stdin):
+        res = _gh(c, argv, stdin)
+        if res.returncode != 0:
+            raise RuntimeError(f"gh code {res.returncode}")
+        return _text(res)
+    results = apply_plan(plan, a.mode, gh, repo=a.repo)
+    lines = [f"publish ({a.mode}) : {len(plan.create)} à créer, {len(plan.skipped)} ignoré(s), {today} publié(s) aujourd'hui"]
+    lines += [f"{d.title} -> {res if a.mode == 'on' else 'dry-run, non créé'}" for d, res in zip(plan.create, results)]
+    lines += [f"ignoré : {fp} — {why}" for fp, why in plan.skipped]
+    c.say(*(clean(line) for line in lines))
+    summary = c.env.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("## gsllm publish\n\n" + "".join(f"- {clean(defang(ln, allowed_hosts=()))}\n" for ln in lines))
+    return 0
+
+
+# -- parser ------------------------------------------------------------------------------
+def _common(defaults: bool) -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(add_help=False)
+    d = (lambda v: v) if defaults else (lambda v: argparse.SUPPRESS)
+    p.add_argument("--providers", default=d(str(PROVIDERS_DIR)), help="répertoire des manifestes")
+    p.add_argument("--state", default=d("state"), help="répertoire d'état (absent = premier passage)")
+    p.add_argument("--checkout", default=d("."), help="checkout git lu par tick/enqueue (fichiers suivis seulement)")
+    return p
+
+
+def _positive(v: str) -> int:
+    n = int(v)
+    if n < 1:
+        raise argparse.ArgumentTypeError("entier >= 1 attendu")
+    return n
+
+
+def _parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="gsllm", parents=[_common(True)])
+    sub = root.add_subparsers(dest="command", required=True)
+    common = [_common(False)]
+
+    def add(parent, name, func, **kw):
+        p = parent.add_parser(name, parents=common, **kw)
+        p.set_defaults(func=func)
+        return p
+
+    add(sub, "status", cmd_status).add_argument("--json", action="store_true")
+    prov = sub.add_parser("providers").add_subparsers(dest="sub", required=True)
+    add(prov, "check", cmd_providers_check).add_argument("--live", action="store_true")
+    add(prov, "sync", cmd_providers_sync).add_argument("id")
+    p = add(sub, "enqueue", cmd_enqueue)
+    p.add_argument("type")
+    p.add_argument("--param", action="append", default=[])
+    p.add_argument("--priority", type=int, default=50)
+    add(sub, "challenge", cmd_challenge).add_argument("--range", required=True)
+    p = add(sub, "tick", cmd_tick)
+    p.add_argument("--inputs")
+    p.add_argument("--out", help="répertoire de sortie (défaut : --state)")
+    p.add_argument("--max-seconds", type=_positive, default=1500)
+    p.add_argument("--max-jobs", type=_positive, default=12)
+    fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)
+    p = add(fnd, "list", cmd_findings_list)
+    p.add_argument("--status")
+    p.add_argument("--json", action="store_true")
+    add(fnd, "show", cmd_findings_show).add_argument("fp")
+    p = add(fnd, "accept", cmd_findings_accept)
+    p.add_argument("fp")
+    p.add_argument("--reason")
+    p = add(fnd, "reject", cmd_findings_reject)
+    p.add_argument("fp")
+    p.add_argument("--reason", required=True)
+    add(sub, "pause", cmd_pause)
+    add(sub, "resume", cmd_resume)
+    p = add(sub, "collect", cmd_collect)
+    p.add_argument("--out", required=True)
+    p.add_argument("--limit", type=_positive, default=50)
+    p.add_argument("--repo")
+    p = add(sub, "publish", cmd_publish)
+    p.add_argument("--verdicts", required=True)
+    p.add_argument("--mode", choices=MODES, default="dry-run")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--bot-login", required=True)
+    p.add_argument("--limit", type=_positive, default=200)
+    return root
+
+
+def main(argv=None, *, env=None, runner=None, stdout=None, stderr=None, clock=None) -> int:
+    env = dict(os.environ) if env is None else env
+    stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        try:
+            args = _parser().parse_args(argv)
+        except SystemExit as e:  # --help (0) or argparse usage error (2)
+            return e.code if isinstance(e.code, int) else 2
+    c = Ctx(args, env, runner or subprocess.run, stdout, stderr, clock or time.time)
+    try:
+        return args.func(c)
+    except UsageError as e:
+        c.warn(f"erreur : {e}")
+        return 2
+    except (ManifestError, StateError) as e:
+        c.warn(f"erreur : {type(e).__name__}: {clean(e)}")
+        return 2
+    except Exception as e:  # noqa: BLE001 - one line, secrets redacted, no traceback
+        secrets = [v for k, v in env.items() if _SENSITIVE.search(k)]
+        c.warn(f"erreur interne : {type(e).__name__}: {clean(redact(str(e), secrets))[:300]}")
+        return 1
