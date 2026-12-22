@@ -1,0 +1,1330 @@
+{
+  "addressSearch": {
+    "label": {
+      "fr": "Recherche d'adresse",
+      "en": "Address search"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 2
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [
+        {
+          "name": "addressSelected",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "analysis": {
+    "label": {
+      "fr": "Analyse spatiale",
+      "en": "Spatial analysis"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": [
+        "runJob"
+      ]
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "form",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "basemapGallery": {
+    "label": {
+      "fr": "Fonds de plan",
+      "en": "Basemaps"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 3
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [
+        {
+          "name": "basemapChanged",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "radiogroup",
+      "labelProp": "title",
+      "keyboard": true
+    }
+  },
+  "button": {
+    "label": {
+      "fr": "Bouton",
+      "en": "Button"
+    },
+    "defaultSize": {
+      "w": 2,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [
+        {
+          "name": "clicked",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": [
+        "openUrl"
+      ]
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "button",
+      "labelProp": "label",
+      "keyboard": true
+    }
+  },
+  "chart": {
+    "label": {
+      "fr": "Graphique",
+      "en": "Chart"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [
+        {
+          "name": "categorySelected",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "title",
+      "keyboard": false
+    }
+  },
+  "datasetCard": {
+    "label": {
+      "fr": "Fiche jeu de données",
+      "en": "Dataset card"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": false,
+        "consumes": true
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "title",
+      "keyboard": false
+    }
+  },
+  "dateRangeFilter": {
+    "label": {
+      "fr": "Plage de dates",
+      "en": "Date range"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "group",
+      "labelProp": "label",
+      "keyboard": true
+    }
+  },
+  "directions": {
+    "label": {
+      "fr": "Itinéraire",
+      "en": "Directions"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [
+        {
+          "name": "routeComputed",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "form",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "drawer": {
+    "label": {
+      "fr": "Tiroir",
+      "en": "Drawer"
+    },
+    "defaultSize": {
+      "w": 3,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [
+        {
+          "name": "open",
+          "payload": null
+        },
+        {
+          "name": "close",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "title",
+      "keyboard": true
+    }
+  },
+  "featureReport": {
+    "label": {
+      "fr": "Fiche d'entité",
+      "en": "Feature report"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 5
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [
+        {
+          "name": "showRecord",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": false
+    }
+  },
+  "filter": {
+    "label": {
+      "fr": "Filtre",
+      "en": "Filter"
+    },
+    "defaultSize": {
+      "w": 3,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [
+        {
+          "name": "changed",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "label",
+      "keyboard": true
+    }
+  },
+  "form": {
+    "label": {
+      "fr": "Formulaire",
+      "en": "Form"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features"
+        ]
+      },
+      "selection": {
+        "emits": false,
+        "consumes": true
+      },
+      "events": [
+        {
+          "name": "submitted",
+          "payload": null
+        },
+        {
+          "name": "failed",
+          "payload": null
+        }
+      ],
+      "actions": [
+        {
+          "name": "reset",
+          "payload": null
+        },
+        {
+          "name": "loadRecord",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": [
+        "writeFeatures"
+      ]
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": true
+    },
+    "a11y": {
+      "role": "form",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "gallery": {
+    "label": {
+      "fr": "Galerie",
+      "en": "Gallery"
+    },
+    "defaultSize": {
+      "w": 12,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": false
+    }
+  },
+  "hero": {
+    "label": {
+      "fr": "Hero",
+      "en": "Hero"
+    },
+    "defaultSize": {
+      "w": 12,
+      "h": 3
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [
+        {
+          "name": "cta",
+          "payload": null
+        }
+      ],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": [
+        "openUrl"
+      ]
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "title",
+      "keyboard": false
+    }
+  },
+  "image": {
+    "label": {
+      "fr": "Image",
+      "en": "Image"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "img",
+      "labelProp": "alt",
+      "keyboard": false
+    }
+  },
+  "indicator": {
+    "label": {
+      "fr": "Indicateur",
+      "en": "Indicator"
+    },
+    "defaultSize": {
+      "w": 2,
+      "h": 2
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": false,
+        "consumes": true
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "label",
+      "keyboard": false
+    }
+  },
+  "list": {
+    "label": {
+      "fr": "Liste",
+      "en": "List"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [
+        {
+          "name": "itemSelected",
+          "payload": null
+        }
+      ],
+      "actions": [
+        {
+          "name": "setFilter",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "list",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "map": {
+    "label": {
+      "fr": "Carte",
+      "en": "Map"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [
+        {
+          "name": "extentChanged",
+          "payload": null
+        },
+        {
+          "name": "itemSelected",
+          "payload": null
+        }
+      ],
+      "actions": [
+        {
+          "name": "flyTo",
+          "payload": null
+        },
+        {
+          "name": "highlight",
+          "payload": null
+        },
+        {
+          "name": "setBasemap",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": false
+    }
+  },
+  "modal": {
+    "label": {
+      "fr": "Modale",
+      "en": "Modal"
+    },
+    "defaultSize": {
+      "w": 3,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [
+        {
+          "name": "open",
+          "payload": null
+        },
+        {
+          "name": "close",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "title",
+      "keyboard": true
+    }
+  },
+  "nav": {
+    "label": {
+      "fr": "Navigation",
+      "en": "Navigation"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "navigation",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "pivot": {
+    "label": {
+      "fr": "Pivot",
+      "en": "Pivot"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "title",
+      "keyboard": false
+    }
+  },
+  "richSection": {
+    "label": {
+      "fr": "Section riche",
+      "en": "Rich section"
+    },
+    "defaultSize": {
+      "w": 12,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": false
+    }
+  },
+  "selectFilter": {
+    "label": {
+      "fr": "Sélecteur",
+      "en": "Selector"
+    },
+    "defaultSize": {
+      "w": 3,
+      "h": 3
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "label",
+      "keyboard": true
+    }
+  },
+  "sliderFilter": {
+    "label": {
+      "fr": "Curseur",
+      "en": "Slider"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "label",
+      "keyboard": true
+    }
+  },
+  "swipe": {
+    "label": {
+      "fr": "Comparateur (swipe)",
+      "en": "Swipe comparison"
+    },
+    "defaultSize": {
+      "w": 8,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": false
+    }
+  },
+  "table": {
+    "label": {
+      "fr": "Table",
+      "en": "Table"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 4
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": true,
+        "consumes": true
+      },
+      "events": [
+        {
+          "name": "itemSelected",
+          "payload": null
+        }
+      ],
+      "actions": [
+        {
+          "name": "setFilter",
+          "payload": null
+        }
+      ],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "table",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "tabs": {
+    "label": {
+      "fr": "Onglets",
+      "en": "Tabs"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 6
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "text": {
+    "label": {
+      "fr": "Texte",
+      "en": "Text"
+    },
+    "defaultSize": {
+      "w": 4,
+      "h": 2
+    },
+    "capabilities": {
+      "data": {
+        "sources": "one",
+        "kinds": [
+          "features",
+          "analytics"
+        ]
+      },
+      "selection": {
+        "emits": false,
+        "consumes": true
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": true,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": false
+    }
+  },
+  "timePlayer": {
+    "label": {
+      "fr": "Lecteur temporel",
+      "en": "Time player"
+    },
+    "defaultSize": {
+      "w": 6,
+      "h": 1
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": false
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": null,
+      "keyboard": true
+    }
+  },
+  "variableInput": {
+    "label": {
+      "fr": "Saisie",
+      "en": "Input"
+    },
+    "defaultSize": {
+      "w": 3,
+      "h": 2
+    },
+    "capabilities": {
+      "data": {
+        "sources": "none",
+        "kinds": []
+      },
+      "selection": {
+        "emits": false,
+        "consumes": false
+      },
+      "events": [],
+      "actions": [],
+      "variables": {
+        "writes": true
+      },
+      "effects": []
+    },
+    "rendering": {
+      "minSize": {
+        "w": 1,
+        "h": 1
+      },
+      "printable": false,
+      "offline": false
+    },
+    "a11y": {
+      "role": "region",
+      "labelProp": "label",
+      "keyboard": true
+    }
+  }
+}
