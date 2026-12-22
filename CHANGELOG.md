@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,
   `adminSession` and `pipelineTriggerToken`; the free `authorization` header parameter is no longer published.
   Runtime behaviour is unchanged.
+- **API contract, documentation only (#310, ADR 0044)**: errors are documented as the RFC 7807 bodies the core
+  actually serves. New `ProblemDetails` component (`application/problem+json`, `detail` string, `code` from
+  `ErrorCode`, optional `errors[] {field, code, message}`); every 422 and the 3 OGC 400 responses use it, and
+  `HTTPValidationError`/`ValidationError` are gone. Every operation gains a `default` error response, 401 when
+  it accepts a token and 403 when it requires one. Runtime behaviour is unchanged.
 
 ## [0.6.0] - 2026-12-08
 

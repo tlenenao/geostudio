@@ -173,3 +173,54 @@ def _anonymous_operations() -> list[str]:
     return sorted(
         k for k, v in _security_by_operation(_contract_schema()).items() if v == [] or {} in v
     )
+
+
+_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ProblemDetails"}}}
+
+
+def test_errors_are_documented_as_rfc7807(core_db):
+    """ADR 0044 § 2 (#310) : toute erreur documentée a la forme servie (`problem()`), jamais
+    `HTTPValidationError` ; `default` global, 401/403 dérivés de `security`."""
+    import json
+
+    from app.errors import problem
+
+    schema = _contract_schema()
+    schemas = schema["components"]["schemas"]
+    assert "HTTPValidationError" not in schemas and "ValidationError" not in schemas
+    assert "HTTPValidationError" not in json.dumps(schema)
+    details = schemas["ProblemDetails"]
+    assert details["properties"]["code"] == {"$ref": "#/components/schemas/ErrorCode"}
+    assert details["properties"]["detail"]["type"] == "string"
+    assert set(details["properties"]["errors"]["items"]["properties"]) == {
+        "field",
+        "code",
+        "message",
+    }
+    assert details["additionalProperties"] is True
+    served = json.loads(problem(422, ErrorCode.VALIDATION_FAILED, "x", errors=[]).body)
+    assert set(details["required"]) <= set(served)
+
+    wrong = []
+    for path, method, op in _operations(schema):
+        key, responses, security = f"{method.upper()} {path}", op["responses"], op["security"]
+        if responses.get("default", {}).get("content") != _PROBLEM:
+            wrong.append(f"{key} default")
+        wrong += [
+            f"{key} {status}"
+            for status, resp in responses.items()
+            if status.startswith("4") and resp.get("content") != _PROBLEM
+        ]
+        if ("401" in responses) != (security != []):
+            wrong.append(f"{key} 401")
+        if ("403" in responses) != (security != [] and {} not in security):
+            wrong.append(f"{key} 403")
+    assert wrong == []
+
+    paths = schema["paths"]
+    assert {"401", "403"}.isdisjoint(paths["/health"]["get"]["responses"])
+    assert {"401", "403"} <= set(paths["/v1/me"]["get"]["responses"])
+    widgets = paths["/v1/schemas/widgets"]["get"]["responses"]
+    assert "401" in widgets and "403" not in widgets
+    items = paths["/v1/collections/{collection_id}/items"]["get"]["responses"]
+    assert items["400"]["content"] == _PROBLEM and "422" not in items

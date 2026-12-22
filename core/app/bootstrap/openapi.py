@@ -15,6 +15,7 @@ from app.api_contract import annotate_contract
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.configs.guest_access import get_share_link_actor
 from app.configs.widget_props import widget_props_openapi_components
+from app.errors import PROBLEM_MEDIA_TYPE
 from app.pipelines.routes import trigger_pipeline_webhook_route
 
 API_DESCRIPTION = """\
@@ -103,6 +104,60 @@ def _derive_security(app: FastAPI, schema: dict) -> None:
                 op["security"] = security
 
 
+PROBLEM_DETAILS: dict[str, Any] = {
+    "title": "ProblemDetails",
+    "type": "object",
+    "description": "Erreur RFC 7807 servie par le cœur (`application/problem+json`, `problem()`).",
+    "required": ["type", "title", "status", "detail", "code"],
+    "properties": {
+        "type": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "integer"},
+        "detail": {"type": "string"},
+        "code": {"$ref": "#/components/schemas/ErrorCode"},
+        "errors": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["field", "code", "message"],
+                "properties": {
+                    "field": {"type": "string"},
+                    "code": {"type": "string"},
+                    "message": {"type": "string"},
+                },
+            },
+        },
+    },
+    "additionalProperties": True,  # quota, current, limit, requestId…
+}
+
+
+def _document_errors(schema: dict) -> None:
+    """ADR 0044 § 2 (#310) : erreurs en `ProblemDetails` ; `default` global, 401/403 dérivés
+    de `security` (déjà posé), le reste déclaré par route (`responses=`)."""
+    for ops in schema.get("paths", {}).values():
+        for op in ops.values():
+            if not isinstance(op, dict) or "responses" not in op:
+                continue
+            responses, security = op["responses"], op.get("security", [])
+            if security:
+                responses.setdefault("401", {"description": "Authentication required"})
+                if {} not in security:
+                    responses.setdefault("403", {"description": "Forbidden"})
+            responses.setdefault("default", {"description": "Any other error"})
+            for status, resp in responses.items():
+                if status.startswith("4") or status == "default":
+                    resp["content"] = {
+                        PROBLEM_MEDIA_TYPE: {
+                            "schema": {"$ref": "#/components/schemas/ProblemDetails"}
+                        }
+                    }
+    schemas = schema["components"]["schemas"]
+    schemas.pop("HTTPValidationError", None)
+    schemas.pop("ValidationError", None)
+    schemas["ProblemDetails"] = PROBLEM_DETAILS
+
+
 def install_openapi(app: FastAPI, version: str) -> None:
     """Pose sur `app` le générateur de schéma (version, Bearer, tags, 400 OGC, props)."""
 
@@ -141,6 +196,7 @@ def install_openapi(app: FastAPI, version: str) -> None:
                 get["responses"]["400"]["description"] = "Invalid request parameters"
         # SHELL-10 : props des widgets publiées comme composants (types TS du shell).
         schema["components"].setdefault("schemas", {}).update(widget_props_openapi_components())
+        _document_errors(schema)
         app.openapi_schema = annotate_contract(schema)  # GEO-03 : stabilité + catalogue d'erreurs
         return app.openapi_schema
 

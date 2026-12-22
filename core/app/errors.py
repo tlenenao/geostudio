@@ -19,6 +19,8 @@ from fastapi.responses import JSONResponse
 
 from app.error_codes import ErrorCode
 
+PROBLEM_MEDIA_TYPE = "application/problem+json"
+
 
 class ValidationHTTPException(HTTPException):
     """HTTPException porteuse d'erreurs de validation structurées. Le corps
@@ -92,7 +94,7 @@ def problem(
     """Unique constructeur d'une réponse RFC 7807 du cœur (garde : tests/test_error_codes.py)."""
     return JSONResponse(
         status_code=status,
-        media_type="application/problem+json",
+        media_type=PROBLEM_MEDIA_TYPE,
         headers=dict(headers) if headers else None,
         content={
             "type": type_,
