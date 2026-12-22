@@ -2,8 +2,10 @@
 # gsllm : revue adverse du diff d'une PR (job `challenge_change`). Même frontière que le job
 # `think` de gsllm-tick.yml (gardée par core/tests/test_supply_chain_guards.py) : `contents: read`
 # seulement, secrets fournisseurs dans la seule étape Tick, jamais `gh`, jamais GITHUB_TOKEN.
-# Jamais `pull_request_target`, jamais une PR de fork. Le code exécuté est celui de la base de la
-# PR, le diff n'est que lu. Résultat : résumé de job + artefact ; aucun commentaire sur la PR.
+# Jamais `pull_request_target`, jamais une PR de fork ni de Dependabot. La pile gsllm exécutée est
+# celle de la base de la PR (le diff n'est que lu), mais ce fichier de workflow vient de la ref de
+# fusion : un auteur du même dépôt peut le modifier dans sa PR (il a déjà l'écriture : accepté).
+# Résultat : résumé de job + artefact ; aucun commentaire sur la PR.
 # L'état (ledger) n'est ni restauré ni persisté : un 429 bloque la route (pas de repli).
 # Variables : GSLLM_ENABLED (`true`), GSLLM_DATA_USE_ACCEPTED et les portes `requires_env_true`
 # (cf. gsllm-tick.yml). Actif seulement une fois présent sur la branche par défaut.
@@ -12,6 +14,7 @@ name: gsllm challenge
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths-ignore: ["docs/**", "**/*.md"]
 
 permissions: {}
 
@@ -21,7 +24,9 @@ concurrency:
 
 jobs:
   challenge:
-    if: github.event.pull_request.head.repo.full_name == github.repository && vars.GSLLM_ENABLED == 'true'
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]' && vars.GSLLM_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -43,6 +48,7 @@ jobs:
           git fetch --no-tags origin "$HEAD_SHA"
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$BASE_SHA..$HEAD_SHA"
       - name: Tick
+        timeout-minutes: 12
         env:
           PYTHONPATH: tools/gsllm
           AIHORDE_API_KEY: ${{ secrets.AIHORDE_API_KEY }}
@@ -61,7 +67,7 @@ jobs:
           GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
         run: >-
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . tick --out "$RUNNER_TEMP/outputs"
-          --bot-login 'github-actions[bot]' --max-seconds 900 --max-jobs 1
+          --bot-login app/github-actions --max-seconds 600 --max-jobs 1
       - name: Résumé de job
         env:
           PYTHONPATH: tools/gsllm

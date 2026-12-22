@@ -237,7 +237,8 @@ GSLLM_DIR = ROOT / "tools" / "gsllm"
 GSLLM_WORKFLOWS = ("gsllm-tick.yml", "gsllm-challenge.yml", "gsllm-tests.yml")
 # github-models : GITHUB_TOKEN est le jeton du workflow, jamais passé au job think.
 GSLLM_WORKFLOW_TOKEN = {"GITHUB_TOKEN"}
-GSLLM_BOT = "'github-actions[bot]'"
+# Auteur rapporté par `gh --json author` pour une issue créée avec GITHUB_TOKEN (is_bot vrai).
+GSLLM_BOT = "app/github-actions"
 GSLLM_MODE = "${{ vars.GSLLM_PUBLISH == 'true' && 'on' || 'dry-run' }}"
 GSLLM_TICK_PERMS = {
     "collect": {"contents": "read", "issues": "read", "pull-requests": "read"},
@@ -245,10 +246,19 @@ GSLLM_TICK_PERMS = {
     "publish": {"contents": "read", "issues": "write"},
     "persist": {"contents": "write"},
 }
-# Marge minimale entre --max-seconds et timeout-minutes (setup, tests unitaires, dernier job).
+# Une seule version du code par tick : la ref de chaque checkout.
+GSLLM_REFS = {
+    "collect": "dev",
+    "think": "${{ needs.collect.outputs.sha }}",
+    "publish": "${{ needs.think.outputs.sha }}",
+    "persist": "${{ needs.collect.outputs.sha }}",
+}
+# Marge minimale entre le délai de l'étape Tick et timeout-minutes du job (setup, tests, envoi).
 GSLLM_MARGIN_S = 300
 TICK_RE = re.compile(r"\s(tick|challenge)(\s|$)")
 GH_RE = re.compile(r"(^|[\s;&|(])gh\s")
+SECRETS_RE = re.compile(r"\bsecrets\b")  # secrets.X, toJSON(secrets), secrets[...]
+ADD_ALL_RE = re.compile(r"git add\s+(-A|--all|\.)(\s|$)")
 
 
 def gsllm_env_names() -> tuple[set[str], set[str]]:
@@ -275,6 +285,12 @@ def gsllm_state_files() -> tuple[str, ...]:
     return ast.literal_eval(re.search(r"^STATE_FILES = (\(.*\))$", text, re.M).group(1))
 
 
+def gsllm_job_types() -> set[str]:
+    text = (GSLLM_DIR / "gsllm" / "jobs.py").read_text()
+    block = re.search(r"^JOB_TYPES = \{(.*?)^\}", text, re.M | re.S).group(1)
+    return set(re.findall(r'^\s+"(\w+)": JobType', block, re.M))
+
+
 def _gwf(name: str) -> dict:
     return _load(ROOT / ".github" / "workflows" / name)
 
@@ -292,6 +308,11 @@ def _step_index(job: dict, pattern: re.Pattern | str) -> int:
         if re.search(pattern, run):
             return i
     return -1
+
+
+def _checkouts(job: dict) -> list[dict]:
+    steps = job.get("steps") or []
+    return [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@")]
 
 
 def gsllm_common_violations(wf: dict) -> list[str]:
@@ -312,26 +333,33 @@ def gsllm_common_violations(wf: dict) -> list[str]:
                 days = (s.get("with") or {}).get("retention-days")
                 if not isinstance(days, int) or days > 3:
                     bad.append(f"{jid}: retention-days > 3")
-            if str(use).startswith("actions/checkout@"):
-                if (s.get("with") or {}).get(
-                    "persist-credentials"
-                ) is not False and jid != "persist":
-                    bad.append(f"{jid}: checkout garde le jeton")
+        for s in _checkouts(job):
+            if (s.get("with") or {}).get("persist-credentials") is not False and jid != "persist":
+                bad.append(f"{jid}: checkout garde le jeton")
     return bad
 
 
 def gsllm_sensitive_steps(wf: dict, names: set[str]) -> set[tuple[str, int]]:
-    """(job, index d'étape ; -1 hors étapes) dont le texte nomme un secret ou une porte."""
+    """(job, étape ; -1 hors étapes) dont le texte nomme un secret, une porte ou `secrets`."""
+
+    def hit(x) -> bool:
+        dump = yaml.safe_dump(x)
+        return bool(SECRETS_RE.search(dump)) or any(n in dump for n in names)
+
     out = set()
-    if any(n in yaml.safe_dump({k: v for k, v in wf.items() if k != "jobs"}) for n in names):
+    if hit({k: v for k, v in wf.items() if k != "jobs"}):
         out.add(("<workflow>", -1))
     for jid, job in wf.get("jobs", {}).items():
-        if any(n in yaml.safe_dump({k: v for k, v in job.items() if k != "steps"}) for n in names):
+        if hit({k: v for k, v in job.items() if k != "steps"}):
             out.add((jid, -1))
         for i, s in enumerate(job.get("steps") or []):
-            if any(n in yaml.safe_dump(s) for n in names):
+            if hit(s):
                 out.add((jid, i))
     return out
+
+
+def _tick_index(job: dict) -> int:
+    return _step_index(job, r"\stick(\s|$)")
 
 
 def gsllm_think_violations(wf: dict, jid: str, secrets: set[str], gates: set[str]) -> list[str]:
@@ -340,10 +368,11 @@ def gsllm_think_violations(wf: dict, jid: str, secrets: set[str], gates: set[str
     perms = job.get("permissions", wf.get("permissions", {}))
     if not set(perms.items()) <= {("contents", "read")}:
         bad.append(f"{jid}: permissions {perms} (au plus contents: read)")
-    tick = _step_index(job, TICK_RE.pattern.replace("|challenge", ""))
-    if gsllm_sensitive_steps({"jobs": {jid: job}}, secrets | gates) != {(jid, tick)}:
+    tick = _tick_index(job)
+    if gsllm_sensitive_steps(wf, secrets | gates) != {(jid, tick)}:
         bad.append(f"{jid}: secrets/portes hors de l'étape Tick")
-    env = (job["steps"][tick].get("env") or {}) if tick >= 0 else {}
+    step = job["steps"][tick] if tick >= 0 else {}
+    env = step.get("env") or {}
     for n in secrets:
         if env.get(n) != f"${{{{ secrets.{n} }}}}":
             bad.append(f"{jid}: {n} doit venir de secrets.{n}")
@@ -361,9 +390,14 @@ def gsllm_think_violations(wf: dict, jid: str, secrets: set[str], gates: set[str
         bad.append(f"{jid}: tests unitaires absents, après Tick ou non bloquants")
     if "continue-on-error" in job:
         bad.append(f"{jid}: continue-on-error")
-    m = re.search(r"--max-seconds\s+(\d+)", _runs(job)[tick] if tick >= 0 else "")
-    if not m or int(m.group(1)) + GSLLM_MARGIN_S > job.get("timeout-minutes", 0) * 60:
-        bad.append(f"{jid}: --max-seconds absent ou trop proche de timeout-minutes")
+    m = re.search(r"--max-seconds\s+(\d+)", str(step.get("run", "")))
+    step_s = (
+        step.get("timeout-minutes", 0) * 60 if isinstance(step.get("timeout-minutes"), int) else 0
+    )
+    if not m or int(m.group(1)) + 60 > step_s:
+        bad.append(f"{jid}: --max-seconds absent ou au-delà du délai de l'étape Tick")
+    if step_s + GSLLM_MARGIN_S > job.get("timeout-minutes", 0) * 60:
+        bad.append(f"{jid}: délai de l'étape Tick trop proche de timeout-minutes")
     return bad
 
 
@@ -389,10 +423,19 @@ def gsllm_tick_violations(wf: dict, secrets: set[str], gates: set[str], state_fi
             bad.append(f"{jid}: pas fermé par vars.GSLLM_ENABLED")
         if jid != "think" and any(TICK_RE.search(r) for r in _runs(job)):
             bad.append(f"{jid}: lance un tick (LLM)")
-    if {j for j, _ in gsllm_sensitive_steps(wf, secrets | gates)} - {"think"}:
-        bad.append("secret fournisseur ou porte hors du job think")
+        refs = [(s.get("with") or {}).get("ref") for s in _checkouts(job)]
+        if refs != [GSLLM_REFS[jid]]:
+            bad.append(f"{jid}: checkout ref {refs}, attendu {GSLLM_REFS[jid]} (une seule version)")
+    if (jobs["collect"].get("outputs") or {}).get("sha") != "${{ steps.sha.outputs.sha }}" or (
+        jobs["think"].get("outputs") or {}
+    ).get("sha") != "${{ needs.collect.outputs.sha }}":
+        bad.append("collect/think : output sha attendu (version figée par collect)")
     bad += gsllm_think_violations(wf, "think", secrets, gates)
     publish, persist = jobs["publish"], jobs["persist"]
+    if publish.get("needs") not in ("think", ["think"]):
+        bad.append(f"publish : needs {publish.get('needs')} (think seulement)")
+    if re.search(r"always|failure|cancelled", str(publish.get("if", ""))):
+        bad.append("publish : ne tourne que sur un think réussi (ni always/failure/cancelled)")
     if not (_bot_login(jobs["think"]) == _bot_login(publish) == [GSLLM_BOT]):
         bad.append(f"--bot-login {GSLLM_BOT} attendu à l'identique sur tick et publish")
     pub = _step_index(publish, r"gsllm publish")
@@ -406,14 +449,26 @@ def gsllm_tick_violations(wf: dict, secrets: set[str], gates: set[str], state_fi
         bad.append("publish : MODE doit venir de la seule vars.GSLLM_PUBLISH (dry-run sinon)")
     loop = "for f in " + " ".join(state_files) + ";"
     for jid in ("collect", "persist"):
-        if loop not in "\n".join(_runs(jobs[jid])):
+        text = "\n".join(_runs(jobs[jid]))
+        if loop not in text:
             bad.append(f"{jid}: doit copier exactement les STATE_FILES")
+        if "grep -v '^100644 blob '" not in text:
+            bad.append(f"{jid}: entrées non régulières de automation/state non refusées")
+    cond = str(persist.get("if", ""))
+    if "needs.think.result == 'success'" not in cond or "needs.think.outputs" in yaml.safe_dump(
+        persist
+    ):
+        bad.append("persist : condition sur needs.think.result, jamais sur ses outputs")
     script = "\n".join(_runs(persist))
     pushes = re.findall(r"^\s*git push.*$", script, re.M)
     if [p.strip() for p in pushes] != ["git push origin automation/state"]:
         bad.append(f"persist : un seul `git push origin automation/state` attendu, vu {pushes}")
+    if ADD_ALL_RE.search(script) or 'git add -- "$f"' not in script:
+        bad.append("persist : git add par nom des seuls STATE_FILES (jamais -A/--all/.)")
     if not 0 <= script.find("validate-tree") < script.find("git add"):
         bad.append("persist : validate-tree doit précéder git add")
+    if not 0 <= script.find('rm -f -- "$f"') < script.find("cp -- "):
+        bad.append("persist : rm -f avant cp (un lien planté n'est jamais écrit à travers)")
     for need in (
         "--orphan automation/state",
         "41898282+github-actions[bot]@users.noreply.github.com",
@@ -425,6 +480,20 @@ def gsllm_tick_violations(wf: dict, secrets: set[str], gates: set[str], state_fi
         for s in jobs["collect"]["steps"]
     ):
         bad.append("collect : n'envoie pas inputs en artefact")
+    job_input = ((_on(wf).get("workflow_dispatch") or {}).get("inputs") or {}).get("job") or {}
+    if (
+        job_input.get("type") != "choice"
+        or set(job_input.get("options") or []) - {"aucun"} != gsllm_job_types()
+    ):
+        bad.append("workflow_dispatch : input job = choice des JOB_TYPES de jobs.py")
+    enq = _step_index(jobs["think"], r"\senqueue\s")
+    env = (jobs["think"]["steps"][enq].get("env") or {}) if enq >= 0 else {}
+    if (
+        enq < 0
+        or '-- "$JOB_TYPE"' not in _runs(jobs["think"])[enq]
+        or env.get("JOB_TYPE") != "${{ inputs.job }}"
+    ):
+        bad.append('think : enqueue -- "$JOB_TYPE" avec JOB_TYPE venu de inputs.job par env')
     return bad
 
 
@@ -432,6 +501,8 @@ def gsllm_challenge_violations(wf: dict, secrets: set[str], gates: set[str]) -> 
     bad = gsllm_common_violations(wf)
     if set(_on(wf)) != {"pull_request"}:
         bad.append(f"déclencheurs {set(_on(wf))}")
+    if "docs/**" not in ((_on(wf).get("pull_request") or {}).get("paths-ignore") or []):
+        bad.append("challenge : paths-ignore docs/** absent")
     if wf.get("permissions") != {}:
         bad.append("permissions de haut niveau != {}")
     if set(wf.get("jobs", {})) != {"challenge"}:
@@ -440,10 +511,11 @@ def gsllm_challenge_violations(wf: dict, secrets: set[str], gates: set[str]) -> 
     cond = str(job.get("if", ""))
     for need in (
         "github.event.pull_request.head.repo.full_name == github.repository",
+        "github.actor != 'dependabot[bot]'",
         "vars.GSLLM_ENABLED == 'true'",
     ):
         if need not in cond:
-            bad.append(f"challenge : condition {need} absente (forks)")
+            bad.append(f"challenge : condition {need} absente")
     bad += gsllm_think_violations(wf, "challenge", secrets, gates)
     i = _step_index(job, r'--range "\$BASE_SHA\.\.\$HEAD_SHA"')
     env = (job["steps"][i].get("env") or {}) if i >= 0 else {}
@@ -459,7 +531,7 @@ def gsllm_challenge_violations(wf: dict, secrets: set[str], gates: set[str]) -> 
 
 def gsllm_tests_violations(wf: dict) -> list[str]:
     bad = gsllm_common_violations(wf)
-    if "secrets." in yaml.safe_dump(wf) or "vars." in yaml.safe_dump(wf):
+    if SECRETS_RE.search(yaml.safe_dump(wf)) or "vars." in yaml.safe_dump(wf):
         bad.append("tests : aucun secret ni variable")
     if wf.get("permissions") != {"contents": "read"}:
         bad.append("tests : permissions != contents: read")
@@ -491,103 +563,225 @@ def test_gsllm_env_names_come_from_the_manifests():
         "coverage.json",
         "findings.json",
     )
+    assert gsllm_job_types() == {"challenge_change", "audit_module", "triage_issue"}
 
 
 def test_gsllm_workflows_keep_the_write_boundary():
     assert _gsllm_all(*(_gwf(n) for n in GSLLM_WORKFLOWS)) == []
 
 
-def _mut_think_step(wf, f):
-    job = wf["jobs"]["think"]
-    f(job["steps"][_step_index(job, r"\stick(\s|$)")])
+def _step(wf, jid, pattern):
+    job = wf["jobs"][jid]
+    return job["steps"][_step_index(job, pattern)]
 
 
-def _mut_persist_run(wf, old, new):
-    for s in wf["jobs"]["persist"]["steps"]:
-        if "run" in s:
-            s["run"] = s["run"].replace(old, new)
+def _tick_step(wf):
+    return _step(wf, "think", r"\stick(\s|$)")
 
 
+def _sub(step, old, new):
+    assert old in step["run"], old  # un défaut qui ne s'applique pas ne prouve rien
+    step["run"] = step["run"].replace(old, new)
+
+
+def _persist(wf):
+    return _step(wf, "persist", r"git push")
+
+
+def _publish(wf):
+    return _step(wf, "publish", r"gsllm publish")
+
+
+# nom -> (injection, fragment du message attendu)
 GSLLM_TICK_DEFECTS = {
-    "think_issues_write": lambda wf: wf["jobs"]["think"]["permissions"].update({"issues": "write"}),
-    "think_contents_write": lambda wf: wf["jobs"]["think"]["permissions"].update(
-        {"contents": "write"}
+    "think_issues_write": (
+        lambda wf: wf["jobs"]["think"]["permissions"].update({"issues": "write"}),
+        "au plus contents: read",
     ),
-    "publish_sees_secret": lambda wf: wf["jobs"]["publish"]["steps"][-1]["env"].update(
-        {"GROQ_API_KEY": "${{ secrets.GROQ_API_KEY }}"}
+    "think_contents_write": (
+        lambda wf: wf["jobs"]["think"]["permissions"].update({"contents": "write"}),
+        "au plus contents: read",
     ),
-    "think_job_level_secret": lambda wf: wf["jobs"]["think"].update(
-        {"env": {"X": "${{ secrets.KILO_API_KEY }}"}}
+    "publish_sees_secret": (
+        lambda wf: _publish(wf)["env"].update({"GROQ_API_KEY": "${{ secrets.GROQ_API_KEY }}"}),
+        "hors de l'étape Tick",
     ),
-    "think_missing_secret": lambda wf: _mut_think_step(wf, lambda s: s["env"].pop("KILO_API_KEY")),
-    "gate_from_secrets": lambda wf: _mut_think_step(
-        wf,
-        lambda s: s["env"].update(
+    "publish_sees_all_secrets": (
+        lambda wf: _publish(wf)["env"].update({"ALL": "${{ toJSON(secrets) }}"}),
+        "hors de l'étape Tick",
+    ),
+    "persist_other_secret": (
+        lambda wf: _persist(wf).update({"env": {"T": "${{ secrets.PAT }}"}}),
+        "hors de l'étape Tick",
+    ),
+    "think_job_level_secret": (
+        lambda wf: wf["jobs"]["think"].update({"env": {"X": "${{ secrets.KILO_API_KEY }}"}}),
+        "hors de l'étape Tick",
+    ),
+    "think_missing_secret": (
+        lambda wf: _tick_step(wf)["env"].pop("KILO_API_KEY"),
+        "KILO_API_KEY doit venir de secrets.KILO_API_KEY",
+    ),
+    "gate_from_secrets": (
+        lambda wf: _tick_step(wf)["env"].update(
             {"GROQ_FREE_PLAN_CONFIRMED": "${{ secrets.GROQ_FREE_PLAN_CONFIRMED }}"}
         ),
+        "GROQ_FREE_PLAN_CONFIRMED doit venir de vars.",
     ),
-    "think_github_token": lambda wf: _mut_think_step(
-        wf, lambda s: s["env"].update({"GH_TOKEN": "${{ github.token }}"})
+    "think_github_token": (
+        lambda wf: _tick_step(wf)["env"].update({"GH_TOKEN": "${{ github.token }}"}),
+        "GH_TOKEN visible du job LLM",
     ),
-    "think_runs_gh": lambda wf: _mut_think_step(
-        wf, lambda s: s.update({"run": s["run"] + "\ngh issue list"})
+    "think_runs_gh": (
+        lambda wf: _tick_step(wf).update({"run": _tick_step(wf)["run"] + "\ngh issue list"}),
+        "appelle gh",
     ),
-    "tests_after_tick": lambda wf: wf["jobs"]["think"]["steps"].append(
-        wf["jobs"]["think"]["steps"].pop(2)
+    "tests_after_tick": (
+        lambda wf: wf["jobs"]["think"]["steps"].append(wf["jobs"]["think"]["steps"].pop(2)),
+        "tests unitaires absents, après Tick",
     ),
-    "tests_non_blocking": lambda wf: wf["jobs"]["think"]["steps"][2].update(
-        {"continue-on-error": True}
+    "tests_non_blocking": (
+        lambda wf: wf["jobs"]["think"]["steps"][2].update({"continue-on-error": True}),
+        "non bloquants",
     ),
-    "max_seconds_too_high": lambda wf: _mut_think_step(
-        wf,
-        lambda s: s.update({"run": s["run"].replace("--max-seconds 1200", "--max-seconds 1700")}),
+    "max_seconds_too_high": (
+        lambda wf: _sub(_tick_step(wf), "--max-seconds 1200", "--max-seconds 1300"),
+        "au-delà du délai de l'étape Tick",
     ),
-    "think_checkout_keeps_token": lambda wf: wf["jobs"]["think"]["steps"][0]["with"].pop(
-        "persist-credentials"
+    "no_step_timeout": (
+        lambda wf: _tick_step(wf).pop("timeout-minutes"),
+        "au-delà du délai de l'étape Tick",
     ),
-    "publish_mode_from_input": lambda wf: wf["jobs"]["publish"]["steps"][-1]["env"].update(
-        {"MODE": "${{ inputs.mode }}"}
+    "step_timeout_too_long": (
+        lambda wf: _tick_step(wf).update({"timeout-minutes": 28}),
+        "trop proche de timeout-minutes",
     ),
-    "publish_runs_tick": lambda wf: wf["jobs"]["publish"]["steps"][-1].update(
-        {"run": "python3 -m gsllm tick --out o\n" + wf["jobs"]["publish"]["steps"][-1]["run"]}
+    "think_checkout_keeps_token": (
+        lambda wf: wf["jobs"]["think"]["steps"][0]["with"].pop("persist-credentials"),
+        "think: checkout garde le jeton",
     ),
-    "bot_login_mismatch": lambda wf: wf["jobs"]["publish"]["steps"][-1].update(
-        {"run": wf["jobs"]["publish"]["steps"][-1]["run"].replace("github-actions[bot]", "someone")}
+    "publish_mode_from_input": (
+        lambda wf: _publish(wf)["env"].update({"MODE": "${{ inputs.mode }}"}),
+        "MODE doit venir de la seule vars.GSLLM_PUBLISH",
     ),
-    "collect_issues_write": lambda wf: wf["jobs"]["collect"]["permissions"].update(
-        {"issues": "write"}
+    "publish_runs_tick": (
+        lambda wf: _publish(wf).update({"run": "python3 -m gsllm tick\n" + _publish(wf)["run"]}),
+        "publish: lance un tick",
     ),
-    "publish_contents_write": lambda wf: wf["jobs"]["publish"]["permissions"].update(
-        {"contents": "write"}
+    "publish_needs_collect": (
+        lambda wf: wf["jobs"]["publish"].update({"needs": ["collect", "think"]}),
+        "think seulement",
     ),
-    "persist_force_push": lambda wf: _mut_persist_run(
-        wf, "git push origin", "git push --force origin"
+    "publish_always": (
+        lambda wf: wf["jobs"]["publish"].update(
+            {"if": "always() && " + wf["jobs"]["publish"]["if"]}
+        ),
+        "ni always/failure/cancelled",
     ),
-    "persist_other_branch": lambda wf: _mut_persist_run(
-        wf, "git push origin automation/state", "git push origin automation/state dev"
+    "bot_login_mismatch": (
+        lambda wf: _sub(_publish(wf), "app/github-actions", "github-actions[bot]"),
+        "attendu à l'identique sur tick et publish",
     ),
-    "persist_add_before_validate": lambda wf: _mut_persist_run(
-        wf, "| xargs -0 python3 -m gsllm.state validate-tree", "| true"
+    "collect_issues_write": (
+        lambda wf: wf["jobs"]["collect"]["permissions"].update({"issues": "write"}),
+        "collect: permissions",
     ),
-    "persist_copies_verdicts": lambda wf: _mut_persist_run(
-        wf, "findings.json;", "findings.json verdicts;"
+    "publish_contents_write": (
+        lambda wf: wf["jobs"]["publish"]["permissions"].update({"contents": "write"}),
+        "publish: permissions",
     ),
-    "persist_no_orphan": lambda wf: _mut_persist_run(
-        wf, "--orphan automation/state", "automation/state"
+    "persist_force_push": (
+        lambda wf: _sub(_persist(wf), "git push origin", "git push --force origin"),
+        "un seul `git push origin automation/state`",
     ),
-    "concurrency_cancels": lambda wf: wf["concurrency"].update({"cancel-in-progress": True}),
-    "job_not_gated": lambda wf: wf["jobs"]["persist"].update({"if": "always()"}),
-    "missing_timeout": lambda wf: wf["jobs"]["collect"].pop("timeout-minutes"),
-    "long_retention": lambda wf: wf["jobs"]["collect"]["steps"][-1]["with"].update(
-        {"retention-days": 7}
+    "persist_other_branch": (
+        lambda wf: _sub(_persist(wf), "push origin automation/state", "push origin main"),
+        "un seul `git push origin automation/state`",
     ),
-    "event_in_run": lambda wf: wf["jobs"]["collect"]["steps"][1].update(
-        {"run": "echo ${{ github.event.issue.title }}"}
+    "persist_add_all": (
+        lambda wf: _sub(_persist(wf), 'git add -- "$f"', "git add -A"),
+        "jamais -A/--all/.",
     ),
-    "unpinned_action": lambda wf: wf["jobs"]["collect"]["steps"][0].update(
-        {"uses": "actions/checkout@v7"}
+    "persist_add_dot": (
+        lambda wf: _sub(_persist(wf), "if git diff --cached", "git add .\nif git diff --cached"),
+        "jamais -A/--all/.",
     ),
-    "pull_request_target": lambda wf: _on(wf).update({"pull_request_target": None}),
+    "persist_add_before_validate": (
+        lambda wf: _sub(_persist(wf), "| xargs -0 python3 -m gsllm.state validate-tree", "| true"),
+        "validate-tree doit précéder git add",
+    ),
+    "persist_no_rm_before_cp": (
+        lambda wf: _sub(_persist(wf), 'rm -f -- "$f"', "true"),
+        "rm -f avant cp",
+    ),
+    "persist_copies_verdicts": (
+        lambda wf: _sub(_persist(wf), "findings.json;", "findings.json verdicts;"),
+        "persist: doit copier exactement les STATE_FILES",
+    ),
+    "persist_accepts_symlinks": (
+        lambda wf: _sub(_persist(wf), "grep -v '^100644 blob '", "grep -v '^1' "),
+        "persist: entrées non régulières",
+    ),
+    "persist_no_orphan": (
+        lambda wf: _sub(_persist(wf), "--orphan automation/state", "automation/state"),
+        "--orphan automation/state absent",
+    ),
+    "persist_on_failed_outputs": (
+        lambda wf: wf["jobs"]["persist"].update(
+            {"if": "${{ vars.GSLLM_ENABLED == 'true' && needs.think.outputs.ticked != '' }}"}
+        ),
+        "jamais sur ses outputs",
+    ),
+    "checkout_moving_ref": (
+        lambda wf: wf["jobs"]["publish"]["steps"][0]["with"].update({"ref": "dev"}),
+        "une seule version",
+    ),
+    "no_frozen_sha": (
+        lambda wf: wf["jobs"]["think"]["outputs"].pop("sha"),
+        "output sha attendu",
+    ),
+    "dispatch_free_text": (
+        lambda wf: _on(wf)["workflow_dispatch"]["inputs"]["job"].pop("type"),
+        "choice des JOB_TYPES",
+    ),
+    "dispatch_unknown_type": (
+        lambda wf: _on(wf)["workflow_dispatch"]["inputs"]["job"]["options"].append("shell"),
+        "choice des JOB_TYPES",
+    ),
+    "enqueue_without_dashdash": (
+        lambda wf: _sub(_step(wf, "think", r"\senqueue\s"), '-- "$JOB_TYPE"', '"$JOB_TYPE"'),
+        'enqueue -- "$JOB_TYPE"',
+    ),
+    "concurrency_cancels": (
+        lambda wf: wf["concurrency"].update({"cancel-in-progress": True}),
+        "sans annulation",
+    ),
+    "job_not_gated": (
+        lambda wf: wf["jobs"]["persist"].update({"if": "always()"}),
+        "persist: pas fermé par vars.GSLLM_ENABLED",
+    ),
+    "missing_timeout": (
+        lambda wf: wf["jobs"]["collect"].pop("timeout-minutes"),
+        "collect: timeout-minutes absent",
+    ),
+    "long_retention": (
+        lambda wf: wf["jobs"]["collect"]["steps"][-1]["with"].update({"retention-days": 7}),
+        "retention-days > 3",
+    ),
+    "event_in_run": (
+        lambda wf: _step(wf, "collect", r"gsllm collect").update(
+            {"run": "echo ${{ github.event.issue.title }}"}
+        ),
+        "expression interpolée dans run",
+    ),
+    "unpinned_action": (
+        lambda wf: wf["jobs"]["collect"]["steps"][0].update({"uses": "actions/checkout@v7"}),
+        "action non épinglée",
+    ),
+    "pull_request_target": (
+        lambda wf: _on(wf).update({"pull_request_target": None}),
+        "pull_request_target",
+    ),
 }
 
 
@@ -596,13 +790,14 @@ def test_gsllm_tick_guard_detects_each_defect():
 
     real = _gwf("gsllm-tick.yml")
     secrets, gates = gsllm_env_names()
-    missed = []
-    for name, inject in GSLLM_TICK_DEFECTS.items():
+    missed = {}
+    for name, (inject, expected) in GSLLM_TICK_DEFECTS.items():
         wf = copy.deepcopy(real)
         inject(wf)
-        if not gsllm_tick_violations(wf, secrets, gates, gsllm_state_files()):
-            missed.append(name)
-    assert missed == [], f"défauts non détectés : {missed}"
+        got = gsllm_tick_violations(wf, secrets, gates, gsllm_state_files())
+        if not any(expected in v for v in got):
+            missed[name] = got
+    assert missed == {}, f"défauts non détectés pour la raison attendue : {missed}"
 
 
 def test_gsllm_challenge_and_tests_guards_detect_each_defect():
@@ -611,17 +806,30 @@ def test_gsllm_challenge_and_tests_guards_detect_each_defect():
     secrets, gates = gsllm_env_names()
     real_ch, real_t = _gwf("gsllm-challenge.yml"), _gwf("gsllm-tests.yml")
 
-    def ch(f):
+    def ch(f, expected):
         wf = copy.deepcopy(real_ch)
         f(wf["jobs"]["challenge"], wf)
-        return gsllm_challenge_violations(wf, secrets, gates)
+        got = gsllm_challenge_violations(wf, secrets, gates)
+        assert any(expected in v for v in got), (expected, got)
 
-    assert ch(lambda j, wf: j.update({"if": "vars.GSLLM_ENABLED == 'true'"}))  # forks admis
-    assert ch(lambda j, wf: j["permissions"].update({"pull-requests": "write"}))
-    assert ch(lambda j, wf: _on(wf).update({"pull_request_target": None}))
-    assert ch(lambda j, wf: j["steps"][2]["env"].update({"HEAD_SHA": "${{ github.head_ref }}"}))
-    assert ch(lambda j, wf: j["steps"][1].update({"env": {"K": "${{ secrets.GROQ_API_KEY }}"}}))
-    assert ch(lambda j, wf: j["steps"][3]["env"].update({"GITHUB_TOKEN": "${{ github.token }}"}))
+    ch(lambda j, wf: j.update({"if": "vars.GSLLM_ENABLED == 'true'"}), "head.repo.full_name")
+    ch(lambda j, wf: j.update({"if": j["if"].replace("dependabot", "x")}), "dependabot")
+    ch(lambda j, wf: j["permissions"].update({"pull-requests": "write"}), "au plus contents")
+    ch(lambda j, wf: _on(wf).update({"pull_request_target": None}), "pull_request_target")
+    ch(lambda j, wf: _on(wf)["pull_request"].pop("paths-ignore"), "paths-ignore")
+    ch(
+        lambda j, wf: j["steps"][2]["env"].update({"HEAD_SHA": "${{ github.head_ref }}"}),
+        "--range doit venir",
+    )
+    ch(
+        lambda j, wf: j["steps"][1].update({"env": {"K": "${{ secrets.GROQ_API_KEY }}"}}),
+        "hors de l'étape Tick",
+    )
+    ch(
+        lambda j, wf: j["steps"][3]["env"].update({"GITHUB_TOKEN": "${{ github.token }}"}),
+        "GITHUB_TOKEN visible",
+    )
+    ch(lambda j, wf: j["steps"][3].pop("timeout-minutes"), "délai de l'étape Tick")
     t = copy.deepcopy(real_t)
-    t["jobs"]["tests"]["steps"][1]["env"] = {"K": "${{ secrets.GROQ_API_KEY }}"}
-    assert gsllm_tests_violations(t)
+    t["jobs"]["tests"]["steps"][1]["env"] = {"K": "${{ toJSON(secrets) }}"}
+    assert "tests : aucun secret ni variable" in gsllm_tests_violations(t)

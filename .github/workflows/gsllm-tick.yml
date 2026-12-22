@@ -5,6 +5,7 @@
 #   think    secrets fournisseurs, AUCUN jeton d'écriture, jamais `gh`, jamais GITHUB_TOKEN ;
 #   publish  `issues: write`, aucun LLM, aucun secret fournisseur ;
 #   persist  `contents: write`, seule la branche orpheline `automation/state`, aucun LLM.
+# Une seule version du code par tick : collect fige le SHA de `dev`, les autres jobs le checkoutent.
 #
 # Variables de dépôt (GitHub > Settings > Variables, jamais des secrets ; absentes = éteint) :
 #   GSLLM_ENABLED            `true` pour activer le tick (sinon tous les jobs sont sautés) ;
@@ -14,6 +15,12 @@
 #   NVIDIA_NIM_ENDPOINT_ENABLED : portes `requires_env_true` des manifestes (`true` pour ouvrir).
 # Secrets : les `key_env`/`extra_env` de tools/gsllm/providers/*.toml (sauf GITHUB_TOKEN, jamais
 # passé au job think). Le workflow n'est actif qu'une fois présent sur la branche par défaut.
+#
+# Course au push de persist : si un humain a poussé sur automation/state entre-temps (ex. findings
+# accept/reject), le `git push` sans force échoue et l'humain gagne. Réappliquer alors à la main
+# ledger.json depuis l'artefact `outputs` du run (conservé 3 jours) pour ne pas oublier le quota.
+# publish --limit 1000 est le plafond de l'API de recherche : au-delà de 1000 issues llm-finding,
+# publish échoue bruyamment (troncature possible) ; prévoir alors une requête `created:>=`.
 name: gsllm tick
 
 on:
@@ -23,6 +30,11 @@ on:
     inputs:
       job:
         description: "type de job à mettre en file (optionnel)"
+        type: choice
+        default: aucun
+        options: [aucun, challenge_change, audit_module, triage_issue]
+      params:
+        description: "paramètres k=v séparés par des espaces (ex. module=core theme=securite)"
         required: false
 
 permissions: {}
@@ -41,11 +53,16 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: dev
           persist-credentials: false
+      - name: Figer la version du code
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
       - name: Restaurer l'état depuis automation/state
         env:
           PYTHONPATH: tools/gsllm
@@ -62,6 +79,9 @@ jobs:
             *) echo "::error::ls-remote en échec ($rc)"; exit "$rc" ;;
           esac
           git fetch --no-tags --depth=1 origin refs/heads/automation/state
+          if git ls-tree FETCH_HEAD | grep -v '^100644 blob ' >/dev/null; then
+            echo "::error::automation/state contient une entrée non régulière"; exit 1
+          fi
           git ls-tree -z --name-only FETCH_HEAD | xargs -0 python3 -m gsllm.state validate-tree
           for f in ledger.json queue.json perf.json coverage.json findings.json; do
             if git cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then
@@ -88,11 +108,11 @@ jobs:
     permissions:
       contents: read
     outputs:
-      ticked: ${{ steps.tick.outcome }}
+      sha: ${{ needs.collect.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: dev
+          ref: ${{ needs.collect.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -103,13 +123,20 @@ jobs:
       - name: Tests unitaires de la pile
         run: python3 -m unittest discover -s tools/gsllm -t tools/gsllm
       - name: Mettre un job en file (workflow_dispatch)
-        if: github.event_name == 'workflow_dispatch' && inputs.job != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.job != 'aucun'
         env:
           JOB_TYPE: ${{ inputs.job }}
+          JOB_PARAMS: ${{ inputs.params }}
           PYTHONPATH: tools/gsllm
-        run: python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" enqueue "$JOB_TYPE"
+        run: |
+          read -ra kv <<<"$JOB_PARAMS"
+          args=()
+          for p in "${kv[@]}"; do args+=(--param "$p"); done
+          python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" enqueue "${args[@]}" -- "$JOB_TYPE"
       - name: Tick
         id: tick
+        # Délai d'étape : Python sauve l'état (finally) et l'envoi de l'artefact tourne encore.
+        timeout-minutes: 22
         env:
           PYTHONPATH: tools/gsllm
           AIHORDE_API_KEY: ${{ secrets.AIHORDE_API_KEY }}
@@ -126,12 +153,11 @@ jobs:
           GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
           NVIDIA_NIM_ENDPOINT_ENABLED: ${{ vars.NVIDIA_NIM_ENDPOINT_ENABLED }}
           GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
-        # --max-seconds laisse 10 min sous timeout-minutes au dernier job et aux étapes voisines.
         run: >-
           python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" --checkout . tick
           --inputs "$RUNNER_TEMP/inputs/inputs.json" --out "$RUNNER_TEMP/outputs"
-          --bot-login 'github-actions[bot]' --max-seconds 1200 --max-jobs 12
-      # Même après un tick en échec : le quota dépensé (sauvé en `finally`) doit être persisté.
+          --bot-login app/github-actions --max-seconds 1200 --max-jobs 12
+      # Même après un tick en échec ou hors délai : le quota dépensé (sauvé en `finally`) est persisté.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && (steps.tick.outcome == 'success' || steps.tick.outcome == 'failure') }}
         with:
@@ -151,7 +177,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: dev
+          ref: ${{ needs.think.outputs.sha }}
           sparse-checkout: tools/gsllm
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -166,13 +192,13 @@ jobs:
           MODE: ${{ vars.GSLLM_PUBLISH == 'true' && 'on' || 'dry-run' }}
         run: >-
           python3 -m gsllm publish --verdicts "$RUNNER_TEMP/outputs/verdicts/verdicts.json"
-          --repo "$GITHUB_REPOSITORY" --bot-login 'github-actions[bot]' --mode "$MODE" --limit 1000
+          --repo "$GITHUB_REPOSITORY" --bot-login app/github-actions --mode "$MODE" --limit 1000
 
   persist:
-    needs: think
+    needs: [collect, think]
     if: >-
       ${{ !cancelled() && github.repository == 'tlenenao/geostudio' && vars.GSLLM_ENABLED == 'true'
-      && (needs.think.outputs.ticked == 'success' || needs.think.outputs.ticked == 'failure') }}
+      && (needs.think.result == 'success' || needs.think.result == 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -181,14 +207,19 @@ jobs:
       # Garde le jeton (liste blanche KEEP_CREDENTIALS) : seul `git push` de automation/state.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: dev
+          ref: ${{ needs.collect.outputs.sha }}
           sparse-checkout: tools/gsllm
+      # Échoue bruyamment si think n'a rien produit (ex. tests unitaires rouges).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: outputs
           path: ${{ runner.temp }}/outputs
       - name: Écrire automation/state
         run: |
+          out="$RUNNER_TEMP/outputs"
+          if [ ! -f "$out/ledger.json" ] || [ -L "$out/ledger.json" ]; then
+            echo "::error::artefact outputs sans ledger.json"; exit 1
+          fi
           # Le validateur est copié hors de l'arbre : l'arbre devient la branche d'état.
           cp -r tools/gsllm "$RUNNER_TEMP/gsllm"
           export PYTHONPATH="$RUNNER_TEMP/gsllm"
@@ -198,17 +229,22 @@ jobs:
           set -e
           case "$rc" in
             0) git fetch --no-tags --depth=1 origin refs/heads/automation/state
+               if git ls-tree FETCH_HEAD | grep -v '^100644 blob ' >/dev/null; then
+                 echo "::error::automation/state contient une entrée non régulière"; exit 1
+               fi
                git switch -c automation/state FETCH_HEAD ;;
             2) git switch --orphan automation/state ;;
             *) echo "::error::ls-remote en échec ($rc)"; exit "$rc" ;;
           esac
           git sparse-checkout disable
           for f in ledger.json queue.json perf.json coverage.json findings.json; do
-            src="$RUNNER_TEMP/outputs/$f"
-            if [ -f "$src" ] && [ ! -L "$src" ]; then cp "$src" "$f"; fi
+            rm -f -- "$f"  # un lien planté dans la branche n'est jamais écrit à travers
+            if [ -f "$out/$f" ] && [ ! -L "$out/$f" ]; then cp -- "$out/$f" "$f"; fi
           done
           git ls-files -z --cached --others | xargs -0 python3 -m gsllm.state validate-tree
-          git add -A
+          for f in ledger.json queue.json perf.json coverage.json findings.json; do
+            if [ -f "$f" ]; then git add -- "$f"; else git rm -q --cached --ignore-unmatch -- "$f"; fi
+          done
           if git diff --cached --quiet; then echo "état inchangé"; exit 0; fi
           git -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
