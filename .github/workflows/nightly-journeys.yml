@@ -38,10 +38,6 @@ jobs:
         working-directory: shell
       - name: Stack réelle OIDC + parcours de la nocturne
         run: scripts/ci/nightly-journeys.sh
-      # #275b / V9 : mesures brutes LCP/INP et leurs conditions dans le résumé du run (aussi dans l'artefact).
-      - name: Mesures de performance (résumé)
-        if: always()
-        run: node shell/scripts/perf-report.mjs .audit-results/*/*.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
