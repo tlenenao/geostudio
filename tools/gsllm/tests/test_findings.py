@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
+import time
 import unittest
 
-from gsllm.findings import Evidence, Finding, fingerprint, parse_findings
+from gsllm.findings import MAX_RAW_CHARS, Evidence, Finding, fingerprint, parse_findings
 
 
 def ev(**over):
@@ -88,6 +89,34 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(len(parse_findings(multi)), 1)  # first fence that holds the document wins
         with self.assertRaises(ValueError):
             parse_findings("prose {not: json} ```json\n[]\n```")
+
+
+class HostileInputTests(unittest.TestCase):
+    PAYLOADS = {
+        "objs": '{"a":' * 40000,
+        "findings": '{"findings":' * 15000,
+        "fences": "```json\n" * 25000,
+        "deep_list": "[" * 100000,
+        "deep_obj": '{"a":[' * 30000,
+        "deep_embedded": "x " + '{"findings":[' * 15000,
+    }
+
+    def test_hostile_inputs_fail_fast_with_value_error(self):
+        for name, raw in self.PAYLOADS.items():
+            self.assertLess(len(raw), MAX_RAW_CHARS, name)
+            t = time.perf_counter()
+            with self.assertRaises(ValueError, msg=name):
+                parse_findings(raw)
+            self.assertLess(time.perf_counter() - t, 2.0, name)
+
+    def test_oversized_input_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_findings(" " * (MAX_RAW_CHARS + 1) + raw([item()]))
+        self.assertEqual(len(parse_findings(raw([item()]) + " " * 1000)), 1)
+
+    def test_findings_object_after_junk_prose_braces(self):
+        junk = "{ nope } " * 10
+        self.assertEqual(len(parse_findings(junk + raw([item()]))), 1)
 
 
 class FingerprintTests(unittest.TestCase):

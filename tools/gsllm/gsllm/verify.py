@@ -19,6 +19,8 @@ class VerifyResult:
 
 
 def _squash(s: str) -> str:
+    # Removes ALL whitespace: `import os` matches `importos` and a quote may glue across line breaks.
+    # Acceptable: the gate is fail-closed on existence only; the challenger LLM re-reads the real code.
     return _WS.sub("", s)
 
 

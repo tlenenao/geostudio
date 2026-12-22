@@ -78,29 +78,47 @@ def _one(item: dict) -> Finding | None:
     return f if f.kind in KINDS and f.severity in SEVERITIES else None
 
 
+MAX_RAW_CHARS = 262144  # LLM output larger than this is refused outright (DoS bound on all scans below)
+MAX_EMBEDDED_ATTEMPTS = 50  # failed raw_decode tries on prose-embedded objects before giving up
+_EMBEDDED = re.compile(r'\{\s*"findings"')
+
+
+def _shaped(doc) -> bool:
+    return isinstance(doc, dict) and isinstance(doc.get("findings"), list)
+
+
 def _document(raw: str):
     """First candidate (whole text, each fence, each embedded object) shaped {"findings": [...]}."""
-    dec = json.JSONDecoder()
-    cands = [raw, *(m.group(1) for m in _FENCE.finditer(raw))]
-    for text in cands:
-        try:
-            doc = json.loads(text)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(doc, dict) and isinstance(doc.get("findings"), list):
-            return doc
+    if len(raw) > MAX_RAW_CHARS:
+        raise ValueError("output too large")
     try:
-        json.loads(raw)
-        raise ValueError('expected {"findings": [...]}')  # valid JSON of the wrong shape: never dig inside it
-    except json.JSONDecodeError:
-        pass
-    for m in re.finditer(r"\{", raw):  # ponytail: quadratic on huge inputs; output is size-bounded upstream
         try:
-            doc, _ = dec.raw_decode(raw, m.start())
+            whole = json.loads(raw)
         except json.JSONDecodeError:
-            continue
-        if isinstance(doc, dict) and isinstance(doc.get("findings"), list):
-            return doc
+            whole = None
+        else:
+            if _shaped(whole):
+                return whole
+            raise ValueError('expected {"findings": [...]}')  # valid JSON, wrong shape: never dig inside
+        for m in _FENCE.finditer(raw):
+            try:
+                doc = json.loads(m.group(1))
+            except json.JSONDecodeError:
+                continue
+            if _shaped(doc):
+                return doc
+        dec = json.JSONDecoder()
+        for n, m in enumerate(_EMBEDDED.finditer(raw)):
+            if n >= MAX_EMBEDDED_ATTEMPTS:
+                break
+            try:
+                doc, _ = dec.raw_decode(raw, m.start())
+            except json.JSONDecodeError:
+                continue
+            if _shaped(doc):
+                return doc
+    except RecursionError as e:
+        raise ValueError("not JSON") from e
     raise ValueError('expected {"findings": [...]}')
 
 
