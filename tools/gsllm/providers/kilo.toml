@@ -1,0 +1,20 @@
+# Sources : archive — docs/FREE_PROVIDER_ROUTING.md (Kilo : modèles explicitement gratuits à prix zéro,
+# entraînement/rétention amont acceptés), free_only_gateway.py (FREE_POLICIES["kilo"] : 180 requêtes/heure,
+# tpm 12000, tpd 50000, garde-fous locaux) et scripts/analyze.py (modèle par défaut `kilo-auto/free`).
+# La dimension rph n'existe pas dans le manifeste : 180/h -> rpm = 3 (garde-fou). Contexte et
+# max_output absents de l'archive (valeurs prudentes).
+# À confirmer par providers check --live (Task 16)
+id = "kilo"
+enabled = false
+protocol = "openai-chat"
+base_url = "https://ai-gateway.kilo.ai/api/v1"
+key_env = "KILO_API_KEY"
+data_use = "may_train"
+
+[[models]]
+id = "kilo-auto/free"
+family = "kilo-auto"
+context = 32000
+max_output = 4096
+limit_source = "guardrail"
+limits = { rpm = 3, tpm = 12000, tpd = 50000 }

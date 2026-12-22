@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: Apache-2.0
+# gsllm : revue adverse du diff d'une PR (job `challenge_change`). Même frontière que le job
+# `think` de gsllm-tick.yml (gardée par core/tests/test_supply_chain_guards.py) : `contents: read`
+# seulement, secrets fournisseurs dans la seule étape Tick, jamais `gh`, jamais GITHUB_TOKEN.
+# Jamais `pull_request_target`, jamais une PR de fork ni de Dependabot. La pile gsllm exécutée est
+# celle de la base de la PR (le diff n'est que lu), mais ce fichier de workflow vient de la ref de
+# fusion : un auteur du même dépôt peut le modifier dans sa PR (il a déjà l'écriture : accepté).
+# Résultat : résumé de job + artefact ; aucun commentaire sur la PR.
+# L'état (ledger) n'est ni restauré ni persisté : un 429 bloque la route (pas de repli).
+# Variables : GSLLM_ENABLED (`true`), GSLLM_DATA_USE_ACCEPTED et les portes `requires_env_true`
+# (cf. gsllm-tick.yml). Actif seulement une fois présent sur la branche par défaut.
+name: gsllm challenge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths-ignore: ["docs/**", "**/*.md"]
+
+permissions: {}
+
+concurrency:
+  group: gsllm-challenge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  challenge:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]' && vars.GSLLM_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tests unitaires de la pile
+        run: python3 -m unittest discover -s tools/gsllm -t tools/gsllm
+      - name: Mettre la revue en file
+        env:
+          PYTHONPATH: tools/gsllm
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # base.sha est la pointe de la base, pas la bifurcation : sans merge-base, le diff contiendrait
+        # à l'envers tout ce qui a atterri sur la base depuis. fetch-depth 0 : l'historique est complet.
+        run: |
+          git fetch --no-tags origin "$HEAD_SHA"
+          mb=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$mb..$HEAD_SHA"
+      - name: Tick
+        # --no-rotation : un challenge qui avorte ne retombe jamais sur un audit de rotation.
+        # Marge de 480 s entre --max-seconds et ce délai (un job peut durer ~8 min).
+        timeout-minutes: 12
+        env:
+          PYTHONPATH: tools/gsllm
+          AIHORDE_API_KEY: ${{ secrets.AIHORDE_API_KEY }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OVH_AI_ENDPOINTS_ACCESS_TOKEN: ${{ secrets.OVH_AI_ENDPOINTS_ACCESS_TOKEN }}
+          CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED }}
+          GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
+          GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+          NVIDIA_NIM_ENDPOINT_ENABLED: ${{ vars.NVIDIA_NIM_ENDPOINT_ENABLED }}
+          GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
+        run: >-
+          python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . tick --out "$RUNNER_TEMP/outputs"
+          --bot-login app/github-actions --max-seconds 240 --max-jobs 1 --no-rotation
+      - name: Résumé de job
+        env:
+          PYTHONPATH: tools/gsllm
+        run: |
+          {
+            echo "## gsllm challenge"
+            echo
+            python3 -m gsllm --state "$RUNNER_TEMP/outputs" findings list | sed 's/^/- /'
+          } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gsllm-challenge
+          path: ${{ runner.temp }}/outputs
+          retention-days: 3
+          if-no-files-found: error

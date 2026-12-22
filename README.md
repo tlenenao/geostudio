@@ -39,7 +39,7 @@ guides ci-dessous.
   annuler/rétablir, export en bundle Statique/Connecté/Autoporté.
 - **Importer et gérer ses données** : GeoJSON, CSV, GeoPackage, Shapefile
   zippé, KML, XLSX, GeoParquet… glissés-déposés deviennent une collection PostGIS avec RLS
-  multi-tenant automatique ; une table existante s'enregistre aussi comme
+  PostGIS bornée au tenant de l'instance (une instance = un tenant, ADR 0037) ; une table existante s'enregistre aussi comme
   collection ; formulaires avec pièces jointes (photos, documents) par
   entité.
 - **Automatiser sans code** : pipelines ETL en graphe (lecteurs REST/

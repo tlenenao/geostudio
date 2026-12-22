@@ -1,0 +1,57 @@
+name: Agent finding
+description: Constat d'un agent automatisé (voir AGENTS.md). Une issue = un défaut, vérifié contre dev.
+title: "[agent] "
+# Aucune étiquette appliquée automatiquement, et surtout pas `llm-finding` : cette étiquette est le marqueur de
+# confiance du publieur gsllm (avec l'auteur du bot). Un gabarit qui l'appliquerait permettrait à n'importe qui de
+# forger une issue « de confiance » et de supprimer un vrai constat par doublon.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce constat est une **hypothèse** : il sera reproduit avant toute action. Lire `AGENTS.md`.
+        Ne jamais coller de secret. Pour une faille de sécurité, ne pas utiliser ce gabarit (voir `SECURITY.md`).
+  - type: input
+    id: sha
+    attributes:
+      label: SHA de `dev` vérifié
+      description: Commit exact de la branche `dev` contre lequel le défaut a été vérifié (pas `main`).
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Chemin:lignes
+      description: Un seul défaut. Exemple `core/app/foo.py:12-20`.
+    validations:
+      required: true
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: Extrait exact
+      description: Citation verbatim du code au SHA ci-dessus.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Défaut constaté
+      description: Ce qui est faux et pourquoi, en quelques phrases.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Commande, test ou séquence d'appels qui montre le défaut.
+    validations:
+      required: true
+  - type: checkboxes
+    id: duplicates
+    attributes:
+      label: Doublons
+      options:
+        - label: J'ai cherché un doublon parmi les issues ouvertes et fermées.
+          required: true
+        - label: Je n'ai collé aucun secret.
+          required: true

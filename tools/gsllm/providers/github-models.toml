@@ -1,0 +1,18 @@
+# L'archive ne documente ni identifiants de modèles ni quotas pour GitHub Models.
+# base_url / GITHUB_TOKEN viennent de la consigne de la tâche, pas de l'archive ;
+# le modèle ci-dessous (to-confirm) est un EMPLACEMENT, avec un plafond local prudent.
+# À confirmer par providers check --live (Task 16)
+id = "github-models"
+enabled = false
+protocol = "openai-chat"
+base_url = "https://models.github.ai/inference"
+key_env = "GITHUB_TOKEN"
+data_use = "none"
+
+[[models]]
+id = "to-confirm"
+family = "github-unknown"
+context = 32000
+max_output = 4096
+limit_source = "guardrail"
+limits = { rpm = 5, rpd = 50 }

@@ -1,6 +1,6 @@
 # ADR 0037 — Périmètre multi-tenant : une instance = un tenant (proposition)
 
-- Statut : **proposée** (2026-12-22). Décision qui revient à Tanguy ; rien ci-dessous n'est acté.
+- Statut : **acceptée** (2026-12-22, Tanguy) : option A retenue. Les « conséquences si A est retenue » ci-dessous sont à exécuter.
 - Source : issue #277 ; décision produit D1 de `docs/vision/2026-12-06-feuille-de-route-v1.0.md` (§ 4, tableau des décisions) ; ADR 0009.
 - Cette proposition ne ferme pas l'issue : référence `Refs #277`.
 

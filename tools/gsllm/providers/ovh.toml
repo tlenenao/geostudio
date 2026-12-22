@@ -1,0 +1,17 @@
+# OVHcloud AI Endpoints : absent de l'archive (aucune URL, aucun modèle, aucune limite).
+# Tout ci-dessous est un emplacement, désactivé.
+# À confirmer par providers check --live (Task 16)
+id = "ovh"
+enabled = false
+protocol = "openai-chat"
+base_url = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
+key_env = "OVH_AI_ENDPOINTS_ACCESS_TOKEN"
+data_use = "may_train"
+
+[[models]]
+id = "to-confirm"
+family = "ovh-unknown"
+context = 4096
+max_output = 512
+limit_source = "guardrail"
+limits = { rpm = 2, rpd = 20 }

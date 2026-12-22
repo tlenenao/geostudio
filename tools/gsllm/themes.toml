@@ -1,0 +1,5 @@
+# Catalogue fermé des audits : un job audit_module dont le module ou le thème n'est pas listé ici
+# est refusé à l'entrée de la file. Modules = répertoires de premier niveau du dépôt qui portent du code
+# ou de la doc (vérifié par `ls` à la racine) ; sql/, examples/ et tools/ sont volontairement exclus.
+themes = ["correctness", "security", "tests", "docs-drift", "concurrency", "i18n-a11y"]
+modules = ["core", "shell", "sdk", "desktop-etl", "deploy", "scripts", "docs"]

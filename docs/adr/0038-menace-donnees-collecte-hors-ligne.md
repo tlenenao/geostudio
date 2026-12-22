@@ -1,6 +1,6 @@
 # ADR 0038 — Menace sur les données de collecte hors ligne (proposition)
 
-- Statut : **proposée** (2026-12-22). Décision qui revient à Tanguy.
+- Statut : **acceptée** (2026-12-22, Tanguy) : options 1+3+4+5 retenues, chiffrement (2) non livré en 1.0 ; à réexaminer si un client exige la protection d'un terminal perdu.
 - Source : issue #278 ; ADR 0029 ; `SECURITY.md:98` (limite assumée).
 - Cette proposition ne ferme pas l'issue : référence `Refs #278`.
 

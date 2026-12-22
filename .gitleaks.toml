@@ -155,3 +155,12 @@ commits = ["e22a8ba7c23ec10f619717145036960f97b31fa1"]
 description = "SEC-11 (triage, 2026-12-06) : faux positif `curl-auth-user` — `curl -u admin:admin` vers un Grafana local de démonstration dans .superpowers/sdd/task-8-brief.md, commit 81102459a27421e375090856e7f30c61a3836d96. Borné à la règle et à ce commit."
 targetRules = ["curl-auth-user"]
 commits = ["81102459a27421e375090856e7f30c61a3836d96"]
+
+[[allowlists]]
+description = "Canari factice des tests de la pile gsllm : prouve qu'aucune valeur d'environnement n'est imprimée, jamais un identifiant réel."
+paths = [
+  '''tools/gsllm/tests/test_cli\.py''',
+]
+regexes = [
+  '''sk-TOPSECRET-0123456789abcdef''',
+]

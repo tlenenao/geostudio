@@ -1,6 +1,6 @@
 # ADR 0039 — Politique de qualification des opérations de pipeline (proposition)
 
-- Statut : **proposée** (2026-12-22). Décision qui revient à Tanguy.
+- Statut : **acceptée** (2026-12-22, Tanguy) : option B retenue (politique écrite, preuve de run réel exigée, sans nouvel outil).
 - Source : issue #279 ; ADR 0028 ; tableau et constats : `docs/revue/2026-12-22-qualification-ops-pipeline.md`.
 - Cette proposition ne ferme pas l'issue : référence `Refs #279`.
 

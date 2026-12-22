@@ -1,0 +1,30 @@
+# Sources : archive/agent-runtime-reliability-p0-p1 — docs/FREE_PROVIDER_ROUTING.md
+# et scripts/free_only_gateway.py (FREE_POLICIES["groq"]) ; limites publiées par
+# https://console.groq.com/docs/rate-limits (plan gratuit, par modèle).
+# data_use = may_train : consentement de collecte accepté par le propriétaire du projet
+# (à activer explicitement via GSLLM_DATA_USE_ACCEPTED).
+# Porte économique (fail-closed) : requires_env_true reprend la variable de confirmation exacte de l archive
+# (free_only_gateway.py) ; sans elle = "true", aucune route.
+id = "groq"
+enabled = true
+protocol = "openai-chat"
+base_url = "https://api.groq.com/openai/v1"
+key_env = "GROQ_API_KEY"
+data_use = "may_train"
+requires_env_true = ["GROQ_FREE_PLAN_CONFIRMED"]
+
+[[models]]
+id = "openai/gpt-oss-20b"
+family = "gpt-oss"
+context = 131072
+max_output = 65536
+limit_source = "published"
+limits = { rpm = 10, rpd = 100, tpm = 8000, tpd = 200000 }
+
+[[models]]
+id = "openai/gpt-oss-120b"
+family = "gpt-oss"
+context = 131072
+max_output = 65536
+limit_source = "published"
+limits = { rpm = 10, rpd = 100, tpm = 8000, tpd = 200000 }
