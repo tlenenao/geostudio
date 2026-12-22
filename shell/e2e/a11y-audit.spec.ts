@@ -26,6 +26,7 @@ import {
   mockCore,
   mockFormApp,
   mockItemDetail,
+  mockCopilotTurn,
   mockMe,
 } from "./mocks";
 
@@ -657,6 +658,95 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await page.goto("/settings");
     await expect(page.getByRole("link", { name: "Général →" })).toBeVisible();
     await runAxeAudit(page, "SettingsPage");
+  });
+
+  // ADR 0043 § 9 : carte éphémère du chat (B11) — région nommée par la réponse, focus laissé dans
+  // le fil, atteignable au clavier, emplacement « extension à confirmer » = bouton nommé.
+  test("Carte éphémère du copilote (surface générative, ADR 0043 § 9)", async ({ page }) => {
+    await mockCore(page);
+    await page.route("https://core.test/v1/instance", (route) =>
+      route.fulfill({ json: { readOnly: false, copilotEnabled: true } }),
+    );
+    await page.route("https://core.test/v1/extensions*", (route) =>
+      route.fulfill({
+        json: {
+          extensions: [
+            {
+              id: "acme.meteo",
+              tag: "acme-meteo",
+              label: "Météo",
+              moduleUrl: "http://localhost:4174/acme-meteo.js",
+              props: [],
+              events: [],
+              actions: [],
+              defaultSize: { w: 2, h: 2 },
+              permissions: { collections: "all" },
+              sdkVersion: 1,
+              integrity: "sha384-x",
+              connectHosts: ["api.meteo.test"],
+              imgHosts: [],
+              isolation: "sandbox",
+            },
+          ],
+        },
+      }),
+    );
+    await mockCopilotTurn(page, () => ({
+      reply: "Voici la synthèse demandée.",
+      clientOps: [
+        {
+          op: "renderEphemeralUi",
+          args: {
+            uiSha256: "abc",
+            extensionIds: ["acme.meteo"],
+            mounts: [
+              {
+                extensionId: "acme.meteo",
+                connectHosts: ["api.meteo.test"],
+                effects: [],
+                mountToken: "tok",
+              },
+            ],
+            document: {
+              kind: "dashboard",
+              theme: {},
+              dataSources: [],
+              messages: [],
+              layout: {
+                type: "grid",
+                breakpoints: {},
+                items: [
+                  { id: "t1", widget: "text", x: 0, y: 0, w: 6, h: 2, props: { text: "Synthèse" } },
+                  { id: "e1", widget: "acme.meteo", x: 6, y: 0, w: 6, h: 2, props: {} },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    }));
+    await page.goto("/apps/1/edit");
+    await page.getByLabel("Message au copilote").fill("Montre une synthèse");
+    await page.getByRole("button", { name: "Envoyer" }).click();
+
+    const card = page.getByRole("region", { name: "Voici la synthèse demandée." });
+    await expect(card.getByText("Synthèse", { exact: true })).toBeVisible();
+    const mount = card.getByRole("button", { name: "Confirmer" });
+    await expect(mount).toHaveAccessibleDescription(/acme\.meteo/);
+    const focusInCard = () => card.evaluate((el) => el.contains(document.activeElement));
+    // Le focus n'est pas volé par la carte : il reste hors d'elle, dans le panneau du chat.
+    expect(await focusInCard()).toBe(false);
+
+    // Atteignable au clavier : depuis la saisie, Maj+Tab remonte jusqu'à la carte (borné).
+    await page.getByLabel("Message au copilote").focus();
+    for (let i = 0; i < 6 && !(await focusInCard()); i++) await page.keyboard.press("Shift+Tab");
+    expect(await focusInCard()).toBe(true);
+    // … et l'emplacement d'extension s'atteint en avançant dans la carte.
+    await card.focus();
+    await page.keyboard.press("Tab");
+    await expect(mount).toBeFocused();
+
+    await runAxeAudit(page, "CopilotEphemeralCard");
   });
 
   test("AppRuntimeRoute (App publiée en mode exécution, hors édition)", async ({ page }) => {
