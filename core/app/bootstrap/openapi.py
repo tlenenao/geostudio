@@ -17,6 +17,7 @@ from app.configs.guest_access import get_share_link_actor
 from app.configs.widget_props import widget_props_openapi_components
 from app.errors import PROBLEM_MEDIA_TYPE
 from app.pipelines.routes import trigger_pipeline_webhook_route
+from app.roles.guards import PRIVILEGE_DEPENDENCIES
 
 API_DESCRIPTION = """\
 API du cœur GeoStudio (Apache-2.0).
@@ -91,6 +92,16 @@ def _security_for(dependant: Dependant) -> list[dict[str, list[str]]]:
     return [*security, {}]  # {} = appel anonyme admis
 
 
+def _required_privilege(dependant: Dependant) -> Any:
+    """ADR 0044 § 3 bis : `x-required-privilege` lu sur les dépendances déclaratives ; plusieurs
+    (cumulées, ET) → `{"allOf": [...]}`. Aucune table écrite à la main."""
+    found: list[Any] = []
+    for call in _calls(dependant):
+        if isinstance(call, PRIVILEGE_DEPENDENCIES) and call.x_required_privilege not in found:
+            found.append(call.x_required_privilege)
+    return found[0] if len(found) == 1 else ({"allOf": found} if found else None)
+
+
 def _derive_security(app: FastAPI, schema: dict) -> None:
     paths = schema.get("paths", {})
     # Contextes effectifs (préfixes et dépendances des routeurs inclus), comme get_openapi.
@@ -98,10 +109,13 @@ def _derive_security(app: FastAPI, schema: dict) -> None:
         if not isinstance(route.original_route, APIRoute) or not route.include_in_schema:
             continue
         security = _security_for(route.dependant)
+        privilege = _required_privilege(route.dependant)
         for method in route.methods or ():
             op = paths.get(route.path_format or "", {}).get(method.lower())
             if isinstance(op, dict):
                 op["security"] = security
+                if privilege is not None:
+                    op["x-required-privilege"] = privilege
 
 
 PROBLEM_DETAILS: dict[str, Any] = {

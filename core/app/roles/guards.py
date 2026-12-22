@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 from collections.abc import Sequence
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth.dependency import get_current_user
+from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.roles.kind_registry import sharing_privileges
@@ -36,6 +38,46 @@ def require_any_privilege(session: Session, user: User, privileges: Sequence[str
     if not any(has_privilege(session, user, p) for p in privileges):
         joined = " ou ".join(privileges) if privileges else "(aucun privilège listé)"
         raise ApiError(403, ErrorCode.PRIVILEGE_REQUIRED, f"privilege '{joined}' required")
+
+
+class RequirePrivilege:
+    """ADR 0044 § 3 bis : `Depends(RequirePrivilege(X))` applique `require_privilege` (même
+    403) et expose X à l'export OpenAPI (`x-required-privilege`)."""
+
+    def __init__(self, privilege: str) -> None:
+        self.privilege = privilege
+        self.x_required_privilege: str | dict[str, list[str]] = privilege
+
+    def __call__(
+        self, session: Session = Depends(get_session), user: User = Depends(get_current_user)
+    ) -> None:
+        require_privilege(session, user, self.privilege)
+
+
+class RequireAnyPrivilege:
+    """Pendant déclaratif de `require_any_privilege` (`{"anyOf": [...]}` à l'export)."""
+
+    def __init__(self, *privileges: str) -> None:
+        self.privileges = privileges
+        self.x_required_privilege: str | dict[str, list[str]] = {"anyOf": list(privileges)}
+
+    def __call__(
+        self, session: Session = Depends(get_session), user: User = Depends(get_current_user)
+    ) -> None:
+        require_any_privilege(session, user, self.privileges)
+
+
+class PrivilegeCheckedInHandler:
+    """Marqueur : contrôle dynamique ou conditionnel resté dans le handler ou le service
+    (partagé avec le MCP). N'applique rien ; publie `x-required-privilege: "dynamic"`."""
+
+    x_required_privilege: str | dict[str, list[str]] = "dynamic"
+
+    def __call__(self) -> None:
+        return None
+
+
+PRIVILEGE_DEPENDENCIES = (RequirePrivilege, RequireAnyPrivilege, PrivilegeCheckedInHandler)
 
 
 def require_privileges_within_ceiling(
