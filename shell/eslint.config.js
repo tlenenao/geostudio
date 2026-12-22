@@ -223,8 +223,8 @@ export default tseslint.config(
   {
     // ADR 0042 § 6 : frontière du renderer DOM sans framework. Ni React, ni React Query, ni
     // widgets/AppRenderer du builder ; aucun HTML interprété (le texte passe par textContent).
-    files: ["src/renderers/dom/**/*.ts"],
-    ignores: ["**/*.test.ts"],
+    files: ["src/renderers/dom/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",

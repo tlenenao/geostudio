@@ -5,7 +5,7 @@
 // ni React ni `builder/widgets/**` (bloc ESLint dédié dans `eslint.config.js`).
 import type { DataRecord, WidgetItem } from "../../api/types";
 import { evaluateExpression } from "../../builder/expr";
-import { t } from "../../i18n";
+import { t, type MessageKey } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { formatNumber } from "../../lib/format";
 
@@ -80,13 +80,21 @@ function aggregate(data: DomSourceState, agg: string, field: string): number | n
 }
 
 /** État d'une source avant rendu : message, ou `null` si les données sont prêtes. */
-function sourceState(props: Props, ctx: Ctx, emptyIsMessage: boolean): HTMLElement | null {
+function sourceState(
+  widget: string,
+  props: Props,
+  ctx: Ctx,
+  emptyIsMessage: boolean,
+): HTMLElement | null {
   if (!ctx.data && props.dataSourceId) return status(t("common.sourceMissing"));
-  if (!ctx.data) return status(t("common.noData"));
-  if (ctx.data.error) return status(t("common.dataError"));
-  if (emptyIsMessage && ctx.data.records.length === 0) return status(t("common.noData"));
+  if (!ctx.data) return el("p", t("common.noData"));
+  // Même message et même rôle (aucun) que les widgets React (parity.test.tsx).
+  if (ctx.data.error) return el("p", t(errorKey[widget] ?? "common.dataError"));
+  if (emptyIsMessage && ctx.data.records.length === 0) return el("p", t("common.noData"));
   return null;
 }
+
+const errorKey: Record<string, MessageKey> = { indicator: "widgetIndicator.error" };
 
 function status(text: string): HTMLElement {
   const p = el("p", text);
@@ -95,7 +103,12 @@ function status(text: string): HTMLElement {
 }
 
 // `data` = la source prête quand le type en dépend (cf. `SOURCE_STATES`).
-type Renderer = (props: Props, ctx: Ctx, data: DomSourceState) => HTMLElement;
+// Le premier élément porte rôle et nom ; les suivants (avis) sont ses frères dans l'hôte.
+type Renderer = (
+  props: Props,
+  ctx: Ctx,
+  data: DomSourceState,
+) => HTMLElement | [HTMLElement, ...HTMLElement[]];
 
 // Types qui affichent un état de source (true = « aucune donnée » si vide), comme en React.
 const SOURCE_STATES: Record<string, boolean> = { indicator: false, table: true, list: true };
@@ -158,7 +171,9 @@ const RENDERERS: Record<string, Renderer> = {
       body.append(row);
     }
     table.append(body);
-    return table;
+    const { total } = ctx.data ?? {};
+    if (total == null || total <= records.length) return table;
+    return [table, status(t("widgetData.truncated", { count: records.length, total }))];
   },
   list: (props, _ctx, { records }) => {
     const field = String(props.titleField || Object.keys(records[0]?.properties ?? {})[0] || "");
@@ -193,15 +208,18 @@ function renderItem(item: WidgetItem, opts: RenderOptions): HTMLElement {
   const dsId = String(props.dataSourceId ?? "");
   const ctx: Ctx = { data: dsId ? opts.data[dsId] : undefined, variables: opts.variables ?? {} };
   const state =
-    item.widget in SOURCE_STATES ? sourceState(props, ctx, SOURCE_STATES[item.widget]) : null;
+    item.widget in SOURCE_STATES
+      ? sourceState(item.widget, props, ctx, SOURCE_STATES[item.widget])
+      : null;
   let root: HTMLElement;
+  let after: HTMLElement[] = [];
   if (state) {
     // Un message d'état n'est ni une table ni une liste : région nommée.
     root = el("div");
     root.append(state);
     root.setAttribute("role", "region");
   } else {
-    root = render(props, ctx, ctx.data ?? { records: [] });
+    [root, ...after] = [render(props, ctx, ctx.data ?? { records: [] })].flat();
     root.setAttribute("role", manifest.a11y.role);
   }
   const labelProp = manifest.a11y.labelProp;
@@ -210,7 +228,7 @@ function renderItem(item: WidgetItem, opts: RenderOptions): HTMLElement {
   const tag = `gs-dom-${item.widget.toLowerCase()}`;
   defineHost(tag);
   const host = document.createElement(tag);
-  host.append(root);
+  host.append(root, ...after);
   return host;
 }
 
