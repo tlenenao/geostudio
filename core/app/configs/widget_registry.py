@@ -1,18 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Types de widget acceptés à l'écriture d'une config (REV-278a) : les types
-natifs du shell (liste `builtin_widget_types.json`, tenue en parité avec le
+natifs du shell (clés de `builtin_widget_capabilities.json`, tenues en parité avec le
 registre React par shell/src/builder/widgets/builtinWidgetTypes.test.ts) ou
 l'id d'une extension activée du tenant (l'id sous lequel le shell enregistre
 un widget d'extension)."""
 
-import json
 import logging
-from pathlib import Path
 
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.configs.component_manifests import load_capabilities
 from app.configs.document_validation import document_warnings, widget_nodes
 from app.configs.repository import ConfigRead
 from app.configs.schemas import BuilderConfig
@@ -24,9 +23,7 @@ from app.settings import get_settings
 
 _logger = logging.getLogger(__name__)
 
-BUILTIN_WIDGET_TYPES: frozenset[str] = frozenset(
-    json.loads((Path(__file__).parent / "builtin_widget_types.json").read_text(encoding="utf-8"))
-)
+BUILTIN_WIDGET_TYPES: frozenset[str] = frozenset(load_capabilities())
 
 # REV-323 A : widgets d'exemple du SDK, enregistrés par le shell en mode d'auth
 # « mock » seulement (dev/E2E) — le cœur les accepte dans ce même mode.
