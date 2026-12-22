@@ -5,7 +5,14 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/ApiError";
 import { CoreUnreachableError } from "../api/CoreUnreachableError";
 import { DB_NAME, closeDb, type BlobRecord, type OutboxEntry } from "./db";
-import { enqueue, getEntry, listBlobs, listEntries } from "./outbox";
+import {
+  PENDING_MAX_AGE_MS,
+  enqueue,
+  getEntry,
+  listBlobs,
+  listEntries,
+  updateEntry,
+} from "./outbox";
 import { createSyncEngine, type SyncEnv, type SyncTransport } from "./sync";
 
 const A = "t1:alice";
@@ -266,4 +273,29 @@ test("quota de jeton public épuisé : échec définitif, pas de réessai", asyn
     lastError: "quota",
   });
   expect((await engine.syncNow()).retryAt).toBeNull();
+});
+
+test("TTL 30 j : une saisie expirée mais envoyable à la reconnexion part, elle n'est pas purgée", async () => {
+  const s = fakeServer();
+  const e = await add({ nom: "vieille" }, ["a.jpg"]);
+  clock.t += PENDING_MAX_AGE_MS + 1;
+  const out = await createSyncEngine({ ownerKey: A, transport: s.transport, env }).syncNow();
+  expect(out).toMatchObject({ sent: 1, purged: 0 });
+  expect((await getEntry(A, e.opId))?.state).toBe("sent");
+  expect(s.confirmed).toEqual(["a.jpg"]);
+});
+
+test("TTL 30 j : réseau coupé, la saisie expirée reste ; seul un passage complet purge (compté)", async () => {
+  const s = fakeServer();
+  const old = await add({ nom: "conflit" });
+  const e = await add({ nom: "x" });
+  await updateEntry(A, old.opId, { state: "conflict" }, clock.t);
+  clock.t += PENDING_MAX_AGE_MS + 10;
+  s.hooks.failCreate = () => new CoreUnreachableError();
+  const engine = createSyncEngine({ ownerKey: A, transport: s.transport, env });
+  expect(await engine.syncNow()).toMatchObject({ sent: 0, purged: 0, remaining: 2 });
+  s.hooks.failCreate = null;
+  clock.t = (await getEntry(A, e.opId))!.nextTryAt + 1;
+  expect(await engine.syncNow()).toMatchObject({ sent: 1, purged: 1, remaining: 0 });
+  expect(await getEntry(A, old.opId)).toBeUndefined();
 });
