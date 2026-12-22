@@ -1011,6 +1011,7 @@ export interface ItemClient {
   listAnalysisTools(): Promise<AnalysisTool[]>;
   runAnalysis(collectionId: string, body: AnalysisRequest): Promise<AnalysisResult>;
   getInstanceInfo(): Promise<InstanceInfo>;
+  getWidgetManifests?(): Promise<Record<string, components["schemas"]["ComponentManifest"]>>;
   getQuotaUsage(): Promise<QuotaUsage>;
   copilotTurn(
     itemId: string | undefined,
@@ -1046,8 +1047,7 @@ export interface ItemClient {
   // étaient testés côté cœur, mais aucune UI/MCP ne les exposait —
   // ShareForm.tsx ne pouvait qu'afficher des groupes déjà créés hors
   // produit. addGroupMember réserve le succès au créateur du groupe
-  // (404 côté cœur si non — comportement délibéré, message clair ici
-  // plutôt que masqué).
+  // (404 côté cœur si non — comportement délibéré, message clair ici plutôt que masqué).
   createGroup(name: string): Promise<Group>;
   addGroupMember(groupId: string, userId: string): Promise<void>;
   // j13-004 : gestion d'un groupe par son créateur (ou un administrateur).

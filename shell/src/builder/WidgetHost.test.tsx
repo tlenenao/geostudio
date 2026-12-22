@@ -6,6 +6,10 @@ import { WidgetHost } from "./WidgetHost";
 import type { WidgetItem } from "../api/types";
 import type { AuthState } from "../auth/useAuth";
 import { expectTokenizedClasses } from "../ui/kit/testUtils";
+import { WidgetManifestsContext } from "./WidgetManifestsContext";
+import type { components } from "../api/generated/core-schema";
+
+type ComponentManifest = components["schemas"]["ComponentManifest"];
 
 const authState: AuthState = {
   isLoading: false,
@@ -209,4 +213,45 @@ test("passes theme through to the widget's Component via ctx", () => {
     />,
   );
   expect(receivedThemes).toEqual([{ colors: { primary: "#2563eb" } }]);
+});
+
+// B06 (spec C0 § 6) : une prop `x-bindable: false` du manifeste n'est jamais évaluée.
+function manifestWith(properties: Record<string, unknown>): ComponentManifest {
+  return { id: "probe", props: { type: "object", properties } } as unknown as ComponentManifest;
+}
+
+function registerProbe() {
+  registerWidget({
+    type: "probe",
+    label: "Probe",
+    defaultProps: {},
+    defaultSize: { w: 2, h: 2 },
+    PropsPanel: () => <div />,
+    Component: ({ props }) => (
+      <div>
+        mapItemId:{JSON.stringify(props.mapItemId)} label:{String(props.label)}
+      </div>
+    ),
+  });
+}
+
+test("passes an x-bindable:false prop raw, without evaluating its $expr", () => {
+  registerProbe();
+  render(
+    <WidgetManifestsContext.Provider
+      value={{ probe: manifestWith({ mapItemId: { "x-bindable": false }, label: {} }) }}
+    >
+      <WidgetHost
+        item={item("probe", { mapItemId: { $expr: "1 + 1" }, label: { $expr: "1 + 1" } })}
+        mode="runtime"
+      />
+    </WidgetManifestsContext.Provider>,
+  );
+  expect(screen.getByText('mapItemId:{"$expr":"1 + 1"} label:2')).toBeInTheDocument();
+});
+
+test("still evaluates $expr props when the widget has no manifest", () => {
+  registerProbe();
+  render(<WidgetHost item={item("probe", { mapItemId: { $expr: "1 + 1" } })} mode="runtime" />);
+  expect(screen.getByText(/mapItemId:2/)).toBeInTheDocument();
 });

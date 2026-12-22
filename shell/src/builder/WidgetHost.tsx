@@ -17,7 +17,7 @@ import { useSetVariable, useVariables } from "./VariablesContext";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { useAuth } from "../auth/useAuth";
 import { evaluateExpression } from "./expr";
-import { resolveExprBindings } from "./exprBindings";
+import { resolveWidgetProps, useWidgetManifest } from "./WidgetManifestsContext";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
 
@@ -77,6 +77,7 @@ function WidgetBodyImpl({
   const { username } = useAuth();
   const analyticsCtx = useAnalyticsContext();
   const user = useMemo(() => ({ name: username ?? "" }), [username]);
+  const manifest = useWidgetManifest(item.widget);
   const def = getWidget(item.widget);
   if (!def) {
     return (
@@ -104,7 +105,7 @@ function WidgetBodyImpl({
     user,
     ctx: analyticsCtx,
   };
-  const resolvedProps = resolveExprBindings(item.props, exprCtx) as Record<string, unknown>;
+  const resolvedProps = resolveWidgetProps(item.props, exprCtx, manifest);
   const notice = lakeNotice(data?.lake);
   const body = (
     <WidgetErrorBoundary>

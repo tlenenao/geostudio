@@ -64,6 +64,16 @@ export function useInstanceInfo() {
   });
 }
 
+// B06 (plan C0) : catalogue de manifestes, chargé une fois par AppRenderer. Client sans la
+// méthode (partiel, test) -> catalogue vide ; panne -> data undefined : runtime inchangé.
+export function useWidgetManifests() {
+  const client = useItemClientInternal();
+  return useQuery({
+    queryKey: qk.widgetManifests(),
+    queryFn: () => client.getWidgetManifests?.() ?? Promise.resolve({}),
+  });
+}
+
 export function useCreateItem() {
   const client = useItemClientInternal();
   const queryClient = useQueryClient();
