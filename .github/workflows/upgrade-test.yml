@@ -61,11 +61,14 @@ jobs:
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
-            IN_FROM="$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | head -n 1)"
+            # Dernière stable AVEC images publiées (#273) : un tag dont la porte de release a
+            # échoué (v0.6.0) n'a aucune image, la montée échouait au premier `docker run`.
+            IN_FROM="$(scripts/ci/install-tag.sh)"
             IN_TO="$RUN_SHA"; IN_TAG=edge
           fi
           { echo "from=$IN_FROM"; echo "to=$IN_TO"; echo "tag=$IN_TAG"; } >> "$GITHUB_OUTPUT"
       - name: Montée N-1 → N
+        if: steps.p.outputs.from != ''
         env:
           FROM: ${{ steps.p.outputs.from }}
           TO: ${{ steps.p.outputs.to }}

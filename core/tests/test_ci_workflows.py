@@ -238,3 +238,14 @@ def test_cold_install_jobs_resolve_the_tag_through_install_tag():
         runs = " ".join(s.get("run", "") for s in job["steps"])
         assert "scripts/ci/install-tag.sh" in runs, name
         assert "git tag --list" not in runs, name
+
+
+def test_upgrade_test_from_edge_resolves_n_minus_1_through_install_tag():
+    # #273 : après chaque `edge`, N-1 = dernier tag stable ; v0.6.0 tagué sans images
+    # faisait échouer `docker run …-backup:v0.6.0` (exit 125) avant toute montée.
+    steps = _load("upgrade-test.yml")["jobs"]["upgrade"]["steps"]
+    params = next(s for s in steps if s.get("id") == "p")["run"]
+    assert "scripts/ci/install-tag.sh" in params
+    assert "git tag --list" not in params
+    upgrade = next(s for s in steps if "upgrade-test.sh" in s.get("run", ""))
+    assert upgrade.get("if") == "steps.p.outputs.from != ''"
