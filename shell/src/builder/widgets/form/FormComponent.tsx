@@ -15,7 +15,8 @@ import { ConfirmDialog } from "../../../ui/kit/ConfirmDialog";
 import { FeatureHistoryPanel } from "../FeatureHistoryPanel";
 import { RelatedRecordsPanel } from "../RelatedRecordsPanel";
 import { CoreUnreachableError } from "../../../api/CoreUnreachableError";
-import { OutboxLimitError, listBlobs } from "../../../offline/outbox";
+import { listBlobs } from "../../../offline/outbox";
+import { outboxErrorMessage, useOfflineConsent } from "../../../offline/offlineConsent";
 import { blobToFile } from "../../../offline/sync";
 import type { OutboxEntry } from "../../../offline/db";
 import { OutboxList } from "../../../offline/OutboxList";
@@ -63,6 +64,7 @@ export function FormComponent({
   const queuedRef = useRef<{ opId: string; createdAt: number } | null>(null);
   const outbox = useOutbox();
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
+  const consent = useOfflineConsent(outbox?.ownerKey, allFields, !!geometryType);
   const {
     lon,
     lat,
@@ -295,7 +297,7 @@ export function FormComponent({
   }
 
   async function queueEntry(properties: Record<string, unknown>, geometry: unknown) {
-    if (!outbox) return;
+    if (!outbox || !(await consent.ask())) return; // refus : rien d'écrit, saisie ouverte
     const blobs = Object.entries(pendingFiles)
       .filter((kv): kv is [string, File] => kv[1] != null)
       .map(([fieldKey, file]) => {
@@ -313,15 +315,7 @@ export function FormComponent({
       );
     } catch (err) {
       setGenericError(false);
-      setQueueNotice(
-        err instanceof OutboxLimitError
-          ? err.code === "entries"
-            ? t("outbox.limitEntries")
-            : err.code === "bytes"
-              ? t("outbox.limitBytes")
-              : t("outbox.limitPhotos")
-          : t("outbox.storageError"),
-      );
+      setQueueNotice(outboxErrorMessage(err));
       return; // le formulaire reste ouvert : rien n'est perdu
     }
     resetTo();
@@ -564,6 +558,7 @@ export function FormComponent({
           {t("widgetForm.reset")}
         </button>
       </div>
+      {consent.dialog}
       {queueNotice && (
         <p role="status" className="text-xs text-ink-2">
           {queueNotice}

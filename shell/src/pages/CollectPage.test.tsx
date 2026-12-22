@@ -47,6 +47,7 @@ function renderPage() {
 }
 
 beforeEach(async () => {
+  localStorage.clear();
   fetchPublicKit.mockReset();
   submitPublic.mockReset();
   await closeDb();
@@ -168,6 +169,8 @@ test("hors réseau : la saisie est mise en file locale (même opId), puis envoy�
   await screen.findByLabelText(/^Nom/);
   await user.type(screen.getByLabelText(/^Nom/), "Marie");
   await user.click(screen.getByRole("button", { name: "Envoyer" }));
+  // ADR 0038 option 4 : avertissement avant la première mise en file de cet appareil.
+  await user.click(await screen.findByRole("button", { name: "J'ai compris, continuer" }));
   expect(await screen.findAllByText(/Hors-ligne : saisie enregistrée/)).toBeTruthy();
   expect(submitPublic).not.toHaveBeenCalled();
   expect(await screen.findByText("En attente d'envoi")).toBeTruthy();
@@ -190,6 +193,8 @@ test("cœur injoignable pendant l'envoi : mise en file avec le même clientOpId"
   await screen.findByLabelText(/^Nom/);
   await user.type(screen.getByLabelText(/^Nom/), "Marie");
   await user.click(screen.getByRole("button", { name: "Envoyer" }));
+  // ADR 0038 option 4 : avertissement avant la première mise en file de cet appareil.
+  await user.click(await screen.findByRole("button", { name: "J'ai compris, continuer" }));
   expect(await screen.findAllByText(/Hors-ligne : saisie enregistrée/)).toBeTruthy();
   await waitFor(() => expect(submitPublic.mock.calls.length).toBeGreaterThanOrEqual(2));
   expect(submitPublic.mock.calls[1][2].clientOpId).toBe(submitPublic.mock.calls[0][2].clientOpId);

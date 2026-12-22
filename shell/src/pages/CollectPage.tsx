@@ -23,7 +23,7 @@ import { Button } from "../ui/kit/Button";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/widgets";
 import "../i18n/domains/misc";
-import { OutboxLimitError } from "../offline/outbox";
+import { outboxErrorMessage, useOfflineConsent } from "../offline/offlineConsent";
 import { OutboxList } from "../offline/OutboxList";
 import { publicTransport } from "../offline/transport";
 import { useOutboxEngine, type OutboxApi } from "../offline/useOutbox";
@@ -138,6 +138,7 @@ function CollectForm({
   const [failure, setFailure] = useState<string | null>(null);
   // Un seul identifiant par saisie : un renvoi après coupure ne la compte pas deux fois.
   const opId = useRef(crypto.randomUUID());
+  const consent = useOfflineConsent(outbox?.ownerKey, baseFields, kit.schema.geometry != null);
 
   const fields = applyDomains(baseFields, kit.schema as never, values);
   const geometryType = kit.schema.geometry?.type ?? null;
@@ -203,6 +204,7 @@ function CollectForm({
     async function queue() {
       // ADR 0038 option 5 : collection interdite hors ligne, aucune saisie sur l'appareil.
       if (!outbox || kit.schema.offline === false) return false;
+      if (!(await consent.ask())) return true; // refus : rien d'écrit, saisie ouverte
       try {
         await outbox.enqueue({
           opId: opId.current,
@@ -217,15 +219,7 @@ function CollectForm({
         void navigator.storage?.persist?.();
         setDone("queued");
       } catch (err) {
-        setFailure(
-          err instanceof OutboxLimitError
-            ? err.code === "entries"
-              ? t("outbox.limitEntries")
-              : err.code === "bytes"
-                ? t("outbox.limitBytes")
-                : t("outbox.limitPhotos")
-            : t("outbox.storageError"),
-        );
+        setFailure(outboxErrorMessage(err));
       }
       return true;
     }
@@ -278,6 +272,7 @@ function CollectForm({
   return (
     <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-3">
       <p className="text-xs text-ink-2">{t("collect.requiredNote")}</p>
+      {consent.dialog}
       {fields.map((f) => {
         const err = errorFor(f);
         if (f.type === "attachment") {

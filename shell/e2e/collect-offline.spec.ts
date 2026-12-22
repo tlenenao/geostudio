@@ -188,6 +188,14 @@ const queued = (page: Page) =>
     .getByRole("listitem")
     .filter({ hasNotText: "Envoyée" });
 
+// ADR 0038 option 4 : avertissement avant la première mise en file de l'appareil (contexte neuf
+// à chaque test, donc toujours affiché à la première saisie hors ligne).
+async function acceptConsent(page: Page) {
+  const dialog = page.getByRole("alertdialog", { name: "Saisies conservées sur cet appareil" });
+  await dialog.getByRole("button", { name: "J'ai compris, continuer" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 async function fillAndSubmitPrivate(page: Page, titre: string, withPhoto: boolean) {
   await page.getByLabel(/^Titre/).fill(titre);
   if (withPhoto) {
@@ -196,6 +204,7 @@ async function fillAndSubmitPrivate(page: Page, titre: string, withPhoto: boolea
       .setInputFiles({ name: "p.png", mimeType: "image/png", buffer: PNG });
   }
   await page.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await acceptConsent(page);
 }
 
 test.use({ serviceWorkers: "allow" });
@@ -302,6 +311,32 @@ test.describe("collecte hors-ligne (utilisateur connecté)", () => {
   });
 });
 
+test("avertissement hors ligne : refus au clavier sans rien écrire, accord mémorisé, une seule fois", async ({
+  page,
+  context,
+}) => {
+  const srv = await setupCore(page);
+  await openFormApp(page);
+  await goOffline(context, srv, true);
+  await page.getByLabel(/^Titre/).fill("Premier");
+  await page.getByRole("button", { name: "Envoyer", exact: true }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Saisies conservées sur cet appareil" });
+  await expect(dialog).toContainText("en clair dans ce navigateur");
+  await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel(/^Titre/)).toHaveValue("Premier"); // rien perdu, rien en file
+  await expect(page.getByRole("region", { name: "Saisies hors-ligne" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await acceptConsent(page);
+  await expect(queued(page)).toHaveCount(1);
+  await page.getByLabel(/^Titre/).fill("Second");
+  await page.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await expect(queued(page)).toHaveCount(2);
+  await expect(dialog).toHaveCount(0); // accusé mémorisé : pas de second avertissement
+});
+
 test("isolation des files : la saisie en attente d'Alice n'est jamais envoyée par Bob", async ({
   page,
   context,
@@ -350,6 +385,7 @@ test.describe("page publique /collect/:token hors-ligne", () => {
     await expect(page.getByText(/formulaire chargé depuis cet appareil/)).toBeVisible();
     await page.getByLabel(/Votre nom/).fill("Marie");
     await page.getByRole("button", { name: "Envoyer" }).click();
+    await acceptConsent(page);
     await expect(page.getByText(/Hors-ligne : saisie enregistrée/).first()).toBeVisible();
     expect(srv.publicPosts).toHaveLength(0);
 
