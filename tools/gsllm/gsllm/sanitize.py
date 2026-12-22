@@ -91,7 +91,7 @@ def defang(text: str, *, max_chars: int = 2000, allowed_hosts: tuple = ("github.
     out = _LINK.sub(lambda m: f"{m.group(1)} {m.group(2)}" if _allowed(m.group(2), allowed_hosts) else m.group(1), out)
     out = _STRAY_LT.sub("&lt;", _HTML.sub("", out))
     out = _URL.sub(lambda m: m.group(0) if _allowed(m.group(0), allowed_hosts) else "[lien retiré]", out)
-    repos = {h.lower().split("/", 1)[1] for h in allowed_hosts if h.lower().startswith("github.com/")}
+    repos = {h.lower().split("/", 1)[1] for h in allowed_hosts if "/" in h and h.lower().split("/", 1)[0] == "github.com"}
     out = _XREF.sub(lambda m: m.group(0) if m.group(1).lower() in repos else m.group(1) + _ZWSP + "#", out)
     out = _LINK_SYNTAX.sub("]" + _ZWSP, out)
     out = _FENCE.sub("'''", out)  # after every removal pass: they can glue backticks together
