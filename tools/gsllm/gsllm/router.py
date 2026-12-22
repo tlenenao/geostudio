@@ -63,11 +63,13 @@ class Router:
         accepted = {p.strip() for p in (self.env.get("GSLLM_DATA_USE_ACCEPTED") or "").split(",")} - {""}
         return provider.id in accepted
 
-    def provider_issues(self, provider: Provider) -> list:
-        """Why the provider is not usable (empty = usable). Names env vars, never their values."""
+    def provider_issues(self, provider: Provider, consent: bool = True) -> list:
+        """Why the provider is not usable (empty = usable). Names env vars, never their values.
+
+        ``consent=False`` skips the data_use check (catalog listing sends no repository data)."""
         out = [] if provider.enabled else ["désactivé"]
         out += [f"clé absente ({n})" for n in (provider.key_env, *provider.extra_env) if not self._set(n)]
-        if not self._accepted(provider):
+        if consent and not self._accepted(provider):
             out.append(f"consentement data_use manquant (GSLLM_DATA_USE_ACCEPTED sans « {provider.id} »)")
         out += [f"porte non confirmée ({n} != true)" for n in provider.requires_env_true
                 if (self.env.get(n) or "").strip().lower() != "true"]

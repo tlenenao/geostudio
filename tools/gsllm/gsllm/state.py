@@ -13,8 +13,12 @@ A pre-existing symlink at a target path is replaced (``os.replace``), its target
 Shapes (each file is a JSON object):
 - ledger.json: ``Ledger.to_state()``; queue.json: ``Queue.to_state()``; perf.json: ``Router.perf``;
   coverage.json: ``{"module|theme": epoch}``.
-- findings.json: ``{fingerprint: {"status": str, "models": [str], "notes": str, "first_seen": epoch,
-  "human": null | "accepted" | "rejected", "reason": str}}`` (verdicts, Tasks 12/13).
+- findings.json: ``{fingerprint: {"status": str, "models": [str], "first_seen": epoch,
+  "human": null | "accepted" | "rejected", "reason": str, "notes": [str], "finding": {...}}}`` written
+  by ``runtime.merge_findings``/``compact_findings``: ``finding`` is the publish record's finding (full
+  for confirmed/single-family; claim + first evidence, quote <= 300 chars, otherwise); ``notes`` and
+  ``finding`` are dropped once a human judged the entry. Byte budget: see runtime.compact_findings.
+UTF-8 is written raw (``ensure_ascii=False``): MAX_BYTES counts bytes, escaping would inflate x6.
 
 CLI: ``python3 -m gsllm.state validate-tree <paths...>``: exit 0 if valid, 2 + message on stderr.
 """
@@ -68,7 +72,7 @@ def save_state(directory: Path, state: dict[str, dict]) -> None:
     texts = {}
     for name, value in state.items():  # serialise everything first: a bad value writes nothing
         try:
-            texts[name] = json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n"
+            texts[name] = json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
         except ValueError as e:  # NaN/Infinity: not JSON, would not load back elsewhere
             raise StateError(f"{name}: {e}") from e
     for name, text in texts.items():

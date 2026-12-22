@@ -7,6 +7,7 @@ Contracts:
 - The challenger sees code read through ``read_file`` (the real file), never the proposer's quote.
 - Call budget per run: propose <= 2 calls (route fallback OR format retry, never both);
   challenge <= MAX_CHALLENGED calls + 1 fallback for the whole phase. ``calls_made`` counts attempts.
+- A call that returned is always settled (with the reserved amounts if its usage is unparseable).
 - Every reservation is settled or released, whatever is raised (``finally: release``; release
   after settle is a no-op). A ProviderError blocks the route and records one failure.
 - Statuses: confirmed | refuted | unverified | single-family. Only an ``upheld`` verdict from a
@@ -116,7 +117,10 @@ class Panel:
             except ProviderError as e:
                 self._block(route, e)
                 raise
-            used = max(0, int(got.usage.get("input", 0))) + max(0, int(got.usage.get("output", 0)))
+            try:
+                used = max(0, int(got.usage.get("input", 0))) + max(0, int(got.usage.get("output", 0)))
+            except (AttributeError, TypeError, ValueError):
+                used = tokens  # the call really happened: charge the reservation, never release it
             self.ledger.settle(token, {"rpm": 1, "rpd": 1, "tpm": used, "tpd": used})
             now = self.router.clock()
             for dim, v in got.quota.items():

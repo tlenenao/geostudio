@@ -7,12 +7,15 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from gsllm.cli import main
 from gsllm.findings import Evidence, Finding, fingerprint
 from gsllm.publish import verdict_to_record
 from gsllm.panel import Verdict
-from gsllm.runtime import Repo, merge_findings
+from gsllm import jobs
+from gsllm.runtime import MAX_GIT_CHARS, Repo, compact_findings, merge_findings
+from gsllm.state import MAX_BYTES
 from gsllm.state import load_state, save_state
 from tests.fake_provider import FakeProvider, Response
 
@@ -62,6 +65,8 @@ class CliCase(unittest.TestCase):
 
     def make_repo(self):
         repo = self.root / "repo"
+        if repo.exists():
+            return repo
         (repo / "core").mkdir(parents=True)
         (repo / "core" / "a.py").write_text("value = compute(1, 2)\n")
         git(repo, "init", "-q")
@@ -186,6 +191,19 @@ class ProvidersTests(CliCase):
         self.assertEqual(code, 1)
         self.assertIn("non reconnu", out + err)
 
+    def test_sync_never_sends_a_key_to_a_disabled_or_ungated_provider(self):
+        fp = self.fake([Response(200, {"data": []})] * 3)
+        manifest(self.prov, "off", fp.base_url, enabled=False)
+        manifest(self.prov, "gated", fp.base_url, gates=["G_OK"])
+        manifest(self.prov, "train", fp.base_url, data_use="may_train")
+        env = {"OFF_KEY": SECRET, "GATED_KEY": SECRET, "TRAIN_KEY": SECRET}
+        for pid in ("off", "gated"):
+            code, _, err = self.run_cli("providers", "sync", pid, env=env)
+            self.assertEqual(code, 2, pid)
+        self.assertEqual(fp.requests, [])
+        self.assertEqual(self.run_cli("providers", "sync", "train", env=env)[0], 0)  # consent is not needed to list
+        self.assertEqual(len(fp.requests), 1)
+
     def test_sync_unknown_provider_is_exit_2(self):
         self.assertEqual(self.run_cli("providers", "sync", "nope")[0], 2)
 
@@ -300,14 +318,83 @@ class MergeFindingsTests(unittest.TestCase):
         e = store[fp]
         self.assertEqual((e["status"], e["models"], e["first_seen"], e["human"], e["reason"]),
                          ("refuted", ["b"], 1.0, "accepted", "ok"))
-        self.assertEqual(e["finding"]["claim"], "claim")
+        self.assertNotIn("finding", e)  # judged: compacted
         merge_findings(store, [Verdict(f, "1" * 16, "unverified", (), ())], now=60.0)
         self.assertEqual((store["1" * 16]["first_seen"], store["1" * 16]["human"]), (60.0, None))
+        self.assertEqual(store["1" * 16]["finding"]["claim"], "claim")
+
+
+class FindingsBudgetTests(unittest.TestCase):
+    def worst(self, i, status="confirmed"):
+        ev = tuple(Evidence(f"core/f{i}_{j}.py", 1, 1, f"q{j} " + "é" * 1990) for j in range(8))
+        f = Finding("bug", "high", "é" * 4000, ev, "é" * 4000, 0.9)
+        return Verdict(f, fingerprint(f), status, tuple("m" * 200 for _ in range(10)), tuple("é" * 2000 for _ in range(20)))
+
+    def test_worst_case_store_stays_under_max_bytes_and_loads(self):
+        store = {}
+        for i in range(1100):
+            v = self.worst(i)
+            store[v.fingerprint] = merge_findings({}, [v], now=float(i))[v.fingerprint]
+            if i < 600:
+                store[v.fingerprint].update(human="accepted", reason="r" * 2000)
+        newest = self.worst(1099).fingerprint
+        compact_findings(store)
+        with tempfile.TemporaryDirectory() as d:
+            save_state(Path(d), {"findings.json": store})
+            self.assertLessEqual((Path(d) / "findings.json").stat().st_size, MAX_BYTES)
+            back = load_state(Path(d))["findings.json"]
+        judged = [e for e in back.values() if e["human"]]
+        self.assertEqual(len(judged), 600)
+        self.assertTrue(all("finding" not in e and "notes" not in e for e in judged))
+        self.assertIn(newest, back)  # oldest undecided go first
+        self.assertLess(len(back), 1100)
+
+    def test_judged_entries_beyond_2000_are_dropped_oldest_first(self):
+        store = {f"{i:016x}": {"status": "confirmed", "models": [], "first_seen": float(i), "human": "rejected",
+                               "reason": ""} for i in range(2100)}
+        compact_findings(store)
+        self.assertEqual(len(store), 2000)
+        self.assertNotIn(f"{0:016x}", store)
+
+    def test_refuted_keeps_claim_and_first_evidence_only(self):
+        v = self.worst(1, status="refuted")
+        e = merge_findings({}, [v], now=1.0)[v.fingerprint]
+        self.assertEqual(len(e["finding"]["evidence"]), 1)
+        self.assertLessEqual(len(e["finding"]["evidence"][0]["quote"]), 300)
+        self.assertEqual(e["finding"]["claim"], v.finding.claim)
 
 
 def git(repo: Path, *args):
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
                     *args], check=True, capture_output=True)
+
+
+class _Out(io.BytesIO):
+    pos = 0
+
+    def close(self):
+        self.pos = self.tell()
+        super().close()
+
+
+class FakeProc:
+    def __init__(self, argv, kw, data, code):
+        self.argv, self.kw, self.stdout, self.returncode, self.killed = argv, kw, _Out(data), code, False
+
+    def kill(self):
+        self.killed = True
+
+    def wait(self, timeout=None):
+        return self.returncode
+
+
+class FakePopen:
+    def __init__(self, data, code=0):
+        self.data, self.code, self.procs = data, code, []
+
+    def __call__(self, argv, **kw):
+        self.procs.append(FakeProc(list(argv), kw, self.data, self.code))
+        return self.procs[-1]
 
 
 class RepoTests(unittest.TestCase):
@@ -345,16 +432,29 @@ class RepoTests(unittest.TestCase):
         self.assertIsNone(r.read_file("core/a.py"))
 
     def test_git_diff_and_log_use_argv_and_end_of_options(self):
-        runner = FakeRunner({("git", "-C"): (0, "out")})
-        r = Repo(self.repo, run=runner, root=self.repo)
+        popen = FakePopen(b"out")
+        r = Repo(self.repo, root=self.repo, popen=popen)
         self.assertEqual(r.git_diff("a..b"), "out")
         self.assertEqual(r.git_log("a..b"), "out")
         self.assertEqual(r.git_diff("--output=/tmp/x"), "")
-        for argv, kw in runner.calls:
-            self.assertIs(kw["shell"], False)
-            self.assertIn("timeout", kw)
-            self.assertIn("--end-of-options", argv)
-            self.assertEqual(argv[-1], "--")
+        self.assertEqual(len(popen.procs), 2)
+        for proc in popen.procs:
+            self.assertIs(proc.kw["shell"], False)
+            self.assertIn("--end-of-options", proc.argv)
+            self.assertEqual(proc.argv[-1], "--")
+
+    def test_git_output_is_read_bounded_and_the_process_killed_on_overflow(self):
+        popen = FakePopen(b"x" * (MAX_GIT_CHARS * 3))
+        out = Repo(self.repo, root=self.repo, popen=popen).git_diff("a..b")
+        self.assertLessEqual(len(out), MAX_GIT_CHARS + 20)
+        self.assertTrue(popen.procs[0].killed)
+        self.assertLessEqual(popen.procs[0].stdout.pos, MAX_GIT_CHARS + 1)
+
+    def test_real_git_diff_against_the_checkout(self):
+        (self.repo / "core" / "a.py").write_text("value = compute(1, 3)\n")
+        git(self.repo, "commit", "-q", "-am", "two")
+        self.assertIn("+value = compute(1, 3)", Repo(self.repo).git_diff("HEAD~1..HEAD"))
+        self.assertIn("two", Repo(self.repo).git_log("HEAD~1..HEAD"))
 
 
 class CollectTests(CliCase):
@@ -455,7 +555,7 @@ class TickTests(CliCase):
                                       env={"UNRELATED": SECRET}, runner=subprocess.run)
         self.assertEqual(code, 0, err)
         self.assertIn("no-route", out)
-        self.assertEqual(json.loads((out_dir / "verdicts.json").read_text()), [])
+        self.assertEqual(json.loads((out_dir / "verdicts" / "verdicts.json").read_text()), [])
         self.assertEqual(set(load_state(out_dir)), {"ledger.json", "queue.json", "perf.json", "coverage.json", "findings.json"})
         self.assertNotIn(SECRET, out + err)
         self.assertEqual(len(out.strip().splitlines()), 1)
@@ -477,9 +577,73 @@ class TickTests(CliCase):
                                       env={"A_KEY": SECRET, "B_KEY": SECRET}, runner=subprocess.run)
         self.assertEqual(code, 0, err)
         self.assertEqual(len(a.requests) + len(b.requests), 2)
-        self.assertEqual(json.loads((out_dir / "verdicts.json").read_text()), [])
+        self.assertEqual(json.loads((out_dir / "verdicts" / "verdicts.json").read_text()), [])
         (entry,) = load_state(out_dir)["findings.json"].values()
         self.assertEqual(entry["status"], "refuted")
+
+    def test_crash_inside_tick_still_writes_the_state(self):
+        manifest(self.prov, "a")
+        out_dir, repo = self.root / "out", self.make_repo()
+        save_state(self.state, {"perf.json": {"a/a/m": {"ok": 4, "fail": 0, "accepted": 0, "rejected": 0}}})
+        with mock.patch("gsllm.cli.Tick.run", side_effect=RuntimeError("boom " + SECRET)):
+            code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(out_dir),
+                                          env={"A_KEY": SECRET}, runner=subprocess.run)
+        self.assertEqual(code, 1)
+        self.assertNotIn(SECRET, out + err)
+        st = load_state(out_dir)
+        self.assertEqual(set(st), {"ledger.json", "queue.json", "perf.json", "coverage.json", "findings.json"})
+        self.assertEqual(st["perf.json"]["a/a/m"]["ok"], 4)
+
+    def test_runner_crash_after_a_call_keeps_the_spend_and_drops_the_job(self):
+        repo = self.make_repo()
+        fp_server = self.fake([Response(200, {"choices": [{"message": {"content": '{"findings": []}'}}],
+                                              "usage": {"prompt_tokens": 10, "completion_tokens": 10}})])
+        manifest(self.prov, "a", fp_server.base_url)
+
+        def crashing(job, ctx):
+            ctx.panel.run("t", "contexte", "correctness")
+            raise KeyError("sk-leak")
+        out_dir = self.root / "out"
+        with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(crashing, {"module": "module", "theme": "theme"})}):
+            code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(out_dir), "--max-jobs", "1",
+                                          env={"A_KEY": SECRET}, runner=subprocess.run)
+        self.assertEqual(code, 0, err)
+        st = load_state(out_dir)
+        day = (NOW // 86400) * 86400
+        self.assertEqual(st["ledger.json"]["usage"]["a/a/m"]["rpd"], {"start": day, "used": 1})
+        self.assertEqual(st["queue.json"]["dropped"][-1]["reason"], "erreur interne : KeyError")
+        self.assertNotIn("sk-leak", json.dumps(st))
+
+    def tick_with_inputs(self, issues, pulls=(), coverage=None, state=None):
+        manifest(self.prov, "a")  # no key: nothing routable, jobs stay queued
+        repo, out_dir = self.make_repo(), self.root / "out"
+        if coverage is not None:
+            save_state(self.state, {"coverage.json": coverage})
+        inputs = self.root / "inputs.json"
+        inputs.write_text(json.dumps({"issues": list(issues), "pulls": list(pulls)}))
+        code, out, err = self.run_cli("--checkout", str(repo), "tick", "--inputs", str(inputs), "--out", str(out_dir),
+                                      "--bot-login", "github-actions[bot]", runner=subprocess.run,
+                                      *([] if state is None else ["--state", str(state)]))
+        self.assertEqual(code, 0, err)
+        return out_dir, [j for j in load_state(out_dir)["queue.json"]["jobs"] if j["type"] == "triage_issue"]
+
+    @staticmethod
+    def issue(n, login="human", state="OPEN", labels=()):
+        return {"number": n, "title": "t", "body": "b", "labels": [{"name": x} for x in labels],
+                "author": {"login": login}, "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": state}
+
+    def test_auto_triage_queues_only_open_human_uncovered_issues(self):
+        issues = [self.issue(1), self.issue(2, login="github-actions[bot]"), self.issue(3), self.issue(4, state="CLOSED"),
+                  self.issue(5, labels=("llm-finding",)), self.issue(7, labels=("needs-claude-triage",))]
+        out_dir, triage = self.tick_with_inputs(issues, pulls=[self.issue(6)],
+                                                coverage={"triage|3": NOW - 86400, "triage|1": NOW - 20 * 86400})
+        self.assertEqual([(j["id"], j["priority"], j["params"]) for j in triage], [("triage:1", 20, {"number": 1})])
+        _, again = self.tick_with_inputs(issues, state=out_dir)  # second tick from the saved state
+        self.assertEqual([j["id"] for j in again], ["triage:1"])
+
+    def test_auto_triage_caps_three_per_tick(self):
+        _, triage = self.tick_with_inputs([self.issue(n) for n in range(10, 16)])
+        self.assertEqual(len(triage), 3)
 
     def test_non_git_checkout_is_exit_2(self):
         code, _, err = self.run_cli("--checkout", str(self.root), "tick", runner=subprocess.run)
@@ -506,7 +670,7 @@ class TickTests(CliCase):
                                       runner=subprocess.run)
         self.assertEqual(code, 0, err)
         self.assertEqual(len(fp_server.requests), 1)
-        (rec,) = json.loads((out_dir / "verdicts.json").read_text())
+        (rec,) = json.loads((out_dir / "verdicts" / "verdicts.json").read_text())
         self.assertEqual((rec["fingerprint"], rec["status"]), (fp, "single-family"))
         st = load_state(out_dir)
         self.assertEqual((st["findings.json"][fp]["human"], st["findings.json"][fp]["first_seen"]), ("rejected", 5.0))

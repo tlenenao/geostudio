@@ -415,6 +415,51 @@ class TickTests(unittest.TestCase):
         self.assertEqual(len(state["dropped"]), 1)
         self.assertIn("core|bug", tick.coverage)  # nothing to audit there: the rotation moves on
 
+    def test_runner_exception_drops_job_without_its_message_and_continues(self):
+        seen = []
+
+        def runner(job, ctx):
+            seen.append(job.id)
+            if job.id == "audit:a:bug":
+                raise RuntimeError("sk-SECRET-in-message")
+            return ["v"]
+        tick, _ = self.make_tick([], runner=runner)
+        tick.modules = ["a", "b"]
+        report = tick.run()
+        self.assertEqual(seen, ["audit:a:bug", "audit:b:bug"])
+        self.assertEqual(report.verdicts, ["v"])
+        (dropped,) = tick.queue.to_state()["dropped"]
+        self.assertEqual(dropped["reason"], "erreur interne : RuntimeError")
+        self.assertNotIn("SECRET", json.dumps(tick.queue.to_state()))
+        self.assertIn("a|bug", tick.coverage)  # poison: the rotation moves on, no replay next tick
+        tick2 = Tick(runners={"audit_module": runner}, queue=Queue(tick.queue.to_state(), RULES), coverage=tick.coverage,
+                     modules=["a", "b", "c"], themes=["bug"], clock=lambda: 10**6, is_runnable=lambda j: True,
+                     max_seconds=100, max_jobs=1)
+        seen.clear()
+        tick2.run()
+        self.assertEqual(seen, ["audit:c:bug"])  # never-audited work first, the poison is not replayed
+
+    def test_checkpoint_is_called_after_each_job(self):
+        marks = []
+        tick, _ = self.make_tick(["v"])
+        tick.modules = ["a", "b"]
+        tick.checkpoint = lambda: marks.append(len(tick.queue))
+        tick.run()
+        self.assertEqual(len(marks), 2)
+
+    def test_triage_coverage_recorded_on_success_only(self):
+        def runner(job, ctx):
+            if job.params["number"] == 2:
+                raise JobAborted("provider")
+            return []
+        q = Queue({}, RULES)
+        for n in (1, 2):
+            q.push(Job(f"triage:{n}", "triage_issue", {"number": n}, 20, 1.0))
+        tick = Tick(runners={"triage_issue": runner}, queue=q, coverage={}, modules=[], themes=[],
+                    clock=lambda: 77.0, is_runnable=lambda j: True, max_seconds=100, max_jobs=5)
+        tick.run()
+        self.assertEqual(tick.coverage, {"triage|1": 77.0})
+
 
 class RoutableTests(unittest.TestCase):
     def test_asks_for_a_minimal_useful_context_without_json_requirement(self):

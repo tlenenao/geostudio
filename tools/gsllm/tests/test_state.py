@@ -134,6 +134,10 @@ class StateTests(unittest.TestCase):
         self.assertEqual(load_state(sub), {"ledger.json": {"v": 1}})
         self.assertEqual(target.read_text(), '{"keep": true}')
 
+    def test_utf8_is_written_raw_not_escaped(self):
+        save_state(self.d, {"perf.json": {"k": "éé"}})
+        self.assertIn("éé", (self.d / "perf.json").read_text(encoding="utf-8"))
+
     def test_validate_tree_accepts_whitelist(self):
         validate_tree(list(STATE_FILES))
         validate_tree(["./ledger.json"])

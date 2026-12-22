@@ -374,6 +374,13 @@ class PanelTests(unittest.TestCase):
         with self.assertRaises(QuotaExceeded):  # the observation (remaining 0) is enforced
             self.ledger.reserve("a/a/m", {"rpd": 1}, {})
 
+    def test_unparseable_usage_still_charges_the_reservation(self):
+        reply = Completion(json.dumps({"findings": []}), {"input": "garbage", "output": None}, {})
+        panel, _ = self.panel(Script({"a": reply}), providers={"a": self.providers["a"]})
+        self.assertEqual(panel.run("audit", "c", "bug"), [])
+        self.assertEqual(self.ledger.used("a/a/m", "rpd"), 1)  # the call happened: never released
+        self.assertGreater(self.ledger.used("a/a/m", "tpd"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

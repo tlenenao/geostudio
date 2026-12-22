@@ -5,11 +5,18 @@ Contracts:
 - ``Repo.read_file`` returns a file only if it is tracked by git (``git ls-files`` of the top level),
   is a regular file (no symlink, at any depth: the real path must equal top level + path), is at most
   MAX_FILE_BYTES and decodes as UTF-8; None otherwise. File contents go to third-party LLMs.
-- git runs through the injected ``run`` (subprocess.run signature): argv list, ``shell=False``,
-  timeout, ``--end-of-options`` and a ``--`` terminator, output capped. A failure yields "".
+- git runs with an argv list, ``shell=False``, ``--end-of-options`` and a ``--`` terminator. Small
+  outputs (rev-parse, ls-files) go through the injected ``run`` (subprocess.run signature, timeout);
+  diff/log go through the injected ``popen`` with a bounded read: the process is killed past
+  MAX_GIT_CHARS bytes (visible ``[tronqué]``) or after GIT_TIMEOUT seconds. A failure yields "".
 - inputs.json (written by ``collect``) is untrusted DATA: only typed, size-capped fields are kept.
-- findings store (findings.json, shape in state.py, plus ``finding`` = publish record's finding):
-  a merge updates the machine fields, never ``first_seen`` nor a human decision.
+- findings store (findings.json, shape in state.py): a merge updates the machine fields, never
+  ``first_seen`` nor a human decision. ``compact_findings`` keeps the file loadable forever: judged
+  entries lose ``notes``/``finding``; at most MAX_JUDGED judged entries (oldest dropped); then entries
+  are evicted, oldest UNDECIDED first, then oldest judged, until the serialised size (same json.dumps
+  options as save_state) is <= FINDINGS_BUDGET (4 MiB, under state.MAX_BYTES).
+- auto-triage candidates: open issues (never PRs) not authored by the bot, without the llm-finding /
+  needs-claude-triage labels, not triaged in the last TRIAGE_EVERY seconds (coverage ``triage|<n>``).
 """
 from __future__ import annotations
 
@@ -19,19 +26,25 @@ import re
 import stat
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
 from .findings import _safe_path
 from .jobs import GIT_TIMEOUT, _range_parts
-from .publish import verdict_to_record
+from .publish import LABELS, verdict_to_record
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_GIT_CHARS = 200000
 MAX_INPUTS_BYTES = 20 * 1024 * 1024
 TITLE_CAP, BODY_CAP, COMMENT_CAP, MAX_COMMENTS = 500, 20000, 4000, 30
-MAX_FINDINGS = 500
-MAX_NOTES, MAX_NOTE = 20, 2000
+MAX_NOTES, MAX_NOTE, MAX_REASON, MAX_QUOTE_KEPT = 20, 2000, 500, 300
+FINDINGS_BUDGET = 4 * 1024 * 1024
+MAX_JUDGED = 2000
 HUMAN = ("accepted", "rejected")
+PUBLISHABLE = ("confirmed", "single-family")
+JUDGED_KEYS = ("status", "models", "first_seen", "human", "reason")
+TRIAGE_EVERY = 14 * 86400
+MAX_TRIAGE_PER_TICK = 3
 
 
 def write_json(path: Path, obj) -> None:
@@ -50,8 +63,8 @@ def write_json(path: Path, obj) -> None:
 
 # -- git checkout ------------------------------------------------------------
 class Repo:
-    def __init__(self, path, run=subprocess.run, root: Path | None = None):
-        self.run = run
+    def __init__(self, path, run=subprocess.run, root: Path | None = None, popen=subprocess.Popen):
+        self.run, self.popen = run, popen
         if root is None:
             top = self._git_at(Path(path), ["rev-parse", "--show-toplevel"]).strip()
             if not top:
@@ -72,7 +85,27 @@ class Repo:
         return out[:MAX_GIT_CHARS]
 
     def _git(self, args: list) -> str:
-        return self._git_at(self.root, args)
+        """Bounded read: never more than MAX_GIT_CHARS bytes in memory, never longer than GIT_TIMEOUT."""
+        try:
+            proc = self.popen(["git", "-C", str(self.root), *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, shell=False)
+        except OSError:
+            return ""
+        timer = threading.Timer(GIT_TIMEOUT, proc.kill)
+        timer.start()
+        try:
+            data = proc.stdout.read(MAX_GIT_CHARS + 1)
+            over = len(data) > MAX_GIT_CHARS
+            if over:
+                proc.kill()
+        finally:
+            timer.cancel()
+            proc.stdout.close()
+            code = proc.wait()
+        if not over and code != 0:  # includes a kill by the timer
+            return ""
+        text = data[:MAX_GIT_CHARS].decode("utf-8", "replace")
+        return text + "\n[tronqué]" if over else text
 
     def tracked(self) -> frozenset:
         if self._tracked is None:
@@ -135,7 +168,7 @@ def normalize_item(raw) -> dict | None:
     comments = [c.get("body") if isinstance(c, dict) else c for c in raw.get("comments") or []]
     return {"number": raw["number"], "title": _s(raw.get("title"), TITLE_CAP), "body": _s(raw.get("body"), BODY_CAP),
             "labels": labels[:50], "author": _s(author.get("login"), 100) if isinstance(author, dict) else "",
-            "createdAt": _s(raw.get("createdAt"), 40),
+            "createdAt": _s(raw.get("createdAt"), 40), "state": _s(raw.get("state"), 20),
             "comments": [_s(c, COMMENT_CAP) for c in comments if isinstance(c, str)][-MAX_COMMENTS:]}
 
 
@@ -153,30 +186,74 @@ def load_inputs(path: Path | None) -> dict:
         for it in doc.get(kind) or []:
             item = normalize_item(it)
             if item is not None:
-                out.setdefault(item["number"], item)
+                out.setdefault(item["number"], {**item, "kind": kind[:-1]})  # "issue" | "pull"
+    return out
+
+
+def triage_candidates(items: dict, coverage: dict, *, bot_login: str | None, now: float) -> list:
+    """Issue numbers worth a triage_issue job, newest first (see module docstring)."""
+    out = []
+    for n in sorted(items, reverse=True):
+        it, seen = items[n], coverage.get(f"triage|{n}")
+        if it.get("kind") != "issue" or str(it.get("state")).upper() != "OPEN":
+            continue
+        if (bot_login and it.get("author") == bot_login) or set(it.get("labels") or ()) & set(LABELS):
+            continue
+        if type(seen) in (int, float) and now - seen < TRIAGE_EVERY:
+            continue
+        out.append(n)
     return out
 
 
 # -- findings store ------------------------------------------------------------
+def _stored_finding(v) -> dict:
+    f = verdict_to_record(v)["finding"]
+    if v.status not in PUBLISHABLE:  # never published: claim + first evidence is enough to judge
+        f["evidence"] = [dict(e, quote=e["quote"][:MAX_QUOTE_KEPT]) for e in f["evidence"][:1]]
+        f["reproduction"] = f["reproduction"][:MAX_QUOTE_KEPT]
+    return f
+
+
 def merge_findings(store: dict, verdicts, now: float) -> dict:
     for v in verdicts:
         old = store.get(v.fingerprint)
         old = old if isinstance(old, dict) else {}
         first = old.get("first_seen")
         store[v.fingerprint] = {
-            "status": v.status, "models": [str(m) for m in v.models][:10],
+            "status": v.status, "models": [str(m)[:200] for m in v.models][:10],
             "notes": [str(n)[:MAX_NOTE] for n in v.notes][:MAX_NOTES],
             "first_seen": first if type(first) in (int, float) else now,
             "human": old.get("human") if old.get("human") in HUMAN else None,
-            "reason": old.get("reason") if isinstance(old.get("reason"), str) else "",
-            "finding": verdict_to_record(v)["finding"]}
-    if len(store) > MAX_FINDINGS:  # ponytail: evict oldest undecided; archive elsewhere if history matters
-        def age(k):
-            e = store[k]
-            return e.get("first_seen", 0) if isinstance(e, dict) and type(e.get("first_seen")) in (int, float) else 0
-        undecided = sorted((k for k, e in store.items() if not (isinstance(e, dict) and e.get("human") in HUMAN)), key=age)
-        for k in undecided[:len(store) - MAX_FINDINGS]:
+            "reason": old.get("reason")[:MAX_REASON] if isinstance(old.get("reason"), str) else "",
+            "finding": _stored_finding(v)}
+    return compact_findings(store)
+
+
+def _entry_size(k: str, e) -> int:  # same options as state.save_state: exact per entry, braces over-counted
+    return len(json.dumps({k: e}, ensure_ascii=False, sort_keys=True, indent=2).encode())
+
+
+def compact_findings(store: dict, budget: int = FINDINGS_BUDGET) -> dict:
+    def age(k):
+        fs = store[k].get("first_seen")
+        return (fs if type(fs) in (int, float) else 0, k)
+    for k, e in list(store.items()):
+        if not isinstance(e, dict):
             del store[k]
+        elif e.get("human") in HUMAN:
+            store[k] = {f: e.get(f) for f in JUDGED_KEYS}
+            store[k]["reason"] = str(e.get("reason") or "")[:MAX_REASON]
+    judged = sorted((k for k, e in store.items() if e.get("human") in HUMAN), key=age)
+    for k in judged[:max(0, len(judged) - MAX_JUDGED)]:
+        del store[k]
+    sizes = {k: _entry_size(k, e) for k, e in store.items()}
+    total = sum(sizes.values())
+    undecided = sorted((k for k, e in store.items() if e.get("human") not in HUMAN), key=age)
+    for k in undecided + [k for k in judged if k in store]:
+        if total <= budget:
+            break
+        total -= sizes.pop(k)
+        del store[k]
     return store
 
 

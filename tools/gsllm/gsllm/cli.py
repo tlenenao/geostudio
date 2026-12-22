@@ -4,8 +4,18 @@
 Exit codes: 0 ok (a tick that stopped on no-route/time is ok), 2 usage or validation error,
 1 internal or external failure (gh, git, provider). Output never contains an environment value:
 env vars are named, never printed. Network: only ``providers check --live`` (one minimal call per
-routable route), ``providers sync`` (one GET /models) and ``tick`` (the panel) reach a provider;
+routable route), ``providers sync`` (one GET /models, refused for a disabled provider or an unmet
+``requires_env_true`` gate so a key is never sent there; data_use consent is not required since no
+repository data is sent) and ``tick`` (the panel) reach a provider;
 ``collect``/``publish`` only run ``gh`` through the injected runner and never load a provider.
+
+Crash safety: ``tick`` and ``providers check --live`` save the state in a ``finally`` (ledger and queue
+are also checkpointed after each job), so spent quota is never forgotten, even on a crash or Ctrl-C.
+Internal error messages are redacted with sanitize.redact, which ignores values shorter than 6
+characters (masking "1" would corrupt the text): such values are not secrets by any provider's format.
+``findings accept|reject`` write the local ``--state`` directory: run them on a fresh checkout of the
+``automation/state`` branch and push it before the next tick's ``collect`` restores the state,
+otherwise the next ``persist`` overwrites the decision (one writer at a time).
 """
 from __future__ import annotations
 
@@ -31,16 +41,15 @@ from .panel import Panel
 from .publish import (_REPO, MODES, apply_plan, count_published_today, existing_fingerprints_from,
                       plan_publication, verdict_to_record)
 from .router import Need, Route, Router
-from .runtime import (Repo, catalog_items, clean, load_inputs, looks_free, merge_findings, normalize_item,
-                      write_json)
+from .runtime import (MAX_TRIAGE_PER_TICK, PUBLISHABLE, Repo, catalog_items, clean, compact_findings, load_inputs,
+                      looks_free, merge_findings, normalize_item, triage_candidates, write_json)
 from .sanitize import defang, redact
 from .state import StateError, load_state, save_state
 
 PROVIDERS_DIR = Path(__file__).resolve().parent.parent / "providers"
-PUBLISHABLE = ("confirmed", "single-family")
 PERF_FIELDS = ("ok", "fail", "accepted", "rejected")
 GH_TIMEOUT = 120
-GH_FIELDS = "number,title,body,labels,author,createdAt,comments"
+GH_FIELDS = "number,title,body,labels,author,createdAt,comments,state"
 _FP = re.compile(r"[0-9a-f]{16}\Z")
 _LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?\Z")
 _SENSITIVE = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|ACCOUNT", re.I)
@@ -160,26 +169,28 @@ def cmd_providers_check(c: Ctx) -> int:
         return 0
     panel = Panel(router, ledger, c.env, read_file=lambda path: None)
     calls = 0
-    for p in providers.values():
-        for m in p.models:
-            r = Route(p, m)
-            issue = router.route_issue(r)
-            if issue:
-                c.say(f"  {r.key} : ignoré ({clean(issue)})")
-                continue
-            calls += 1
-            try:
-                panel._ask(r, LIVE_PROMPT, Need(est_input=20, est_output=16))
-            except QuotaExceeded:
-                c.say(f"  {r.key} : quota local atteint, aucun appel")
-                continue
-            except client.ProviderError as e:
-                c.say(f"  {r.key} : échec ({e.kind})")
-                continue
-            obs = ledger.to_state()["obs"].get(r.key, {})
-            seen = ", ".join(f"{d} reste {o['remaining']}" for d, o in obs.items()) or "aucun en-tête de quota"
-            c.say(f"  {r.key} : ok ({seen})")
-    _save(c, c.args.state, {"ledger.json": ledger.to_state(), "perf.json": router.perf})
+    try:
+        for p in providers.values():
+            for m in p.models:
+                r = Route(p, m)
+                issue = router.route_issue(r)
+                if issue:
+                    c.say(f"  {r.key} : ignoré ({clean(issue)})")
+                    continue
+                calls += 1
+                try:
+                    panel._ask(r, LIVE_PROMPT, Need(est_input=20, est_output=16))
+                except QuotaExceeded:
+                    c.say(f"  {r.key} : quota local atteint, aucun appel")
+                    continue
+                except client.ProviderError as e:
+                    c.say(f"  {r.key} : échec ({e.kind})")
+                    continue
+                obs = ledger.to_state()["obs"].get(r.key, {})
+                seen = ", ".join(f"{d} reste {o['remaining']}" for d, o in obs.items()) or "aucun en-tête de quota"
+                c.say(f"  {r.key} : ok ({seen})")
+    finally:  # the spend of the routes already probed is never lost
+        _save(c, c.args.state, {"ledger.json": ledger.to_state(), "perf.json": router.perf})
     c.say(f"{calls} appel(s) ; quotas observés enregistrés dans {c.args.state}/ledger.json")
     return 0
 
@@ -189,6 +200,9 @@ def cmd_providers_sync(c: Ctx) -> int:
     p = providers.get(c.args.id)
     if p is None:
         raise UsageError(f"fournisseur inconnu : {c.args.id!r} (connus : {', '.join(sorted(providers))})")
+    issues = Router(providers, Ledger(), c.env).provider_issues(p, consent=False)
+    if issues:
+        raise UsageError(f"{p.id} : catalogue non interrogé, la clé n'est pas envoyée ({' ; '.join(issues)})")
     try:
         items = catalog_items(client.list_models(p, c.env))
     except client.ProviderError as e:
@@ -262,19 +276,37 @@ def cmd_tick(c: Ctx) -> int:
     queue = Queue(st.get("queue.json", {}), rules)
     coverage = st.get("coverage.json", {})
     store = st.get("findings.json", {})
+    out = Path(c.args.out or c.args.state)
+    verdicts_out = Path(c.args.verdicts_out) if c.args.verdicts_out else out / "verdicts" / "verdicts.json"
     panel = Panel(router, ledger, c.env, repo.read_file)
     ctx = JobContext(panel, repo.read_file, repo.git_diff, repo.git_log, issues.get, repo.module_files)
-    report = Tick(queue=queue, coverage=coverage, modules=rules.modules, themes=rules.themes,
-                  is_runnable=routable(router), max_seconds=c.args.max_seconds, max_jobs=c.args.max_jobs,
-                  clock=c.clock, ctx=ctx).run()
-    merge_findings(store, report.verdicts, c.clock())
-    out = Path(c.args.out or c.args.state)
+
+    def checkpoint() -> None:
+        _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state()})
+    try:
+        queued = {j["id"] for j in queue.to_state()["jobs"]}
+        added = 0
+        for n in triage_candidates(issues, coverage, bot_login=c.args.bot_login, now=c.clock()):
+            if added >= MAX_TRIAGE_PER_TICK:
+                break
+            if f"triage:{n}" in queued:
+                continue
+            try:
+                queue.push(Job(f"triage:{n}", "triage_issue", {"number": n}, 20, float(c.clock())))
+                added += 1
+            except ValueError:
+                continue
+        report = Tick(queue=queue, coverage=coverage, modules=rules.modules, themes=rules.themes,
+                      is_runnable=routable(router), max_seconds=c.args.max_seconds, max_jobs=c.args.max_jobs,
+                      clock=c.clock, ctx=ctx, checkpoint=checkpoint).run()
+        merge_findings(store, report.verdicts, c.clock())
+    finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage and merged findings are kept
+        _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(), "perf.json": router.perf,
+                       "coverage.json": coverage, "findings.json": compact_findings(store)})
     publishable = [verdict_to_record(v) for v in report.verdicts if v.status in PUBLISHABLE]
-    _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(), "perf.json": router.perf,
-                   "coverage.json": coverage, "findings.json": store})
-    write_json(out / "verdicts.json", publishable)
+    write_json(verdicts_out, publishable)
     c.say(f"tick : {report.jobs_run} job(s), arrêt={report.stopped}, {len(report.verdicts)} verdict(s) dont "
-          f"{len(publishable)} publiable(s), {panel.calls_made} appel(s), file={len(queue)}")
+          f"{len(publishable)} publiable(s), {added} triage(s) mis en file, {panel.calls_made} appel(s), file={len(queue)}")
     return 0
 
 
@@ -324,8 +356,8 @@ def _judge(c: Ctx, accepted: bool) -> int:
     perf = _perf(st.get("perf.json"))
     models = [m for m in entry.get("models") or [] if isinstance(m, str)]
     record_feedback(perf, models, accepted)
-    entry["human"], entry["reason"] = ("accepted" if accepted else "rejected"), c.args.reason or ""
-    _save(c, c.args.state, {"perf.json": perf, "findings.json": store})
+    entry["human"], entry["reason"] = ("accepted" if accepted else "rejected"), (c.args.reason or "")[:500]
+    _save(c, c.args.state, {"perf.json": perf, "findings.json": compact_findings(store)})
     c.say(f"{c.args.fp} : {entry['human']} ; perf mise à jour pour {', '.join(models) or 'aucun modèle'}")
     return 0
 
@@ -439,7 +471,10 @@ def _parser() -> argparse.ArgumentParser:
     add(sub, "challenge", cmd_challenge).add_argument("--range", required=True)
     p = add(sub, "tick", cmd_tick)
     p.add_argument("--inputs")
-    p.add_argument("--out", help="répertoire de sortie (défaut : --state)")
+    p.add_argument("--out", help="répertoire de sortie de l'état (défaut : --state)")
+    p.add_argument("--verdicts-out", help="fichier des verdicts publiables (défaut : <out>/verdicts/verdicts.json, "
+                   "sous-répertoire jamais vu par validate-tree : persist ne copie que les STATE_FILES)")
+    p.add_argument("--bot-login", default="github-actions[bot]", help="auteur des issues du bot, jamais trié")
     p.add_argument("--max-seconds", type=_positive, default=1500)
     p.add_argument("--max-jobs", type=_positive, default=12)
     fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)

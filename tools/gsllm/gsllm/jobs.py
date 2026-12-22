@@ -18,7 +18,10 @@ Contracts:
   left in the queue only because they were already tried (aborted) in this tick.
 - A runner raises JobAborted when the panel aborted (or input is missing). Tick re-queues a retryable
   abort with ``attempts + 1`` (not retried in the same tick), drops it after MAX_ATTEMPTS, never
-  updates coverage for it, and stops on a "no-route" abort.
+  updates coverage for it, and stops on a "no-route" abort. Any other exception drops the job with
+  ``erreur interne : <ExcType>`` (never the message) and marks it covered, so a poison job is not
+  replayed. ``checkpoint`` (optional) runs after each job. Coverage keys: ``module|theme`` (audit) and
+  ``triage|<number>`` (triage, recorded when it completes or is dropped for good).
 - triage_issue: only ``stale-issue`` verdicts keep the Panel status; any other outcome is an
   ``unverified`` (never published) verdict with an explanatory note. ``duplicate`` is not produced
   (no issue index in the context yet).
@@ -388,15 +391,18 @@ class TickReport:
 
 class Tick:
     def __init__(self, *, queue: Queue, coverage: dict, modules, themes, is_runnable, max_seconds: float,
-                 max_jobs: int, clock=time.time, runners: dict | None = None, ctx: JobContext | None = None):
+                 max_jobs: int, clock=time.time, runners: dict | None = None, ctx: JobContext | None = None,
+                 checkpoint: Callable[[], None] | None = None):
         self.queue, self.coverage, self.modules, self.themes = queue, coverage, modules, themes
         self.is_runnable, self.max_seconds, self.max_jobs, self.clock = is_runnable, max_seconds, max_jobs, clock
         self.runners = runners if runners is not None else {k: t.run for k, t in JOB_TYPES.items()}
-        self.ctx = ctx
+        self.ctx, self.checkpoint = ctx, checkpoint
 
     def _covered(self, job: Job) -> None:
         if job.type == "audit_module":
             self.coverage[f"{job.params['module']}|{job.params['theme']}"] = self.clock()
+        elif job.type == "triage_issue":
+            self.coverage[f"triage|{job.params['number']}"] = self.clock()
 
     def run(self) -> TickReport:
         start, report, tried, rejected, refilled = self.clock(), TickReport(0), set(), set(), False
@@ -439,6 +445,13 @@ class Tick:
                     report.stopped = "no-route"
                     break
                 continue
+            except Exception as e:  # noqa: BLE001 - a poison job never stops the tick; its message may hold secrets
+                self.queue.drop(job, f"erreur interne : {type(e).__name__}")
+                self._covered(job)  # the rotation / auto-triage move on instead of replaying it every tick
+                continue
+            finally:
+                if self.checkpoint is not None:
+                    self.checkpoint()
             report.jobs_run += 1
             report.verdicts.extend(out)
             self._covered(job)
