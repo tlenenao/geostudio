@@ -283,9 +283,9 @@ def cmd_tick(c: Ctx) -> int:
 
     def checkpoint() -> None:
         _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state()})
+    tick, added = None, 0
     try:
         queued = {j["id"] for j in queue.to_state()["jobs"]}
-        added = 0
         for n in triage_candidates(issues, coverage, bot_login=c.args.bot_login, now=c.clock()):
             if added >= MAX_TRIAGE_PER_TICK:
                 break
@@ -296,15 +296,22 @@ def cmd_tick(c: Ctx) -> int:
                 added += 1
             except ValueError:
                 continue
-        report = Tick(queue=queue, coverage=coverage, modules=rules.modules, themes=rules.themes,
-                      is_runnable=routable(router), max_seconds=c.args.max_seconds, max_jobs=c.args.max_jobs,
-                      clock=c.clock, ctx=ctx, checkpoint=checkpoint).run()
-        merge_findings(store, report.verdicts, c.clock())
-    finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage and merged findings are kept
-        _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(), "perf.json": router.perf,
-                       "coverage.json": coverage, "findings.json": compact_findings(store)})
-    publishable = [verdict_to_record(v) for v in report.verdicts if v.status in PUBLISHABLE]
-    write_json(verdicts_out, publishable)
+        tick = Tick(queue=queue, coverage=coverage, modules=() if c.args.no_rotation else rules.modules,
+                    themes=rules.themes, is_runnable=routable(router), max_seconds=c.args.max_seconds,
+                    max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint)
+        tick.run()
+    finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
+        verdicts = tick.report.verdicts if tick is not None else []
+        try:
+            # a fingerprint a human already judged is never re-emitted (a rejected finding stays unpublished)
+            judged = {fp for fp, e in store.items() if isinstance(e, dict) and e.get("human") is not None}
+            merge_findings(store, verdicts, c.clock())
+            publishable = [verdict_to_record(v) for v in verdicts if v.status in PUBLISHABLE and v.fingerprint not in judged]
+            write_json(verdicts_out, publishable)
+        finally:
+            _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(), "perf.json": router.perf,
+                           "coverage.json": coverage, "findings.json": compact_findings(store)})
+    report = tick.report
     c.say(f"tick : {report.jobs_run} job(s), arrêt={report.stopped}, {len(report.verdicts)} verdict(s) dont "
           f"{len(publishable)} publiable(s), {added} triage(s) mis en file, {panel.calls_made} appel(s), file={len(queue)}")
     return 0
@@ -477,6 +484,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--bot-login", default="app/github-actions", help="auteur des issues du bot, jamais trié")
     p.add_argument("--max-seconds", type=_positive, default=1500)
     p.add_argument("--max-jobs", type=_positive, default=12)
+    p.add_argument("--no-rotation", action="store_true",
+                   help="aucun audit de rotation : seuls les jobs en file tournent (revue de PR)")
     fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)
     p = add(fnd, "list", cmd_findings_list)
     p.add_argument("--status")

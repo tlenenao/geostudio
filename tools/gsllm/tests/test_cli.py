@@ -14,7 +14,7 @@ from gsllm.findings import Evidence, Finding, fingerprint
 from gsllm.publish import verdict_to_record
 from gsllm.panel import Verdict
 from gsllm import jobs
-from gsllm.runtime import MAX_GIT_CHARS, Repo, compact_findings, merge_findings
+from gsllm.runtime import MAX_GIT_CHARS, Repo, compact_findings, merge_findings, normalize_item
 from gsllm.state import MAX_BYTES
 from gsllm.state import load_state, save_state
 from tests.fake_provider import FakeProvider, Response
@@ -482,6 +482,14 @@ class CollectTests(CliCase):
             self.assertIs(kw["shell"], False)
         self.assertNotIn(SECRET, out + err)
 
+    def test_normalize_item_is_idempotent(self):
+        raw = {"number": 2, "title": "t", "body": "b", "labels": [{"name": "llm-finding"}], "state": "OPEN",
+               "author": {"login": "app/github-actions", "is_bot": True}, "createdAt": "x", "comments": [{"body": "c"}]}
+        once = normalize_item(raw)
+        self.assertEqual((once["labels"], once["author"], once["author_is_bot"]), (["llm-finding"], "app/github-actions", True))
+        self.assertEqual(normalize_item(once), once)
+        self.assertFalse(normalize_item(dict(once, author_is_bot="true"))["author_is_bot"])  # exactly True only
+
     def test_collect_gh_failure_is_exit_1(self):
         runner = FakeRunner({("gh",): (1, "")})
         self.assertEqual(self.run_cli("collect", "--out", str(self.root / "in"), runner=runner)[0], 1)
@@ -672,6 +680,38 @@ class TickTests(CliCase):
         _, triage = self.tick_with_inputs([self.issue(n) for n in range(10, 16)])
         self.assertEqual(len(triage), 3)
 
+    def test_no_rotation_runs_only_queued_jobs(self):
+        repo = self.make_repo()
+        fp_server = self.fake([Response(200, {"choices": [{"message": {"content": '{"findings": []}'}}],
+                                              "usage": {"prompt_tokens": 10, "completion_tokens": 10}})] * 3)
+        manifest(self.prov, "a", fp_server.base_url)
+        code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(self.root / "out"), "--no-rotation",
+                                      env={"A_KEY": SECRET}, runner=subprocess.run)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(fp_server.requests, [])
+        self.assertIn("queue-empty", out)
+        self.assertEqual(load_state(self.root / "out")["coverage.json"], {})
+
+    def test_interrupt_after_a_job_keeps_its_findings_and_verdicts(self):
+        repo = self.make_repo()
+        v = Verdict(finding(), fingerprint(finding()), "confirmed", ("a/a/m", "b/b/m"), ())
+
+        def one_then_interrupt(job, ctx):
+            if job.id.startswith("audit:core:correctness"):
+                return [v]
+            raise KeyboardInterrupt
+        manifest(self.prov, "a", models=["a/m"])
+        out_dir = self.root / "out"
+        with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(one_then_interrupt,
+                                                                          {"module": "module", "theme": "theme"})}), \
+                mock.patch("gsllm.cli.routable", return_value=lambda job: True):
+            with self.assertRaises(KeyboardInterrupt):
+                self.run_cli("--checkout", str(repo), "tick", "--out", str(out_dir), "--max-jobs", "3",
+                             env={"A_KEY": SECRET}, runner=subprocess.run)
+        (rec,) = json.loads((out_dir / "verdicts" / "verdicts.json").read_text())
+        self.assertEqual(rec["fingerprint"], v.fingerprint)
+        self.assertIn(v.fingerprint, load_state(out_dir)["findings.json"])
+
     def test_non_git_checkout_is_exit_2(self):
         code, _, err = self.run_cli("--checkout", str(self.root), "tick", runner=subprocess.run)
         self.assertEqual(code, 2, err)
@@ -697,13 +737,64 @@ class TickTests(CliCase):
                                       runner=subprocess.run)
         self.assertEqual(code, 0, err)
         self.assertEqual(len(fp_server.requests), 1)
-        (rec,) = json.loads((out_dir / "verdicts" / "verdicts.json").read_text())
-        self.assertEqual((rec["fingerprint"], rec["status"]), (fp, "single-family"))
+        # already judged by a human: never re-emitted, even if the machine status is publishable
+        self.assertEqual(json.loads((out_dir / "verdicts" / "verdicts.json").read_text()), [])
         st = load_state(out_dir)
         self.assertEqual((st["findings.json"][fp]["human"], st["findings.json"][fp]["first_seen"]), ("rejected", 5.0))
         self.assertEqual(st["findings.json"][fp]["status"], "single-family")
         self.assertIn("core|correctness", st["coverage.json"])
         self.assertNotIn(SECRET, out + err + json.dumps(st))
+
+
+class EndToEndTests(CliCase):
+    """collect -> tick -> publish through main() only: no internal module mocked."""
+
+    def test_collect_tick_publish_chain(self):
+        repo = self.make_repo()
+        ev = [{"path": "core/a.py", "line_start": 1, "line_end": 1, "quote": "value = compute(1, 2)"}]
+        new = {"kind": "bug", "severity": "high", "claim": "nouveau défaut", "reproduction": "r", "confidence": 0.9,
+               "evidence": ev}
+        judged = dict(new, kind="security", claim="déjà rejeté")
+        judged_fp = fingerprint(Finding("security", "high", "x", (Evidence("core/a.py", 1, 1, ev[0]["quote"]),), "r", 0.9))
+        save_state(self.state, {"findings.json": {judged_fp: {"status": "confirmed", "models": [], "notes": [],
+                                                              "first_seen": 5.0, "human": "rejected", "reason": "non"}}})
+        usage = {"prompt_tokens": 10, "completion_tokens": 10}
+        a = self.fake([Response(200, {"choices": [{"message": {"content": json.dumps({"findings": [new, judged]})}}],
+                                      "usage": usage})] * 2)
+        upheld = {"choices": [{"message": {"content": '{"verdict": "upheld", "reason": "tient"}'}}], "usage": usage}
+        b = self.fake([Response(200, upheld)] * 4)
+        manifest(self.prov, "a", a.base_url)
+        manifest(self.prov, "b", b.base_url)
+        bot = {"id": "", "is_bot": True, "login": "app/github-actions", "name": ""}
+        issues = [{"number": 1, "title": "court", "body": "", "labels": [], "author": {"login": "alice", "is_bot": False},
+                   "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": "OPEN"},
+                  {"number": 2, "title": "[llm] x", "body": "b" * 200, "labels": [{"name": "llm-finding"}],
+                   "author": bot, "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": "OPEN"}]
+        pulls = [{"number": 3, "title": "pr", "body": "", "labels": [], "author": {"login": "alice"},
+                  "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": "OPEN"}]
+        d = self.root / "run"
+        gh = FakeRunner({("gh", "issue", "list"): (0, json.dumps(issues)), ("gh", "pr", "list"): (0, json.dumps(pulls))})
+        code, _, err = self.run_cli("collect", "--out", str(d), runner=gh)
+        self.assertEqual(code, 0, err)
+        code, out, err = self.run_cli("--checkout", str(repo), "tick", "--inputs", str(d / "inputs.json"),
+                                      "--out", str(d / "out"), "--max-jobs", "2", "--bot-login", "app/github-actions",
+                                      env={"A_KEY": SECRET, "B_KEY": SECRET}, runner=subprocess.run)
+        self.assertEqual(code, 0, err)
+        st = load_state(d / "out")
+        queued = {j["id"] for j in st["queue.json"]["jobs"]}
+        self.assertTrue("triage|1" in st["coverage.json"] or "triage:1" in queued)  # human issue: triaged
+        self.assertFalse("triage|2" in st["coverage.json"] or "triage:2" in queued)  # bot issue: never
+        verdicts = json.loads((d / "out" / "verdicts" / "verdicts.json").read_text())
+        self.assertEqual([(v["finding"]["claim"], v["status"]) for v in verdicts], [("nouveau défaut", "confirmed")])
+        self.assertEqual(st["findings.json"][judged_fp]["human"], "rejected")
+        code, out, err = self.run_cli("publish", "--verdicts", str(d / "out" / "verdicts" / "verdicts.json"),
+                                      "--repo", "o/r", "--bot-login", "app/github-actions", "--mode", "dry-run",
+                                      "--limit", "1000", runner=FakeRunner({("gh", "issue", "list"): (0, "[]")}))
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 à créer", out)
+        self.assertIn("[llm] nouveau défaut", out)
+        self.assertNotIn("déjà rejeté", out)
+        self.assertNotIn(SECRET, out + err)
 
 
 if __name__ == "__main__":

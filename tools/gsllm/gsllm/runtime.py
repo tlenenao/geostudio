@@ -160,15 +160,22 @@ def _s(v, cap: int) -> str:
 
 
 def normalize_item(raw) -> dict | None:
-    """One `gh issue/pr list --json` item -> capped, typed dict; None if unusable."""
+    """One `gh issue/pr list --json` item -> capped, typed dict; None if unusable.
+
+    Idempotent: an already normalized item (labels as strings, author as a string + author_is_bot,
+    as written by ``collect``) normalizes to itself, so ``load_inputs`` keeps labels and author."""
     if not isinstance(raw, dict) or type(raw.get("number")) is not int or raw["number"] <= 0:
         return None
-    labels = [lb["name"][:100] for lb in raw.get("labels") or [] if isinstance(lb, dict) and isinstance(lb.get("name"), str)]
+    labels = [(lb.get("name") if isinstance(lb, dict) else lb) for lb in raw.get("labels") or []]
     author = raw.get("author")
+    if isinstance(author, dict):
+        login, is_bot = author.get("login"), author.get("is_bot") is True
+    else:
+        login, is_bot = author, raw.get("author_is_bot") is True
     comments = [c.get("body") if isinstance(c, dict) else c for c in raw.get("comments") or []]
     return {"number": raw["number"], "title": _s(raw.get("title"), TITLE_CAP), "body": _s(raw.get("body"), BODY_CAP),
-            "labels": labels[:50], "author": _s(author.get("login"), 100) if isinstance(author, dict) else "",
-            "author_is_bot": isinstance(author, dict) and author.get("is_bot") is True,
+            "labels": [lb[:100] for lb in labels if isinstance(lb, str)][:50], "author": _s(login, 100),
+            "author_is_bot": is_bot,
             "createdAt": _s(raw.get("createdAt"), 40), "state": _s(raw.get("state"), 20),
             "comments": [_s(c, COMMENT_CAP) for c in comments if isinstance(c, str)][-MAX_COMMENTS:]}
 

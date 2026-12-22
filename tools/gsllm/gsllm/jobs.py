@@ -397,6 +397,7 @@ class Tick:
         self.is_runnable, self.max_seconds, self.max_jobs, self.clock = is_runnable, max_seconds, max_jobs, clock
         self.runners = runners if runners is not None else {k: t.run for k, t in JOB_TYPES.items()}
         self.ctx, self.checkpoint = ctx, checkpoint
+        self.report = TickReport(0)  # live during run(): the caller keeps finished verdicts on a crash/Ctrl-C
 
     def _covered(self, job: Job) -> None:
         if job.type == "audit_module":
@@ -405,7 +406,8 @@ class Tick:
             self.coverage[f"triage|{job.params['number']}"] = self.clock()
 
     def run(self) -> TickReport:
-        start, report, tried, rejected, refilled = self.clock(), TickReport(0), set(), set(), False
+        self.report = report = TickReport(0)
+        start, tried, rejected, refilled = self.clock(), set(), set(), False
 
         def ok(j: Job) -> bool:
             if j.id in tried:
