@@ -3,12 +3,13 @@
 // CopilotPanel.tsx (SP-20), neutre vis-à-vis du type de contexte
 // (AppConfig, SQL brut, état de requête visuelle...). Chaque appelant
 // fournit son propre contextPayload/clientTools/onClientOps.
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { ApiError } from "../../api/ApiError";
 import { useMe } from "../../api/hooks";
 import { useItemClient } from "../../api/ItemClientProvider";
 import type {
+  AppConfig,
   CopilotClientOp,
   CopilotMessage,
   CopilotSurface,
@@ -20,6 +21,8 @@ import { useMcpToken } from "./useMcpToken";
 import "../../i18n/domains/automation";
 import { qk } from "../../api/queryKeys";
 import { Textarea } from "../../ui/kit/Textarea";
+import { AppRenderer } from "../AppRenderer";
+import { ephemeralUiDocument } from "./ephemeralUi";
 
 // Bornes du cœur (core/app/copilot/routes.py : MAX_MESSAGE_CHARS,
 // MAX_HISTORY_MESSAGES, MAX_HISTORY_MESSAGE_CHARS) — au-delà, 422 (P07.04).
@@ -136,6 +139,10 @@ export function CopilotChat({
   const [lastOpsSummary, setLastOpsSummary] = useState<string[]>([]);
   // j11-012 : écriture proposée par le copilote, en attente d'un clic humain.
   const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
+  // ADR 0043 § 3/§ 8 : dernière surface éphémère, en mémoire seulement (ni cœur ni historique
+  // local) ; perdue au démontage du panneau. `replyIndex` : message de l'assistant qui la nomme.
+  const [ephemeral, setEphemeral] = useState<{ doc: AppConfig; replyIndex: number } | null>(null);
+  const replyIdPrefix = useId();
 
   async function confirmWrite(write: PendingWrite) {
     setPendingWrite(null);
@@ -204,6 +211,11 @@ export function CopilotChat({
       );
       if (ac.signal.aborted) return;
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
+      const uiOp = result.clientOps.find((o) => o.op === RENDER_EPHEMERAL_UI_OP);
+      const uiDoc = uiOp ? ephemeralUiDocument(uiOp.args) : null;
+      setEphemeral(uiDoc ? { doc: uiDoc, replyIndex: nextHistory.length } : null);
+      const uiDropped =
+        uiOp && !uiDoc ? [t("copilot.opDropped", { op: RENDER_EPHEMERAL_UI_OP })] : [];
       const writeOp = result.clientOps.find((o) => o.op === "confirmWrite");
       if (writeOp) setPendingWrite(writeOp.args as PendingWrite);
       result.clientOps = result.clientOps.filter(
@@ -215,16 +227,17 @@ export function CopilotChat({
         // venait d'abandonner silencieusement (SQL vide, filtres tous
         // invalides, métrique non conforme au schéma).
         const applied = onClientOps(result.clientOps);
-        setLastOpsSummary(
-          result.clientOps.map((o, i) => {
+        setLastOpsSummary([
+          ...uiDropped,
+          ...result.clientOps.map((o, i) => {
             const outcome = Array.isArray(applied) ? applied[i] : true;
             if (typeof outcome === "string") return outcome;
             if (outcome !== true) return t("copilot.opDropped", { op: o.op });
             return opLabels[o.op] ?? t("copilot.opUnknownIgnored", { op: o.op });
           }),
-        );
+        ]);
       } else {
-        setLastOpsSummary([]);
+        setLastOpsSummary(uiDropped);
       }
       onExchange?.({ message, opsCount: result.clientOps.length, status: "ok" });
     } catch (e) {
@@ -246,11 +259,28 @@ export function CopilotChat({
       {queryClient && <ProviderNotice />}
       <div className="flex max-h-64 flex-col gap-2 overflow-auto">
         {history.map((m, i) => (
-          <p key={i} className={m.role === "user" ? "font-medium" : "text-ink-2"}>
+          <p
+            key={i}
+            id={`${replyIdPrefix}-${i}`}
+            className={m.role === "user" ? "font-medium" : "text-ink-2"}
+          >
             {m.content}
           </p>
         ))}
       </div>
+      {ephemeral && queryClient && (
+        // Carte bornée, nommée par la réponse qui l'introduit ; atteignable au clavier (§ 9).
+        // `preview` : ni éditable ni enregistrée (§ 3).
+        <section
+          aria-labelledby={`${replyIdPrefix}-${ephemeral.replyIndex}`}
+          // Région défilante : focalisable pour défiler au clavier (axe scrollable-region-focusable).
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          className="max-h-96 overflow-auto rounded-md border border-rule"
+        >
+          <AppRenderer config={ephemeral.doc} mode="preview" />
+        </section>
+      )}
       <div className="flex flex-col gap-1">
         <Textarea
           aria-label={t("copilot.messageAria")}
