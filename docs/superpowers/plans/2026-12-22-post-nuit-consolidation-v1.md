@@ -149,13 +149,14 @@ Couloirs proposés : **A** = R, O, D · **B** = S, Q · **C** = P, G (C garde le
 
 R 12 · S 18 · O 10 · Q 16 · P 22 · D 10 · G 8.
 
-## Points à arbitrer par Tanguy avant lancement
+## Décisions de Tanguy (2026-12-22)
 
-1. **Ordre** : release d'abord (R), ou parallèle dès le départ ? Recommandation : R puis le reste.
-2. **S05 (MFA élargie)** et **P22 (multi-tenant)** touchent des choix produit : confirmer avant de les confier à un agent.
-3. **S13 (antivirus)** ajoute un conteneur optionnel : accepté en profil ?
-4. **Q10 (mutation)** consomme du temps CI : seuil non bloquant au début ?
-5. **S18 / A21** : l'option 4 de l'ADR 0038 est une décision UX, pas technique.
+1. **Ordre** : R d'abord, puis S et O, puis Q et P ; D et G au fil de l'eau.
+2. **S05** : MFA obligatoire pour les administrateurs, option par rôle pour les autres ; le cœur lit la force d'authentification (`acr`).
+3. **P22** : une instance dédiée par organisation, écrit dans un ADR et outillé (garde, tests).
+4. **S13** : ClamAV en profil Docker optionnel, éteint par défaut.
+5. **Q10** : mutation non bloquante, rapport hebdomadaire, seuil durci après 4 semaines.
+6. **S18 / A21** : avertissement unique avant la première collecte hors ligne, rejoué si les données sensibles changent.
 
 ## Hors périmètre (déjà dans le run de nuit)
 
