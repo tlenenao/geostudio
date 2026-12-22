@@ -77,12 +77,9 @@ def _allowed(url: str, hosts: tuple) -> bool:
     m = re.match(r"(?i)(?:https?:)?//(.*)\Z", url, re.S)
     if not m:
         return False
-    bare = m.group(1).lower()
-    for h in hosts:
-        h = h.lower()
-        if bare == h or (bare.startswith(h) and bare[len(h)] in "/?#"):
-            return True
-    return False
+    # Comparaison par segments (hôte puis chemin), jamais par préfixe de chaîne : `github.com/x/yz` n'est pas `github.com/x/y`.
+    segments = re.split(r"[?#]", m.group(1).lower(), maxsplit=1)[0].split("/")
+    return any(segments[: len(h.split("/"))] == h.lower().split("/") for h in hosts)
 
 
 def defang(text: str, *, max_chars: int = 2000, allowed_hosts: tuple = ("github.com/tlenenao/geostudio",)) -> str:
