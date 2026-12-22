@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import io
 import json
 import zipfile
 
@@ -35,7 +34,7 @@ def test_bundle_contains_runtime_assets_and_frozen_config(tmp_path):
 
     zip_bytes = build_bundle_zip(_config(), runtime_dir=str(runtime_dir))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         names = set(zf.namelist())
         assert "index.html" in names  # index.export.html renamed at zip root
         assert "assets/export-abc123.js" in names
@@ -62,7 +61,7 @@ def test_bundle_includes_connection_json_when_provided(tmp_path):
         connection={"coreUrl": "https://core.example.org"},
     )
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         assert "geostudio-connection.json" in zf.namelist()
         payload = zf.read("geostudio-connection.json").decode("utf-8")
         assert json.loads(payload)["coreUrl"] == "https://core.example.org"
@@ -75,7 +74,7 @@ def test_bundle_omits_connection_json_by_default(tmp_path):
 
     zip_bytes = build_bundle_zip(_config(), runtime_dir=str(runtime_dir))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         assert "geostudio-connection.json" not in zf.namelist()
 
 
@@ -94,7 +93,7 @@ def test_standalone_bundle_contains_data_manifest_and_compose(tmp_path, monkeypa
 
     zip_bytes = build_standalone_bundle_zip(_config(), snapshot_dir=str(snapshot_src))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         names = set(zf.namelist())
         assert "data/geostudio-app-config.json" in names
         assert "data/manifest.json" in names
@@ -115,7 +114,7 @@ def test_standalone_compose_pins_image_to_exporting_core_version(tmp_path, monke
     monkeypatch.setenv("GEOSTUDIO_VERSION", "v1.2.3")
     snapshot_src = _write_snapshot_fixture(tmp_path)
     zip_bytes = build_standalone_bundle_zip(_config(), snapshot_dir=str(snapshot_src))
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         compose = zf.read("docker-compose.yml").decode("utf-8")
     assert "geostudio-appexport-standalone:v1.2.3" in compose
 
@@ -127,7 +126,7 @@ def test_standalone_bundle_with_empty_snapshot_dir(tmp_path):
 
     zip_bytes = build_standalone_bundle_zip(_config(), snapshot_dir=str(snapshot_src))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         names = set(zf.namelist())
         assert "data/manifest.json" in names
         assert "data/geostudio-app-config.json" in names
@@ -149,7 +148,7 @@ def test_bundle_includes_extension_sandbox_frame(tmp_path):
 
     zip_bytes = build_bundle_zip(_config(), runtime_dir=str(runtime_dir))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         assert zf.read("sandbox/frame.html") == b"<html>frame</html>"
         assert "sandbox/bridge.js" in zf.namelist()
 
@@ -164,6 +163,6 @@ def test_bundle_copies_sandbox_subdirectories(tmp_path):
 
     zip_bytes = build_bundle_zip(_config(), runtime_dir=str(runtime_dir))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         assert zf.read("sandbox/lib/util.js") == b"// util"
         assert "sandbox/frame.html" in zf.namelist()

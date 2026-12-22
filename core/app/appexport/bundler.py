@@ -13,13 +13,30 @@ cœur d'origine ; sa présence/absence dans le zip est le seul signal dont
 entry.tsx a besoin pour choisir createItemClient (réseau réel) vs
 createStaticItemClient (aucun réseau)."""
 
-import io
 import json
 import os
+import tempfile
 import zipfile
+from typing import IO
 
 from app.configs.schemas import BuilderConfig
 from app.settings import get_settings
+
+# En mémoire jusqu'à 8 Mio, sur disque au-delà : le zip n'est jamais matérialisé en RAM.
+_SPOOL_BYTES = 8 * 1024 * 1024
+
+
+def _spooled_zip(fill) -> IO[bytes]:
+    """Construit un zip dans un fichier temporaire, rembobiné ; l'appelant le ferme."""
+    spool = tempfile.SpooledTemporaryFile(max_size=_SPOOL_BYTES)  # noqa: SIM115
+    try:
+        with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as zf:
+            fill(zf)
+        spool.seek(0)
+    except BaseException:
+        spool.close()
+        raise
+    return spool
 
 
 def build_bundle_zip(
@@ -27,20 +44,17 @@ def build_bundle_zip(
     *,
     runtime_dir: str,
     connection: dict | None = None,
-) -> bytes:
+) -> IO[bytes]:
     entry_path = os.path.join(runtime_dir, "index.export.html")
     if not os.path.isfile(entry_path):
         raise FileNotFoundError(f"export runtime not found at {entry_path}")
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        with open(entry_path, "rb") as f:
-            zf.writestr("index.html", f.read())
+    def fill(zf: zipfile.ZipFile) -> None:
+        zf.write(entry_path, "index.html")
         assets_dir = os.path.join(runtime_dir, "assets")
         if os.path.isdir(assets_dir):
             for name in os.listdir(assets_dir):
-                with open(os.path.join(assets_dir, name), "rb") as f:
-                    zf.writestr(f"assets/{name}", f.read())
+                zf.write(os.path.join(assets_dir, name), f"assets/{name}")
         # Frame et pont de la sandbox des extensions (D6) : sans eux, un widget d'extension
         # isolé ne se monte pas dans le zip exporté (publicDir de Vite → dist-export/sandbox).
         # Copie récursive (suivi revue t14) : un sous-dossier ne casse ni ne se perd.
@@ -53,7 +67,8 @@ def build_bundle_zip(
         zf.writestr("geostudio-app-config.json", config.model_dump_json(by_alias=True))
         if connection is not None:
             zf.writestr("geostudio-connection.json", json.dumps(connection))
-    return buf.getvalue()
+
+    return _spooled_zip(fill)
 
 
 _STANDALONE_COMPOSE = """\
@@ -88,11 +103,11 @@ l'instantané.
 """
 
 
-def build_standalone_bundle_zip(config: BuilderConfig, *, snapshot_dir: str) -> bytes:
+def build_standalone_bundle_zip(config: BuilderConfig, *, snapshot_dir: str) -> IO[bytes]:
     if not os.path.isdir(snapshot_dir):
         raise FileNotFoundError(f"snapshot directory not found at {snapshot_dir}")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+
+    def fill(zf: zipfile.ZipFile) -> None:
         zf.writestr("data/geostudio-app-config.json", config.model_dump_json(by_alias=True))
         for root, _dirs, files in os.walk(snapshot_dir):
             for name in files:
@@ -104,4 +119,5 @@ def build_standalone_bundle_zip(config: BuilderConfig, *, snapshot_dir: str) -> 
         tag = get_settings().geostudio_version or "latest"
         zf.writestr("docker-compose.yml", _STANDALONE_COMPOSE.replace("{tag}", tag))
         zf.writestr("README.md", _STANDALONE_README)
-    return buf.getvalue()
+
+    return _spooled_zip(fill)
