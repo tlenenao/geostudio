@@ -422,11 +422,10 @@ class _Walker:
 
 
 # Tout ce que marked (GFM) peut rendre en lien, image ou HTML brut : lien/image en ligne ou
-# par référence (`](`, `] (`, `]:`), balise/autolien `<x`, autolien GFM nu (schéma, www.,
-# courriel). Volontairement large : un faux positif est un refus typé, pas une fuite.
-_LINKISH = re.compile(
-    r"\]\s*[(:\[]|<[A-Za-z/!?]|\b[A-Za-z][A-Za-z0-9+.-]*:(?://|[^\s]*@)|\bwww\.|\w@\w"
-)
+# par référence (`](`, `] (`, `]:`), balise/autolien `<x`, autolien GFM nu (`://`, `www.`,
+# courriel). Sans `\b` : marked lie `_https://…`/`_www.…`, et une partie locale de courriel
+# en ponctuation (`-@x.org`). Volontairement large : un faux positif est un refus typé.
+_LINKISH = re.compile(r"\]\s*[(:\[]|<[A-Za-z/!?]|://|www\.|\S@\S", re.IGNORECASE)
 
 
 def _escape(text: str) -> str:
