@@ -44,10 +44,15 @@ jobs:
           PYTHONPATH: tools/gsllm
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # base.sha est la pointe de la base, pas la bifurcation : sans merge-base, le diff contiendrait
+        # à l'envers tout ce qui a atterri sur la base depuis. fetch-depth 0 : l'historique est complet.
         run: |
           git fetch --no-tags origin "$HEAD_SHA"
-          python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$BASE_SHA..$HEAD_SHA"
+          mb=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$mb..$HEAD_SHA"
       - name: Tick
+        # --no-rotation : un challenge qui avorte ne retombe jamais sur un audit de rotation.
+        # Marge de 480 s entre --max-seconds et ce délai (un job peut durer ~8 min).
         timeout-minutes: 12
         env:
           PYTHONPATH: tools/gsllm
@@ -67,7 +72,7 @@ jobs:
           GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
         run: >-
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . tick --out "$RUNNER_TEMP/outputs"
-          --bot-login app/github-actions --max-seconds 600 --max-jobs 1
+          --bot-login app/github-actions --max-seconds 240 --max-jobs 1 --no-rotation
       - name: Résumé de job
         env:
           PYTHONPATH: tools/gsllm

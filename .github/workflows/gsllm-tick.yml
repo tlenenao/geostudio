@@ -135,7 +135,9 @@ jobs:
           python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" enqueue "${args[@]}" -- "$JOB_TYPE"
       - name: Tick
         id: tick
-        # Délai d'étape : Python sauve l'état (finally) et l'envoi de l'artefact tourne encore.
+        # Délai d'étape : --max-seconds n'est vérifié qu'entre deux jobs et un job peut durer ~8 min
+        # (2 propositions + 6 contestations x 60 s) : marge de 480 s, gardée par test_supply_chain_guards.
+        # Au-delà, Python sauve l'état, les constats et les verdicts (finally) ; l'artefact part encore.
         timeout-minutes: 22
         env:
           PYTHONPATH: tools/gsllm
@@ -156,7 +158,7 @@ jobs:
         run: >-
           python3 -m gsllm --state "$RUNNER_TEMP/inputs/state" --checkout . tick
           --inputs "$RUNNER_TEMP/inputs/inputs.json" --out "$RUNNER_TEMP/outputs"
-          --bot-login app/github-actions --max-seconds 1200 --max-jobs 12
+          --bot-login app/github-actions --max-seconds 840 --max-jobs 12
       # Même après un tick en échec ou hors délai : le quota dépensé (sauvé en `finally`) est persisté.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && (steps.tick.outcome == 'success' || steps.tick.outcome == 'failure') }}
@@ -190,9 +192,12 @@ jobs:
           PYTHONPATH: tools/gsllm
           # Mode tiré de la seule variable de dépôt : rien qu'une PR ou un input puisse fixer.
           MODE: ${{ vars.GSLLM_PUBLISH == 'true' && 'on' || 'dry-run' }}
+          # SHA figé par collect, celui du checkout de think : les citations y ont été vérifiées.
+          SHA: ${{ needs.think.outputs.sha }}
         run: >-
           python3 -m gsllm publish --verdicts "$RUNNER_TEMP/outputs/verdicts/verdicts.json"
           --repo "$GITHUB_REPOSITORY" --bot-login app/github-actions --mode "$MODE" --limit 1000
+          --sha "$SHA"
 
   persist:
     needs: [collect, think]

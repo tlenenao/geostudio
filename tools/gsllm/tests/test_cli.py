@@ -570,6 +570,18 @@ class PublishTests(CliCase):
         self.assertIn("limit", err)
         self.assertFalse(any(a[1:3] == ["issue", "create"] for a, _ in runner.calls))
 
+    def test_sha_is_validated_and_published(self):
+        runner = FakeRunner({("gh", "issue", "list"): (0, "[]"), ("gh", "issue", "create"): (0, "u\n")})
+        sha = "a" * 40
+        code, _, err = self.run_cli("publish", "--verdicts", str(self.verdicts), "--mode", "on", "--repo", "o/r",
+                                    "--bot-login", "app/github-actions", "--sha", sha, runner=runner, env={})
+        self.assertEqual(code, 0, err)
+        (create,) = [kw["input"].decode() for a, kw in runner.calls if a[1:3] == ["issue", "create"]]
+        self.assertIn(f"`{sha}`", create)
+        code, _, _ = self.run_cli("publish", "--verdicts", str(self.verdicts), "--repo", "o/r",
+                                  "--bot-login", "app/github-actions", "--sha", "dev", runner=runner, env={})
+        self.assertEqual(code, 2)
+
     def test_mode_must_be_explicit_value(self):
         self.assertEqual(self.publish("yes", FakeRunner())[0], 2)
 

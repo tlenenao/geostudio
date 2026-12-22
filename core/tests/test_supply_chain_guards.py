@@ -255,6 +255,9 @@ GSLLM_REFS = {
 }
 # Marge minimale entre le délai de l'étape Tick et timeout-minutes du job (setup, tests, envoi).
 GSLLM_MARGIN_S = 300
+# Durée max d'un job (2 propositions + 6 contestations x 60 s) : --max-seconds n'est vérifié
+# qu'entre deux jobs, l'étape Tick doit donc laisser au moins cette marge après --max-seconds.
+GSLLM_JOB_MAX_S = 480
 TICK_RE = re.compile(r"\s(tick|challenge)(\s|$)")
 GH_RE = re.compile(r"(^|[\s;&|(])gh\s")
 SECRETS_RE = re.compile(r"\bsecrets\b")  # secrets.X, toJSON(secrets), secrets[...]
@@ -394,7 +397,7 @@ def gsllm_think_violations(wf: dict, jid: str, secrets: set[str], gates: set[str
     step_s = (
         step.get("timeout-minutes", 0) * 60 if isinstance(step.get("timeout-minutes"), int) else 0
     )
-    if not m or int(m.group(1)) + 60 > step_s:
+    if not m or int(m.group(1)) + GSLLM_JOB_MAX_S > step_s:
         bad.append(f"{jid}: --max-seconds absent ou au-delà du délai de l'étape Tick")
     if step_s + GSLLM_MARGIN_S > job.get("timeout-minutes", 0) * 60:
         bad.append(f"{jid}: délai de l'étape Tick trop proche de timeout-minutes")
@@ -447,6 +450,11 @@ def gsllm_tick_violations(wf: dict, secrets: set[str], gates: set[str], state_fi
         bad.append('publish : --mode "$MODE" et --limit attendus')
     elif (publish["steps"][pub].get("env") or {}).get("MODE") != GSLLM_MODE:
         bad.append("publish : MODE doit venir de la seule vars.GSLLM_PUBLISH (dry-run sinon)")
+    if pub >= 0 and (
+        '--sha "$SHA"' not in _runs(publish)[pub]
+        or (publish["steps"][pub].get("env") or {}).get("SHA") != GSLLM_REFS["publish"]
+    ):
+        bad.append('publish : --sha "$SHA" attendu, SHA venu de needs.think.outputs.sha')
     loop = "for f in " + " ".join(state_files) + ";"
     for jid in ("collect", "persist"):
         text = "\n".join(_runs(jobs[jid]))
@@ -517,13 +525,18 @@ def gsllm_challenge_violations(wf: dict, secrets: set[str], gates: set[str]) -> 
         if need not in cond:
             bad.append(f"challenge : condition {need} absente")
     bad += gsllm_think_violations(wf, "challenge", secrets, gates)
-    i = _step_index(job, r'--range "\$BASE_SHA\.\.\$HEAD_SHA"')
+    i = _step_index(job, r'--range "\$mb\.\.\$HEAD_SHA"')
     env = (job["steps"][i].get("env") or {}) if i >= 0 else {}
     if (
         env.get("BASE_SHA") != "${{ github.event.pull_request.base.sha }}"
         or env.get("HEAD_SHA") != "${{ github.event.pull_request.head.sha }}"
     ):
         bad.append("challenge : --range doit venir des SHA base/head via env")
+    if i < 0 or 'mb=$(git merge-base "$BASE_SHA" "$HEAD_SHA")' not in _runs(job)[i]:
+        bad.append("challenge : --range part du merge-base (base.sha est la pointe de la base)")
+    tick = _tick_index(job)
+    if tick < 0 or not re.search(r"\s--no-rotation(\s|$)", _runs(job)[tick]):
+        bad.append("challenge : tick --no-rotation attendu (jamais d'audit de rotation sur une PR)")
     if _step_index(job, r"GITHUB_STEP_SUMMARY") < 0:
         bad.append("challenge : pas de résumé de job")
     return bad
@@ -645,7 +658,7 @@ GSLLM_TICK_DEFECTS = {
         "non bloquants",
     ),
     "max_seconds_too_high": (
-        lambda wf: _sub(_tick_step(wf), "--max-seconds 1200", "--max-seconds 1300"),
+        lambda wf: _sub(_tick_step(wf), "--max-seconds 840", "--max-seconds 900"),
         "au-delà du délai de l'étape Tick",
     ),
     "no_step_timeout": (
@@ -655,6 +668,14 @@ GSLLM_TICK_DEFECTS = {
     "step_timeout_too_long": (
         lambda wf: _tick_step(wf).update({"timeout-minutes": 28}),
         "trop proche de timeout-minutes",
+    ),
+    "publish_without_sha": (
+        lambda wf: _sub(_publish(wf), '--sha "$SHA"', ""),
+        '--sha "$SHA" attendu',
+    ),
+    "publish_sha_from_moving_ref": (
+        lambda wf: _publish(wf)["env"].update({"SHA": "${{ github.sha }}"}),
+        '--sha "$SHA" attendu',
     ),
     "think_checkout_keeps_token": (
         lambda wf: wf["jobs"]["think"]["steps"][0]["with"].pop("persist-credentials"),
@@ -830,6 +851,13 @@ def test_gsllm_challenge_and_tests_guards_detect_each_defect():
         "GITHUB_TOKEN visible",
     )
     ch(lambda j, wf: j["steps"][3].pop("timeout-minutes"), "délai de l'étape Tick")
+    ch(
+        lambda j, wf: _sub(j["steps"][3], "--max-seconds 240", "--max-seconds 300"),
+        "au-delà du délai de l'étape Tick",
+    )
+    ch(lambda j, wf: _sub(j["steps"][2], '"$mb..$HEAD_SHA"', '"$BASE_SHA..$HEAD_SHA"'), "--range")
+    ch(lambda j, wf: _sub(j["steps"][2], "git merge-base", "echo"), "merge-base")
+    ch(lambda j, wf: _sub(j["steps"][3], " --no-rotation", ""), "--no-rotation")
     t = copy.deepcopy(real_t)
     t["jobs"]["tests"]["steps"][1]["env"] = {"K": "${{ toJSON(secrets) }}"}
     assert "tests : aucun secret ni variable" in gsllm_tests_violations(t)

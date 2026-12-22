@@ -38,7 +38,7 @@ from .jobs import JOB_TYPES, Job, JobContext, Queue, Tick, git_range_resolves, l
 from .ledger import Ledger, QuotaExceeded
 from .manifest import ManifestError, load_providers
 from .panel import Panel
-from .publish import (_REPO, MODES, apply_plan, count_published_today, existing_fingerprints_from,
+from .publish import (_REPO, MODES, SHA, apply_plan, count_published_today, existing_fingerprints_from,
                       plan_publication, verdict_to_record)
 from .router import Need, Route, Router
 from .runtime import (MAX_TRIAGE_PER_TICK, PUBLISHABLE, Repo, catalog_items, clean, compact_findings, load_inputs,
@@ -406,6 +406,8 @@ def cmd_publish(c: Ctx) -> int:
         raise UsageError("--repo attend owner/name")
     if not _LOGIN.match(a.bot_login):
         raise UsageError("--bot-login invalide")
+    if a.sha is not None and not SHA.match(a.sha):
+        raise UsageError("--sha attend 40 caractères hexadécimaux minuscules")
     verdicts = _read_json(Path(a.verdicts))
     if not isinstance(verdicts, list):
         raise UsageError("verdicts : liste JSON attendue")
@@ -421,7 +423,7 @@ def cmd_publish(c: Ctx) -> int:
     except ValueError as e:
         c.warn(f"publication annulée : {e}")
         return 1
-    plan = plan_publication(verdicts, existing, published_today=today)
+    plan = plan_publication(verdicts, existing, published_today=today, sha=a.sha)
 
     def gh(argv, stdin):
         res = _gh(c, argv, stdin)
@@ -509,6 +511,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--repo", required=True)
     p.add_argument("--bot-login", required=True)
     p.add_argument("--limit", type=_positive, default=200)
+    p.add_argument("--sha", help="commit auquel les citations ont été vérifiées (40 hex), affiché dans l'issue")
     return root
 
 

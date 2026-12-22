@@ -158,6 +158,14 @@ class Rendering(unittest.TestCase):
         self.assertIn(WARNING, d.body)
         self.assertTrue(d.body.endswith(f"<!-- gsllm:fp={r['fingerprint']} -->\n"))
 
+    def test_verified_sha_is_rendered(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        self.assertIn(f"**Vérifié au SHA** : `{sha}`", plan([rec()], sha=sha).create[0].body)
+        self.assertNotIn("Vérifié au SHA", plan([rec()]).create[0].body)
+        for bad in ("abc", sha.upper(), sha + "0", sha[:-1] + "`", "HEAD"):
+            with self.assertRaises(ValueError, msg=bad):
+                plan([rec()], sha=bad)
+
     def test_quote_cannot_escape_its_fence(self):
         q = "a ``` b\n```\n@tlenenao https://evil.test\n````"
         d = self.draft(quote=q)

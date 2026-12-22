@@ -17,7 +17,9 @@ seen earlier in the batch is skipped; caps ``max_per_run`` and ``max_per_day - p
 Caps are per call: the day count comes from GitHub (``count_published_today``), not from process
 state. Order: severity high first, confidence desc, fingerprint asc. Every skip carries a reason.
 
-Rendering: title ``[llm] `` + defanged claim on one line, cut to 80 chars; labels are exactly LABELS;
+Rendering: title ``[llm] `` + defanged claim on one line, cut to 80 chars; labels are exactly LABELS
+(pre-created by the owner, runbook: ``gh issue create --label`` never creates a label, it fails);
+the verified ``sha`` (if given) is shown as ``**Vérifié au SHA**``;
 model text is defanged (no URL), then every ``#N``/``GH-N`` is broken (no closing keyword, no backlink);
 quotes and reproduction sit in a fence longer than any backtick run they contain; notes appear as
 short defanged excerpts only. The marker ``<!-- gsllm:fp=... -->`` is the LAST line: a quote may
@@ -56,6 +58,7 @@ SINGLE_FAMILY_MIN_CONFIDENCE = 0.8
 RANK = {"high": 0, "medium": 1, "low": 2}
 
 _HEX = re.compile(r"[0-9a-f]{16}\Z")
+SHA = re.compile(r"[0-9a-f]{40}\Z")
 _MODEL = re.compile(r"[A-Za-z0-9@_.:/+-]{1,200}\Z")
 _REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 _MARKER = re.compile(r"^<!-- gsllm:fp=([0-9a-f]{16}) -->\r?$", re.M)  # CRLF after a web-UI edit
@@ -153,7 +156,7 @@ def _title(f: Finding) -> str:
     return TITLE_PREFIX + _line(_public(f.claim))[:TITLE_MAX].rstrip()
 
 
-def _body(v: Verdict) -> str:
+def _body(v: Verdict, sha: str | None = None) -> str:
     f = v.finding
     claim = "\n".join(f"> {ln}".rstrip() for ln in _public(f.claim).splitlines())  # no forged heading/section
     parts = ["**Constat**", "", claim, "", "**Preuves**", ""]
@@ -162,6 +165,8 @@ def _body(v: Verdict) -> str:
     parts += ["**Reproduction**", "", safe_fence(_public(_code(f.reproduction), 1000)), "",
               f"**Statut** : {v.status} (confiance {f.confidence:.2f}, sévérité {f.severity})", "",
               "**Modèles** : " + ", ".join(_public(m, 200) for m in v.models)]
+    if sha:
+        parts += ["", f"**Vérifié au SHA** : `{sha}`"]
     notes = [_line(_public(n, NOTE_EXCERPT)) for n in v.notes[:NOTES_SHOWN]]
     if notes:
         parts += ["", "**Notes (extraits)** :"] + [f"- {n}" for n in notes]
@@ -192,7 +197,10 @@ def _count(name: str, v) -> int:
 
 
 def plan_publication(verdicts: list, existing_fingerprints: set, *, published_today: int,
-                     max_per_run: int = 5, max_per_day: int = 10) -> Plan:
+                     max_per_run: int = 5, max_per_day: int = 10, sha: str | None = None) -> Plan:
+    """``sha``: the commit the citations were verified at (40 lowercase hex), shown in every body."""
+    if sha is not None and not (isinstance(sha, str) and SHA.match(sha)):
+        raise ValueError("sha: 40 lowercase hex expected")
     budget = min(_count("max_per_run", max_per_run),
                  max(0, _count("max_per_day", max_per_day) - _count("published_today", published_today)))
     skipped, ok = [], []
@@ -219,7 +227,7 @@ def plan_publication(verdicts: list, existing_fingerprints: set, *, published_to
             skipped.append((v.fingerprint, "plafond atteint (exécution ou jour)"))
         else:
             seen.add(v.fingerprint)
-            create.append(IssueDraft(_title(v.finding), _body(v), LABELS, v.fingerprint))
+            create.append(IssueDraft(_title(v.finding), _body(v, sha), LABELS, v.fingerprint))
     return Plan(tuple(create), tuple(skipped))
 
 
