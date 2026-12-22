@@ -6,15 +6,39 @@ Décision : [ADR 0029](../adr/0029-collecte-terrain-hors-ligne.md).
 
 ## Ce qui vit sur l'appareil
 
-| Où | Quoi | Effacé par |
-|---|---|---|
-| IndexedDB `gs-collect-v1` (`outbox`, `blobs`, `kits`) | saisies en attente, pièces jointes, kit de la collecte | envoi réussi (saisie), abandon dans l'écran, « Effacer les données du site » |
-| Cache Storage `gs-shell-<build>` / `gs-assets-<build>` | coquille du shell et chunks | purge des anciens `gs-*` à l'activation d'un nouveau SW |
-| `localStorage` `gs-collect-owner` | dernier propriétaire (rechargement hors-ligne) | déconnexion du navigateur |
+Inventaire relevé dans le code (`shell/src/offline/`, `shell/sw/sw.template.js`) le
+2026-12-22 (ADR 0038, option 1). Tout est stocké **en clair** dans le profil du
+navigateur ; les classes renvoient à la section suivante. Le test
+`core/tests/test_offline_data_inventory.py` refuse un store, une clé `localStorage`
+ou un cache absent de ce tableau.
 
-Aucune réponse d'API n'est jamais mise en cache. Vider les données du site
-**perd les saisies non envoyées** : l'écran « Saisies hors-ligne » propose
-l'export JSON de chaque saisie avant abandon.
+| Où | Quoi | Classe | Effacé par |
+|---|---|---|---|
+| IndexedDB `gs-collect-v1`, store `outbox` | une saisie : `properties` (toutes les valeurs du formulaire), `geometry` (position relevée), `collectionId`, horodatages, état, `lastDetail` (message brut du serveur, peut reprendre une valeur saisie), `fieldErrors` ; clé `ownerKey` = `<tenant>:<sub>` ou `public:<jeton>` | celle de la collection (C0 à C2 admis, C3 exclu) | envoi réussi puis 7 j (`SENT_KEEP_MS`, purge au passage de la synchro **du même propriétaire**), abandon dans l'écran, « Effacer les données du site ». Une saisie en attente n'expire jamais |
+| IndexedDB `gs-collect-v1`, store `blobs` | pièces jointes en `Blob` (photo, audio, vidéo, fichier), nom de fichier d'origine, type, taille. Une photo de plus de 2 Mo est réencodée (métadonnées EXIF perdues) ; en deçà, et pour tout autre média, le fichier est gardé **tel quel, EXIF compris** (position GPS, modèle d'appareil, date) | celle de la collection, au moins C2 si une personne peut y figurer | avec la saisie qui les porte |
+| IndexedDB `gs-collect-v1`, store `kits` | kit du formulaire : titre, schéma (noms, libellés et listes de choix des champs), règles, `etag` ; clé `<tenant>:<sub>:<collection>` ou `public:<jeton>` | C1 ; le jeton public est un secret (C2) | jamais en pratique : marqué « expiré » après 14 j (`KIT_MAX_AGE_MS`) mais conservé, et `purgeKits` n'a aucun appelant hors tests ; « Effacer les données du site » |
+| IndexedDB `gs-collect-v1`, store `meta` | créé par la migration, jamais écrit | C0 | « Effacer les données du site » |
+| `localStorage` `gs-collect-owner` | dernier propriétaire connecté `<tenant>:<sub>` (rechargement hors-ligne) | C1 (identifiant pseudonyme) | écrasé à la connexion suivante ; **jamais retiré par le code**, même à la déconnexion ; « Effacer les données du site » |
+| Cache Storage `gs-shell-<build>` / `gs-assets-<build>` | coquille du shell et chunks (aucune réponse d'API, aucune réponse authentifiée) | C0 | purge des anciens `gs-*` à l'activation d'un nouveau SW |
+
+Vider les données du site **perd les saisies non envoyées** : l'écran
+« Saisies hors-ligne » propose l'export JSON de chaque saisie avant abandon.
+Révoquer la session Keycloak (appareil perdu) **ne vide pas** IndexedDB : elle
+empêche l'envoi, pas la lecture locale.
+
+## Classes de données et hors ligne
+
+Le hors-ligne ne chiffre rien (ADR 0038 : une clé lisible par la page n'apporte
+aucune garantie). Quiconque accède au profil navigateur déverrouillé lit la file.
+Le propriétaire d'une collection la classe avant d'en publier le formulaire de
+collecte ; seule la classe décide si le hors-ligne convient.
+
+| Classe | Exemples | Hors ligne |
+|---|---|---|
+| C0 public | relevés destinés à l'open data, inventaires de mobilier urbain | oui |
+| C1 interne | observations techniques, état d'ouvrages, identifiant pseudonyme de l'agent | oui |
+| C2 personnel ordinaire | nom ou téléphone d'un riverain, photo où une personne est reconnaissable, position d'un domicile | oui, sur appareil professionnel verrouillé, file vidée en fin de mission ; signaler la perte de l'appareil |
+| C3 sensible | santé, données de l'article 9 RGPD, infractions, mineurs, personnes vulnérables localisées, espèces protégées localisées, secrets d'exploitation | **non**. Tant que le drapeau `offline: false` par collection (ADR 0038, option 5) n'est pas livré, tout formulaire de collecte peut mettre en file : ne pas en publier sur une collection C3 |
 
 ## Diagnostiquer une saisie qui ne part pas
 

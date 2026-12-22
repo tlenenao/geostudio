@@ -100,6 +100,10 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   The service worker is a strict allowlist (shell navigations and `/assets/`
   only) and never caches API or authenticated responses. Public submissions
   now require a proof of work; its used-challenge registry is per core process.
+  What is stored, and which data classes may be collected offline (C0 to C2
+  yes, C3 sensitive never), is inventoried in
+  [`docs/runbooks/2026-10-18-collecte-hors-ligne.md`](docs/runbooks/2026-10-18-collecte-hors-ligne.md).
+  Revoking the Keycloak session of a lost device stops sending, not local reading.
 - **Embed origin restriction stops framing, not reading (SEC-17).** A share
   link may list the sites allowed to frame `/embed/:token`. The core computes
   the page's `frame-ancestors` for that link and the shell's nginx sets it
