@@ -24,7 +24,11 @@ ENV HOME=/opt/geostudio-home
 COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --no-dev --no-emit-project --extra export -o /tmp/requirements.txt \
   && uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt
-RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL httpfs'); c.execute('INSTALL spatial'); c.execute('INSTALL h3 FROM community')"
+# #302 : cf. core/Dockerfile (manifeste core/duckdb-extensions.lock.json, runtime LOAD seul).
+COPY duckdb-extensions.lock.json scripts/verify_duckdb_extensions.py /tmp/duckdb-ext/
+RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL httpfs'); c.execute('INSTALL spatial'); c.execute('INSTALL h3 FROM community')" \
+  && python /tmp/duckdb-ext/verify_duckdb_extensions.py --lock /tmp/duckdb-ext/duckdb-extensions.lock.json \
+  && rm -rf /tmp/duckdb-ext
 RUN python -m playwright install --with-deps chromium
 
 COPY app ./app

@@ -64,7 +64,13 @@ RUN uv export --frozen --no-dev --no-emit-project ${CORE_EXTRAS:+--extra $CORE_E
 # à égress restreint/air-gapped. Toujours root ici (HOME fixé ci-dessus,
 # écrit dans /opt/geostudio-home) ; USER app plus bas réutilise le même
 # HOME, donc le même répertoire d'extensions (~/.duckdb/extensions).
-RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL httpfs'); c.execute('INSTALL spatial'); c.execute('INSTALL h3 FROM community')"
+# #302 : les hashes des fichiers installés sont vérifiés contre core/duckdb-extensions.lock.json
+# (échec du build si DuckDB ou une extension dérive) ; le runtime ne fait que LOAD, sans
+# autoinstall (app/analytics/duckdb_conn.py).
+COPY duckdb-extensions.lock.json scripts/verify_duckdb_extensions.py /tmp/duckdb-ext/
+RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL httpfs'); c.execute('INSTALL spatial'); c.execute('INSTALL h3 FROM community')" \
+  && python /tmp/duckdb-ext/verify_duckdb_extensions.py --lock /tmp/duckdb-ext/duckdb-extensions.lock.json \
+  && rm -rf /tmp/duckdb-ext
 
 # AUD-127 : grille IGN NTF -> RGF93 (fr_ign_gr3df97a.tif, cdn.proj.org) dans le répertoire
 # utilisateur PROJ de HOME (=/opt/geostudio-home/.local/share/proj, lu par pyproj à

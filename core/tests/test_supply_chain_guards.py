@@ -153,3 +153,61 @@ def test_hash_rule_detects_each_defect():
     assert hash_violations("RUN pip install --no-cache-dir uv==0.11.21")
     assert not hash_violations("RUN uv pip install --system --require-hashes -r /tmp/r.txt")
     assert not hash_violations("COPY --from=uv /uv /usr/local/bin/uv")
+
+
+# --- #302 : extensions DuckDB natives ----------------------------------------------------
+
+LOCK = ROOT / "core" / "duckdb-extensions.lock.json"
+EXT_DOCKERFILES = ("core/Dockerfile", "deploy/export-worker/Dockerfile")
+INSTALL_RE = re.compile(r"INSTALL\s+(\w+)(\s+FROM\s+community)?")
+
+
+def installed_in_dockerfile(text: str) -> set[str]:
+    return {m.group(1) for m in INSTALL_RE.finditer(text) if "execute('" in text[: m.end() + 3]}
+
+
+def runtime_install_sites(root: pathlib.Path) -> list[str]:
+    """Tout `INSTALL <ext>` dans le code applicatif (app/)."""
+    return [
+        f"{p.relative_to(root)}:{n}"
+        for p in sorted(root.rglob("*.py"))
+        for n, line in enumerate(p.read_text().splitlines(), 1)
+        if re.search(r"\bINSTALL\s+\w+", line) and not line.lstrip().startswith(("#", '"""'))
+    ]
+
+
+def test_app_never_installs_duckdb_extensions_at_runtime():
+    sites = runtime_install_sites(ROOT / "core" / "app")
+    assert sites == [], f"INSTALL DuckDB à l'exécution (#302) : {sites}"
+
+
+def test_runtime_install_rule_detects_a_planted_install(tmp_path):
+    (tmp_path / "x.py").write_text('conn.execute("INSTALL spatial; LOAD spatial;")\n')
+    assert runtime_install_sites(tmp_path) == ["x.py:1"]
+
+
+def test_dockerfiles_install_the_extensions_listed_in_the_manifest_and_verify_them():
+    import json
+
+    manifest = set(json.loads(LOCK.read_text())["extensions"])
+    for rel in EXT_DOCKERFILES:
+        text = (ROOT / rel).read_text()
+        assert {n for n in manifest if re.search(rf"INSTALL {n}\b", text)} == manifest, rel
+        assert "verify_duckdb_extensions.py" in text, rel
+    # appexport-standalone : spatial seul, mais vérifié contre le même manifeste.
+    standalone = (ROOT / "deploy/appexport-standalone/Dockerfile").read_text()
+    assert "INSTALL spatial" in standalone and "verify_duckdb_extensions.py" in standalone
+    assert "duckdb==" in standalone
+
+
+def test_manifest_matches_the_locked_duckdb_version():
+    import json
+
+    lock = json.loads(LOCK.read_text())
+    uv_lock = (ROOT / "core" / "uv.lock").read_text()
+    m = re.search(r'name = "duckdb"\nversion = "([^"]+)"', uv_lock)
+    assert m and m.group(1) == lock["duckdb"]
+    standalone = (ROOT / "deploy/appexport-standalone/Dockerfile").read_text()
+    assert f"duckdb=={lock['duckdb']}" in standalone
+    for ext in lock["extensions"].values():
+        assert set(ext["sha256"]) == {"linux_amd64", "linux_arm64"}

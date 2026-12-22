@@ -34,7 +34,11 @@ ENV HOME=/opt/geostudio-home
 # AUD-181 : versions figées sur celles de core/uv.lock (à tenir synchrones à la montée du verrou).
 # ponytail: dépendances transitives non verrouillées ici ; `uv export --frozen` si une dérive est mesurée.
 RUN pip install --no-cache-dir fastapi==0.138.1 'uvicorn[standard]==0.49.0' pydantic==2.13.4 duckdb==1.5.5 sqlalchemy==2.0.51 pydantic-settings==2.15.0
-RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL spatial')"
+# #302 : hash vérifié contre core/duckdb-extensions.lock.json (cf. core/Dockerfile).
+COPY core/duckdb-extensions.lock.json core/scripts/verify_duckdb_extensions.py /tmp/duckdb-ext/
+RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL spatial')" \
+  && python /tmp/duckdb-ext/verify_duckdb_extensions.py --lock /tmp/duckdb-ext/duckdb-extensions.lock.json spatial \
+  && rm -rf /tmp/duckdb-ext
 # Copie l'arbre app/ complet (même convention que core/Dockerfile et
 # deploy/export-worker/Dockerfile) plutôt qu'un COPY sélectif fragile :
 # Python n'a besoin de paquets installés que pour les modules réellement

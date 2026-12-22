@@ -26,6 +26,19 @@ _hyp_settings.register_profile(
 _hyp_settings.load_profile("geostudio")
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _duckdb_extensions_installed():
+    """#302 : le code applicatif ne fait que `LOAD` ; l'image les installe au build, la session
+    de test les installe ici (no-op si déjà en cache ~/.duckdb)."""
+    import duckdb
+
+    c = duckdb.connect()
+    for name in ("httpfs", "spatial"):
+        c.execute(f"INSTALL {name}")
+    c.execute("INSTALL h3 FROM community")
+    c.close()
+
+
 @pytest.fixture(autouse=True)
 def _fresh_tile_proxy_cache():
     """AUD-056 : le cache de tuiles TiTiler est un état de processus, isolé par test."""
