@@ -90,6 +90,50 @@ class StateTests(unittest.TestCase):
             save_state(self.d, {"ledger.json": {"x": object()}})
         self.assertEqual(os.listdir(self.d), [])
 
+    def test_nan_and_infinity_refused_nothing_written(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad):
+                with self.assertRaises(StateError):
+                    save_state(self.d, {"perf.json": {}, "ledger.json": {"x": bad}})
+                self.assertEqual(os.listdir(self.d), [])
+
+    def test_real_shapes_roundtrip(self):
+        from gsllm.jobs import Job, Queue, Rules
+        from gsllm.ledger import Ledger
+        now = [1000.0]
+        clock = lambda: now[0]  # noqa: E731
+        ledger = Ledger(clock=clock)
+        tok = ledger.reserve("p/m", {"rpd": 1, "tpd": 100}, {"rpd": 10, "tpd": 1000})
+        ledger.settle(tok, {"rpd": 1, "tpd": 90})
+        ledger.observe("p/m", "rpd", 7, 5000.0)
+        ledger.block("q/m", 9000.0, "rate_limit")
+        rules = Rules(("bug",), ("core",), resolve_range=lambda r: True)
+        queue = Queue({}, rules)
+        queue.push(Job("a", "audit_module", {"module": "core", "theme": "bug"}, 10, 1.5))
+        queue.drop({"id": "x", "type": "t"}, "raison")
+        perf = {"p/m": {"ok": 1, "fail": 0, "accepted": 2, "rejected": 1}}
+        coverage = {"core|bug": 1234.5}
+        save_state(self.d, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(),
+                            "perf.json": perf, "coverage.json": coverage})
+        back = load_state(self.d)
+        ledger2, queue2 = Ledger(back["ledger.json"], clock=clock), Queue(back["queue.json"], rules)
+        self.assertEqual(ledger2.to_state(), ledger.to_state())
+        self.assertEqual(ledger2.used("p/m", "tpd"), 90)
+        self.assertEqual(ledger2.blocked("q/m"), "rate_limit")
+        self.assertEqual(queue2.to_state(), queue.to_state())
+        self.assertEqual((back["perf.json"], back["coverage.json"]), (perf, coverage))
+
+    def test_save_replaces_a_symlink_never_writes_through_it(self):
+        target = self.d / "outside.json"
+        target.write_text('{"keep": true}')
+        sub = self.d / "s"
+        sub.mkdir()
+        os.symlink(target, sub / "ledger.json")
+        save_state(sub, {"ledger.json": {"v": 1}})
+        self.assertFalse((sub / "ledger.json").is_symlink())
+        self.assertEqual(load_state(sub), {"ledger.json": {"v": 1}})
+        self.assertEqual(target.read_text(), '{"keep": true}')
+
     def test_validate_tree_accepts_whitelist(self):
         validate_tree(list(STATE_FILES))
         validate_tree(["./ledger.json"])

@@ -7,6 +7,9 @@ StateError (never followed, never overwritten, never silently ignored). Unknown 
 directory are ignored by ``load_state`` but ``validate_tree`` (run by persist before ``git add``)
 rejects any path that is not EXACTLY one of STATE_FILES.
 
+Values are serialised before anything is written; NaN/Infinity raise StateError (``allow_nan=False``).
+A pre-existing symlink at a target path is replaced (``os.replace``), its target never written.
+
 Shapes (each file is a JSON object):
 - ledger.json: ``Ledger.to_state()``; queue.json: ``Queue.to_state()``; perf.json: ``Router.perf``;
   coverage.json: ``{"module|theme": epoch}``.
@@ -62,8 +65,13 @@ def save_state(directory: Path, state: dict[str, dict]) -> None:
             raise StateError(f"unknown state file: {name!r}")
         if not isinstance(value, dict):
             raise StateError(f"{name}: value must be a dict")
-    for name, value in state.items():
-        text = json.dumps(value, sort_keys=True, indent=2) + "\n"  # may raise TypeError: nothing written
+    texts = {}
+    for name, value in state.items():  # serialise everything first: a bad value writes nothing
+        try:
+            texts[name] = json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n"
+        except ValueError as e:  # NaN/Infinity: not JSON, would not load back elsewhere
+            raise StateError(f"{name}: {e}") from e
+    for name, text in texts.items():
         tmp = tempfile.NamedTemporaryFile("w", dir=directory, delete=False, encoding="utf-8")
         try:
             with tmp:
