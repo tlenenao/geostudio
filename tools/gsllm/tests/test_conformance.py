@@ -25,7 +25,7 @@ class RealManifestsTests(unittest.TestCase):
             for m in p.models:
                 self.assertTrue(m.limits, f"{p.id}/{m.id}: a free route without any limit cannot be budgeted")
 
-    def test_no_shipped_model_id_looks_paid(self):
+    def test_openrouter_models_are_all_free_variants(self):
         for p in load_providers(REAL).values():
             if p.id == "openrouter":
                 self.assertTrue(all(m.id.endswith(":free") for m in p.models))
@@ -40,8 +40,14 @@ class RealManifestsTests(unittest.TestCase):
             self.assertEqual(providers[pid].data_use, "may_train")
         env = {p.key_env: "k" for p in providers.values()}
         env.update({n: "x" for p in providers.values() for n in p.extra_env})
-        got = {c.provider.id for c in Router(providers, Ledger(), env).candidates(NEED)}
-        self.assertEqual(got, {"cloudflare"})  # seul fournisseur data_use=none activé ; les autres exigent le consentement
+        self.assertEqual(Router(providers, Ledger(), env).candidates(NEED), [])  # keys alone: fail closed
+        gates = {"gemini": "GEMINI_FREE_TIER_CONFIRMED", "groq": "GROQ_FREE_PLAN_CONFIRMED",
+                 "cloudflare": "CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "nvidia": "NVIDIA_NIM_ENDPOINT_ENABLED"}
+        for pid, var in gates.items():
+            self.assertEqual(providers[pid].requires_env_true, (var,))
+            full = {**env, var: "true", "GSLLM_DATA_USE_ACCEPTED": pid}
+            got = {c.provider.id for c in Router(providers, Ledger(), full).candidates(NEED)}
+            self.assertEqual(got, {pid})
 
     def test_published_limits_only_where_the_archive_publishes_them(self):
         providers = load_providers(REAL)
@@ -94,7 +100,7 @@ limits = {{ rpd = 50, rpm = 10 }}
         router = Router(load_providers(self.dir), Ledger(), env)
         self.assertEqual({c.provider.id for c in router.candidates(NEED)}, {"two"})
 
-    def test_a_provider_that_starts_returning_404_is_dropped_by_the_router(self):
+    def test_provider_error_then_ledger_block_removes_the_route(self):
         self.manifest("flaky", self.fake.base_url)
         ledger = Ledger()
         router = Router(load_providers(self.dir), ledger, {"FLAKY_KEY": "k"})

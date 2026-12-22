@@ -193,5 +193,24 @@ def Route_of(p):
     return Route(p, p.models[0])
 
 
+class GateTests(unittest.TestCase):
+    def router(self, env, data_use="none", gate=("GATE_OK",)):
+        import dataclasses
+        p = dataclasses.replace(provider("g", model("g/m", "fam"), data_use=data_use), requires_env_true=gate)
+        return Router({"g": p}, Ledger(), {"G_KEY": "k", **env})
+
+    def test_gate_values(self):
+        n = Need(est_input=10, est_output=10)
+        for val, ok in (("true", True), ("TRUE", True), (" True ", True), ("false", False), ("", False), ("  ", False), ("1", False)):
+            self.assertEqual(bool(self.router({"GATE_OK": val}).candidates(n)), ok, val)
+        self.assertEqual(self.router({}).candidates(n), [])
+
+    def test_gate_and_consent_are_both_required(self):
+        n = Need(est_input=10, est_output=10)
+        self.assertEqual(self.router({"GATE_OK": "true"}, "may_train").candidates(n), [])
+        self.assertEqual(self.router({"GSLLM_DATA_USE_ACCEPTED": "g"}, "may_train").candidates(n), [])
+        self.assertTrue(self.router({"GATE_OK": "true", "GSLLM_DATA_USE_ACCEPTED": "g"}, "may_train").candidates(n))
+
+
 if __name__ == "__main__":
     unittest.main()

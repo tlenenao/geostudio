@@ -4,6 +4,8 @@
 # prudents rpm/tpm/tpd (guardrail) qui le tiennent largement (36 400 neurones/M tokens de sortie).
 # Zéro rétention de données déclarée sur la page du modèle -> data_use = none.
 # Le plan gratuit du compte doit être confirmé (CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED dans l'archive).
+# Porte économique (fail-closed) : requires_env_true reprend la variable de confirmation exacte de l archive
+# (free_only_gateway.py) ; sans elle = "true", aucune route.
 id = "cloudflare"
 enabled = true
 protocol = "openai-chat"
@@ -11,6 +13,7 @@ base_url = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID
 key_env = "CLOUDFLARE_API_KEY"
 extra_env = ["CLOUDFLARE_ACCOUNT_ID"]
 data_use = "none"
+requires_env_true = ["CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED"]
 reset_hour_utc = 0
 
 [[models]]

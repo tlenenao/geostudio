@@ -11,6 +11,7 @@ PROTOCOLS = {"openai-chat"}
 DIMENSIONS = {"rpm", "rpd", "tpm", "tpd"}
 DATA_USE = {"none", "may_train"}
 LIMIT_SOURCES = {"published", "guardrail"}
+GATE_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 PLACEHOLDER = re.compile(r"\{([A-Z0-9_]+)\}")
 
 
@@ -41,6 +42,7 @@ class Provider:
     reset_hour_utc: int
     reserve: float
     models: tuple[Model, ...]
+    requires_env_true: tuple[str, ...] = ()
 
 
 def _require(cond: bool, where: str, message: str) -> None:
@@ -109,13 +111,16 @@ def _provider(path: Path) -> Provider:
     extra = tuple(extra_raw)
     for name in PLACEHOLDER.findall(base_url):
         _require(name in extra, where, f"base_url placeholder {{{name}}} must be listed in extra_env")
+    gate_raw = raw.get("requires_env_true", [])
+    _require(isinstance(gate_raw, list) and all(isinstance(x, str) and GATE_NAME.match(x) for x in gate_raw),
+             where, "requires_env_true must be a list of env var names (^[A-Z][A-Z0-9_]*$)")
     models_raw = raw.get("models", [])
     _require(isinstance(models_raw, list), where, "models must be an array of tables")
     models = tuple(_model(m, f"{where}:models") for m in models_raw)
     ids = [m.id for m in models]
     _require(len(ids) == len(set(ids)), where, "duplicate model id")
     return Provider(pid, _bool(raw, "enabled", where, False), protocol, base_url,
-                    key_env, extra, data_use, hour, reserve, models)
+                    key_env, extra, data_use, hour, reserve, models, tuple(gate_raw))
 
 
 def load_providers(directory: Path) -> dict[str, Provider]:

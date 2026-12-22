@@ -33,6 +33,14 @@ def load(text: str, name: str = "acme.toml"):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_requires_env_true_defaults_empty_and_validates(self):
+        self.assertEqual(load(GOOD)["acme"].requires_env_true, ())
+        ok = load(GOOD.replace("reserve = 0.1", 'reserve = 0.1\nrequires_env_true = ["A_OK", "B2"]'))["acme"]
+        self.assertEqual(ok.requires_env_true, ("A_OK", "B2"))
+        for bad in ('"A_OK"', '[1]', '["lower"]', '["A-B"]', '[""]', '["1A"]'):
+            with self.assertRaises(ManifestError, msg=bad):
+                load(GOOD.replace("reserve = 0.1", f"reserve = 0.1\nrequires_env_true = {bad}"))
+
     def test_loads_a_valid_manifest(self):
         p = load(GOOD)["acme"]
         self.assertEqual(p.models[0].limits["rpd"], 100)

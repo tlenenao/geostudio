@@ -5,18 +5,21 @@
 # avant tout usage : à vérifier côté workflow avant d'exposer la clé.
 # `context` n'est pas dans l'archive : valeur prudente (guardrail), à confirmer (Task 16).
 # reset_hour_utc = 8 : minuit Pacifique en UTC (à vérifier en Task 16).
+# Porte économique (fail-closed) : requires_env_true reprend la variable de confirmation exacte de l archive
+# (free_only_gateway.py) ; sans elle = "true", aucune route.
 id = "gemini"
 enabled = true
 protocol = "openai-chat"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 key_env = "GEMINI_API_KEY"
 data_use = "may_train"
+requires_env_true = ["GEMINI_FREE_TIER_CONFIRMED"]
 reset_hour_utc = 8
 
 [[models]]
 id = "gemini-3.8-flash"
 family = "gemini-flash"
-context = 32000
+context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
 limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
@@ -24,7 +27,7 @@ limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
 [[models]]
 id = "gemini-3.6-flash"
 family = "gemini-flash"
-context = 32000
+context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
 limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
@@ -32,7 +35,7 @@ limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
 [[models]]
 id = "gemini-3.5-flash-lite"
 family = "gemini-flash-lite"
-context = 32000
+context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
 limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
@@ -40,7 +43,7 @@ limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }
 [[models]]
 id = "gemini-3.1-flash-lite"
 family = "gemini-flash-lite"
-context = 32000
+context = 32000  # DEVINÉ (absent de l archive) : à confirmer (Task 16)
 max_output = 8192
 limit_source = "guardrail"
 limits = { rpm = 1, rpd = 5, tpm = 12000, tpd = 50000 }

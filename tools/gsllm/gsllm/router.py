@@ -63,7 +63,8 @@ class Router:
 
     def _usable(self, provider: Provider) -> bool:
         return (provider.enabled and self._set(provider.key_env)
-                and all(self._set(n) for n in provider.extra_env) and self._accepted(provider))
+                and all(self._set(n) for n in provider.extra_env) and self._accepted(provider)
+                and all((self.env.get(n) or "").strip().lower() == "true" for n in provider.requires_env_true))
 
     def _budget(self, route: Route, dims: tuple) -> float | None:
         """None: no limit applies to dims. 0.0: exhausted. Else tightest remaining fraction (per hour left for daily dims)."""
