@@ -161,8 +161,12 @@ le manifeste se suffit.
   graphique), puis l'élargissement au fil de l'eau sous la même porte.
 - **Preuve** : un test de parité rend le même document par `AppRenderer` (mode `preview`) et par `renderDocument`,
   puis compare l'arbre d'accessibilité (rôles, noms, textes). Une E2E l'exécute dans le navigateur.
-- **Consommateur** : la page de développement de la parité (`/internal/` en build de dev seulement, comme la galerie
-  du kit). Les consommateurs en production (intégration légère, rapports) restent à C3.
+- **Consommateurs** : (1) la page de développement de la parité (`/internal/` en build de dev seulement, comme la
+  galerie du kit) ; (2) **en production, dès C0 (amendement du 2026-12-22)** : l'export statique
+  (`shell/src/staticExport/entry.tsx`). Un document dont tous les widgets sont dans le sous-ensemble est rendu par
+  `renderDocument` (sans React) ; tout autre document garde `AppRenderer`, inchangé. La bascule est décidée par une
+  fonction pure testée, jamais par un repli silencieux. L'E2E de parité (ci-dessus) s'exécute sur ce consommateur,
+  donc sur le build de production, sans route de développement.
 
 ### 7. Obligations a11y et i18n
 
@@ -174,7 +178,7 @@ le manifeste se suffit.
 ### 8. Hors C0 (explicitement, renvoyé à C3 ou plus tard)
 
 Contrat DOM v2 et protocole v2. Capacité `selection` et payloads typés servis aux extensions sandboxées. Widgets
-à effet, carte et graphiques dans le renderer DOM. Consommateur du renderer DOM en production. Place de marché ou
+à effet, carte et graphiques dans le renderer DOM. Consommateurs en production autres que l'export statique (intégration légère, rapports). Place de marché ou
 registre public de composants. Signature des manifestes tiers. Quotas CPU/mémoire (hors périmètre dans
 l'ADR 0031). Migration en base des lignes `extensions`.
 
@@ -196,6 +200,7 @@ l'ADR 0031). Migration en base des lignes `extensions`.
   runtime des capacités dans le shell derrière `AppRenderer` (§ 5), sous la porte E2E complète, sans toucher au
   contrat DOM v1.
 - **Second renderer : réel, maintenant.** Renderer DOM sans framework pour le sous-ensemble sans effet (§ 6).
+- **Consommateur en production en C0 (amendement)** : l'export statique, avec bascule pure vers `AppRenderer` hors sous-ensemble (§ 6).
 - **Contrat DOM v1** gelé et servi jusqu'en 2.0 (§ 2).
 - **`props`** en JSON Schema 2020-12, généré depuis Pydantic pour les natifs (§ 1).
 - **Libellés** en objet `{fr, en}` dans le manifeste (§ 1).
