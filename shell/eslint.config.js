@@ -220,5 +220,37 @@ export default tseslint.config(
     plugins: { geostudio },
     rules: { "geostudio/no-hardcoded-french": "error" },
   },
+  {
+    // ADR 0042 § 6 : frontière du renderer DOM sans framework. Ni React, ni React Query, ni
+    // widgets/AppRenderer du builder ; aucun HTML interprété (le texte passe par textContent).
+    files: ["src/renderers/dom/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["react", "react-dom", "react/*", "react-dom/*", "@tanstack/*"] },
+            {
+              group: ["**/builder/widgets/*", "!**/builder/widgets/sanitizeMarkdown"],
+              message: "Seul sanitizeMarkdown est importable de builder/widgets.",
+            },
+            { group: ["**/builder/AppRenderer*"] },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]",
+          message: "HTML interprété interdit dans le renderer DOM : textContent seulement.",
+        },
+        {
+          selector: "Literal[value=/^(fr-FR|en-GB|en-US|Europe\\/Paris)$/]",
+          message: "Locale/fuseau en dur interdit : passer par lib/format.ts.",
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 );

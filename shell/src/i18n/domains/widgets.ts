@@ -859,6 +859,9 @@ export const widgets = {
   "collect.offlineKit": "Mode hors ligne : formulaire chargé depuis cet appareil.",
   "collect.kitExpired":
     "Ce formulaire n'a pas été mis à jour depuis plus de 14 jours : reconnectez-vous pour récupérer la dernière version.",
+
+  // Renderer DOM sans framework (ADR 0042 § 6)
+  "domRenderer.unavailable": "Composant non disponible : {label}",
 } as const;
 
 registerMessages(widgets);
