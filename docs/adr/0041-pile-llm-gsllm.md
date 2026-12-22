@@ -1,6 +1,6 @@
 # ADR 0041 — Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée
 
-- Statut : **proposée** (2026-12-22)
+- Statut : **acceptée** (2026-12-22, premier tick réel vert en dry-run)
 - Source : plan `docs/superpowers/plans/2026-12-22-gsllm-stack-automatisation-llm.md` ; piège n°12 de `CLAUDE.md`
   (un constat est une hypothèse).
 

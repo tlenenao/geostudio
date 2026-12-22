@@ -79,7 +79,7 @@ plus.
 | [0038](0038-menace-donnees-collecte-hors-ligne.md) | Menace sur les données de collecte hors ligne | acceptée | issue #278, ADR 0029 |
 | [0039](0039-politique-qualification-ops-pipeline.md) | Politique de qualification des opérations de pipeline | acceptée | issue #279, DATA-08 |
 | [0040](0040-ui-generative-et-plateforme-de-composants.md) | UI générative et plateforme de composants : cadrage | acceptée | issues #281, #283 |
-| [0041](0041-pile-llm-gsllm.md) | Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée | proposée | plan gsllm |
+| [0041](0041-pile-llm-gsllm.md) | Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée | acceptée | plan gsllm |
 | [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | acceptée | ADR 0040, issue #283 |
 | [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | acceptée | ADR 0040, issue #281 |
 | [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
