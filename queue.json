@@ -1,0 +1,77 @@
+{
+  "dropped": [],
+  "jobs": [
+    {
+      "attempts": 0,
+      "created": 1797965471.184819,
+      "id": "audit:core:concurrency",
+      "params": {
+        "module": "core",
+        "theme": "concurrency"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797965471.184819,
+      "id": "audit:core:i18n-a11y",
+      "params": {
+        "module": "core",
+        "theme": "i18n-a11y"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797965471.184819,
+      "id": "audit:shell:correctness",
+      "params": {
+        "module": "shell",
+        "theme": "correctness"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797965471.184819,
+      "id": "audit:shell:security",
+      "params": {
+        "module": "shell",
+        "theme": "security"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797965471.184819,
+      "id": "audit:shell:tests",
+      "params": {
+        "module": "shell",
+        "theme": "tests"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 1,
+      "created": 1797965471.184819,
+      "id": "audit:core:security",
+      "params": {
+        "module": "core",
+        "theme": "security"
+      },
+      "priority": 10,
+      "skips": 0,
+      "type": "audit_module"
+    }
+  ]
+}

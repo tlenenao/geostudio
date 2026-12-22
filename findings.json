@@ -1,0 +1,128 @@
+{
+  "0c26f14a97825d97": {
+    "finding": {
+      "claim": "Le script de mesure des tuiles mentionne une variable d'environnement 'DATABASE_URL' dans sa documentation, mais le code utilise 'make_engine(os.environ[\"DATABASE_URL\"])' sans vérifier sa présence, ce qui provoquera une KeyError explicite au lieu d'une erreur documentée.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 12,
+          "line_start": 11,
+          "path": "core/scripts/measure_tiles.py",
+          "quote": "DATABASE_URL=postgresql+psycopg://gis:gis@localhost:5433/gs_v1_std_live \\"
+        },
+        {
+          "line_end": 125,
+          "line_start": 125,
+          "path": "core/scripts/measure_tiles.py",
+          "quote": "engine = make_engine(os.environ[\"DATABASE_URL\"])"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Exécuter le script sans définir DATABASE_URL.",
+      "severity": "low"
+    },
+    "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "nvidia/nvidia/nemotron-3-ultra-550b-a55b"
+    ],
+    "notes": [
+      "Le script `core/scripts/measure_tiles.py` utilise bien `os.environ[\"DATABASE_URL\"]` à la ligne 125 sans aucune vérification (pas de `.get()`, pas de `try/except`, pas de valeur par défaut). Si la variable d'environnement n'est pas définie, Python lève une `KeyError` brute. La documentation (docstring lignes 11-12) montre un exemple d'utilisation avec `DATABASE_URL` préfixé, mais ne documente pas de gestion d'erreur explicite ni de message clair en cas d'absence. Le constat est donc exact."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
+  "759fd91e6b858103": {
+    "finding": {
+      "claim": "issue n°310 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "88d106f53c626838": {
+    "finding": {
+      "claim": "issue n°298 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "a4b8082992b47689": {
+    "finding": {
+      "claim": "La documentation du script de mesure SQL indique que le package 'scripts' a besoin du cwd sur sys.path, mais le code effectue une manipulation de sys.path qui rend cette exigence obsolète ou contradictoire avec le fonctionnement réel du script.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 20,
+          "line_start": 18,
+          "path": "core/scripts/measure_sql_sandbox.py",
+          "quote": "(Invoquer via `-m scripts.measure_sql_sandbox`, pas `python scripts/....py` —\nle package `scripts` a besoin du cwd sur sys.path, cf. constat empirique de\nla Task 1 de ce plan.)"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Comparer la doc (lignes 18-20) avec l'implémentation (ligne 34).",
+      "severity": "low"
+    },
+    "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "b5abb04502b78ccd": {
+    "finding": {
+      "claim": "Le contrat OpenAPI déclare l'authentification optionnelle sur les 294 opérations, y compris les écritures admin/secrets qui exigent un jeton",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 65,
+          "line_start": 65,
+          "path": "core/app/bootstrap/openapi.py",
+          "quote": "schema[\"security\"] = [{\"bearerAuth\": []}, {}]  # {} = appel anonyme admis (routes publiques)"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Vérification du fichier core/openapi.json et de la configuration OpenAPI dans core/app/bootstrap/openapi.py",
+      "severity": "low"
+    },
+    "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "nvidia/nvidia/nemotron-3-ultra-550b-a55b"
+    ],
+    "notes": [
+      "Le code dans core/app/bootstrap/openapi.py:65 définit un security global `[{\"bearerAuth\": []}, {}]` où `{}` autorise l'appel anonyme. La boucle aux lignes 66-69 n'ajoute que des tags, sans jamais surcharger `security` au niveau opération. Le contrat généré (core/openapi.json) n'a donc aucun champ `security` par opération, ce qui rend l'authentification optionnelle sur les 294 opérations, y compris les écritures admin/secrets qui exigent un jeton au runtime (220 occurrences de `Depends(get_curren"
+    ],
+    "reason": "",
+    "status": "confirmed"
+  }
+}
