@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Outil MCP `compose_ui` (ADR 0043 § 2) : en LECTURE (pas de `@write_tool`), enregistré par
+`instrument()` — donc audité (`mcp.tool_call`, empreinte des arguments), soumis au débit `llm`
+de `/mcp` et exécuté sous l'identité de l'utilisateur. Il ne fait que valider et normaliser un
+document `EphemeralUi` ; le relais en opération client `renderEphemeralUi` est fait par le
+copilote (tâche B10)."""
+
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.fastmcp import Context, FastMCP
+
+from app.audit.context import args_sha256
+from app.configs import repository as configs_repo
+from app.configs.ephemeral_ui import ephemeral_ui_errors
+from app.configs.schemas import BuilderConfig
+from app.db import request_scoped_session
+from app.mcp.tools.identity import require_access, require_collection_read, resolve_actor
+from app.users.models import User
+
+
+def _source_errors(session, config: BuilderConfig, *, user: User) -> list[str]:
+    """Chaque source référence une collection ou un dataset existant et lisible (`can()`)."""
+    errors: list[str] = []
+    for ds in config.dataSources:
+        try:
+            if ds.datasetId:
+                require_access(session, user=user, item_id=ds.datasetId, action="read")
+                read = configs_repo.get_config_by_item(session, ds.datasetId)
+                if read is None or read.kind != "dataset":
+                    raise ValueError("dataset not found")
+            if ds.layer:
+                require_collection_read(session, user=user, collection_id=ds.layer)
+        except ValueError:
+            # Même message qu'une ressource absente : pas de fuite d'existence.
+            errors.append(f"data source '{ds.id}': collection or dataset not found")
+    return errors
+
+
+def register(server: FastMCP, session_factory) -> None:
+    @server.tool()
+    async def compose_ui(ctx: Context, document: dict) -> dict:
+        """Validate an ephemeral UI answer (a restricted dashboard AppConfig) shown in the chat.
+        Rules: kind "dashboard", schemaVersion of `schema://config/dashboard`, one `layout` (no
+        `pages`, no `itemId`), at most 12 widgets (effect-free built-in types only: no form,
+        analysis, button, hero, map, swipe, no extensions), at most 4 data sources (type
+        "features" or "statistics", service "core", `layer` = a collection id or `datasetId` =
+        a dataset item you can read), at most 8 variables, 32000 JSON characters. Returns the
+        normalized document and its `uiSha256`, or the list of errors to fix."""
+        errors = ephemeral_ui_errors(document)
+        if not errors:
+            config = BuilderConfig.model_validate(document)
+            with request_scoped_session(session_factory) as session:
+                user = resolve_actor(session, get_access_token())
+                errors = _source_errors(session, config, user=user)
+        if errors:
+            raise ValueError("compose_ui: invalid document: " + "; ".join(errors))
+        normalized = config.model_dump(mode="json", by_alias=True)
+        return {"document": normalized, "uiSha256": args_sha256(normalized)}

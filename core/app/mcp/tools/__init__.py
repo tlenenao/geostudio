@@ -34,6 +34,7 @@ from app.mcp.tools import (
     routing,
     secrets,
     sharing,
+    ui,
 )
 from app.mcp.tools.harness import instrument
 from app.mcp.tools.write_tools import WRITE_TOOL_NAMES
@@ -69,6 +70,7 @@ def register_tools(server: FastMCP, session_factory) -> None:
         secrets,
         raster,
         render_map,
+        ui,
     ):
         module.register(tools_server, session_factory)
 
