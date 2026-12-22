@@ -540,7 +540,7 @@ def delete_webhook_token_route(
 def trigger_pipeline_webhook_route(
     item_id: str,
     body: RunRequest | None = None,
-    authorization: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, include_in_schema=False),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
     session: Session = Depends(get_session, scope="function"),
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),

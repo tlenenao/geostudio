@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Security self-assessment** (`docs/securite/auto-evaluation-1.0.md`) and the persona evaluation protocol
   (`docs/revue/personas-1.0/`).
 
+### Breaking
+
+- **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
+  route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
+  longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,
+  `adminSession` and `pipelineTriggerToken`; the free `authorization` header parameter is no longer published.
+  Runtime behaviour is unchanged.
+
 ## [0.6.0] - 2026-12-08
 
 **Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE

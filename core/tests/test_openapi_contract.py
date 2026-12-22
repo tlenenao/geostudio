@@ -20,7 +20,7 @@ def test_openapi_contract(core_db):
     assert "Authentification" in schema["info"]["description"]
     bearer = schema["components"]["securitySchemes"]["bearerAuth"]
     assert (bearer["type"], bearer["scheme"]) == ("http", "bearer")
-    assert {"bearerAuth": []} in schema["security"]
+    assert "security" not in schema  # ADR 0044 § 1 : dérivé par opération, plus de global
     untagged = [
         f"{method.upper()} {path}"
         for path, ops in schema["paths"].items()
@@ -114,3 +114,62 @@ def test_deprecated_operations_announce_their_sunset(core_db):
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", op.get("x-sunset", "")), (
             f"{method.upper()} {path}"
         )
+
+
+ANONYMOUS_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "anonymous_operations.txt"
+
+
+def _security_by_operation(schema: dict) -> dict[str, list]:
+    return {f"{m.upper()} {p}": op.get("security") for p, m, op in _operations(schema)}
+
+
+def test_security_is_derived_per_operation(core_db):
+    """ADR 0044 § 1 (#312) : chaque opération dit son exigence réelle, dérivée du graphe de
+    dépendances ; aucune n'expose plus l'en-tête `authorization` comme paramètre libre."""
+    schema = _contract_schema()
+    assert "security" not in schema
+    security = _security_by_operation(schema)
+    assert None not in security.values(), [k for k, v in security.items() if v is None]
+    bearer, anonymous = {"bearerAuth": []}, {}
+    assert security["GET /health"] == []
+    assert security["GET /v1/me"] == [bearer]
+    assert security["GET /v1/schemas/widgets"] == [bearer, anonymous]
+    assert security["GET /v1/configs/by-item/{item_id}"] == [
+        bearer,
+        {"shareLinkToken": []},
+        anonymous,
+    ]
+    assert security["GET /v1/admin-tools/verify"] == [{"adminSession": []}]
+    assert security["POST /v1/pipelines/{item_id}/trigger"] == [{"pipelineTriggerToken": []}]
+    assert security["GET /v1/share-links/{token}"] == []
+    assert security["POST /v1/public/submit/{token}"] == []
+    schemes = schema["components"]["securitySchemes"]
+    assert schemes["shareLinkToken"] == {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Share-Link-Token",
+    }
+    assert schemes["adminSession"] == {"type": "apiKey", "in": "cookie", "name": "gs_admin_session"}
+    assert (schemes["pipelineTriggerToken"]["type"], schemes["pipelineTriggerToken"]["scheme"]) == (
+        "http",
+        "bearer",
+    )
+    exposed = [
+        f"{m.upper()} {p}"
+        for p, m, op in _operations(schema)
+        for param in op.get("parameters", [])
+        if param["in"] == "header" and param["name"].lower() == "authorization"
+    ]
+    assert exposed == []
+
+
+def test_anonymous_operations_are_pinned(core_db):
+    """ADR 0044 § 1 : tout élargissement de l'accès anonyme casse la CI. N'éditer la fixture
+    (`MÉTHODE /chemin`, triée) qu'après revue de l'opération ajoutée."""
+    assert _anonymous_operations() == ANONYMOUS_FIXTURE.read_text().splitlines()
+
+
+def _anonymous_operations() -> list[str]:
+    return sorted(
+        k for k, v in _security_by_operation(_contract_schema()).items() if v == [] or {} in v
+    )
