@@ -393,8 +393,13 @@ export function registerDataWidgets(): void {
           sorted.sort((a, b) => {
             const av = a.properties[sortCol];
             const bv = b.properties[sortCol];
+            // #275a : NULL comme le tri serveur PostgreSQL (ASC NULLS LAST, DESC NULLS
+            // FIRST), sinon l'ordre change en franchissant le seuil de pagination serveur.
+            const an = av === null || av === undefined;
+            const bn = bv === null || bv === undefined;
+            if (an || bn) return (Number(an) - Number(bn)) * dir;
             if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
-            return String(av ?? "").localeCompare(String(bv ?? "")) * dir;
+            return String(av).localeCompare(String(bv)) * dir;
           });
         }
         pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));

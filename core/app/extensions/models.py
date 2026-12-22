@@ -50,4 +50,8 @@ class Extension(Base):
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, server_default=sa.true()
     )
+    # ADR 0043 § 2 : liste blanche `compose_ui` du tenant (vide par défaut) ; activée ne suffit pas.
+    composable: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, server_default=sa.false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

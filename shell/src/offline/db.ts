@@ -86,7 +86,7 @@ export function openDb(
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
     req.onblocked = () =>
-      reject(new DOMException("base verrouillée par un autre onglet", "InvalidStateError"));
+      reject(new DOMException("database blocked by another tab", "InvalidStateError"));
   });
 }
 
@@ -125,7 +125,7 @@ export function committed(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new DOMException("transaction annulée", "AbortError"));
+    tx.onabort = () => reject(tx.error ?? new DOMException("transaction aborted", "AbortError"));
   });
 }
 

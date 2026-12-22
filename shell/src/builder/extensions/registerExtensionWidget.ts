@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createElement, lazy, Suspense } from "react";
+import { createElement, lazy, Suspense, useContext } from "react";
 import { registerWidget, type WidgetContext } from "../registry";
 import { makeGeneratedPropsPanel } from "../wc/generatedPropsPanel";
 import { makeLazyWcHost } from "./LazyWcHost";
+import { EphemeralSurfaceContext } from "./ephemeralSurface";
 import type { ExtensionManifest } from "../../api/types";
 
 /** Hôte sandbox chargé à la demande : rien de la sandbox n'entre dans le chunk initial. */
@@ -16,6 +17,16 @@ function makeLazySandboxHost(manifest: ExtensionManifest) {
 }
 
 export function registerExtensionWidget(manifest: ExtensionManifest): void {
+  const Sandbox = makeLazySandboxHost(manifest);
+  // D6 : in-DOM seulement pour une origine de confiance déclarée par l'opérateur (isolation
+  // effective calculée par le cœur) ; absente ou inconnue = sandbox iframe.
+  const Host = manifest.isolation === "trusted" ? makeLazyWcHost(manifest) : Sandbox;
+  function ExtensionWidget(p: { props: Record<string, unknown>; ctx: WidgetContext }) {
+    const surface = useContext(EphemeralSurfaceContext);
+    if (!surface) return createElement(Host, p);
+    // ADR 0043 § 3 : surface éphémère = sandbox sans exception ; montage soumis à `gate` (§ 4).
+    return surface.gate(manifest.type) ?? createElement(Sandbox, p);
+  }
   registerWidget({
     type: manifest.type,
     label: manifest.label,
@@ -28,9 +39,6 @@ export function registerExtensionWidget(manifest: ExtensionManifest): void {
     // pour un widget d'extension.
     configSchema: manifest.props,
     PropsPanel: makeGeneratedPropsPanel(manifest),
-    // D6 : in-DOM seulement pour une origine de confiance déclarée par l'opérateur (isolation
-    // effective calculée par le cœur) ; absente ou inconnue = sandbox iframe.
-    Component:
-      manifest.isolation === "trusted" ? makeLazyWcHost(manifest) : makeLazySandboxHost(manifest),
+    Component: ExtensionWidget,
   });
 }

@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: Apache-2.0
+// Audit a11y du renderer DOM (ADR 0042 § 7 : « reprend le rôle et le nom déclarés et passe le même
+// audit axe ») : moteur axe-core de `a11y-audit.spec.ts`, même seuil (critical/serious bloquants),
+// et parcours clavier. jsdom ne calcule pas les couleurs : le contraste reste à l'E2E.
+import axe from "axe-core";
+import { userEvent } from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { renderDocument, type DomDocument, type DomManifest } from "./renderDocument";
+
+const CAPS = JSON.parse(
+  readFileSync(
+    join(__dirname, "../../../../core/app/configs/builtin_widget_capabilities.json"),
+    "utf-8",
+  ),
+) as Record<string, Omit<DomManifest, "id" | "runtime">>;
+const manifests: Record<string, DomManifest> = Object.fromEntries(
+  Object.entries(CAPS).map(([id, c]) => [id, { ...c, id, runtime: { kind: "builtin" } }]),
+);
+
+const records = [
+  { id: 1, properties: { nom: "Lyon", pop: 10 } },
+  { id: 2, properties: { nom: "Nice", pop: 30 } },
+];
+
+// Tous les chemins de rendu : chaque widget du sous-ensemble, seuils, avis de troncature,
+// états de source, emplacement hors sous-ensemble.
+const items: { widget: string; props: Record<string, unknown> }[] = [
+  { widget: "text", props: { text: "Ville : {{nom}}", dataSourceId: "s" } },
+  {
+    widget: "indicator",
+    props: { label: "Pop", agg: "sum", field: "pop", dataSourceId: "s", criticalWhen: "true" },
+  },
+  {
+    widget: "indicator",
+    props: { label: "N", agg: "count", dataSourceId: "s", warningWhen: "true" },
+  },
+  { widget: "table", props: { dataSourceId: "t", columns: ["nom", "pop"] } },
+  { widget: "list", props: { dataSourceId: "s", titleField: "nom" } },
+  { widget: "list", props: { dataSourceId: "absent" } },
+  { widget: "table", props: { dataSourceId: "e" } },
+  { widget: "list", props: { dataSourceId: "v" } },
+  { widget: "map", props: {} },
+];
+const doc: DomDocument = {
+  layout: { items: items.map((it, i) => ({ id: `w${i}`, x: 0, y: i, w: 4, h: 2, ...it })) },
+};
+const data = {
+  s: { records },
+  t: { records, total: 500 },
+  e: { records: [], error: true },
+  v: { records: [] },
+};
+
+function mount(): HTMLElement {
+  const before = document.createElement("button");
+  before.textContent = "avant";
+  const container = document.createElement("main");
+  const after = document.createElement("button");
+  after.textContent = "après";
+  document.body.append(before, container, after);
+  renderDocument(container, doc, { manifests, data, locale: "fr" });
+  return container;
+}
+
+afterEach(() => document.body.replaceChildren());
+
+describe("renderer DOM, accessibilité (ADR 0042 § 7)", () => {
+  it("aucune violation axe critical/serious", async () => {
+    mount();
+    document.documentElement.lang = "fr";
+    const { violations } = await axe.run(document.body);
+    const blocking = violations
+      .filter((v) => v.impact === "critical" || v.impact === "serious")
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`);
+    expect(blocking).toEqual([]);
+  });
+
+  it("clavier : le sous-ensemble n'ajoute aucun arrêt de tabulation ni piège", async () => {
+    mount();
+    const user = userEvent.setup();
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("avant");
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("après");
+  });
+});

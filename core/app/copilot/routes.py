@@ -25,6 +25,7 @@ from app.copilot.egress import EgressBlockedError
 from app.copilot.llm_provider import LLMTurn, get_llm_provider
 from app.copilot.mcp_loopback import McpLoopbackError, McpLoopbackSession
 from app.copilot.mcp_token import McpTokenError, mcp_token_subject
+from app.copilot.surfaces import SURFACES
 from app.copilot.tools_allowlist import ALLOWED_MCP_TOOL_NAMES, COPILOT_WRITE_TOOL_NAMES
 from app.db import get_session
 from app.error_codes import ErrorCode
@@ -79,6 +80,17 @@ MAX_CONFIRM_ARGUMENTS_CHARS = 64_000
 # j11-012 : un résultat d'outil (titres, descriptions, valeurs écrits par des
 # tiers) est réinjecté au LLM : borné en taille et fencé par un nonce.
 MAX_TOOL_RESULT_CHARS = 8_000
+# ADR 0043 § 2 : opération client émise par le cœur seul, à partir d'un document accepté par
+# `compose_ui`. Nom interdit au LLM : jamais proposé, un appel du modèle qui le porte est écarté.
+RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi"
+# ADR 0043 § 4 : montage d'une extension à hôtes ou effets déclarés, confirmé par clic humain et
+# jeton signé (utilisateur, id d'extension, uiSha256, 600 s). Nom réservé, comme le précédent.
+MOUNT_EXTENSION_OP = "mountExtension"
+_RESERVED_OPS = frozenset({RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP})
+# ADR 0043 § 5 : « Enregistrer comme application » = `create_item` signé avec le document.
+SAVE_AS_TITLE_CHARS = 120
+SAVE_AS_DEFAULT_TITLE = "Tableau de bord du copilote"
+_SAVE_AS_KEYS = frozenset({"kind", "title", "config"})
 
 
 class CopilotMessage(BaseModel):
@@ -266,6 +278,13 @@ _SURFACE_SERVER_TOOLS: dict[str, frozenset[str]] = {
 }
 
 
+def _allowed_server_tools(surface: str) -> frozenset[str]:
+    allowed = _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES)
+    if SURFACES[surface].compose_ui:
+        return allowed | {"compose_ui"}
+    return allowed - {"compose_ui"}
+
+
 def _system_message(
     item_id: str | None, current_config: dict[str, Any], surface: str
 ) -> dict[str, str]:
@@ -355,16 +374,21 @@ async def _run_turn(
     session: Session | None = None,
     tenant_id: str = "",
     on_step: Callable[[str], Awaitable[None]] | None = None,
+    ui_trace: dict[str, Any] | None = None,
 ) -> CopilotTurnResponse:
     try:
         server_tools_raw = await mcp_session.list_tools()
     except McpLoopbackError as exc:
         raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
-    allowed = _SURFACE_SERVER_TOOLS.get(request.surface, ALLOWED_MCP_TOOL_NAMES)
+    allowed = _allowed_server_tools(request.surface)
     server_tools = [
         t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES and t["name"] in allowed
     ]
-    all_tools = server_tools + request.clientTools
+    all_tools = server_tools + [
+        t for t in request.clientTools if t.get("name") not in _RESERVED_OPS
+    ]
+    if ui_trace is None:
+        ui_trace = {}
 
     messages: list[dict[str, Any]] = [
         _system_message(request.itemId, request.currentConfig, request.surface)
@@ -443,6 +467,14 @@ async def _run_turn(
         )
 
         for tc in turn.tool_calls:
+            refusal = None
+            if tc.name in _RESERVED_OPS:
+                refusal = "refused: reserved name, call compose_ui instead"
+            elif tc.name == "compose_ui" and "uiSha256" in ui_trace:
+                refusal = "refused: a single ephemeral UI per turn"
+            if refusal is not None:
+                messages.append({"role": "tool", "tool_call_id": tc.id, "content": refusal})
+                continue
             if tc.name not in ALLOWED_MCP_TOOL_NAMES or tc.name not in allowed:
                 # Ni dans l'allowlist MCP : soit un outil client déclaré par
                 # le shell, soit un nom halluciné — dans les deux cas jamais
@@ -471,6 +503,15 @@ async def _run_turn(
                 raise ApiError(
                     502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}"
                 ) from exc
+            if tc.name == "compose_ui" and not result.is_error:
+                op = _ephemeral_ui_op(result.text, user_id, request.message)
+                if op is not None:
+                    ui_trace["uiSha256"] = op.args["uiSha256"]
+                    ui_trace["extensionIds"] = op.args["extensionIds"]
+                    client_ops.append(op)
+                    # Le document n'est pas réinjecté au LLM : le tour s'arrête sur l'opération.
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": "rendered"})
+                    continue
             messages.append(
                 {
                     "role": "tool",
@@ -488,6 +529,85 @@ async def _run_turn(
         reply="Désolé, je n'ai pas réussi à conclure cette demande — reformule ou simplifie.",
         clientOps=[],
     )
+
+
+def _ephemeral_ui_op(text: str | None, user_id: str, title: str = "") -> ClientOp | None:
+    """Résultat accepté de `compose_ui` -> opération réservée ; l'empreinte est recalculée ici
+    sur le document relayé (c'est elle que l'audit du tour retient). Chaque extension à monter
+    sur confirmation reçoit son jeton signé, lié à cette empreinte. § 5 : `saveAs` est l'appel
+    `create_item` déjà signé que « Enregistrer comme application » renvoie par `confirmWrite`
+    (titre = la question, bornée)."""
+    try:
+        result = json.loads(text or "")
+    except ValueError:
+        return None
+    document = result.get("document") if isinstance(result, dict) else None
+    if not isinstance(document, dict):
+        return None
+    extension_ids = result.get("extensionIds")
+    ui_sha = args_sha256(document)
+    save_args = {
+        "kind": "dashboard",
+        "title": title.strip()[:SAVE_AS_TITLE_CHARS] or SAVE_AS_DEFAULT_TITLE,
+        "config": document,
+    }
+    mounts = [
+        {
+            **m,
+            "mountToken": sign_confirmation(
+                user_id, MOUNT_EXTENSION_OP, _mount_arguments(m["extensionId"], ui_sha)
+            ),
+        }
+        for m in result.get("mounts") or []
+        if isinstance(m, dict) and isinstance(m.get("extensionId"), str)
+    ]
+    return ClientOp(
+        op=RENDER_EPHEMERAL_UI_OP,
+        args={
+            "document": document,
+            "uiSha256": ui_sha,
+            "extensionIds": extension_ids if isinstance(extension_ids, list) else [],
+            "mounts": mounts,
+            "saveAs": {
+                "name": "create_item",
+                "arguments": save_args,
+                "confirmToken": sign_confirmation(user_id, "create_item", save_args),
+            },
+        },
+    )
+
+
+def _is_ephemeral_save(confirm: ConfirmWrite, surface: str) -> bool:
+    """§ 5 : sur une surface `compose_ui` sans écriture (lecteur), `create_item` n'est admis que
+    pour la seule confirmation d'un `saveAs` : un dashboard, ces clés exactement. Jamais proposé
+    au LLM (absent de `_allowed_server_tools`)."""
+    return (
+        SURFACES[surface].compose_ui
+        and confirm.name == "create_item"
+        and set(confirm.arguments) == _SAVE_AS_KEYS
+        and confirm.arguments["kind"] == "dashboard"
+    )
+
+
+def _mount_arguments(extension_id: str, ui_sha256: str) -> dict[str, Any]:
+    return {"extensionId": extension_id, "uiSha256": ui_sha256}
+
+
+def _run_confirmed_mount(confirm: ConfirmWrite, user_id: str, surface: str) -> CopilotTurnResponse:
+    """§ 4 : vérifie le jeton de montage ; rien n'est exécuté côté cœur. La trace est l'audit
+    `copilot.turn` du tour (confirmedWrite = mountExtension, argsSha256)."""
+    args = confirm.arguments
+    if not SURFACES[surface].compose_ui or set(args) != {"extensionId", "uiSha256"}:
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : montage hors surface."
+        )
+    try:
+        verify_confirmation(confirm.confirmToken, user_id, MOUNT_EXTENSION_OP, args)
+    except ConfirmTokenError as exc:
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, f"Confirmation refusée : {exc}."
+        ) from exc
+    return CopilotTurnResponse(reply="", clientOps=[ClientOp(op=MOUNT_EXTENSION_OP, args=args)])
 
 
 def _record_usage_and_commit(
@@ -511,11 +631,12 @@ def _write_turn_audit(
     tools: list[str],
     outcome: str,
     turn_id: str,
+    ui_trace: dict[str, Any] | None = None,
 ) -> None:
     # Session propre : l'audit d'annulation peut survivre à la session de la requête (échéance de
     # 10 s, générateur finalisé par le GC) ; il ne partage donc jamais celle d'un autre fil.
     with Session(session.get_bind(), expire_on_commit=False) as own:
-        _write_turn_audit_in(own, user, body, tools, outcome, turn_id)
+        _write_turn_audit_in(own, user, body, tools, outcome, turn_id, ui_trace)
 
 
 def _write_turn_audit_in(
@@ -525,7 +646,9 @@ def _write_turn_audit_in(
     tools: list[str],
     outcome: str,
     turn_id: str,
+    ui_trace: dict[str, Any] | None = None,
 ) -> None:
+    ui_trace = ui_trace or {}
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -542,6 +665,9 @@ def _write_turn_audit_in(
             "turnId": turn_id,
             "argsSha256": args_sha256(body.confirmWrite.arguments) if body.confirmWrite else None,
             "outcome": outcome,
+            # ADR 0043 § 2 : empreinte du document éphémère rendu et extensions présentes.
+            "uiSha256": ui_trace.get("uiSha256"),
+            "extensionIds": ui_trace.get("extensionIds", []),
         },
     )
     # Commit explicite : sur 502/504 l'HTTPException traverse la dépendance de
@@ -560,7 +686,9 @@ async def _run_confirmed_write(
         raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
     # Défense en profondeur : une surface sans écriture (reader, map_editor) refuse
     # une confirmation même si le jeton est valide.
-    if confirm.name not in _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES):
+    if confirm.name not in _allowed_server_tools(surface) and not _is_ephemeral_save(
+        confirm, surface
+    ):
         raise ApiError(
             403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : outil hors de la surface."
         )
@@ -711,8 +839,11 @@ async def _execute_turn(
     turn_id = uuid.uuid4().hex
     mcp_session.turn_id = turn_id
     tools_called: list[str] = []
+    ui_trace: dict[str, Any] = {}
     outcome = "ok"
     try:
+        if body.confirmWrite is not None and body.confirmWrite.name == MOUNT_EXTENSION_OP:
+            return _run_confirmed_mount(body.confirmWrite, user.id, body.surface)
         if body.confirmWrite is not None:
             return await _run_confirmed_write(
                 body.confirmWrite, mcp_session, tools_called, user.id, body.surface
@@ -726,6 +857,7 @@ async def _execute_turn(
                 session=session,
                 tenant_id=user.tenant_id,
                 on_step=on_step,
+                ui_trace=ui_trace,
             ),
             timeout=TURN_TIMEOUT_SECONDS,
         )
@@ -746,7 +878,7 @@ async def _execute_turn(
         await mcp_session.aclose()
         try:  # trace best-effort de chaque tour (j11-011)
             await anyio.to_thread.run_sync(
-                _write_turn_audit, session, user, body, tools_called, outcome, turn_id
+                _write_turn_audit, session, user, body, tools_called, outcome, turn_id, ui_trace
             )
         except Exception:
             # REV-287(b) : best-effort (la réponse part quand même), mais jamais

@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, getWidget } from "../registry";
 import type { WidgetContext } from "../registry";
 import { registerExtensionWidget } from "./registerExtensionWidget";
+import { EphemeralSurfaceContext } from "./ephemeralSurface";
 import { _resetModuleCache } from "./moduleCache";
 import type { ExtensionManifest } from "../../api/types";
 
@@ -102,4 +103,27 @@ test("D6 : sans isolation (ou inconnue) = sandbox iframe ; trusted = chemin in-D
   const { container } = render(<Trusted props={{}} ctx={{ mode: "runtime" } as WidgetContext} />);
   expect(screen.getByText("Chargement…")).toBeInTheDocument();
   expect(container.querySelector("iframe")).toBeNull();
+});
+
+test("ADR 0043 § 3/§ 4 : surface éphémère = sandbox même pour trusted, montage soumis à gate", async () => {
+  registerExtensionWidget({ ...manifest, type: "acme.trusted", tag: "test-never-defined-y" });
+  const Trusted = getWidget("acme.trusted")!.Component;
+  const ctx = { mode: "preview" } as WidgetContext;
+  let gated = true;
+  const surface = { gate: () => (gated ? <p>à confirmer</p> : null) };
+  const { container, rerender } = render(
+    <EphemeralSurfaceContext.Provider value={surface}>
+      <Trusted props={{}} ctx={ctx} />
+    </EphemeralSurfaceContext.Provider>,
+  );
+  expect(screen.getByText("à confirmer")).toBeInTheDocument();
+  expect(container.querySelector("iframe")).toBeNull();
+  gated = false;
+  rerender(
+    <EphemeralSurfaceContext.Provider value={{ ...surface }}>
+      <Trusted props={{}} ctx={ctx} />
+    </EphemeralSurfaceContext.Provider>,
+  );
+  await waitFor(() => expect(container.querySelector("iframe[sandbox]")).not.toBeNull());
+  expect(screen.queryByText("Chargement…")).toBeNull();
 });

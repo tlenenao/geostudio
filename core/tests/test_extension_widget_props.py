@@ -62,7 +62,7 @@ def test_rest_and_mcp_publish_widget_schemas(core_db, monkeypatch):
     assert body["widgets"]["gallery"] == widget_json_schemas()["gallery"]
     server = create_mcp_server("http://test", make_session_factory(make_engine(core_db)))
     contents = list(asyncio.run(server.read_resource("schema://widgets")))
-    assert json.loads(contents[0].content) == {"widgets": widget_json_schemas()}
+    assert json.loads(contents[0].content)["widgets"] == widget_json_schemas()
 
 
 def test_layout_kind_schemas_carry_widget_props():

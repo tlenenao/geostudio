@@ -87,6 +87,11 @@ export const fr = {
   // Motif partagé : lecture en échec (hors 404/403) et accès refusé.
   "common.loadError": "Erreur de chargement.",
   "common.accessDenied": "Accès refusé.",
+  // Motif partagé : écran de repli d'une erreur de rendu non rattrapée (AppErrorBoundary).
+  "common.errorTitle": "Une erreur est survenue.",
+  "common.errorHint":
+    "Rechargez la page ; si le problème persiste, contactez votre administrateur.",
+  "common.reload": "Recharger",
 
   // Toast
   "toast.close": "Fermer la notification",

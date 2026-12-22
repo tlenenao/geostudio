@@ -21,6 +21,7 @@ import { appendCopilotHistory, readCopilotHistory } from "../../lib/copilotHisto
 import { applyClientOp, type RawClientOp } from "./applyClientOp";
 import { buildClientToolSchemas } from "./clientTools";
 import { CopilotChat } from "./CopilotChat";
+import { insertEphemeralUi } from "./insertEphemeralUi";
 import { t } from "../../i18n";
 import "../../i18n/domains/automation";
 
@@ -77,6 +78,14 @@ export function CopilotPanel({
     });
   }
 
+  // ADR 0043 § 5 : un seul setDraft, donc une seule étape annulable (SP-19).
+  function handleInsertEphemeral(doc: AppConfig): boolean {
+    const page = activePageIdRef.current;
+    if (!insertEphemeralUi(config, doc, page)) return false;
+    setDraft((d) => (d ? (insertEphemeralUi(d, doc, page) ?? d) : d));
+    return true;
+  }
+
   return (
     <>
       <CopilotChat
@@ -87,6 +96,7 @@ export function CopilotPanel({
         clientTools={buildClientToolSchemas()}
         opLabels={OP_LABELS}
         onClientOps={handleClientOps}
+        onInsertEphemeral={handleInsertEphemeral}
         onExchange={(entry) => setPastExchanges(appendCopilotHistory(entry, itemId))}
       />
       {pastExchanges.length > 0 && (
