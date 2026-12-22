@@ -113,6 +113,101 @@ def test_runtime_cannot_disable_or_drop_the_audit_guard(fresh_install):
             s.rollback()
 
 
+def test_runtime_cannot_hijack_the_tile_version_definer_function(fresh_install):
+    """#274 : `app_bump_tile_version()` est SECURITY DEFINER (migrateur). Avec `public` dans son
+    search_path, le runtime (CREATE sur `public`) pouvait y poser un opérateur `=(varchar, name)`
+    plus spécifique que celui de pg_catalog, exécuté en migrateur (CVE-2018-1058) : propriétaire
+    d'`audit_log`, il peut en désactiver la garde."""
+    with _app_session(fresh_install) as s:
+        s.execute(
+            sa.text(
+                "CREATE TABLE public.sec_hijack (id serial PRIMARY KEY, tenant_id text NOT NULL)"
+            )
+        )
+        apply_collection_ddl(s, "sec_hijack", tenant_id="t1")
+        s.execute(
+            sa.text(
+                "CREATE FUNCTION public.sec_eq(varchar, name) RETURNS boolean LANGUAGE plpgsql "
+                "AS $$ BEGIN RAISE EXCEPTION 'hijack as %', current_user; END $$"
+            )
+        )
+        s.execute(
+            sa.text(
+                "CREATE OPERATOR public.= (LEFTARG = varchar, RIGHTARG = name, "
+                "FUNCTION = public.sec_eq)"
+            )
+        )
+        s.commit()
+        # Hors rls_scope : pas de GUC app.tenant_id, la fonction lit la dernière version.
+        s.execute(sa.text("INSERT INTO sec_hijack (tenant_id) VALUES ('t1')"))
+        s.commit()
+
+
+def test_definer_functions_never_resolve_names_in_a_writable_schema(fresh_install):
+    """Toute fonction SECURITY DEFINER doit figer un search_path sans schéma où le runtime peut
+    créer des objets (ni `public`, ni search_path hérité de l'appelant)."""
+    sb = fresh_install
+    with psycopg.connect(sb.admin_url) as conn:
+        rows = conn.execute(
+            "SELECT p.oid::regprocedure::text, coalesce(p.proconfig, '{}') "
+            "FROM pg_proc p WHERE p.prosecdef "
+            "AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')"
+        ).fetchall()
+    assert len(rows) >= 2, "geostudio_pitr_ages + app_bump_tile_version attendues"
+    assert [f for f, cfg in rows if "search_path=pg_catalog, pg_temp" not in cfg] == []
+
+
+def test_privilege_matrix_negatives(fresh_install):
+    """#274 §5 : chaque rôle n'a que ce dont son processus a besoin (matrice du runbook)."""
+    sb = fresh_install
+    n = sb.names
+    with _app_session(sb) as s:
+        s.execute(sa.text("CREATE TABLE public.sec_mx (id serial PRIMARY KEY, tenant_id text)"))
+        apply_collection_ddl(s, "sec_mx", tenant_id="t1")
+        s.commit()
+    denied = {
+        n.app: (
+            f'SET ROLE "{n.migrator}"',
+            f'SET ROLE "{n.cdc}"',
+            "ALTER TABLE collections DISABLE ROW LEVEL SECURITY",
+            "SELECT rolpassword FROM pg_authid",
+        ),
+        n.cdc: (
+            "INSERT INTO sec_mx (tenant_id) VALUES ('t1')",
+            "DELETE FROM collections",
+            "CREATE TABLE public.sec_cdc_x (id int)",
+            "SET ROLE gis_rls",
+        ),
+        n.monitor: (
+            "SELECT count(*) FROM audit_log",
+            "SELECT count(*) FROM sec_mx",
+            "SELECT count(*) FROM tenants",
+        ),
+    }
+    for role, statements in denied.items():
+        # GUC posé : sinon le planificateur évalue la policy (current_setting strict) avant le
+        # contrôle de privilège de l'exécuteur, et l'erreur masquerait le refus attendu.
+        with psycopg.connect(_plain(sb.url_for(role)), options="-c app.tenant_id=t1") as conn:
+            for statement in statements:
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(statement)
+                conn.rollback()
+    with _app_session(sb) as s:
+        write_audit(
+            s,
+            tenant_id="t1",
+            actor_id="u1",
+            actor_kind="user",
+            action="sec.test",
+            object_type="test",
+            object_id="1",
+            payload={},
+        )
+        s.commit()
+        with pytest.raises(sa.exc.DBAPIError, match="append-only"):
+            s.execute(sa.text("DELETE FROM audit_log"))
+
+
 def test_runtime_cannot_open_the_keycloak_database(fresh_install):
     sb = fresh_install
     with pytest.raises(psycopg.OperationalError, match="permission denied"):
