@@ -33,6 +33,69 @@
     "reason": "",
     "status": "confirmed"
   },
+  "44fc4889fb7efcb9": {
+    "finding": {
+      "claim": "Le script de mesure de performance utilise des chaînes de caractères codées en dur pour les régions, ce qui empêche une localisation (i18n) correcte des données de test.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 50,
+          "line_start": 50,
+          "path": "core/scripts/measure_sql_sandbox.py",
+          "quote": "REGIONS = [\"Nord\", \"Sud\", \"Est\", \"Ouest\"]"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter le script et inspecter les données générées dans les fichiers Parquet.",
+      "severity": "low"
+    },
+    "first_seen": 1797983440.0872474,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "590b916d4f6ce65d": {
+    "finding": {
+      "claim": "issue n°283 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1797983440.0872474,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "5d6b49ef48bd932b": {
+    "finding": {
+      "claim": "issue n°290 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1797983440.0872474,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "759fd91e6b858103": {
     "finding": {
       "claim": "issue n°310 : valid",

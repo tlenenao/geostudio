@@ -2,40 +2,15 @@
   "dropped": [],
   "jobs": [
     {
-      "attempts": 0,
-      "created": 1797965471.184819,
-      "id": "audit:core:concurrency",
+      "attempts": 1,
+      "created": 1797983252.1613855,
+      "id": "triage:294",
       "params": {
-        "module": "core",
-        "theme": "concurrency"
+        "number": 294
       },
-      "priority": 10,
-      "skips": 1,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1797965471.184819,
-      "id": "audit:core:i18n-a11y",
-      "params": {
-        "module": "core",
-        "theme": "i18n-a11y"
-      },
-      "priority": 10,
-      "skips": 1,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1797965471.184819,
-      "id": "audit:shell:correctness",
-      "params": {
-        "module": "shell",
-        "theme": "correctness"
-      },
-      "priority": 10,
-      "skips": 1,
-      "type": "audit_module"
+      "priority": 20,
+      "skips": 0,
+      "type": "triage_issue"
     },
     {
       "attempts": 0,
@@ -46,7 +21,7 @@
         "theme": "security"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -58,7 +33,7 @@
         "theme": "tests"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -70,7 +45,55 @@
         "theme": "security"
       },
       "priority": 10,
-      "skips": 0,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797983440.0866685,
+      "id": "audit:shell:docs-drift",
+      "params": {
+        "module": "shell",
+        "theme": "docs-drift"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797983440.0866685,
+      "id": "audit:shell:concurrency",
+      "params": {
+        "module": "shell",
+        "theme": "concurrency"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797983440.0866685,
+      "id": "audit:shell:i18n-a11y",
+      "params": {
+        "module": "shell",
+        "theme": "i18n-a11y"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1797983440.0866685,
+      "id": "audit:sdk:correctness",
+      "params": {
+        "module": "sdk",
+        "theme": "correctness"
+      },
+      "priority": 10,
+      "skips": 1,
       "type": "audit_module"
     }
   ]
