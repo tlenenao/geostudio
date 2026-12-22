@@ -50,12 +50,17 @@ def _check_payload(schema: dict[str, Any]) -> dict[str, Any]:
     for name, prop in props.items():
         if not isinstance(prop, dict) or set(prop) - {"type", "description"}:
             raise ValueError(f"payload property '{name}' supports only type and description")
-        if prop.get("type") not in _SCALAR_TYPES:
+        # isinstance d'abord : une liste/un dict n'est pas hachable (TypeError, pas 422).
+        if not isinstance(prop.get("type"), str) or prop["type"] not in _SCALAR_TYPES:
             raise ValueError(
                 f"payload property '{name}' must be string, number, integer or boolean"
             )
     required = schema.get("required", [])
-    if not isinstance(required, list) or not set(required) <= set(props):
+    if (
+        not isinstance(required, list)
+        or not all(isinstance(r, str) for r in required)
+        or not set(required) <= set(props)
+    ):
         raise ValueError("payload required must list declared properties")
     return schema
 

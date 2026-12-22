@@ -167,6 +167,9 @@ def test_payload_subset_accepted() -> None:
         {**_PAYLOAD_OK, "type": "array"},
         {**_PAYLOAD_OK, "required": ["missing"]},
         {**_PAYLOAD_OK, "$ref": "#/$defs/X"},
+        {**_PAYLOAD_OK, "properties": {"id": {"type": ["string", "null"]}}},
+        {**_PAYLOAD_OK, "properties": {"id": {"type": {}}}},
+        {**_PAYLOAD_OK, "required": [{}]},
     ],
     ids=[
         "object",
@@ -176,6 +179,9 @@ def test_payload_subset_accepted() -> None:
         "non-objet",
         "required",
         "ref",
+        "type-liste",
+        "type-objet",
+        "required-non-chaine",
     ],
 )
 def test_payload_outside_subset_rejected(payload: dict[str, Any]) -> None:
