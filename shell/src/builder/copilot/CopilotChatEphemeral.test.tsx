@@ -70,6 +70,17 @@ describe("CopilotChat — rendu éphémère (ADR 0043 § 3, B11)", () => {
     expect(onClientOps).not.toHaveBeenCalled();
   });
 
+  it("abus XSS : le balisage d'une prop reste du texte, aucun élément actif n'est rendu", async () => {
+    const payload =
+      '<img src=x onerror="alert(1)"><script>alert(1)</script><a href="javascript:alert(1)">x</a>';
+    const doc = dashboard("text");
+    doc.layout.items[0].props.text = payload;
+    await ask(doc);
+    const region = screen.getByRole("region", { name: "Voici les indicateurs" });
+    expect(within(region).getByText(payload)).toBeInTheDocument();
+    expect(region.querySelector("script, img, a[href^='javascript']")).toBeNull();
+  });
+
   it("refuse un widget non composable : rien n'est rendu, proposition annoncée ignorée", async () => {
     await ask(dashboard("form"));
     expect(screen.queryByRole("region", { name: "Voici les indicateurs" })).toBeNull();
