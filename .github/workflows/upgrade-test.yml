@@ -22,6 +22,11 @@ concurrency:
   group: upgrade-${{ github.event_name }}-${{ github.event_name == 'workflow_run' && 'edge' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
 
+# Défaut minimal (#296) : tout job qui a besoin de plus le déclare explicitement.
+# Une permission déclarée met les autres à none : chaque job le fait déjà.
+permissions:
+  contents: read
+
 jobs:
   upgrade:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
@@ -34,6 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}

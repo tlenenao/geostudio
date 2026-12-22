@@ -4,6 +4,11 @@ name: desktop-etl WebDriver E2E
 on:
   workflow_dispatch:
 
+# Défaut minimal (#296) : tout job qui a besoin de plus le déclare explicitement.
+# Une permission déclarée met les autres à none : chaque job le fait déjà.
+permissions:
+  contents: read
+
 jobs:
   e2e-windows:
     # PAS windows-latest : résout aujourd'hui vers windows-2025-vs2026, dont
@@ -16,6 +21,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Freeze sidecar
         working-directory: core

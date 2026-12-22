@@ -1,0 +1,16 @@
+# Fin de la fenêtre d'authentification Docker Hub ouverte par docker-mirror (#298) :
+# `docker logout` puis suppression du DOCKER_CONFIG temporaire. Les pulls
+# suivants retombent sur le miroir / l'anonyme (quota plus bas, jamais un échec
+# de la porte). Sans effet si docker-mirror n'a pas ouvert de session.
+name: docker-mirror-logout
+description: Ferme la session Docker Hub et supprime le DOCKER_CONFIG temporaire
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if [ -n "${DOCKER_CONFIG:-}" ] && [ -d "$DOCKER_CONFIG" ]; then
+          docker logout || true
+          rm -rf "$DOCKER_CONFIG"
+          echo "DOCKER_CONFIG=" >> "$GITHUB_ENV"
+        fi

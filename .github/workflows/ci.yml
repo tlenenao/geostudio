@@ -11,6 +11,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Défaut minimal (#296) : tout job qui a besoin de plus le déclare explicitement.
+# Une permission déclarée met les autres à none : chaque job le fait déjà.
+permissions:
+  contents: read
+
 jobs:
   migrations:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -23,6 +28,8 @@ jobs:
       DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -38,6 +45,7 @@ jobs:
             docker exec ci-postgres pg_isready -U gis && break
             sleep 2
           done
+      - uses: ./.github/actions/docker-mirror/logout
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run alembic upgrade head
@@ -72,6 +80,8 @@ jobs:
       COVERAGE_FILE: cov-shard-${{ matrix.shard }}.dat
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -89,6 +99,7 @@ jobs:
             docker exec ci-postgres pg_isready -U gis && break
             sleep 2
           done
+      - uses: ./.github/actions/docker-mirror/logout
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: helm version --short
@@ -123,6 +134,8 @@ jobs:
       CORE_TEST_S3_SECRET: ci-minio-password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -149,6 +162,7 @@ jobs:
             curl -fs http://localhost:9000/minio/health/live && break
             sleep 2
           done
+      - uses: ./.github/actions/docker-mirror/logout
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run pytest --no-cov tests/test_s3_public_storage.py tests/realservice/test_real_blob.py
@@ -175,6 +189,8 @@ jobs:
           [ "${{ needs.core-tests.result }}" = "success" ]
           [ "${{ needs.core-s3-real.result }}" = "success" ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run ruff check .
@@ -220,6 +236,8 @@ jobs:
       CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -235,6 +253,7 @@ jobs:
             docker exec ci-postgres pg_isready -U gis && break
             sleep 2
           done
+      - uses: ./.github/actions/docker-mirror/logout
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run alembic upgrade head
@@ -273,6 +292,8 @@ jobs:
         working-directory: core
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run pip-audit --strict
@@ -286,6 +307,8 @@ jobs:
     needs: core
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -323,6 +346,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # tags nécessaires à `git describe`
+          persist-credentials: false
       - name: Installer oasdiff (version et empreinte épinglées)
         env:
           OASDIFF_VERSION: "1.42.0"
@@ -344,6 +368,8 @@ jobs:
         working-directory: shell
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -373,6 +399,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -405,6 +433,7 @@ jobs:
           EOF
           docker compose build core shell
           docker compose up -d postgis keycloak core shell
+      - uses: ./.github/actions/docker-mirror/logout
       - name: Wait for shell to be reachable
         run: |
           for _ in $(seq 1 60); do
@@ -452,6 +481,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/docker-mirror
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -486,6 +517,7 @@ jobs:
           docker compose up -d core worker etl-worker cdc-worker shell
       - name: Runtime d'export d'app (one-shot, profil appexport)
         run: docker compose --profile appexport run --rm appexport-runtime-builder
+      - uses: ./.github/actions/docker-mirror/logout
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Fumée de bout en bout
         run: scripts/ci/stack-smoke.sh
@@ -504,14 +536,18 @@ jobs:
         working-directory: shell
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
       - run: npm ci
-      - run: npm audit --audit-level=high --json > npm-audit.json || true
+      # npm audit sort 1 dès qu'il trouve une vulnérabilité : seul ce code est toléré
+      # (le script juge). Tout autre code (réseau, crash) fait échouer le job.
+      - run: npm audit --audit-level=high --json > npm-audit.json || [ $? -eq 1 ]
       - run: node scripts/check-npm-audit.mjs npm-audit.json
       - run: node scripts/check-licenses.mjs
-      - run: node --test scripts/check-licenses.test.mjs
+      - run: node --test scripts/check-licenses.test.mjs scripts/check-npm-audit.test.mjs
 
   feature-health:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -520,6 +556,8 @@ jobs:
     needs: [core, shell]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: core-coverage, path: core}
@@ -595,6 +633,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -616,6 +655,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Gel de release (correctifs seulement)
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -631,6 +671,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
       - run: python3 scripts/check_versions.py
 

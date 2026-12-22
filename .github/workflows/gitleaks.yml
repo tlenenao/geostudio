@@ -10,6 +10,11 @@ on:
 # réécriture) : `.gitleaks.toml` l'exempte pour la seule règle age et ses deux seuls commits.
 # Toute autre exception historique y est bornée de la même façon (règle + commits).
 
+# Défaut minimal (#296) : tout job qui a besoin de plus le déclare explicitement.
+# Une permission déclarée met les autres à none : chaque job le fait déjà.
+permissions:
+  contents: read
+
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -23,6 +28,8 @@ jobs:
       # un clone superficiel (profondeur par défaut) suffit et clone moins
       # de données à chaque run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # Décision de planification n°6 : scanner l'arbre de travail, pas
       # l'historique — cf.
@@ -76,6 +83,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       # --user : sans lui, git refuse le dépôt (propriétaire différent, « dubious ownership »).
       - name: gitleaks (historique complet)
         run: |
