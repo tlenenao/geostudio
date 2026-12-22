@@ -122,3 +122,16 @@ repository; CI runs CodeQL, gitleaks on the full git history, and Trivy on relea
 (a SARIF report stays informational; a separate step blocks the release on fixable CRITICAL
 vulnerabilities, with exceptions listed in `.trivyignore`). GitHub private vulnerability reporting was
 verified **not yet enabled** on 2026-12-06; it is a prerequisite of the `v0.2.1` tag.
+
+### Owner actions still to do on GitHub / Docker Hub (#296, #298)
+
+These settings are not readable from the code and are **not yet verified**:
+
+- Settings → Actions → General → *Workflow permissions* must be **Read repository contents and
+  packages permissions** (read-only default). Every workflow now declares `permissions:` at the top
+  level, so this setting is a second line of defence, not the only one.
+- The Docker Hub access token behind `DOCKERHUB_TOKEN` must be scoped **Read-only** (a pull quota is
+  all CI needs; no job pushes to Docker Hub). `.github/actions/docker-mirror` logs in inside a
+  temporary `DOCKER_CONFIG` and `docker-mirror/logout` removes it before third-party code runs; jobs
+  that pull images late (`restore-drill`, `cold-install`, `nightly-journeys`, `connectors-real`,
+  `mutation`, `tiles-bench`, `agentic-bench`, `upgrade-test`) still keep the session until the job ends.

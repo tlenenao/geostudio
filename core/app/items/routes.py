@@ -192,7 +192,8 @@ def upload_thumbnail(
     content_type = file.content_type or "application/octet-stream"
     if not content_type.startswith("image/"):
         raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
-    content = file.file.read()
+    # Borné à limite + 1 octet : jamais un upload non borné en RAM.
+    content = file.file.read(_MAX_THUMBNAIL_BYTES + 1)
     if len(content) > _MAX_THUMBNAIL_BYTES:
         raise ApiError(413, ErrorCode.THUMBNAIL_TOO_LARGE, "thumbnail too large")
 

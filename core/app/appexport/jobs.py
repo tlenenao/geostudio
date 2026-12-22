@@ -9,7 +9,9 @@ le job "error", jamais un job bloqué en "running" (même critère que
 app.export.jobs/app.pipelines.jobs)."""
 
 import logging
+import os
 import tempfile
+from typing import IO
 
 from app.appexport import repository as appexport_repo
 from app.appexport.bundler import build_bundle_zip, build_standalone_bundle_zip
@@ -82,10 +84,11 @@ def _prepare_bundle_inputs(
     return freeze_config(session, tenant_id=tenant_id, config=config, warnings=warnings), None
 
 
-def _build_zip_bytes(
+def _build_zip(
     session, *, tenant_id: str, mode: str, config: BuilderConfig
-) -> tuple[bytes, list[str]]:
-    """Retourne (zip, avertissements) — ex. troncature à 50 000 enregistrements."""
+) -> tuple[IO[bytes], list[str]]:
+    """Retourne (zip temporaire rembobiné, à fermer par l'appelant ; avertissements) — ex.
+    troncature à 50 000 enregistrements."""
     warnings: list[str] = []
     if mode == "standalone":
         with tempfile.TemporaryDirectory(prefix="appexport-") as snapshot_dir:
@@ -101,8 +104,7 @@ def _build_zip_bytes(
         session, tenant_id=tenant_id, mode=mode, config=config, warnings=warnings
     )
     runtime_dir = get_settings().required("appexport_runtime_dir")
-    zip_bytes = build_bundle_zip(bundle_config, runtime_dir=runtime_dir, connection=connection)
-    return zip_bytes, warnings
+    return build_bundle_zip(bundle_config, runtime_dir=runtime_dir, connection=connection), warnings
 
 
 @app.task(queue="appexport")
@@ -126,6 +128,7 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
     item_id: str | None = None
     mode: str | None = None
     user_id: str | None = None
+    zip_file: IO[bytes] | None = None  # temporaire fermé dans le `finally`
 
     try:
         with request_scoped_session(session_factory) as session:
@@ -158,26 +161,35 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
             resolved = inline_map_widgets(
                 resolved, tenant_map_loader(session, tenant_id, user_id=user_id or "")
             )
-            zip_bytes, export_warnings = _build_zip_bytes(
+            zip_file, export_warnings = _build_zip(
                 session, tenant_id=tenant_id, mode=mode, config=resolved
             )
 
+        zip_file.seek(0, os.SEEK_END)
+        byte_size = zip_file.tell()
+        zip_file.seek(0)
+        max_bytes = get_settings().core_appexport_max_bytes
+        if byte_size > max_bytes:
+            raise ValueError(
+                f"export trop volumineux ({byte_size} octets > plafond {max_bytes} "
+                "octets, CORE_APPEXPORT_MAX_BYTES)"
+            )
         result_key = f"appexports/{job_id}.zip"
         bucket = get_settings().s3_appexports_bucket
         s3_client = s3_client_from_env()
         ensure_uploads_bucket(s3_client, bucket)
-        s3_client.put_object(
-            Bucket=bucket, Key=result_key, Body=zip_bytes, ContentType="application/zip"
+        s3_client.upload_fileobj(
+            zip_file, bucket, result_key, ExtraArgs={"ContentType": "application/zip"}
         )
 
         with request_scoped_session(session_factory) as session:
-            # SP-58 Tâche 2 (GAP-73) : `zip_bytes` est déjà en mémoire — même
+            # SP-58 Tâche 2 (GAP-73) : la taille est déjà mesurée — même
             # rationale que app.export.jobs.
             done = appexport_repo.mark_done(
                 session,
                 job_id=job_id,
                 result_key=result_key,
-                byte_size=len(zip_bytes),
+                byte_size=byte_size,
                 warning="; ".join(export_warnings) or None,
             )
         if not done:  # REV-323 B : repris en erreur pendant l'envoi — objet orphelin
@@ -205,6 +217,9 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
             status="failure",
             error=msg,
         )
+    finally:
+        if zip_file is not None:
+            zip_file.close()
 
 
 @app.periodic(cron="*/5 * * * *")

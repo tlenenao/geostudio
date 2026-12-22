@@ -8,7 +8,6 @@ dans son compose. @pytest.mark.postgis (write_snapshot a besoin d'une
 collection réelle) ET @pytest.mark.docker (besoin d'un démon Docker) —
 skippé si l'un des deux manque."""
 
-import io
 import shutil
 import socket
 import subprocess
@@ -165,7 +164,7 @@ def test_cold_started_container_serves_app_and_snapshot(pg_session, standalone_i
     write_snapshot(s, tenant_id=tenant.id, config=config, snapshot_dir=str(snapshot_src))
     zip_bytes = build_standalone_bundle_zip(config, snapshot_dir=str(snapshot_src))
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(zip_bytes) as zf:
         compose_text = zf.read("docker-compose.yml").decode("utf-8")
         for forbidden in ("postgis", "keycloak", "minio"):
             assert forbidden not in compose_text.lower()

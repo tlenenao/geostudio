@@ -3,6 +3,13 @@
 # les images docker.io, avec repli automatique sur Docker Hub si l'image manque
 # (le miroir ne couvre pas les images tierces comme edoburu/pgbouncer). Si les
 # secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN existent, login authentifié.
+#
+# #298 : le login n'écrit PAS dans ~/.docker/config.json (lisible par tout le
+# job) mais dans un DOCKER_CONFIG temporaire (mktemp -d, 0700) exporté via
+# $GITHUB_ENV. Une action composite n'a pas d'étape `post` : le nettoyage est
+# l'action sœur `docker-mirror/logout`, à placer après le DERNIER pull et avant
+# tout code tiers (npm ci, uv sync, tests). Un job qui échoue avant garde le
+# jeton jusqu'à la fin du job (runner éphémère).
 name: docker-mirror
 description: Configure mirror.gcr.io comme registry-mirror du démon Docker
 inputs:
@@ -27,4 +34,7 @@ runs:
       env:
         DH_USER: ${{ inputs.dockerhub-username }}
         DH_TOKEN: ${{ inputs.dockerhub-token }}
-      run: echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
+      run: |
+        cfg="$(mktemp -d "$RUNNER_TEMP/docker-config.XXXXXX")"
+        echo "DOCKER_CONFIG=$cfg" >> "$GITHUB_ENV"
+        echo "$DH_TOKEN" | DOCKER_CONFIG="$cfg" docker login -u "$DH_USER" --password-stdin

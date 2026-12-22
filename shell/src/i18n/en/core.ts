@@ -67,6 +67,8 @@ export const coreEn: Record<keyof typeof fr, string> = {
 
   "common.clear": "Clear",
   "common.retry": "Retry",
+  "auth.connecting": "Signing in…",
+  "auth.connectionFailed": "Sign-in failed: {error}",
   "common.loadError": "Loading error.",
   "common.accessDenied": "Access denied.",
 

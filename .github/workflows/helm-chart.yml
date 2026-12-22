@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: helm lint (toutes les options activées)
         run: |
           helm lint deploy/helm/geostudio \
@@ -48,6 +50,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Cluster kind jetable
         run: kind create cluster --name gs-smoke --wait 120s
       # `edge` n'est publié qu'au merge vers main : sur dev, le chart peut exiger un contenu d'image

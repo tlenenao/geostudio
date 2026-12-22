@@ -1,0 +1,27 @@
+{
+  "_comment": "#302 : extensions DuckDB natives embarquées dans les images (core, export-worker, appexport-standalone). sha256 du fichier .duckdb_extension décompressé tel qu'installé sous ~/.duckdb/extensions/v<duckdb>/<plateforme>/. Vérifié au build par scripts/verify_duckdb_extensions.py (échec si la version de DuckDB ou un hash dérive). Régénérer : uv run python scripts/verify_duckdb_extensions.py --refresh",
+  "duckdb": "1.5.5",
+  "extensions": {
+    "httpfs": {
+      "repository": "core",
+      "sha256": {
+        "linux_amd64": "887c392b1e49128d11667c81e3698d8b00dfdeb456771acf66d05a0f74f7b7d8",
+        "linux_arm64": "eba6e263e395a83966090f1f11ade63630b1b21422f0f2813858d179d42ea1e9"
+      }
+    },
+    "spatial": {
+      "repository": "core",
+      "sha256": {
+        "linux_amd64": "03cbb687fbb1583af6154266dc17b9c99e11fdcc1cd4a43cec19f38ef272d4de",
+        "linux_arm64": "b9129a7da7fde8eb7fb951d99a115cbf2e6fa34c8d41671086169174a1f5725d"
+      }
+    },
+    "h3": {
+      "repository": "community",
+      "sha256": {
+        "linux_amd64": "0e2b000b405bb2ee1323cd97301a8c1c6308a71e554eeb305751d84baeb6d421",
+        "linux_arm64": "c3eff942fc39be40cd8e50368b99d945fab422c735fc626f47c2c007a187a0b2"
+      }
+    }
+  }
+}

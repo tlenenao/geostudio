@@ -228,6 +228,7 @@ class Settings(BaseSettings):
     core_pipelines_query_timeout_s: PositiveInt = 60
     core_pipelines_connector_max_rows: PositiveInt = 1_000_000
     core_pipelines_connector_max_pages: PositiveInt = 1000
+    core_appexport_max_bytes: PositiveInt = 2 * _GIB  # plafond du zip d'export d'app
     core_pipelines_blob_max_files: PositiveInt = 100
     core_pipelines_blob_max_bytes: PositiveInt = _GIB
     core_pipelines_blob_timeout_s: PositiveInt = 600

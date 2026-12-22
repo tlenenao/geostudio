@@ -757,6 +757,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: geostudio-worker
       CORE_APPEXPORT_ENABLED: ${CORE_APPEXPORT_ENABLED:-false}
+      CORE_APPEXPORT_MAX_BYTES: ${CORE_APPEXPORT_MAX_BYTES:-2147483648}
       APPEXPORT_RUNTIME_DIR: /export-runtime
       S3_APPEXPORTS_BUCKET: geostudio-appexports
       # Lu dans CE process, pas seulement dans `export-worker` : le balayage

@@ -8,7 +8,10 @@ spatial (ST_Intersects sur la colonne géométrie WKB du GeoParquet CDC)
 et h3 (fonctions H3, SP-15c, transform.h3Aggregate)
 installées une fois sur le disque de l'image lors du build (`core/Dockerfile`,
 étape dédiée juste après l'installation des paquets Python — jamais à
-l'exécution), chargées à chaque connexion sans accès réseau requis.
+l'exécution) et vérifiées contre `core/duckdb-extensions.lock.json`, chargées à
+chaque connexion (`LOAD` seul, autoinstall/autoload coupés) sans accès réseau.
+Hors image (poste de dev), installer les trois extensions une fois, comme le fait
+le conftest des tests ; `LOAD` échoue fermé si l'une manque.
 
 Les valeurs SET ci-dessous viennent de variables d'environnement serveur
 (pas d'entrée utilisateur) : interpolées directement, comme le reste du
@@ -40,13 +43,23 @@ def retry_on_vanished_file[T](fn: Callable[[], T]) -> T:
         return fn()
 
 
+def _load(conn: duckdb.DuckDBPyConnection, *names: str) -> None:
+    """#302 : LOAD seulement — jamais d'INSTALL (donc jamais de téléchargement de code natif)
+    à l'exécution ; les extensions sont installées et vérifiées (sha256) au build de l'image,
+    cf. `duckdb-extensions.lock.json`. Absente => LOAD échoue (fermé), pas de repli réseau."""
+    conn.execute("SET autoinstall_known_extensions=false")
+    conn.execute("SET autoload_known_extensions=false")
+    for name in names:
+        conn.execute(f"LOAD {name}")
+    # h3 (communautaire) est chargé : plus aucun autre code communautaire sur cette connexion.
+    conn.execute("SET allow_community_extensions=false")
+
+
 def open_connection(
     *, endpoint_url: str, access_key: str, secret_key: str
 ) -> duckdb.DuckDBPyConnection:
     conn = duckdb.connect(":memory:")
-    conn.execute("INSTALL httpfs; LOAD httpfs;")
-    conn.execute("INSTALL spatial; LOAD spatial;")
-    conn.execute("INSTALL h3 FROM community; LOAD h3;")
+    _load(conn, "httpfs", "spatial", "h3")
     host = endpoint_url.split("://", 1)[-1]
     use_ssl = endpoint_url.startswith("https://")
 
@@ -111,7 +124,7 @@ def open_spatial_connection() -> duckdb.DuckDBPyConnection:
     (SP-16a) : contrairement à open_connection, ne touche jamais S3 — aucune
     variable d'environnement requise, aucun httpfs/h3 chargé."""
     conn = duckdb.connect(":memory:")
-    conn.execute("INSTALL spatial; LOAD spatial;")
+    _load(conn, "spatial")
     conn.execute("SET TimeZone='UTC'")  # REV-280g
     return conn
 
@@ -122,6 +135,6 @@ def open_local_connection() -> duckdb.DuckDBPyConnection:
     spatial est nécessaire (ST_Intersects/ST_MakeEnvelope/ST_AsGeoJSON/
     ST_GeomFromGeoJSON), aucune configuration s3_* requise."""
     conn = duckdb.connect(":memory:")
-    conn.execute("INSTALL spatial; LOAD spatial;")
+    _load(conn, "spatial")
     conn.execute("SET TimeZone='UTC'")  # REV-280g
     return conn

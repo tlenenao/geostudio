@@ -8993,3 +8993,22 @@ Ce que les revues ont trouvé (ce que les implémenteurs n'avaient pas vu) :
 Reste ouvert : REV-592 (workflows absents de `main`, horloges non démarrées), REV-593 (alertes CodeQL #28 et
 secret scanning #1, secret `GATES_TOKEN`), REV-594 (notation personas), REV-595 (portes vertes seulement au tag),
 REV-596 (mineurs, dont la fusion squash à interdire sur `main`).
+
+## 2026-12-22 — Triage des issues d'agents tiers et durcissement supply chain
+
+Contexte : 30 issues ouvertes par des agents tiers (toutes sous le compte du propriétaire), dont 16 `[Audit]`,
+rédigées contre `main`, 754 commits derrière `dev` : une partie était périmée (#290, #294 déjà corrigées ;
+#295 partielle). La PR #268 dev→main a été fusionnée (commit de fusion) après remplacement du contexte requis
+`stac-conformance` par `ogc-conformance` dans la protection de `main`.
+
+- Vérifié par lecture du code : 5 corrigées/périmées, 3 corrigées seulement sur des branches `agent/*`,
+  11 défauts valides corrigés cette nuit, 5 décisions produit (ADR 0037–0040 *proposées*, non tranchées).
+- **Découverte** : durcir `check-npm-audit` en fail-closed (#300) a révélé deux avis réels non traités
+  (vite critique GHSA-p4f5-76q4-ffq7, parse5 high) — le gate fail-open les masquait. Corrigé par `npm audit fix`.
+- **Reste ouvert, bloque la fusion** : `e2e/quarantine.json` (j13-009 REV-410, t03-009 REV-412) > 14 j, donc
+  `lint:e2e-quarantine` échoue (porte du job `shell`). Décision du propriétaire requise.
+- **Reste ouvert** : #271–#273 (runs de `cold-install`, `upgrade-test`, `mutation` sur `main`), #275, #280 (PVR),
+  réglages GitHub/Docker Hub (cf. `docs/revue/2026-12-22-actions-proprietaire.md`), #285/#289 (branche
+  `agent/repo-reviewer-mvp`, workflows reviewer cassés sur `main`/`dev`).
+- Non vérifié : images `export-worker`/`appexport-standalone` non construites ; suite pytest complète non rejouée ;
+  2 échecs locaux `test_martin_is_gone` = dossier root-owned `martin-config.yaml` (artefact Docker, non suivi).

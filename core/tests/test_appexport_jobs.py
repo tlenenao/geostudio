@@ -84,6 +84,15 @@ def _setup(core_db, monkeypatch, tmp_path, *, with_private_source=False, mode="s
     return Session, tenant.id, job.id
 
 
+def _zipf(data: bytes = b"zip"):
+    import tempfile
+
+    f = tempfile.SpooledTemporaryFile()
+    f.write(data)
+    f.seek(0)
+    return f
+
+
 def _fake_s3():
     class _Fake:
         def create_bucket(self, Bucket):  # noqa: N803
@@ -92,8 +101,8 @@ def _fake_s3():
         def put_bucket_cors(self, Bucket, CORSConfiguration):  # noqa: N803
             pass
 
-        def put_object(self, **kwargs):
-            pass
+        def upload_fileobj(self, fileobj, bucket, key, ExtraArgs=None):  # noqa: N803
+            fileobj.read()
 
     return _Fake()
 
@@ -141,7 +150,7 @@ def test_truncation_warning_is_stored_on_a_done_job(core_db, monkeypatch, tmp_pa
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
     monkeypatch.setattr(
-        "app.appexport.jobs._build_zip_bytes", lambda *a, **k: (b"zip", ["source 's1' tronquée"])
+        "app.appexport.jobs._build_zip", lambda *a, **k: (_zipf(), ["source 's1' tronquée"])
     )
     build_app_export_task(job_id=job_id, tenant_id=tenant_id)
     with Session() as s:
@@ -396,7 +405,7 @@ def test_job_reclaimed_during_upload_deletes_the_object_and_does_not_notify_succ
     deleted = []
 
     class _Racing(_fake_s3().__class__):
-        def put_object(self, **kwargs):
+        def upload_fileobj(self, *args, **kwargs):
             with Session() as s:  # le balayage reprend le job pendant l'envoi
                 s.get(AppExportJob, job_id).status = "error"
                 s.commit()
@@ -438,9 +447,9 @@ def test_dataset_bound_source_is_resolved_before_building_the_zip(core_db, monke
 
     def _fake_build(session, *, tenant_id, mode, config):
         seen["sources"] = config.dataSources
-        return b"zip", []
+        return _zipf(), []
 
-    monkeypatch.setattr("app.appexport.jobs._build_zip_bytes", _fake_build)
+    monkeypatch.setattr("app.appexport.jobs._build_zip", _fake_build)
     with Session() as s:
         job = appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id)
         item_id, owner_id = job.item_id, job.user_id
@@ -504,9 +513,9 @@ def test_map_item_references_are_inlined_for_every_export_mode(core_db, monkeypa
 
     def _fake_build(session, *, tenant_id, mode, config):
         seen["props"] = [i.props for i in config.pages[0].layout.items]
-        return b"zip", []
+        return _zipf(), []
 
-    monkeypatch.setattr("app.appexport.jobs._build_zip_bytes", _fake_build)
+    monkeypatch.setattr("app.appexport.jobs._build_zip", _fake_build)
     map_body = {
         "kind": "map",
         "map": {
@@ -555,3 +564,53 @@ def test_map_item_references_are_inlined_for_every_export_mode(core_db, monkeypa
     assert "mapItemId" not in own and own["basemapStyle"] == "s.json"
     assert own["layers"][0]["collectionId"] == "c"
     assert hidden == {}
+
+
+def test_oversized_zip_marks_error_and_closes_temp_file(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
+    monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
+    monkeypatch.setenv("CORE_APPEXPORT_MAX_BYTES", "2")
+    from app.settings import get_settings
+
+    get_settings.cache_clear()
+    uploaded = []
+    made = []
+
+    class _S3(_fake_s3().__class__):
+        def upload_fileobj(self, *a, **k):
+            uploaded.append(1)
+
+    def _build(*a, **k):
+        made.append(_zipf(b"abc"))
+        return made[0], []
+
+    monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", lambda: _S3())
+    monkeypatch.setattr("app.appexport.jobs._build_zip", _build)
+    try:
+        build_app_export_task(job_id=job_id, tenant_id=tenant_id)
+    finally:
+        get_settings.cache_clear()
+    with Session() as s:
+        job = appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id)
+    assert job.status == "error"
+    assert "CORE_APPEXPORT_MAX_BYTES" in job.error
+    assert not uploaded
+    assert made[0].closed
+
+
+def test_temp_file_closed_after_successful_upload(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
+    monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
+    monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
+    made = []
+
+    def _build(*a, **k):
+        made.append(_zipf())
+        return made[0], []
+
+    monkeypatch.setattr("app.appexport.jobs._build_zip", _build)
+    build_app_export_task(job_id=job_id, tenant_id=tenant_id)
+    with Session() as s:
+        job = appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id)
+    assert job.status == "done" and job.byte_size == 3
+    assert made[0].closed

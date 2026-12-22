@@ -237,3 +237,16 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Contraste forcé (Windows High Contrast, WCAG 2.4.7) : le navigateur supprime
+ * les box-shadow, donc le `ring` Tailwind du kit disparaît et
+ * `focus-visible:outline-none` ne laisse aucun indicateur. On rétablit un
+ * contour système, qui lui est conservé en forced-colors.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}

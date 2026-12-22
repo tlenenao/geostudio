@@ -17,7 +17,7 @@ class _RecordingConnection:
         return self._real.execute(sql, *args, **kwargs)
 
 
-def test_open_connection_installs_and_loads_httpfs_and_spatial(monkeypatch):
+def test_open_connection_loads_httpfs_and_spatial_without_installing(monkeypatch):
     import duckdb
 
     real_conn = duckdb.connect(":memory:")
@@ -27,8 +27,11 @@ def test_open_connection_installs_and_loads_httpfs_and_spatial(monkeypatch):
     open_connection(endpoint_url="http://minio:9000", access_key="ak", secret_key="sk")
 
     joined = "\n".join(recording.statements)
-    assert "INSTALL httpfs" in joined and "LOAD httpfs" in joined
-    assert "INSTALL spatial" in joined and "LOAD spatial" in joined
+    assert "LOAD httpfs" in joined and "LOAD spatial" in joined
+    assert "INSTALL" not in joined  # #302 : jamais de téléchargement à l'exécution
+    assert "autoinstall_known_extensions=false" in joined
+    assert "autoload_known_extensions=false" in joined
+    assert "allow_community_extensions=false" in joined
 
 
 def test_open_connection_configures_s3_settings_from_endpoint(monkeypatch):
@@ -62,7 +65,7 @@ def test_open_connection_detects_https_endpoint(monkeypatch):
     assert "USE_SSL true" in "\n".join(recording.statements)
 
 
-def test_open_connection_installs_and_loads_h3(monkeypatch):
+def test_open_connection_loads_h3_without_installing(monkeypatch):
     import duckdb
 
     real_conn = duckdb.connect(":memory:")
@@ -72,10 +75,10 @@ def test_open_connection_installs_and_loads_h3(monkeypatch):
     open_connection(endpoint_url="http://minio:9000", access_key="ak", secret_key="sk")
 
     joined = "\n".join(recording.statements)
-    assert "INSTALL h3 FROM community" in joined and "LOAD h3" in joined
+    assert "LOAD h3" in joined and "INSTALL" not in joined
 
 
-def test_open_local_connection_installs_and_loads_spatial_only(monkeypatch):
+def test_open_local_connection_loads_spatial_only(monkeypatch):
     import duckdb
 
     from app.analytics.duckdb_conn import open_local_connection
@@ -87,7 +90,7 @@ def test_open_local_connection_installs_and_loads_spatial_only(monkeypatch):
     open_local_connection()
 
     joined = "\n".join(recording.statements)
-    assert "INSTALL spatial" in joined and "LOAD spatial" in joined
+    assert "LOAD spatial" in joined and "INSTALL" not in joined
     assert "httpfs" not in joined
     assert "s3_" not in joined
 
