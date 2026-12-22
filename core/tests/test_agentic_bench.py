@@ -96,6 +96,26 @@ def test_bench_refuses_a_non_disposable_database_and_restores_env(core_db):
     assert dict(__import__("os").environ) == before
 
 
+def test_bench_leaves_no_demo_table_nor_registered_collection(core_db):
+    """A01 : le banc DROP/CREATE `incidents`/`points_interet` et enregistre leurs collections ;
+    laissés derrière lui, ils cassaient les tests suivants sur la même base (DuplicateTable dans
+    test_alert_jobs, feature_count=12 dans test_seed_demo, test-gate de release v0.6.0)."""
+    from sqlalchemy import create_engine, text
+
+    _run(core_db, [bench.load_tasks()[0]], _scripted([0]))
+    engine = create_engine(core_db)
+    try:
+        with engine.connect() as conn:
+            leftover = conn.execute(
+                text("SELECT to_regclass('incidents'), to_regclass('points_interet')")
+            ).one()
+            collections = conn.execute(text("SELECT count(*) FROM collections")).scalar()
+    finally:
+        engine.dispose()
+    assert tuple(leftover) == (None, None)
+    assert collections == 0
+
+
 def test_a_write_with_wrong_content_fails_the_content_check(core_db):
     """Falsification : l'élément existe mais son contenu (paramètre d'op) est faux."""
     task = next(t for t in bench.load_tasks() if t["id"] == "W10")
