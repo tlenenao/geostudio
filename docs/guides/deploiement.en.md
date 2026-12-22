@@ -43,6 +43,17 @@ on the private network, optional key, see the [MCP guide](mcp.md#fournisseur-llm
 (off-site backup, optional) — this is what the Proxmox/OCI Ansible playbook passes
 (`geostudio_ingress`, `tailscale` by default for these two targets).
 
+**Backups and alerts, with no silent bypass**:
+
+- The installer generates an `age` key pair and only writes the public key to `.env`
+  (`BACKUP_AGE_RECIPIENT`). The private key (`AGE-SECRET-KEY-…`) is **shown once** and stored
+  nowhere: copy it off the machine, without it no backup can be restored. In non-interactive
+  mode, keep the installer output in a vault.
+- An **alert webhook** (Slack, Mattermost, ntfy…) receives the daily backup failure and the
+  Grafana alerts (`observability` profile): `INSTALL_ALERT_WEBHOOK_URL`. It is **mandatory** in
+  non-interactive mode; opting out requires `INSTALL_NO_ALERT_WEBHOOK=1` (a warning is shown,
+  the choice is remembered in `.env`). The Ansible playbook reads it from `vault_alert_webhook_url`.
+
 **Public submission (collection)**: proof of work is required by default
 (`CORE_PUBLIC_SUBMIT_POW_DISABLED=0`, wired in the compose file and the Helm chart).
 Only disable it (`1`) for tests or a closed demo: third-party clients otherwise

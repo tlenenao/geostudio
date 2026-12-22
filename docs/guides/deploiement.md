@@ -42,6 +42,17 @@ sur le réseau privé, clé facultative, cf. [guide MCP](mcp.md#fournisseur-llm-
 (sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe
 (`geostudio_ingress`, `tailscale` par défaut pour ces deux cibles).
 
+**Sauvegarde et alertes, sans contournement silencieux** :
+
+- L'installeur génère une paire de clés `age` et n'écrit que la clé publique dans `.env`
+  (`BACKUP_AGE_RECIPIENT`). La clé privée (`AGE-SECRET-KEY-…`) est **affichée une seule fois**
+  et stockée nulle part : copiez-la hors de la machine, sans elle aucune sauvegarde n'est
+  restaurable. En non interactif, conservez la sortie de l'installeur dans un coffre.
+- Un **webhook d'alerte** (Slack, Mattermost, ntfy…) reçoit l'échec de la sauvegarde quotidienne
+  et les alertes Grafana (profil `observability`) : `INSTALL_ALERT_WEBHOOK_URL`. Il est
+  **obligatoire** en non interactif ; y renoncer exige `INSTALL_NO_ALERT_WEBHOOK=1` (avertissement
+  affiché, choix mémorisé dans `.env`). Le playbook Ansible le lit dans `vault_alert_webhook_url`.
+
 **Soumission publique (collecte)** : la preuve de travail est exigée par défaut
 (`CORE_PUBLIC_SUBMIT_POW_DISABLED=0`, câblée dans le compose et le chart Helm). Ne la
 désactivez (`1`) que pour des tests ou une démo fermée : les clients tiers doivent sinon
