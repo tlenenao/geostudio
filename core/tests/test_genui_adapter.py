@@ -155,3 +155,40 @@ def test_refusal_is_deterministic() -> None:
 
     runs = {translate("fake", "s", validate=_ok, translators={"fake": refuse}) for _ in range(5)}
     assert len(runs) == 1
+
+
+# Revue finale C : le widget `text` interpole `{{var:x}}` et `{{champ}}` au rendu
+# (shell builder/widgets/index.tsx). Un texte étranger qui en contient serait une liaison
+# cachée : refus `binding`, quel que soit le traducteur, y compris dans un onglet.
+@pytest.mark.parametrize("text", ["{{var:token}}", "a {{ var:x.y }} b", "{{nom}}", "x{{ a.b }}"])
+def test_text_template_token_is_a_binding(text: str) -> None:
+    item = {"id": "t", "widget": "text", "x": 0, "y": 0, "w": 12, "h": 1, "props": {"text": text}}
+    tabs = {"id": "tb", "widget": "tabs", "props": {"tabs": [{"id": "a", "items": [item]}]}}
+    doc = {"kind": "dashboard", "layout": {"type": "grid", "items": [tabs]}}
+    out = translate("fake", "src", validate=_ok, translators=_fixed(Translation(doc, depth=2)))
+    assert out == Refusal((RefusedNode("$/t", "text", "binding", "template token"),))
+
+
+def test_text_without_template_token_is_kept() -> None:
+    doc = _doc()
+    doc["layout"]["items"][0]["props"]["text"] = "{ a } {{ } }} {{a b}}"
+    out = translate("fake", "src", validate=_ok, translators=_fixed(Translation(doc, depth=1)))
+    assert out == doc
+
+
+def test_real_translators_refuse_template_tokens() -> None:
+    import json
+
+    import app.genui  # noqa: F401 - enregistre a2ui et openui
+    from app.genui.a2ui import BASIC_CATALOG_ID
+
+    text = {"id": "root", "component": "Text", "text": "{{var:k}}"}
+    create = {"surfaceId": "s", "catalogId": BASIC_CATALOG_ID, "components": [text]}
+    a2ui = [{"version": "1.0", "createSurface": create}]
+    for fmt, src in (
+        ("a2ui", json.dumps(a2ui)),
+        ("openui", 'root = TextContent("{{var:k}}")'),
+    ):
+        out = translate(fmt, src, validate=_ok)
+        assert isinstance(out, Refusal), fmt
+        assert [n.reason for n in out.nodes] == ["binding"], fmt

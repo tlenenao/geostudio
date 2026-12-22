@@ -44,9 +44,11 @@ formats :
 3. profondeur déclarée supérieure à **8** → refus `limit` ;
 4. plus de **12** widgets dans le document (comptés récursivement, onglets compris) → refus
    `limit` ;
-5. revalidation **obligatoire** du document par le validateur `EphemeralUi` fourni par
+5. un widget `text` dont le texte contient un jeton `{{var:x}}` ou `{{champ}}` (interpolé au
+   rendu par le widget) → refus `binding` : le traducteur n'a pas à l'échapper lui-même ;
+6. revalidation **obligatoire** du document par le validateur `EphemeralUi` fourni par
    l'appelant : chaque erreur devient un refus `invalid_document` ;
-6. toute exception non typée (traducteur ou validateur) → refus `internal`, journalisé.
+7. toute exception non typée (traducteur ou validateur) → refus `internal`, journalisé.
 
 Rien d'autre ne sort de l'adaptateur qu'un document validé ou un `Refusal`. Un traducteur ne
 décide donc jamais seul de ce qui est admis, et ne duplique pas le validateur.

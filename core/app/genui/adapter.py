@@ -6,6 +6,7 @@ restreint) ou un ``Refusal`` listant les nœuds refusés (chemin, type, motif). 
 
 - bornes appliquées ici, une seule fois pour tous les traducteurs : taille de l'entrée **avant**
   traduction, profondeur de l'arbre (déclarée par le traducteur) et nombre de widgets **après** ;
+- un jeton ``{{…}}`` dans un widget ``text`` (interpolé au rendu) est refusé en liaison ;
 - la sortie est **toujours** revalidée par ``validate`` (validateur ``EphemeralUi`` du § 1, fourni
   par l'appelant, jamais dupliqué ici) : un traducteur ne décide jamais seul de ce qui est admis ;
 - toute exception non typée (traducteur ou validateur) devient un refus ``internal`` : rien ne sort
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -93,6 +95,24 @@ def _count_widgets(node: Any) -> int:
     return 0
 
 
+# Jetons interpolés au rendu par le widget ``text`` (shell builder/widgets/index.tsx,
+# ``interpolate``) : dans un texte étranger, ce serait une liaison cachée.
+_TEMPLATE_TOKEN = re.compile(r"\{\{\s*(?:var:)?[\w.]+\s*\}\}")
+
+
+def _template_bindings(node: Any) -> list[RefusedNode]:
+    if isinstance(node, list):
+        return [r for v in node for r in _template_bindings(v)]
+    if not isinstance(node, dict):
+        return []
+    found = [r for v in node.values() for r in _template_bindings(v)]
+    props = node.get("props")
+    text = props.get("text") if node.get("widget") == "text" and isinstance(props, dict) else None
+    if isinstance(text, str) and _TEMPLATE_TOKEN.search(text):
+        found.insert(0, RefusedNode(f"$/{node.get('id')}", "text", "binding", "template token"))
+    return found
+
+
 def _limit(path: str, type_: str, detail: str) -> Refusal:
     return Refusal((RefusedNode(path, type_, "limit", detail),))
 
@@ -127,6 +147,8 @@ def translate(
         document = copy.deepcopy(result.document)
         if _count_widgets(document) > MAX_WIDGETS:
             return _limit("$", format, f"more than {MAX_WIDGETS} widgets")
+        if bindings := _template_bindings(document):
+            return Refusal(tuple(bindings))
         errors = list(validate(document))
     except TranslationRefused as exc:
         return Refusal(exc.nodes)
