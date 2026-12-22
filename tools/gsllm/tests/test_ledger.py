@@ -72,6 +72,8 @@ class LedgerTests(unittest.TestCase):
         again = Ledger(state, clock=self.clock)
         self.assertEqual(again.used("p/m", "rpd"), 1)
         again.reserve("p/m", {"rpd": 1}, self.limits)      # the first reservation `t` no longer counts
+        with self.assertRaises(QuotaExceeded):             # used 1 + this 1 = limit 2
+            again.reserve("p/m", {"rpd": 1}, self.limits)
         self.assertIsNotNone(t)
 
     # --- hardening ---
@@ -138,6 +140,37 @@ class LedgerTests(unittest.TestCase):
         ts = [threading.Thread(target=go) for _ in range(20)]
         [t.start() for t in ts]; [t.join() for t in ts]
         self.assertEqual(len(ok), 5)
+
+    def test_late_settle_from_an_older_window_does_not_wipe_newer_usage(self):
+        for dim, roll in (("rpm", 61), ("rpd", DAY)):
+            lim = {dim: 100}
+            a = self.l.reserve(f"k{dim}", {dim: 1}, lim)
+            self.clock.t += roll
+            self.l.settle(self.l.reserve(f"k{dim}", {dim: 3}, lim), {dim: 3})
+            self.l.settle(a, {dim: 1})
+            self.assertEqual(self.l.used(f"k{dim}", dim), 3, dim)
+
+    def test_settle_decrements_the_fresh_observation(self):
+        self.l.observe("p/m", "rpd", remaining=1, reset_at=self.clock.t + 600)
+        self.l.settle(self.l.reserve("p/m", {"rpd": 1}, self.limits), {"rpd": 1})
+        with self.assertRaises(QuotaExceeded):
+            self.l.reserve("p/m", {"rpd": 1}, {"rpd": 100})
+
+    def test_observation_without_local_limit_still_blocks(self):
+        self.l.observe("p/m", "rpd", remaining=0, reset_at=self.clock.t + 600)
+        with self.assertRaises(QuotaExceeded):
+            self.l.reserve("p/m", {"rpd": 1}, {})
+
+    def test_observe_after_settle_replaces_the_decremented_value(self):
+        self.l.observe("p/m", "rpd", remaining=1, reset_at=self.clock.t + 600)
+        self.l.settle(self.l.reserve("p/m", {"rpd": 1}, {}), {"rpd": 1})
+        self.l.observe("p/m", "rpd", remaining=5, reset_at=self.clock.t + 600)
+        self.l.reserve("p/m", {"rpd": 1}, {})
+
+    def test_reset_hour_is_validated(self):
+        for bad in (-1, 24, 1.5, True, "8"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                self.l.reserve("p/m", {"rpd": 1}, self.limits, reset_hour_utc=bad)
 
 
 if __name__ == "__main__":

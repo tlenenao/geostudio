@@ -8,6 +8,8 @@ Contracts:
 - amounts, limits and observed values are non-negative ints (bool refused), else ValueError.
 - settle() of an unknown or already-settled token raises ValueError (never double-counts);
   release() of an unknown token is a no-op.
+- Callers must call settle() THEN observe(): settle decrements fresh provider observations
+  by the settled amount, observe() overrides that estimate with the provider's value.
 - settle() may count dimensions that were not reserved (e.g. real token usage).
   Reserved dimensions are charged to the window in which they were reserved.
 """
@@ -55,6 +57,10 @@ class Ledger:
         row = self._usage.get(key, {}).get(dim)
         return row["used"] if row and row["start"] == start else 0
 
+    @staticmethod
+    def _fresh(obs: dict, now: float) -> bool:
+        return obs["reset_at"] > now and now - obs["at"] <= OBSERVATION_MAX_AGE
+
     def used(self, key: str, dim: str, reset_hour_utc: int = 0) -> int:
         with self._lock:
             return self._used_locked(key, dim, reset_hour_utc, self._clock())
@@ -64,20 +70,20 @@ class Ledger:
             _count(a, f"amount[{d}]")
         for d, v in limits.items():
             _count(v, f"limit[{d}]")
+        if isinstance(reset_hour_utc, bool) or not isinstance(reset_hour_utc, int) or not 0 <= reset_hour_utc <= 23:
+            raise ValueError(f"reset_hour_utc must be an int in [0, 23], got {reset_hour_utc!r}")
         now = self._clock()
         with self._lock:
             for dim, amount in amounts.items():
-                if dim not in limits:
-                    continue
                 start, _ = self.window(dim, reset_hour_utc, now)
                 pending = sum(r["amounts"].get(dim, 0) for r in self._res.values()
                               if r["key"] == key and r["starts"].get(dim) == start)
-                used = self._used_locked(key, dim, reset_hour_utc, now)
-                if used + pending + amount > limits[dim]:
-                    raise QuotaExceeded(f"{key}/{dim}: local limit {limits[dim]} reached")
+                if dim in limits:
+                    used = self._used_locked(key, dim, reset_hour_utc, now)
+                    if used + pending + amount > limits[dim]:
+                        raise QuotaExceeded(f"{key}/{dim}: local limit {limits[dim]} reached")
                 obs = self._obs.get(key, {}).get(dim)
-                if (obs and obs["reset_at"] > now and now - obs["at"] <= OBSERVATION_MAX_AGE
-                        and pending + amount > obs["remaining"]):
+                if (obs and self._fresh(obs, now) and pending + amount > obs["remaining"]):
                     raise QuotaExceeded(f"{key}/{dim}: provider reports {obs['remaining']} remaining")
             token = uuid.uuid4().hex
             self._res[token] = {"key": key, "amounts": dict(amounts), "reset": reset_hour_utc,
@@ -97,10 +103,16 @@ class Ledger:
                 if start is None:
                     start, _ = self.window(dim, res["reset"], now)
                 row = self._usage.setdefault(res["key"], {}).get(dim)
-                if not row or row["start"] != start:
-                    row = {"start": start, "used": 0}
-                    self._usage[res["key"]][dim] = row
-                row["used"] += amount
+                if row and row["start"] > start:
+                    pass  # late settle from an expired window: do not wipe newer usage
+                else:
+                    if not row or row["start"] < start:
+                        row = {"start": start, "used": 0}
+                        self._usage[res["key"]][dim] = row
+                    row["used"] += amount
+                obs = self._obs.get(res["key"], {}).get(dim)
+                if obs and self._fresh(obs, now):
+                    obs["remaining"] = max(0, obs["remaining"] - amount)
 
     def release(self, token: str) -> None:
         with self._lock:
