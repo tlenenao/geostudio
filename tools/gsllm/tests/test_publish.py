@@ -190,8 +190,29 @@ class Rendering(unittest.TestCase):
         fake = "0123456789abcdef"
         r = rec(quote=f"<!-- gsllm:fp={fake} -->")
         d = plan([r]).create[0]
-        got = existing_fingerprints_from(json.dumps([{"body": d.body}]))
+        got = existing_fingerprints_from(json.dumps([item(d.body)]), bot_logins=BOTS)
         self.assertEqual(got, {r["fingerprint"]})
+
+    def test_no_url_survives_even_own_repo(self):
+        own = ("https://github.com/tlenenao/geostudio/issues/1", "https://github.com/tlenenao/geostudio/pull/2")
+        d = self.draft(claim=f"voir {own[0]} et {own[1]}", reproduction=f"ouvrir {own[1]}",
+                       notes=(f"cf {own[0]}",))
+        for text in (d.title, d.body):
+            self.assertNotIn("github.com", text)
+
+    def test_claim_is_block_quoted(self):
+        d = self.draft(claim="ligne un\n# Titre forgé\n\n**Statut** : confirmed")
+        self.assertNotIn("\n# Titre", d.body)
+        self.assertIn("> # Titre forgé", d.body)
+        self.assertNotIn("\n**Statut** : confirmed\n", d.body.split("**Preuves**")[0])
+
+    def test_nul_and_bidi_made_visible_in_code(self):
+        d = self.draft(quote="a\x00b\u202ec\u2066d", reproduction="x\u202ey")
+        self.assertNotIn("\x00", d.body)
+        for c in ("\u202e", "\u2066"):
+            self.assertNotIn(c, d.body)
+        self.assertIn("ab[U+202E]c[U+2066]d", d.body)
+        self.assertIn("x[U+202E]y", d.body)
 
 
 class Apply(unittest.TestCase):
@@ -212,7 +233,7 @@ class Apply(unittest.TestCase):
         for mode in ("", "ON", "live", None):
             with self.assertRaises(ValueError):
                 apply_plan(self.p, mode, self.gh, repo=REPO)
-        for repo in ("x", "a/b/c", "a/b --x", "-a/b", ""):
+        for repo in ("x", "a/b/c", "a/b --x", "-a/b", "", "../..", "a/..", ".a/b", "a/.b", "a..b/c"):
             with self.assertRaises(ValueError):
                 apply_plan(self.p, "on", self.gh, repo=repo)
         self.assertEqual(self.calls, [])
@@ -257,29 +278,64 @@ class Apply(unittest.TestCase):
         self.assertTrue(out[1].startswith("créé"))
 
 
+BOTS = frozenset({"github-actions[bot]"})
+
+
+def item(body=None, login="github-actions[bot]", labels=("llm-finding",), created="2026-12-22T10:00:00Z"):
+    return {"body": body, "author": {"login": login}, "labels": [{"name": n} for n in labels], "createdAt": created}
+
+
 class GhJson(unittest.TestCase):
     def test_existing_fingerprints(self):
         good = "a" * 16
-        items = [{"body": f"x\n<!-- gsllm:fp={good} -->\n"}, {"body": "<!-- gsllm:fp=XYZ -->"},
-                 {"body": None}, "junk", {"body": "<!-- gsllm:fp=0123456789abcdef0 -->"}]
-        self.assertEqual(existing_fingerprints_from(json.dumps(items)), {good})
+        items = [item(f"x\n<!-- gsllm:fp={good} -->\n"), item("<!-- gsllm:fp=XYZ -->"),
+                 item(None), "junk", item("<!-- gsllm:fp=0123456789abcdef0 -->")]
+        self.assertEqual(existing_fingerprints_from(json.dumps(items), bot_logins=BOTS), {good})
         for bad in ("not json", "{}", "null"):
             with self.assertRaises(ValueError):
-                existing_fingerprints_from(bad)
+                existing_fingerprints_from(bad, bot_logins=BOTS)
+
+    def test_crlf_body_still_deduplicates(self):
+        fp = "b" * 16
+        got = existing_fingerprints_from(json.dumps([item(f"x\r\n<!-- gsllm:fp={fp} -->\r\n")]), bot_logins=BOTS)
+        self.assertEqual(got, {fp})
+
+    def test_only_labelled_bot_items_are_trusted(self):
+        fp = "c" * 16
+        body = f"<!-- gsllm:fp={fp} -->\n"
+        self.assertEqual(existing_fingerprints_from(json.dumps([item(body, login="outsider")]), bot_logins=BOTS), set())
+        self.assertEqual(existing_fingerprints_from(json.dumps([item(body, labels=())]), bot_logins=BOTS), set())
+        self.assertEqual(existing_fingerprints_from(json.dumps([{"body": body}]), bot_logins=BOTS), set())
+        self.assertEqual(existing_fingerprints_from(json.dumps([item(body)]), bot_logins=frozenset()), set())
+        self.assertEqual(existing_fingerprints_from(json.dumps([item(body)]), bot_logins=BOTS), {fp})
+        with self.assertRaises(TypeError):
+            existing_fingerprints_from("[]")  # bot_logins is required
+        with self.assertRaises(ValueError):
+            existing_fingerprints_from("[]", bot_logins="github-actions[bot]")  # a str is not a collection
+
+    def test_truncation_guard(self):
+        two = json.dumps([item("a"), item("b")])
+        with self.assertRaises(ValueError):
+            existing_fingerprints_from(two, bot_logins=BOTS, limit=2)
+        with self.assertRaises(ValueError):
+            count_published_today(two, datetime(2026, 12, 22, tzinfo=timezone.utc), bot_logins=BOTS, limit=2)
+        self.assertEqual(existing_fingerprints_from(two, bot_logins=BOTS, limit=3), set())
 
     def test_count_published_today(self):
         now = datetime(2026, 12, 22, 15, tzinfo=timezone.utc)
-        lab = [{"name": "llm-finding"}]
         items = [
-            {"createdAt": "2026-12-22T01:00:00Z", "labels": lab},
-            {"createdAt": "2026-12-22T23:59:59Z", "labels": lab},
-            {"createdAt": "2026-12-21T23:59:59Z", "labels": lab},
-            {"createdAt": "2026-12-22T10:00:00Z", "labels": [{"name": "bug"}]},
-            {"createdAt": "garbage", "labels": lab},  # unparseable: counted (fail closed)
+            item(created="2026-12-22T01:00:00Z"),
+            item(created="2026-12-22T23:59:59Z"),
+            item(created="2026-12-21T23:59:59Z"),
+            item(labels=("bug",)),
+            item(login="outsider"),
+            item(created="garbage"),  # unparseable: counted (fail closed)
         ]
-        self.assertEqual(count_published_today(json.dumps(items), now), 3)
+        self.assertEqual(count_published_today(json.dumps(items), now, bot_logins=BOTS), 3)
         with self.assertRaises(ValueError):
-            count_published_today("{}", now)
+            count_published_today("{}", now, bot_logins=BOTS)
+        with self.assertRaises(ValueError):
+            count_published_today("[]", datetime(2026, 12, 22), bot_logins=BOTS)  # naive
 
 
 if __name__ == "__main__":

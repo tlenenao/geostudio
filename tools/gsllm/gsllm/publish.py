@@ -18,11 +18,13 @@ Caps are per call: the day count comes from GitHub (``count_published_today``), 
 state. Order: severity high first, confidence desc, fingerprint asc. Every skip carries a reason.
 
 Rendering: title ``[llm] `` + defanged claim on one line, cut to 80 chars; labels are exactly LABELS;
-model text is defanged, then every ``#N``/``GH-N`` is broken (no closing keyword, no backlink);
+model text is defanged (no URL), then every ``#N``/``GH-N`` is broken (no closing keyword, no backlink);
 quotes and reproduction sit in a fence longer than any backtick run they contain; notes appear as
 short defanged excerpts only. The marker ``<!-- gsllm:fp=... -->`` is the LAST line: a quote may
-contain a fake marker, ``existing_fingerprints_from`` only trusts the last one (a spoofed marker in
-someone else's issue can only suppress a publication, never cause one).
+contain a fake marker, ``existing_fingerprints_from`` only trusts the last one, and only in items
+labelled llm-finding authored by one of ``bot_logins`` (a forged issue cannot suppress a finding).
+Published text keeps no URL at all (``defang(allowed_hosts=())``); the claim is ``> ``-quoted; NUL is
+dropped and bidi overrides made visible inside quotes and reproduction.
 
 ``apply_plan`` runs only ``gh issue create --repo R --title T --body-file - --label L --label L2``
 (body on stdin), re-checks every draft and argv against the constant allowlists, and never raises
@@ -55,11 +57,12 @@ RANK = {"high": 0, "medium": 1, "low": 2}
 
 _HEX = re.compile(r"[0-9a-f]{16}\Z")
 _MODEL = re.compile(r"[A-Za-z0-9@_.:/+-]{1,200}\Z")
-_REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
-_MARKER = re.compile(r"^<!-- gsllm:fp=([0-9a-f]{16}) -->$", re.M)
+_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
+_MARKER = re.compile(r"^<!-- gsllm:fp=([0-9a-f]{16}) -->\r?$", re.M)  # CRLF after a web-UI edit
 _REF = re.compile(r"#(?=\d)")
 _GH_REF = re.compile(r"(?i)\b(GH)-(?=\d)")
 _ZWSP = "​"
+_BIDI = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _RECORD_KEYS = {"fingerprint", "status", "models", "notes", "finding"}
 _FINDING_KEYS = {"kind", "severity", "claim", "evidence", "reproduction", "confidence"}
 _EVIDENCE_KEYS = {"path", "line_start", "line_end", "quote"}
@@ -126,7 +129,13 @@ def record_from_json(d) -> Verdict:
 # -- rendering ---------------------------------------------------------------
 def _public(text: str, max_chars: int = 2000) -> str:
     """defang + no issue reference (kills closing keywords and backlinks on other issues)."""
-    return _GH_REF.sub(r"\1" + _ZWSP + "-", _REF.sub("#" + _ZWSP, defang(text, max_chars=max_chars)))
+    out = defang(text, max_chars=max_chars, allowed_hosts=())  # no URL at all: own-repo links backlink too
+    return _GH_REF.sub(r"\1" + _ZWSP + "-", _REF.sub("#" + _ZWSP, out))
+
+
+def _code(text: str) -> str:
+    """Code shown verbatim, except NUL (dropped) and bidi overrides (made visible: Trojan Source)."""
+    return _BIDI.sub(lambda m: f"[U+{ord(m.group()):04X}]", text.replace("\x00", ""))
 
 
 def _line(text: str) -> str:
@@ -146,10 +155,11 @@ def _title(f: Finding) -> str:
 
 def _body(v: Verdict) -> str:
     f = v.finding
-    parts = ["**Constat**", "", _public(f.claim), "", "**Preuves**", ""]
+    claim = "\n".join(f"> {ln}".rstrip() for ln in _public(f.claim).splitlines())  # no forged heading/section
+    parts = ["**Constat**", "", claim, "", "**Preuves**", ""]
     for e in f.evidence:
-        parts += [f"- {_public(f'{e.path}:{e.line_start}-{e.line_end}', 300)}", "", safe_fence(e.quote), ""]
-    parts += ["**Reproduction**", "", safe_fence(_public(f.reproduction, 1000)), "",
+        parts += [f"- {_public(f'{e.path}:{e.line_start}-{e.line_end}', 300)}", "", safe_fence(_code(e.quote)), ""]
+    parts += ["**Reproduction**", "", safe_fence(_public(_code(f.reproduction), 1000)), "",
               f"**Statut** : {v.status} (confiance {f.confidence:.2f}, sévérité {f.severity})", "",
               "**Modèles** : " + ", ".join(_public(m, 200) for m in v.models)]
     notes = [_line(_public(n, NOTE_EXCERPT)) for n in v.notes[:NOTES_SHOWN]]
@@ -228,7 +238,7 @@ def _argv_ok(argv: list) -> bool:
         if flag not in ALLOWED_FLAGS or not isinstance(value, str):
             return False
         if (flag == "--body-file" and value != "-") or (flag == "--label" and value not in LABELS) \
-                or (flag == "--repo" and not _REPO.match(value)):
+                or (flag == "--repo" and (not _REPO.match(value) or ".." in value)):
             return False
     return True
 
@@ -236,7 +246,7 @@ def _argv_ok(argv: list) -> bool:
 def apply_plan(plan: Plan, mode: str, gh: Callable[[list, str | None], str], *, repo: str) -> list[str]:
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
-    if not isinstance(repo, str) or not _REPO.match(repo) or repo.startswith("-"):
+    if not isinstance(repo, str) or not _REPO.match(repo) or ".." in repo:
         raise ValueError("repo must be owner/name")
     if mode == "dry-run":
         return [d.title for d in plan.create]
@@ -257,22 +267,37 @@ def apply_plan(plan: Plan, mode: str, gh: Callable[[list, str | None], str], *, 
     return out
 
 
-# -- GitHub JSON (pure functions over `gh issue list --json ...` output) --------
-def _items(gh_json: str) -> list:
+# -- GitHub JSON (pure functions over `gh issue list` output) ------------------
+# The caller runs: gh issue list --repo R --state all --label llm-finding
+#                   --json body,labels,author,createdAt --limit N
+# gh returns 30 items by default: pass an explicit --limit and the same N as ``limit`` here; a list of
+# exactly N items may be truncated and raises ValueError (fail closed).
+# ``bot_logins``: logins allowed to have published findings; for gh with the workflow's GITHUB_TOKEN this
+# is expected to be "github-actions[bot]" (exact string to verify at Task 16). An item counts only if it
+# carries the llm-finding label AND its author.login is in bot_logins; an empty collection trusts nothing
+# (anyone can open a public issue ending with a forged marker).
+def _items(gh_json: str, bot_logins, limit: int | None) -> list:
+    if isinstance(bot_logins, (str, bytes)) or not all(isinstance(b, str) for b in bot_logins):
+        raise ValueError("bot_logins: collection of logins expected")
     try:
         items = json.loads(gh_json)
     except (ValueError, RecursionError) as e:
         raise ValueError("gh output is not JSON") from e
     if not isinstance(items, list):
         raise ValueError("gh output: list expected")  # fail closed: never treat as "nothing published"
-    return items
+    if limit is not None and len(items) >= limit:
+        raise ValueError("possible truncation: raise --limit")
+    trusted = set(bot_logins)
+    return [it for it in items if isinstance(it, dict) and isinstance(it.get("labels"), list)
+            and any(isinstance(lb, dict) and lb.get("name") == LABELS[0] for lb in it["labels"])
+            and isinstance(it.get("author"), dict) and it["author"].get("login") in trusted]
 
 
-def existing_fingerprints_from(gh_json: str) -> set[str]:
-    """Fingerprints from ``gh issue list --state all --json body``: last marker line of each body."""
+def existing_fingerprints_from(gh_json: str, *, bot_logins, limit: int | None = None) -> set[str]:
+    """Fingerprints of trusted items: the last marker line of each body (see block comment above)."""
     out = set()
-    for it in _items(gh_json):
-        body = it.get("body") if isinstance(it, dict) else None
+    for it in _items(gh_json, bot_logins, limit):
+        body = it.get("body")
         if isinstance(body, str):
             found = _MARKER.findall(body)
             if found:
@@ -280,17 +305,15 @@ def existing_fingerprints_from(gh_json: str) -> set[str]:
     return out
 
 
-def count_published_today(gh_json: str, now: datetime) -> int:
-    """Issues labelled llm-finding created on ``now``'s UTC day (``--json createdAt,labels``).
+def count_published_today(gh_json: str, now: datetime, *, bot_logins, limit: int | None = None) -> int:
+    """Trusted items created on ``now``'s UTC day; ``now`` must be aware.
 
-    An llm-finding item with an unparseable date counts (fail closed on the daily cap).
+    A trusted item with an unparseable date counts (fail closed on the daily cap).
     """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
     day, n = now.astimezone(timezone.utc).date(), 0
-    for it in _items(gh_json):
-        if not isinstance(it, dict) or not isinstance(it.get("labels"), list):
-            continue
-        if not any(isinstance(lb, dict) and lb.get("name") == LABELS[0] for lb in it["labels"]):
-            continue
+    for it in _items(gh_json, bot_logins, limit):
         try:
             created = datetime.fromisoformat(str(it.get("createdAt")).replace("Z", "+00:00"))
             n += created.tzinfo is None or created.astimezone(timezone.utc).date() == day
