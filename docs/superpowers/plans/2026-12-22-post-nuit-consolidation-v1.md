@@ -35,7 +35,7 @@ Couloirs proposés : **A** = R, O, D · **B** = S, Q · **C** = P, G (C garde le
 
 | # | Tâche | Source | Eff. |
 |---|---|---|---|
-| S01 | Purger la clé `age` de test de l'historique ou la révoquer par écrit, selon décision propriétaire | REV-171 | M |
+| S01 | Clé `age` de test (décision : révocation documentée, **sans** réécrire l'historique) : consigner la preuve de révocation dans `SECURITY.md` et fermer REV-171 par écrit | REV-171 | M |
 | S02 | Realm Keycloak : OTP imposé au compte `master`, politique de mot de passe ASVS V6.2, clé RSA 4096 | REV-414, REV-418, REV-425 | M |
 | S03 | Clients et jetons du realm : jokers de redirection, ROPC, rotation du refresh, sessions hors ligne bornées | REV-421 | M |
 | S04 | Désactiver l'enregistrement dynamique anonyme (DCR) des clients MCP ou le restreindre | REV-415 | M |
@@ -204,14 +204,14 @@ R 12 · S 18 · O 10 · Q 16 · P 22 · D 10 · G 8.
 | Z04 | Clés d'idempotence sur les écritures REST sensibles (import, export, partage) | proposition | L |
 | Z05 | Contre-pression : limites de file par type de job et réponse 503 explicite | proposition | M |
 | Z06 | Limites de débit par tenant et par jeton d'API, visibles dans l'administration | REV-490 | M |
-| Z07 | Temps réel : décision écrite (SSE ou WebSocket) puis premier cas, mise à jour live d'un widget | REV-114 | L |
+| Z07 | Temps réel par SSE (une seule voie, celle du copilote), lecture seule : ADR puis premier cas, mise à jour live d'un widget | REV-114 | L |
 | Z08 | Pool de connexions et bornes de requête : profil par rôle Postgres vérifié sous charge | REV-405 | M |
 
 ### Lot X — Extensibilité, SDK et automatisation (8)
 
 | # | Tâche | Source | Eff. |
 |---|---|---|---|
-| X01 | Publier le SDK `@geostudio/sdk` sur npm avec provenance (décision propriétaire) | REV-549 | M |
+| X01 | SDK `@geostudio/sdk` (décision : **reste privé**) : construit et vérifié en CI, garde de test qui échoue si le paquet devient public, documentation à jour | REV-549 | M |
 | X02 | Client Python généré depuis l'OpenAPI, publié avec les versions du cœur | proposition | L |
 | X03 | CLI `gs` : sauvegarde, restauration, import, export, vérification de santé | proposition | L |
 | X04 | Webhooks v2 : signature à rotation, rejeu, journal des livraisons consultable | `docs/guides/webhooks-signature.md` | L |
@@ -228,7 +228,7 @@ R 12 · S 18 · O 10 · Q 16 · P 22 · D 10 · G 8.
 | I02 | OGC API Maps et Coverages (sous-ensemble) sur les rasters | proposition | L |
 | I03 | OGC API Records pour le catalogue, aligné avec STAC et DCAT-AP | proposition | L |
 | I04 | Moissonnage CSW et CKAN (suite de l'ordre arrêté) | `CLAUDE.md` décisions figées | L |
-| I05 | WFS transactionnel minimal en lecture/écriture, sous les mêmes privilèges | proposition | L |
+| I05 | WFS transactionnel (décision : **hors périmètre**) : ADR courte qui l'écarte, mention dans `/conformance` et dans la documentation OGC, sans code | proposition | L |
 | I06 | 3D Tiles : tuilage serveur d'une collection de bâtiments | décision 3D figée | L |
 | I07 | ISO 19115/19139 complet et validé par XSD sur les métadonnées d'item | V8 | M |
 | I08 | Interop GenUI : troisième traducteur (JSON Forms ou équivalent libre) après le bilan OpenUI/A2UI | ADR 0043 | M |
@@ -243,7 +243,7 @@ R 12 · S 18 · O 10 · Q 16 · P 22 · D 10 · G 8.
 | K04 | Rapports planifiés : mise en page, PDF/XLSX, destinataires, historique | SP-16/17 | L |
 | K05 | Alertes : seuils composés, fenêtres, silences, accusé de réception | SP-16 | L |
 | K06 | Géocodage par lot avec rapport de qualité et correction manuelle | `app/geocoding` | L |
-| K07 | Calcul d'itinéraires et matrices de temps (moteur libre embarqué ou service) | `app/routing` | L |
+| K07 | Itinéraires et matrices de temps : Valhalla ou OSRM en profil Docker optionnel éteint par défaut, données OSM libres, ADR de la dépendance, garde d'egress | `app/routing` | L |
 | K08 | Qualité des données : règles déclaratives, score par dataset, tendance | `app/quality` | L |
 
 ### Lot M — Maintenance, chaîne d'approvisionnement et expérience de contribution (8)
@@ -271,6 +271,13 @@ R 12 · S 18 · O 10 · Q 16 · P 22 · D 10 · G 8.
 4. **S13** : ClamAV en profil Docker optionnel, éteint par défaut.
 5. **Q10** : mutation non bloquante, rapport hebdomadaire, seuil durci après 4 semaines.
 6. **S18 / A21** : avertissement unique avant la première collecte hors ligne, rejoué si les données sensibles changent.
+7. **Périmètre du lancement** : les 160 tâches (96 + extension E, F, T, Z, X, I, K, M), sur **3 couloirs**, un seul Docker à la fois.
+8. **S01** : clé `age` révoquée et documentée, historique non réécrit.
+9. **X01** : le SDK reste privé.
+10. **Z07** : temps réel par SSE.
+11. **K07** : Valhalla ou OSRM en profil Docker optionnel.
+12. **I05** : WFS-T hors périmètre, documenté.
+13. **Ordre** : R, puis S/O, T/Z/M, Q/P, enfin E/F/X/I/K/D/G.
 
 ## Hors périmètre (déjà dans le run de nuit)
 
