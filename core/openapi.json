@@ -1,6 +1,38 @@
 {
   "components": {
     "schemas": {
+      "A11y": {
+        "additionalProperties": false,
+        "properties": {
+          "keyboard": {
+            "title": "Keyboard",
+            "type": "boolean"
+          },
+          "labelProp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labelprop"
+          },
+          "role": {
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "labelProp",
+          "keyboard"
+        ],
+        "title": "A11y",
+        "type": "object"
+      },
       "AddMemberRequest": {
         "properties": {
           "userId": {
@@ -2043,6 +2075,21 @@
         "title": "BuilderConfig",
         "type": "object"
       },
+      "BuiltinRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "builtin",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BuiltinRuntime",
+        "type": "object"
+      },
       "ButtonWidgetProps": {
         "additionalProperties": false,
         "properties": {
@@ -2092,6 +2139,57 @@
           "expr"
         ],
         "title": "CalculatedColumn",
+        "type": "object"
+      },
+      "Capabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/NamedMessage"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DataCapability"
+          },
+          "effects": {
+            "items": {
+              "enum": [
+                "writeFeatures",
+                "runJob",
+                "createItem",
+                "openUrl"
+              ],
+              "type": "string"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/NamedMessage"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/SelectionCapability"
+          },
+          "variables": {
+            "$ref": "#/components/schemas/VariablesCapability"
+          }
+        },
+        "required": [
+          "data",
+          "selection",
+          "events",
+          "actions",
+          "variables",
+          "effects"
+        ],
+        "title": "Capabilities",
         "type": "object"
       },
       "ChartWidgetProps": {
@@ -2996,6 +3094,79 @@
         "title": "CommunesLoadBody",
         "type": "object"
       },
+      "ComponentManifest": {
+        "additionalProperties": false,
+        "properties": {
+          "a11y": {
+            "$ref": "#/components/schemas/A11y"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "defaultSize": {
+            "$ref": "#/components/schemas/ExtensionSize"
+          },
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedLabel"
+          },
+          "manifestVersion": {
+            "const": 2,
+            "title": "Manifestversion",
+            "type": "integer"
+          },
+          "props": {
+            "additionalProperties": true,
+            "title": "Props",
+            "type": "object"
+          },
+          "rendering": {
+            "$ref": "#/components/schemas/Rendering"
+          },
+          "runtime": {
+            "discriminator": {
+              "mapping": {
+                "builtin": "#/components/schemas/BuiltinRuntime",
+                "webComponent": "#/components/schemas/WebComponentRuntime"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuiltinRuntime"
+              },
+              {
+                "$ref": "#/components/schemas/WebComponentRuntime"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "version": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "manifestVersion",
+          "id",
+          "version",
+          "label",
+          "props",
+          "defaultSize",
+          "capabilities",
+          "rendering",
+          "a11y",
+          "runtime"
+        ],
+        "title": "ComponentManifest",
+        "type": "object"
+      },
       "ConfigRead": {
         "properties": {
           "config": {
@@ -3416,6 +3587,37 @@
           "kind"
         ],
         "title": "CreatedItem",
+        "type": "object"
+      },
+      "DataCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "kinds": {
+            "items": {
+              "enum": [
+                "features",
+                "analytics"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "sources": {
+            "enum": [
+              "none",
+              "one",
+              "many"
+            ],
+            "title": "Sources",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "kinds"
+        ],
+        "title": "DataCapability",
         "type": "object"
       },
       "DataSource": {
@@ -4849,6 +5051,17 @@
               }
             ],
             "title": "Actions"
+          },
+          "composable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composable"
           },
           "connectHosts": {
             "anyOf": [
@@ -7892,6 +8105,27 @@
         "title": "LoadedSample",
         "type": "object"
       },
+      "LocalizedLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "fr": {
+            "minLength": 1,
+            "title": "Fr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fr",
+          "en"
+        ],
+        "title": "LocalizedLabel",
+        "type": "object"
+      },
       "MapConfig": {
         "properties": {
           "basemap": {
@@ -8883,6 +9117,33 @@
           "dsn"
         ],
         "title": "MssqlDsnPayload",
+        "type": "object"
+      },
+      "NamedMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NamedMessage",
         "type": "object"
       },
       "NavWidgetProps": {
@@ -10867,6 +11128,29 @@
         "title": "RenameGroupRequest",
         "type": "object"
       },
+      "Rendering": {
+        "additionalProperties": false,
+        "properties": {
+          "minSize": {
+            "$ref": "#/components/schemas/ExtensionSize"
+          },
+          "offline": {
+            "title": "Offline",
+            "type": "boolean"
+          },
+          "printable": {
+            "title": "Printable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "minSize",
+          "printable",
+          "offline"
+        ],
+        "title": "Rendering",
+        "type": "object"
+      },
       "ReportRetry": {
         "description": "AUD-058 : un rendu en erreur est rejou\u00e9 (nouveau run) avant le prochain cron, puis\nla panne est notifi\u00e9e une seule fois, apr\u00e8s le dernier essai.",
         "properties": {
@@ -11789,6 +12073,25 @@
           "payload"
         ],
         "title": "SecretUpdate",
+        "type": "object"
+      },
+      "SelectionCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "consumes": {
+            "title": "Consumes",
+            "type": "boolean"
+          },
+          "emits": {
+            "title": "Emits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "emits",
+          "consumes"
+        ],
+        "title": "SelectionCapability",
         "type": "object"
       },
       "ServiceAreaRequest": {
@@ -13513,6 +13816,104 @@
         "title": "VariableInputWidgetProps",
         "type": "object"
       },
+      "VariablesCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "writes": {
+            "title": "Writes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "writes"
+        ],
+        "title": "VariablesCapability",
+        "type": "object"
+      },
+      "WebComponentRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "connectHosts": {
+            "items": {
+              "maxLength": 253,
+              "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Connecthosts",
+            "type": "array"
+          },
+          "domContract": {
+            "const": 1,
+            "title": "Domcontract",
+            "type": "integer"
+          },
+          "imgHosts": {
+            "items": {
+              "maxLength": 253,
+              "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Imghosts",
+            "type": "array"
+          },
+          "integrity": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integrity"
+          },
+          "isolation": {
+            "enum": [
+              "sandbox",
+              "trusted"
+            ],
+            "title": "Isolation",
+            "type": "string"
+          },
+          "kind": {
+            "const": "webComponent",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moduleUrl": {
+            "minLength": 1,
+            "pattern": "^https://[^\\s]+$",
+            "title": "Moduleurl",
+            "type": "string"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/ExtensionPermissions"
+          },
+          "tag": {
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$",
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "tag",
+          "moduleUrl",
+          "integrity",
+          "isolation",
+          "connectHosts",
+          "imgHosts",
+          "permissions",
+          "domContract"
+        ],
+        "title": "WebComponentRuntime",
+        "type": "object"
+      },
       "WebhookCreate": {
         "properties": {
           "eventTypes": {
@@ -14048,6 +14449,33 @@
           }
         },
         "title": "WidgetPropsCatalog",
+        "type": "object"
+      },
+      "WidgetSchemasRead": {
+        "properties": {
+          "manifests": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ComponentManifest"
+            },
+            "title": "Manifests",
+            "type": "object",
+            "x-experimental": true,
+            "x-stability-level": "alpha"
+          },
+          "widgets": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Widgets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "widgets",
+          "manifests"
+        ],
+        "title": "WidgetSchemasRead",
         "type": "object"
       },
       "ZonalStatsItem": {
@@ -34695,16 +35123,14 @@
     },
     "/v1/schemas/widgets": {
       "get": {
-        "description": "SHELL-10 : sch\u00e9mas des props des widgets natifs, plus ceux des extensions activ\u00e9es du\ntenant de l'appelant authentifi\u00e9 (un appel anonyme ne voit que les natifs).",
+        "description": "SHELL-10 : sch\u00e9mas des props des widgets natifs, plus ceux des extensions activ\u00e9es du\ntenant de l'appelant authentifi\u00e9 (un appel anonyme ne voit que les natifs). ADR 0042 :\n`manifests` publie leurs manifestes v2 (extension h\u00e9rit\u00e9e non adaptable : omise).",
         "operationId": "get_widget_schemas_v1_schemas_widgets_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Widget Schemas V1 Schemas Widgets Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/WidgetSchemasRead"
                 }
               }
             },

@@ -3658,7 +3658,8 @@ export interface paths {
         /**
          * Get Widget Schemas
          * @description SHELL-10 : schémas des props des widgets natifs, plus ceux des extensions activées du
-         *     tenant de l'appelant authentifié (un appel anonyme ne voit que les natifs).
+         *     tenant de l'appelant authentifié (un appel anonyme ne voit que les natifs). ADR 0042 :
+         *     `manifests` publie leurs manifestes v2 (extension héritée non adaptable : omise).
          */
         get: operations["get_widget_schemas_v1_schemas_widgets_get"];
         put?: never;
@@ -4386,6 +4387,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** A11y */
+        A11y: {
+            /** Keyboard */
+            keyboard: boolean;
+            /** Labelprop */
+            labelProp: string | null;
+            /** Role */
+            role: string;
+        };
         /** AddMemberRequest */
         AddMemberRequest: {
             /** Userid */
@@ -5132,6 +5142,14 @@ export interface components {
              */
             version?: number;
         };
+        /** BuiltinRuntime */
+        BuiltinRuntime: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "builtin";
+        };
         /** ButtonWidgetProps */
         ButtonWidgetProps: {
             /**
@@ -5154,6 +5172,18 @@ export interface components {
             expr: string;
             /** Label */
             label: string;
+        };
+        /** Capabilities */
+        Capabilities: {
+            /** Actions */
+            actions: components["schemas"]["NamedMessage"][];
+            data: components["schemas"]["DataCapability"];
+            /** Effects */
+            effects: ("writeFeatures" | "runJob" | "createItem" | "openUrl")[];
+            /** Events */
+            events: components["schemas"]["NamedMessage"][];
+            selection: components["schemas"]["SelectionCapability"];
+            variables: components["schemas"]["VariablesCapability"];
         };
         /** ChartWidgetProps */
         ChartWidgetProps: {
@@ -5424,6 +5454,29 @@ export interface components {
             /** Departement */
             departement: string;
         };
+        /** ComponentManifest */
+        ComponentManifest: {
+            a11y: components["schemas"]["A11y"];
+            capabilities: components["schemas"]["Capabilities"];
+            defaultSize: components["schemas"]["ExtensionSize"];
+            /** Id */
+            id: string;
+            label: components["schemas"]["LocalizedLabel"];
+            /**
+             * Manifestversion
+             * @constant
+             */
+            manifestVersion: 2;
+            /** Props */
+            props: {
+                [key: string]: unknown;
+            };
+            rendering: components["schemas"]["Rendering"];
+            /** Runtime */
+            runtime: components["schemas"]["BuiltinRuntime"] | components["schemas"]["WebComponentRuntime"];
+            /** Version */
+            version: string;
+        };
         /** ConfigRead */
         ConfigRead: {
             config: components["schemas"]["BuilderConfig"];
@@ -5573,6 +5626,16 @@ export interface components {
              * @enum {string}
              */
             kind: "app" | "dashboard" | "map" | "site" | "dataset" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d";
+        };
+        /** DataCapability */
+        DataCapability: {
+            /** Kinds */
+            kinds: ("features" | "analytics")[];
+            /**
+             * Sources
+             * @enum {string}
+             */
+            sources: "none" | "one" | "many";
         };
         /** DataSource */
         DataSource: {
@@ -5953,6 +6016,8 @@ export interface components {
         ExtensionPatch: {
             /** Actions */
             actions?: string[] | null;
+            /** Composable */
+            composable?: boolean | null;
             /** Connecthosts */
             connectHosts?: string[] | null;
             defaultSize?: components["schemas"]["ExtensionSize"] | null;
@@ -6991,6 +7056,13 @@ export interface components {
             /** Sampleid */
             sampleId: string;
         };
+        /** LocalizedLabel */
+        LocalizedLabel: {
+            /** En */
+            en: string;
+            /** Fr */
+            fr: string;
+        };
         /** MapConfig */
         MapConfig: {
             basemap: components["schemas"]["BaseMap"];
@@ -7385,6 +7457,15 @@ export interface components {
              * @enum {string}
              */
             kind: "mssql_dsn";
+        };
+        /** NamedMessage */
+        NamedMessage: {
+            /** Name */
+            name: string;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** NavWidgetProps */
         NavWidgetProps: {
@@ -8160,6 +8241,14 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Rendering */
+        Rendering: {
+            minSize: components["schemas"]["ExtensionSize"];
+            /** Offline */
+            offline: boolean;
+            /** Printable */
+            printable: boolean;
+        };
         /**
          * ReportRetry
          * @description AUD-058 : un rendu en erreur est rejoué (nouveau run) avant le prochain cron, puis
@@ -8451,6 +8540,13 @@ export interface components {
         SecretUpdate: {
             /** Payload */
             payload: components["schemas"]["ApiKeyPayload"] | components["schemas"]["BearerTokenPayload"] | components["schemas"]["BasicAuthPayload"] | components["schemas"]["OAuth2ClientCredentialsPayload"] | components["schemas"]["OAuth2ClientPayload"] | components["schemas"]["PostgresDsnPayload"] | components["schemas"]["SmtpCredentialsPayload"] | components["schemas"]["SnowflakeDsnPayload"] | components["schemas"]["BigQueryDsnPayload"] | components["schemas"]["MssqlDsnPayload"] | components["schemas"]["OracleDsnPayload"] | components["schemas"]["DatabricksDsnPayload"] | components["schemas"]["S3CredentialsPayload"] | components["schemas"]["AzureBlobCredentialsPayload"] | components["schemas"]["GcsCredentialsPayload"] | components["schemas"]["MongoDbUriPayload"];
+        };
+        /** SelectionCapability */
+        SelectionCapability: {
+            /** Consumes */
+            consumes: boolean;
+            /** Emits */
+            emits: boolean;
         };
         /** ServiceAreaRequest */
         ServiceAreaRequest: {
@@ -9084,6 +9180,40 @@ export interface components {
              */
             variableId: string | components["schemas"]["ExprBinding"];
         };
+        /** VariablesCapability */
+        VariablesCapability: {
+            /** Writes */
+            writes: boolean;
+        };
+        /** WebComponentRuntime */
+        WebComponentRuntime: {
+            /** Connecthosts */
+            connectHosts: string[];
+            /**
+             * Domcontract
+             * @constant
+             */
+            domContract: 1;
+            /** Imghosts */
+            imgHosts: string[];
+            /** Integrity */
+            integrity: string | null;
+            /**
+             * Isolation
+             * @enum {string}
+             */
+            isolation: "sandbox" | "trusted";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "webComponent";
+            /** Moduleurl */
+            moduleUrl: string;
+            permissions: components["schemas"]["ExtensionPermissions"];
+            /** Tag */
+            tag: string;
+        };
         /** WebhookCreate */
         WebhookCreate: {
             /** Eventtypes */
@@ -9202,6 +9332,19 @@ export interface components {
             timePlayer: components["schemas"]["TimePlayerWidgetProps"] | null;
             /** @default null */
             variableInput: components["schemas"]["VariableInputWidgetProps"] | null;
+        };
+        /** WidgetSchemasRead */
+        WidgetSchemasRead: {
+            /** Manifests */
+            manifests: {
+                [key: string]: components["schemas"]["ComponentManifest"];
+            };
+            /** Widgets */
+            widgets: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
         };
         /** ZonalStatsItem */
         ZonalStatsItem: {
@@ -23154,9 +23297,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WidgetSchemasRead"];
                 };
             };
             /** @description Authentication required */
