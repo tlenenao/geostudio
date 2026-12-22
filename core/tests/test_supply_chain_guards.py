@@ -31,7 +31,7 @@ def missing_toplevel_permissions(wf: dict) -> bool:
     """Pas de `permissions:` de haut niveau ET au moins un job sans permissions propres.
 
     Un workflow dont CHAQUE job déclare ses permissions n'a pas de défaut implicite à
-    borner (repo-reviewer.yml : fichier que actionlint rejette déjà, non retouché ici)."""
+    borner."""
     if "permissions" in wf:
         return False
     return not all("permissions" in j for j in wf.get("jobs", {}).values())
