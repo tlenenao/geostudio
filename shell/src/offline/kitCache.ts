@@ -50,7 +50,7 @@ export async function loadKit(
     return { kit: cached.kit, fromCache: true, expired: cached.expired };
   }
   if (fresh === null) {
-    if (!cached) throw new Error("304 sans kit en cache");
+    if (!cached) throw new Error("304 without a cached kit");
     await safely(() => touchKit(ownerKey, key, now), undefined);
     return { kit: cached.kit, fromCache: false, expired: false };
   }

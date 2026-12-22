@@ -6,6 +6,7 @@ import eslintConfigPrettier from "eslint-config-prettier";
 import globals from "globals";
 import panelTriggerAria from "./eslint-rules/panel-trigger-aria.mjs";
 import labelNoAriaLabel from "./eslint-rules/label-no-aria-label.mjs";
+import noHardcodedFrench from "./eslint-rules/no-hardcoded-french.mjs";
 
 // NOTE (SP-22 Task 3, continuation — Option A, décision Tanguy 2026-08-20) :
 // le brief d'origine prescrivait `...tseslint.configs.recommendedTypeChecked`,
@@ -21,6 +22,16 @@ import labelNoAriaLabel from "./eslint-rules/label-no-aria-label.mjs";
 // ci-dessus, non type-checké, donc sans avoir besoin d'un second bloc dédié).
 // Détail complet : .superpowers/sdd/task-3-report.md, section « Continuation
 // — narrowed config (Option A) ».
+// Règles locales (shell/eslint-rules/*.mjs) : un seul objet plugin, ESLint refuse
+// qu'un même nom de plugin soit redéfini par deux blocs.
+const geostudio = {
+  rules: {
+    "panel-trigger-aria": panelTriggerAria,
+    "label-no-aria-label": labelNoAriaLabel,
+    "no-hardcoded-french": noHardcodedFrench,
+  },
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -194,18 +205,20 @@ export default tseslint.config(
     // Règles locales (shell/eslint-rules/*.mjs), testées par RuleTester.
     files: ["src/**/*.tsx"],
     ignores: ["**/*.test.tsx"],
-    plugins: {
-      geostudio: {
-        rules: {
-          "panel-trigger-aria": panelTriggerAria,
-          "label-no-aria-label": labelNoAriaLabel,
-        },
-      },
-    },
+    plugins: { geostudio },
     rules: {
       "geostudio/panel-trigger-aria": "error",
       "geostudio/label-no-aria-label": "error",
     },
+  },
+  {
+    // C09 (ADR 0042 §7) : français codé en dur interdit dans tout src/ (ex-`lint:i18n`,
+    // qui ne couvrait qu'une liste de dossiers : lib/, offline/, fichiers racine et
+    // tout nouveau dossier échappaient). Catalogues, doublures de test et tests exclus.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/i18n/**", "src/test/**", "**/*.test.{ts,tsx}", "**/*.d.ts"],
+    plugins: { geostudio },
+    rules: { "geostudio/no-hardcoded-french": "error" },
   },
   eslintConfigPrettier,
 );
