@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import type { AppConfig } from "../config";
 import { getLocale, hasLocalePreference, setLocalePreference } from "../i18n";
 import { purgeLocalHistories, setStorageUser } from "../lib/userStorage";
+import { purgeOfflineOnSignOut } from "../offline/useOutbox";
 import { currentReturnTo, safeReturnTo } from "./returnTo";
 import { AuthContext, type AuthState } from "./useAuth";
 
@@ -48,7 +49,7 @@ function OidcBridge({
       void oidc.signinRedirect({ state: { returnTo: currentReturnTo(window.location) } }),
     signOut: () => {
       purgeLocalHistories();
-      void oidc.signoutRedirect();
+      void purgeOfflineOnSignOut().finally(() => void oidc.signoutRedirect());
     },
     renewToken: async () => {
       try {

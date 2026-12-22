@@ -14,17 +14,24 @@ ou un cache absent de ce tableau.
 
 | Où | Quoi | Classe | Effacé par |
 |---|---|---|---|
-| IndexedDB `gs-collect-v1`, store `outbox` | une saisie : `properties` (toutes les valeurs du formulaire), `geometry` (position relevée), `collectionId`, horodatages, état, `lastDetail` (message brut du serveur, peut reprendre une valeur saisie), `fieldErrors` ; clé `ownerKey` = `<tenant>:<sub>` ou `public:<jeton>` | celle de la collection (C0 à C2 admis, C3 exclu) | envoi réussi puis 7 j (`SENT_KEEP_MS`, purge au passage de la synchro **du même propriétaire**), abandon dans l'écran, « Effacer les données du site ». Une saisie en attente n'expire jamais |
+| IndexedDB `gs-collect-v1`, store `outbox` | une saisie : `properties` (toutes les valeurs du formulaire), `geometry` (position relevée), `collectionId`, horodatages, état, `lastDetail` (message brut du serveur, peut reprendre une valeur saisie), `fieldErrors` ; clé `ownerKey` = `<tenant>:<sub>` ou `public:<jeton>` | celle de la collection (C0 à C2 admis, C3 exclu) | envoi réussi puis 7 j (`SENT_KEEP_MS`, purge au passage de la synchro **du même propriétaire**), toute saisie non envoyée (en attente, à corriger, en échec) 30 j après sa création (`PENDING_MAX_AGE_MS`, ADR 0038 option 3, même passage de synchro), déconnexion si plus rien n'attend d'envoi (`purgeOnSignOut`), abandon dans l'écran, « Effacer les données du site » |
 | IndexedDB `gs-collect-v1`, store `blobs` | pièces jointes en `Blob` (photo, audio, vidéo, fichier), nom de fichier d'origine, type, taille. Une photo de plus de 2 Mo est réencodée (métadonnées EXIF perdues) ; en deçà, et pour tout autre média, le fichier est gardé **tel quel, EXIF compris** (position GPS, modèle d'appareil, date) | celle de la collection, au moins C2 si une personne peut y figurer | avec la saisie qui les porte |
-| IndexedDB `gs-collect-v1`, store `kits` | kit du formulaire : titre, schéma (noms, libellés et listes de choix des champs), règles, `etag` ; clé `<tenant>:<sub>:<collection>` ou `public:<jeton>` | C1 ; le jeton public est un secret (C2) | jamais en pratique : marqué « expiré » après 14 j (`KIT_MAX_AGE_MS`) mais conservé, et `purgeKits` n'a aucun appelant hors tests ; « Effacer les données du site » |
+| IndexedDB `gs-collect-v1`, store `kits` | kit du formulaire : titre, schéma (noms, libellés et listes de choix des champs), règles, `etag` ; clé `<tenant>:<sub>:<collection>` ou `public:<jeton>` | C1 ; le jeton public est un secret (C2) | déconnexion OIDC (tous les kits du poste, `purgeOnSignOut`) ; marqué « expiré » après 14 j (`KIT_MAX_AGE_MS`) mais conservé jusque-là ; « Effacer les données du site » |
 | IndexedDB `gs-collect-v1`, store `meta` | créé par la migration, jamais écrit | C0 | « Effacer les données du site » |
-| `localStorage` `gs-collect-owner` | dernier propriétaire connecté `<tenant>:<sub>` (rechargement hors-ligne) | C1 (identifiant pseudonyme) | écrasé à la connexion suivante ; **jamais retiré par le code**, même à la déconnexion ; « Effacer les données du site » |
+| `localStorage` `gs-collect-owner` | dernier propriétaire connecté `<tenant>:<sub>` (rechargement hors-ligne) | C1 (identifiant pseudonyme) | retiré à la déconnexion OIDC (`purgeOfflineOnSignOut`), écrasé à la connexion suivante ; « Effacer les données du site » |
 | Cache Storage `gs-shell-<build>` / `gs-assets-<build>` | coquille du shell et chunks (aucune réponse d'API, aucune réponse authentifiée) | C0 | purge des anciens `gs-*` à l'activation d'un nouveau SW |
 
 Vider les données du site **perd les saisies non envoyées** : l'écran
 « Saisies hors-ligne » propose l'export JSON de chaque saisie avant abandon.
 Révoquer la session Keycloak (appareil perdu) **ne vide pas** IndexedDB : elle
-empêche l'envoi, pas la lecture locale.
+empêche l'envoi, pas la lecture locale. La purge locale n'a lieu qu'à une
+déconnexion faite **sur l'appareil** (bouton « Déconnexion ») : kits effacés,
+`gs-collect-owner` oublié, file effacée si plus rien n'attend d'envoi — sinon
+gardée, sans confirmation (suivi : dialogue de confirmation et bouton
+« Effacer les données locales » dans la bannière, chaînes i18n à créer). Une
+déconnexion bornée à 2 s : une base IndexedDB bloquée ne retient pas
+l'utilisateur. Une session ouverte par lien public n'a pas de déconnexion : seul
+le TTL de 30 j s'applique.
 
 ## Classes de données et hors ligne
 

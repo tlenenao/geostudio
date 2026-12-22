@@ -104,6 +104,8 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   yes, C3 sensitive never), is inventoried in
   [`docs/runbooks/2026-10-18-collecte-hors-ligne.md`](docs/runbooks/2026-10-18-collecte-hors-ligne.md).
   Revoking the Keycloak session of a lost device stops sending, not local reading.
+  Unsent entries expire 30 days after creation; signing out on the device
+  clears form kits and, when nothing is waiting to be sent, the local queue.
 - **Embed origin restriction stops framing, not reading (SEC-17).** A share
   link may list the sites allowed to frame `/embed/:token`. The core computes
   the page's `frame-ancestors` for that link and the shell's nginx sets it

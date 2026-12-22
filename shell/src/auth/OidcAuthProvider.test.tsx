@@ -27,6 +27,10 @@ vi.mock("react-oidc-context", () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+let releasePurge = () => {};
+const purgeOfflineOnSignOut = vi.fn(() => new Promise<void>((res) => (releasePurge = res)));
+vi.mock("../offline/useOutbox", () => ({ purgeOfflineOnSignOut }));
+
 const { default: OidcAuthProvider } = await import("./OidcAuthProvider");
 const { useAuth: useAuthHook } = await import("./useAuth");
 
@@ -84,10 +88,13 @@ describe("OidcAuthProvider -> useAuth", () => {
     expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);
   });
 
-  it("signOut triggers oidc signoutRedirect", () => {
+  it("signOut purge les données de collecte locales puis redirige (ADR 0038 option 3)", async () => {
     const { result } = renderAuth();
     result.current.signOut();
-    expect(oidc.signoutRedirect).toHaveBeenCalledTimes(1);
+    expect(purgeOfflineOnSignOut).toHaveBeenCalledTimes(1);
+    expect(oidc.signoutRedirect).not.toHaveBeenCalled(); // la redirection attend la purge
+    releasePurge();
+    await vi.waitFor(() => expect(oidc.signoutRedirect).toHaveBeenCalledTimes(1));
   });
 
   it("renewToken renvoie le jeton du signinSilent, ou undefined s'il échoue", async () => {
