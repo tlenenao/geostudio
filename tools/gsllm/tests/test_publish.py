@@ -285,7 +285,26 @@ def item(body=None, login="github-actions[bot]", labels=("llm-finding",), create
     return {"body": body, "author": {"login": login}, "labels": [{"name": n} for n in labels], "createdAt": created}
 
 
+# Copied from real `gh issue list --json author` output for an issue created with the workflow's
+# GITHUB_TOKEN on this repository (Task 14 review): the login is "app/github-actions", is_bot true.
+REAL_BOT_AUTHOR = {"id": "", "is_bot": True, "login": "app/github-actions", "name": ""}
+APP_BOTS = frozenset({"app/github-actions"})
+
+
 class GhJson(unittest.TestCase):
+    def test_real_gh_bot_author_is_trusted_and_forgeries_are_not(self):
+        fp, fake = "d" * 16, "e" * 16
+        real = dict(item(f"<!-- gsllm:fp={fp} -->\n"), author=REAL_BOT_AUTHOR)
+        human = dict(item(f"<!-- gsllm:fp={fake} -->\n"), author={"login": "github-actions", "is_bot": False})
+        no_bot_flag = dict(item(f"<!-- gsllm:fp={fake} -->\n"), author={"login": "app/github-actions"})
+        not_bot = dict(item(f"<!-- gsllm:fp={fake} -->\n"), author={"login": "app/github-actions", "is_bot": False})
+        items = json.dumps([real, human, no_bot_flag, not_bot])
+        self.assertEqual(existing_fingerprints_from(items, bot_logins=APP_BOTS), {fp})
+        now = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
+        self.assertEqual(count_published_today(items, now, bot_logins=APP_BOTS), 1)
+        # bare "github-actions" as the trusted login never matches the app/ author either way
+        self.assertEqual(existing_fingerprints_from(items, bot_logins=frozenset({"github-actions"})), {fake})
+
     def test_existing_fingerprints(self):
         good = "a" * 16
         items = [item(f"x\n<!-- gsllm:fp={good} -->\n"), item("<!-- gsllm:fp=XYZ -->"),

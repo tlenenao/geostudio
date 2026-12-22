@@ -535,6 +535,26 @@ class PublishTests(CliCase):
         self.assertIn("déjà publié", out)
         self.assertFalse(any(a[1:3] == ["issue", "create"] for a, _ in runner.calls))
 
+    def test_app_bot_login_is_accepted_and_deduplicates_on_real_gh_author(self):
+        fp = record()["fingerprint"]
+        body = f"x\n<!-- gsllm:fp={fp} -->\n"
+        forged = [{"body": body, "labels": [{"name": "llm-finding"}],
+                   "author": {"login": "github-actions", "is_bot": False}, "createdAt": "2020-01-01T00:00:00Z"}]
+        real = [dict(forged[0], author={"id": "", "is_bot": True, "login": "app/github-actions", "name": ""})]
+        for existing, skipped in ((real, True), (forged, False)):
+            runner = FakeRunner({("gh", "issue", "list"): (0, json.dumps(existing))})
+            code, out, err = self.run_cli("publish", "--verdicts", str(self.verdicts), "--mode", "dry-run",
+                                          "--repo", "o/r", "--bot-login", "app/github-actions", runner=runner, env={})
+            self.assertEqual(code, 0, err)
+            self.assertEqual("déjà publié" in out, skipped, out)
+
+    def test_bot_login_shapes(self):
+        runner = FakeRunner({("gh", "issue", "list"): (0, "[]")})
+        for bad in ("app/", "app/x/y", "x/github-actions", "app/-x", "a b"):
+            code, _, _ = self.run_cli("publish", "--verdicts", str(self.verdicts), "--repo", "o/r",
+                                      "--bot-login", bad, runner=runner, env={})
+            self.assertEqual(code, 2, bad)
+
     def test_possible_truncation_fails_closed(self):
         runner = FakeRunner({("gh", "issue", "list"): (0, json.dumps([{}, {}]))})
         code, _, err = self.publish("on", runner, limit="2")
@@ -614,7 +634,7 @@ class TickTests(CliCase):
         self.assertEqual(st["queue.json"]["dropped"][-1]["reason"], "erreur interne : KeyError")
         self.assertNotIn("sk-leak", json.dumps(st))
 
-    def tick_with_inputs(self, issues, pulls=(), coverage=None, state=None):
+    def tick_with_inputs(self, issues, pulls=(), coverage=None, state=None, bot_login="github-actions[bot]"):
         manifest(self.prov, "a")  # no key: nothing routable, jobs stay queued
         repo, out_dir = self.make_repo(), self.root / "out"
         if coverage is not None:
@@ -622,7 +642,7 @@ class TickTests(CliCase):
         inputs = self.root / "inputs.json"
         inputs.write_text(json.dumps({"issues": list(issues), "pulls": list(pulls)}))
         code, out, err = self.run_cli("--checkout", str(repo), "tick", "--inputs", str(inputs), "--out", str(out_dir),
-                                      "--bot-login", "github-actions[bot]", runner=subprocess.run,
+                                      "--bot-login", bot_login, runner=subprocess.run,
                                       *([] if state is None else ["--state", str(state)]))
         self.assertEqual(code, 0, err)
         return out_dir, [j for j in load_state(out_dir)["queue.json"]["jobs"] if j["type"] == "triage_issue"]
@@ -640,6 +660,13 @@ class TickTests(CliCase):
         self.assertEqual([(j["id"], j["priority"], j["params"]) for j in triage], [("triage:1", 20, {"number": 1})])
         _, again = self.tick_with_inputs(issues, state=out_dir)  # second tick from the saved state
         self.assertEqual([j["id"] for j in again], ["triage:1"])
+
+    def test_auto_triage_skips_the_real_app_bot_but_not_a_forged_human(self):
+        bot = dict(self.issue(1), author={"id": "", "is_bot": True, "login": "app/github-actions", "name": ""})
+        human = dict(self.issue(2), author={"login": "github-actions", "is_bot": False})
+        forged = dict(self.issue(3), author={"login": "app/github-actions", "is_bot": False})
+        _, triage = self.tick_with_inputs([bot, human, forged], bot_login="app/github-actions")
+        self.assertEqual(sorted(j["id"] for j in triage), ["triage:2", "triage:3"])
 
     def test_auto_triage_caps_three_per_tick(self):
         _, triage = self.tick_with_inputs([self.issue(n) for n in range(10, 16)])

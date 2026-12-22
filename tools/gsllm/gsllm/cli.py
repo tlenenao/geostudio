@@ -51,7 +51,7 @@ PERF_FIELDS = ("ok", "fail", "accepted", "rejected")
 GH_TIMEOUT = 120
 GH_FIELDS = "number,title,body,labels,author,createdAt,comments,state"
 _FP = re.compile(r"[0-9a-f]{16}\Z")
-_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?\Z")
+_LOGIN = re.compile(r"(app/)?[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?\Z")  # app/<name>: gh's GitHub App author
 _SENSITIVE = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|ACCOUNT", re.I)
 LIVE_PROMPT = [{"role": "user", "content": 'Réponds exactement {"ok": true}'}]
 
@@ -474,7 +474,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="répertoire de sortie de l'état (défaut : --state)")
     p.add_argument("--verdicts-out", help="fichier des verdicts publiables (défaut : <out>/verdicts/verdicts.json, "
                    "sous-répertoire jamais vu par validate-tree : persist ne copie que les STATE_FILES)")
-    p.add_argument("--bot-login", default="github-actions[bot]", help="auteur des issues du bot, jamais trié")
+    p.add_argument("--bot-login", default="app/github-actions", help="auteur des issues du bot, jamais trié")
     p.add_argument("--max-seconds", type=_positive, default=1500)
     p.add_argument("--max-jobs", type=_positive, default=12)
     fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)

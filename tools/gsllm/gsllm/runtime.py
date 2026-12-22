@@ -15,7 +15,7 @@ Contracts:
   entries lose ``notes``/``finding``; at most MAX_JUDGED judged entries (oldest dropped); then entries
   are evicted, oldest UNDECIDED first, then oldest judged, until the serialised size (same json.dumps
   options as save_state) is <= FINDINGS_BUDGET (4 MiB, under state.MAX_BYTES).
-- auto-triage candidates: open issues (never PRs) not authored by the bot, without the llm-finding /
+- auto-triage candidates: open issues (never PRs) not authored by the bot (publish.author_is), without the llm-finding /
   needs-claude-triage labels, not triaged in the last TRIAGE_EVERY seconds (coverage ``triage|<n>``).
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ from pathlib import Path
 
 from .findings import _safe_path
 from .jobs import GIT_TIMEOUT, _range_parts
-from .publish import LABELS, verdict_to_record
+from .publish import LABELS, author_is, verdict_to_record
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_GIT_CHARS = 200000
@@ -168,6 +168,7 @@ def normalize_item(raw) -> dict | None:
     comments = [c.get("body") if isinstance(c, dict) else c for c in raw.get("comments") or []]
     return {"number": raw["number"], "title": _s(raw.get("title"), TITLE_CAP), "body": _s(raw.get("body"), BODY_CAP),
             "labels": labels[:50], "author": _s(author.get("login"), 100) if isinstance(author, dict) else "",
+            "author_is_bot": isinstance(author, dict) and author.get("is_bot") is True,
             "createdAt": _s(raw.get("createdAt"), 40), "state": _s(raw.get("state"), 20),
             "comments": [_s(c, COMMENT_CAP) for c in comments if isinstance(c, str)][-MAX_COMMENTS:]}
 
@@ -197,7 +198,8 @@ def triage_candidates(items: dict, coverage: dict, *, bot_login: str | None, now
         it, seen = items[n], coverage.get(f"triage|{n}")
         if it.get("kind") != "issue" or str(it.get("state")).upper() != "OPEN":
             continue
-        if (bot_login and it.get("author") == bot_login) or set(it.get("labels") or ()) & set(LABELS):
+        by_bot = bool(bot_login) and author_is({"login": it.get("author"), "is_bot": it.get("author_is_bot")}, bot_login)
+        if by_bot or set(it.get("labels") or ()) & set(LABELS):
             continue
         if type(seen) in (int, float) and now - seen < TRIAGE_EVERY:
             continue

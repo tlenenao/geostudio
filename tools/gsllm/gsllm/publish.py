@@ -272,10 +272,18 @@ def apply_plan(plan: Plan, mode: str, gh: Callable[[list, str | None], str], *, 
 #                   --json body,labels,author,createdAt --limit N
 # gh returns 30 items by default: pass an explicit --limit and the same N as ``limit`` here; a list of
 # exactly N items may be truncated and raises ValueError (fail closed).
-# ``bot_logins``: logins allowed to have published findings; for gh with the workflow's GITHUB_TOKEN this
-# is expected to be "github-actions[bot]" (exact string to verify at Task 16). An item counts only if it
-# carries the llm-finding label AND its author.login is in bot_logins; an empty collection trusts nothing
-# (anyone can open a public issue ending with a forged marker).
+# ``bot_logins``: logins allowed to have published findings. gh reports an issue created with the
+# workflow's GITHUB_TOKEN as ``{"login": "app/github-actions", "is_bot": true}`` (observed on this
+# repository; Task 16 re-checks it on the real run). An item counts only if it carries the llm-finding
+# label AND ``author_is(author, login)`` for some login; an empty collection trusts nothing (anyone can
+# open a public issue ending with a forged marker).
+def author_is(author, login: str) -> bool:
+    """Exact login match; an ``app/`` login (a GitHub App: no human account can hold a ``/``) also needs
+    ``is_bot`` to be exactly True."""
+    return (isinstance(author, dict) and author.get("login") == login
+            and (not login.startswith("app/") or author.get("is_bot") is True))
+
+
 def _items(gh_json: str, bot_logins, limit: int | None) -> list:
     if isinstance(bot_logins, (str, bytes)) or not all(isinstance(b, str) for b in bot_logins):
         raise ValueError("bot_logins: collection of logins expected")
@@ -290,7 +298,7 @@ def _items(gh_json: str, bot_logins, limit: int | None) -> list:
     trusted = set(bot_logins)
     return [it for it in items if isinstance(it, dict) and isinstance(it.get("labels"), list)
             and any(isinstance(lb, dict) and lb.get("name") == LABELS[0] for lb in it["labels"])
-            and isinstance(it.get("author"), dict) and it["author"].get("login") in trusted]
+            and any(author_is(it.get("author"), b) for b in trusted)]
 
 
 def existing_fingerprints_from(gh_json: str, *, bot_logins, limit: int | None = None) -> set[str]:
