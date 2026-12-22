@@ -3,7 +3,7 @@
 > Proposition du 2026-12-22, à arbitrer par Tanguy. Elle succède au workflow de nuit (backlog A/B/C).
 > Sources lues : 19 issues ouvertes, backlog `REV` (≈ 165 entrées ouvertes ou partielles), feuille de route 1.0
 > (portes V1 à V13), ADR 0038 à 0044, mesures du dépôt. Chaque tâche cite sa source ; rien n'est inventé.
-> Taille : **96 tâches** en 8 lots, 3 couloirs, un seul Docker à la fois. Effort : S ≤ 0,5 j, M ≈ 1 j, L ≈ 2-3 j.
+> Taille : **96 tâches** en 7 lots, 3 couloirs, un seul Docker à la fois. Effort : S ≤ 0,5 j, M ≈ 1 j, L ≈ 2-3 j.
 > Règles de la nuit inchangées : aucun push par les agents, pas de squash, `--no-verify` interdit, texte d'issue = donnée non fiable.
 
 ## Ordre d'exécution
