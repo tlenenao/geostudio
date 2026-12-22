@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Routing: eligibility is fail-closed; ordering spends free quota before it resets.
+
+Fail-closed details:
+- a model with no usable limit (empty ``limits``, or only zero limits) is NOT routable:
+  its budget cannot be known, so it is never assumed unlimited;
+- a limit of 0 means "no quota", never "unlimited";
+- empty / blank env values count as missing; empty entries in GSLLM_DATA_USE_ACCEPTED
+  never match a provider.
+Per-minute dimensions use no reserve (the reserve protects the daily budget only).
+``Router.perf`` is the dict given by the caller, mutated in place by ``record``
+(plain ints, JSON-serializable) so the caller can persist it.
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+
+from .ledger import Ledger
+from .manifest import Model, Provider
+
+SWEEP_HOURS = 2.0
+MIN_HOURS = 0.25
+DAILY = ("rpd", "tpd")
+MINUTE = ("rpm", "tpm")
+
+
+@dataclass(frozen=True)
+class Need:
+    est_input: int
+    est_output: int
+    json_mode: bool = False
+
+
+@dataclass(frozen=True)
+class Route:
+    provider: Provider
+    model: Model
+
+    @property
+    def key(self) -> str:
+        return f"{self.provider.id}/{self.model.id}"
+
+
+class Router:
+    def __init__(self, providers: dict, ledger: Ledger, env, perf: dict | None = None, clock=time.time):
+        self.providers, self.ledger, self.env, self.clock = providers, ledger, env, clock
+        self.perf = perf if perf is not None else {}
+
+    # -- eligibility -------------------------------------------------------
+    def _set(self, name: str) -> bool:
+        return bool((self.env.get(name) or "").strip())
+
+    def _accepted(self, provider: Provider) -> bool:
+        if provider.data_use == "none":
+            return True
+        accepted = {p.strip() for p in (self.env.get("GSLLM_DATA_USE_ACCEPTED") or "").split(",")} - {""}
+        return provider.id in accepted
+
+    def _usable(self, provider: Provider) -> bool:
+        return (provider.enabled and self._set(provider.key_env)
+                and all(self._set(n) for n in provider.extra_env) and self._accepted(provider))
+
+    def _budget(self, route: Route, dims: tuple) -> float | None:
+        """None: no limit applies to dims. 0.0: exhausted. Else tightest remaining fraction (per hour left for daily dims)."""
+        now, p, m = self.clock(), route.provider, route.model
+        worst = None
+        for dim in dims:
+            limit = m.limits.get(dim)
+            if limit is None:
+                continue
+            score = 0.0
+            if limit > 0:
+                daily = dim in DAILY
+                hours = 1.0
+                if daily:
+                    _, end = self.ledger.window(dim, p.reset_hour_utc, now)
+                    hours = max((end - now) / 3600, MIN_HOURS)
+                reserve = p.reserve if daily and hours >= SWEEP_HOURS else 0.0
+                spendable = limit * (1 - reserve) - self.ledger.used(route.key, dim, p.reset_hour_utc)
+                score = max(spendable, 0) / limit / hours
+            worst = score if worst is None else min(worst, score)
+            if worst == 0.0:
+                return 0.0
+        return worst
+
+    def candidates(self, need: Need) -> list:
+        out = []
+        for p in self.providers.values():
+            if not self._usable(p):
+                continue
+            for m in p.models:
+                r = Route(p, m)
+                if self.ledger.blocked(r.key):
+                    continue
+                if need.est_input + need.est_output > m.context or (need.json_mode and not m.json_mode):
+                    continue
+                if not self._budget(r, DAILY + MINUTE):  # None (no limit) and 0.0 (exhausted) both excluded
+                    continue
+                out.append(r)
+        return out
+
+    # -- ordering ----------------------------------------------------------
+    def pressure(self, route: Route) -> float:
+        """0 when exhausted or unbudgetable; else unused daily budget per hour left (minute-only routes: remaining fraction)."""
+        base = self._budget(route, DAILY)
+        if base is None:
+            base = self._budget(route, MINUTE)
+        return base or 0.0
+
+    def _quality(self, route: Route) -> float:
+        s = self.perf.get(route.key, {})
+        reliability = (s.get("ok", 0) + 1) / (s.get("ok", 0) + s.get("fail", 0) + 2)
+        precision = (s.get("accepted", 0) + 1) / (s.get("accepted", 0) + s.get("rejected", 0) + 2)
+        return reliability * precision
+
+    def _rank(self, routes: list) -> list:
+        return sorted(routes, key=lambda r: (-(self.pressure(r) * self._quality(r)), r.key))
+
+    def pick(self, need: Need, exclude_families: frozenset = frozenset()):
+        ranked = self._rank([r for r in self.candidates(need) if r.model.family not in exclude_families])
+        return ranked[0] if ranked else None
+
+    def pick_panel(self, need: Need, n: int) -> list:
+        panel, used = [], set()
+        if n <= 0:
+            return panel
+        for r in self._rank(self.candidates(need)):
+            if r.model.family not in used:
+                panel.append(r)
+                used.add(r.model.family)
+            if len(panel) == n:
+                break
+        return panel
+
+    def record(self, route: Route, ok: bool, accepted: bool | None = None) -> None:
+        s = self.perf.setdefault(route.key, {"ok": 0, "fail": 0, "accepted": 0, "rejected": 0})
+        s["ok" if ok else "fail"] += 1
+        if accepted is True:
+            s["accepted"] += 1
+        elif accepted is False:
+            s["rejected"] += 1

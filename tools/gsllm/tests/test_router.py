@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: Apache-2.0
+import json
+import unittest
+
+from gsllm.ledger import Ledger
+from gsllm.manifest import Model, Provider
+from gsllm.router import Need, Route, Router
+
+DAY = 86400
+
+
+def model(mid, family, **limits):
+    return Model(mid, family, 32000, 4096, True, limits or {"rpd": 100, "tpd": 100000}, "published")
+
+
+def provider(pid, *models, enabled=True, data_use="none", reset=0, reserve=0.1):
+    return Provider(pid, enabled, "openai-chat", "http://x", f"{pid.upper()}_KEY", (), data_use, reset, reserve, tuple(models))
+
+
+class Clock:
+    def __init__(self, t): self.t = t
+    def __call__(self): return self.t
+
+
+NEED = Need(est_input=1000, est_output=500)
+
+
+class RouterTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = Clock(10 * DAY + 6 * 3600)       # 06:00 UTC, 18 h before reset
+        self.ledger = Ledger(clock=self.clock)
+        self.providers = {
+            "a": provider("a", model("a/m", "fam-a")),
+            "b": provider("b", model("b/m", "fam-b")),
+            "c": provider("c", model("c/m", "fam-c")),
+        }
+        self.env = {"A_KEY": "1", "B_KEY": "1", "C_KEY": "1"}
+
+    def router(self, **kw):
+        return Router(kw.get("providers", self.providers), self.ledger, kw.get("env", self.env), clock=self.clock)
+
+    def spend(self, key, dim, amount, limit):
+        t = self.ledger.reserve(key, {dim: amount}, {dim: limit})
+        self.ledger.settle(t, {dim: amount})
+
+    def test_provider_without_key_is_never_a_candidate(self):
+        r = self.router(env={"A_KEY": "1"})
+        self.assertEqual({c.provider.id for c in r.candidates(NEED)}, {"a"})
+
+    def test_disabled_provider_is_never_a_candidate(self):
+        self.providers["b"] = provider("b", model("b/m", "fam-b"), enabled=False)
+        self.assertNotIn("b", {c.provider.id for c in self.router().candidates(NEED)})
+
+    def test_may_train_requires_explicit_acceptance(self):
+        self.providers["a"] = provider("a", model("a/m", "fam-a"), data_use="may_train")
+        self.assertNotIn("a", {c.provider.id for c in self.router().candidates(NEED)})
+        env = {**self.env, "GSLLM_DATA_USE_ACCEPTED": "a, z"}
+        self.assertIn("a", {c.provider.id for c in self.router(env=env).candidates(NEED)})
+
+    def test_context_too_small_excludes_model(self):
+        big = Need(est_input=40000, est_output=500)
+        self.assertEqual(self.router().candidates(big), [])
+
+    def test_blocked_model_is_skipped(self):
+        self.ledger.block("a/a/m", self.clock.t + 600, "gone")
+        self.assertNotIn("a", {c.provider.id for c in self.router().candidates(NEED)})
+
+    def test_least_used_route_is_preferred(self):
+        self.spend("a/a/m", "rpd", 80, 100)
+        self.spend("b/b/m", "rpd", 10, 100)
+        self.assertEqual(self.router().pick(NEED).provider.id, "c")
+
+    def test_reserve_fraction_is_protected_until_the_final_two_hours(self):
+        self.spend("a/a/m", "rpd", 90, 100)                  # exactly the 90 % target
+        only_a = {"a": self.providers["a"]}
+        self.assertIsNone(self.router(providers=only_a).pick(NEED))
+        self.clock.t = 11 * DAY - 3600                       # 23:00 UTC, 1 h before reset: sweep
+        self.assertIsNotNone(self.router(providers=only_a).pick(NEED))
+
+    def test_exhausted_route_returns_none_never_a_paid_fallback(self):
+        self.spend("a/a/m", "rpd", 100, 100)
+        self.assertIsNone(self.router(providers={"a": self.providers["a"]}).pick(NEED))
+
+    def test_panel_uses_distinct_families(self):
+        self.providers["d"] = provider("d", model("d/m", "fam-a"))   # same family as a
+        self.env["D_KEY"] = "1"
+        panel = self.router().pick_panel(NEED, 4)
+        families = [r.model.family for r in panel]
+        self.assertEqual(len(families), len(set(families)))
+        self.assertEqual(len(panel), 3)
+
+    def test_pick_can_exclude_a_family_for_the_challenger(self):
+        first = self.router().pick(NEED)
+        second = self.router().pick(NEED, exclude_families=frozenset({first.model.family}))
+        self.assertNotEqual(first.model.family, second.model.family)
+
+    def test_removing_a_provider_needs_no_code_change(self):
+        del self.providers["a"]
+        self.assertTrue(self.router().candidates(NEED))
+
+    def test_reliability_and_feedback_reorder_equal_routes(self):
+        r = self.router()
+        for _ in range(5):
+            r.record(Route_of(self.providers["a"]), ok=False)
+        self.assertNotEqual(r.pick(NEED).provider.id, "a")
+
+    def test_model_without_limits_is_not_routable(self):
+        self.providers["a"] = provider("a", Model("a/m", "fam-a", 32000, 4096, True, {}, "published"))
+        r = self.router()
+        self.assertNotIn("a", {c.provider.id for c in r.candidates(NEED)})
+        self.assertEqual(r.pressure(Route_of(self.providers["a"])), 0.0)
+
+    def test_zero_limit_means_no_quota_not_unlimited(self):
+        self.providers["a"] = provider("a", model("a/m", "fam-a", rpd=0))
+        self.assertNotIn("a", {c.provider.id for c in self.router().candidates(NEED)})
+
+    def test_minute_only_limits_have_pressure_and_exhaust(self):
+        self.providers["a"] = provider("a", model("a/m", "fam-a", rpm=10))
+        r = self.router()
+        route = Route_of(self.providers["a"])
+        self.assertEqual(r.pressure(route), 1.0)
+        self.spend("a/a/m", "rpm", 10, 10)
+        self.assertEqual(r.pressure(route), 0.0)
+        self.assertNotIn("a", {c.provider.id for c in r.candidates(NEED)})
+        self.clock.t += 60                                    # next minute
+        self.assertIn("a", {c.provider.id for c in r.candidates(NEED)})
+
+    def test_empty_or_blank_env_values_do_not_count(self):
+        self.assertEqual(self.router(env={**self.env, "A_KEY": ""}).candidates(NEED)[0].provider.id, "b")
+        self.assertNotIn("a", {c.provider.id for c in self.router(env={**self.env, "A_KEY": "  "}).candidates(NEED)})
+
+    def test_empty_acceptance_entries_never_match(self):
+        self.providers["a"] = provider("a", model("a/m", "fam-a"), data_use="may_train")
+        for raw in ("", " , ,", ",a_", "ab"):
+            env = {**self.env, "GSLLM_DATA_USE_ACCEPTED": raw}
+            self.assertNotIn("a", {c.provider.id for c in self.router(env=env).candidates(NEED)}, raw)
+        self.providers["a"] = provider("", model("a/m", "fam-a"), data_use="may_train")
+        env = {**self.env, "GSLLM_DATA_USE_ACCEPTED": ",,"}
+        self.assertEqual(self.router(env=env).candidates(NEED)[0].provider.id, "b")
+
+    def test_ties_break_deterministically_by_key(self):
+        self.assertEqual(self.router().pick(NEED).provider.id, "a")
+        self.assertEqual([r.provider.id for r in self.router().pick_panel(NEED, 3)], ["a", "b", "c"])
+
+    def test_panel_with_non_positive_n_is_empty(self):
+        self.assertEqual(self.router().pick_panel(NEED, 0), [])
+        self.assertEqual(self.router().pick_panel(NEED, -1), [])
+
+    def test_perf_is_json_serializable_and_shared_with_caller(self):
+        perf = {}
+        r = Router(self.providers, self.ledger, self.env, perf=perf, clock=self.clock)
+        r.record(Route_of(self.providers["a"]), ok=True, accepted=False)
+        self.assertIs(r.perf, perf)
+        self.assertEqual(json.loads(json.dumps(perf)), {"a/a/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 1}})
+
+
+def Route_of(p):
+    return Route(p, p.models[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
