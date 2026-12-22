@@ -175,6 +175,7 @@ Hors-ligne avancé (Background Sync). Connecteurs SaaS supplémentaires. RTL. Ce
 - **Collecte hors ligne** (ADR 0038) : clair sur l'appareil, borné par TTL, purge, avertissement et drapeau `offline:false` ; pas de chiffrement en 1.0.
 - **Pipeline** (ADR 0039) : une opération qui parle à un service tiers exige une preuve de run réel datée, sinon `experimental`.
 - **UI générative et plateforme universelle de composants** (ADR 0040, issues #281/#283) : **option C retenue**, contre la recommandation d'origine. Elle déroge à « la 1.0 est un programme de consolidation » et au contrat DOM v1 (ADR 0031) : phasage, périmètre et remplacement explicite de l'ADR 0031 renvoyés au brainstorming global de réorganisation du dépôt.
+- **ADR 0042 à 0044 acceptées** (2026-12-22, Tanguy) : C0 étendu au runtime des capacités dans le shell, derrière `AppRenderer` (manifeste v2, contrat DOM v1 gelé jusqu'en 2.0, ADR 0031 remplacée en partie) ; second renderer DOM sans framework pour le sous-ensemble sans effet ; UI générative éphémère par `compose_ui`, extensions sandboxées comprises, avec interopérabilité OpenUI/A2UI par traducteurs maison ; contrat d'API avec sécurité par opération, privilège déclaratif et erreurs RFC 7807. Exécution en 3 couloirs (A release/CI/API/sécurité, B manifeste et runtime, C interopérabilité, renderer DOM, a11y/i18n/E2E et docs).
 
 ---
 

@@ -1,6 +1,6 @@
 # ADR 0042 — Manifeste de composant v2 (plateforme universelle de composants, voie C0)
 
-- Statut : **proposée** (2026-12-22). À l'acceptation, remplace **partiellement** l'ADR 0031 : son point 5
+- Statut : **acceptée** (2026-12-22, Tanguy). Remplace **partiellement** l'ADR 0031 : son point 5
   (« Gel ») est réécrit ci-dessous ; ses points 1 à 4 (sandbox, réseau, mode de confiance, intégrité) restent en
   vigueur et s'appliquent tels quels aux composants tiers v2.
 - Source : ADR 0040 (option C acceptée le 2026-12-22) ; `docs/revue/2026-12-22-brainstorm-reorg-depot.md`
@@ -50,7 +50,7 @@ contrat v1 gelé, et l'adaptateur qui y fait entrer l'existant **sans réécrire
   supprime des entités (`widgets/form/FormComponent.tsx:155-183`), et `analysis` lance un traitement
   (`widgets/analysis.tsx:79`). Les autres widgets lisent seulement. L'ADR 0043 a besoin de cette distinction.
 
-## Décision proposée
+## Décision
 
 ### 1. Le manifeste v2 (document déclaratif, validé par le cœur)
 
@@ -196,14 +196,12 @@ l'ADR 0031). Migration en base des lignes `extensions`.
   runtime des capacités dans le shell derrière `AppRenderer` (§ 5), sous la porte E2E complète, sans toucher au
   contrat DOM v1.
 - **Second renderer : réel, maintenant.** Renderer DOM sans framework pour le sous-ensemble sans effet (§ 6).
+- **Contrat DOM v1** gelé et servi jusqu'en 2.0 (§ 2).
+- **`props`** en JSON Schema 2020-12, généré depuis Pydantic pour les natifs (§ 1).
+- **Libellés** en objet `{fr, en}` dans le manifeste (§ 1).
+- **Capacités des natifs** dans un fichier de données du cœur, avec test de parité (§ 4).
+- **Effets d'un tiers** déclaratifs ; la sandbox reste la frontière et l'ADR 0043 borne l'usage par le LLM.
 
-## Recommandations retenues par défaut, à confirmer
-
-1. Contrat DOM v1 gelé et servi jusqu'en 2.0. *Aucun auteur tiers n'est cassé.*
-2. `props` en JSON Schema 2020-12, généré depuis Pydantic pour les natifs. *Les props natives ne sont pas scalaires.*
-3. Libellés en objet `{fr, en}` dans le manifeste. *Un tiers n'a pas accès au catalogue i18n du shell.*
-4. Capacités des natifs dans un fichier de données du cœur, avec test de parité. *Le cœur valide.*
-5. Effets d'un tiers déclaratifs. *La sandbox reste la frontière ; l'ADR 0043 borne l'usage par le LLM.*
 
 ## Plan d'implémentation par couloirs
 
@@ -213,7 +211,8 @@ autre couloir peut l'**importer**, jamais l'éditer.
 - **A — release, CI, ops, API, sécurité (dont l'ADR 0044).** Possède `core/app/bootstrap/`,
   `core/app/api_contract.py`, `core/app/auth/`, `core/app/admin_tools/`, `core/app/pipelines/routes.py`
   (en-tête du déclencheur), `core/tests/test_openapi_contract.py`, `core/tests/fixtures/anonymous_operations.txt`,
-  `core/api-breaking-accepted.txt`, `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
+  `core/api-breaking-accepted.txt`, `core/app/roles/guards.py` (`RequirePrivilege`), `core/tests/fixtures/route_privileges.txt`,
+  `shell/src/api/ApiError.ts`, `shell/src/api/apiErrorMessage.ts` (parseur RFC 7807 typé), `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
   et `shell/src/api/generated/core-schema.d.ts` : un autre couloir qui change une route ou un modèle le signale à A.
 - **B — manifeste v2, runtime des capacités, `compose_ui`, rendu éphémère.** Possède `core/app/extensions/`,
   `core/app/configs/` (`widget_registry.py`, `widget_props.py`, `builtin_widget_*.json`), `core/app/schemas_routes.py`,
@@ -235,6 +234,12 @@ Dépendances d'ordre :
 3. C commite `core/app/genui/` ; B branche alors `compose_ui(format=…)` sur les traducteurs.
 4. B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.
 5. A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.
+
+**Exception assumée, la seule** : la migration `RequirePrivilege` (ADR 0044, phase 3) et le branchement du parseur
+d'erreurs (phase 4) éditent des `routes.py` et des points d'affichage d'erreur détenus par B ou C. A les traite **par
+lots d'un module**, chaque lot dans un commit isolé, après avoir vérifié que le couloir propriétaire n'a pas de
+changement en cours sur ce fichier (`git log`/`git status` du lot) ; en cas de conflit, le propriétaire passe en
+premier et A rejoue son codemod, qui est mécanique.
 
 Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
 `CHANGELOG.md` n'a qu'une entrée par couloir, à la clôture, écrite par A.

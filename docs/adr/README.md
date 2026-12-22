@@ -80,9 +80,9 @@ plus.
 | [0039](0039-politique-qualification-ops-pipeline.md) | Politique de qualification des opérations de pipeline | acceptée | issue #279, DATA-08 |
 | [0040](0040-ui-generative-et-plateforme-de-composants.md) | UI générative et plateforme de composants : cadrage | acceptée | issues #281, #283 |
 | [0041](0041-pile-llm-gsllm.md) | Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée | proposée | plan gsllm |
-| [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | proposée | ADR 0040, issue #283 |
-| [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | proposée | ADR 0040, issue #281 |
-| [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | proposée | issues #312, #310 |
+| [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | acceptée | ADR 0040, issue #283 |
+| [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | acceptée | ADR 0040, issue #281 |
+| [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
 
 Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.
