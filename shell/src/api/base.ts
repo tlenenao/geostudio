@@ -11,7 +11,7 @@ import type {
   PopupConfig,
 } from "./types";
 import { CoreUnreachableError } from "./CoreUnreachableError";
-import { ApiError } from "./ApiError";
+import { parseProblem } from "./ApiError";
 import { getLocale } from "../i18n";
 
 // SP-B7 : borne toute requête cœur à 15s et convertit un fetch qui rejette
@@ -89,62 +89,9 @@ export async function readBody<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-// SP-B5 : le cœur répond en RFC 7807 (`application/problem+json`,
-// `title`+`detail`) sur toute erreur HTTP, et porte un en-tête `Retry-After`
-// (secondes) sur un 429 (`rate_limit_guard`, `core/app/main.py`). Partagé
-// entre `request()` et `requestBlob()` : les deux jettent aujourd'hui une
-// `Error` générique sur `!res.ok`, jetant ces champs. `res.clone()` est
-// nécessaire car le corps ne se lit qu'une fois — un appelant qui a déjà lu
-// `res` (aucun cas actuel) casserait sinon.
-export async function parseErrorResponse(res: Response): Promise<ApiError> {
-  let title: string | undefined;
-  let detail: string | undefined;
-  let errors: FieldError[] | undefined;
-  let problemType: string | undefined;
-  let quota: { kind: string; current: number; limit: number } | undefined;
-  let code: string | undefined;
-  try {
-    const problem = (await res.clone().json()) as {
-      title?: unknown;
-      detail?: unknown;
-      errors?: unknown;
-      type?: unknown;
-      quota?: unknown;
-      current?: unknown;
-      limit?: unknown;
-      code?: unknown;
-    };
-    if (problem.type === "quota-exceeded") {
-      problemType = problem.type;
-      quota = {
-        kind: String(problem.quota),
-        current: Number(problem.current),
-        limit: Number(problem.limit),
-      };
-    }
-    if (typeof problem.title === "string") title = problem.title;
-    if (typeof problem.detail === "string") detail = problem.detail;
-    if (Array.isArray(problem.errors)) errors = problem.errors as FieldError[];
-    if (typeof problem.code === "string") code = problem.code;
-  } catch {
-    // Corps absent ou non-JSON (ex. 500 sans body) : ApiError retombe sur
-    // son message générique plutôt que de faire échouer la gestion d'erreur.
-  }
-  const retryAfterHeader = res.headers.get("Retry-After");
-  const retryAfter =
-    res.status === 429 && retryAfterHeader !== null && !Number.isNaN(Number(retryAfterHeader))
-      ? Number(retryAfterHeader)
-      : undefined;
-  return new ApiError(res.status, {
-    title,
-    detail,
-    retryAfter,
-    errors,
-    problemType,
-    quota,
-    code,
-  });
-}
+// ADR 0044 §4 : le parseur RFC 7807 unique vit dans ApiError.ts ; ce nom reste
+// celui des sites qui font leur propre fetch.
+export const parseErrorResponse = parseProblem;
 
 // P22.04 : garde `!res.ok` unique des sites qui font leur propre fetch (via
 // authFetch) — jette l'ApiError RFC 7807 au lieu d'une Error « Request failed ».

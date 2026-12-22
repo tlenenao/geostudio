@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { components } from "./generated/core-schema";
 
 // SP-B5 : le cœur répond en RFC 7807 (`application/problem+json`, champs
 // `title`+`detail`) sur toute erreur HTTP depuis SP-26, et porte un en-tête
@@ -44,6 +45,61 @@ export class ApiError extends Error {
     this.errors = options?.errors;
     this.code = options?.code;
   }
+}
+
+// ADR 0044 §4 : le seul parseur RFC 7807 du shell. Typé sur le `ProblemDetails`
+// généré du contrat ; chaque membre est vérifié à la lecture, ce qui accepte aussi
+// les formes antérieures (detail sans code, ancien 422 FastAPI à `detail` tableau,
+// corps non JSON) et le corps `quota-exceeded` (quota/current/limit).
+type ProblemDetails = components["schemas"]["ProblemDetails"];
+type FieldError = NonNullable<ProblemDetails["errors"]>[number];
+type ProblemBody = { [K in keyof ProblemDetails]?: unknown } & {
+  quota?: unknown;
+  current?: unknown;
+  limit?: unknown;
+};
+
+const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+const isFieldError = (v: unknown): v is FieldError =>
+  typeof v === "object" &&
+  v !== null &&
+  ["field", "code", "message"].every((k) => typeof (v as Record<string, unknown>)[k] === "string");
+
+/** ApiError d'un corps problem+json déjà décodé (réponse HTTP ou événement SSE `error`). */
+export function apiErrorFromProblem(
+  body: unknown,
+  options?: { status?: number; retryAfter?: number },
+): ApiError {
+  const p: ProblemBody = typeof body === "object" && body !== null ? body : {};
+  const problemType = str(p.type);
+  return new ApiError(options?.status ?? Number(p.status), {
+    title: str(p.title),
+    detail: str(p.detail),
+    code: str(p.code),
+    problemType,
+    errors: Array.isArray(p.errors) ? p.errors.filter(isFieldError) : undefined,
+    retryAfter: options?.retryAfter,
+    quota:
+      problemType === "quota-exceeded"
+        ? { kind: String(p.quota), current: Number(p.current), limit: Number(p.limit) }
+        : undefined,
+  });
+}
+
+/** ApiError d'une réponse en échec ; lit un clone, le corps reste lisible. */
+export async function parseProblem(res: Response): Promise<ApiError> {
+  let body: unknown;
+  try {
+    body = await res.clone().json();
+  } catch {
+    // Corps absent ou non JSON (ex. 502 d'un proxy) : message générique.
+  }
+  const header = res.headers.get("Retry-After");
+  const retryAfter =
+    res.status === 429 && header !== null && !Number.isNaN(Number(header))
+      ? Number(header)
+      : undefined;
+  return apiErrorFromProblem(body, { status: res.status, retryAfter });
 }
 
 // REV-271 : 412 = le cœur a refusé une écriture dont `If-Match` n'est plus la

@@ -123,6 +123,19 @@ test("une panne à l'envoi garde la saisie, et le renvoi réutilise le même cli
   expect(submitPublic.mock.calls[1][2].clientOpId).toBe(submitPublic.mock.calls[0][2].clientOpId);
 });
 
+test("quota épuisé reconnu par le code RFC 7807, quelle que soit la langue du detail", async () => {
+  fetchPublicKit.mockResolvedValue(kit());
+  submitPublic.mockRejectedValueOnce(
+    new ApiError(429, { detail: "plafond d'envois atteint", code: "submission_quota_exhausted" }),
+  );
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByLabelText(/^Nom/);
+  await user.type(screen.getByLabelText(/^Nom/), "Marie");
+  await user.click(screen.getByRole("button", { name: "Envoyer" }));
+  expect(await screen.findByText(/n'accepte plus de saisies/)).toBeTruthy();
+});
+
 test("lien révoqué (410) et inconnu (404) : message dédié, aucun formulaire", async () => {
   fetchPublicKit.mockRejectedValueOnce(new ApiError(410));
   renderPage();

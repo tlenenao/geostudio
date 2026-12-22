@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useItemClient, useMe } from "../api/hooks";
-import { ApiError } from "../api/ApiError";
 import type { XlsFormImportResult } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { Drawer } from "../ui/kit/Drawer";
@@ -12,6 +11,7 @@ import { t } from "../i18n";
 import "../i18n/domains/admin";
 import { qk } from "../api/queryKeys";
 import { FileInput } from "../ui/kit/FileInput";
+import { apiErrorMessage } from "../api/apiErrorMessage";
 
 // ARC-27 : importe un XLSForm (.xlsx) -> collection + App de collecte mobile, et affiche le
 // rapport des éléments non portés (jamais de perte silencieuse).
@@ -36,11 +36,7 @@ export function XlsFormImportButton() {
       setResult(await importXlsForm(file));
       void queryClient.invalidateQueries({ queryKey: qk.items() });
     } catch (e) {
-      setError(
-        e instanceof ApiError && e.detail
-          ? `${t("xlsform.importError")} ${e.detail}`
-          : t("xlsform.importError"),
-      );
+      setError(apiErrorMessage(e, t("xlsform.importError"), { context: true }));
     } finally {
       setBusy(false);
     }

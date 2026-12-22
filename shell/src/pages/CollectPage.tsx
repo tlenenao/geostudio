@@ -69,7 +69,7 @@ function sendErrorMessage(err: unknown): string {
     if (err.status === 410) return t("collect.expired");
     if (err.status === 403) return t("collect.powRejected");
     if (err.status === 429)
-      return /quota/i.test(err.detail ?? "")
+      return err.code === "submission_quota_exhausted"
         ? t("collect.quotaExhausted")
         : t("collect.rateLimited");
   }

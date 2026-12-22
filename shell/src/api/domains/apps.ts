@@ -12,7 +12,7 @@ import type {
   Theme,
   Variable,
 } from "../types";
-import { ApiError } from "../ApiError";
+import { apiErrorFromProblem } from "../ApiError";
 import { ensureOk, toFrontLayer, type ItemClientBase, type RawMapLayer } from "../base";
 import { ifMatchHeader } from "../ifMatch";
 import { takeSseEvents } from "../sse";
@@ -174,11 +174,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
             return parsed as unknown as CopilotTurnResult;
           } else if (event === "error") {
             void reader.cancel();
-            const detail = String(parsed.detail ?? "");
-            throw new ApiError(Number(parsed.status), {
-              title: detail,
-              detail,
-              code: typeof parsed.code === "string" ? parsed.code : undefined,
+            throw apiErrorFromProblem(parsed, {
               retryAfter: typeof parsed.retryAfter === "number" ? parsed.retryAfter : undefined,
             });
           }
