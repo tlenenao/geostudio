@@ -103,6 +103,15 @@ def test_guard_called_directly_in_the_route_body_is_found():
     assert "require_privilege" in fact.guards
 
 
+def test_declarative_privilege_dependency_is_a_guard():
+    """ADR 0044 § 3 bis : `dependencies=[Depends(RequirePrivilege(X))]` sur le décorateur
+    remplace l'appel impératif ; la route reste gardée."""
+    fact = next(f for f in index_rest_routes(REPO) if (f.method, f.path) == ("GET", "/v1/roles"))
+    assert "RequirePrivilege" in fact.guards
+    fact = next(f for f in index_rest_routes(REPO) if (f.method, f.path) == ("GET", "/v1/secrets"))
+    assert "RequireAnyPrivilege" in fact.guards
+
+
 def test_guard_reached_through_a_same_module_helper_is_found():
     """`GET /v1/configs/{config_id}` → `get_config` → `_require_access`
     (`configs/routes.py:57`) → `can()`. Une résolution en profondeur 1

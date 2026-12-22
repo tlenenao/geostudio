@@ -12,6 +12,11 @@ a plus de repli sur `latest`).
 | Oracle Cloud (Ampere A1, arm64, tier gratuit) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md) | cloud, arm64 |
 | Kubernetes | [runbook Helm](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | cluster existant |
 
+**Une organisation = une instance** (une instance = un tenant, ADR 0037) : toutes les
+requêtes d'une instance appartiennent au tenant `default`, rien ne choisit un autre tenant.
+L'isolation entre organisations est celle de deux déploiements distincts ; servir une
+nouvelle organisation, c'est installer une nouvelle instance.
+
 ## Compose (cas général)
 
 ```bash
@@ -41,6 +46,17 @@ sur le réseau privé, clé facultative, cf. [guide MCP](mcp.md#fournisseur-llm-
 `TS_AUTHKEY` (mode `tailscale` seulement) et `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
 (sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe
 (`geostudio_ingress`, `tailscale` par défaut pour ces deux cibles).
+
+**Sauvegarde et alertes, sans contournement silencieux** :
+
+- L'installeur génère une paire de clés `age` et n'écrit que la clé publique dans `.env`
+  (`BACKUP_AGE_RECIPIENT`). La clé privée (`AGE-SECRET-KEY-…`) est **affichée une seule fois**
+  et stockée nulle part : copiez-la hors de la machine, sans elle aucune sauvegarde n'est
+  restaurable. En non interactif, conservez la sortie de l'installeur dans un coffre.
+- Un **webhook d'alerte** (Slack, Mattermost, ntfy…) reçoit l'échec de la sauvegarde quotidienne
+  et les alertes Grafana (profil `observability`) : `INSTALL_ALERT_WEBHOOK_URL`. Il est
+  **obligatoire** en non interactif ; y renoncer exige `INSTALL_NO_ALERT_WEBHOOK=1` (avertissement
+  affiché, choix mémorisé dans `.env`). Le playbook Ansible le lit dans `vault_alert_webhook_url`.
 
 **Soumission publique (collecte)** : la preuve de travail est exigée par défaut
 (`CORE_PUBLIC_SUBMIT_POW_DISABLED=0`, câblée dans le compose et le chart Helm). Ne la

@@ -72,7 +72,7 @@ from app.filter_values import fold_query_filters
 from app.history import service as history
 from app.i18n_core import with_default_tz
 from app.ogc_crs import SUPPORTED_EPSG, crs_uri
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing.authorization import can
@@ -877,7 +877,11 @@ def export_collection_items(
     )
 
 
-@router.post("/analytics/sql", response_model=SqlQueryResponse)
+@router.post(
+    "/analytics/sql",
+    response_model=SqlQueryResponse,
+    dependencies=[Depends(RequirePrivilege(Privilege.ANALYTICS_SQL_LAB_ACCESS.value))],
+)
 def analytics_sql(
     body: SqlQueryBody,
     user=Depends(get_current_user),
@@ -887,7 +891,6 @@ def analytics_sql(
     base_uri: str = Depends(get_analytics_base_uri),
     geo_limits=Depends(get_request_geo_limits),
 ):
-    require_privilege(session, user, Privilege.ANALYTICS_SQL_LAB_ACCESS.value)
     sensitive_ok = has_sensitive_privilege(session, user)
     cols = list_visible_collections(
         session,

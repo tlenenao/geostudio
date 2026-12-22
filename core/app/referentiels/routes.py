@@ -14,7 +14,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.geocoding.egress import EgressBlockedError
 from app.referentiels.service import fetch_geojson, load_communes
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.users.models import User
 
@@ -35,14 +35,18 @@ def get_communes_fetcher() -> Callable[[str], bytes]:  # surchargé en test
     return fetch_geojson
 
 
-@router.post("/communes", response_model=ReferentielLoaded, status_code=201)
+@router.post(
+    "/communes",
+    response_model=ReferentielLoaded,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def load_communes_route(
     body: CommunesLoadBody,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     fetch: Callable[[str], bytes] = Depends(get_communes_fetcher),
 ) -> ReferentielLoaded:
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     # Déploiement souverain : aucune sortie vers data.geopf.fr.
     if not is_external_basemaps_enabled():
         raise ApiError(

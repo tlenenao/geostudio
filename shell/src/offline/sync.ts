@@ -39,6 +39,8 @@ export type SyncSummary = {
   retryAt: number | null;
   /** Un autre onglet synchronise déjà : rien n'a été fait ici. */
   skipped?: boolean;
+  /** Saisies supprimées localement par expiration (TTL ADR 0038) pendant ce passage. */
+  purged: number;
 };
 
 export type SyncEnv = {
@@ -154,9 +156,19 @@ export function createSyncEngine(opts: {
   }
 
   async function pass(): Promise<SyncSummary> {
-    const summary: SyncSummary = { sent: 0, conflicts: 0, remaining: 0, paused, retryAt: null };
+    const summary: SyncSummary = {
+      sent: 0,
+      conflicts: 0,
+      remaining: 0,
+      paused,
+      retryAt: null,
+      purged: 0,
+    };
     if (!paused) {
-      await purgeExpired(ownerKey, now());
+      // Envoyer AVANT d'expirer : une saisie de plus de 30 j encore envoyable part au lieu
+      // d'être perdue. La purge n'a lieu qu'après un passage complet (ni pause ni réessai),
+      // jamais pendant qu'un réseau coupé empêche d'envoyer.
+      let completed = true;
       for (const entry of await listEntries(ownerKey)) {
         if (!ACTIVE.has(entry.state) || entry.nextTryAt > now()) continue;
         const out = await sendOne(entry);
@@ -166,9 +178,14 @@ export function createSyncEngine(opts: {
           paused = "auth";
           summary.paused = "auth";
           onAuthRequired?.();
+          completed = false;
           break;
-        } else break; // réessai programmé : on s'arrête (réseau coupé ou serveur à ménager)
+        } else {
+          completed = false;
+          break; // réessai programmé : on s'arrête (réseau coupé ou serveur à ménager)
+        }
       }
+      if (completed) summary.purged = await purgeExpired(ownerKey, now());
     }
     const left = (await listEntries(ownerKey)).filter((e) => e.state !== "sent");
     summary.remaining = left.length;
@@ -204,7 +221,15 @@ export function createSyncEngine(opts: {
           });
           summary =
             skipped || !out
-              ? { sent: 0, conflicts: 0, remaining: 0, paused, retryAt: null, skipped: true }
+              ? {
+                  sent: 0,
+                  conflicts: 0,
+                  remaining: 0,
+                  paused,
+                  retryAt: null,
+                  skipped: true,
+                  purged: 0,
+                }
               : out;
         } else {
           summary = await pass();

@@ -53,6 +53,8 @@ class TableInfo:
     rules: list = field(default_factory=list)
     # L8 : géométrie obligatoire à l'écriture (XLSForm `required` sur geopoint/geotrace/geoshape).
     geometry_required: bool = False
+    # ADR 0038 option 5 : faux = le formulaire ne met rien en file locale (`offline: false`).
+    offline_enabled: bool = True
 
 
 Introspector = Callable[[Session, str], TableInfo]

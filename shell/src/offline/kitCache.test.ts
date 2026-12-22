@@ -107,3 +107,14 @@ test("IndexedDB indisponible : le kit en ligne est servi quand même", async () 
   expect(r.kit.etag).toBe("e1");
   spy.mockRestore();
 });
+
+test("collection interdite hors ligne (ADR 0038 option 5) : le kit n'est jamais gardé, l'ancien est effacé", async () => {
+  await loadKit(A, KEY, vi.fn().mockResolvedValue(kit("e1")), 1000);
+  const off = { ...kit("e2"), schema: { geometry: null, fields: [], offline: false as const } };
+  const res = await loadKit(A, KEY, vi.fn().mockResolvedValue(off), 2000);
+  expect(res.kit.etag).toBe("e2");
+  expect(await getKit(A, KEY, 2000)).toBeUndefined();
+  // hors ligne ensuite : rien à servir depuis l'appareil
+  const down = vi.fn().mockRejectedValue(new CoreUnreachableError());
+  await expect(loadKit(A, KEY, down, 3000)).rejects.toBeInstanceOf(KitUnavailableError);
+});

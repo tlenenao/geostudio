@@ -1,22 +1,445 @@
 # Ruptures du contrat REST acceptées depuis le dernier tag (ADR 0030).
 # Une ligne = « MÉTHODE /chemin message » tel que le rapporte oasdiff 1.42 (--format json : operation, path, text).
 # Chaque ligne a son entrée « Breaking » au CHANGELOG. Fichier vidé à chaque tag de release.
-# Depuis v0.2.0 : /v1/extensions (SDK) et /v1/routing/ passent en préversion (alpha), hors gel ;
-# l'obligation de `integrity` à l'enregistrement d'une extension (SEC-09) n'est plus signalée de ce fait.
-GET /v1/extensions endpoint stability level decreased from `stable` to `alpha`
-POST /v1/extensions endpoint stability level decreased from `stable` to `alpha`
-DELETE /v1/extensions/{extension_id} endpoint stability level decreased from `stable` to `alpha`
-PATCH /v1/extensions/{extension_id} endpoint stability level decreased from `stable` to `alpha`
-POST /v1/routing/isochrone endpoint stability level decreased from `stable` to `alpha`
-POST /v1/routing/matrix endpoint stability level decreased from `stable` to `alpha`
-POST /v1/routing/route endpoint stability level decreased from `stable` to `alpha`
-POST /v1/routing/service-area endpoint stability level decreased from `stable` to `alpha`
-# Couloir v0.6-I (STD, GEO-01), signalé à la fusion du couloir H : le maximum de `limit` (1000) déjà appliqué est
-# désormais documenté ; `limit` STAC lu en chaîne pour répondre 400 (ETS) au lieu de 422 — CHANGELOG « Breaking ».
-GET /v1/collections/{collection_id}/items for the `query` request parameter `limit`, the max was set to `1000.00`
-GET /v1/stac/collections `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
-GET /v1/stac/collections/{collection_id}/items `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
-GET /v1/stac/search `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
-# DAST stack-smoke : `srid` hors de la plage PostGIS cassait le DDL en 500, désormais 422 — CHANGELOG « Breaking ».
-POST /v1/collections/empty the `srid/anyOf[subschema #1]` request property's max was set to `998999.00`
-POST /v1/collections/empty the `srid/anyOf[subschema #1]` request property's min was set to `1.00`
+# ADR 0044 (#312) : `security` dérivé par opération, plus de global « anonyme admis » — rupture documentaire,
+# comportement inchangé (les 401 existaient déjà) — CHANGELOG « Breaking ».
+GET /v1/admin/api-keys the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/admin/api-keys/{key_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/admin/usage the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/admin/usage/limits the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/alerts/{item_id}/evaluate the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/alerts/{item_id}/evaluations the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/analysis/tools the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/analytics/sql the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/analytics/sql/saved the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/analytics/sql/saved the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/analytics/sql/saved/{query_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/analytics/sql/saved/{query_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/api-keys the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/api-keys the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/api-keys/{key_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/basemaps the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/basemaps the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/basemaps/{basemap_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/candidates the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/empty the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/collections/{collection_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/collections/{collection_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/analysis the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/changes the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/collect-kit the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/export the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/export/items the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/export/jobs/{job_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/geo-limits the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/impact the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/indexes the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/indexes the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/collections/{collection_id}/indexes/{index_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/items the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/collections/{collection_id}/items/{fid} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/collections/{collection_id}/items/{fid} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/items/{fid}/attachments the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/items/{fid}/attachments/presign the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/items/{fid}/history the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/lineage the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/my-entries the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/quality-checks the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/quality-checks the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/quality-checks/{report_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/sharing the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/collections/{collection_id}/sharing the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/submission-tokens the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/submission-tokens the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/collections/{collection_id}/submission-tokens/{token_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/submissions the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/submissions/{submission_id}/approve the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/collections/{collection_id}/submissions/{submission_id}/attachment the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/collections/{collection_id}/submissions/{submission_id}/reject the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/compliance/audit the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/compliance/audit/verify the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/compliance/purges/{purge_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/compliance/tenants/{tenant_id}/purge the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/compliance/users/{user_id}/disable the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/compliance/users/{user_id}/enable the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/compliance/users/{user_id}/erase the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/compliance/users/{user_id}/export the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/configs the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/configs/by-item/{item_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/configs/by-item/{item_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/configs/{config_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/configs/{config_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/configs/{config_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/configs/{config_id}/revisions the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/configs/{config_id}/rollback the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/copilot/llm-settings the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/copilot/llm-settings the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/copilot/llm-settings the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/copilot/usage the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/datasets/{item_id}/alerts the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/datasets/{item_id}/arcgis/aggregate the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/datasets/{item_id}/arcgis/export the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/datasets/{item_id}/arcgis/export/items the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/datasets/{item_id}/arcgis/items the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/file-triggers the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/file-triggers the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/file-triggers/{trigger_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/geocode the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/geocode/batch the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/geocode/jobs the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/geocode/jobs/{job_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/geocode/reverse the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/groups the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/groups the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/groups/claim-mappings the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/groups/claim-mappings the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/groups/claim-mappings/{mapping_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/groups/{group_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/groups/{group_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/groups/{group_id}/members the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/groups/{group_id}/members the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/groups/{group_id}/members/{member_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/harvest/feature-layers the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/harvest/layers the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/harvest/sources the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/harvest/sources the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/harvest/sources/{source_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/harvest/sources/{source_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/harvest/sources/{source_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/harvest/sources/{source_id}/records the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/harvest/sources/{source_id}/run the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/instance/status the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/facets the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/items/{item_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/items/{item_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id}/dependencies the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/items/{item_id}/dependencies/fixes the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/items/{item_id}/derived-dashboard the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id}/impact the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id}/lineage the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id}/share-links the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/items/{item_id}/share-links the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/items/{item_id}/share-links/{link_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id}/sharing the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/items/{item_id}/sharing the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/items/{item_id}/thumbnail the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/items/{item_id}/thumbnail the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/map-icons the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/map-icons the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/map-icons/{icon_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/me the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/me/preferences the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/me/preferences the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/metadata-catalog the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/notifications the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/notifications/preference the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/notifications/preference the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/notifications/read-all the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/notifications/stream the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/notifications/unread-count the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/notifications/{notification_id}/read the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/pipelines/next-run the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/pipelines/ops the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/preview the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/runs/{run_id}/retry the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/target-collection the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/{item_id}/preview the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/pipelines/{item_id}/reader-state the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/pipelines/{item_id}/reader-state the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/{item_id}/run the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/pipelines/{item_id}/runs the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/{item_id}/runs/{run_id}/cancel the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/{item_id}/trigger the endpoint no longer allows anonymous access and now only accepts `pipelineTriggerToken`
+GET /v1/pipelines/{item_id}/webhook-tokens the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/pipelines/{item_id}/webhook-tokens the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/pipelines/{item_id}/webhook-tokens/{token_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/referentiels/communes the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/relations the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/relations/{relation_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/reports/{item_id}/runs the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/roles the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/roles the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/roles/catalog the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/roles/{role_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/roles/{role_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/samples the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/samples/{sample_id}/load the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/secrets the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/secrets the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/secrets/{secret_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PUT /v1/secrets/{secret_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/styles/sld the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/styles/sld/import the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/templates/{template_id}/instances the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/uploads the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/uploads/inspect the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/uploads/presign the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/uploads/{job_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/uploads/{job_id}/cancel the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/usage/summary the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/usage/tasks the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/users the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/users/directory the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/users/{user_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/webhooks the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/webhooks the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+DELETE /v1/webhooks/{webhook_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+PATCH /v1/webhooks/{webhook_id} the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+GET /v1/webhooks/{webhook_id}/deliveries the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+POST /v1/xlsform/import the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+# ADR 0044 (#310) : 422/400 documentés en ProblemDetails (problem+json, `detail` chaîne) au lieu de
+# HTTPValidationError, forme jamais servie — rupture documentaire, comportement inchangé — CHANGELOG « Breaking ».
+GET /v1/admin/api-keys the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/admin/api-keys/{key_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/admin/usage the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/admin/usage/limits the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/alerts/{item_id}/evaluate the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/alerts/{item_id}/evaluations the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/analysis/tools the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/analytics/sql the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/analytics/sql/saved the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/analytics/sql/saved the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/analytics/sql/saved/{query_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/analytics/sql/saved/{query_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/api-keys the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/api-keys the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/api-keys/{key_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/basemaps the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/basemaps the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/basemaps/{basemap_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/candidates the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/empty the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/collections/{collection_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/collections/{collection_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/aggregate the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/analysis the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/changes the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/collect-kit the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/export the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/export/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/export/jobs/{job_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/geo-limits the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/impact the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/indexes the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/indexes the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/collections/{collection_id}/indexes/{index_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/items the `detail` response's property `type` changed from `array<object>` to `string` for status `400`
+POST /v1/collections/{collection_id}/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/collections/{collection_id}/items/{fid} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/items/{fid} the `detail` response's property `type` changed from `array<object>` to `string` for status `400`
+PUT /v1/collections/{collection_id}/items/{fid} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/items/{fid}/attachments the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/items/{fid}/attachments the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/items/{fid}/attachments/presign the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}/file the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/items/{fid}/history the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/items/{fid}/related/{relation_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/lineage the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/metadata the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/my-entries the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/profile the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/quality-checks the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/quality-checks the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/quality-checks/{report_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/queryables the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/relations the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/schema the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/sharing the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/collections/{collection_id}/sharing the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/submission-tokens the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/submission-tokens the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/collections/{collection_id}/submission-tokens/{token_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/submissions the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/submissions/{submission_id}/approve the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/submissions/{submission_id}/attachment the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/collections/{collection_id}/submissions/{submission_id}/reject the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/tiles the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/tiles/{tms} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/compliance/audit the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/compliance/audit/verify the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/compliance/purges/{purge_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/compliance/tenants/{tenant_id}/purge the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/compliance/users/{user_id}/disable the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/compliance/users/{user_id}/enable the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/compliance/users/{user_id}/erase the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/compliance/users/{user_id}/export the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/configs the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/configs/by-item/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/configs/by-item/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/configs/by-item/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/configs/{config_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/configs/{config_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/configs/{config_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/configs/{config_id}/revisions the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/configs/{config_id}/rollback the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/copilot/llm-settings the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/copilot/llm-settings the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/copilot/llm-settings the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/copilot/usage the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/datasets/{item_id}/alerts the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/datasets/{item_id}/arcgis/export the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/datasets/{item_id}/arcgis/export/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/datasets/{item_id}/arcgis/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/dcat/catalog the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/dcat/datasets/{collection_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/file-triggers the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/file-triggers the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/file-triggers/{trigger_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/geocode the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/geocode/batch the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/geocode/jobs the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/geocode/jobs/{job_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/geocode/reverse the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/groups the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/groups the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/groups/claim-mappings the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/groups/claim-mappings the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/groups/claim-mappings/{mapping_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/groups/{group_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/groups/{group_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/groups/{group_id}/members the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/groups/{group_id}/members the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/groups/{group_id}/members/{member_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/harvest/feature-layers the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/harvest/layers the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/harvest/sources the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/harvest/sources the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/harvest/sources/{source_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/harvest/sources/{source_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/harvest/sources/{source_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/harvest/sources/{source_id}/records the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/harvest/sources/{source_id}/run the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/instance/status the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/facets the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/items/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/items/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id}/dependencies the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/items/{item_id}/dependencies/fixes the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/items/{item_id}/derived-dashboard the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id}/impact the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id}/lineage the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id}/share-links the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/items/{item_id}/share-links the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/items/{item_id}/share-links/{link_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id}/sharing the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/items/{item_id}/sharing the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/items/{item_id}/thumbnail the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/items/{item_id}/thumbnail the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/map-icons the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/map-icons the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/map-icons/{icon_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/map-icons/{icon_id}/file the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/me the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/me/preferences the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/me/preferences the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/metadata-catalog the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/notifications the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/notifications/preference the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/notifications/preference the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/notifications/read-all the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/notifications/stream the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/notifications/unread-count the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/notifications/{notification_id}/read the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/ows/wfs the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/ows/wms the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/ows/wmts the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/ows/wmts/1.0.0/WMTSCapabilities.xml the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/pipelines/next-run the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/pipelines/ops the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/preview the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/runs/{run_id}/retry the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/target-collection the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/{item_id}/preview the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/pipelines/{item_id}/reader-state the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/pipelines/{item_id}/reader-state the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/{item_id}/run the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/pipelines/{item_id}/runs the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/{item_id}/runs/{run_id}/cancel the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/{item_id}/trigger the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/pipelines/{item_id}/webhook-tokens the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/pipelines/{item_id}/webhook-tokens the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/pipelines/{item_id}/webhook-tokens/{token_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/configs/by-item/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/datasets/{collection_id}/social-preview the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/items/{item_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/items/{item_id}/social-preview the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/items/{item_id}/thumbnail the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/sitemap-{n}.xml the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/sites/{slug} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/sites/{slug}/social-preview the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/public/submit/{token} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/submit/{token}/challenge the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/public/submit/{token}/kit the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/records/collections/{catalog_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/records/collections/{catalog_id}/items the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/records/collections/{catalog_id}/items/{record_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/referentiels/communes the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/relations the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/relations/{relation_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/reports/{item_id}/runs the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/roles the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/roles the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/roles/catalog the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/roles/{role_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/roles/{role_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/samples the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/samples/{sample_id}/load the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/schemas/widgets the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/schemas/{kind} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/secrets the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/secrets the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/secrets/{secret_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PUT /v1/secrets/{secret_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/share-links/{token} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/stac the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/stac/collections the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/stac/collections/{collection_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/stac/collections/{collection_id}/items the `detail` response's property `type` changed from `array<object>` to `string` for status `400`
+GET /v1/stac/collections/{collection_id}/items/{feature_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/stac/search the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/stac/search the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/styles/sld the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/styles/sld/import the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/templates/{template_id}/instances the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/tileMatrixSets/{tms_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/uploads the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/uploads/inspect the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/uploads/presign the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/uploads/{job_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/uploads/{job_id}/cancel the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/usage/summary the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/usage/tasks the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/users the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/users/directory the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/users/{user_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/webhooks the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/webhooks the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+DELETE /v1/webhooks/{webhook_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+PATCH /v1/webhooks/{webhook_id} the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+GET /v1/webhooks/{webhook_id}/deliveries the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+POST /v1/xlsform/import the `detail` response's property `type` changed from `array<object>` to `string` for status `422`

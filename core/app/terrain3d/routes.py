@@ -26,7 +26,7 @@ from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_put_url
 from app.jobs.enqueue import enqueue
 from app.quotas.service import enforce_storage_quota
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -59,7 +59,11 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
     return deferrer
 
 
-@router.post("/terrain3d/uploads/presign", response_model=Terrain3DPresignResponse)
+@router.post(
+    "/terrain3d/uploads/presign",
+    response_model=Terrain3DPresignResponse,
+    dependencies=[Depends(RequirePrivilege(privilege_for_kind("terrain3d")))],
+)
 def presign_terrain3d_upload(
     body: Terrain3DPresignRequest,
     session: Session = Depends(get_session, scope="function"),
@@ -73,7 +77,6 @@ def presign_terrain3d_upload(
     # Lecteur (0 privilège) obtenait donc une URL S3 présignée réelle sans
     # jamais pouvoir compléter le job, mais en consommant du stockage S3
     # sans aucun privilège.
-    require_privilege(session, user, privilege_for_kind("terrain3d"))
     ensure_uploads_bucket(s3, bucket)
     from app.terrain3d.jobs import _max_upload_bytes  # import paresseux, comme la tâche
 
@@ -90,7 +93,12 @@ def presign_terrain3d_upload(
     return Terrain3DPresignResponse(uploadUrl=url, key=key)
 
 
-@router.post("/terrain3d/uploads", response_model=Terrain3DUploadCreated, status_code=201)
+@router.post(
+    "/terrain3d/uploads",
+    response_model=Terrain3DUploadCreated,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(privilege_for_kind("terrain3d")))],
+)
 def create_terrain3d_upload(
     body: Terrain3DUploadCreate,
     session: Session = Depends(get_session, scope="function"),
@@ -108,7 +116,6 @@ def create_terrain3d_upload(
     # propriétaire d'une config, exactement le trou fermé sur
     # POST /configs par eafb02cc. Réutilise le mapping existant (single
     # source of truth), pas une règle parallèle.
-    require_privilege(session, user, privilege_for_kind("terrain3d"))
     # Même garde confused-deputy que app.ingestion.routes.create_upload_job :
     # la clé est censée venir du présigné ci-dessus, toujours préfixée par le
     # tenant de l'appelant.

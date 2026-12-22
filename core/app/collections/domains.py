@@ -18,6 +18,7 @@ def with_attribute_rules(info: TableInfo, col) -> TableInfo:
         subtypes=getattr(col, "subtypes", None) or {},
         rules=getattr(col, "attribute_rules", None) or [],
         geometry_required=bool(getattr(col, "geometry_required", False)),
+        offline_enabled=bool(getattr(col, "offline_enabled", True)),
     )
 
 

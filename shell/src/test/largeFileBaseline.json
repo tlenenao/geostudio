@@ -1,8 +1,8 @@
 {
-  "src/api/base.ts": 675,
+  "src/api/base.ts": 622,
   "src/api/types.ts": 2130,
   "src/builder/pipeline/PipelineCanvas.tsx": 617,
-  "src/builder/pipeline/SecretParamSelect.tsx": 652,
+  "src/builder/pipeline/SecretParamSelect.tsx": 651,
   "src/builder/widgets/mapSymbology.ts": 825,
   "src/i18n/domains/admin.ts": 667,
   "src/i18n/domains/automation.ts": 616,
@@ -17,5 +17,5 @@
   "src/pages/AppBuilderPage.tsx": 716,
   "src/pages/PipelineBuilderPage.tsx": 685,
   "src/pages/VisualQueryWizardPage.tsx": 686,
-  "src/shell/ImportFileButton.tsx": 708
+  "src/shell/ImportFileButton.tsx": 705
 }

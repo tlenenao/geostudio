@@ -25,7 +25,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.users.models import User
@@ -44,13 +44,15 @@ class LaunchAdminToolResponse(BaseModel):
     url: str
 
 
-@router.post("/admin-tools/launch/{tool}")
+@router.post(
+    "/admin-tools/launch/{tool}",
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def launch_admin_tool(
     tool: ToolName,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> LaunchAdminToolResponse:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     base = get_settings().core_base_url
     token = mint_launch_token(sub=user.id, tool=tool)
     # /admin-tools/session/{tool} (juste en dessous) est un GET normal du

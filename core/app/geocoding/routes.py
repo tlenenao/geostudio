@@ -17,7 +17,7 @@ from app.geocoding.batch import MAX_BATCH, BatchBusy, BatchRow, geocode_batch
 from app.geocoding.egress import EgressBlockedError
 from app.geocoding.provider import Geocoder, GeocodeResult, get_geocoder
 from app.jobs.enqueue import enqueue
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege, require_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
 
@@ -151,7 +151,12 @@ def _job_out(job) -> GeocodeJobOut:
     )
 
 
-@router.post("/jobs", response_model=GeocodeJobOut, status_code=202)
+@router.post(
+    "/jobs",
+    response_model=GeocodeJobOut,
+    status_code=202,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def create_geocode_job(
     body: GeocodeJobRequest,
     user: User = Depends(get_current_user),
@@ -159,7 +164,6 @@ def create_geocode_job(
 ) -> GeocodeJobOut:
     """Lot asynchrone avec reprise (REV-367 j) : jusqu'à 5000 adresses, progression
     par GET /geocode/jobs/{id}. Remplace le POST /batch synchrone, déprécié."""
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)  # REV-398
     if any(not 3 <= len(a) <= 200 for a in body.addresses):
         raise ApiError(
             422,

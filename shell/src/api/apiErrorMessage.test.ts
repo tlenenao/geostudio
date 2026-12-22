@@ -40,3 +40,33 @@ describe("apiErrorMessage : errors[] du problem+json (REV-278e)", () => {
     );
   });
 });
+
+describe("apiErrorMessage : contexte (ADR 0044 §4, seul formateur)", () => {
+  it("préfixe la raison du cœur par le contexte de l'appelant", () => {
+    expect(
+      apiErrorMessage(new ApiError(400, { detail: "nom pris" }), "Échec.", { context: true }),
+    ).toBe("Échec. nom pris");
+  });
+  it("préfixe aussi les errors[] par champ", () => {
+    const e = new ApiError(400, { errors: [{ field: "f", code: "c", message: "m" }] });
+    expect(apiErrorMessage(e, "Échec.", { context: true })).toBe("Échec. f : m");
+  });
+  it("ne double pas le contexte sans raison du cœur", () => {
+    expect(apiErrorMessage(new ApiError(500), "Échec.", { context: true })).toBe("Échec.");
+    expect(apiErrorMessage(new ApiError(500, { detail: "" }), "Échec.")).toBe("Échec.");
+    expect(apiErrorMessage(new Error("réseau"), "Échec.", { context: true })).toBe("Échec.");
+  });
+  it("un quota atteint reste un message autonome, sans contexte", () => {
+    const e = new ApiError(409, {
+      problemType: "quota-exceeded",
+      quota: { kind: "items", current: 3, limit: 3 },
+    });
+    expect(apiErrorMessage(e, "Échec.", { context: true })).not.toContain("Échec.");
+  });
+  it("garde le délai de nouvel essai d'un 429 sous contexte", () => {
+    const e = new ApiError(429, { detail: "trop vite", retryAfter: 5 });
+    const msg = apiErrorMessage(e, "Échec.", { context: true });
+    expect(msg.startsWith("Échec. trop vite ")).toBe(true);
+    expect(msg).toContain("5");
+  });
+});

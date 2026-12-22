@@ -103,16 +103,65 @@ def test_docker_mirror_rule_detects_plain_login():
     assert mirror_leaves_login_active('echo "$T" | docker login -u u --password-stdin')
 
 
-def test_docker_mirror_logout_action_closes_the_session_and_ci_uses_it():
+THIRD_PARTY_RUN = re.compile(r"\b(npm|npx|uv|pip)\b")
+THIRD_PARTY_USES = ("actions/setup-node@", "astral-sh/setup-uv@")
+
+
+def jobs_exposing_dockerhub_token(wf: dict) -> list[str]:
+    """Jobs où le jeton Docker Hub reste sur disque pendant du code tiers (#298).
+
+    Session ouverte = `docker-mirror` avec `dockerhub-token` ; code tiers = installation
+    ou exécution de paquets (npm/npx/uv/pip, ou setup-node/setup-uv qui les précèdent).
+    La session doit être fermée par `docker-mirror/logout` avant la première de ces
+    étapes, et fermée tout court même sans code tiers."""
+    bad = []
+    for job_id, job in wf.get("jobs", {}).items():
+        opened = False
+        for step in job.get("steps", []) or []:
+            uses = str(step.get("uses", ""))
+            if uses == "./.github/actions/docker-mirror":
+                opened = opened or bool((step.get("with") or {}).get("dockerhub-token"))
+            elif uses == "./.github/actions/docker-mirror/logout":
+                opened = False
+            elif opened and (
+                uses.startswith(THIRD_PARTY_USES)
+                or THIRD_PARTY_RUN.search(str(step.get("run", "")))
+            ):
+                bad.append(job_id)
+                break
+        else:
+            if opened:
+                bad.append(job_id)
+    return bad
+
+
+def test_docker_mirror_logout_action_closes_the_session():
     logout = (MIRROR.parent / "logout" / "action.yml").read_text()
     assert "docker logout" in logout and "rm -rf" in logout
-    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    # Chaque job de ci.yml qui ouvre une session la ferme avant le code tiers.
-    for job_id, job in _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"].items():
-        uses = [str(s.get("uses", "")) for s in job.get("steps", []) or []]
-        if "./.github/actions/docker-mirror" in uses:
-            assert "./.github/actions/docker-mirror/logout" in uses, job_id
-    assert re.search(r"docker-mirror/logout", ci)
+
+
+def test_no_workflow_keeps_the_dockerhub_token_during_third_party_code():
+    offenders = [
+        f"{p.name}:{j}" for p in WORKFLOWS for j in jobs_exposing_dockerhub_token(_load(p))
+    ]
+    assert offenders == [], f"jeton Docker Hub exposé au code tiers (#298) : {offenders}"
+
+
+def test_dockerhub_token_rule_detects_missing_or_late_logout():
+    mirror = {"uses": "./.github/actions/docker-mirror", "with": {"dockerhub-token": "${{ x }}"}}
+    logout = {"uses": "./.github/actions/docker-mirror/logout"}
+    pull = {"run": "docker build -t x ."}
+    for steps in (
+        [mirror, pull, {"run": "uv sync"}, logout],
+        [mirror, {"uses": "actions/setup-node@abc"}, logout],
+        [mirror, pull],
+    ):
+        assert jobs_exposing_dockerhub_token({"jobs": {"j": {"steps": steps}}}) == ["j"]
+    for steps in (
+        [mirror, pull, logout, {"run": "npm ci"}],
+        [{"uses": "./.github/actions/docker-mirror"}, {"run": "npm ci"}],
+    ):
+        assert jobs_exposing_dockerhub_token({"jobs": {"j": {"steps": steps}}}) == []
 
 
 # --- #301 : installation Python avec hashes dans les images -------------------------------

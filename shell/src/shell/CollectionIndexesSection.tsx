@@ -12,6 +12,7 @@ import "../i18n/domains/admin";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { apiErrorMessage } from "../api/apiErrorMessage";
 
 const STATUS_KEY = {
   pending: "collectionIndexes.statusPending",
@@ -22,7 +23,7 @@ const STATUS_KEY = {
 } as const;
 
 const errorText = (err: unknown, fallback: string) =>
-  err instanceof ApiError && err.detail ? `${fallback} ${err.detail}` : fallback;
+  apiErrorMessage(err, fallback, { context: true });
 
 /** GEO-08 / spec 0181 : index d'attribut déclaratifs. Masquée sans admin.collections.manage
  *  (la route répond 403, la requête échoue, rien n'est rendu). */

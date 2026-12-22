@@ -16,7 +16,7 @@ from app.copilot.egress import EgressBlockedError, assert_egress_allowed
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.users.models import User
 
@@ -64,31 +64,40 @@ def _read(session: Session, tenant_id: str) -> LlmSettingsRead:
     )
 
 
-@router.get("/copilot/usage", response_model=UsageSummary)
+@router.get(
+    "/copilot/usage",
+    response_model=UsageSummary,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def get_usage(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict[str, Any]:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     return governance.usage_summary(session, user.tenant_id)
 
 
-@router.get("/copilot/llm-settings", response_model=LlmSettingsRead)
+@router.get(
+    "/copilot/llm-settings",
+    response_model=LlmSettingsRead,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def get_llm_settings(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> LlmSettingsRead:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     return _read(session, user.tenant_id)
 
 
-@router.put("/copilot/llm-settings", response_model=LlmSettingsRead)
+@router.put(
+    "/copilot/llm-settings",
+    response_model=LlmSettingsRead,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def put_llm_settings(
     body: LlmSettingsWrite,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> LlmSettingsRead:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     if body.apiUrl:
         try:  # garde d'egress dès l'écriture (rejouée à chaque appel)
             assert_egress_allowed(body.apiUrl)
@@ -125,12 +134,15 @@ def put_llm_settings(
     return _read(session, user.tenant_id)
 
 
-@router.delete("/copilot/llm-settings", status_code=204)
+@router.delete(
+    "/copilot/llm-settings",
+    status_code=204,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def delete_llm_settings(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> Response:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     if governance.delete_settings(session, user.tenant_id):
         write_audit(
             session,

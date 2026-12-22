@@ -55,7 +55,7 @@ from app.raster.schemas import (
     ZonalStatsResponse,
 )
 from app.raster.service import open_asset, polygons_from_geojson, refuse_if_raster_geo_limited
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.tile_proxy import TileProxyBusyError, fetch_tile
@@ -109,7 +109,11 @@ def _check_limit_collection(session: Session, user: User, collection_id: str | N
     get_collection_for_read(session, user, collection_id)
 
 
-@router.post("/raster/uploads/presign", response_model=RasterPresignResponse)
+@router.post(
+    "/raster/uploads/presign",
+    response_model=RasterPresignResponse,
+    dependencies=[Depends(RequirePrivilege(Privilege.CATALOG_MANAGE.value))],
+)
 def presign_raster_upload(
     body: RasterPresignRequest,
     session: Session = Depends(get_session, scope="function"),
@@ -117,7 +121,6 @@ def presign_raster_upload(
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_raster_bucket),
 ) -> RasterPresignResponse:
-    require_privilege(session, user, Privilege.CATALOG_MANAGE.value)
     ensure_uploads_bucket(s3, bucket)
     from app.raster.jobs import _max_upload_bytes  # import paresseux, comme la tâche
 
@@ -130,7 +133,12 @@ def presign_raster_upload(
     return RasterPresignResponse(uploadUrl=url, key=key)
 
 
-@router.post("/raster/uploads", response_model=RasterUploadCreated, status_code=201)
+@router.post(
+    "/raster/uploads",
+    response_model=RasterUploadCreated,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.CATALOG_MANAGE.value))],
+)
 def create_raster_upload(
     body: RasterUploadCreate,
     session: Session = Depends(get_session, scope="function"),
@@ -139,7 +147,6 @@ def create_raster_upload(
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_raster_bucket),
 ) -> RasterUploadCreated:
-    require_privilege(session, user, Privilege.CATALOG_MANAGE.value)
     # Forme imposée `{tenant}/{uuid hex}/{nom}` (celle du presign) ; `cog.tif` est le nom des COG
     # convertis et une clé déjà portée par un job/raster n'est jamais ré-acceptée : sinon un
     # appelant ferait écraser puis supprimer l'objet servi par un raster existant.

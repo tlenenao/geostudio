@@ -171,6 +171,15 @@ async function waitForServiceWorker(page: Page) {
     .toBe(true);
 }
 
+// Ouvre l'app de collecte et attend le formulaire rendu. Le contrôle par le SW ne suffit pas : il
+// peut précéder le chargement de l'item et de sa config (machine chargée) ; couper le réseau avant
+// les ferait échouer (« Application introuvable ») et `fill` attendrait un champ jamais rendu.
+async function openFormApp(page: Page) {
+  await page.goto("/apps/form-1");
+  await waitForServiceWorker(page);
+  await expect(page.getByLabel(/^Titre/)).toBeVisible();
+}
+
 // Liste des saisies en file, sous le formulaire (la pastille de la barre du haut n'existe pas
 // dans le runtime d'une app).
 const queued = (page: Page) =>
@@ -231,8 +240,7 @@ test.describe("collecte hors-ligne (utilisateur connecté)", () => {
   }) => {
     test.setTimeout(60_000);
     const srv = await setupCore(page);
-    await page.goto("/apps/form-1");
-    await waitForServiceWorker(page);
+    await openFormApp(page);
     await goOffline(context, srv, true);
     await fillAndSubmitPrivate(page, "Nid-de-poule", true);
     await expect(queued(page)).toHaveCount(1);
@@ -254,8 +262,7 @@ test.describe("collecte hors-ligne (utilisateur connecté)", () => {
     context,
   }) => {
     const srv = await setupCore(page);
-    await page.goto("/apps/form-1");
-    await waitForServiceWorker(page);
+    await openFormApp(page);
     await goOffline(context, srv, true);
     await fillAndSubmitPrivate(page, "x", false);
     srv.create = "422";
@@ -279,8 +286,7 @@ test.describe("collecte hors-ligne (utilisateur connecté)", () => {
     context,
   }) => {
     const srv = await setupCore(page);
-    await page.goto("/apps/form-1");
-    await waitForServiceWorker(page);
+    await openFormApp(page);
     await goOffline(context, srv, true);
     await fillAndSubmitPrivate(page, "Session", false);
     srv.create = "401";
@@ -302,8 +308,7 @@ test("isolation des files : la saisie en attente d'Alice n'est jamais envoyée p
 }) => {
   const srv = await setupCore(page);
   await mockMe(page, { id: "u-alice", tenantId: "t1" });
-  await page.goto("/apps/form-1");
-  await waitForServiceWorker(page);
+  await openFormApp(page);
   await goOffline(context, srv, true);
   await fillAndSubmitPrivate(page, "Pour Alice", false);
   await expect(queued(page)).toHaveCount(1);
@@ -312,9 +317,7 @@ test("isolation des files : la saisie en attente d'Alice n'est jamais envoyée p
   srv.create = "503";
   await goOffline(context, srv, false);
   await mockMe(page, { id: "u-bob", tenantId: "t1" });
-  await page.goto("/apps/form-1");
-  await waitForServiceWorker(page);
-  await expect(page.getByLabel(/^Titre/)).toBeVisible();
+  await openFormApp(page);
   await expect(queued(page)).toHaveCount(0);
   srv.create = "ok";
   // e2e-wait-ok: fenêtre d'absence d'envoi : la saisie d'Alice ne doit jamais partir sous l'identité de Bob

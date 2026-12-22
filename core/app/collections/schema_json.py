@@ -43,4 +43,6 @@ def table_info_to_schema(info: TableInfo, attachment_fields: list[dict] | None =
     }
     if info.subtypes:
         schema["subtypes"] = info.subtypes
+    if not info.offline_enabled:  # ADR 0038 option 5 : schéma ET kits (jumelles) le portent
+        schema["offline"] = False
     return schema

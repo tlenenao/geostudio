@@ -2,6 +2,9 @@
   "name": "geostudio-shell",
   "private": true,
   "version": "0.6.0",
+  "engines": {
+    "node": ">=26"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +15,7 @@
     "e2e": "playwright test",
     "e2e:journeys": "playwright test -c playwright.journeys.config.ts",
     "e2e:oidc": "playwright test --config=playwright.oidc.config.ts",
-    "gen:api-types": "openapi-typescript ../core/openapi.json -o src/api/generated/core-schema.d.ts",
+    "gen:api-types": "node scripts/strip-openapi-extensions.mjs ../core/openapi.json | openapi-typescript -o src/api/generated/core-schema.d.ts",
     "gen:lucide-icons": "node scripts/gen-lucide-icons.mjs",
     "build:export-runtime": "vite build --config vite.export.config.ts",
     "build:desktop-runtime": "vite build --config vite.desktop.config.ts",

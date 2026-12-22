@@ -55,11 +55,8 @@ type Stage =
 
 // P28.08 : l'étape en échec + le detail RFC 7807 du cœur quand il existe.
 function stageMessage(stage: Stage, err: unknown): string {
-  // P26.09 : un quota atteint a son message traduit et actionnable.
-  if (err instanceof ApiError && err.problemType === "quota-exceeded")
-    return apiErrorMessage(err, t(stage));
-  const detail = err instanceof ApiError ? err.detail : undefined;
-  return detail ? `${t(stage)} ${detail}` : t(stage);
+  // P26.09 : un quota atteint a son message traduit et actionnable (apiErrorMessage).
+  return apiErrorMessage(err, t(stage), { context: true });
 }
 
 class StageError extends Error {

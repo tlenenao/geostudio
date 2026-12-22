@@ -760,10 +760,10 @@ export type CollectionSchema = {
   geometry: { column: string; type: string | null; srid: number; required?: boolean } | null;
   fields: CollectionSchemaField[];
   subtypes?: CollectionSubtypes;
+  offline?: false; // ADR 0038 option 5 : présent seulement si la collecte hors ligne est interdite.
 };
 
-// L8 : kit de collecte (GET /collections/{id}/collect-kit, GET /public/submit/{token}/kit) : tout
-// ce qu'il faut pour saisir et valider hors-ligne. Le kit public n'a ni `collection` ni `pk`.
+// L8 : kit de collecte hors ligne (privé ou public ; le public n'a ni `collection` ni `pk`).
 export type CollectRule = {
   id: string;
   kind: "constraint" | "calculation";

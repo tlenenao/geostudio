@@ -18,6 +18,38 @@ créés et resynchronisés à chaque démarrage par `db-init` (idempotent) :
 
 Keycloak quitte la base `gis` pour la base `keycloak`. `scripts/install.sh` génère les cinq mots de passe.
 
+## Matrice processus → rôle → base → privilèges (#274, revalidée le 2026-12-22)
+
+Preuves : `core/tests/test_db_roles.py` et `core/tests/test_db_roles_runtime.py` (PostGIS réel,
+installation neuve appliquée en rôle migrateur ; `test_privilege_matrix_negatives` pour les refus).
+
+| Processus (compose) | Rôle | Base | Privilèges effectifs |
+|---|---|---|---|
+| `core`, `worker`, `etl-worker`, `export-worker` (runtime) | `geostudio_app` via pgbouncer | `gis` | NOSUPERUSER NOBYPASSRLS ; DML plateforme ; propriétaire des collections et de la publication ; membre `gis_rls`/`gis_rls_masked` ; `CREATE` sur `public` |
+| `core` (`alembic upgrade`), `worker`/`etl-worker` (`ensure_procrastinate_schema`) avant `exec` | `geostudio_migrator`, direct | `gis` | NOSUPERUSER NOBYPASSRLS ; propriétaire des tables de plateforme ; `CORE_MIGRATION_DATABASE_URL` retirée (`env -u`) avant le processus long |
+| `cdc-worker` | `geostudio_cdc`, direct | `gis` | REPLICATION BYPASSRLS ; `SELECT` seul (ni écriture, ni DDL, ni `SET ROLE gis_rls`) |
+| `postgres-exporter` | `geostudio_monitor` | `postgres`, `gis` | `pg_monitor` + `geostudio_pitr_ages()` ; aucune lecture de table métier ou de plateforme |
+| `keycloak` | `keycloak` | `keycloak` seule | propriétaire de sa base ; `CONNECT` refusé sur `gis` et `postgres` |
+| `db-init`, `keycloak-db-check`, sauvegarde/restauration | `gis` (superutilisateur) | toutes | bootstrap, transfert de propriété, `pg_dump` des deux bases |
+
+Le runtime ne peut pas : prendre le rôle migrateur ou CDC (`SET ROLE`), lire `pg_authid`, désactiver
+la RLS ou la garde d'`audit_log`, `TRUNCATE`/`DROP` `audit_log`, créer un rôle, ouvrir la base Keycloak.
+
+Dérogations assumées :
+
+- **Superutilisateur** limité aux services one-shot et à la sauvegarde (`test_deployability`).
+- **CDC en BYPASSRLS** : le lac matérialise tous les tenants ; lecture seule.
+- **Collections hors `rls_scope`** : le runtime en est propriétaire, donc non soumis à leur RLS
+  (pas de FORCE ROW LEVEL SECURITY, le code système les lit en entier) ; RLS des tables de
+  plateforme post-1.0 (D1).
+- **Garde d'`audit_log`** : le runtime peut lever `app.audit_maintenance` (rétention, purge de
+  tenant, effacement RGPD s'exécutent dans son processus). La garde empêche la modification
+  accidentelle ; l'altération est détectée par la chaîne de hachage, pas empêchée.
+- **Fonctions SECURITY DEFINER** (`app_bump_tile_version`, `geostudio_pitr_ages`) : le runtime a
+  `CREATE` sur `public`, toute fonction DEFINER doit donc figer `search_path = pg_catalog, pg_temp`
+  et qualifier ses tables (migration 0311 ; avant elle, le runtime pouvait faire exécuter un
+  opérateur à lui en migrateur — CVE-2018-1058). Garde : `test_definer_functions_never_resolve_names_in_a_writable_schema`.
+
 ## Montée de version depuis v0.2
 
 1. Sauvegarde : `docker compose run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup`

@@ -69,7 +69,7 @@ function sendErrorMessage(err: unknown): string {
     if (err.status === 410) return t("collect.expired");
     if (err.status === 403) return t("collect.powRejected");
     if (err.status === 429)
-      return /quota/i.test(err.detail ?? "")
+      return err.code === "submission_quota_exhausted"
         ? t("collect.quotaExhausted")
         : t("collect.rateLimited");
   }
@@ -201,7 +201,8 @@ function CollectForm({
     // L8 : hors réseau, ou cœur injoignable en cours d'envoi, la saisie part dans la file locale
     // (même opId : un envoi dont la réponse s'est perdue n'est jamais compté deux fois).
     async function queue() {
-      if (!outbox) return false;
+      // ADR 0038 option 5 : collection interdite hors ligne, aucune saisie sur l'appareil.
+      if (!outbox || kit.schema.offline === false) return false;
       try {
         await outbox.enqueue({
           opId: opId.current,

@@ -20,7 +20,7 @@ def test_openapi_contract(core_db):
     assert "Authentification" in schema["info"]["description"]
     bearer = schema["components"]["securitySchemes"]["bearerAuth"]
     assert (bearer["type"], bearer["scheme"]) == ("http", "bearer")
-    assert {"bearerAuth": []} in schema["security"]
+    assert "security" not in schema  # ADR 0044 § 1 : dérivé par opération, plus de global
     untagged = [
         f"{method.upper()} {path}"
         for path, ops in schema["paths"].items()
@@ -114,3 +114,113 @@ def test_deprecated_operations_announce_their_sunset(core_db):
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", op.get("x-sunset", "")), (
             f"{method.upper()} {path}"
         )
+
+
+ANONYMOUS_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "anonymous_operations.txt"
+
+
+def _security_by_operation(schema: dict) -> dict[str, list]:
+    return {f"{m.upper()} {p}": op.get("security") for p, m, op in _operations(schema)}
+
+
+def test_security_is_derived_per_operation(core_db):
+    """ADR 0044 § 1 (#312) : chaque opération dit son exigence réelle, dérivée du graphe de
+    dépendances ; aucune n'expose plus l'en-tête `authorization` comme paramètre libre."""
+    schema = _contract_schema()
+    assert "security" not in schema
+    security = _security_by_operation(schema)
+    assert None not in security.values(), [k for k, v in security.items() if v is None]
+    bearer, anonymous = {"bearerAuth": []}, {}
+    assert security["GET /health"] == []
+    assert security["GET /v1/me"] == [bearer]
+    assert security["GET /v1/schemas/widgets"] == [bearer, anonymous]
+    assert security["GET /v1/configs/by-item/{item_id}"] == [
+        bearer,
+        {"shareLinkToken": []},
+        anonymous,
+    ]
+    assert security["GET /v1/admin-tools/verify"] == [{"adminSession": []}]
+    assert security["POST /v1/pipelines/{item_id}/trigger"] == [{"pipelineTriggerToken": []}]
+    assert security["GET /v1/share-links/{token}"] == []
+    assert security["POST /v1/public/submit/{token}"] == []
+    schemes = schema["components"]["securitySchemes"]
+    assert schemes["shareLinkToken"] == {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Share-Link-Token",
+    }
+    assert schemes["adminSession"] == {"type": "apiKey", "in": "cookie", "name": "gs_admin_session"}
+    assert (schemes["pipelineTriggerToken"]["type"], schemes["pipelineTriggerToken"]["scheme"]) == (
+        "http",
+        "bearer",
+    )
+    exposed = [
+        f"{m.upper()} {p}"
+        for p, m, op in _operations(schema)
+        for param in op.get("parameters", [])
+        if param["in"] == "header" and param["name"].lower() == "authorization"
+    ]
+    assert exposed == []
+
+
+def test_anonymous_operations_are_pinned(core_db):
+    """ADR 0044 § 1 : tout élargissement de l'accès anonyme casse la CI. N'éditer la fixture
+    (`MÉTHODE /chemin`, triée) qu'après revue de l'opération ajoutée."""
+    assert _anonymous_operations() == ANONYMOUS_FIXTURE.read_text().splitlines()
+
+
+def _anonymous_operations() -> list[str]:
+    return sorted(
+        k for k, v in _security_by_operation(_contract_schema()).items() if v == [] or {} in v
+    )
+
+
+_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ProblemDetails"}}}
+
+
+def test_errors_are_documented_as_rfc7807(core_db):
+    """ADR 0044 § 2 (#310) : toute erreur documentée a la forme servie (`problem()`), jamais
+    `HTTPValidationError` ; `default` global, 401/403 dérivés de `security`."""
+    import json
+
+    from app.errors import problem
+
+    schema = _contract_schema()
+    schemas = schema["components"]["schemas"]
+    assert "HTTPValidationError" not in schemas and "ValidationError" not in schemas
+    assert "HTTPValidationError" not in json.dumps(schema)
+    details = schemas["ProblemDetails"]
+    assert details["properties"]["code"] == {"$ref": "#/components/schemas/ErrorCode"}
+    assert details["properties"]["detail"]["type"] == "string"
+    assert set(details["properties"]["errors"]["items"]["properties"]) == {
+        "field",
+        "code",
+        "message",
+    }
+    assert details["additionalProperties"] is True
+    served = json.loads(problem(422, ErrorCode.VALIDATION_FAILED, "x", errors=[]).body)
+    assert set(details["required"]) <= set(served)
+
+    wrong = []
+    for path, method, op in _operations(schema):
+        key, responses, security = f"{method.upper()} {path}", op["responses"], op["security"]
+        if responses.get("default", {}).get("content") != _PROBLEM:
+            wrong.append(f"{key} default")
+        wrong += [
+            f"{key} {status}"
+            for status, resp in responses.items()
+            if status.startswith("4") and resp.get("content") != _PROBLEM
+        ]
+        if ("401" in responses) != (security != []):
+            wrong.append(f"{key} 401")
+        if ("403" in responses) != (security != [] and {} not in security):
+            wrong.append(f"{key} 403")
+    assert wrong == []
+
+    paths = schema["paths"]
+    assert {"401", "403"}.isdisjoint(paths["/health"]["get"]["responses"])
+    assert {"401", "403"} <= set(paths["/v1/me"]["get"]["responses"])
+    widgets = paths["/v1/schemas/widgets"]["get"]["responses"]
+    assert "401" in widgets and "403" not in widgets
+    items = paths["/v1/collections/{collection_id}/items"]["get"]["responses"]
+    assert items["400"]["content"] == _PROBLEM and "422" not in items

@@ -4,11 +4,68 @@
 
 `EXPERIMENTAL_OPS == frozenset()` (porte DATA P6, `core/tests/test_pipeline_catalog_v1.py`). Les 32
 op ci-dessous ont été soit **graduées** (rejeu contre le vrai service : tests
-`core/tests/realservice/test_real_<famille>.py`, job CI `core-*-real`), soit **supprimées**
-(`REMOVED_OPS` dans `contracts.py`, avec l'op de remplacement conseillée). Le registre brut compte
-139 op ; la palette du builder met en avant 18 « Essentiels » (`ESSENTIAL_OPS`). Le mécanisme
-(`CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`, champs `experimental`) subsiste, hors contrat. La liste
-qui suit est **historique**.
+`core/tests/realservice/test_real_<famille>.py`, workflow `connectors-real` et job `core-s3-real`),
+soit **supprimées** (`REMOVED_OPS` dans `contracts.py`, avec l'op de remplacement conseillée). Le
+registre brut compte 140 op (relevé du 2026-12-22) ; la palette du builder met en avant 18
+« Essentiels » (`ESSENTIAL_OPS`). Le mécanisme (`CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`, champs
+`experimental`) subsiste, hors contrat. Le classement ci-dessous fait foi ; les sections suivantes
+sont **historiques**.
+
+## Classement (#279)
+
+Relevé dans le code le 2026-12-22, gardé par `core/tests/test_pipeline_ops_qualification.py`
+(une op qualifiée dont le test réel disparaît ou n'est plus lancé par un workflow, une op retirée
+réintroduite, une ligne de ce tableau qui diverge du code font échouer la suite). Classes :
+**qualifiée** (rejouée contre le vrai service conteneurisé, `core/tests/realservice/`) ou
+**retirée** (`REMOVED_OPS`, refus explicite avec remplacement conseillé). Aucune op n'est
+« expérimentale non vérifiée ».
+
+Preuve récente : `connectors-real` vert le 2026-12-22 sur les 5 familles (run 51016728153) ;
+`core-s3-real` (job de `ci.yml`, MinIO construit depuis les sources) vert le 2026-12-22 (run
+51143863134). Les services sont des conteneurs jetables du runner (`scripts/ci/real-services.sh
+up|down`) : aucune ressource externe créée, aucun secret dans le dépôt. Le cron hebdomadaire de
+`connectors-real` (lundi 03:17 UTC, branche par défaut) n'a encore produit aucun run planifié : les
+preuves ci-dessus viennent des déclenchements `pull_request`.
+
+| Op | Classe | Preuve / remplacement |
+|---|---|---|
+| `writer.email` | qualifiée | `test_real_mail_ftp.py` (Mailpit, STARTTLS) — famille `mail-ftp` |
+| `reader.ftp` | qualifiée | `test_real_mail_ftp.py` (pure-ftpd TLS, aller-retour) — `mail-ftp` |
+| `writer.ftp` | qualifiée | `test_real_mail_ftp.py` — `mail-ftp` |
+| `writer.rabbitmq` | qualifiée | `test_real_nosql_mq.py` (RabbitMQ TLS, confirmations) — `nosql-mq` |
+| `reader.mongodb` | qualifiée | `test_real_nosql_mq.py` (MongoDB TLS) — `nosql-mq` |
+| `reader.connector.mssql` | qualifiée | `test_real_sql.py` (SQL Server 2022) — `sql` |
+| `reader.connector.oracle` | qualifiée | `test_real_sql.py` (Oracle Free 23) — `sql` |
+| `reader.connector.blob` | qualifiée | `test_real_blob.py` (MinIO, s3://) — job `core-s3-real` |
+| `reader.wfs` | qualifiée | `test_real_ogc.py` (GeoServer 2.26) — `ogc` |
+| `reader.wms` | qualifiée | `test_real_ogc.py` (GeoServer) — `ogc` |
+| `reader.wcs` | qualifiée | `test_real_ogc.py` (GeoServer) — `ogc` |
+| `transform.imageFetch` | qualifiée | `test_real_ogc.py` (GeoServer) — `ogc` |
+| `transform.webMapTiler` | qualifiée | `test_real_ogc.py` (tuiles publiées sur MinIO) — `ogc` |
+| `transform.geocode` | qualifiée | `test_real_geo.py` (Nominatim) — `geo` |
+| `transform.route` | qualifiée | `test_real_geo.py` (Valhalla) — `geo` |
+| `transform.isochrone` | qualifiée | `test_real_geo.py` (Valhalla) — `geo` |
+| `writer.slack` | retirée | `transform.httpCall` (webhook entrant) ou `writer.email` |
+| `writer.trello` | retirée | `transform.httpCall` |
+| `writer.sns` | retirée | `transform.httpCall` ou `writer.rabbitmq` |
+| `writer.kinesis` | retirée | `writer.rabbitmq` |
+| `reader.kinesis` | retirée | `reader.connector.rest` |
+| `writer.servicebus` | retirée | `writer.rabbitmq` |
+| `writer.azurequeue` | retirée | `writer.rabbitmq` |
+| `reader.azurequeue` | retirée | `reader.connector.rest` |
+| `reader.cloudfile` | retirée | `reader.ftp` ou `reader.connector.blob` |
+| `transform.mcpCall` | retirée | `transform.httpCall` |
+| `reader.arcgisonline` | retirée | `reader.wfs` ou moissonnage ArcGIS |
+| `reader.connector.googlesheets` | retirée | `reader.connector.rest` (export CSV publié) |
+| `reader.ckan` | retirée | moissonnage CKAN ou `reader.connector.rest` |
+| `reader.connector.snowflake` | retirée | `reader.connector.postgres` ou Parquet s3:// |
+| `reader.connector.bigquery` | retirée | Parquet s3:// lu par `reader.connector.blob` |
+| `reader.connector.databricks` | retirée | Parquet s3:// lu par `reader.connector.blob` |
+
+Les writers à effet externe (messagerie, FTP) ne sont rejoués que contre ces conteneurs, jamais
+contre un service de production. Une op future qui parle à un service tiers sans test réel entre
+dans `EXPERIMENTAL_OPS` (masquée, refusée à l'écriture et à l'exécution tant que
+`CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED=false`).
 
 Décision de Tanguy : les vagues ARC/FME sont dans la release grand public, mais les op
 qui parlent à un service tiers sans jamais avoir été rejouées contre le vrai service sont
@@ -99,6 +156,6 @@ extra `connectors` (`--build-arg CORE_EXTRAS=connectors`), refus clair à l'exé
 |---|---|
 | `reader.connector.mssql` | `pymssql` |
 | `reader.connector.oracle` | `oracledb` |
-| `reader.connector.blob` | `s3fs`, `adlfs`, `gcsfs`, `aiohttp` |
+| `reader.connector.blob` | `s3fs`, `aiohttp` |
 | `reader.mongodb` | `pymongo` |
 | `writer.rabbitmq` | `pika` |

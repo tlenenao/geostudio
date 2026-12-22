@@ -6,15 +6,46 @@ Décision : [ADR 0029](../adr/0029-collecte-terrain-hors-ligne.md).
 
 ## Ce qui vit sur l'appareil
 
-| Où | Quoi | Effacé par |
-|---|---|---|
-| IndexedDB `gs-collect-v1` (`outbox`, `blobs`, `kits`) | saisies en attente, pièces jointes, kit de la collecte | envoi réussi (saisie), abandon dans l'écran, « Effacer les données du site » |
-| Cache Storage `gs-shell-<build>` / `gs-assets-<build>` | coquille du shell et chunks | purge des anciens `gs-*` à l'activation d'un nouveau SW |
-| `localStorage` `gs-collect-owner` | dernier propriétaire (rechargement hors-ligne) | déconnexion du navigateur |
+Inventaire relevé dans le code (`shell/src/offline/`, `shell/sw/sw.template.js`) le
+2026-12-22 (ADR 0038, option 1). Tout est stocké **en clair** dans le profil du
+navigateur ; les classes renvoient à la section suivante. Le test
+`core/tests/test_offline_data_inventory.py` refuse un store, une clé `localStorage`
+ou un cache absent de ce tableau.
 
-Aucune réponse d'API n'est jamais mise en cache. Vider les données du site
-**perd les saisies non envoyées** : l'écran « Saisies hors-ligne » propose
-l'export JSON de chaque saisie avant abandon.
+| Où | Quoi | Classe | Effacé par |
+|---|---|---|---|
+| IndexedDB `gs-collect-v1`, store `outbox` | une saisie : `properties` (toutes les valeurs du formulaire), `geometry` (position relevée), `collectionId`, horodatages, état, `lastDetail` (message brut du serveur, peut reprendre une valeur saisie), `fieldErrors` ; clé `ownerKey` = `<tenant>:<sub>` ou `public:<jeton>` | celle de la collection (C0 à C2 admis, C3 exclu) | envoi réussi puis 7 j (`SENT_KEEP_MS`, purge au passage de la synchro **du même propriétaire**), toute saisie non envoyée (en attente, à corriger, en échec) 30 j après sa création (`PENDING_MAX_AGE_MS`, ADR 0038 option 3, même passage de synchro, **après** la tentative d'envoi et seulement si le passage est allé au bout : une saisie expirée encore envoyable part au lieu d'être purgée ; nombre purgé dans `SyncSummary.purged`), déconnexion si plus rien n'attend d'envoi (`purgeOnSignOut`), abandon dans l'écran, « Effacer les données du site » |
+| IndexedDB `gs-collect-v1`, store `blobs` | pièces jointes en `Blob` (photo, audio, vidéo, fichier), nom de fichier d'origine, type, taille. Une photo de plus de 2 Mo est réencodée (métadonnées EXIF perdues) ; en deçà, et pour tout autre média, le fichier est gardé **tel quel, EXIF compris** (position GPS, modèle d'appareil, date) | celle de la collection, au moins C2 si une personne peut y figurer | avec la saisie qui les porte |
+| IndexedDB `gs-collect-v1`, store `kits` | kit du formulaire : titre, schéma (noms, libellés et listes de choix des champs), règles, `etag` ; clé `<tenant>:<sub>:<collection>` ou `public:<jeton>` | C1 ; le jeton public est un secret (C2) | déconnexion OIDC (tous les kits du poste, `purgeOnSignOut`) ; marqué « expiré » après 14 j (`KIT_MAX_AGE_MS`) mais conservé jusque-là ; « Effacer les données du site » |
+| IndexedDB `gs-collect-v1`, store `meta` | créé par la migration, jamais écrit | C0 | « Effacer les données du site » |
+| `localStorage` `gs-collect-owner` | dernier propriétaire connecté `<tenant>:<sub>` (rechargement hors-ligne) | C1 (identifiant pseudonyme) | retiré à la déconnexion OIDC (`purgeOfflineOnSignOut`), écrasé à la connexion suivante ; « Effacer les données du site » |
+| Cache Storage `gs-shell-<build>` / `gs-assets-<build>` | coquille du shell et chunks (aucune réponse d'API, aucune réponse authentifiée) | C0 | purge des anciens `gs-*` à l'activation d'un nouveau SW |
+
+Vider les données du site **perd les saisies non envoyées** : l'écran
+« Saisies hors-ligne » propose l'export JSON de chaque saisie avant abandon.
+Révoquer la session Keycloak (appareil perdu) **ne vide pas** IndexedDB : elle
+empêche l'envoi, pas la lecture locale. La purge locale n'a lieu qu'à une
+déconnexion faite **sur l'appareil** (bouton « Déconnexion ») : kits effacés,
+`gs-collect-owner` oublié, file effacée si plus rien n'attend d'envoi — sinon
+gardée, sans confirmation (suivi : dialogue de confirmation et bouton
+« Effacer les données locales » dans la bannière, chaînes i18n à créer). Une
+déconnexion bornée à 2 s : une base IndexedDB bloquée ne retient pas
+l'utilisateur. Une session ouverte par lien public n'a pas de déconnexion : seul
+le TTL de 30 j s'applique.
+
+## Classes de données et hors ligne
+
+Le hors-ligne ne chiffre rien (ADR 0038 : une clé lisible par la page n'apporte
+aucune garantie). Quiconque accède au profil navigateur déverrouillé lit la file.
+Le propriétaire d'une collection la classe avant d'en publier le formulaire de
+collecte ; seule la classe décide si le hors-ligne convient.
+
+| Classe | Exemples | Hors ligne |
+|---|---|---|
+| C0 public | relevés destinés à l'open data, inventaires de mobilier urbain | oui |
+| C1 interne | observations techniques, état d'ouvrages, identifiant pseudonyme de l'agent | oui |
+| C2 personnel ordinaire | nom ou téléphone d'un riverain, photo où une personne est reconnaissable, position d'un domicile | oui, sur appareil professionnel verrouillé, file vidée en fin de mission ; signaler la perte de l'appareil |
+| C3 sensible | santé, données de l'article 9 RGPD, infractions, mineurs, personnes vulnérables localisées, espèces protégées localisées, secrets d'exploitation | **non**. Poser `offlineEnabled: false` sur la collection (`PATCH /v1/collections/{id}`, ADR 0038 option 5) : schéma et kits portent alors `offline: false`, la page publique et le formulaire d'app ne mettent rien en file et le kit n'est pas gardé sur l'appareil. Limite : un formulaire d'app dont le schéma n'a pas pu être chargé met encore en file. Pas encore de case dans l'écran d'administration |
 
 ## Diagnostiquer une saisie qui ne part pas
 

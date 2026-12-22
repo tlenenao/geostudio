@@ -21,10 +21,15 @@ set -a
 . ./.env
 set +a
 
-mc_run() { # $1 = commande shell exécutée dans minio/mc, dossier snapshot monté sur /snap
+# #311 : l'image Docker Hub du client mc n'est plus publiée (« not found »). On construit
+# deploy/backup (mc épinglé par version + sha256, release AGPL) une seule fois.
+MC_IMAGE="${AUDIT_MC_IMAGE:-geostudio-backup:audit}"
+mc_run() { # $1 = commande shell exécutée avec le client mc, dossier snapshot monté sur /snap
+  docker image inspect "$MC_IMAGE" >/dev/null 2>&1 || docker build -q -t "$MC_IMAGE" deploy/backup >/dev/null
+  mkdir -p "$SNAP/minio"
   docker run --rm --network "$NET" --user "$(id -u):$(id -g)" -e MC_CONFIG_DIR=/tmp/mc \
     -v "$SNAP/minio:/snap" -e MINIO_USER="$MINIO_USER" -e MINIO_PASSWORD="$MINIO_PASSWORD" \
-    --entrypoint sh minio/mc -c \
+    --entrypoint sh "$MC_IMAGE" -c \
     "mc alias set l http://minio:9000 \"\$MINIO_USER\" \"\$MINIO_PASSWORD\" >/dev/null && $1"
 }
 
@@ -120,5 +125,6 @@ cmd_reset() {
 case "${1:-}" in
   snapshot) cmd_snapshot ;;
   reset) shift; cmd_reset "$@" ;;
-  *) echo "usage: $0 snapshot | reset [--auth mock|oidc]" >&2; exit 2 ;;
+  mc) mc_run "$2" ;;
+  *) echo "usage: $0 snapshot | reset [--auth mock|oidc] | mc '<commande mc>'" >&2; exit 2 ;;
 esac

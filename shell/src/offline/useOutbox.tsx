@@ -146,6 +146,23 @@ function lastOwnerKey(): string | null {
   }
 }
 
+/** Déconnexion (ADR 0038 option 3) : oublie le dernier propriétaire, purge les kits et sa file si
+ * plus rien n'y attend. Borné à 2 s : une base IndexedDB bloquée n'empêche pas la déconnexion. */
+export async function purgeOfflineOnSignOut(): Promise<void> {
+  const owner = lastOwnerKey();
+  try {
+    localStorage.removeItem(LAST_KEY);
+  } catch {
+    // stockage refusé : rien à oublier.
+  }
+  await Promise.race([
+    loadOutbox()
+      .then((m) => m.purgeOnSignOut(owner))
+      .catch(() => undefined),
+    new Promise((res) => setTimeout(res, 2000)),
+  ]);
+}
+
 export function OutboxProvider({
   children,
   onAuthRequired,

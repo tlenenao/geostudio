@@ -153,20 +153,35 @@ def check_tool_outputs(task: dict, result: TaskResult) -> str | None:
     return None
 
 
+def _truncate_core(s) -> None:
+    """TRUNCATE de toutes les tables du cœur, comme la fixture core_db."""
+    from app.db import Base, core_table_names
+
+    core_table_names()
+    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    s.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
+def wipe(session_factory) -> None:
+    """A01 : ne rien laisser derrière le banc (tables de FIXTURE + registre) ; sur une base
+    partagée, `incidents` résiduelle cassait les tests suivants (test-gate de release)."""
+    with session_factory() as s:
+        _truncate_core(s)
+        s.execute(text("DROP TABLE IF EXISTS incidents, points_interet CASCADE"))
+        s.commit()
+
+
 def reset_and_seed(session_factory) -> dict[str, str]:
     """Base vide + données de démo + objets de démo + un groupe : point de départ identique
     pour chaque tâche (TRUNCATE de toutes les tables du cœur, comme la fixture core_db)."""
-    from app.db import Base, core_table_names
     from app.items.models import Item
     from app.sharing.repository import create_group
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.repository import get_or_create_user
     from scripts.seed_demo import seed, seed_objects
 
-    core_table_names()
-    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
     with session_factory() as s:
-        s.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        _truncate_core(s)
         s.execute(text(FIXTURE.read_text(encoding="utf-8")))
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -340,14 +355,17 @@ async def run_bench(
                             )
                         )
     finally:
-        engine.dispose()
-        limiter._BUDGETS.update(saved_budgets)
-        for k, v in saved.items():  # n'hérite pas l'environnement du banc
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-        reset_settings()
+        try:
+            wipe(session_factory)
+        finally:  # une panne du nettoyage ne doit pas laisser budgets ni environnement du banc
+            engine.dispose()
+            limiter._BUDGETS.update(saved_budgets)
+            for k, v in saved.items():  # n'hérite pas l'environnement du banc
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            reset_settings()
     return results
 
 

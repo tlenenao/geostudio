@@ -47,7 +47,7 @@ from app.mapicons.schemas import (
 )
 from app.mapicons.svg import SvgRejected, sanitize_svg, sniff_content_type
 from app.quotas.service import enforce_storage_quota
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.users.models import User
@@ -106,7 +106,9 @@ def _read_bounded(file: UploadFile) -> bytes:
     return b"".join(chunks)
 
 
-@router.post("/map-icons", status_code=201)
+@router.post(
+    "/map-icons", status_code=201, dependencies=[Depends(RequirePrivilege(Privilege.MAPS_MANAGE))]
+)
 def create_map_icon(
     file: UploadFile = File(...),
     title: str = Form(...),
@@ -117,7 +119,6 @@ def create_map_icon(
 ) -> MapIconOut:
     # REV-364 (d) : écrire dans la bibliothèque exige de pouvoir éditer des
     # cartes (`maps.manage`, privilège du Créateur) ; le Lecteur est refusé.
-    require_privilege(session, user, Privilege.MAPS_MANAGE)
     # Bornes de longueur, précédent app/tileset3d/schemas.py:5-7. Les champs
     # arrivent en multipart, donc validés ici et non par un modèle pydantic.
     for name, value in (("title", title), ("category", category)):

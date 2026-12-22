@@ -12,6 +12,11 @@ there is no longer a fallback to `latest`).
 | Oracle Cloud (Ampere A1, arm64, free tier) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md) | cloud, arm64 |
 | Kubernetes | [Helm runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | existing cluster |
 
+**One organisation = one instance** (one instance = one tenant, ADR 0037): every request
+to an instance belongs to the `default` tenant, nothing selects another tenant. Isolation
+between organisations is that of two separate deployments; serving a new organisation
+means installing a new instance.
+
 ## Compose (general case)
 
 ```bash
@@ -42,6 +47,17 @@ on the private network, optional key, see the [MCP guide](mcp.md#fournisseur-llm
 `TS_AUTHKEY` (`tailscale` mode only) and `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
 (off-site backup, optional) — this is what the Proxmox/OCI Ansible playbook passes
 (`geostudio_ingress`, `tailscale` by default for these two targets).
+
+**Backups and alerts, with no silent bypass**:
+
+- The installer generates an `age` key pair and only writes the public key to `.env`
+  (`BACKUP_AGE_RECIPIENT`). The private key (`AGE-SECRET-KEY-…`) is **shown once** and stored
+  nowhere: copy it off the machine, without it no backup can be restored. In non-interactive
+  mode, keep the installer output in a vault.
+- An **alert webhook** (Slack, Mattermost, ntfy…) receives the daily backup failure and the
+  Grafana alerts (`observability` profile): `INSTALL_ALERT_WEBHOOK_URL`. It is **mandatory** in
+  non-interactive mode; opting out requires `INSTALL_NO_ALERT_WEBHOOK=1` (a warning is shown,
+  the choice is remembered in `.env`). The Ansible playbook reads it from `vault_alert_webhook_url`.
 
 **Public submission (collection)**: proof of work is required by default
 (`CORE_PUBLIC_SUBMIT_POW_DISABLED=0`, wired in the compose file and the Helm chart).

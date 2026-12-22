@@ -193,3 +193,92 @@ def test_release_freeze_job_checks_the_floor_range():
     assert "scripts/release/check_freeze.py" in run
     assert "if" not in job  # la PR dev -> main est jugée comme les pushs
     assert "event.before" not in str(job)  # plage = plancher..HEAD, jamais event.before
+
+
+def _resolve_tag(tmp_path, tags, published, arg=None):
+    """#313 : install-tag.sh dans un dépôt jetable, `docker manifest inspect` simulé."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    for t in tags:
+        subprocess.run([*git, "tag", t], check=True)
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    fake = bin_ / "docker"
+    ok = " ".join(f"ghcr.io/tlenenao/geostudio-core:{t}" for t in published)
+    fake.write_text(f'#!/bin/sh\nfor i in {ok}; do [ "$3" = "$i" ] && exit 0; done\nexit 1\n')
+    fake.chmod(0o755)
+    env = {"PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    cmd = ["bash", str(REPO / "scripts/ci/install-tag.sh"), *([arg] if arg is not None else [])]
+    return subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True)
+
+
+def test_install_tag_skips_unpublished_latest_tag_on_schedule(tmp_path):
+    # Run planifié : v0.6.0 tagué mais jamais publié (#313) → dernière stable publiée.
+    r = _resolve_tag(tmp_path, ["v0.5.0", "v0.6.0", "v0.7.0-rc1"], ["v0.5.0"])
+    assert r.returncode == 0 and r.stdout.strip() == "v0.5.0", r
+    assert "v0.6.0" in r.stderr  # le saut est dit, pas silencieux
+
+
+def test_install_tag_prints_nothing_when_no_tag_is_published(tmp_path):
+    r = _resolve_tag(tmp_path, ["v0.6.0"], [])
+    assert r.returncode == 0 and r.stdout == "" and "rien à mesurer" in r.stderr, r
+
+
+def test_install_tag_keeps_an_explicit_tag_even_unpublished(tmp_path):
+    # Tag explicite (release publiée, dispatch) : l'absence d'images doit échouer plus loin.
+    r = _resolve_tag(tmp_path, ["v0.6.0"], [], arg="v0.6.0")
+    assert r.returncode == 0 and r.stdout.strip() == "v0.6.0", r
+
+
+def test_cold_install_jobs_resolve_the_tag_through_install_tag():
+    for name, job in _load("cold-install.yml")["jobs"].items():
+        runs = " ".join(s.get("run", "") for s in job["steps"])
+        assert "scripts/ci/install-tag.sh" in runs, name
+        assert "git tag --list" not in runs, name
+
+
+def test_upgrade_test_from_edge_resolves_n_minus_1_through_install_tag():
+    # #273 : après chaque `edge`, N-1 = dernier tag stable ; v0.6.0 tagué sans images
+    # faisait échouer `docker run …-backup:v0.6.0` (exit 125) avant toute montée.
+    steps = _load("upgrade-test.yml")["jobs"]["upgrade"]["steps"]
+    params = next(s for s in steps if s.get("id") == "p")["run"]
+    assert "scripts/ci/install-tag.sh" in params
+    assert "git tag --list" not in params
+    upgrade = next(s for s in steps if "upgrade-test.sh" in s.get("run", ""))
+    assert upgrade.get("if") == "steps.p.outputs.from != ''"
+
+
+def test_hidden_upload_roots_include_hidden_files():
+    # #271 : upload-artifact (@actions/glob) écarte toute racine dont le nom commence par « . »
+    # si include-hidden-files est faux — « No files were found » sur runner (ci.yml
+    # ogc-conformance, run 51114852354), artefact jamais publié.
+    offenders = []
+    for path in sorted(WF.glob("*.yml")):
+        for job in (yaml.safe_load(path.read_text()).get("jobs") or {}).values():
+            for step in job.get("steps") or []:
+                if "actions/upload-artifact" not in str(step.get("uses", "")):
+                    continue
+                w = step.get("with") or {}
+                roots = [p.strip().rstrip("/") for p in str(w.get("path", "")).splitlines()]
+                hidden = any(r.rsplit("/", 1)[-1].startswith(".") for r in roots if r)
+                if hidden and w.get("include-hidden-files") is not True:
+                    offenders.append(f"{path.name}:{w.get('name')}")
+    assert not offenders, offenders
+
+
+def test_workflow_audit_job_runs_actionlint_and_zizmor():
+    """#276 : actionlint n'était qu'un hook pre-commit (contournable : CI muette sur un
+    workflow cassé) ; zizmor ajoute l'audit sécurité (injection, cache, déclencheurs)."""
+    import re
+
+    job = _load("ci.yml")["jobs"]["workflow-audit"]
+    assert SKIP_ON_DEV_PR in str(job.get("if", ""))
+    run = " ".join(s.get("run", "") for s in job["steps"])
+    hooks = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text())["repos"]
+    image = next(h["entry"] for r in hooks for h in r["hooks"] if h["id"] == "actionlint")
+    assert f"{image} " in run, "même image actionlint qu'en pre-commit"
+    assert re.search(r"uvx zizmor==\d+\.\d+\.\d+ --offline --min-severity medium \.github/", run)
+    assert (REPO / ".github/zizmor.yml").is_file()
