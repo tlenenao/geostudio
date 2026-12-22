@@ -1,3 +1,7 @@
+# #301 : uv copié depuis son image officielle épinglée par digest (index multi-arch), plus de
+# `pip install uv` sans hash.
+FROM ghcr.io/astral-sh/uv:0.11.21@sha256:ff07b86af50d4d9391d9daf4ff89ce427bc544f9aae87057e69a1cc0aa369946 AS uv
+
 FROM python:3.12-slim@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
 
 WORKDIR /app
@@ -13,7 +17,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends libexpat1 \
   && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir uv==0.11.21
+COPY --from=uv /uv /usr/local/bin/uv
 
 # Utilisateur non-root (SP-26/3.6) — créé avant l'installation des
 # extensions DuckDB : HOME doit être fixé ET rester identique entre le
@@ -50,8 +54,8 @@ COPY pyproject.toml uv.lock ./
 # CORE-07 : pilotes des op expérimentales hors image par défaut. Image « connecteurs » :
 # docker build --build-arg CORE_EXTRAS=connectors core/
 ARG CORE_EXTRAS=""
-RUN uv export --frozen --no-dev --no-hashes --no-emit-project ${CORE_EXTRAS:+--extra $CORE_EXTRAS} -o /tmp/requirements.txt \
-  && uv pip install --system --no-cache -r /tmp/requirements.txt
+RUN uv export --frozen --no-dev --no-emit-project ${CORE_EXTRAS:+--extra $CORE_EXTRAS} -o /tmp/requirements.txt \
+  && uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt
 
 # Pré-installe les extensions DuckDB httpfs/spatial (SP-11b, module
 # app/analytics/duckdb_conn.py) sur le disque de l'image, au build — sans

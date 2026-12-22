@@ -111,3 +111,45 @@ def test_docker_mirror_logout_action_closes_the_session_and_ci_uses_it():
         if "./.github/actions/docker-mirror" in uses:
             assert "./.github/actions/docker-mirror/logout" in uses, job_id
     assert re.search(r"docker-mirror/logout", ci)
+
+
+# --- #301 : installation Python avec hashes dans les images -------------------------------
+
+DOCKERFILES = sorted(
+    p
+    for p in ROOT.rglob("Dockerfile*")
+    if not {"node_modules", ".venv", "docs"} & set(p.relative_to(ROOT).parts)
+)
+
+
+def hash_violations(text: str) -> list[str]:
+    """`--no-hashes`, `uv pip install` sans `--require-hashes`, `pip install uv` nu."""
+    text = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    flat = re.sub(r"\\\n", " ", text)
+    out = []
+    if "--no-hashes" in flat:
+        out.append("--no-hashes")
+    for m in re.finditer(r"uv pip install[^\n&;|]*", flat):
+        if "--require-hashes" not in m.group(0) and " -r " in m.group(0):
+            out.append(m.group(0).strip())
+    if re.search(r"(?<!uv )pip install\b[^\n]*\buv(==|\s|$)", flat):
+        out.append("pip install uv")
+    return out
+
+
+def test_python_images_install_with_hashes():
+    bad = {
+        str(p.relative_to(ROOT)): v for p in DOCKERFILES if (v := hash_violations(p.read_text()))
+    }
+    assert bad == {}, f"installation Python sans hashes (#301) : {bad}"
+    # La règle ne doit pas être vide de sens : les deux images du lock l'appliquent.
+    for rel in ("core/Dockerfile", "deploy/export-worker/Dockerfile"):
+        assert "--require-hashes" in (ROOT / rel).read_text(), rel
+
+
+def test_hash_rule_detects_each_defect():
+    assert hash_violations("RUN uv export --no-hashes -o r.txt")
+    assert hash_violations("RUN uv pip install --system -r /tmp/r.txt")
+    assert hash_violations("RUN pip install --no-cache-dir uv==0.11.21")
+    assert not hash_violations("RUN uv pip install --system --require-hashes -r /tmp/r.txt")
+    assert not hash_violations("COPY --from=uv /uv /usr/local/bin/uv")
