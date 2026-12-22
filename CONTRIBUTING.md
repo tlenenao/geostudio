@@ -11,7 +11,8 @@ same terms.
 ## Prerequisites
 
 - Docker 24+ and Docker Compose v2
-- Node.js 26 (the CI version, `.github/workflows/ci.yml`)
+- Node.js 26 (the CI version, `.github/workflows/ci.yml`; `engines` of `shell/package.json`,
+  kept aligned with the workflows, images and this line by `scripts/check_versions.py`)
 - Python 3.12, managed via [`uv`](https://docs.astral.sh/uv/)
 
 ## Running the project locally
