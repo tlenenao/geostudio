@@ -862,6 +862,11 @@
     "read_map_icon_file"
    ],
    [
+    "/v1/maps/{item_id}/export/gpkg",
+    "GET",
+    "export_map_gpkg"
+   ],
+   [
     "/v1/me",
     "GET",
     "get_me"
@@ -875,6 +880,11 @@
     "/v1/me/preferences",
     "PUT",
     "put_preferences"
+   ],
+   [
+    "/v1/me/sign-out",
+    "POST",
+    "sign_out"
    ],
    [
     "/v1/metadata-catalog",
@@ -1332,6 +1342,11 @@
     "replay_delivery"
    ],
    [
+    "/v1/webhooks/{webhook_id}/rotate-secret",
+    "POST",
+    "rotate_webhook_secret"
+   ],
+   [
     "/v1/xlsform/import",
     "POST",
     "import_xlsform"
@@ -1355,6 +1370,8 @@
    "fastapi.exceptions.RequestValidationError",
    "fastapi.exceptions.WebSocketRequestValidationError",
    "sqlalchemy.exc.DataError",
+   "sqlalchemy.exc.OperationalError",
+   "sqlalchemy.exc.TimeoutError",
    "starlette.exceptions.HTTPException"
   ],
   "dependency_overrides": [
@@ -2288,6 +2305,11 @@
     "read_map_icon_file"
    ],
    [
+    "/v1/maps/{item_id}/export/gpkg",
+    "GET",
+    "export_map_gpkg"
+   ],
+   [
     "/v1/me",
     "GET",
     "get_me"
@@ -2301,6 +2323,11 @@
     "/v1/me/preferences",
     "PUT",
     "put_preferences"
+   ],
+   [
+    "/v1/me/sign-out",
+    "POST",
+    "sign_out"
    ],
    [
     "/v1/metadata-catalog",
@@ -2541,6 +2568,11 @@
     "/v1/public/submit/{token}/kit",
     "GET",
     "public_kit"
+   ],
+   [
+    "/v1/raster/references",
+    "POST",
+    "create_raster_reference"
    ],
    [
     "/v1/raster/uploads",
@@ -2948,6 +2980,11 @@
     "replay_delivery"
    ],
    [
+    "/v1/webhooks/{webhook_id}/rotate-secret",
+    "POST",
+    "rotate_webhook_secret"
+   ],
+   [
     "/v1/xlsform/import",
     "POST",
     "import_xlsform"
@@ -2973,6 +3010,8 @@
    "fastapi.exceptions.RequestValidationError",
    "fastapi.exceptions.WebSocketRequestValidationError",
    "sqlalchemy.exc.DataError",
+   "sqlalchemy.exc.OperationalError",
+   "sqlalchemy.exc.TimeoutError",
    "starlette.exceptions.HTTPException"
   ],
   "dependency_overrides": [

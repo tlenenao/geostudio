@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `core/scripts/gen_reference_docs.py` — ne pas l'éditer ; `core/tests/test_reference_docs.py` échoue s'il est périmé.
 
-144 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
+145 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
 
 ## Lecteurs
 

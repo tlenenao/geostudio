@@ -4,19 +4,20 @@
 
 Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : schémas acceptés (`bearerAuth` = jeton OIDC, clé d'API ou jeton d'export ; `anonyme` = appel sans jeton accepté). **Privilège** : privilège de rôle exigé avant le handler ; « dans le handler » = contrôle conditionnel fait par le handler ou par le service partagé avec le MCP ; « — » = aucun privilège déclaré à l'export : la porte d'objet `can()` (propriétaire, partage, publication) décide, et le handler peut encore exiger un privilège qui dépend de l'objet (privilège du type d'item à l'écriture, `require_kind_privilege`). La porte d'objet s'ajoute partout où un objet est lu ou écrit.
 
-294 opérations.
+313 opérations.
 
 | Méthode | Chemin | Authentification | Privilège |
 |---|---|---|---|
 | GET | `/health` | anonyme | — |
 | GET | `/v1/` | anonyme | — |
 | POST | `/v1/admin-tools/launch/{tool}` | bearerAuth | `settings.instance.manage` |
-| GET | `/v1/admin-tools/session/{tool}` | anonyme | — |
+| POST | `/v1/admin-tools/session/{tool}` | anonyme | — |
 | GET | `/v1/admin-tools/verify` | adminSession | — |
 | GET | `/v1/admin/api-keys` | bearerAuth | `admin.users.manage` |
 | DELETE | `/v1/admin/api-keys/{key_id}` | bearerAuth | `admin.users.manage` |
 | GET | `/v1/admin/usage` | bearerAuth | `settings.instance.manage` |
 | PUT | `/v1/admin/usage/limits` | bearerAuth | `admin.quotas.manage` |
+| POST | `/v1/alerts/{item_id}/acknowledge` | bearerAuth | — |
 | POST | `/v1/alerts/{item_id}/evaluate` | bearerAuth | — |
 | GET | `/v1/alerts/{item_id}/evaluations` | bearerAuth | — |
 | GET | `/v1/analysis/tools` | bearerAuth | — |
@@ -76,6 +77,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | GET | `/v1/collections/{collection_id}/quality-checks` | bearerAuth | — |
 | POST | `/v1/collections/{collection_id}/quality-checks` | bearerAuth | — |
 | GET | `/v1/collections/{collection_id}/quality-checks/{report_id}` | bearerAuth | — |
+| GET | `/v1/collections/{collection_id}/quality-score` | bearerAuth | — |
 | GET | `/v1/collections/{collection_id}/queryables` | bearerAuth, shareLinkToken, anonyme | — |
 | GET | `/v1/collections/{collection_id}/relations` | bearerAuth, anonyme | — |
 | GET | `/v1/collections/{collection_id}/schema` | bearerAuth, shareLinkToken, anonyme | — |
@@ -108,6 +110,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | PUT | `/v1/configs/{config_id}` | bearerAuth | — |
 | DELETE | `/v1/configs/{config_id}` | bearerAuth | — |
 | GET | `/v1/configs/{config_id}/revisions` | bearerAuth | — |
+| GET | `/v1/configs/{config_id}/revisions/{version}` | bearerAuth | — |
 | POST | `/v1/configs/{config_id}/rollback` | bearerAuth | — |
 | GET | `/v1/conformance` | anonyme | — |
 | GET | `/v1/copilot/llm-settings` | bearerAuth | `settings.instance.manage` |
@@ -137,6 +140,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | POST | `/v1/geocode/batch` | bearerAuth | — |
 | POST | `/v1/geocode/jobs` | bearerAuth | `data.manage` |
 | GET | `/v1/geocode/jobs/{job_id}` | bearerAuth | — |
+| PATCH | `/v1/geocode/jobs/{job_id}/results/{index}` | bearerAuth | `data.manage` |
 | GET | `/v1/geocode/reverse` | bearerAuth | — |
 | GET | `/v1/groups` | bearerAuth | — |
 | POST | `/v1/groups` | bearerAuth | `catalog.manage` |
@@ -169,6 +173,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | POST | `/v1/items/{item_id}/derived-dashboard` | bearerAuth | — |
 | GET | `/v1/items/{item_id}/impact` | bearerAuth | — |
 | GET | `/v1/items/{item_id}/lineage` | bearerAuth | — |
+| GET | `/v1/items/{item_id}/metadata` | bearerAuth, anonyme | — |
 | GET | `/v1/items/{item_id}/share-links` | bearerAuth | — |
 | POST | `/v1/items/{item_id}/share-links` | bearerAuth | — |
 | DELETE | `/v1/items/{item_id}/share-links/{link_id}` | bearerAuth | — |
@@ -176,13 +181,18 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | PUT | `/v1/items/{item_id}/sharing` | bearerAuth | — |
 | GET | `/v1/items/{item_id}/thumbnail` | bearerAuth | — |
 | POST | `/v1/items/{item_id}/thumbnail` | bearerAuth | — |
+| GET | `/v1/jobs/{job_id}` | bearerAuth | — |
+| GET | `/v1/jobs/{job_id}/results` | bearerAuth | — |
+| GET | `/v1/live/collections` | bearerAuth | — |
 | GET | `/v1/map-icons` | bearerAuth | — |
 | POST | `/v1/map-icons` | bearerAuth | `maps.manage` |
 | DELETE | `/v1/map-icons/{icon_id}` | bearerAuth | — |
 | GET | `/v1/map-icons/{icon_id}/file` | bearerAuth, shareLinkToken, anonyme | — |
+| GET | `/v1/maps/{item_id}/export/gpkg` | bearerAuth | — |
 | GET | `/v1/me` | bearerAuth | — |
 | GET | `/v1/me/preferences` | bearerAuth | — |
 | PUT | `/v1/me/preferences` | bearerAuth | — |
+| POST | `/v1/me/sign-out` | bearerAuth | — |
 | GET | `/v1/metadata-catalog` | bearerAuth | — |
 | GET | `/v1/notifications` | bearerAuth | — |
 | GET | `/v1/notifications/preference` | bearerAuth | — |
@@ -211,6 +221,9 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | GET | `/v1/pipelines/{item_id}/webhook-tokens` | bearerAuth | — |
 | POST | `/v1/pipelines/{item_id}/webhook-tokens` | bearerAuth | — |
 | DELETE | `/v1/pipelines/{item_id}/webhook-tokens/{token_id}` | bearerAuth | — |
+| GET | `/v1/processes` | bearerAuth | — |
+| GET | `/v1/processes/{process_id}` | bearerAuth | — |
+| POST | `/v1/processes/{process_id}/execution` | bearerAuth | — |
 | GET | `/v1/public/configs/by-item/{item_id}` | anonyme | — |
 | GET | `/v1/public/datasets/{collection_id}/social-preview` | anonyme | — |
 | GET | `/v1/public/items` | anonyme | — |
@@ -225,19 +238,22 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | POST | `/v1/public/submit/{token}` | anonyme | — |
 | GET | `/v1/public/submit/{token}/challenge` | anonyme | — |
 | GET | `/v1/public/submit/{token}/kit` | anonyme | — |
+| POST | `/v1/raster/references` | bearerAuth | `catalog.manage` |
 | POST | `/v1/raster/uploads` | bearerAuth | `catalog.manage` |
 | POST | `/v1/raster/uploads/presign` | bearerAuth | `catalog.manage` |
 | GET | `/v1/raster/uploads/{job_id}` | bearerAuth | — |
 | GET | `/v1/raster/{item_id}` | bearerAuth, shareLinkToken, anonyme | — |
 | GET | `/v1/raster/{item_id}/cog` | bearerAuth, shareLinkToken, anonyme | — |
+| GET | `/v1/raster/{item_id}/coverage` | bearerAuth, shareLinkToken, anonyme | — |
+| GET | `/v1/raster/{item_id}/map` | bearerAuth, shareLinkToken, anonyme | — |
 | GET | `/v1/raster/{item_id}/point` | bearerAuth, shareLinkToken, anonyme | — |
 | GET | `/v1/raster/{item_id}/tiles/{z}/{x}/{y}` | bearerAuth, shareLinkToken, anonyme | — |
 | POST | `/v1/raster/{item_id}/zonal-stats` | bearerAuth | — |
 | GET | `/v1/records` | anonyme | — |
 | GET | `/v1/records/collections` | anonyme | — |
 | GET | `/v1/records/collections/{catalog_id}` | anonyme | — |
-| GET | `/v1/records/collections/{catalog_id}/items` | bearerAuth, anonyme | — |
-| GET | `/v1/records/collections/{catalog_id}/items/{record_id}` | bearerAuth, anonyme | — |
+| GET | `/v1/records/collections/{catalog_id}/items` | bearerAuth, shareLinkToken, anonyme | — |
+| GET | `/v1/records/collections/{catalog_id}/items/{record_id}` | bearerAuth, shareLinkToken, anonyme | — |
 | GET | `/v1/records/conformance` | anonyme | — |
 | POST | `/v1/referentiels/communes` | bearerAuth | `data.manage` |
 | POST | `/v1/relations` | bearerAuth | `data.manage` |
@@ -271,6 +287,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | GET | `/v1/stac/conformance` | anonyme | — |
 | GET | `/v1/stac/search` | bearerAuth, shareLinkToken, anonyme | — |
 | POST | `/v1/stac/search` | bearerAuth, shareLinkToken, anonyme | — |
+| POST | `/v1/styles/qgs/import` | bearerAuth | — |
 | POST | `/v1/styles/sld` | bearerAuth | — |
 | POST | `/v1/styles/sld/import` | bearerAuth | — |
 | POST | `/v1/templates/{template_id}/instances` | bearerAuth | — |
@@ -280,6 +297,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | GET | `/v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png` | bearerAuth, shareLinkToken, anonyme | — |
 | GET | `/v1/tileMatrixSets` | anonyme | — |
 | GET | `/v1/tileMatrixSets/{tms_id}` | anonyme | — |
+| POST | `/v1/tileset3d/from-collection` | bearerAuth | `catalog.manage` |
 | POST | `/v1/tileset3d/uploads` | bearerAuth | `catalog.manage` |
 | GET | `/v1/tileset3d/uploads/{job_id}` | bearerAuth | — |
 | POST | `/v1/tileset3d/uploads/{job_id}/complete` | bearerAuth | `catalog.manage` |
@@ -301,4 +319,5 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | DELETE | `/v1/webhooks/{webhook_id}` | bearerAuth | — |
 | GET | `/v1/webhooks/{webhook_id}/deliveries` | bearerAuth | — |
 | POST | `/v1/webhooks/{webhook_id}/deliveries/{event_id}/replay` | bearerAuth | — |
+| POST | `/v1/webhooks/{webhook_id}/rotate-secret` | bearerAuth | — |
 | POST | `/v1/xlsform/import` | bearerAuth | `data.manage` |
