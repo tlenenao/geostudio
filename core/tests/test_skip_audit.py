@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+from tests.test_ci_workflows import _load, _on
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts/ci/skip_audit.py"
@@ -22,14 +22,6 @@ def _run(workflow, event, *jobs):
         "event": event,
         "jobs": [{"name": n, "status": s, "conclusion": c} for n, s, c in jobs],
     }
-
-
-def _load(name: str) -> dict:
-    return yaml.safe_load((REPO / ".github/workflows" / name).read_text())
-
-
-def _on(wf: dict) -> dict:
-    return wf.get("on", wf.get(True))
 
 
 def test_whitelisted_skips_are_counted_by_design():

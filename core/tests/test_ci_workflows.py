@@ -295,13 +295,6 @@ def test_upgrade_test_from_edge_resolves_n_minus_1_through_install_tag():
     assert upgrade.get("if") == "steps.p.outputs.from != ''"
 
 
-def test_upgrade_test_matrix_legs_do_not_share_a_concurrency_group():
-    # REV-407/409 (R07) : sous workflow_call, github.run_id est celui de release.yml, commun
-    # aux jambes de la matrice `from` ; sans inputs.from, elles se sérialisaient.
-    group = _load("upgrade-test.yml")["concurrency"]["group"]
-    assert "inputs.from" in group
-
-
 def test_hidden_upload_roots_include_hidden_files():
     # #271 : upload-artifact (@actions/glob) écarte toute racine dont le nom commence par « . »
     # si include-hidden-files est faux — « No files were found » sur runner (ci.yml

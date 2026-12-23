@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 
 from app.configs.ephemeral_ui import ephemeral_ui_errors
 from app.genui.adapter import MAX_DEPTH, MAX_WIDGETS, TRANSLATORS, Refusal, translate
+from tests.test_genui_a2ui import _items, _reasons, _walk
 
 
 def _validate(doc: dict[str, Any]) -> list[str]:
@@ -28,16 +29,6 @@ def _run(source: Any) -> dict[str, Any] | Refusal:
 
 def _ui(uischema: Any, **extra: Any) -> dict[str, Any]:
     return {"uischema": uischema, **extra}
-
-
-def _reasons(out: Any) -> list[tuple[str, str, str]]:
-    assert isinstance(out, Refusal), out
-    return [(n.path, n.type, n.reason) for n in out.nodes]
-
-
-def _items(out: Any) -> list[dict[str, Any]]:
-    assert isinstance(out, dict), out
-    return out["layout"]["items"]
 
 
 def test_registered() -> None:
@@ -269,17 +260,6 @@ _element = st.recursive(
 )
 
 
-def _walk(node: Any) -> Any:
-    if isinstance(node, dict):
-        if isinstance(node.get("widget"), str):
-            yield node
-        for v in node.values():
-            yield from _walk(v)
-    elif isinstance(node, list):
-        for v in node:
-            yield from _walk(v)
-
-
 def _check(src: str) -> None:
     first = translate("jsonforms", src, validate=_validate)
     assert translate("jsonforms", src, validate=_validate) == first  # déterministe
@@ -306,6 +286,7 @@ def test_fuzz_random_trees(element: dict[str, Any]) -> None:
 )
 def test_fuzz_arbitrary_json(value: Any) -> None:
     _check(json.dumps(value))
+    _check(json.dumps(_ui(value)))  # aussi comme uischema : le traducteur, pas que l'enveloppe
 
 
 @settings(max_examples=200, deadline=None)

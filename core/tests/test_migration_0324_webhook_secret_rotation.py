@@ -5,25 +5,15 @@ dans les deux sens (piège n°8). Base jetable dédiée, jamais le schéma parta
 import os
 import re
 import uuid
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 from alembic import command
-from tests.test_l8_migrations import _insert
+from tests.test_l8_migrations import _cfg, _insert
 
 pytestmark = pytest.mark.postgis
-
-CORE_DIR = Path(__file__).resolve().parent.parent
-
-
-def _cfg():
-    cfg = Config()
-    cfg.set_main_option("script_location", str(CORE_DIR / "alembic"))
-    return cfg
 
 
 def _previous_head() -> str:
