@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
+### Fixed
+
+- **CQL2 `BBOX`** (found by the Q12 property tests): a west > east box now crosses the antimeridian like `bbox=`
+  instead of selecting its complement, a zero-width/height box matches features on it, and a non-ASCII digit in
+  `crs`/`bbox-crs`/`filter-crs` is a 400 instead of a 500.
+
 ### Security
 
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration

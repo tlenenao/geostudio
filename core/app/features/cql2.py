@@ -467,8 +467,20 @@ class _Compiler:
                 raise _err("BBOX expects comma-separated numbers")
         if len(nums) != 4 or not all(math.isfinite(n) for n in nums):
             raise _err("BBOX expects 4 numbers")
-        ps = ", ".join(self.param(n) for n in nums)
-        return f"ST_Transform(ST_MakeEnvelope({ps}, {self.srid}), {target})"
+        x0, y0, x1, y1 = (self.param(n) for n in nums)
+
+        def env(a: str, b: str) -> str:
+            # ST_Envelope : une emprise dégénérée (largeur ou hauteur nulle) devient point
+            # ou ligne ; le polygone plat de ST_MakeEnvelope n'intersecte rien (Q12).
+            return f"ST_Envelope(ST_MakeEnvelope({a}, {y0}, {b}, {y1}, {self.srid}))"
+
+        if self.srid == 4326 and nums[0] > nums[2]:
+            # Q12, même sémantique que `bbox=` (REV-364 a) : ouest > est = rectangle à
+            # cheval sur l'antiméridien, [ouest, 180] ∪ [-180, est] (et non son complément).
+            geom = f"ST_Collect({env(x0, '180')}, {env('-180', x1)})"
+        else:
+            geom = env(x0, x1)
+        return f"ST_Transform({geom}, {target})"
 
     def spatial(self, fn: str) -> str:
         if self.info.geometry_column is None:

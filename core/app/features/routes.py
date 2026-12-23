@@ -385,7 +385,9 @@ def parse_crs(raw: str | None, field: str) -> int | None:
         # Part 2 : l'URI EPSG/0/4326 impose l'ordre lat/lon, que nous ne servons
         # pas ; CRS84 (ou le raccourci `EPSG:4326`) donne lon/lat.
         tail = "0"
-    code = 4326 if tail.upper() == "CRS84" else int(tail) if tail.isdigit() else None
+    # Q12 : chiffres ASCII seulement ('²'.isdigit() est vrai mais int('²') lève -> 500).
+    digits = tail.isascii() and tail.isdigit()
+    code = 4326 if tail.upper() == "CRS84" else int(tail) if digits else None
     if code not in SUPPORTED_EPSG:
         raise _validation_error(
             [
