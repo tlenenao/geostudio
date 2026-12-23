@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Component, memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  Component,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import type {
   DataSourceState,
   LakeFreshness,
@@ -14,7 +23,7 @@ import { getWidget } from "./registry";
 import { useDataStates, useSetFilter } from "./DataContext";
 import { useActionBus } from "./ActionBusContext";
 import { useSetVariable, useVariables } from "./VariablesContext";
-import { useAnalyticsContext } from "./AnalyticsContext";
+import { AnalyticsSelectionScope, useAnalyticsContext } from "./AnalyticsContext";
 import { useAuth } from "../auth/useAuth";
 import { evaluateExpression } from "./expr";
 import { resolveWidgetProps, useWidgetManifest } from "./WidgetManifestsContext";
@@ -99,15 +108,18 @@ function WidgetBodyImpl({
     );
   if (!visible) return null;
   const Widget = def.Component;
+  // B07 : `selection.consumes: false` — le filtrage croisé n'atteint ni les props ni le widget.
+  // Manifeste lu du réseau : une forme partielle retombe sur le comportement historique.
+  const selection = manifest?.capabilities?.selection;
   const exprCtx = {
     vars: variables,
     record: data?.records[0]?.properties,
     user,
-    ctx: analyticsCtx,
+    ctx: selection && !selection.consumes ? { ...analyticsCtx, crossFilter: {} } : analyticsCtx,
   };
   const resolvedProps = resolveWidgetProps(item.props, exprCtx, manifest);
   const notice = lakeNotice(data?.lake);
-  const body = (
+  const widget = (
     <WidgetErrorBoundary>
       <Widget
         props={resolvedProps}
@@ -127,6 +139,13 @@ function WidgetBodyImpl({
         }}
       />
     </WidgetErrorBoundary>
+  );
+  const body = selection ? (
+    <AnalyticsSelectionScope emits={selection.emits} consumes={selection.consumes}>
+      {widget}
+    </AnalyticsSelectionScope>
+  ) : (
+    widget
   );
   // Lignes du contexte précédent gardées pendant le rechargement : signalées, jamais présentées
   // comme courantes.
@@ -178,6 +197,19 @@ export function WidgetHost(props: {
     navRef.current = props.navigate;
   });
   const stableNavigate = useCallback((pageId: string) => navRef.current?.(pageId), []);
+  // B07 : le bus n'accepte de ce widget que les événements/actions de son manifeste. Effet de
+  // layout : déclaré avant les `useBusAction` (effets passifs) du widget monté dans le même commit.
+  const bus = useActionBus();
+  const manifest = useWidgetManifest(props.item.widget);
+  const widgetId = props.item.id;
+  useLayoutEffect(() => {
+    if (!bus || !manifest?.capabilities) return;
+    const { events, actions } = manifest.capabilities;
+    // Extensions : contrat v1, payload typé non servi en C0 (ADR 0042 § 5).
+    const v1 = manifest.runtime?.kind === "webComponent";
+    const strip = (l: typeof events) => (v1 ? l.map(({ name }) => ({ name })) : l);
+    return bus.declare(widgetId, { events: strip(events), actions: strip(actions) });
+  }, [bus, manifest, widgetId]);
   return (
     <WidgetBody
       {...props}
