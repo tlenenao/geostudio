@@ -27,6 +27,22 @@ test("GEO-19 : les étapes arrivent avant le résultat", async () => {
   expect(result.reply).toBe("Trouvé");
 });
 
+test("REV-543 : les jetons du texte sont relayés avant le résultat", async () => {
+  server.use(
+    http.post("https://core.test/v1/copilot/turn/stream", () =>
+      sse([
+        'event: token\ndata: {"text": "Voici "}\n\n',
+        'event: token\ndata: {"text": "tout."}\n\n',
+        'event: result\ndata: {"reply": "Voici tout.", "clientOps": []}\n\n',
+      ]),
+    ),
+  );
+  const onToken = vi.fn();
+  const result = await mk().copilotTurn(undefined, body, vi.fn(), undefined, onToken);
+  expect(onToken.mock.calls).toEqual([["Voici "], ["tout."]]);
+  expect(result.reply).toBe("Voici tout.");
+});
+
 test("un événement error devient une erreur avec son statut", async () => {
   server.use(
     http.post("https://core.test/v1/copilot/turn/stream", () =>

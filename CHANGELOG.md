@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Copilot reply streamed word by word (REV-543, REV-548)**: `POST /v1/copilot/turn/stream` emits `token`
+  events as the LLM writes (OpenAI-compatible `stream: true`, partial `tool_calls` reassembled; a provider that
+  ignores streaming is read as before); an LLM call interrupted by an SSE disconnect or the turn timeout now
+  counts an estimated usage (prompt sent and text received, about 4 characters per token) against the quota.
 - **MCP tools `delete_feature` and `get_export`, implicit pages in `get_app_config` (REV-544, REV-545, REV-488)**:
   `delete_feature` deletes in two steps (a first call returns a signed 10-minute confirmation token, nothing is
   deleted); `get_export` returns an export's status and a CSV/GeoJSON file up to 256 KiB inline, never a

@@ -4,8 +4,11 @@ app.search.providers.EmbeddingProvider (SP-7) : un provider HTTP compatible
 OpenAI pour la production, un provider déterministe sans réseau pour
 dev/test/mock (CORE_LLM_PROVIDER=fake, ou absent)."""
 
+import contextlib
 import json
+import re
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -16,6 +19,9 @@ from app.settings import get_settings
 
 # Plafond par appel, sous le budget global du tour (app.copilot.routes).
 LLM_CALL_TIMEOUT_SECONDS = 30.0
+
+# REV-543 : rappel reçu pour chaque fragment de texte diffusé par le fournisseur.
+OnToken = Callable[[str], Awaitable[None]]
 
 
 class LLMNotConfiguredError(ValueError):
@@ -71,6 +77,31 @@ def parse_chat_message(message: dict[str, Any]) -> tuple[str, list[ToolCall]]:
     return text, calls
 
 
+def _reassemble_stream_chunk(
+    chunk: dict[str, Any], text: list[str], calls: dict[int, dict[str, Any]]
+) -> list[str]:
+    """Fusionne un fragment `chat.completion.chunk` ; rend les morceaux de texte à relayer.
+    Les `tool_calls` arrivent par morceaux indexés : id et nom au premier, arguments concaténés."""
+    pieces: list[str] = []
+    for choice in chunk.get("choices") or []:
+        delta = choice.get("delta") or {}
+        piece = delta.get("content")
+        if isinstance(piece, str) and piece:
+            text.append(piece)
+            pieces.append(piece)
+        for tc in delta.get("tool_calls") or []:
+            slot = calls.setdefault(
+                int(tc.get("index") or 0), {"id": None, "function": {"name": "", "arguments": ""}}
+            )
+            slot["id"] = tc.get("id") or slot["id"]
+            fn = tc.get("function") or {}
+            # Nom jamais découpé en pratique ; certains serveurs le répètent à chaque morceau.
+            slot["function"]["name"] = slot["function"]["name"] or fn.get("name") or ""
+            raw = fn.get("arguments")
+            slot["function"]["arguments"] += json.dumps(raw) if isinstance(raw, dict) else raw or ""
+    return pieces
+
+
 class LLMProvider(Protocol):
     # Asynchrone par contrat : un `chat` bloquant gèlerait la boucle
     # d'événements de tout le process (la stack tourne sans `--workers`) et
@@ -94,6 +125,15 @@ class FakeLLMProvider:
     async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMTurn:
         turn = self._responses[min(self._i, len(self._responses) - 1)]
         self._i += 1
+        return turn
+
+    async def chat_stream(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], on_token: OnToken
+    ) -> LLMTurn:
+        turn = await self.chat(messages, tools)
+        for piece in re.findall(r"\S*\s*", turn.text):
+            if piece:
+                await on_token(piece)
         return turn
 
 
@@ -121,7 +161,13 @@ class OpenAICompatibleLLMProvider:
         # peu face à la latence d'un aller-retour LLM.
         self._client = http_client
 
-    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMTurn:
+    @property
+    def model(self) -> str:
+        return self._model
+
+    def _payload(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         # Les outils arrivent en forme MCP/shell ({name, description,
         # inputSchema}) ; l'API chat-completions attend {name, description,
         # parameters}. Sans cette conversion, un vrai fournisseur rejette la
@@ -144,18 +190,18 @@ class OpenAICompatibleLLMProvider:
             payload["temperature"] = self._temperature
         if self._max_tokens is not None:
             payload["max_tokens"] = self._max_tokens
-        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        return payload
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+
+    def _client_scope(self) -> contextlib.AbstractAsyncContextManager[httpx.AsyncClient]:
+        # Client injectable (même couture que McpLoopbackSession), sinon client gardé éphémère.
         if self._client is not None:
-            response = await self._client.post(self._api_url, headers=headers, json=payload)
-        else:
-            async with build_guarded_async_client(
-                timeout=LLM_CALL_TIMEOUT_SECONDS, instance=self._instance
-            ) as client:
-                response = await client.post(self._api_url, headers=headers, json=payload)
-        response.raise_for_status()
-        body = response.json()
-        text, tool_calls = parse_chat_message(body["choices"][0]["message"])
-        usage = body.get("usage") or {}
+            return contextlib.nullcontext(self._client)
+        return build_guarded_async_client(timeout=LLM_CALL_TIMEOUT_SECONDS, instance=self._instance)
+
+    def _turn(self, text: str, tool_calls: list[ToolCall], usage: dict[str, Any]) -> LLMTurn:
         return LLMTurn(
             text=text,
             tool_calls=tool_calls,
@@ -163,6 +209,58 @@ class OpenAICompatibleLLMProvider:
             completion_tokens=int(usage.get("completion_tokens") or 0),
             model=self._model,
         )
+
+    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMTurn:
+        async with self._client_scope() as client:
+            response = await client.post(
+                self._api_url, headers=self._headers(), json=self._payload(messages, tools)
+            )
+        response.raise_for_status()
+        body = response.json()
+        text, tool_calls = parse_chat_message(body["choices"][0]["message"])
+        return self._turn(text, tool_calls, body.get("usage") or {})
+
+    async def chat_stream(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], on_token: OnToken
+    ) -> LLMTurn:
+        """REV-543 : `stream: true` ; chaque fragment de texte est relayé à `on_token`, les
+        `tool_calls` partiels réassemblés, l'usage lu sur le dernier fragment (`include_usage`).
+        Un fournisseur qui ignore `stream` et répond en JSON est lu comme `chat`."""
+        payload = self._payload(messages, tools) | {
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        async with (
+            self._client_scope() as client,
+            client.stream("POST", self._api_url, headers=self._headers(), json=payload) as response,
+        ):
+            response.raise_for_status()
+            if not response.headers.get("content-type", "").startswith("text/event-stream"):
+                await response.aread()
+                body = response.json()
+                text, tool_calls = parse_chat_message(body["choices"][0]["message"])
+                if text:
+                    await on_token(text)
+                return self._turn(text, tool_calls, body.get("usage") or {})
+            parts: list[str] = []
+            calls: dict[int, dict[str, Any]] = {}
+            usage: dict[str, Any] = {}
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                chunk = json.loads(data)
+                if not isinstance(chunk, dict):
+                    raise ValueError("fragment LLM illisible")
+                usage = chunk.get("usage") or usage
+                for piece in _reassemble_stream_chunk(chunk, parts, calls):
+                    await on_token(piece)
+        text, tool_calls = parse_chat_message(
+            {"content": "".join(parts), "tool_calls": [calls[i] for i in sorted(calls)]}
+        )
+        return self._turn(text, tool_calls, usage)
 
     def with_params(
         self, *, temperature: float | None, max_tokens: int | None

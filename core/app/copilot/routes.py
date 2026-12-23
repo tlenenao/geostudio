@@ -366,6 +366,7 @@ async def _run_turn(
     tenant_id: str = "",
     on_step: Callable[[str], Awaitable[None]] | None = None,
     ui_trace: dict[str, Any] | None = None,
+    on_token: Callable[[str], Awaitable[None]] | None = None,
 ) -> CopilotTurnResponse:
     try:
         server_tools_raw = await mcp_session.list_tools()
@@ -412,6 +413,14 @@ async def _run_turn(
             "Le fournisseur LLM n'est pas configuré.",
         ) from exc
 
+    streamed: list[str] = []
+    chat_stream = getattr(provider, "chat_stream", None) if on_token is not None else None
+
+    async def relay(piece: str) -> None:
+        streamed.append(piece)
+        if on_token is not None:
+            await on_token(piece)
+
     for _ in range(MAX_TOOL_ITERATIONS):
         # `LLMProvider.chat` est asynchrone par contrat : un appel
         # bloquant gèlerait la boucle d'événements de tout le process (la
@@ -419,8 +428,25 @@ async def _run_turn(
         # travail rendrait bien le 504 à l'heure mais **abandonnerait**
         # l'appel — le thread tiendrait un jeton du pool jusqu'à son propre
         # timeout, épuisable en répétant des tours lents.
+        streamed.clear()  # texte reçu de l'appel en cours seulement
         try:
-            turn: LLMTurn = await provider.chat(messages, all_tools)
+            if chat_stream is not None:
+                turn: LLMTurn = await chat_stream(messages, all_tools, relay)
+            else:
+                turn = await provider.chat(messages, all_tools)
+        except asyncio.CancelledError:
+            # REV-548 : l'appel interrompu (déconnexion SSE, échéance du tour) ne rapporte pas
+            # d'usage, l'API ne le donnant qu'en fin de réponse : il est estimé et compté.
+            if session is not None:
+                await _in_thread_to_completion(
+                    _record_usage_and_commit,
+                    session,
+                    tenant_id,
+                    user_id,
+                    request.surface,
+                    _estimated_turn(provider, messages, all_tools, streamed),
+                )
+            raise
         except (
             httpx.HTTPError,
             EgressBlockedError,
@@ -601,6 +627,26 @@ def _run_confirmed_mount(confirm: ConfirmWrite, user_id: str, surface: str) -> C
     return CopilotTurnResponse(reply="", clientOps=[ClientOp(op=MOUNT_EXTENSION_OP, args=args)])
 
 
+# REV-548 : ~4 caractères par jeton, ordre de grandeur courant des tokenizers BPE.
+CHARS_PER_ESTIMATED_TOKEN = 4
+
+
+def _estimated_turn(
+    provider: object,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    streamed: list[str],
+) -> LLMTurn:
+    """Usage d'un appel interrompu : prompt envoyé (messages + outils) et texte déjà reçu."""
+    prompt_chars = len(json.dumps([messages, tools], ensure_ascii=False))
+    return LLMTurn(
+        text="",
+        prompt_tokens=-(-prompt_chars // CHARS_PER_ESTIMATED_TOKEN),
+        completion_tokens=-(-len("".join(streamed)) // CHARS_PER_ESTIMATED_TOKEN),
+        model=str(getattr(provider, "model", "")),
+    )
+
+
 def _record_usage_and_commit(
     session: Session, tenant_id: str, user_id: str | None, surface: str, turn: LLMTurn
 ) -> None:
@@ -743,7 +789,8 @@ async def copilot_turn_stream(
 ) -> StreamingResponse:
     """GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
     d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
-    (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits."""
+    (`result`) ou l'erreur (`error`) ; le texte du modèle arrive mot à mot (`token`, REV-543).
+    Déconnexion du client : tour annulé, quota (estimé pour l'appel interrompu) et audit écrits."""
     queue: asyncio.Queue[str | None] = asyncio.Queue()
     locale = negotiate_locale(request.headers.get("accept-language"))
 
@@ -753,9 +800,12 @@ async def copilot_turn_stream(
     async def on_step(tool: str) -> None:
         await queue.put(frame("step", {"tool": tool}))
 
+    async def on_token(text: str) -> None:  # REV-543 : flux mot à mot
+        await queue.put(frame("token", {"text": text}))
+
     async def run() -> None:
         try:
-            result = await _execute_turn(body, user, session, on_step=on_step)
+            result = await _execute_turn(body, user, session, on_step=on_step, on_token=on_token)
             await queue.put(frame("result", result.model_dump()))
         except HTTPException as exc:
             # Comme le problem+json de la route non diffusée : code, Retry-After, detail traduit.
@@ -810,6 +860,7 @@ async def _execute_turn(
     user: User,
     session: Session,
     on_step: Callable[[str], Awaitable[None]] | None = None,
+    on_token: Callable[[str], Awaitable[None]] | None = None,
 ) -> CopilotTurnResponse:
     # Le jeton MCP du corps agira à la place de l'appelant : il doit
     # d'abord être prouvé lui appartenir, sinon la route vérifie une
@@ -853,6 +904,7 @@ async def _execute_turn(
                 tenant_id=user.tenant_id,
                 on_step=on_step,
                 ui_trace=ui_trace,
+                on_token=on_token,
             ),
             timeout=TURN_TIMEOUT_SECONDS,
         )

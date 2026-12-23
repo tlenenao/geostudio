@@ -108,7 +108,32 @@ def test_stream_emits_a_step_per_tool_then_the_result(harness):
     assert resp.headers["x-accel-buffering"] == "no"
     events = _events(resp.text)
     assert events[0] == ("step", {"tool": "list_items"})
+    assert [k for k, _ in events[1:-1]] == ["token"] * 3
     assert events[-1] == ("result", {"reply": "Voici tes items.", "clientOps": []})
+
+
+def test_stream_relays_the_reply_word_by_word_before_the_result(harness):
+    """REV-543 : les jetons du fournisseur arrivent en `token` avant le `result`."""
+    client, _, script_llm, _, _ = harness
+    script_llm(FakeLLMProvider([LLMTurn(text="Voici tes items.")]))
+    events = _events(client.post(STREAM, json=_body("x")).text)
+    assert events == [
+        ("token", {"text": "Voici "}),
+        ("token", {"text": "tes "}),
+        ("token", {"text": "items."}),
+        ("result", {"reply": "Voici tes items.", "clientOps": []}),
+    ]
+
+
+def test_non_streamed_route_never_asks_for_tokens(harness):
+    client, _, script_llm, _, _ = harness
+
+    class _NoStream(FakeLLMProvider):
+        async def chat_stream(self, *args, **kwargs):
+            raise AssertionError("route non diffusée : pas de flux")
+
+    script_llm(_NoStream([LLMTurn(text="ok")]))
+    assert client.post("/v1/copilot/turn", json=_body("x")).json()["reply"] == "ok"
 
 
 def test_step_is_announced_before_the_tool_runs(harness):
@@ -299,7 +324,9 @@ def test_disconnect_cancels_the_turn_but_keeps_quota_and_audit(harness, monkeypa
     chunks = client.portal.call(drive)
     assert _events(b"".join(chunks).decode()) == [("step", {"tool": "list_items"})]
     assert provider.cancelled
-    assert usage_tokens() == [7]
+    # REV-548 : l'appel interrompu n'a pas rapporté d'usage ; il est estimé sur le prompt envoyé.
+    first, interrupted = usage_tokens()
+    assert first == 7 and interrupted > 0
     assert [p["outcome"] for p in audit_payloads()] == ["cancelled"]
 
 

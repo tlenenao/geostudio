@@ -162,3 +162,94 @@ async def test_openai_compatible_provider_tolerates_tools_without_description_or
         "description": "",
         "parameters": {"type": "object", "properties": {}},
     }
+
+
+# ─── REV-543 : flux mot à mot ────────────────────────────────────────────────
+
+
+def _sse(*chunks: object) -> httpx.Response:
+    import json as json_module
+
+    lines = [f"data: {json_module.dumps(c)}\n\n" for c in chunks] + ["data: [DONE]\n\n"]
+    return httpx.Response(
+        200, headers={"content-type": "text/event-stream"}, content="".join(lines).encode()
+    )
+
+
+@pytest.mark.anyio
+async def test_stream_relays_tokens_and_reassembles_partial_tool_calls():
+    import json as json_module
+
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json_module.loads(request.content)
+        return _sse(
+            {"choices": [{"delta": {"role": "assistant", "content": "Je "}}]},
+            {"choices": [{"delta": {"content": "cherche."}}]},
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "call_1",
+                                    "function": {"name": "search_catalog", "arguments": '{"q"'},
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                "choices": [
+                    {"delta": {"tool_calls": [{"index": 0, "function": {"arguments": ': "x"}'}}]}}
+                ]
+            },
+            {"choices": [], "usage": {"prompt_tokens": 11, "completion_tokens": 4}},
+        )
+
+    tokens: list[str] = []
+
+    async def on_token(piece: str) -> None:
+        tokens.append(piece)
+
+    turn = await _provider_on(handler).chat_stream(
+        messages=[{"role": "user", "content": "hi"}], tools=[], on_token=on_token
+    )
+    assert captured["payload"]["stream"] is True
+    assert captured["payload"]["stream_options"] == {"include_usage": True}
+    assert tokens == ["Je ", "cherche."]
+    assert turn.text == "Je cherche."
+    assert turn.tool_calls == [ToolCall(id="call_1", name="search_catalog", arguments={"q": "x"})]
+    assert (turn.prompt_tokens, turn.completion_tokens) == (11, 4)
+
+
+@pytest.mark.anyio
+async def test_stream_falls_back_to_json_when_the_provider_ignores_stream():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": "bloc"}}]})
+
+    tokens: list[str] = []
+
+    async def on_token(piece: str) -> None:
+        tokens.append(piece)
+
+    turn = await _provider_on(handler).chat_stream(messages=[], tools=[], on_token=on_token)
+    assert turn.text == "bloc"
+    assert tokens == ["bloc"]
+
+
+@pytest.mark.anyio
+async def test_fake_provider_streams_word_by_word():
+    tokens: list[str] = []
+
+    async def on_token(piece: str) -> None:
+        tokens.append(piece)
+
+    turn = await FakeLLMProvider([LLMTurn(text="un deux  trois")]).chat_stream(
+        messages=[], tools=[], on_token=on_token
+    )
+    assert tokens == ["un ", "deux  ", "trois"]
+    assert turn.text == "un deux  trois"

@@ -248,6 +248,39 @@ describe("CopilotChat", () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("REV-543 : la réponse s'affiche mot à mot, repart à zéro à chaque outil", async () => {
+    const copilotTurn = vi.fn(
+      (
+        _i: unknown,
+        _p: unknown,
+        onStep: (t: string) => void,
+        _s: AbortSignal,
+        onToken: (t: string) => void,
+      ) => {
+        onToken("Je cherche");
+        onStep("search_catalog");
+        onToken("Trouvé ");
+        onToken("3 items");
+        return new Promise(() => {});
+      },
+    );
+    render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="sql_lab"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={vi.fn()}
+        />
+      </ItemClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByText("Trouvé 3 items")).toBeInTheDocument();
+    expect(screen.queryByText(/Je cherche/)).not.toBeInTheDocument();
+  });
+
   it("un outil sans libellé connu est annoncé par un libellé générique", async () => {
     const copilotTurn = vi.fn((_i: unknown, _p: unknown, onStep: (t: string) => void) => {
       onStep("future_tool");
