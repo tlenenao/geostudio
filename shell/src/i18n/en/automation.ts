@@ -575,4 +575,13 @@ export const automationEn: Record<keyof typeof automation, string> = {
     "{n} item in use cannot be shared by you: see the Dependencies panel of this item.",
   "deps.suggestHiddenMany":
     "{n} items in use cannot be shared by you: see the Dependencies panel of this item.",
+  "deps.shareStatusTitle": "Items in use",
+  "deps.shareStatusOk": "Sharing up to date",
+  "deps.shareStatusMissing": "Not visible to {audience}",
+  "deps.shareStatusUnavailableOne":
+    "{n} reference is unavailable: see the Dependencies panel of this item.",
+  "deps.shareStatusUnavailableMany":
+    "{n} references are unavailable: see the Dependencies panel of this item.",
+  "deps.shareStatusHint":
+    "Status for the saved sharing: after saving, the missing shares will be offered to you.",
 };

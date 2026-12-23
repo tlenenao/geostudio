@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sharing dialog shows each used item's state (UX-08)**: before saving, the maps, datasets and collections an item
+  uses are listed with "sharing up to date" or "not visible to <audience>"; a dashboard widget whose data is not
+  shared with the reader (403/404) says so and who can grant access instead of a bare "Data error".
 - **Extension DOM contract v2 (ADR 0042 § 8)**: an extension registered with `sdkVersion: 2` declares
   `capabilities` (`selection`, typed `eventPayloads`/`actionPayloads`) and gets the cross-filter
   (`crossFilter`, `setSelection`, `clearSelection`) in-DOM and in the sandbox (postMessage protocol v2);

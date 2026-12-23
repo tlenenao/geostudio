@@ -203,6 +203,8 @@ export const fr = {
   // Motifs partagés supplémentaires (SP-57a, lot builder/widgets) : états
   // génériques de données répétés à l'identique par presque tous les widgets.
   "common.dataError": "Erreur de données",
+  "common.dataErrorNoAccess":
+    "Ces données ne vous sont pas partagées : demandez au propriétaire de l'élément de vous y donner accès.",
   "common.noData": "Aucune donnée",
   "common.sourceMissing": "Source de données introuvable",
 

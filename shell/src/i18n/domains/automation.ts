@@ -619,6 +619,15 @@ export const automation = {
     "{n} élément utilisé n'est pas partageable par vous : voir le panneau Dépendances de cet élément.",
   "deps.suggestHiddenMany":
     "{n} éléments utilisés ne sont pas partageables par vous : voir le panneau Dépendances de cet élément.",
+  "deps.shareStatusTitle": "Éléments utilisés",
+  "deps.shareStatusOk": "Partage à jour",
+  "deps.shareStatusMissing": "Non visible pour {audience}",
+  "deps.shareStatusUnavailableOne":
+    "{n} référence est indisponible : voir le panneau Dépendances de cet élément.",
+  "deps.shareStatusUnavailableMany":
+    "{n} références sont indisponibles : voir le panneau Dépendances de cet élément.",
+  "deps.shareStatusHint":
+    "État pour le partage enregistré : après l'enregistrement, les partages manquants vous seront proposés.",
 } as const;
 
 registerMessages(automation);

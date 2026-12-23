@@ -38,6 +38,7 @@ import { TerrainPanel } from "../../map/TerrainPanel";
 import { CameraControls } from "../../map/CameraControls";
 import { bboxFromFeatureCollection } from "../../lib/geometryBbox";
 import { t } from "../../i18n";
+import { DataError } from "./DataError";
 import { LayersPanel } from "../../map/LayersPanel";
 import type { MapLayer } from "../../api/types";
 import { trackExportTask } from "../../shell/exportReady";
@@ -413,7 +414,7 @@ export function registerMapWidget(): void {
         view.fitBounds(bbox);
       }, [url, records, mapReady, dataSourceId, authorSetView]);
 
-      if (ctx.data?.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+      if (ctx.data?.error) return <DataError status={ctx.data.errorStatus} />;
 
       const symbology = props.symbology as LayerSymbology | undefined;
       const geometryKind = detectGeometryKind(ctx.data?.records?.[0]?.geometry);

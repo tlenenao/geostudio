@@ -16,6 +16,7 @@ import type { WidgetContext } from "../registry";
 import { ExplorerMenu } from "./ExplorerMenu";
 import { DataTable } from "../../ui/kit/DataTable";
 import { SourceMissing } from "./SourceMissing";
+import { DataError, errorStatusOf } from "./DataError";
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
@@ -134,7 +135,7 @@ export function registerDataWidgets(): void {
       const data = ctx.data;
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+      if (data.error) return <DataError status={data.errorStatus} />;
       if (data.records.length === 0)
         return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
       const field = String(props.titleField || firstField(data.records) || "");
@@ -366,7 +367,7 @@ export function registerDataWidgets(): void {
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading || (serverMode && serverPage.isPending)) return <LoadingState />;
       if (data.error || (serverMode && serverPage.isError))
-        return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+        return <DataError status={data.errorStatus ?? errorStatusOf(serverPage.error)} />;
       if (data.records.length === 0)
         return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
       const rawColumns = (props.columns as TableColumn[] | undefined) ?? [];

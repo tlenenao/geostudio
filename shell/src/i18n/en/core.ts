@@ -172,6 +172,8 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "common.loading": "Loading…",
 
   "common.dataError": "Data error",
+  "common.dataErrorNoAccess":
+    "This data is not shared with you: ask the item's owner to give you access.",
   "common.noData": "No data",
   "common.sourceMissing": "Data source not found",
 

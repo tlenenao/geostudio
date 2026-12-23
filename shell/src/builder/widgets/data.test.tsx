@@ -16,6 +16,7 @@ import type { DataSourceState, ItemClient, DataSource } from "../../api/types";
 import { ExplorerProvider } from "../ExplorerContext";
 import { enableMockAuth } from "../../auth/useAuth";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
+import { ApiError } from "../../api/ApiError";
 
 beforeEach(() => {
   _resetRegistry();
@@ -837,4 +838,15 @@ test("the server page cache key separates two collections behind the same source
   first.unmount();
   renderServerTable(fetchPage, qc, "c2");
   await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+});
+
+test("a data source refused to the reader names the cause and who can act (UX-08)", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderServerTable(
+    vi.fn(async () => {
+      throw new ApiError(403);
+    }),
+    qc,
+  );
+  expect(await screen.findByText(/ne vous sont pas partagées/)).toBeInTheDocument();
 });

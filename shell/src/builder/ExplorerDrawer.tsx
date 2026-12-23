@@ -8,6 +8,7 @@ import { derivePatch } from "../lib/analyticsPatch";
 import type { DataRecord, DataSource, MapConfig } from "../api/types";
 import type { MapViewHandle } from "../map/MapView";
 import { t } from "../i18n";
+import { DataError, errorStatusOf } from "./widgets/DataError";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { defaultBasemapStyle } from "../map/basemaps";
 import { useExternalBasemapsEnabled } from "../map/useBasemaps";
@@ -145,7 +146,10 @@ export function ExplorerDrawer() {
         {!datasetQuery.isLoading &&
           !recordsQuery.isLoading &&
           (datasetQuery.isError || recordsQuery.isError) && (
-            <p className="text-danger">{t("common.dataError")}</p>
+            <DataError
+              className="text-danger"
+              status={errorStatusOf(datasetQuery.error ?? recordsQuery.error)}
+            />
           )}
         {!datasetQuery.isLoading &&
           !recordsQuery.isLoading &&

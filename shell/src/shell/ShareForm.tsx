@@ -2,6 +2,7 @@
 import { GroupSearchField, useGroupSearch } from "./GroupSearch";
 import { useEffect, useId, useState } from "react";
 import { ShareSuggestions } from "./dependencies/ShareSuggestions";
+import { ShareDependencyStatus } from "./dependencies/ShareDependencyStatus";
 import { shareGroupsPayload } from "./sharePayload";
 import { Check, Copy } from "lucide-react";
 import {
@@ -554,6 +555,8 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
               </p>
             )}
           </div>
+
+          <ShareDependencyStatus itemId={item.pk} />
 
           <ShareLinksPanel itemId={item.pk} />
 
