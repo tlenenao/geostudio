@@ -18,6 +18,7 @@ const AddressSearch = lazy(() =>
 );
 import { LayersPanel } from "../map/LayersPanel";
 import { MapTimePlayer } from "../map/MapTimePlayer";
+import { MapGpkgExportButton } from "../map/MapGpkgExportButton";
 import { withDatetime } from "../lib/analyticsPatch";
 import { BasemapSelect } from "../map/BasemapSelect";
 import { TerrainPanel } from "../map/TerrainPanel";
@@ -327,6 +328,7 @@ export function MapEditorPage({ pk }: { pk: string }) {
                 {t("mapEditor.fitToDataButton")}
               </Button>
               <DeriveDashboardButton mapPk={pk} />
+              <MapGpkgExportButton itemId={pk} dirty={hasUnsavedChanges} />
               <PrintLayoutPanel value={draft.printLayout ?? null} onChange={setPrintLayout} />
               <ConfigHistoryPanel
                 pk={pk}

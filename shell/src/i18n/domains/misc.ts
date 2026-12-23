@@ -355,6 +355,10 @@ export const misc = {
   "referentiels.loadCommunes": "Charger les communes",
   "referentiels.loaded": "Communes chargées : la collection et sa carte sont dans le catalogue.",
   "referentiels.failed": "Chargement impossible (code invalide ou Géoplateforme injoignable).",
+  // E07 : export GeoPackage d'une carte
+  "mapGpkg.export": "Exporter en GeoPackage",
+  "mapGpkg.savedOnly": "L'export porte sur la version enregistrée de la carte.",
+  "mapGpkg.failed": "Échec de l'export GeoPackage.",
 } as const;
 
 registerMessages(misc);

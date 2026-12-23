@@ -35,6 +35,7 @@ _AGGREGATE_PATH_RE = re.compile(r"^/v1/collections/[^/]+/aggregate$")
 _EXPORT_PATH_RE = re.compile(
     r"^/v1/(collections/[^/]+|datasets/[^/]+/arcgis)/export(/items)?$"
     r"|^/v1/export$|^/v1/app-exports$"
+    r"|^/v1/maps/[^/]+/export/gpkg$"  # E07
 )
 # Mode démo (REV-358) : seuls les exports d'agrégat synchrones sont des lectures ; `/v1/export`
 # et `/v1/app-exports` créent un job (ligne en base) et restent refusés en lecture seule.

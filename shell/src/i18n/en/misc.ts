@@ -312,4 +312,7 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "referentiels.loadCommunes": "Load municipalities",
   "referentiels.loaded": "Municipalities loaded: the collection and its map are in the catalog.",
   "referentiels.failed": "Loading failed (invalid code or Géoplateforme unreachable).",
+  "mapGpkg.export": "Export as GeoPackage",
+  "mapGpkg.savedOnly": "The export covers the saved version of the map.",
+  "mapGpkg.failed": "GeoPackage export failed.",
 };

@@ -32,6 +32,7 @@ from app.configs import routes as configs_routes
 from app.copilot import admin_routes as copilot_admin_routes
 from app.copilot import governance as copilot_governance
 from app.copilot import routes as copilot_routes
+from app.dataexport import map_gpkg as map_gpkg_routes
 from app.dataexport import routes as dataexport_routes
 from app.dcat import routes as dcat_routes
 from app.export import routes as export_routes
@@ -112,6 +113,7 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(history_routes.router)
     v1_router.include_router(relations_routes.router)  # ARC-21
     v1_router.include_router(dataexport_routes.router)
+    v1_router.include_router(map_gpkg_routes.router)  # E07
     v1_router.include_router(tiles_routes.router)
     v1_router.include_router(attachments_routes.router)
     v1_router.include_router(ingestion_routes.router)

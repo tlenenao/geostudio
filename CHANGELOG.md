@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Multi-layer GeoPackage export of a map (E07)**: « Exporter en GeoPackage » in the map editor downloads the
+  saved map as one GeoPackage — a table per collection layer and a QGIS `layer_styles` table carrying each layer's
+  style (QML, applied by QGIS on load, plus SLD 1.1); same read rules as a collection export (sensitive fields
+  masked), synchronous up to `CORE_EXPORT_SYNC_MAX` features.
 - **PMTiles export (E06)**: a collection (or an ArcGIS dataset) exports to PMTiles — vector tiles, zoom 0-12,
   one `features` layer — for static hosting without a tile server; collection exports in this format always run
   as a background job, and a selection without geometry is refused (422 `no_geometry`). FlatGeobuf export was

@@ -134,6 +134,7 @@ export function createItemClient(opts: {
       "deleteMapIcon",
       "fetchMapIconBlob",
       "importSldPaint",
+      "exportMapGpkg",
     ]),
     ...createDatasetsMethods(base),
     ...lazyDomain(base, () => import("./domains/pipelines").then((m) => m.createPipelinesMethods), [
