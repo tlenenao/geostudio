@@ -23,6 +23,11 @@ def _run(tmp_path, webhook):
     failing = tmp_path / "backup.sh"
     failing.write_text("#!/bin/sh\nexit 1\n")
     failing.chmod(0o755)
+    # Instance déjà sauvegardée : le cycle de démarrage (O02) est sauté, seule la
+    # boucle quotidienne tourne — c'est elle que ces tests exercent.
+    archives = tmp_path / "archives"
+    archives.mkdir()
+    (archives / ".last_success").touch()
     env = {
         **os.environ,
         "PATH": f"{bindir}:{os.environ['PATH']}",
@@ -30,6 +35,7 @@ def _run(tmp_path, webhook):
         "BACKUP_HOUR": str(int(datetime.now(UTC).strftime("%H"))),
         "BACKUP_MAX_ATTEMPTS": "1",
         "BACKUP_SCRIPT": str(failing),
+        "BACKUP_ARCHIVES_DIR": str(archives),
     }
     if webhook:
         env["BACKUP_ALERT_WEBHOOK_URL"] = webhook
@@ -40,7 +46,8 @@ def _run(tmp_path, webhook):
 
 def test_abandoned_day_posts_to_alert_webhook(tmp_path):
     r, calls = _run(tmp_path, "https://hooks.example.test/backup")
-    assert "abandon" in r.stderr
+    assert "tentative 1/1" in r.stderr  # run_day a bien tourné dans la boucle
+    assert "abandon pour" in r.stderr  # abandon du cycle quotidien, pas du démarrage
     assert "https://hooks.example.test/backup" in calls
     assert "sauvegarde abandonnée" in calls
 
