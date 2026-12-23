@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ASVS documents (D04)**: authentication and sessions, authorization matrix (with `docs/reference/privileges-par-route.md`
+  generated from the OpenAPI), input limits and validation, uploads guide, and vulnerability remediation delays in
+  `SECURITY.md`; quoted values are checked against the code by `core/tests/test_asvs_documents.py`.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

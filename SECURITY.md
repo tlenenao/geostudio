@@ -26,8 +26,8 @@ services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 - **Sécurité auto-évaluée** (pas d'audit externe) : modèle de menace
   (`docs/securite/modele-de-menace.md`), DAST bloquant en CI (`scripts/ci/dast.sh`), matrice OWASP
   ASVS niveau 2 (`docs/securite/asvs-l2.md`). Les notes de version reprennent cette mention.
-- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 108 conformes, 92 partielles,
-  21 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
+- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 124 conformes, 80 partielles,
+  17 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
 - En base, le cœur tourne sous un rôle sans superutilisateur ni contournement de RLS ; Keycloak a
   sa propre base ; le realm livré impose TLS hors réseau local, une politique de mot de passe et
   l'OTP pour les administrateurs ; un compte désactivé dans Keycloak perd en une minute ses clés
@@ -44,9 +44,38 @@ published by every instance at `/.well-known/security.txt` (RFC 9116).
 
 Include the affected component and version, steps to reproduce and the potential impact.
 
-This is a single-maintainer project: there is no SLA and no bug bounty. Expect a best-effort
-acknowledgment and, for a confirmed report, a fix in the next release with a coordinated
-disclosure date agreed with you.
+This is a single-maintainer project: there is no contractual SLA and no bug bounty. Expect an
+acknowledgment within 7 days and, for a confirmed report, a fix within the target delays below,
+with a coordinated disclosure date agreed with you.
+
+## Délais de correction
+
+Objectifs de correction (ASVS V15.1.1, REV-426), comptés à partir de la confirmation d'une
+vulnérabilité dans le code GeoStudio, ou de la publication d'un correctif amont pour un composant
+tiers (dépendance Python ou npm, image de base, Keycloak, MinIO, PostGIS). La sévérité suit le
+score CVSS publié, réévalué selon l'exposition réelle dans GeoStudio. Le correctif sort dans une
+version de la ligne `1.x` (pas de rétroportage, D11).
+
+| Sévérité | Code GeoStudio | Composant tiers | CVSS |
+|---|---|---|---|
+| Critique | 7 jours | 7 jours | 9,0 à 10 |
+| Haute | 30 jours | 30 jours | 7,0 à 8,9 |
+| Moyenne | 90 jours | 90 jours | 4,0 à 6,9 |
+| Basse | 180 jours | 180 jours | moins de 4,0 |
+
+Portes qui détectent les composants à corriger (V15.2.1) :
+
+- **pip-audit** `--strict` (job `core-deps-audit` de `.github/workflows/ci.yml`) : toute
+  vulnérabilité connue d'une dépendance Python bloque ; chaque exception est commentée ;
+- **npm audit** (job `shell-deps-audit`) : niveaux haut et critique bloquants, exceptions dans la
+  liste `ALLOWLIST` de `shell/scripts/check-npm-audit.mjs` ;
+- **Trivy** sur les images publiées : CRITICAL corrigeable bloquant à la release, exceptions dans
+  `.trivyignore` ;
+- **Dependabot** (`.github/dependabot.yml`) : alertes et mises à jour de sécurité pour uv, npm,
+  GitHub Actions, Docker, Compose et Helm.
+
+Une exception qui dépasse le délai de sa sévérité est corrigée, ou justifiée par écrit
+(non-exploitabilité dans GeoStudio) dans le fichier d'exceptions concerné.
 
 ## Exposed test `age` key (SEC-01)
 

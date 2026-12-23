@@ -53,14 +53,14 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V2.1.1 | partiel | Structures attendues définies dans le code (pydantic exposé par OpenAPI, par exemple `core/app/ingestion/schemas.py:7`) ; aucun document ne rassemble les règles de validation (REV-447) |
-| V2.1.2 | partiel | Règles de cohérence croisée présentes dans le code (validateurs de modèle, `core/app/configs/schemas.py:633` ; règles CEL `core/app/features/cel_rules.py:62`) mais non documentées (REV-447) |
-| V2.1.3 | partiel | Limites globales et par tenant décrites dans `.env.example:472` (quotas) et `.env.example:186` (taille d'import), mentionnées dans `docs/guides/administration-et-roles.md:45` ; limites par utilisateur et budgets du limiteur non documentés (REV-447) |
+| V2.1.1 | conforme | Structures attendues définies par pydantic et publiées par OpenAPI (`core/app/ingestion/schemas.py:7`), entités validées contre le schéma de leur table à un point d'entrée unique (`core/app/features/validation.py:92`) ; règles rassemblées dans `docs/guides/limites-et-validation.md` |
+| V2.1.2 | conforme | Cohérences croisées : validateurs de modèle (`core/app/configs/schemas.py:204`), domaines et sous-types (`core/app/collections/domains.py:57`), règles CEL (`core/app/features/cel_rules.py:62`), If-Match ; documentées dans `docs/guides/limites-et-validation.md` |
+| V2.1.3 | conforme | Limites par utilisateur (budgets du limiteur, `core/app/ratelimit/limiter.py:102`), par tenant (quotas, `core/app/quotas/service.py:264`) et d'instance (`core/app/settings.py:189`) documentées dans `docs/guides/limites-et-validation.md`, valeurs relues par `core/tests/test_asvs_documents.py` |
 | V2.2.1 | partiel | Validation positive répandue (bornes et motifs, `core/app/routing/routes.py:49` ; Literal, `core/app/ingestion/schemas.py:27`) ; extra forbid dans 3 fichiers seulement (`core/app/collections/schemas.py:84`), champs inconnus ignorés ailleurs, plusieurs chaînes sans borne (`core/app/configs/schemas.py:588`) (REV-449) |
 | V2.2.2 | conforme | Le serveur revalide toute écriture : validate_for_write (`core/app/features/validation.py:92`), réappliqué à la modération (`core/app/public_submit/routes.py:548`), contrôle des relations (`core/app/relations/service.py:370`) |
 | V2.2.3 | conforme | Combinaisons vérifiées : bbox min et max (`core/app/items/routes.py:78`), sources × cibles bornées (`core/app/routing/client.py:319`), requête d'alerte scalaire unique (`core/app/configs/schemas.py:645`), règles CEL inter-attributs (`core/app/features/cel_rules.py:62`) |
 | V2.3.1 | conforme | Étapes enchaînées dans l'ordre : confirmation de pièce jointe exigeant la clé émise par le présigné (`core/app/attachments/routes.py:303`), clé d'import à usage unique (`core/app/ingestion/routes.py:226`), défi de preuve de travail émis avant la soumission (`core/app/public_submit/routes.py:129`), modération seulement sur l'état pending (`core/app/public_submit/routes.py:545`) |
-| V2.3.2 | partiel | Limites codées en dur appliquées (`core/app/routing/client.py:232`, `core/app/ows/wms_routes.py:301`), quotas par tenant (`core/app/quotas/service.py:257`) mais CORE_QUOTAS_ENABLED faux par défaut (`core/app/settings.py:140`) et documentation de référence absente (REV-447) |
+| V2.3.2 | partiel | Limites appliquées et documentées (`docs/guides/limites-et-validation.md`, `core/app/routing/client.py:29`, quotas `core/app/quotas/service.py:264`) ; CORE_QUOTAS_ENABLED reste faux par défaut (`core/app/settings.py:143`), choix justifié par l'instance dédiée et en attente de validation (REV-447) |
 | V2.3.3 | conforme | Une transaction par requête, commit unique et rollback complet sur exception (`core/app/db.py:111`) ; effets S3 compensés au refus de quota (`core/app/quotas/service.py:301`) |
 | V2.3.4 | conforme | Verrous consultatifs sur « compter puis insérer » des quotas (`core/app/quotas/service.py:247`) et des runs de pipeline (`core/app/pipelines/repository.py:96`) ; SELECT FOR UPDATE sur la modération (`core/app/public_submit/routes.py:457`) et le rollback de config (`core/app/configs/repository.py:277`) |
 | V2.4.1 | conforme | Limiteur du cœur à budgets par groupe de coût (sql, llm, jobs, geocode, public-submit…) (`core/app/ratelimit/limiter.py:96`) à backend Postgres partagé ; limiteur Traefik par IP (`docker-compose.prod.yml:186`) ; preuve de travail sur la soumission anonyme (`core/app/collect/pow.py:49`) ; `core/tests/test_ratelimit_budgets.py` |
@@ -108,7 +108,7 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V5.1.1 | partiel | `docs/guides/importer-et-cartographier.md:6` liste les formats d'import, sans tailles maximales (compressées ou décompressées) ni conduite face à un fichier malveillant ; rien sur pièces jointes, vignettes, icônes et tilesets 3D (REV-448) |
+| V5.1.1 | conforme | `docs/guides/televersements.md` : formats, contrôle du type, tailles compressée et décompressée et conduite face à un fichier refusé pour l'import, les pièces jointes, la soumission publique, les vignettes, les icônes, les tilesets 3D, le raster, le terrain et XLSForm ; plafonds relus par `core/tests/test_asvs_documents.py` |
 | V5.2.1 | partiel | Tailles plafonnées, signées dans l'URL présignée et revérifiées après envoi : pièces jointes 25 Mio (`core/app/attachments/routes.py:58`, `core/app/attachments/routes.py:311`), imports 512 Mio par défaut (`core/app/ingestion/routes.py:101`), vignettes 2 Mio (`core/app/items/routes.py:191`), corps de requête par route (`core/app/bootstrap/middleware.py:156`) ; archives bornées avant analyse (`core/app/ingestion/parsers.py:462`) ; mais l'inspection synchrone d'un import charge jusqu'à 512 Mio dans le processus API (`core/app/ingestion/routes.py:123`) (REV-453) |
 | V5.2.2 | partiel | Imports vérifiés par signature (GPKG, FGB), VRT refusé (`core/app/ingestion/parsers.py:446`) ; pièces jointes typées par octets magiques (`core/app/attachments/routes.py:320`) ; mais un champ file retombe sur le type déclaré (`core/app/attachments/routes.py:328`) et les vignettes se fient au seul type déclaré (`core/app/items/routes.py:187`) (REV-443) |
 | V5.2.3 | conforme | Tout conteneur zip d'import (zip, KMZ, XLSX) borné avant extraction ou analyse, à l'inspection comme à l'import : 10 000 membres, 2 Gio décompressés, ratio 200 au-delà de 16 Mio (`core/app/ingestion/parsers.py:462`, `core/app/ingestion/parsers.py:481`, correctif REV-450, `core/tests/test_ingestion_parsers.py`) ; XLSForm (`core/app/xlsform/parser.py:388`) ; tilesets 3D bornés en entrées et tailles (`core/app/tileset3d/storage.py:90`) |
@@ -122,9 +122,9 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V6.1.1 | partiel | `deploy/keycloak/README.md:24` et `docs/securite/modele-de-menace.md:161` documentent l'anti-bourrage Keycloak ; réglage réel `deploy/keycloak/geostudio-realm.json:38` (bruteForceProtected, verrouillage temporaire, pas permanent) et limiteur Traefik `docker-compose.prod.yml:186`. Manque : l'articulation limiteur / anti-bourrage et la prévention du verrouillage malveillant ne sont pas décrites (REV-420) |
+| V6.1.1 | conforme | `docs/securite/authentification-et-sessions.md` décrit l'articulation anti-bourrage Keycloak par compte (verrouillage temporaire plafonné, `deploy/keycloak/geostudio-realm.json:46`) et limiteur Traefik par IP (`docker-compose.prod.yml:190`), et la parade au verrouillage malveillant (déblocage automatique en 15 min au plus, seuil haut) |
 | V6.1.2 | non conforme | Aucune liste de mots propres au contexte (GeoStudio, nom de l'organisation) : la politique `deploy/keycloak/geostudio-realm.json:2456` n'a pas de passwordBlacklist (REV-418) |
-| V6.1.3 | partiel | Voies d'authentification : OIDC `core/app/auth/dependency.py:304`, clé d'API `core/app/auth/dependency.py:268`, jeton d'export `core/app/auth/dependency.py:289`, MCP `core/app/mcp/auth.py:27` ; chacune documentée dans son module ou ADR, aucun document ne les réunit avec leur force (REV-420) |
+| V6.1.3 | conforme | `docs/securite/authentification-et-sessions.md` réunit toutes les voies (OIDC, clé d'API, jeton d'export, MCP, lien de partage, session d'outils, jeton de pipeline, soumission publique) avec leur force et leur durée ; chaque schéma OpenAPI y figure (`core/tests/test_asvs_documents.py`) |
 | V6.2.1 | conforme | `deploy/keycloak/geostudio-realm.json:2456` : length(12), au-dessus du minimum de 8 ; réappliqué à l'installation (`scripts/lib/common.sh:190`) |
 | V6.2.2 | conforme | Action requise UPDATE_PASSWORD active (`deploy/keycloak/geostudio-realm.json:2350`) et client account-console actif (`deploy/keycloak/geostudio-realm.json:532`), console de compte exposée sous /auth (`docker-compose.prod.yml:86`) |
 | V6.2.3 | partiel | Changement par l'action UPDATE_PASSWORD de Keycloak (`deploy/keycloak/geostudio-realm.json:2350`) : Keycloak 26 exige une ré-authentification récente plutôt que le mot de passe actuel dans le même formulaire, non vérifié dans le dépôt (REV-418) |
@@ -143,8 +143,8 @@
 | V6.3.4 | partiel | Le client admin-cli du realm geostudio autorise le ROPC (`deploy/keycloak/geostudio-realm.json:600`) sans la condition OTP admin ; le cœur refuse ces jetons faute d'audience geostudio-core (`core/app/auth/dependency.py:314`), mais la voie n'est pas documentée (REV-421) |
 | V6.4.1 | partiel | Mot de passe de l'admin Keycloak généré par CSPRNG (`scripts/lib/common.sh:141`, openssl rand) ; les jetons d'action émis par un admin vivent 12 h (`deploy/keycloak/geostudio-realm.json:24`) et rien n'impose un mot de passe initial temporaire (REV-420) |
 | V6.4.2 | conforme | Ni indice ni question secrète : aucune action requise ni authentificateur de ce type (`deploy/keycloak/geostudio-realm.json:2332`), Keycloak 26 n'en propose pas en natif |
-| V6.4.3 | partiel | Réinitialisation en libre-service désactivée (resetPasswordAllowed false, `deploy/keycloak/geostudio-realm.json:36`), faite par un admin ; si activée, le flux reset credentials garde l'OTP conditionnel (`deploy/keycloak/geostudio-realm.json:2107`) ; procédure admin non documentée (REV-420) |
-| V6.4.4 | non conforme | Aucune procédure documentée de preuve d'identité quand un utilisateur perd son OTP ; la remise à zéro se fait à la main par un admin (REV-420) |
+| V6.4.3 | conforme | Réinitialisation en libre-service désactivée (`deploy/keycloak/geostudio-realm.json:36`) ; procédure d'administrateur (vérification d'identité hors bande, mot de passe temporaire, fermeture des sessions) écrite dans `docs/securite/authentification-et-sessions.md` |
+| V6.4.4 | conforme | Procédure de perte d'OTP écrite dans `docs/securite/authentification-et-sessions.md` : vérification d'identité au niveau de l'enrôlement (comptes créés par un administrateur, inscription fermée), suppression de l'OTP, action CONFIGURE_TOTP, fermeture des sessions |
 | V6.5.1 | conforme | Code TOTP utilisable une seule fois : otpPolicyCodeReusable false (`deploy/keycloak/geostudio-realm.json:433`) |
 | V6.5.2 | non applicable | Aucun code de secours (lookup secret) proposé : seul le TOTP existe (`deploy/keycloak/geostudio-realm.json:2332`, aucune action requise de codes de récupération) |
 | V6.5.3 | conforme | Graines TOTP générées par Keycloak avec un CSPRNG (comportement natif de Keycloak 26), politique totp configurée en `deploy/keycloak/geostudio-realm.json:427` |
@@ -162,14 +162,14 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V7.1.1 | non conforme | Délais réglés (ssoSessionIdleTimeout 1800 s, ssoSessionMaxLifespan 36000 s, `deploy/keycloak/geostudio-realm.json:10`) mais aucun document ne les justifie au regard de NIST SP 800-63B (REV-420) |
-| V7.1.2 | non conforme | Nombre de sessions simultanées par compte ni documenté ni limité (aucune limite de sessions dans les flux de `deploy/keycloak/geostudio-realm.json:2166`) (REV-420) |
-| V7.1.3 | partiel | `docs/securite/modele-de-menace.md:157` décrit Keycloak et la synchronisation des désactivations, pas la coordination des durées de vie (jeton d'accès 300 s, session SSO, renouvellement silencieux du shell) (REV-420) |
+| V7.1.1 | conforme | Délais d'inactivité (1800 s) et absolu (36000 s) de `deploy/keycloak/geostudio-realm.json:10` justifiés au regard de NIST SP 800-63B AAL2 dans `docs/securite/authentification-et-sessions.md`, valeurs relues par `core/tests/test_asvs_documents.py` |
+| V7.1.2 | conforme | `docs/securite/authentification-et-sessions.md` fixe la règle : sessions simultanées non limitées (poste et terminal de collecte), fermeture par l'utilisateur dans la console de compte ou par l'administrateur ; aucun limiteur de sessions dans les flux (`deploy/keycloak/geostudio-realm.json:2166`) |
+| V7.1.3 | conforme | Coordination documentée dans `docs/securite/authentification-et-sessions.md` : jeton d'accès de 300 s en mémoire du shell, session SSO qui borne le renouvellement, cœur sans état qui relit is_active, synchronisation des désactivations (`core/app/compliance/identity_sync.py:116`) |
 | V7.2.1 | conforme | Le cœur vérifie chaque jeton côté serveur : signature JWKS, aud, iss (`core/app/auth/dependency.py:310`) ; clés d'API vérifiées par condensat en base (`core/app/apikeys/service.py:142`) |
 | V7.2.2 | conforme | Sessions portées par des jetons OIDC émis à chaque connexion (`core/app/auth/dependency.py:304`) ; les clés d'API (`core/app/apikeys/service.py:58`) sont des accès de service expirables et révocables, pas des sessions interactives |
 | V7.2.3 | conforme | Seul jeton de référence, la clé d'API : secrets.token_urlsafe(32), 256 bits (`core/app/apikeys/service.py:58`), préfixe unique (`core/app/apikeys/models.py:26`) |
 | V7.2.4 | partiel | Chaque connexion refait un échange de code et produit de nouveaux jetons (`shell/src/auth/OidcAuthProvider.tsx:110`, response_type code) ; la déconnexion purge le stockage en mémoire (`shell/src/auth/OidcAuthProvider.tsx:49`) ; mais le cœur accepte encore le jeton d'accès précédent jusqu'à son expiration, aucune preuve que la ré-authentification y mette fin (REV-423) |
-| V7.3.1 | partiel | Inactivité bornée à 1800 s par ssoSessionIdleTimeout (`deploy/keycloak/geostudio-realm.json:10`), jeton d'accès de 300 s ; aucune décision documentée ne justifie ces valeurs (REV-420) |
+| V7.3.1 | conforme | Inactivité bornée à 1800 s (`deploy/keycloak/geostudio-realm.json:10`), jeton d'accès de 300 s ; décision et justification dans `docs/securite/authentification-et-sessions.md` |
 | V7.3.2 | partiel | Durée absolue bornée à 36000 s par ssoSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:11`), mais les sessions hors ligne n'ont pas de durée maximale (`deploy/keycloak/geostudio-realm.json:15`) (REV-421) |
 | V7.4.1 | partiel | La déconnexion termine la session Keycloak (`shell/src/auth/OidcAuthProvider.tsx:51`, signoutRedirect) ; un jeton d'accès déjà émis reste accepté par le cœur jusqu'à son expiration (≤ 300 s), sans liste de révocation (`core/app/auth/dependency.py:310`) (REV-423) |
 | V7.4.2 | conforme | Compte désactivé refusé partout (`core/app/users/repository.py:109`), clés, liens et webhooks révoqués (`core/app/compliance/accounts.py:131`), désactivation ou suppression Keycloak synchronisée en ≤ ~60 s (`core/app/compliance/identity_sync.py:116`) ; `core/tests/test_account_disable.py` |
@@ -185,8 +185,8 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V8.1.1 | partiel | `docs/guides/administration-et-roles.md:23` décrit la porte unique can() (privilège du rôle + propriétaire, partage, publication), règle écrite dans la docstring de `core/app/sharing/authorization.py:33` ; manque une matrice documentée « privilège par route » et la table complète de decide() (REV-428) |
-| V8.1.2 | partiel | `docs/guides/administration-et-roles.md:36` documente le masquage des champs en lecture par rôle ; la règle d'écriture (un PUT masqué conserve les champs sensibles, `core/app/features/routes.py:1224`) et le verdict data.view_sensitive (`core/app/collections/sensitive.py:4`) ne sont écrits que dans le code (REV-428) |
+| V8.1.1 | conforme | Matrice `docs/securite/matrice-autorisation.md` : table de decide() rejouée contre la fonction (`core/app/sharing/authorization.py:33`, `core/tests/test_asvs_documents.py`) et privilège par route généré depuis l'OpenAPI (`docs/reference/privileges-par-route.md`, `core/tests/test_reference_docs.py`) |
+| V8.1.2 | conforme | Règles de lecture et d'écriture des champs sensibles documentées dans `docs/securite/matrice-autorisation.md` : verdict unique (`core/app/collections/sensitive.py:4`), PUT masqué qui conserve les colonnes sensibles (`core/app/features/routes.py:1258`) |
 | V8.2.1 | conforme | Contrôle côté serveur par require_privilege (`core/app/roles/guards.py:26`), 403 cataloguée ; tout privilège sans garde serveur doit figurer dans une liste justifiée (`core/app/roles/privileges.py:72`) ; `core/tests/test_roles_privileges.py:20` (chaque privilège est gardé quelque part) ; chaque kind de config exige son privilège à l'écriture (`core/tests/test_configs_privilege_guard.py:215`) ; la matrice route par route reste à écrire (REV-428) |
 | V8.2.2 | conforme | Porte objet unique can() (`core/app/sharing/authorization.py:101`) : propriétaire, publication ou rôle de partage relu en base et filtré par tenant_id (`core/app/sharing/authorization.py:121`) ; collections via get_collection_for_read (`core/app/collections/routes.py:421`) ; `core/tests/test_sharing_decide.py` |
 | V8.2.3 | conforme | Champs sensibles retirés en base : rôle gis_rls_masked avec GRANT par colonne (`core/app/collections/ddl.py:96`) choisi par rls_scope (`core/app/features/rls.py:47`) ; en écriture, colonnes masquées ni validées ni écrites (`core/app/features/routes.py:1234`) ; `core/tests/test_features_masked_for_user.py` |
@@ -308,10 +308,10 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V15.1.1 | non conforme | `SECURITY.md:42` ne promet qu'un correctif « best-effort » sans délai : aucun délai de correction par sévérité pour les composants tiers ni pour les mises à jour (REV-426) |
+| V15.1.1 | conforme | Délais de correction par sévérité pour le code et les composants tiers dans `SECURITY.md` (section Délais de correction), vérifiés par `core/tests/test_asvs_documents.py` |
 | V15.1.2 | conforme | SBOM CycloneDX par image généré et attesté (`.github/workflows/_build-and-push.yml:214`, `.github/workflows/_build-and-push.yml:222`), release en échec s'il en manque un (`.github/workflows/release.yml:388`) ; dépendances figées par uv.lock (`core/Dockerfile:50`) et suivies par Dependabot (`.github/dependabot.yml:16`) |
 | V15.1.3 | partiel | Le modèle de menace liste des DoS par surface (rendu WMS, recherches coûteuses, statement_timeout : `docs/securite/modele-de-menace.md:101`, `docs/securite/modele-de-menace.md:175`) ; aucun inventaire des fonctions coûteuses avec leurs budgets de temps (export, agrégats, SQL Lab, pipelines) (REV-427) |
-| V15.2.1 | partiel | pip-audit strict avec exceptions commentées (`.github/workflows/ci.yml:297`), Trivy bloquant sur les CRITICAL corrigeables (`.github/workflows/_build-and-push.yml:182`) ; sans délais documentés (V15.1.1), leur respect n'est pas vérifiable (REV-426) |
+| V15.2.1 | conforme | Délais documentés (`SECURITY.md`) et portes de détection : pip-audit strict (`.github/workflows/ci.yml:309`), npm audit (`.github/workflows/ci.yml:560`), Trivy bloquant sur les CRITICAL corrigeables (`.github/workflows/_build-and-push.yml:182`), Dependabot (`.github/dependabot.yml`) |
 | V15.2.2 | conforme | statement_timeout et délai de transaction inactive de l'API (`core/app/main.py:69`), plafond par requête sous RLS (`core/app/features/rls.py:61`), mémoire et threads DuckDB bornés (`core/app/analytics/duckdb_conn.py:50`), file d'agrégats saturée en 429 (`core/app/bootstrap/errors.py:107`), limiteur par groupe de routes (`core/app/bootstrap/middleware.py:190`) |
 | V15.2.3 | partiel | Tests exclus de l'image (`core/.dockerignore:1`), dépendances sans le groupe dev (`core/Dockerfile:50`), scripts copiés sur liste blanche (`core/Dockerfile:70`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) ; Swagger /docs reste exposé en production (`core/app/main.py:106`) sans décision écrite (REV-452) |
 | V15.3.1 | conforme | Réponses construites par des modèles explicites, par exemple ItemRead (`core/app/items/schemas.py:28`) ; colonnes sensibles retirées pour un lecteur masqué (`core/app/features/routes.py:302`) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 108 |
-| partiel | 92 |
-| non conforme | 21 |
+| conforme | 124 |
+| partiel | 80 |
+| non conforme | 17 |
 | non applicable | 32 |
 | total | 253 |
