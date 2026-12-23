@@ -102,3 +102,14 @@ Rendu par le proxy TiTiler, mêmes gardes que les tuiles. **Aucune classe annonc
 `/raster/{id}` et non `/collections/{id}` (les collections OGC restent les tables vecteur), aucune ETS n'est
 jouée et Coverages Part 1 n'est pas une norme publiée. Preuve fonctionnelle : `tests/test_raster_ogc_maps_coverages.py`.
 La frontière « pas de WCS » (§ 4) est inchangée.
+
+## Amendement I03 (2026-12-23) : Records aligné sur STAC et DCAT-AP
+
+`/records/collections` expose deux collections de records : `catalog` (items du catalogue, AUD-048) et
+`datasets` (collections de données). Un record `datasets` est construit depuis les **mêmes champs** de la
+collection que la Collection STAC et le Dataset DCAT-AP (licence au format STAC : SPDX sinon `proprietary` ;
+dates d'emprise temporelle au format DCAT ; thème INSPIRE ; contact), derrière la **même porte de lecture**
+(`list_visible_collections`, `get_readable_collection`, 404 non fuyant) et la même emprise ; il pointe vers
+les trois autres représentations (`alternate` STAC et DCAT-AP, `describedby` ISO 19139, `items` Features).
+Aucune classe nouvelle : les classes Records déjà annoncées couvrent les deux collections, preuve
+`tests/test_records_datasets.py` en plus de `tests/test_records_routes.py`. Pas de CSW (§ 4 inchangé).

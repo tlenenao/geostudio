@@ -23161,7 +23161,9 @@ export interface operations {
                 limit?: number;
                 page?: number;
             };
-            header?: never;
+            header?: {
+                "X-Share-Link-Token"?: string | null;
+            };
             path: {
                 catalog_id: string;
             };
@@ -23210,7 +23212,9 @@ export interface operations {
     get_record_v1_records_collections__catalog_id__items__record_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Share-Link-Token"?: string | null;
+            };
             path: {
                 catalog_id: string;
                 record_id: string;

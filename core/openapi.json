@@ -35319,6 +35319,22 @@
               "title": "Page",
               "type": "integer"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
           }
         ],
         "responses": {
@@ -35364,6 +35380,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
           },
           {}
         ],
@@ -35394,6 +35413,22 @@
               "title": "Record Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
           }
         ],
         "responses": {
@@ -35439,6 +35474,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
           },
           {}
         ],

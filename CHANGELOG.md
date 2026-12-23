@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OGC API Records `datasets` collection aligned with STAC and DCAT-AP (I03)**: `GET /v1/records/collections`
+  now lists `catalog` (items) and `datasets` (data collections). Each `datasets` record is built from the same
+  collection metadata as `/v1/stac/collections/{id}` and `/v1/dcat/datasets/{id}` (title, description, keywords,
+  STAC-style SPDX license, INSPIRE theme, contact, temporal interval, extent), behind the same read gate, and links
+  to them (`alternate`), to the ISO 19139 record (`describedby`) and to the Features items (`items`); `q`, `bbox`
+  (antimeridian-aware), `type`, `limit`/`page` filters. No new conformance class.
 - **OGC API Maps and Coverages subset on rasters (I02)**: with `CORE_RASTER_ENABLED`, `GET /v1/raster/{item_id}/map`
   renders a hosted COG over a CRS84 `bbox` (`width`/`height`, `f=png|jpeg`, `Content-Crs`/`Content-Bbox` headers)
   and `GET /v1/raster/{item_id}/coverage` returns raw values as GeoTIFF in the native CRS (`bbox`, `width`+`height`,
