@@ -32,32 +32,39 @@ def test_geocode_finds_a_monaco_address(duck, loopback_egress, monkeypatch):
     assert 7.40 < lon < 7.44 and 43.72 < lat < 43.76
 
 
-def test_route_and_isochrone_against_valhalla(duck, monkeypatch, rs_session, rs_tenant, rs_user):
+@pytest.fixture()
+def monaco_points(duck, monkeypatch, rs_session, rs_tenant, rs_user):
     monkeypatch.setenv("CORE_ROUTING_URL", real_url("valhalla"))
     reset_settings()
-    actor = PostgresSecretResolver(rs_session, rs_tenant.id, rs_user)
     duck.execute(
         "CREATE TABLE pts AS SELECT 1 AS id, ST_Point(7.4197, 43.7311) AS geometry, "
         "7.4280 AS dlon, 43.7397 AS dlat"
     )
+    return PostgresSecretResolver(rs_session, rs_tenant.id, rs_user)
+
+
+def test_route_against_valhalla(duck, monaco_points):
     routing.execute_route(
         duck,
         input_view="pts",
         view_name="r",
         params={"destLonColumn": "dlon", "destLatColumn": "dlat"},
-        secret_resolver=actor,
+        secret_resolver=monaco_points,
         input_srid=4326,
     )
     km, gtype = duck.execute(
         "SELECT route_distance_km, ST_GeometryType(geometry) FROM r"
     ).fetchone()
     assert 0.5 < km < 5 and gtype == "LINESTRING"
+
+
+def test_isochrone_against_valhalla(duck, monaco_points):
     routing.execute_isochrone(
         duck,
         input_view="pts",
         view_name="i",
         params={"minutes": [5]},
-        secret_resolver=actor,
+        secret_resolver=monaco_points,
         input_srid=4326,
     )
     n, gtype, area = duck.execute(
