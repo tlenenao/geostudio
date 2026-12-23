@@ -63,6 +63,28 @@ jobs:
           COMPOSE_PROJECT_NAME: geostudio
         run: docker compose down -v --remove-orphans || true
 
+  # R12 (#311) : tableau de suivi des 7 nuits vertes (V10/V13) dans le résumé du run, nuit
+  # courante comprise (elle n'est pas encore « completed » pour gh run list).
+  board:
+    needs: journeys
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Tableau de suivi des nocturnes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Seuls les runs planifiés comptent pour la porte : un workflow_dispatch ne s'ajoute pas.
+          CURRENT: ${{ github.event_name == 'schedule' && needs.journeys.result || '' }}
+        run: python3 scripts/release/nightly_board.py --current "$CURRENT" >> "$GITHUB_STEP_SUMMARY"
+
   notify:
     needs: journeys
     # always() : un timeout (120 min) ou une annulation de journeys notifie aussi, failure() ne le voit pas.

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
+- **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights
+  series (gates V10/V13), night by night with missed nights flagged, in its run summary; a red night still opens the issue.
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
 - **Security self-assessment** (`docs/securite/auto-evaluation-1.0.md`) and the persona evaluation protocol
   (`docs/revue/personas-1.0/`).
