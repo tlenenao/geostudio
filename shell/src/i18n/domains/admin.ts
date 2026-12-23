@@ -77,6 +77,7 @@ export const admin = {
   "roles.privilege.complianceManage": "Purger toutes les données d'un tenant (RGPD, irréversible)",
   "roles.privilege.dataViewSensitive": "Voir les champs sensibles",
   "roles.privilege.adminQuotasManage": "Modifier les plafonds (quotas) du tenant",
+  "roles.privilege.adminItemsModerate": "Dépublier un item publié par autrui (modération)",
   "roles.privilege.itemsPublish": "Publier un item (public ou catalogue)",
   // Repli défensif quand /roles/catalog renvoie une labelKey absente de ce
   // catalogue (dérive cœur/shell) — jamais une case à cocher sans libellé

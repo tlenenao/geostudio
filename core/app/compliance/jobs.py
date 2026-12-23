@@ -177,17 +177,20 @@ def sync_identity_states_task(timestamp: int) -> None:
     base = identity_sync.realm_base_from_jwks(settings.core_oidc_jwks_url or "")
     if not secret or base is None:
         return
+    # REV-459 : aucune session ouverte pendant les appels HTTP (une transaction PgBouncer
+    # épinglerait un backend jusqu'à N x 10 s) ; on relit, on ferme, on appelle, on rouvre.
+    with request_scoped_session(_session_factory()) as session:
+        candidates = identity_sync.credential_holder_subs(session)
+        candidates |= identity_sync.idp_disabled_subs(session)
     with httpx.Client(timeout=10) as client:
         token = identity_sync.fetch_admin_token(client, base, secret)
         disabled = identity_sync.fetch_disabled_subs(client, base, token)
-        with request_scoped_session(_session_factory()) as session:
-            candidates = identity_sync.credential_holder_subs(session)
-            candidates |= identity_sync.idp_disabled_subs(session)
-            deleted = identity_sync.fetch_deleted_subs(client, base, token, candidates - disabled)
-            counts = identity_sync.sync_identity_states(
-                session, disabled_subs=disabled, deleted_subs=deleted
-            )
-            session.commit()
+        deleted = identity_sync.fetch_deleted_subs(client, base, token, candidates - disabled)
+    with request_scoped_session(_session_factory()) as session:
+        counts = identity_sync.sync_identity_states(
+            session, disabled_subs=disabled, deleted_subs=deleted
+        )
+        session.commit()
     if any(counts):
         logging.getLogger(__name__).info(
             "synchro identité : %d désactivé(s), %d réactivé(s)", *counts

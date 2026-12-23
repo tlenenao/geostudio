@@ -21,9 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
+  administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
+  of private items), and the write is audited as `item.unpublish` with `moderation: true`.
 
 ### Changed
 
+- **Alert e-mail recipient (REV-445)**: an alert or report e-mail channel now takes exactly one valid address
+  (422 otherwise); stored configs written before stay readable.
+- **Keycloak identity sync (REV-459)**: no database session is held during the Keycloak HTTP calls, and the
+  disabled-users pagination is bounded (the tick fails instead of looping).
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.

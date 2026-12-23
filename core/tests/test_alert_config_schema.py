@@ -83,6 +83,36 @@ def test_alert_email_channel_requires_smtp_secret_name():
     assert config.alert.channels[0].smtpSecretName == "smtp-main"
 
 
+@pytest.mark.parametrize(
+    "to",
+    [
+        "",
+        "ops",
+        "ops@example",
+        "a@x.fr, b@y.fr",
+        "a@x.fr;b@y.fr",
+        "Ops <ops@x.fr>",
+        "a@x.fr\nBcc: z@y.fr",
+        "a@x.fr\n",
+    ],
+)
+def test_alert_email_recipient_is_a_single_address_rev445(to):
+    channel = {"kind": "email", "to": to, "smtpSecretName": "smtp-main"}
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(channels=[channel]))
+    # Relecture d'une config stockée avant la garde : jamais rendue illisible.
+    config = BuilderConfig.model_validate(
+        _base_alert(channels=[channel]), context={"lenient": True}
+    )
+    assert config.alert.channels[0].to == to
+
+
+def test_alert_email_recipient_is_bounded_rev445():
+    channel = {"kind": "email", "to": "a" * 250 + "@x.fr", "smtpSecretName": "smtp-main"}
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(channels=[channel]))
+
+
 def test_alert_message_template_rejects_an_unknown_placeholder():
     # Regression (final-review Finding 2): without this validator, a rule
     # referencing an unknown placeholder (or a malformed brace) saved fine
