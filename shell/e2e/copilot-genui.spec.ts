@@ -271,6 +271,7 @@ test.describe("UI générative du copilote (#281, ADR 0043)", () => {
     await enableCopilot(page);
     // Confiance de l'opérateur (`trusted`) ignorée : une surface éphémère impose la sandbox (§ 3).
     await page.route(PROBE_URL, (route) =>
+      // hors-contrat-openapi : module JS tiers servi à la sandbox, hors API du cœur
       route.fulfill({
         body: PROBE_JS,
         contentType: "application/javascript",

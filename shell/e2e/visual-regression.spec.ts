@@ -42,6 +42,7 @@ async function shot(target: Locator | Page, name: string, zone: Zone, mask: Loca
 async function stabilize(page: Page) {
   await page.clock.setFixedTime(new Date("2026-06-01T10:00:00Z"));
   await page.route("https://core.test/**", (r) =>
+    // hors-contrat-openapi : filet 404 de toute route non mockée, aucune réponse attendue
     fulfillRaw(r, { status: 404, json: { detail: "non mocké" } }),
   );
   await page.route("https://demotiles.maplibre.org/**", (r) => r.abort());
