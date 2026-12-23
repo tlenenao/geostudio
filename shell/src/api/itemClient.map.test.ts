@@ -1094,3 +1094,26 @@ test.each([
   const cfg = await makeClient().getMapConfig("77");
   expect((cfg.layers[0] as { symbology?: unknown }).symbology).toEqual(symbology);
 });
+
+// Q09 : défauts par kind de toFrontLayer (piège n°5 : chemin de lecture du sas).
+test("toFrontLayer : défauts raster/deck/tiles3d quand le cœur omet les champs optionnels", () => {
+  const base = { id: "l", title: "L", visible: true };
+  expect(toFrontLayer({ ...base, kind: "raster", tilesUrl: null })).toEqual({
+    ...base,
+    kind: "raster",
+    tilesUrl: "",
+  });
+  expect(toFrontLayer({ ...base, kind: "raster", tilesUrl: "t", opacity: 0 })).toMatchObject({
+    opacity: 0,
+  });
+  expect(toFrontLayer({ ...base, kind: "deck" })).toEqual({
+    ...base,
+    kind: "deck",
+    deckType: "heatmap",
+    dataUrl: "",
+  });
+  expect(toFrontLayer({ ...base, kind: "deck", props: { r: 1 } })).toMatchObject({
+    props: { r: 1 },
+  });
+  expect(toFrontLayer({ ...base, kind: "tiles3d" })).toEqual({ ...base, kind: "tiles3d", url: "" });
+});

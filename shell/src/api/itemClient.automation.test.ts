@@ -561,3 +561,58 @@ test("runPipeline envoie les paramètres et retryPipelineRun cible la route de r
   expect(retryBody).toEqual({ fromStart: true });
   expect(r).toEqual({ runId: "run-10" });
 });
+
+// Q09 : branches restantes du domaine pipelines (création sans itemId, prochaine exécution,
+// reprise par défaut, aperçu d'un brouillon jamais enregistré).
+test("createPipelineItem : le cœur ne renvoie pas d'itemId => erreur explicite", async () => {
+  server.use(
+    http.post("https://core.test/v1/configs", () =>
+      HttpResponse.json({ id: 1, kind: "pipeline", itemId: null }, { status: 201 }),
+    ),
+  );
+  await expect(
+    makeClient("tok").createPipelineItem({
+      title: "P",
+      owner: "o",
+      pipeline: { nodes: [], edges: [] } as never,
+    }),
+  ).rejects.toThrow(/no itemId/);
+});
+
+test("getPipelineNextRun : tz et itemId optionnels, encodés", async () => {
+  const urls: string[] = [];
+  server.use(
+    http.get("https://core.test/v1/pipelines/next-run", ({ request }) => {
+      urls.push(new URL(request.url).search);
+      return HttpResponse.json({ nextRun: "2026-01-01T00:00:00Z" });
+    }),
+  );
+  const client = makeClient("tok");
+  await client.getPipelineNextRun("0 * * * *");
+  await client.getPipelineNextRun("0 * * * *", "Europe/Paris", "p 1");
+  expect(urls).toEqual([
+    "?cron=0%20*%20*%20*%20*",
+    "?cron=0%20*%20*%20*%20*&tz=Europe%2FParis&itemId=p%201",
+  ]);
+});
+
+test("retryPipelineRun : reprise au point d'échec par défaut ; aperçu d'un brouillon sans item", async () => {
+  const bodies: unknown[] = [];
+  const paths: string[] = [];
+  server.use(
+    http.post("https://core.test/v1/pipelines/runs/r1/retry", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ runId: "r2" });
+    }),
+    http.post("https://core.test/v1/pipelines/preview", ({ request }) => {
+      paths.push(new URL(request.url).pathname + new URL(request.url).search);
+      return HttpResponse.json([]);
+    }),
+  );
+  const client = makeClient("tok");
+  await client.retryPipelineRun!("r1");
+  await client.retryPipelineRun!("r1", { fromStart: true });
+  expect(bodies).toEqual([{ fromStart: false }, { fromStart: true }]);
+  await client.previewPipeline(null, "n 1");
+  expect(paths).toEqual(["/v1/pipelines/preview?upTo=n%201"]);
+});

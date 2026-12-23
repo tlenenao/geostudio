@@ -612,3 +612,53 @@ test("attachmentFileUrl construit l'URL du proxy-read", () => {
     "https://core.test/v1/collections/col1/items/f1/attachments/att1/file",
   );
 });
+
+// Q09 : kit de collecte (ETag/304, erreur) et pièces jointes (Idempotency-Key, filtre par champ).
+test("getCollectKit : If-None-Match avec l'ETag, 304 => null, erreur => ApiError", async () => {
+  const seen: (string | null)[] = [];
+  let status = 200;
+  server.use(
+    http.get("https://core.test/v1/collections/c%201/collect-kit", ({ request }) => {
+      seen.push(request.headers.get("If-None-Match"));
+      if (status === 304) return new HttpResponse(null, { status: 304 });
+      if (status === 403) return HttpResponse.json({ title: "Interdit" }, { status: 403 });
+      return HttpResponse.json({ version: 1, etag: "e1" });
+    }),
+  );
+  const client = makeClient("tok");
+  expect(await client.getCollectKit!("c 1")).toMatchObject({ etag: "e1" });
+  status = 304;
+  expect(await client.getCollectKit!("c 1", "e1")).toBeNull();
+  status = 403;
+  await expect(client.getCollectKit!("c 1")).rejects.toMatchObject({ status: 403 });
+  expect(seen).toEqual([null, '"e1"', null]);
+});
+
+test("pièces jointes : confirmation idempotente, liste filtrée par champ, suppression", async () => {
+  const calls: string[] = [];
+  server.use(
+    http.post("https://core.test/v1/collections/c/items/f/attachments", ({ request }) => {
+      calls.push(`confirm ${request.headers.get("Idempotency-Key")}`);
+      return HttpResponse.json({ id: "a1" });
+    }),
+    http.get("https://core.test/v1/collections/c/items/f/attachments", ({ request }) => {
+      calls.push(`list ${new URL(request.url).searchParams.get("fieldKey")}`);
+      return HttpResponse.json({ attachments: [{ id: "a1" }] });
+    }),
+    http.delete("https://core.test/v1/collections/c/items/f/attachments/a1", () => {
+      calls.push("delete");
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const client = makeClient("tok");
+  const input = { key: "k", fieldKey: "photo", filename: "p.jpg", contentType: "image/jpeg" };
+  await client.confirmAttachmentUpload("c", "f", input, { idempotencyKey: "op-1" });
+  await client.confirmAttachmentUpload("c", "f", input);
+  expect(await client.listAttachments("c", "f", "pho to")).toEqual([{ id: "a1" }]);
+  await client.listAttachments("c", "f");
+  await client.deleteAttachment("c", "f", "a1");
+  expect(calls).toEqual(["confirm op-1", "confirm null", "list pho to", "list null", "delete"]);
+  expect(client.attachmentFileUrl("c", "f", "a1")).toBe(
+    "https://core.test/v1/collections/c/items/f/attachments/a1/file",
+  );
+});

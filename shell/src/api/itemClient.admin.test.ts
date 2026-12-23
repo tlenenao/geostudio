@@ -365,3 +365,40 @@ test("deleteSecret calls DELETE /secrets/{id}", async () => {
   await makeClient().deleteSecret("s1");
   expect(method).toBe("DELETE");
 });
+
+// Q09 : replis des réponses partielles (extensions, sources moissonnées, /health) et pagination.
+test("extensions et sources moissonnées : réponse sans liste => tableau vide", async () => {
+  server.use(
+    http.get("https://core.test/v1/extensions", () => HttpResponse.json({})),
+    http.get("https://core.test/v1/harvest/sources", () => HttpResponse.json({})),
+  );
+  const client = makeClient("tok");
+  expect(await client.listActiveExtensions()).toEqual([]);
+  expect(await client.listAllExtensions()).toEqual([]);
+  expect(await client.listHarvestSources()).toEqual([]);
+});
+
+test("getJobsBacklog : /health non versionné ; KO ou champ absent => null", async () => {
+  let reply: () => Response = () => HttpResponse.json({ jobsBacklog: { pending: 3 } });
+  server.use(http.get("https://core.test/health", () => reply()));
+  const client = makeClient("tok");
+  expect(await client.getJobsBacklog()).toEqual({ pending: 3 });
+  reply = () => HttpResponse.json({});
+  expect(await client.getJobsBacklog()).toBeNull();
+  reply = () => new HttpResponse(null, { status: 503 });
+  expect(await client.getJobsBacklog()).toBeNull();
+});
+
+test("listHarvestSourceRecords : limit/offset seulement s'ils sont fournis", async () => {
+  const urls: string[] = [];
+  server.use(
+    http.get("https://core.test/v1/harvest/sources/s1/records", ({ request }) => {
+      urls.push(new URL(request.url).search);
+      return HttpResponse.json({ records: [], total: 0 });
+    }),
+  );
+  const client = makeClient("tok");
+  await client.listHarvestSourceRecords("s1");
+  await client.listHarvestSourceRecords("s1", { limit: 0, offset: 20 });
+  expect(urls).toEqual(["", "?limit=0&offset=20"]);
+});

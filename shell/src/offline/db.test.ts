@@ -15,6 +15,7 @@ import {
   OutboxStorageError,
   PENDING_MAX_AGE_MS,
   SENT_KEEP_MS,
+  deleteBlobsOf,
   deleteEntry,
   enqueue,
   getEntry,
@@ -27,6 +28,7 @@ import {
   purgeKits,
   purgeOnSignOut,
   putKit,
+  touchKit,
   updateEntry,
 } from "./outbox";
 
@@ -290,4 +292,56 @@ test("kits : isolés par propriétaire, périmés après 14 jours, purgés sans 
   await purgeKits();
   expect(await getKit(A, `${A}:c1`, t0)).toBeUndefined();
   expect(await listEntries(A)).toHaveLength(1); // la file survit au logout
+});
+
+// Q09 : branches d'isolation et de tri restantes.
+test("deleteBlobsOf et touchKit d'un autre propriétaire ne touchent rien ; touchKit avance la fraîcheur", async () => {
+  const id = opId();
+  await enqueue(A, {
+    opId: id,
+    collectionId: "c",
+    payload,
+    blobs: [{ fieldKey: "p", kind: "image", file: photo() }],
+  });
+  await deleteBlobsOf(B, id);
+  expect(await listBlobs(A, id)).toHaveLength(1);
+  await deleteBlobsOf(A, id);
+  expect(await listBlobs(A, id)).toEqual([]);
+
+  await putKit(A, "k", kit(), 1000);
+  await touchKit(B, "k", 5000);
+  await touchKit(A, "absent", 5000);
+  expect((await getKit(A, "k", 1000))?.fetchedAt).toBe(1000);
+  await touchKit(A, "k", 5000);
+  expect((await getKit(A, "k", 5000))?.fetchedAt).toBe(5000);
+});
+
+test("pièces jointes : type vide => octet-stream ; tri par champ puis par nom", async () => {
+  const id = opId();
+  const untyped = new File([new Uint8Array(3)], "e.bin");
+  // Noms d'un même champ en ordre inverse : sans départage par nom, l'ordre suit les blobId
+  // aléatoires de l'index (1 chance sur 24 de tomber juste).
+  await enqueue(A, {
+    opId: id,
+    collectionId: "c",
+    payload,
+    blobs: [
+      { fieldKey: "a", kind: "file", file: photo(1, "z.jpg") },
+      { fieldKey: "p", kind: "file", file: untyped },
+      ...["d", "c", "b"].map((n) => ({
+        fieldKey: "p",
+        kind: "image" as const,
+        file: photo(1, `${n}.jpg`),
+      })),
+    ],
+  });
+  const blobs = await listBlobs(A, id);
+  expect(blobs.map((b) => `${b.fieldKey}/${b.name}`)).toEqual([
+    "a/z.jpg",
+    "p/b.jpg",
+    "p/c.jpg",
+    "p/d.jpg",
+    "p/e.bin",
+  ]);
+  expect(blobs[4].type).toBe("application/octet-stream");
 });

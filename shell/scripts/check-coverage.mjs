@@ -40,6 +40,33 @@ export function checkCoverage(summary, thresholds) {
   }));
 }
 
+/**
+ * Q09 : planchers par module sensible. `floors` = `{"src/auth/": {"branches": 90}}` ;
+ * pour chaque module, somme des `covered`/`total` des fichiers dont le chemin
+ * contient `/<module>` (coverage-summary.json indexe par chemin absolu). Un
+ * module sans fichier mesuré échoue (`measured: null`) : un préfixe faux ou un
+ * module renommé ne doit pas rendre le plancher silencieusement inopérant.
+ */
+export function checkModuleFloors(summary, floors) {
+  const failures = [];
+  for (const [module, metrics] of Object.entries(floors ?? {})) {
+    const files = Object.entries(summary).filter(([path]) => path.includes(`/${module}`));
+    for (const [metric, threshold] of Object.entries(metrics)) {
+      let covered = 0;
+      let total = 0;
+      for (const [, file] of files) {
+        covered += file[metric].covered;
+        total += file[metric].total;
+      }
+      const measured = files.length === 0 ? null : total === 0 ? 100 : (100 * covered) / total;
+      if (measured === null || measured < threshold) {
+        failures.push({ module, metric, measured, threshold });
+      }
+    }
+  }
+  return failures;
+}
+
 function main(summaryPath, thresholdPath) {
   const summary = JSON.parse(readFileSync(summaryPath, "utf-8"));
   const thresholds = parseThresholds(readFileSync(thresholdPath, "utf-8"));
@@ -53,7 +80,16 @@ function main(summaryPath, thresholdPath) {
     );
   }
 
-  if (failures.length > 0) {
+  const moduleFailures = checkModuleFloors(summary, thresholds.modules);
+  for (const f of moduleFailures) {
+    console.error(
+      f.measured === null
+        ? `ÉCHEC : module ${f.module} : aucun fichier mesuré (plancher ${f.metric} ${f.threshold}%)`
+        : `ÉCHEC : module ${f.module} : ${f.metric} ${f.measured.toFixed(2)}% < plancher ${f.threshold.toFixed(2)}%`,
+    );
+  }
+
+  if (failures.length > 0 || moduleFailures.length > 0) {
     for (const f of failures) {
       console.error(
         `ÉCHEC : couverture ${f.metric} ${f.measured.toFixed(2)}% < seuil ${f.threshold.toFixed(2)}%`,

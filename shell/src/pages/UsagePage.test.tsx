@@ -287,3 +287,84 @@ test("REV-285(f) : titre fourni par l'API d'usage, aucun GET /items par ligne", 
   expect(screen.getByText("Pipeline 01234567…")).toBeInTheDocument();
   expect(itemFetches).toBe(0);
 });
+
+// Q09 : tri par utilisateur/ressource/date (sens inversé au 2e clic), replis d'affichage,
+// pagination et erreurs de chargement.
+const task = (o: Record<string, unknown>) => ({
+  actorId: null,
+  objectType: "pipeline",
+  objectId: "p1",
+  createdAt: "2026-09-01T00:00:00Z",
+  ...o,
+});
+
+test("tasks.view_all : tri par colonne, inversion au 2e clic, replis acteur et action inconnue", async () => {
+  mockMe(["tasks.view", "tasks.view_all"]);
+  server.use(
+    http.get("https://core.test/v1/usage/tasks", () =>
+      HttpResponse.json({
+        tasks: [
+          task({
+            id: 1,
+            actorUsername: "bob",
+            action: "x.custom",
+            objectId: "b",
+            createdAt: "2026-09-02T00:00:00Z",
+          }),
+          task({ id: 2, actorId: "u-anon", action: "pipeline.run", objectId: "a" }),
+          task({ id: 3, action: "pipeline.run", objectId: "c", createdAt: "2026-09-03T00:00:00Z" }),
+        ],
+        total: 120,
+        page: 1,
+        pageSize: 50,
+      }),
+    ),
+    http.get("https://core.test/v1/usage/summary", () =>
+      HttpResponse.json({
+        byActor: [
+          { actorId: null, actorUsername: null, count: 4 },
+          { actorId: "u9", count: 2 },
+        ],
+        byResource: [],
+        totalActions: 6,
+        windowStart: "2026-08-01T00:00:00Z",
+        windowEnd: "2026-09-01T00:00:00Z",
+      }),
+    ),
+  );
+  render(<Harness />);
+  await screen.findByText("x.custom"); // action hors table de libellés : clé brute
+  expect(screen.getByText("u-anon")).toBeInTheDocument();
+  expect(screen.getByText("—")).toBeInTheDocument();
+  expect(await screen.findByText(/\? — 4/)).toBeInTheDocument();
+  expect(screen.getByText(/u9 — 2/)).toBeInTheDocument();
+
+  const firstCell = (col: number) =>
+    within(screen.getAllByRole("row")[1]).getAllByRole("cell")[col].textContent;
+  await userEvent.click(screen.getByRole("columnheader", { name: "Utilisateur" }));
+  expect(firstCell(0)).toBe("u-anon"); // tri sur le nom : sans nom ("") avant « bob »
+  await userEvent.click(screen.getByRole("columnheader", { name: "Utilisateur" }));
+  expect(firstCell(0)).toBe("bob");
+  await userEvent.click(screen.getByRole("columnheader", { name: "Ressource" }));
+  expect(firstCell(2)).toMatch(/a/);
+  await userEvent.click(screen.getByRole("columnheader", { name: "Date" }));
+  expect(firstCell(2)).toMatch(/a/); // 2026-09-01 en premier
+
+  // 120 tâches => 3 pages ; « Suivant » avance.
+  expect(screen.getByText(/1 \/ 3|1 sur 3/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+  expect(await screen.findByText(/2 \/ 3|2 sur 3/)).toBeInTheDocument();
+});
+
+test("erreurs de chargement : bannières de la liste et du résumé", async () => {
+  mockMe(["tasks.view", "tasks.view_all"]);
+  server.use(
+    http.get("https://core.test/v1/usage/tasks", () => new HttpResponse(null, { status: 500 })),
+    http.get("https://core.test/v1/usage/summary", () => new HttpResponse(null, { status: 500 })),
+  );
+  render(<Harness />);
+  expect(await screen.findByText("Échec du chargement des tâches.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Échec du chargement de l'usage de la plateforme."),
+  ).toBeInTheDocument();
+});

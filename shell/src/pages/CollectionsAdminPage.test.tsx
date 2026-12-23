@@ -588,3 +588,55 @@ test("« Enregistrer une table » est câblé à son panneau (aria-expanded/aria
   await userEvent.click(trigger);
   expectAriaWired(trigger, panelId, true);
 });
+
+// Q09 : tri sur chaque colonne (inversion au 2e clic), replis « — », erreur de chargement.
+test("tri par table, public, éditable, entités, propriétaire ; 2e clic inverse", async () => {
+  const a: CollectionAdminFixture = {
+    ...INCIDENTS,
+    id: "a",
+    title: "A",
+    tableName: "t_b",
+    isPublic: true,
+    editable: false,
+    featureCount: null,
+    owner: null,
+  };
+  const b: CollectionAdminFixture = {
+    ...INCIDENTS,
+    id: "b",
+    title: "B",
+    tableName: "t_a",
+    featureCount: 5,
+  };
+  server.use(
+    http.get("https://core.test/v1/collections", () => HttpResponse.json({ collections: [a, b] })),
+  );
+  render(<Harness />);
+  await screen.findByText("t_b");
+  expect(screen.getAllByText("—")).toHaveLength(2); // entités et propriétaire absents
+  const firstTitle = () =>
+    within(screen.getAllByRole("row")[1]).getAllByRole("cell")[0].textContent;
+  const sortBy = async (name: string) =>
+    userEvent.click(screen.getByRole("columnheader", { name }));
+  const cases: [string, string, string][] = [
+    ["Table", "B", "A"],
+    ["Public", "B", "A"],
+    ["Éditable", "A", "B"],
+    ["Entités", "A", "B"],
+    ["Propriétaire", "A", "B"],
+  ];
+  for (const [column, asc, desc] of cases) {
+    await sortBy(column);
+    expect(firstTitle(), `${column} asc`).toBe(asc);
+    await sortBy(column);
+    expect(firstTitle(), `${column} desc`).toBe(desc);
+  }
+});
+
+test("échec du chargement : bannière d'erreur", async () => {
+  server.use(
+    http.get("https://core.test/v1/collections", () => new HttpResponse(null, { status: 500 })),
+  );
+  render(<Harness />);
+  expect(await screen.findByText("Échec du chargement des collections.")).toBeInTheDocument();
+});

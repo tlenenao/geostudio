@@ -369,3 +369,111 @@ test("resolveClickFilter: sankey resolves source or target depending on the clic
   ).toEqual({ field: "destination", value: "Lyon" });
   expect(resolveClickFilter("sankey", props, { dataType: "edge", name: "Paris" })).toBeNull();
 });
+
+// Q09 : branches de repli (champs absents, valeurs non numériques, configurations partielles).
+const rec = (properties: Record<string, unknown>, id: string | number = 0): DataRecord => ({
+  id,
+  properties,
+});
+
+test("sans enregistrement : catégorie et séries vides, aucun plantage pour chaque type", () => {
+  for (const chartType of ["bar", "pie", "gauge", "radar", "heatmap", "boxplot", "funnel"]) {
+    expect(() => buildOption({ chartType }, [])).not.toThrow();
+  }
+  expect(series(buildOption({ chartType: "gauge" }, []))[0].data).toEqual([{ value: 0, name: "" }]);
+  expect(series(buildOption({ chartType: "pie" }, []))[0].encode).toEqual({
+    itemName: "",
+    value: "",
+  });
+});
+
+test("catégorie déduite : 1re colonne non numérique, sinon la 1re colonne", () => {
+  const allNumeric = buildOption({ chartType: "bar" }, [rec({ a: 1, b: 2 })]);
+  expect(series(allNumeric).map((s) => s.encode.x)).toEqual(["a"]);
+});
+
+test("valeurs non numériques et catégories absentes : 0 et chaîne vide", () => {
+  const rows = [rec({ v: "x" }), rec({ k: "b", v: "3" })];
+  const funnel = buildOption({ chartType: "funnel", categoryField: "k", valueField: "v" }, rows);
+  expect(series(funnel)[0].data).toEqual([
+    { name: "", value: 0 },
+    { name: "b", value: 3 },
+  ]);
+  const heat = buildOption({ chartType: "heatmap", categoryField: "k" }, rows) as {
+    xAxis: { data: string[] };
+  };
+  expect(heat.xAxis.data).toEqual(["", "b"]);
+  const radar = buildOption({ chartType: "radar", categoryField: "k" }, rows) as {
+    radar: { indicator: { name: string }[] };
+  };
+  expect(radar.radar.indicator.map((i) => i.name)).toEqual(["", "b"]);
+  const box = buildOption({ chartType: "boxplot", categoryField: "k" }, rows) as {
+    xAxis: { data: string[] };
+  };
+  expect(box.xAxis.data).toEqual(["", "b"]);
+});
+
+test("format de l'axe : unité seule, format seul, valeur non numérique", () => {
+  const fmtOf = (props: object) =>
+    (
+      buildOption({ chartType: "bar", ...props }, wide) as {
+        yAxis: { axisLabel: { formatter: (v: unknown) => string } };
+      }
+    ).yAxis.axisLabel.formatter;
+  expect(fmtOf({ yAxisUnit: "km" })(1234.5)).toBe("1234.5 km");
+  expect(fmtOf({ yAxisFormat: "grouped" })("n/a")).toBe("n/a");
+  expect(fmtOf({ yAxisFormat: "grouped" })(1234)).toMatch(/1.234/);
+});
+
+test("histogramme : bornes non numériques rendues telles quelles", () => {
+  const opt = buildOption({ chartType: "histogram" }, [rec({ bucketStart: "a", count: 2 })]) as {
+    xAxis: { data: string[] };
+  };
+  expect(opt.xAxis.data).toEqual(["NaN–NaN"]);
+});
+
+test("sankey sans encodings ni champ valeur : nœuds et liens vides, valeur 0", () => {
+  const opt = buildOption({ chartType: "sankey" }, [rec({ s: "A" })]);
+  expect(series(opt)[0].links).toEqual([{ source: "", target: "", value: 0 }]);
+});
+
+test("treemap : chemin manquant => « — », valeur déduite, sans niveaux => racines vides", () => {
+  const rows = [rec({ r: "N", v: 2 }), rec({ v: 3 })];
+  const tree = series(buildOption({ chartType: "treemap", encodings: { levels: ["r"] } }, rows))[0]
+    .data;
+  expect(tree).toEqual([
+    { name: "N", value: 2 },
+    { name: "—", value: 3 },
+  ]);
+  expect(series(buildOption({ chartType: "sunburst" }, rows))[0].data).toEqual([]);
+});
+
+test("advancedOption non objet (tableau JSON) : ignoré", () => {
+  const opt = buildOption({ chartType: "bar", advancedOption: "[1]" }, wide);
+  expect(Array.isArray(opt)).toBe(false);
+  expect(series(opt)).toHaveLength(2);
+});
+
+test("resolveClickFilter : cas limites sankey et treemap", () => {
+  const sankey = { encodings: { source: "s", target: "t" } };
+  expect(resolveClickFilter("sankey", sankey, { dataType: "edge", name: "A" })).toBeNull();
+  expect(resolveClickFilter("sankey", {}, { dataType: "node", name: "A" })).toBeNull();
+  expect(
+    resolveClickFilter("sankey", sankey, {
+      dataType: "node",
+      name: "B",
+      data: { _role: "target" },
+    }),
+  ).toEqual({ field: "t", value: "B" });
+  const tm = { encodings: { levels: ["a", "b"] } };
+  expect(resolveClickFilter("treemap", { encodings: {} }, { name: "x" })).toBeNull();
+  expect(resolveClickFilter("treemap", tm, {})).toBeNull();
+  expect(resolveClickFilter("treemap", tm, { name: "x" })).toEqual({ field: "a", value: "x" });
+  expect(
+    resolveClickFilter("sunburst", tm, {
+      name: "y",
+      treePathInfo: [{ name: "" }, { name: "" }, { name: "" }, { name: "" }],
+    }),
+  ).toEqual({ field: "b", value: "y" });
+  expect(resolveClickFilter("bar", { categoryField: "c" }, {})).toEqual({ field: "c", value: "" });
+});

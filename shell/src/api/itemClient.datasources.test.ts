@@ -957,3 +957,46 @@ test("exportDataSource résout une mesure {metric} du dataset pour un export sta
   );
   expect(posted!.measures).toEqual([{ field: "montant", agg: "sum", label: "rec" }]);
 });
+
+// Q09 : branches du corps d'agrégat (bbox invalide jamais envoyé, options numériques, mesures
+// partielles, ids de groupes multi-champs avec valeur absente).
+test("aggregate : bbox malformé abandonné, options numériques et mesures normalisées", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  server.use(
+    http.post("https://core.test/v1/collections/c/aggregate", async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json({ categoryKey: ["a", "b"], rows: [{ a: "x" }, { b: 2 }] });
+    }),
+  );
+  const client = makeClient();
+  const stats = (query: Record<string, unknown>): DataSource => ({
+    id: "s",
+    type: "statistics",
+    service: "core",
+    layer: "c",
+    query,
+  });
+  for (const bbox of ["1,2,3", "a,b,c,d"]) {
+    await client.queryDataSource(stats({ bbox, groupBy: ["a", "b"] }));
+  }
+  const rows = await client.queryDataSource(
+    stats({
+      groupBy: ["a", "b"],
+      bins: "5",
+      sample: "10",
+      p: 0,
+      measures: [{ agg: "count" }, { field: "pop", agg: "pct", label: "P", p: 0.9 }],
+      vide: "",
+      objet: { x: 1 },
+    }),
+  );
+  expect(bodies[0].bbox).toBeUndefined();
+  expect(bodies[1].bbox).toBeUndefined();
+  expect(bodies[2]).toMatchObject({ bins: 5, sample: 10, p: 0 });
+  expect(bodies[2].measures).toEqual([
+    { agg: "count" },
+    { field: "pop", agg: "pct", label: "P", p: 0.9 },
+  ]);
+  expect(bodies[2].filters).toBeUndefined();
+  expect(rows.map((r) => (r as { id: string }).id)).toEqual(["x|", "|2"]);
+});

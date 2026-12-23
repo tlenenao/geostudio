@@ -132,3 +132,46 @@ test("AUD-122 : instance sans fond externe -> fond vierge, rectangle dessine con
     "catalog-spatial-filter-rect-outline",
   ]);
 });
+
+// Q09 : alternative clavier (WCAG 2.1.1, P33.14) — validation des quatre champs.
+async function typeBbox(values: [string, string, string, string]) {
+  const labels = [/Ouest/, /Sud/, /Est/, /Nord/];
+  for (const [i, v] of values.entries()) {
+    const input = screen.getByLabelText(labels[i]);
+    await userEvent.clear(input);
+    if (v) await userEvent.type(input, v);
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Appliquer l'emprise" }));
+}
+
+test("champs clavier : une emprise valide est appliquée, le rectangle de la carte suit", async () => {
+  const onChange = vi.fn();
+  render(<CatalogSpatialFilter onChange={onChange} />);
+  await typeBbox(["1", "45", "2.5", "46"]);
+  expect(onChange).toHaveBeenLastCalledWith([1, 45, 2.5, 46]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: "Effacer" })).toBeEnabled();
+});
+
+test.each([
+  ["champ vide", ["1", "45", "", "46"]],
+  ["ouest >= est", ["3", "45", "2", "46"]],
+  ["sud >= nord", ["1", "47", "2", "46"]],
+  ["longitude hors bornes", ["-181", "45", "2", "46"]],
+  ["latitude hors bornes", ["1", "45", "2", "91"]],
+] as const)("champs clavier : %s => alerte, onChange non appelé", async (_l, values) => {
+  const onChange = vi.fn();
+  render(<CatalogSpatialFilter onChange={onChange} />);
+  await typeBbox([...values]);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+});
+
+test("le rectangle dessiné remplit les champs (arrondis à 1e-4)", () => {
+  render(<CatalogSpatialFilter onChange={() => {}} />);
+  act(() => {
+    mapInstances[0].fire("mousedown", { lngLat: { lng: 1.123456, lat: 45 } });
+    mapInstances[0].fire("mouseup", { lngLat: { lng: 2, lat: 46 } });
+  });
+  expect(screen.getByLabelText(/Ouest/)).toHaveValue(1.1235);
+});
