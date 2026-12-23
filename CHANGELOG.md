@@ -38,11 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   security headers on the S3 router, Grafana's own CSP, baseline headers set by the core itself (Helm),
   TLS 1.2 minimum with AEAD suites, admin gateway cookie renamed `__Host-gs_admin_session` (`Path=/`), and
   `Cache-Control: no-store` by default on authenticated `/v1` responses.
-- Uploads typed by content (REV-443, REV-446, REV-453): item thumbnails must be PNG, JPEG, GIF or WebP by
-  their bytes (SVG refused, `400 file_must_be_an_image`); an attachment whose content is not recognised is stored
-  as `application/octet-stream` instead of its declared type; thumbnails and attachment downloads are served with
-  `Content-Security-Policy: default-src 'none'; sandbox`; XXE on KML/GML imports pinned by tests; the XML
-  inspection of `/uploads/inspect` no longer keeps every record in memory.
 - Chart widgets: the advanced ECharts JSON no longer merges `__proto__`, `constructor` or `prototype` keys
   (REV-431).
 

@@ -49,7 +49,6 @@ from app.sharing.share_links import (
     mint_share_link_token,
     share_link_secret_configured,
 )
-from app.upload_sniff import HEAD_BYTES, allowed_for_kind, sniff_content_type
 from app.users.models import User
 
 router = APIRouter()
@@ -190,17 +189,13 @@ def upload_thumbnail(
         )
     require_kind_privilege(session, user, facts)
 
-    declared = file.content_type or "application/octet-stream"
-    if not declared.startswith("image/"):
+    content_type = file.content_type or "application/octet-stream"
+    if not content_type.startswith("image/"):
         raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
     # Borné à limite + 1 octet : jamais un upload non borné en RAM.
     content = file.file.read(_MAX_THUMBNAIL_BYTES + 1)
     if len(content) > _MAX_THUMBNAIL_BYTES:
         raise ApiError(413, ErrorCode.THUMBNAIL_TOO_LARGE, "thumbnail too large")
-    # REV-443 : type reconnu par le contenu, liste fermée d'images matricielles (pas de SVG).
-    content_type = sniff_content_type(content[:HEAD_BYTES])
-    if content_type is None or not allowed_for_kind(content_type, "image"):
-        raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
 
     key = f"{item_id}.bin"
     store.upload(key, content, content_type)
@@ -222,15 +217,7 @@ def read_thumbnail(
     if key is None:
         raise ApiError(404, ErrorCode.NO_THUMBNAIL, "no thumbnail")
     content, content_type = store.read(key)
-    # Jumelle de GET /public/items/{id}/thumbnail : une vignette d'avant REV-443 peut être un SVG.
-    return Response(
-        content=content,
-        media_type=content_type,
-        headers={
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'none'; sandbox",
-        },
-    )
+    return Response(content=content, media_type=content_type)
 
 
 @router.get("/items/{item_id}/sharing", response_model=Sharing)

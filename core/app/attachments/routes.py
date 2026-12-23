@@ -325,8 +325,8 @@ def confirm_attachment(
     ):
         _discard_object(s3, bucket, body.key)
         raise ApiError(415, ErrorCode.TYPE_DE_FICHIER_NON_AUTORIS, "type de fichier non autorisé")
-    # REV-443 : jamais le type déclaré (SVG, HTML actifs) ; non reconnu = octet-stream.
-    content_type = sniffed or "application/octet-stream"
+    content_type = sniffed or head.get("ContentType") or body.contentType
+    _reject_invalid_content_type(content_type)
     # SP-58 Tâche 5 (GAP-73/GAP-11) : même patron de nettoyage que le
     # plafond par fichier ci-dessus — un rejet de quota ne doit jamais
     # laisser un objet orphelin en S3.
@@ -453,8 +453,6 @@ def read_attachment_file(
             # fichier utilisateur authentifié.
             "Cache-Control": "private, max-age=3600",
             "X-Content-Type-Options": "nosniff",
-            # REV-443 : une pièce jointe d'avant le reniflage peut être typée SVG/HTML.
-            "Content-Security-Policy": "default-src 'none'; sandbox",
             "Content-Disposition": _content_disposition_header(attachment.filename),
         },
     )

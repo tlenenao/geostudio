@@ -358,26 +358,3 @@ def test_presign_refuses_oversized_or_unsized_attachment(client):
     too_big = 25 * 1024 * 1024 + 1
     assert api.post(url, json={**body, "size": too_big}).status_code == 413
     assert api.post(url, json=body).status_code == 422
-
-
-@pytest.mark.parametrize(
-    ("body", "declared"),
-    [
-        (b"<svg xmlns='http://www.w3.org/2000/svg'><script>x()</script></svg>", "image/svg+xml"),
-        (b"<html><script>alert(1)</script></html>", "text/html"),
-    ],
-)
-def test_confirm_never_keeps_an_unverified_declared_type(client, body, declared):
-    """REV-443 : champ `file` (sans `kind`) — un contenu que le reniflage ne reconnaît pas
-    n'est jamais typé sur l'en-tête déclaré (SVG ou HTML actifs) : octet-stream."""
-    api, _Session, tenant, _user, s3 = client
-    key = f"{tenant.id}/col1/f1/abc-x.svg"
-    s3.heads[key] = {"ContentLength": len(body), "ContentType": declared}
-    s3.bodies[key] = body
-
-    res = api.post(
-        "/v1/collections/col1/items/f1/attachments",
-        json={"key": key, "fieldKey": "photos", "filename": "x.svg", "contentType": declared},
-    )
-    assert res.status_code == 201
-    assert res.json()["contentType"] == "application/octet-stream"
