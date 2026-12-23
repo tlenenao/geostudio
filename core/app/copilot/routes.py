@@ -86,7 +86,12 @@ RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi"
 # ADR 0043 § 4 : montage d'une extension à hôtes ou effets déclarés, confirmé par clic humain et
 # jeton signé (utilisateur, id d'extension, uiSha256, 600 s). Nom réservé, comme le précédent.
 MOUNT_EXTENSION_OP = "mountExtension"
-_RESERVED_OPS = frozenset({RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP})
+# P03 : `confirmWrite` et `openCreatedItem` sont aussi émis par le cœur seul (proposition signée,
+# item créé) ; relayés depuis le LLM, ils feraient afficher au shell une confirmation ou une
+# navigation que le cœur n'a pas produite.
+_RESERVED_OPS = frozenset(
+    {RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP, "confirmWrite", "openCreatedItem"}
+)
 # ADR 0043 § 5 : « Enregistrer comme application » = `create_item` signé avec le document.
 SAVE_AS_TITLE_CHARS = 120
 SAVE_AS_DEFAULT_TITLE = "Tableau de bord du copilote"
@@ -265,24 +270,10 @@ _SURFACE_INTROS["reader"] = (
     "réponds en une ou deux phrases avec les chiffres obtenus."
 )
 
-# Outils serveur proposés par surface (surface absente = toute l'allowlist). `reader` et
-# `map_editor` n'offrent AUCUN outil d'écriture ; `create` ajoute les deux créations (toujours
-# confirmées par jeton signé, cf. COPILOT_WRITE_TOOL_NAMES).
-_READER_TOOLS = frozenset(
-    {"search_catalog", "list_items", "explain_dataset", "run_analytics_query"}
-)
-_SURFACE_SERVER_TOOLS: dict[str, frozenset[str]] = {
-    "reader": _READER_TOOLS,
-    "map_editor": _READER_TOOLS,
-    "create": _READER_TOOLS | {"create_item", "create_form_app"},
-}
-
 
 def _allowed_server_tools(surface: str) -> frozenset[str]:
-    allowed = _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES)
-    if SURFACES[surface].compose_ui:
-        return allowed | {"compose_ui"}
-    return allowed - {"compose_ui"}
+    caps = SURFACES[surface]
+    return caps.server_tools | {"compose_ui"} if caps.compose_ui else caps.server_tools
 
 
 def _system_message(
@@ -469,7 +460,7 @@ async def _run_turn(
         for tc in turn.tool_calls:
             refusal = None
             if tc.name in _RESERVED_OPS:
-                refusal = "refused: reserved name, call compose_ui instead"
+                refusal = "refused: reserved name"
             elif tc.name == "compose_ui" and "uiSha256" in ui_trace:
                 refusal = "refused: a single ephemeral UI per turn"
             if refusal is not None:

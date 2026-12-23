@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
+- Copilot per-surface authorization table (ADR 0043 § 2 bis) now carries the server tools of each surface and
+  is replayed by an exhaustive abuse matrix in CI; the LLM can no longer relay the core-only `confirmWrite`
+  and `openCreatedItem` operations to the shell.
 
 ### Breaking
 
