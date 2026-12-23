@@ -19,6 +19,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.outbox.emit import EVENT_TYPES
 from app.outbox.models import FileTrigger, OutboundWebhook, OutboxEvent
 from app.pipelines.service import require_pipeline_access, require_pipeline_config
@@ -54,13 +55,13 @@ def _iso(d: datetime | None) -> str | None:
     return d.replace(tzinfo=UTC).isoformat() if d else None
 
 
-class WebhookCreate(BaseModel):
+class WebhookCreate(InputModel):
     url: str = Field(min_length=1, max_length=2048)
     eventTypes: list[EventType] = Field(min_length=1)
     secretName: str = Field(min_length=1)  # secret `bearer_token` du coffre : clé HMAC
 
 
-class WebhookUpdate(BaseModel):
+class WebhookUpdate(InputModel):
     eventTypes: list[EventType] | None = Field(default=None, min_length=1)
     enabled: bool | None = None  # true = réactivation (remet le compteur d'échecs à zéro)
 
@@ -308,7 +309,7 @@ def replay_delivery(
 # --- déclencheurs fichier S3 ---
 
 
-class FileTriggerCreate(BaseModel):
+class FileTriggerCreate(InputModel):
     pipelineItemId: str
     secretName: str = Field(min_length=1)  # s3_credentials lié à un bucket
     prefix: str = Field(min_length=1)  # s3://bucket/préfixe/

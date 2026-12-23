@@ -165,3 +165,21 @@ def test_render_message_template_substitutes_simple_fields_only():
     for bad in ("{value:300000000}", "{value!s}", "{ruleName.upper}", "{ruleName[0]}", "{x}"):
         with pytest.raises(ValueError):
             render_message_template(bad, values)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"messageTemplate": "x" * 2001},
+        {"channels": [{"kind": "email", "to": "a" * 321, "smtpSecretName": "smtp"}]},
+        {"channels": [{"kind": "webhook", "url": "https://h.test/" + "a" * 2048}]},
+    ],
+)
+def test_alert_strings_are_bounded_at_write(overrides):
+    """REV-449 : bornes posées à l'écriture (document_validation), jamais à la relecture."""
+    from app.configs.document_validation import validate_document
+    from app.errors import ApiError
+
+    config = BuilderConfig.model_validate(_base_alert(**overrides))  # relecture : lisible
+    with pytest.raises(ApiError, match="at most"):
+        validate_document(config)

@@ -82,19 +82,34 @@ import type {
   TenantBasemapOut,
   WidgetItem,
 } from "./types";
+import type {
+  AnalysisRequest,
+  CollectionCreateInput,
+  CollectionPatchInput,
+  CreateEmptyCollectionInput,
+  ExtensionCreateInput,
+  ExtensionPatchInput,
+} from "./types";
 
 type G = components["schemas"];
 type Received<_Shell, _Core extends _Shell> = true;
-type Sent<_Shell extends _Core, _Core> = true;
+// REV-449 : le cœur refuse tout champ inconnu (extra="forbid") ; une clé du type envoyé absente
+// du schéma du cœur ferait un 422 à l'exécution, elle échoue donc ici à la compilation.
+type Sent<
+  _Shell extends _Core & { [K in Exclude<keyof _Shell, keyof _Core>]?: never },
+  _Core,
+> = true;
 
 export type _ItemFacets = Received<ItemFacets, G["ItemFacets"]>;
 export type _OwnerFacet = Received<OwnerFacet, G["OwnerFacet"]>;
 export type _KeywordFacet = Received<KeywordFacet, G["KeywordFacet"]>;
 export type _StatusFacet = Received<StatusFacet, G["StatusFacet"]>;
-export type _UpdatePatch = Sent<UpdatePatch, G["ItemUpdatePatch"]>;
+// baseUpdatedAt part en en-tête If-Match (items.ts), jamais dans le corps.
+export type _UpdatePatch = Sent<Omit<UpdatePatch, "baseUpdatedAt">, G["ItemUpdatePatch"]>;
 export type _GroupMember = Received<GroupMember, G["GroupMemberRead"]>;
 export type _GroupClaimMapping = Received<GroupClaimMapping, G["ClaimMappingRead"]>;
 export type _Sharing = Received<Sharing, G["Sharing"]>;
+export type _SharingSent = Sent<Sharing, G["Sharing"]>; // relu puis renvoyé tel quel (PUT)
 export type _ShareLinkInfo = Received<ShareLinkInfo, G["ShareLinkListItem"]>;
 export type _GeoLimit = Received<GeoLimit, G["GeoLimitRead"]>;
 export type _ApiKeySummary = Received<ApiKeySummary, G["ApiKeyRead"]>;
@@ -177,3 +192,15 @@ export type _LayerFilterClauseSent = Sent<LayerFilterClause, G["LayerFilterClaus
 export type _BaseMapSent = Sent<BaseMap, G["BaseMap"]>;
 export type _AppExportJobStatus = Received<AppExportJobStatus, G["AppExportJobStatus"]>;
 export type _CopilotMessageSent = Sent<CopilotMessage, G["CopilotMessage"]>;
+// REV-449 : corps de requête soumis à extra="forbid", dont le schéma publié (défauts requis) n'est
+// pas encore aligné (dto-parity.json « pending ») : seules les clés de premier niveau sont gardées (valeurs non comparées).
+type SentKeys<_Shell extends { [K in Exclude<keyof _Shell, keyof _Core>]?: never }, _Core> = true;
+export type _AnalysisRequestSent = SentKeys<AnalysisRequest, G["AnalysisRequest"]>;
+export type _CollectionCreateInputSent = SentKeys<CollectionCreateInput, G["CollectionCreate"]>;
+export type _CollectionPatchInputSent = SentKeys<CollectionPatchInput, G["CollectionPatch"]>;
+export type _CreateEmptyCollectionInputSent = SentKeys<
+  CreateEmptyCollectionInput,
+  G["EmptyCollectionCreate"]
+>;
+export type _ExtensionCreateInputSent = SentKeys<ExtensionCreateInput, G["ExtensionCreate"]>;
+export type _ExtensionPatchInputSent = SentKeys<ExtensionPatchInput, G["ExtensionPatch"]>;

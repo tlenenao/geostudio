@@ -24,6 +24,7 @@ from app.configs.schemas import PipelinePayload
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.ops.contracts import ops_catalog
 from app.pipelines.runtime import (
@@ -62,7 +63,7 @@ class RunResponse(BaseModel):
     runId: str
 
 
-class RunRequest(BaseModel):
+class RunRequest(InputModel):
     """Corps optionnel de POST /pipelines/{id}/run et /trigger (ARC-K2/F3).
 
     Les `params` sont conservés EN CLAIR dans pipeline_runs et l'audit : n'y mettez
@@ -100,7 +101,7 @@ class WebhookTokenSummary(BaseModel):
     lastUsedAt: str | None
 
 
-class PipelinePreviewRequest(BaseModel):
+class PipelinePreviewRequest(InputModel):
     pipeline: PipelinePayload | None = None
     # Valeurs de `{{param.x}}` pour l'aperçu (défauts déclarés sinon).
     params: dict[str, Any] | None = None
@@ -152,7 +153,7 @@ def get_pipeline_next_run(
     return NextRunResponse(nextRun=next_tick.isoformat(), scheduleSuspended=suspended)
 
 
-class RetryRequest(BaseModel):
+class RetryRequest(InputModel):
     # True : rejoue tout depuis le début (« Rejouer ») ; False : reprend au nœud en échec.
     fromStart: bool = False
 
@@ -386,7 +387,7 @@ _GEOM_MULTI = {
 _RESERVED_TARGET_COLUMNS = {"geometry", "id", "tenant_id", "geom"}
 
 
-class TargetCollectionRequest(BaseModel):
+class TargetCollectionRequest(InputModel):
     title: str = Field(min_length=1, max_length=200)
     pipeline: PipelinePayload
     writerNodeId: str
@@ -460,7 +461,7 @@ def create_pipeline_target_collection_route(
     return TargetCollectionCreated(collectionId=target.id)
 
 
-class PipelineDraftPreviewRequest(BaseModel):
+class PipelineDraftPreviewRequest(InputModel):
     pipeline: PipelinePayload
     params: dict[str, Any] | None = None
 

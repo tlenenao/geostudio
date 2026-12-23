@@ -16,6 +16,7 @@ from app.geocoding import jobs as geocode_jobs
 from app.geocoding.batch import MAX_BATCH, BatchBusy, BatchRow, geocode_batch
 from app.geocoding.egress import EgressBlockedError
 from app.geocoding.provider import Geocoder, GeocodeResult, get_geocoder
+from app.input_model import InputModel
 from app.jobs.enqueue import enqueue
 from app.roles.guards import RequirePrivilege, require_privilege
 from app.roles.privileges import Privilege
@@ -54,7 +55,7 @@ def geocode(
         ) from exc
 
 
-class BatchRequest(BaseModel):
+class BatchRequest(InputModel):
     addresses: list[str] = Field(min_length=1, max_length=MAX_BATCH)
 
 
@@ -119,7 +120,7 @@ def geocode_many(
     )
 
 
-class GeocodeJobRequest(BaseModel):
+class GeocodeJobRequest(InputModel):
     addresses: list[str] = Field(min_length=1, max_length=geocode_jobs.MAX_JOB_ADDRESSES)
 
 

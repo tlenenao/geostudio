@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.input_model import InputModel
 from app.raster.zonal import MAX_POLYGONS
 
 Stat = Literal["count", "min", "max", "mean", "sum", "std"]
@@ -15,7 +16,7 @@ def _safe_filename(v: str) -> str:
     return v
 
 
-class RasterPresignRequest(BaseModel):
+class RasterPresignRequest(InputModel):
     filename: str = Field(min_length=1, max_length=255)
 
     _check_filename = field_validator("filename")(_safe_filename)
@@ -29,7 +30,7 @@ class RasterPresignResponse(BaseModel):
     key: str
 
 
-class RasterUploadCreate(BaseModel):
+class RasterUploadCreate(InputModel):
     key: str = Field(min_length=1)
     filename: str = Field(min_length=1, max_length=255)
 
@@ -79,7 +80,7 @@ class RasterPointValue(BaseModel):
     bandNames: list[str]
 
 
-class ZonalStatsRequest(BaseModel):
+class ZonalStatsRequest(InputModel):
     # GeoJSON FeatureCollection / Feature / Polygon / MultiPolygon, OU une collection
     # (ses polygones lisibles par l'appelant) — exactement l'un des deux.
     geojson: dict | None = None

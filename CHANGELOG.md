@@ -46,9 +46,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as `application/octet-stream` instead of its declared type; thumbnails and attachment downloads are served with
   `Content-Security-Policy: default-src 'none'; sandbox`; XXE on KML/GML imports pinned by tests; the XML
   inspection of `/uploads/inspect` no longer keeps every record in memory.
+- Chart widgets: the advanced ECharts JSON no longer merges `__proto__`, `constructor` or `prototype` keys
+  (REV-431).
 
 ### Breaking
 
+- **Strict request bodies (REV-449, ASVS V2.2.1)**: every JSON request body now refuses unknown fields (422
+  `extra_forbidden`, published as `additionalProperties: false`) and bounds its strings (`maxLength`: 4096 by
+  default, 20 000 for descriptions, abstracts, lineage and analyst SQL, 16 384 inside secret payloads). Alert
+  configs bound `messageTemplate` (2000), the e-mail recipient (320) and the webhook URL (2048) on write.
 - **ACME ingress (REV-434)**: port 80 now redirects the shell only; plain-HTTP calls to `/api` (including `/mcp`),
   `/.well-known` and the S3 host get a 404 instead of a silent redirect to HTTPS.
 - **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 from pydantic import BaseModel, Field
 
+from app.input_model import InputModel
 
-class ApiKeyCreate(BaseModel):
+
+class ApiKeyCreate(InputModel):
     name: str = Field(min_length=1, max_length=100)
     expiresInDays: int = Field(default=90, ge=1, le=365)
     # AUD-091 : sous-ensemble des privilèges du créateur ; None = tous les siens.

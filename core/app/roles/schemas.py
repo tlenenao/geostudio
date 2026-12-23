@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, StringConstraints, field_validator
 
+from app.input_model import InputModel
+
 RoleName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
@@ -18,14 +20,14 @@ class RoleRead(BaseModel):
     privileges: list[str]
 
 
-class RoleCreate(BaseModel):
+class RoleCreate(InputModel):
     name: RoleName
     privileges: list[str]
 
     _dedupe_privileges = field_validator("privileges")(_dedupe)
 
 
-class RolePatch(BaseModel):
+class RolePatch(InputModel):
     name: RoleName | None = None
     privileges: list[str] | None = None
 

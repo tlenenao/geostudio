@@ -5,8 +5,9 @@ import re
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, Field, field_validator, model_validator
 
+from app.input_model import InputModel
 from app.settings import get_settings
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
@@ -90,7 +91,7 @@ _DEFAULT_TYPES: dict[str, tuple[type, ...]] = {
 }
 
 
-class ExtensionProp(BaseModel):
+class ExtensionProp(InputModel):
     name: str
     type: Literal["string", "number", "boolean", "dataSource"]
     label: str
@@ -118,16 +119,16 @@ def _unique_prop_names(props: list[ExtensionProp] | None) -> list[ExtensionProp]
 PropList = Annotated[list[ExtensionProp], AfterValidator(_unique_prop_names)]
 
 
-class ExtensionPermissions(BaseModel):
+class ExtensionPermissions(InputModel):
     collections: list[str] | Literal["all"] = "all"
 
 
-class ExtensionSize(BaseModel):
+class ExtensionSize(InputModel):
     w: int = Field(gt=0)
     h: int = Field(gt=0)
 
 
-class ExtensionCreate(BaseModel):
+class ExtensionCreate(InputModel):
     id: str = Field(min_length=1, max_length=100)
     tag: Tag
     label: Label
@@ -146,7 +147,7 @@ class ExtensionCreate(BaseModel):
     isolation: Isolation = "sandbox"
 
 
-class ExtensionPatch(BaseModel):
+class ExtensionPatch(InputModel):
     tag: Tag | None = None
     label: Label | None = None
     moduleUrl: ModuleUrl | None = None

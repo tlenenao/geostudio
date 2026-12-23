@@ -3,10 +3,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.input_model import InputModel
+
 Cardinality = Literal["one_to_one", "one_to_many", "many_to_many"]
 
 
-class RelationCreate(BaseModel):
+class RelationCreate(InputModel):
     name: str = Field(min_length=1, max_length=100)
     cardinality: Cardinality
     parentCollectionId: str

@@ -31,6 +31,7 @@ from app.collections.introspection import (
 from app.collections.provisioning import create_empty_collection
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelineEdge, PipelineNode, PipelinePayload
+from app.input_model import InputModel
 from app.pipelines import compiler
 from app.pipelines.runtime import PipelineRuntimeError, preview_pipeline, run_pipeline
 from app.roles.guards import require_privilege
@@ -295,7 +296,7 @@ def tool_catalog() -> list[dict[str, Any]]:
 # --- exécution ----------------------------------------------------------------------------------------
 
 
-class AnalysisRequest(BaseModel):
+class AnalysisRequest(InputModel):
     tool: str
     params: dict[str, Any] = Field(default_factory=dict)
     otherCollectionId: str | None = None

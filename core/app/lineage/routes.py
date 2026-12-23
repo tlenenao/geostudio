@@ -13,6 +13,7 @@ from app.auth.dependency import forbid_api_key, get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.lineage import dependencies, service
 from app.lineage.service import NodeKey
 from app.users.models import User
@@ -92,7 +93,7 @@ class DependencyReportRead(LineageRead):
     issues: list[IssueRead]
 
 
-class FixRequest(BaseModel):
+class FixRequest(InputModel):
     fixIds: list[str] = Field(min_length=1, max_length=100)
 
 

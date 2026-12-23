@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.catalog.metadata import validate_language_id, validate_license_id
+from app.input_model import LONG_TEXT_MAX_LENGTH, InputModel
 
 ContentStatus = Literal["none", "authoritative", "deprecated"]
 
@@ -78,9 +79,9 @@ class ItemFacets(BaseModel):
     statuses: list[StatusFacet] = []
 
 
-class ItemUpdatePatch(BaseModel):
+class ItemUpdatePatch(InputModel):
     title: str | None = None
-    abstract: str | None = None
+    abstract: str | None = Field(default=None, max_length=LONG_TEXT_MAX_LENGTH)
     keywords: list[str] | None = None
     isPublished: bool | None = Field(default=None)
     slug: str | None = None

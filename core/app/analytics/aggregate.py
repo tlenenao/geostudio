@@ -33,10 +33,11 @@ from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, 
 from app.analytics.snapshot import cut_seconds, latest_per_key, latest_snapshot
 from app.collections.introspection import TableInfo
 from app.filter_values import split_in_values
+from app.input_model import InputModel
 from app.sql_ident import quote_ident_duckdb as _qi
 
 
-class AggregateMeasure(BaseModel):
+class AggregateMeasure(InputModel):
     field: str | None = None
     agg: str = "count"
     label: str | None = None
@@ -49,7 +50,7 @@ class AggregateMeasure(BaseModel):
     metric: str | None = None
 
 
-class AggregateRequestBody(BaseModel):
+class AggregateRequestBody(InputModel):
     groupBy: str | list[str] | None = None
     split: str | None = None
     agg: str = "count"

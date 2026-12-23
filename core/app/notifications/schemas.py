@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from pydantic import BaseModel
 
+from app.input_model import InputModel
+
 
 class NotificationRead(BaseModel):
     id: str
@@ -29,5 +31,5 @@ class NotificationPreferenceRead(BaseModel):
     value: str
 
 
-class NotificationPreferencePatch(BaseModel):
+class NotificationPreferencePatch(InputModel):
     value: str

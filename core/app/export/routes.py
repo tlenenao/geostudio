@@ -26,6 +26,7 @@ from app.export.jobs import render_export_task
 # SP-17a, finding Important task 7, fix round 1).
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
+from app.input_model import InputModel
 from app.items import repository as items_repo
 from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
@@ -37,7 +38,7 @@ from app.users.models import User
 router = APIRouter()
 
 
-class CreateExportRequest(BaseModel):
+class CreateExportRequest(InputModel):
     itemId: str
     format: str
     # ARC-26 / ARC-30 (PDF d'app seulement) : fiche d'une entité, ou atlas.

@@ -82,6 +82,13 @@ def test_create_group_refuses_a_reader_with_no_privilege(client):
     assert response.status_code == 403, response.text
 
 
+def test_unknown_field_is_a_422(client):
+    """REV-449 : un champ inconnu n'est plus ignoré en silence."""
+    response = client.post("/v1/groups", json={"name": "g", "ownerId": "intrus"})
+    assert response.status_code == 422
+    assert "ownerId" in response.text
+
+
 def test_add_member(client):
     group_id = client.post("/v1/groups", json={"name": "Reviewers"}).json()["id"]
     with client.session_factory() as session:

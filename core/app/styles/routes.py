@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.auth.dependency import get_current_user
 from app.errors import ApiError, code_for_status
+from app.input_model import InputModel
 from app.styles.model import style_from_symbology
 from app.styles.sld import style_to_sld
 from app.styles.sld_import import MAX_SLD_CHARS, SldImportError, sld_to_paint
@@ -19,7 +20,7 @@ from app.users.models import User
 router = APIRouter(prefix="/styles", tags=["styles"])
 
 
-class SldExportBody(BaseModel):
+class SldExportBody(InputModel):
     symbology: dict | None = None
     geometryKind: Literal["point", "line", "polygon"] = "polygon"
     name: str = Field(default="layer", min_length=1, max_length=100)
@@ -41,7 +42,7 @@ def export_sld(body: SldExportBody, _user: User = Depends(get_current_user)) -> 
     )
 
 
-class SldImportBody(BaseModel):
+class SldImportBody(InputModel):
     sld: str = Field(min_length=1, max_length=MAX_SLD_CHARS)
     geometryKind: Literal["point", "line", "polygon"] = "polygon"
 

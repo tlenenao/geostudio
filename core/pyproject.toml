@@ -529,6 +529,7 @@ source_modules = [
     "app.tile_proxy",
     "app.i18n_core",
     "app.bbox",
+    "app.input_model",
     "app.errors",
     "app.settings",
     "app.filter_values",

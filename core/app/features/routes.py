@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from opentelemetry import metrics
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from shapely.geometry import shape
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -71,6 +71,7 @@ from app.features.validation import validate_for_write
 from app.filter_values import fold_query_filters
 from app.history import service as history
 from app.i18n_core import with_default_tz
+from app.input_model import InputModel
 from app.ogc_crs import SUPPORTED_EPSG, crs_uri
 from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
@@ -96,8 +97,8 @@ _sql_queries_counter = _meter.create_counter(
 )
 
 
-class SqlQueryBody(BaseModel):
-    sql: str
+class SqlQueryBody(InputModel):
+    sql: str = Field(max_length=20_000)  # même borne que les requêtes enregistrées
 
 
 class SqlQueryResponse(BaseModel):

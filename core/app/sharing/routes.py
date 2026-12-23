@@ -11,6 +11,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.roles.guards import (
     RequirePrivilege,
     has_privilege,
@@ -25,11 +26,11 @@ from app.users.models import User
 router = APIRouter()
 
 
-class CreateGroupRequest(BaseModel):
+class CreateGroupRequest(InputModel):
     name: str = Field(min_length=1, max_length=200)
 
 
-class RenameGroupRequest(BaseModel):
+class RenameGroupRequest(InputModel):
     name: str = Field(min_length=1, max_length=200)
 
 
@@ -61,7 +62,7 @@ def _group_read(group: Group, *, user: User, as_admin: bool) -> GroupRead:
     )
 
 
-class AddMemberRequest(BaseModel):
+class AddMemberRequest(InputModel):
     userId: str
 
 
@@ -245,7 +246,7 @@ class ClaimMappingRead(BaseModel):
     claimValue: str
 
 
-class ClaimMappingCreate(BaseModel):
+class ClaimMappingCreate(InputModel):
     groupId: str
     claimValue: str = Field(min_length=1, max_length=256)
 

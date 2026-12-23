@@ -3,6 +3,7 @@
 from pydantic import BaseModel, Field
 
 from app.configs.schemas import ConfigKind
+from app.input_model import InputModel
 
 
 class SampleInfo(BaseModel):
@@ -20,7 +21,7 @@ class LoadedSample(BaseModel):
     mapItemId: str | None
 
 
-class TemplateInstanceRequest(BaseModel):
+class TemplateInstanceRequest(InputModel):
     title: str = Field(min_length=1, max_length=200)
     withSample: bool = False
     slug: str | None = Field(default=None, max_length=100)
@@ -31,5 +32,5 @@ class CreatedItem(BaseModel):
     kind: ConfigKind
 
 
-class DerivedDashboardRequest(BaseModel):
+class DerivedDashboardRequest(InputModel):
     title: str | None = Field(default=None, max_length=200)

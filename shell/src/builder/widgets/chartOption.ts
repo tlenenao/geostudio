@@ -31,6 +31,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+// REV-431 : clés du JSON utilisateur qui réécriraient un prototype, jamais fusionnées.
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 // Deep-merge plain objects (arrays and scalars from `override` win outright).
 function deepMerge(
   base: Record<string, unknown>,
@@ -38,6 +41,7 @@ function deepMerge(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
+    if (UNSAFE_KEYS.has(k)) continue;
     const cur = out[k];
     out[k] = isPlainObject(v) && isPlainObject(cur) ? deepMerge(cur, v) : v;
   }
