@@ -197,11 +197,11 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V9.1.1 | conforme | Signature vérifiée avant toute lecture des claims : OIDC (`core/app/auth/dependency.py:310`), MCP (`core/app/mcp/auth.py:36`), copilote (`core/app/copilot/mcp_token.py:65`), jeton d'export HMAC (`core/app/auth/export_tokens.py:82`) |
-| V9.1.2 | conforme | Liste d'algorithmes fixe par contexte : RS256 pour OIDC (`core/app/auth/dependency.py:313`, `core/app/mcp/auth.py:39`), HS256 à secret dédié pour l'export (`core/app/auth/export_tokens.py:83`) ; none jamais accepté |
+| V9.1.1 | conforme | Signature vérifiée avant toute lecture des claims : OIDC (`core/app/auth/dependency.py:310`), MCP (`core/app/mcp/auth.py:36`), copilote (`core/app/copilot/mcp_token.py:65`), jeton d'export HMAC (`core/app/auth/export_tokens.py:83`) |
+| V9.1.2 | conforme | Liste d'algorithmes fixe par contexte : RS256 pour OIDC (`core/app/auth/dependency.py:313`, `core/app/mcp/auth.py:39`), HS256 à secret dédié pour les jetons maison (`core/app/hmac_jwt.py:36`) ; none jamais accepté |
 | V9.1.3 | conforme | URL JWKS issue de la configuration (émetteur ou CORE_OIDC_JWKS_URL, `core/app/auth/dependency.py:203`) via un client borné (`core/app/jwks.py:23`) ; les en-têtes jku, x5u et jwk ne sont jamais utilisés |
 | V9.2.1 | conforme | PyJWT vérifie exp et nbf par défaut (`core/app/auth/dependency.py:310`) ; le jeton d'export exige en plus exp et iat (`core/app/auth/export_tokens.py:83`) |
-| V9.2.2 | conforme | L'audience geostudio-core n'est posée que sur le jeton d'accès, pas sur l'ID Token (`deploy/keycloak/geostudio-realm.json:742`), donc le cœur rejette un ID Token (`core/app/auth/dependency.py:314`) ; le jeton d'export vérifie son typ (`core/app/auth/export_tokens.py:91`) |
+| V9.2.2 | conforme | L'audience geostudio-core n'est posée que sur le jeton d'accès, pas sur l'ID Token (`deploy/keycloak/geostudio-realm.json:742`), donc le cœur rejette un ID Token (`core/app/auth/dependency.py:314`) ; le jeton d'export vérifie son typ (`core/app/auth/export_tokens.py:90`) |
 | V9.2.3 | conforme | aud comparé à CORE_OIDC_AUDIENCE obligatoire (`core/app/auth/dependency.py:314`, `core/app/settings.py:281`) et à geostudio-mcp pour /mcp (`core/app/mcp/auth.py:40`) ; `core/tests/test_mcp_auth.py` (test_keycloak_verifier_rejects_rest_api_audience) |
 | V9.2.4 | conforme | Même clé Keycloak pour tous les jetons mais audiences distinctes : geostudio-core (`deploy/keycloak/geostudio-realm.json:742`) ou geostudio-mcp (`deploy/keycloak/geostudio-realm.json:910`), séparées par le cœur (`core/app/mcp/auth.py:23`) |
 
@@ -243,19 +243,19 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V11.1.1 | partiel | Seule la clé maître AES-GCM a une procédure de rotation (`core/app/secrets/rotation.py:28`, `docs/runbooks/2026-09-06-rotation-cle-secrets.md`) ; aucune politique de cycle de vie (NIST SP 800-57) pour les secrets HMAC (liens de partage, export, admin), les clés des webhooks et les clés Keycloak (REV-424) |
-| V11.1.2 | non conforme | Aucun inventaire cryptographique dans docs/ ni dans SECURITY.md ; algorithmes et clés dispersés dans le code (crypto.py, share_links.py, admin_tools/tokens.py) (REV-424) |
-| V11.2.1 | conforme | Primitives issues de bibliothèques éprouvées : AESGCM de cryptography (`core/app/secrets/crypto.py:13`), hmac et hashlib de la bibliothèque standard (`core/app/webhook_signing.py:15`), PyJWT (`core/app/auth/dependency.py:313`) ; aucune implémentation maison |
-| V11.2.2 | partiel | Clé maître remplaçable avec rechiffrement (`core/app/secrets/rotation.py:28`) ; ni algorithme ni identifiant de clé stockés avec le chiffré (`core/app/secrets/crypto.py:44`), secrets HS256 sans kid, signature des webhooks figée en SHA-256 (REV-424) |
-| V11.2.3 | partiel | AES-256 (`core/app/secrets/crypto.py:18`), HMAC-SHA256 et secrets aléatoires côté cœur ; le fournisseur rsa-generated du realm n'a pas de keySize (`deploy/keycloak/geostudio-realm.json:1593`) : RSA 2048 par défaut, ~112 bits de sécurité (REV-425) |
-| V11.3.1 | conforme | Ni ECB, ni CBC, ni PKCS#1 v1.5, ni DES dans core/app et shell/src ; chiffrement AES-GCM (`core/app/secrets/crypto.py:48`), clé de chiffrement du realm en RSA-OAEP (`deploy/keycloak/geostudio-realm.json:1611`) |
-| V11.3.2 | conforme | Seul AES-256-GCM est utilisé pour le chiffrement applicatif, nonce aléatoire de 96 bits (`core/app/secrets/crypto.py:46`, `core/app/secrets/crypto.py:48`) |
-| V11.3.3 | conforme | Chiffrement authentifié GCM : tout chiffré modifié est refusé au déchiffrement (`core/app/secrets/crypto.py:54`) |
+| V11.1.1 | conforme | Politique de cycle de vie (génération, séparation, stockage, identification, rotation annuelle ou sur compromission, détenteurs, destruction) et procédure de rotation par clé : `docs/securite/inventaire-cryptographique.md` ; rotation outillée de la clé maître (`core/app/secrets/rotation.py:28`, `docs/runbooks/2026-09-06-rotation-cle-secrets.md`) |
+| V11.1.2 | conforme | Inventaire cryptographique (clés, algorithmes, usages, emplacements, identifiants, rotation, détenteurs) : `docs/securite/inventaire-cryptographique.md`, gardé par `core/tests/test_key_ids.py` |
+| V11.2.1 | conforme | Primitives issues de bibliothèques éprouvées : AESGCM de cryptography (`core/app/secrets/crypto.py:15`), hmac et hashlib de la bibliothèque standard (`core/app/webhook_signing.py:15`), PyJWT (`core/app/auth/dependency.py:313`) ; aucune implémentation maison |
+| V11.2.2 | conforme | Chiffrés du coffre préfixés par la version du format et l'identifiant de la clé, préfixe authentifié par GCM, anciens chiffrés toujours lisibles (`core/app/secrets/crypto.py:26`, `core/app/secrets/crypto.py:63`) ; identifiant de clé sur tous les jetons HS256 maison, clé inconnue refusée (`core/app/hmac_jwt.py:25`, `core/app/hmac_jwt.py:33`) ; clé maître remplaçable avec rechiffrement (`core/app/secrets/rotation.py:28`) ; signature des webhooks versionnée v1/v2 (`core/app/webhook_signing.py:18`) |
+| V11.2.3 | partiel | AES-256 (`core/app/secrets/crypto.py:20`), HMAC-SHA256 et secrets aléatoires côté cœur ; le fournisseur rsa-generated du realm n'a pas de keySize (`deploy/keycloak/geostudio-realm.json:1593`) : RSA 2048 par défaut, ~112 bits de sécurité (REV-425) |
+| V11.3.1 | conforme | Ni ECB, ni CBC, ni PKCS#1 v1.5, ni DES dans core/app et shell/src ; chiffrement AES-GCM (`core/app/secrets/crypto.py:63`), clé de chiffrement du realm en RSA-OAEP (`deploy/keycloak/geostudio-realm.json:1611`) |
+| V11.3.2 | conforme | Seul AES-256-GCM est utilisé pour le chiffrement applicatif, nonce aléatoire de 96 bits (`core/app/secrets/crypto.py:60`, `core/app/secrets/crypto.py:63`) |
+| V11.3.3 | conforme | Chiffrement authentifié GCM : tout chiffré modifié est refusé au déchiffrement (`core/app/secrets/crypto.py:74`) |
 | V11.4.1 | conforme | SHA-256 et HMAC-SHA256 pour jetons, signatures et dérivations (`core/app/apikeys/service.py:38`, `core/app/webhook_signing.py:15`, `core/app/collect/pow.py:33`) ; SHA-1 seulement pour nommer des fichiers ou des vues, sans usage cryptographique (`core/app/pipelines/checkpoints.py:144`) ; pas de MD5 |
 | V11.4.2 | conforme | Aucun mot de passe stocké par le cœur : délégués à Keycloak 26 (`docker-compose.yml:1143`) ; le realm ne surcharge pas l'algorithme de hachage (`deploy/keycloak/geostudio-realm.json:2456`), comportement natif de Keycloak 26 |
 | V11.4.3 | conforme | SHA-256 pour la chaîne d'audit (`core/app/audit/chain.py:50`), HMAC-SHA256 pour les webhooks (`core/app/webhook_signing.py:20`), SHA-256 pour l'empreinte des jetons (`core/app/pipelines/service.py:249`) |
 | V11.4.4 | non applicable | Aucune clé n'est dérivée d'un mot de passe : la clé maître est tirée au hasard (openssl rand, `scripts/bootstrap-env.sh:32`) et les sous-clés sont dérivées par HMAC (`core/app/copilot/confirm_token.py:28`) |
-| V11.5.1 | conforme | Jetons secrets par secrets.token_urlsafe(32), 256 bits : clés d'API (`core/app/apikeys/service.py:58`), jetons de pipeline (`core/app/pipelines/service.py:263`), jetons de collecte (`core/app/public_submit/service.py:137`) ; nonce os.urandom (`core/app/secrets/crypto.py:46`) ; les UUID ne sont que des identifiants protégés par can() |
+| V11.5.1 | conforme | Jetons secrets par secrets.token_urlsafe(32), 256 bits : clés d'API (`core/app/apikeys/service.py:58`), jetons de pipeline (`core/app/pipelines/service.py:263`), jetons de collecte (`core/app/public_submit/service.py:137`) ; nonce os.urandom (`core/app/secrets/crypto.py:60`) ; les UUID ne sont que des identifiants protégés par can() |
 | V11.6.1 | partiel | Le cœur n'accepte que RS256 (`core/app/auth/dependency.py:313`) ; clé de signature générée par Keycloak sans taille explicite (`deploy/keycloak/geostudio-realm.json:1593`), RSA 2048 par défaut (REV-425) |
 
 ## V12 — Secure Communication
@@ -282,7 +282,7 @@
 | V13.2.3 | conforme | `scripts/bootstrap-env.sh:20` génère tous les mots de passe de service au hasard ; hors développement, démarrage refusé si une valeur d'exemple subsiste (`core/app/settings.py:307`) |
 | V13.2.4 | partiel | La garde d'egress bloque les cibles internes (`core/app/egress_guard.py:72`) et offre une allowlist par domaine (`core/app/egress_guard.py:75`), vide par défaut donc tout hôte public autorisé (`core/app/settings.py:233`, `core/app/settings.py:241`) (REV-437) |
 | V13.2.5 | partiel | Allowlist vide = aucun filtrage par hôte (`core/app/egress_guard.py:75`) ; aucune règle d'egress réseau dans le compose ni le Helm (REV-437) |
-| V13.3.1 | partiel | Secrets des connecteurs dans un coffre AES-256-GCM avec rotation (`core/app/secrets/crypto.py:44`, `core/app/secrets/rotation.py:28`) ; secrets du backend (Postgres, MinIO, clé maître, HMAC) en clair dans .env (`scripts/bootstrap-env.sh:20`), sans gestionnaire de secrets (post-1.0) |
+| V13.3.1 | partiel | Secrets des connecteurs dans un coffre AES-256-GCM avec rotation (`core/app/secrets/crypto.py:58`, `core/app/secrets/rotation.py:28`) ; secrets du backend (Postgres, MinIO, clé maître, HMAC) en clair dans .env (`scripts/bootstrap-env.sh:20`), sans gestionnaire de secrets (post-1.0) |
 | V13.3.2 | partiel | Routes du coffre gardées par privilège (`core/app/secrets/routes.py:53`) ; chaque conteneur applicatif reçoit les identifiants root MinIO (`docker-compose.yml:456`) et .env n'est pas restreint en chmod 600 (`scripts/bootstrap-env.sh:10`) (REV-438) |
 | V13.4.1 | conforme | Image du shell construite depuis shell/ avec seulement dist copié (`shell/Dockerfile:22`), image du cœur avec seulement app et alembic (`core/Dockerfile:67`) ; .git exclu du contexte de build racine (`.dockerignore:6`) (les contextes shell/ et core/ ne contiennent pas .git) ; nginx ne sert que ce répertoire (`shell/nginx.conf:77`) |
 | V13.4.2 | conforme | FastAPI sans debug (`core/app/main.py:95`), uvicorn sans reload (`core/Dockerfile:91`), Keycloak en mode start en production (`docker-compose.prod.yml:80`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) |
@@ -299,7 +299,7 @@
 | V14.2.1 | partiel | Jetons OIDC et clés d'API dans l'en-tête Authorization (`core/app/auth/dependency.py:239`), SSE par fetch avec en-tête (`shell/src/api/domains/notifications.ts:55`) ; jeton de lancement admin dans la query _at (`core/app/admin_tools/routes.py:61`), jetons de partage et de collecte dans le chemin (`core/app/items/routes.py:351`, `core/app/public_submit/routes.py:79`) (REV-442) |
 | V14.2.2 | conforme | Aucun cache dans Traefik ; réponses dépendant de l'identité en private avec Vary Authorization (`core/app/features/tiles.py:481`, `core/app/features/tiles.py:489`) ; WMS authentifié en private, no-cache (`core/app/ows/wms_routes.py:190`) |
 | V14.2.3 | conforme | Aucun traceur tiers : le shell ne charge que sa configuration et son module (`shell/index.html:13`) ; connect-src limité à 'self' et à l'allowlist calculée (`core/app/security/traefik_render.py:50`) ; fournisseur LLM choisi par l'opérateur et gardé par l'egress (`core/app/settings.py:152`) |
-| V14.2.4 | partiel | Masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:44`), purge de tenant (`core/app/compliance/purge.py:198`) ; sans exigences documentées par niveau (V14.1.2), leur conformité n'est pas vérifiable (REV-439) |
+| V14.2.4 | partiel | Masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:58`), purge de tenant (`core/app/compliance/purge.py:198`) ; sans exigences documentées par niveau (V14.1.2), leur conformité n'est pas vérifiable (REV-439) |
 | V14.3.1 | partiel | À la déconnexion, seuls les historiques SQL et copilote sont purgés (`shell/src/auth/OidcAuthProvider.tsx:50`), jetons en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) ; purgeKits n'a aucun appelant (`shell/src/offline/outbox.ts:235`), éléments récents conservés (`shell/src/shell/recentItems.ts:30`), pas de Clear-Site-Data (REV-440) |
 | V14.3.2 | partiel | no-store seulement à la création d'une clé d'API (`core/app/apikeys/routes.py:78`) et sur la soumission publique (`core/app/public_submit/routes.py:255`) ; la plupart des réponses JSON authentifiées sans Cache-Control, pièces jointes en private max-age 3600 (`core/app/attachments/routes.py:454`) (REV-441) |
 | V14.3.3 | partiel | Jetons OIDC en mémoire (`shell/src/auth/OidcAuthProvider.tsx:132`) ; localStorage garde l'historique SQL et du copilote (`shell/src/lib/sqlLabHistory.ts:30`, `shell/src/lib/copilotHistory.ts:37`), IndexedDB les saisies de terrain et les kits (`shell/src/offline/db.ts:7`) (REV-440) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 125 |
-| partiel | 79 |
-| non conforme | 17 |
+| conforme | 128 |
+| partiel | 77 |
+| non conforme | 16 |
 | non applicable | 32 |
 | total | 253 |

@@ -65,4 +65,5 @@ nav:
       - Matrice ASVS niveau 2: securite/asvs-l2.md
       - Authentification et sessions: securite/authentification-et-sessions.md
       - Matrice d'autorisation: securite/matrice-autorisation.md
+      - Inventaire cryptographique: securite/inventaire-cryptographique.md
   - Processus de développement: PROCESSUS.md

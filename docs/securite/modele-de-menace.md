@@ -171,7 +171,7 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 | É | Injection SQL qui devient superutilisateur | runtime `geostudio_app` NOSUPERUSER NOBYPASSRLS, migrations sous `geostudio_migrator` (`core/scripts/db_roles.py:38`) ; identifiants quotés (`core/app/sql_ident.py`) | Runtime propriétaire des tables de collection (risque résiduel 2) |
 | D | Lecture de lignes hors limites | RLS par `rls_scope` (`SET LOCAL ROLE gis_rls`, `core/app/features/rls.py:50`), RLS restrictive des limites géographiques | Hors `rls_scope`, le code système lit en propriétaire |
 | A, R | Effacement de l'audit | trigger append-only (`core/alembic/versions/0120_audit_log_append_only_chain.py:37`) ; le runtime ne peut ni le désactiver ni le supprimer | `app.audit_maintenance` positionnable par le runtime (risque résiduel 8) |
-| D | Secrets en clair | coffre AES-GCM (`core/app/secrets/crypto.py:48`) | Clé maître dans `.env` |
+| D | Secrets en clair | coffre AES-GCM (`core/app/secrets/crypto.py:63`) | Clé maître dans `.env` |
 | DoS | Requête interminable | `statement_timeout` au niveau du rôle, plafonds DuckDB | — |
 | U | Connexion d'un rôle tiers | `REVOKE CONNECT FROM PUBLIC`, mots de passe par rôle (scram) | — |
 

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Key management (REV-424)**: cryptographic inventory and key lifecycle policy in
+  `docs/securite/inventaire-cryptographique.md`; connector vault ciphertexts now carry an authenticated format
+  version and key id (older ciphertexts stay readable and are upgraded on rotation); home-made HS256 tokens (export,
+  share link, admin tools) carry a `kid` and a token naming another key is refused.
 - **Administrator OTP recovery runbook (REV-454)**: `docs/runbooks/2026-12-23-recuperation-otp-administrateur.md`
   resets a lost OTP with `kcadm.sh` through the `master` realm admin, even when the only administrator is locked out.
 - **ASVS documents (D04)**: authentication and sessions, authorization matrix (with `docs/reference/privileges-par-route.md`

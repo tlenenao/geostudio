@@ -526,6 +526,7 @@ source_modules = [
     "app.clock",
     "app.net_pin",
     "app.jwks",
+    "app.hmac_jwt",
     "app.tile_proxy",
     "app.i18n_core",
     "app.bbox",
