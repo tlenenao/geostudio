@@ -42,7 +42,7 @@
 
 ## Limites par utilisateur : le limiteur
 
-Fenêtre de `app.ratelimit.limiter._WINDOW_SECONDS` = 60 secondes, comptée par appelant vérifié
+Fenêtre de `app.ratelimit.limiter.WINDOW_SECONDS` = 60 secondes, comptée par appelant vérifié
 (sujet du jeton, ou IP tant que le jeton n'est pas validé ; un /64 en IPv6) : glissante et propre à
 chaque réplica avec `CORE_RATELIMIT_BACKEND` `memory` (défaut), fixe et partagée entre réplicas
 avec `postgres`. Dépassement : `429`. Source : `core/app/ratelimit/limiter.py`.
@@ -66,6 +66,7 @@ avec `postgres`. Dépassement : `429`. Source : `core/app/ratelimit/limiter.py`.
 | `tiles` | 3000 | tuiles vecteur du cœur |
 | `zonal` | 10 | statistiques zonales raster |
 | `routing` | 100 | appels au moteur d'itinéraire (REST, MCP, pipelines) |
+| `config-read` | 300 | lecture de la config d'un item, authentifiée ou publique |
 
 Les autres routes ne sont bornées que par le limiteur Traefik par IP (100 requêtes/s en moyenne)
 et par les délais ci-dessous. Une soumission publique est aussi bornée en volume par jeton de

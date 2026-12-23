@@ -12,7 +12,9 @@
 Les frontières F1 à F9 sont celles du modèle de menace. « Si indisponible » décrit le comportement
 attendu quand l'autre extrémité ne répond pas. Toute sortie vers une adresse fournie par un
 utilisateur ou un administrateur passe par la garde SSRF commune (`core/app/egress_guard.py:55`) :
-plages internes refusées, DNS épinglé, allowlist propre au domaine quand elle est posée.
+plages internes refusées, DNS épinglé, allowlist propre au domaine quand elle est posée ; en plus,
+ports limités à `CORE_EGRESS_ALLOWED_PORTS` (80 et 443 par défaut) et allowlist d'instance
+`CORE_EGRESS_ALLOWLIST` appliquée à tous les domaines (REV-437).
 
 ### Entrants
 
@@ -87,6 +89,7 @@ explicite supérieur à sa borne serveur.
 | Exécution de pipeline | `webhook-trigger` (30) pour le déclenchement externe | asynchrone, sous-processus jetable : `CORE_PIPELINES_RUN_TIMEOUT_S` (6 h), `CORE_ETL_RUN_MEMORY_MB`, `CORE_ETL_KILL_GRACE_S` ; connecteurs : `CORE_PIPELINES_CONNECT_TIMEOUT_S`, `CORE_PIPELINES_QUERY_TIMEOUT_S`, `CORE_PIPELINES_CONNECTOR_MAX_ROWS`, `CORE_PIPELINES_BLOB_TIMEOUT_S` ; opération SQL : `CORE_SQL_EXECUTOR_TIMEOUT_S` (`core/app/pipelines/ops/database.py:25`) ; géométrie 60 s (`core/app/pipelines/ops/geometry.py:46`), raster 120 s (`core/app/pipelines/ops/raster_processing.py:62`) ; runs actifs par tenant : `CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT` | sondage |
 | Rendu OWS (WMS, WFS, WMTS) et tuiles raster/terrain | `ogc-read` (600) | `CORE_DB_STATEMENT_TIMEOUT_MS` (60 s) sous `rls_scope` (`core/app/features/rls.py:53`) ; TiTiler 10 s | client SIG |
 | Tuiles vecteur du cœur | `tiles` (3000) | agrégation jusqu'à `CORE_TILE_AGG_MAX_ZOOM`, cache `CORE_TILE_CACHE_BYTES`, `statement_timeout` | client cartographique |
+| Lecture d'une config par item `GET /v1/configs/by-item/{id}`, `GET /v1/public/configs/by-item/{id}` | `config-read` (300) | `CORE_DB_API_STATEMENT_TIMEOUT_MS` | 15 s |
 | Catalogues de découverte STAC, DCAT, Records | `discovery` (120) | `CORE_DB_API_STATEMENT_TIMEOUT_MS` ; transaction inactive coupée après `CORE_DB_API_IDLE_TX_TIMEOUT_MS` | client tiers |
 | Calcul zonal `POST /v1/raster/{id}/zonal-stats` | `zonal` (10) | 20 s, 1 000 polygones, 2 calculs simultanés par process (`core/app/raster/zonal.py:22`) | 15 s : **écart** (REV-427) |
 | Conversion raster et terrain 3D | `jobs` (15) | asynchrone : `CORE_RASTER_CONVERSION_TIMEOUT_SECONDS`, `CORE_TERRAIN3D_CONVERSION_TIMEOUT_SECONDS` (900 s), plafonds de taille d'upload | sondage (5 min) |

@@ -35,8 +35,8 @@ développement au démarrage (`reject_mock_outside_development`, `core/app/auth/
 | Inactivité de la session SSO | `realm:ssoSessionIdleTimeout` = 1800 (30 min) | NIST SP 800-63B, AAL2 : réauthentification après au plus 30 min d'inactivité (rév. 3), 1 h (rév. 4) |
 | Durée absolue de la session SSO | `realm:ssoSessionMaxLifespan` = 36000 (10 h) | NIST SP 800-63B, AAL2 : au plus 12 h (rév. 3), 24 h (rév. 4) ; couvre une journée de travail |
 | « Se souvenir de moi » | `realm:rememberMe` = false | aucune session prolongée |
-| Session hors ligne (refresh token `offline_access`) | `realm:offlineSessionIdleTimeout` = 2592000 (30 j), sans durée maximale (`realm:offlineSessionMaxLifespanEnabled` = false) | aucun client du produit ne demande `offline_access` ; à borner (REV-421) |
-| Rotation des refresh tokens | `realm:revokeRefreshToken` = false | à activer (REV-421) |
+| Session hors ligne (refresh token `offline_access`) | `realm:offlineSessionIdleTimeout` = 2592000 (30 j), durée maximale `realm:offlineSessionMaxLifespan` = 5184000 (60 j, `realm:offlineSessionMaxLifespanEnabled` = true) | aucun client du produit ne demande `offline_access` ; bornée (REV-421 fermé) |
+| Rotation des refresh tokens | `realm:revokeRefreshToken` = true, `realm:refreshTokenMaxReuse` = 0 | usage unique : un refresh rejoué est refusé (REV-421 fermé) |
 | Code d'autorisation | `realm:accessCodeLifespan` = 60 | défaut Keycloak |
 | Jeton d'action émis par un administrateur (courriel « définir le mot de passe ») | `realm:actionTokenGeneratedByAdminLifespan` = 43200 (12 h) | défaut Keycloak, jugé long (écart V6.4.1, REV-420) |
 | Jeton d'action émis par l'utilisateur | `realm:actionTokenGeneratedByUserLifespan` = 300 | défaut Keycloak |
@@ -76,8 +76,9 @@ administrateur, qui connaît donc la personne. Réinitialisation en libre-servic
    de passe » avec l'option **Temporaire** active (changement imposé à la connexion suivante), ou
    « Envoyer un courriel d'actions » avec `UPDATE_PASSWORD` ;
 3. ferme les sessions ouvertes du compte ;
-4. consigne la demande dans le registre de l'organisation (les événements Keycloak sont éteints,
-   `realm:eventsEnabled` = false, REV-430).
+4. consigne la demande dans le registre de l'organisation (les événements Keycloak, activés
+   90 jours par `realm:eventsEnabled` = true et `realm:adminEventsEnabled` = true, ne gardent
+   pas le motif de la demande, REV-430).
 
 **Perte de l'OTP** (V6.4.4) — même vérification d'identité (étape 1), puis : Identifiants →
 supprimer l'identifiant OTP, ajouter l'action requise `CONFIGURE_TOTP`, fermer les sessions,
