@@ -236,7 +236,7 @@ def contract_client(core_db, pg_engine, monkeypatch):
             tenant_id=tenant.id,
             recipient_user_id=admin.id,
             kind="export",
-            status="succeeded",
+            status="success",
             item_id=None,
             item_resource_type=None,
             item_title="Export",
