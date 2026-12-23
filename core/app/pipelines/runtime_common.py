@@ -5,10 +5,14 @@ Réexportées par app.pipelines.runtime (chemin d'import historique)."""
 
 import logging
 import re
+from typing import Any
 
 import duckdb
+from duckdb import DuckDBPyConnection
 
+from app.analytics.duckdb_conn import fetch_row
 from app.configs.schemas import PipelineNode
+from app.pipelines.checkpoints import Checkpoint
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ops.schemas import (
@@ -25,14 +29,18 @@ logger = logging.getLogger("app.pipelines.runtime")
 
 class NodeStat:
     def __init__(
-        self, node_id: str, op: str, row_count: int | None = None, extra: dict | None = None
-    ):
+        self,
+        node_id: str,
+        op: str,
+        row_count: int | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         self.nodeId = node_id
         self.op = op
         self.rowCount = row_count
         self.extra = extra or {}  # F1/F2 : détail d'écriture, rejets, rapport qualité
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {"nodeId": self.nodeId, "op": self.op, "rowCount": self.rowCount, **self.extra}
 
 
@@ -64,7 +72,14 @@ def _validate_node_exprs(conn: duckdb.DuckDBPyConnection, node: PipelineNode) ->
             validate_bounded_expr(conn, metric_expr)
 
 
-def _checkpoint_save(checkpoint, conn, node_id, view_name, srid, cursors) -> None:
+def _checkpoint_save(
+    checkpoint: Checkpoint,
+    conn: DuckDBPyConnection,
+    node_id: str,
+    view_name: str,
+    srid: int,
+    cursors: dict[str, Any] | None,
+) -> None:
     """Best-effort : un disque plein ou une erreur d'écriture coûte la reprise
     de ce nœud, jamais le run. Aucun point de reprise après une publication de raster
     dans ce run (revue finale FME, I2) : l'item est annulé avec la transaction du run en
@@ -90,5 +105,5 @@ def _node_error(node: PipelineNode, exc: Exception) -> PipelineRuntimeError:
     )
 
 
-def _view_row_count(conn, view_name: str) -> int:
-    return conn.execute(f"SELECT count(*) FROM {_qi(view_name)}").fetchone()[0]
+def _view_row_count(conn: DuckDBPyConnection, view_name: str) -> int:
+    return int(fetch_row(conn, f"SELECT count(*) FROM {_qi(view_name)}")[0])

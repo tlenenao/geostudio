@@ -15,9 +15,9 @@ c'était le seul transform avec un effet de bord (I/O + réseau vers le
 sidecar qgis-worker) ; le moteur a été retiré (Task 28 du volet 3 de
 retrait du sidecar QGIS), la question ne se pose donc plus.
 
-Les fonctions référencées ci-dessous sont lues sur app.pipelines.runtime (définies
-là, ou dans runtime_readers/runtime_writers et réexportées — Q01), jamais
-dupliquées ici : plusieurs tests
+Les fonctions référencées ci-dessous sont lues sur leur module de définition
+(app.pipelines.runtime, ou runtime_readers/runtime_writers depuis Q01 — mypy strict
+refuse la réexportation implicite), jamais dupliquées ici : plusieurs tests
 (tests/test_pipeline_runtime.py) font
 `monkeypatch.setattr(runtime, "_table_info_for_collection", ...)` ou
 `monkeypatch.setattr(runtime, "_require_readable_collection_id", ...)` —
@@ -47,18 +47,20 @@ from collections.abc import Callable
 from typing import Any
 
 from app.pipelines import runtime as _runtime
+from app.pipelines import runtime_readers as _readers
+from app.pipelines import runtime_writers as _writers
 from app.pipelines.ops.contracts import LANE_MODULES
 from app.pipelines.ops.raster import read_raster as _read_raster
 from app.pipelines.ops.wfs import read_wfs as _read_wfs
 
 READERS: dict[str, Callable[..., Any]] = {
     "reader.collection": _runtime._read_collection,
-    "reader.connector.rest": _runtime._read_connector_rest,
-    "reader.connector.postgres": _runtime._read_connector_postgres,
-    "reader.connector.mssql": _runtime._read_connector_mssql,
-    "reader.connector.oracle": _runtime._read_connector_oracle,
-    "reader.connector.blob": _runtime._read_connector_blob,
-    "reader.file": _runtime._read_file,
+    "reader.connector.rest": _readers._read_connector_rest,
+    "reader.connector.postgres": _readers._read_connector_postgres,
+    "reader.connector.mssql": _readers._read_connector_mssql,
+    "reader.connector.oracle": _readers._read_connector_oracle,
+    "reader.connector.blob": _readers._read_connector_blob,
+    "reader.file": _readers._read_file,
     "reader.raster": _read_raster,  # ARC-33 : défini dans ops/raster.py
     "reader.wfs": _read_wfs,  # ARC vague 4, voie M (F7) : défini dans ops/wfs.py
 }
@@ -70,14 +72,14 @@ WRITERS: dict[str, Callable[..., Any]] = {
     # selon l'op — ce registre ne fait que remplacer la SÉLECTION if/elif par
     # un dict.get, jamais l'appel lui-même (cf. app.pipelines.runtime::
     # run_pipeline pour le detail de l'appel par op).
-    "writer.export": _runtime._write_export,
+    "writer.export": _writers._write_export,
     # Invariant critique SP-42 (fermé au point d'écriture unique, jamais
     # rouvert par ce découpage) : _write_dataset garde Privilege.DATA_MANAGE
     # via require_privilege() en tout premier, avant toute autre opération —
     # ce registre référence la même fonction, il n'introduit aucun second
     # chemin d'appel.
-    "writer.dataset": _runtime._write_dataset,
-    "writer.file": _runtime._write_file,
+    "writer.dataset": _writers._write_dataset,
+    "writer.file": _writers._write_file,
 }
 
 # Modules de voie FME (cf. app.pipelines.ops.contracts.LANE_MODULES) : un nouveau writer

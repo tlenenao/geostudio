@@ -19,6 +19,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import problem
 from app.features.tile_cache import data_version
+from app.users.models import User
 
 router = APIRouter()
 
@@ -49,7 +50,7 @@ def _render(versions: dict[str, str | None]) -> str:
 def stream_collection_versions(
     request: Request,
     ids: list[str] = Query(..., min_length=1, max_length=MAX_COLLECTIONS),
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> Response:
     """SSE : version de chaque collection demandée, à l'ouverture puis à chaque changement."""

@@ -37,11 +37,11 @@ from app.pipelines.errors import (
 )
 from app.pipelines.reader_state import ReaderState
 from app.pipelines.runtime import (
-    NodeStat,
     _run_timeout_s,
     access_facts,
     run_pipeline,
 )
+from app.pipelines.runtime_common import NodeStat
 from app.pipelines.subpipelines import expand_subpipelines
 from app.quotas.service import QuotaExceededError
 from app.settings import get_settings

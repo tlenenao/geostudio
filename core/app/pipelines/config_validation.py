@@ -187,7 +187,9 @@ def _validate_node(session: Session, node: PipelineNode, edges: list[Any], user:
         _require_readable_collection(session, user=user, collection_id=collection_id)
 
 
-def _validate_sub_pipeline(session: Session, node: PipelineNode, edges: list, user: User) -> None:
+def _validate_sub_pipeline(
+    session: Session, node: PipelineNode, edges: list[Any], user: User
+) -> None:
     """DATA-20 : l'auteur doit lire le pipeline enfant à la version figée, et chaque nœud
     enfant est revalidé sous SON identité (collections, secrets) — c'est elle qui s'exécute."""
     _validate_node(session, node, edges, user)

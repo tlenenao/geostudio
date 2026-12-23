@@ -12,9 +12,12 @@ import json
 import os
 import tempfile
 from collections.abc import Callable
+from typing import Any
 
+from duckdb import DuckDBPyConnection
 from sqlalchemy.orm import Session
 
+from app.analytics.duckdb_conn import fetch_row
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.cell_safety import sanitize_cell
@@ -35,10 +38,10 @@ from app.users.models import User
 
 def _write_dataset(
     session: Session,
-    conn,
+    conn: DuckDBPyConnection,
     *,
     node: PipelineNode,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
     user: User,
     on_progress: Callable[["NodeStat"], None] | None = None,
@@ -164,12 +167,12 @@ def _write_dataset(
 
 
 def _write_export(
-    conn,
-    s3_client,
+    conn: DuckDBPyConnection,
+    s3_client: Any,
     exports_bucket: str,
     *,
     node: PipelineNode,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
 ) -> NodeStat:
     p = WriterExportParams.model_validate(node.params)
@@ -234,7 +237,9 @@ def _write_export(
     return NodeStat(node.id, node.op, count)
 
 
-def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> NodeStat:
+def _write_file(
+    conn: DuckDBPyConnection, *, node: PipelineNode, view_by_node: dict[str, Any], srid: int
+) -> NodeStat:
     """writer.file (registre WRITERS, design desktop-etl §3) — écrit via
     COPY ... FORMAT GDAL DRIVER ..., pas la sérialisation manuelle de
     _write_export. Signature sans session/tenant_id/user (même traitement
@@ -266,5 +271,5 @@ def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> N
         f"COPY (SELECT {select_list} FROM {_qi(input_view)}) TO {_ql(p.path)} "
         f"WITH (FORMAT GDAL, DRIVER {_ql(p.driver)}{srs})"
     )
-    row_count = conn.execute(f"SELECT count(*) FROM {_qi(input_view)}").fetchone()[0]
+    row_count = fetch_row(conn, f"SELECT count(*) FROM {_qi(input_view)}")[0]
     return NodeStat(node.id, node.op, row_count)

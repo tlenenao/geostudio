@@ -8,7 +8,10 @@ reader.collection reste dans runtime.py : des tests remplacent ses dépendances
 (`_require_readable_collection_id`, `wait_for_lake`…) sur le module runtime, et un nom
 global se résout dans le module où la fonction est définie."""
 
+from typing import Any
+
 import duckdb
+from duckdb import DuckDBPyConnection
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_pipeline_file_io_enabled
@@ -28,12 +31,12 @@ from app.users.models import User
 
 
 def _read_connector_rest(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -58,12 +61,12 @@ def _read_connector_rest(
 
 
 def _read_connector_postgres(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -86,12 +89,12 @@ def _read_connector_postgres(
 
 
 def _read_connector_mssql(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -115,12 +118,12 @@ def _read_connector_mssql(
 
 
 def _read_connector_oracle(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -143,12 +146,12 @@ def _read_connector_oracle(
 
 
 def _read_connector_blob(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -177,7 +180,9 @@ _GEOMETRY_DECODERS = {
 }
 
 
-def _decode_connector_geometry(conn, view_name: str, params: dict) -> int | None:
+def _decode_connector_geometry(
+    conn: DuckDBPyConnection, view_name: str, params: dict[str, Any]
+) -> int | None:
     """AUD-082 : décode `geometryColumn` d'un reader connecteur en colonne `geometry`.
     Retourne le SRID déclaré, ou None si aucune colonne géométrie n'est configurée."""
     col = params.get("geometryColumn")
@@ -199,12 +204,12 @@ def _decode_connector_geometry(conn, view_name: str, params: dict) -> int | None
 
 
 def _read_file(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
