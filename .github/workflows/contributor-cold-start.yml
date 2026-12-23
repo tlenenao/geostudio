@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Démarrage à froid du contributeur (QDC-12, porte P5/V12) : setup + base de test + tests d'un module,
-# chronométrés. Hebdomadaire et manuel ; ne bloque aucune PR.
+# Démarrage à froid du contributeur (QDC-12, M06, porte P5/V12) : `make dev` (dépendances, base de
+# test, stack saine) puis tests d'un module, chronométrés de bout en bout (budget 30 min). Hebdomadaire et manuel ; ne bloque aucune PR.
 name: contributor-cold-start
 on:
   schedule:
@@ -11,8 +11,10 @@ permissions:
 jobs:
   cold-start:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
+      - name: Début du chronomètre
+        run: echo "COLD_START_T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -20,10 +22,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-      - name: make setup
-        run: make setup
-      - name: make test-db
-        run: make test-db
+      - name: make dev
+        run: make dev
       - name: make test-core MOD=items (budget 600 s)
         run: |
           start=$(date +%s)
@@ -31,3 +31,8 @@ jobs:
           elapsed=$(( $(date +%s) - start ))
           echo "test-core MOD=items : ${elapsed} s" >> "$GITHUB_STEP_SUMMARY"
           [ "$elapsed" -le 600 ] || { echo "::error::test-core a pris ${elapsed} s (> 600 s)"; exit 1; }
+      - name: Budget total 30 min (1800 s)
+        run: |
+          total=$(( $(date +%s) - COLD_START_T0 ))
+          echo "démarrage à froid complet : ${total} s" >> "$GITHUB_STEP_SUMMARY"
+          [ "$total" -le 1800 ] || { echo "::error::démarrage à froid en ${total} s (> 1800 s)"; exit 1; }

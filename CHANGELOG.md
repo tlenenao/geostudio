@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`make dev`** (M06): one command from a fresh clone to installed dependencies, a ready test database and a
+  healthy stack (`.env` generated if missing, bounded `--wait`); the dev container runs it on creation and the weekly
+  `contributor-cold-start` job times the whole path against a 30-minute budget.
 - **License compliance report** (M03): `check_licenses.py` and `check-licenses.mjs` now print a per-license count
   and list packages without a declared license; SSPL, BUSL, Elastic and Commons Clause are refused alongside GPL/AGPL,
   a permissive branch of a dual license (`MIT OR GPL`) passes on the Python side, and nested `node_modules` are scanned.
