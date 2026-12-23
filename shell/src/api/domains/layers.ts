@@ -8,8 +8,6 @@ import type {
   LayerSource,
   MapConfig,
   MapIconOut,
-  MapLayer,
-  QgsSkippedLayer,
   MapTimePlayerConfig,
   PrintLayoutConfig,
   TenantBasemapOut,
@@ -35,7 +33,6 @@ type LayersMethods = Pick<
   | "deleteMapIcon"
   | "fetchMapIconBlob"
   | "importSldPaint"
-  | "importQgsProject"
 >;
 
 export function createLayersMethods(base: ItemClientBase): LayersMethods {
@@ -230,10 +227,6 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
       request<{ paint: Record<string, unknown>; skipped: string[] }>("POST", "/styles/sld/import", {
         sld,
         geometryKind,
-      }),
-    importQgsProject: (data: string) =>
-      request<{ layers: MapLayer[]; skipped: QgsSkippedLayer[] }>("POST", "/styles/qgs/import", {
-        data,
       }),
     async fetchMapIconBlob(iconId: string) {
       // `request()` fait toujours res.json() : cette route renvoie des

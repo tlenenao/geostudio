@@ -46,23 +46,3 @@ export function applyRedo<T>(
   const past = [...stack.past, current];
   return { stack: { past, future }, value };
 }
-
-// Revue finale Vague C (point 7, D55) : logique pure du raccourci
-// Ctrl/Cmd+Z, extraite de l'écouteur `keydown` de PipelineBuilderPage (partagée
-// depuis F03 avec MapEditorPage) pour être testable
-// directement — la couverture précédente ne pouvait plus jamais amener
-// `canUndo` à vrai en lecture seule (tous les points de mutation sont
-// désormais gardés), donc un test bout-en-bout qui retirait `if (readOnly)
-// return` continuait de passer sans rien détecter. Ce test-ci appelle la
-// fonction directement avec `readOnly: true` et un état où `canUndo` serait
-// normalement vrai en écriture, sans passer par le DOM.
-export function decideUndoRedoShortcut(
-  e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey">,
-  isTextField: boolean,
-  readOnly: boolean,
-): "undo" | "redo" | null {
-  if (isTextField) return null;
-  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return null;
-  if (readOnly) return null;
-  return e.shiftKey ? "redo" : "undo";
-}

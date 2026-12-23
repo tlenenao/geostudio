@@ -55,14 +55,3 @@ def test_docs_state_one_instance_one_tenant():
         phrase = "une instance = un tenant" if rel in fr else "one instance = one tenant"
         assert phrase in text.lower(), rel
         assert not re.search(r"RLS multi-tenant|multi-tenant RLS", text), rel
-
-
-def test_feature_inventory_states_single_tenant():
-    import json
-
-    inventory = REPO / "docs/revue/inventaire-fonctionnalites.jsonl"
-    rows = [json.loads(line) for line in inventory.read_text(encoding="utf-8").splitlines() if line]
-    labels = [row["fonctionnalite"] for row in rows]
-    assert not [label for label in labels if "multi-tenant" in label.lower()], "ADR 0037"
-    tenant = next(row for row in rows if row["id"].startswith("tenants-provisionnement"))
-    assert "ADR 0037" in tenant["fonctionnalite"]

@@ -7,7 +7,6 @@ droits d'un utilisateur, puis l'état de la base est vérifié.
   # mode réel, sur une base préparée par `alembic upgrade head` :
   BENCH_DATABASE_URL=postgresql+psycopg://… BENCH_LLM_API_URL=http://…/v1/chat/completions \\
   BENCH_LLM_MODEL=… [BENCH_LLM_API_KEY=…] [BENCH_LLM_ALLOW_PRIVATE=1 : vLLM privé] \\
-  [BENCH_LLM_PROVIDER=openai|anthropic|mistral|ollama, URL facultative si hébergé] \\
   PYTHONPATH=. uv run python scripts/agentic_bench.py \\
       --label vllm-qwen --json $SCRATCH/bench-vllm.json --floor 0.85
   # comparaison de deux runs (porte « ≥ 85 % sur 2 fournisseurs ») :
@@ -29,13 +28,7 @@ import httpx
 from sqlalchemy import select, text
 
 from app.copilot.egress import build_guarded_async_client
-from app.copilot.llm_provider import (
-    DEFAULT_API_URLS,
-    LLM_PROVIDERS,
-    LLMProvider,
-    LLMTurn,
-    ToolCall,
-)
+from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider, ToolCall
 from app.copilot.mcp_loopback import McpLoopbackSession
 from scripts import agentic_checks
 
@@ -382,28 +375,15 @@ def live_env() -> dict[str, str]:
     (`BENCH_LLM_ALLOW_PRIVATE=1`) et seul le couple (hôte, port) de l'URL est admis."""
     private = os.environ.get("BENCH_LLM_ALLOW_PRIVATE", "") in ("1", "true")
     return {
-        "CORE_LLM_API_URL": _live_target()[1],
+        "CORE_LLM_API_URL": os.environ["BENCH_LLM_API_URL"],
         "CORE_LLM_ALLOW_PRIVATE_ENDPOINT": "true" if private else "false",
     }
 
 
-def _live_target() -> tuple[str, str]:
-    """P19 : `BENCH_LLM_PROVIDER` choisit le client (REV-542 : openai par défaut, anthropic,
-    mistral, ollama) ; `BENCH_LLM_API_URL` est facultative pour une API hébergée."""
-    kind = os.environ.get("BENCH_LLM_PROVIDER") or "openai"
-    if kind not in LLM_PROVIDERS:
-        raise SystemExit(f"BENCH_LLM_PROVIDER inconnu : {kind!r} ({', '.join(LLM_PROVIDERS)})")
-    url = os.environ.get("BENCH_LLM_API_URL") or DEFAULT_API_URLS.get(kind)
-    if not url:
-        raise SystemExit(f"BENCH_LLM_API_URL requise pour le fournisseur {kind!r}")
-    return kind, url
-
-
 def _live_factory() -> Callable[[dict, dict], LLMProvider]:
     timeout = float(os.environ.get("BENCH_LLM_TIMEOUT", "180"))
-    kind, url = _live_target()
-    provider = LLM_PROVIDERS[kind](
-        api_url=url,
+    provider = OpenAICompatibleLLMProvider(
+        api_url=os.environ["BENCH_LLM_API_URL"],
         api_key=os.environ.get("BENCH_LLM_API_KEY", ""),
         model=os.environ["BENCH_LLM_MODEL"],
         temperature=0.0,

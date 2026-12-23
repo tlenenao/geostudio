@@ -39,21 +39,13 @@ export type UndoableDraft<T> = {
   setDraft: (update: T | null | ((prev: T | null) => T | null)) => void;
   seedDraft: (value: T) => void;
   resetDraft: (value: T) => void;
-  // F03 : met à jour le brouillon HORS historique (la vue d'une carte :
-  // navigation, pas une modification) — aucun pas d'annulation créé.
-  replaceDraft: (update: (prev: T | null) => T | null) => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
 };
 
-// `keep(restored, current)` (F03) : appliqué à l'état restauré par undo/redo
-// pour y reporter ce que `replaceDraft` tient hors historique (la vue courante
-// de la carte) — sans lui, Ctrl+Z ramènerait aussi l'ancienne vue.
-export function useUndoableDraft<T>(keep?: (restored: T, current: T) => T): UndoableDraft<T> {
-  const keepRef = useRef(keep);
-  keepRef.current = keep;
+export function useUndoableDraft<T>(): UndoableDraft<T> {
   const [draft, setDraftState] = useState<T | null>(null);
   const draftRef = useRef<T | null>(null);
   const stackRef = useRef<UndoStack<T>>(createUndoStack());
@@ -133,24 +125,17 @@ export function useUndoableDraft<T>(keep?: (restored: T, current: T) => T): Undo
     setDraftState(value);
   }, []);
 
-  const replaceDraft = useCallback((update: (prev: T | null) => T | null) => {
-    const next = update(draftRef.current);
-    draftRef.current = next;
-    setDraftState(next);
-  }, []);
-
   const undo = useCallback(() => {
     flush();
     const prev = draftRef.current;
     if (prev === null) return;
     const result = applyUndo(stackRef.current, prev);
     if (result === null) return;
-    const value = keepRef.current ? keepRef.current(result.value, prev) : result.value;
     stackRef.current = result.stack;
-    draftRef.current = value;
+    draftRef.current = result.value;
     setCanUndo(result.stack.past.length > 0);
     setCanRedo(true);
-    setDraftState(value);
+    setDraftState(result.value);
   }, [flush]);
 
   const redo = useCallback(() => {
@@ -159,13 +144,12 @@ export function useUndoableDraft<T>(keep?: (restored: T, current: T) => T): Undo
     if (prev === null) return;
     const result = applyRedo(stackRef.current, prev);
     if (result === null) return;
-    const value = keepRef.current ? keepRef.current(result.value, prev) : result.value;
     stackRef.current = result.stack;
-    draftRef.current = value;
+    draftRef.current = result.value;
     setCanUndo(true);
     setCanRedo(result.stack.future.length > 0);
-    setDraftState(value);
+    setDraftState(result.value);
   }, [flush]);
 
-  return { draft, setDraft, seedDraft, resetDraft, replaceDraft, undo, redo, canUndo, canRedo };
+  return { draft, setDraft, seedDraft, resetDraft, undo, redo, canUndo, canRedo };
 }

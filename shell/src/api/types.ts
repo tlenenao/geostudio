@@ -649,11 +649,6 @@ export type MapLayer =
       props?: Record<string, unknown>;
     }
   | { id: string; title: string; visible: boolean; kind: "tiles3d"; url: string };
-export type QgsSkippedLayer = {
-  title: string;
-  provider: string;
-  reason: "local_source" | "authentication" | "unsupported";
-};
 export type MapTerrainConfig = { tilesUrl: string; encoding: "terrarium"; exaggeration?: number };
 // ARC-09b : état persisté du lecteur temps de l'éditeur de carte.
 export type MapTimePlayerConfig = {
@@ -1036,8 +1031,6 @@ export interface ItemClient {
     /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
     onStep?: (tool: string) => void,
     signal?: AbortSignal,
-    /** REV-543 : fragments du texte du modèle, au fil de l'eau (flux seulement). */
-    onToken?: (text: string) => void,
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;
@@ -1097,8 +1090,6 @@ export interface ItemClient {
     sld: string,
     geometryKind: "point" | "line" | "polygon",
   ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
-  /** REV-541 : projet QGIS (.qgs/.qgz en base64) -> couches transportables + couches ignorées. */
-  importQgsProject?(data: string): Promise<{ layers: MapLayer[]; skipped: QgsSkippedLayer[] }>;
   listActiveExtensions(): Promise<ExtensionManifest[]>;
   listAllExtensions(): Promise<AdminExtension[]>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;

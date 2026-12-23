@@ -25,13 +25,11 @@ jobs:
         env:
           A_URL: ${{ secrets.BENCH_A_API_URL }}
           A_MODEL: ${{ secrets.BENCH_A_MODEL }}
-          A_PROVIDER: ${{ vars.BENCH_A_PROVIDER }}
           V_URL: ${{ secrets.BENCH_VLLM_API_URL }}
           V_MODEL: ${{ secrets.BENCH_VLLM_MODEL }}
         run: |
-          # URL facultative pour une API hébergée nommée (BENCH_A_PROVIDER=anthropic|mistral)
-          if { [ -z "$A_URL" ] && [ "$A_PROVIDER" != anthropic ] && [ "$A_PROVIDER" != mistral ]; } || [ -z "$A_MODEL" ] || [ -z "$V_URL" ] || [ -z "$V_MODEL" ]; then
-            echo "::notice::Banc réel non joué : BENCH_A_API_URL (ou vars.BENCH_A_PROVIDER hébergé)/MODEL et BENCH_VLLM_API_URL/MODEL requis (action propriétaire)."
+          if [ -z "$A_URL" ] || [ -z "$A_MODEL" ] || [ -z "$V_URL" ] || [ -z "$V_MODEL" ]; then
+            echo "::notice::Banc réel non joué : BENCH_A_API_URL/MODEL et BENCH_VLLM_API_URL/MODEL requis (action propriétaire)."
             echo "run=false" >>"$GITHUB_OUTPUT"
           else
             echo "run=true" >>"$GITHUB_OUTPUT"
@@ -67,7 +65,6 @@ jobs:
           BENCH_LLM_API_URL: ${{ secrets.BENCH_A_API_URL }}
           BENCH_LLM_MODEL: ${{ secrets.BENCH_A_MODEL }}
           BENCH_LLM_API_KEY: ${{ secrets.BENCH_A_API_KEY }}
-          BENCH_LLM_PROVIDER: ${{ vars.BENCH_A_PROVIDER }}
         run: scripts/ci/agentic-bench.sh hosted
       - name: vLLM
         if: steps.gate.outputs.run == 'true'
@@ -76,7 +73,6 @@ jobs:
           BENCH_LLM_MODEL: ${{ secrets.BENCH_VLLM_MODEL }}
           BENCH_LLM_API_KEY: ${{ secrets.BENCH_VLLM_API_KEY }}
           BENCH_LLM_ALLOW_PRIVATE: ${{ vars.BENCH_VLLM_ALLOW_PRIVATE }}
-          BENCH_LLM_PROVIDER: ${{ vars.BENCH_VLLM_PROVIDER }}
         run: scripts/ci/agentic-bench.sh vllm
       - name: Porte ≥ 85 % sur 2 fournisseurs
         if: steps.gate.outputs.run == 'true'

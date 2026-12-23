@@ -181,8 +181,6 @@ export function CopilotChat({
   const [error, setError] = useState<string | null>(null);
   // GEO-19 : dernier outil annoncé par le flux ; le tour en cours est annulé au démontage.
   const [step, setStep] = useState<string | null>(null);
-  // REV-543 : texte du modèle reçu mot à mot, remplacé par la réponse finale.
-  const [partial, setPartial] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
   const [lastOpsSummary, setLastOpsSummary] = useState<string[]>([]);
@@ -320,14 +318,9 @@ export function CopilotChat({
           surface,
         },
         (tool) => {
-          if (ac.signal.aborted) return;
-          setStep(tool);
-          setPartial(""); // le texte précédant un appel d'outil n'est pas la réponse
+          if (!ac.signal.aborted) setStep(tool);
         },
         ac.signal,
-        (text) => {
-          if (!ac.signal.aborted) setPartial((p) => p + text);
-        },
       );
       if (ac.signal.aborted) return;
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
@@ -381,7 +374,6 @@ export function CopilotChat({
       onExchange?.({ message, opsCount: 0, status: "error" });
     } finally {
       setStep(null);
-      setPartial("");
       setSending(false);
     }
   }
@@ -399,7 +391,6 @@ export function CopilotChat({
             {m.content}
           </p>
         ))}
-        {sending && partial && <p className="text-ink-2">{partial}</p>}
       </div>
       {ephemeral && queryClient && (
         // Carte bornée, nommée par la réponse qui l'introduit ; atteignable au clavier (§ 9).

@@ -9,26 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Undo/redo in the map editor (F03)**: Undo and Redo buttons plus Ctrl+Z / Ctrl+Shift+Z, bounded history
-  (50 steps, the same as the app and pipeline builders). Panning and zooming are navigation, not edits: they
-  never create a step and undo keeps the current view.
 - **Unified global search (F02)**: the command palette (Ctrl+K) searches items, collections, users (with
   `admin.users.manage`, opens the filtered users page) and the user guides, grouped by type, with a type filter.
-- **QGIS project import (REV-541)**: the layers panel imports a `.qgs` or `.qgz` project through
-  `POST /v1/styles/qgs/import`; XYZ and WMS sources become raster layers and remote GeoJSON a feature layer, in
-  QGIS tree order and visibility. Local files and databases, authenticated sources (`authcfg`,
-  credentials, `http-header:*`, URL parameters such as `key`/`token`: never copied, an unknown parameter name
-  is not detected) and WMTS/WFS/ArcGIS sources are listed as skipped with their reason. Hidden when external services are off.
-- **Agentic bench on native LLM clients (REV-484)**: `BENCH_LLM_PROVIDER` (`openai`, `anthropic`, `mistral`,
-  `ollama`) selects the client, `BENCH_LLM_API_URL` is optional for hosted APIs; first real local measurement
-  (Ollama, 7-8B open models: 20 % and 12 %, gate red) in `docs/revue/2026-12-23-banc-agentique-mesure-reelle.md`.
-- **Native LLM clients for the copilot (REV-542)**: `CORE_LLM_PROVIDER` now also accepts `anthropic` (Messages
-  API, tool use, streaming), `mistral` and `ollama` (native `/api/chat`, NDJSON streaming); hosted APIs default
-  their URL, set `CORE_LLM_MODEL` to the provider's model. Per-organization overrides stay OpenAI-compatible.
-- **Copilot reply streamed word by word (REV-543, REV-548)**: `POST /v1/copilot/turn/stream` emits `token`
-  events as the LLM writes (OpenAI-compatible `stream: true`, partial `tool_calls` reassembled; a provider that
-  ignores streaming is read as before); an LLM call interrupted by an SSE disconnect or the turn timeout now
-  counts an estimated usage (prompt sent and text received, about 4 characters per token) against the quota.
 - **MCP tools `delete_feature` and `get_export`, implicit pages in `get_app_config` (REV-544, REV-545, REV-488)**:
   `delete_feature` deletes in two steps (a first call returns a signed 10-minute confirmation token, nothing is
   deleted); `get_export` returns an export's status and a CSV/GeoJSON file up to 256 KiB inline, never a

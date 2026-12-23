@@ -32,8 +32,6 @@ import { TriptychLayout } from "../shell/chrome/TriptychLayout";
 import { useIsExportRender } from "../shell/useIsExportRender";
 import { markExportReady } from "../shell/exportReady";
 import { useDirtyGuard } from "../lib/useDirtyGuard";
-import { useUndoableDraft } from "../builder/useUndoableDraft";
-import { decideUndoRedoShortcut } from "../builder/undoStack";
 import { useUrlSyncedState } from "../lib/useUrlSyncedState";
 import { MapCopilotPanel } from "../map/copilot/MapCopilotPanel";
 import { DeriveDashboardButton } from "../shell/DeriveDashboardButton";
@@ -44,16 +42,6 @@ import "../i18n/domains/map";
 import "../i18n/domains/misc";
 
 const MAP_TABS = ["layers", "map", "settings"];
-
-// F03 : la vue (centre, zoom, inclinaison, orientation) est de la navigation,
-// pas une modification — tenue hors historique (`replaceDraft`) et reportée
-// telle quelle sur l'état que restaure Annuler/Rétablir. MapView ne lit la
-// vue qu'au montage : la restaurer désynchroniserait la carte affichée de la
-// vue enregistrée.
-const keepView = (restored: MapConfig, current: MapConfig): MapConfig => ({
-  ...restored,
-  view: current.view,
-});
 
 export function MapEditorPage({ pk }: { pk: string }) {
   const client = useItemClient();
@@ -72,19 +60,7 @@ export function MapEditorPage({ pk }: { pk: string }) {
   // DatasetEditPage.tsx:52-58) : `readOnly` n'est calculé qu'une fois l'item
   // effectivement résolu.
   const readOnly = !hasPermission(itemQuery.data, "write");
-  // F03 : historique borné (UNDO_STACK_MAX_DEPTH, builder/undoStack.ts),
-  // même hook que le builder d'apps et de pipelines.
-  const {
-    draft,
-    setDraft: setTrackedDraft,
-    seedDraft,
-    resetDraft,
-    replaceDraft,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-  } = useUndoableDraft<MapConfig>(keepView);
+  const [draft, setDraft] = useState<MapConfig | null>(null);
   // SP-B6c : dérivé localement, pas comparé au serveur (design retenu au
   // brief) — mis à `true` par `updateDraft` (wrapper unique autour de
   // `setDraft`, utilisé sur tous les points de mutation du brouillon
@@ -100,16 +76,9 @@ export function MapEditorPage({ pk }: { pk: string }) {
   // → onglet « map » par défaut.
   const [tabParam, setTabParam] = useUrlSyncedState<string>("tab", null);
   const activeTab = tabParam !== null && MAP_TABS.includes(tabParam) ? tabParam : "map";
-  // `markDirty` (pas un `setX(true)` en ligne) : sinon la règle ESLint
-  // panel-trigger-aria prend Annuler/Rétablir pour des déclencheurs de panneau.
-  const markDirty = () => setHasUnsavedChanges(true);
-  const updateDraft: typeof setTrackedDraft = (next) => {
-    markDirty();
-    setTrackedDraft(next);
-  };
-  const updateView = (next: (view: MapConfig["view"]) => MapConfig["view"]) => {
-    markDirty();
-    replaceDraft((d) => (d ? { ...d, view: next(d.view) } : d));
+  const updateDraft: typeof setDraft = (next) => {
+    setHasUnsavedChanges(true);
+    setDraft(next);
   };
   const { ConfirmLeaveDialog } = useDirtyGuard(hasUnsavedChanges);
   const baseVersionRef = useRef<number | undefined>(undefined);
@@ -135,31 +104,10 @@ export function MapEditorPage({ pk }: { pk: string }) {
     // le brouillon ni rebaser la version — sinon le 412 ne se déclenche jamais.
     if (query.data && !versionSeededRef.current) {
       versionSeededRef.current = true;
-      seedDraft(query.data);
+      setDraft(query.data);
       baseVersionRef.current = query.data.baseVersion;
     }
-  }, [query.data, seedDraft]);
-
-  useEffect(() => {
-    if (isExportRender) return;
-    function onKeyDown(e: KeyboardEvent) {
-      const target = document.activeElement;
-      const isTextField =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        (target instanceof HTMLElement && target.isContentEditable);
-      // Lecture seule : les panneaux restent éditables localement (seul
-      // Enregistrer est verrouillé), défaire ces modifications reste permis.
-      const action = decideUndoRedoShortcut(e, isTextField, false);
-      if (action === null) return;
-      e.preventDefault();
-      setHasUnsavedChanges(true);
-      if (action === "redo") redo();
-      else undo();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, isExportRender]);
+  }, [query.data]);
 
   // D18 : n'auto-cadrer que si la vue est encore la valeur par défaut
   // littérale posée à la création (layers.ts:43) — jamais écraser un
@@ -208,7 +156,7 @@ export function MapEditorPage({ pk }: { pk: string }) {
     zoom: number;
     pitch: number;
     bearing: number;
-  }) => updateView(() => view);
+  }) => updateDraft((d) => (d ? { ...d, view } : d));
   function setPrintLayout(printLayout: PrintLayoutConfig | null) {
     updateDraft((d) => (d ? { ...d, printLayout } : d));
   }
@@ -217,12 +165,12 @@ export function MapEditorPage({ pk }: { pk: string }) {
   }
   const currentDraft = draft;
   function goToAddress(center: [number, number]) {
-    updateView((v) => ({ ...v, center, zoom: 16 }));
+    updateDraft((d) => (d ? { ...d, view: { ...d.view, center, zoom: 16 } } : d));
     mapViewRef.current?.flyTo({ center, zoom: 16 });
   }
 
   function setCamera(next: { pitch: number; bearing: number }) {
-    updateView((v) => ({ ...v, ...next }));
+    updateDraft((d) => (d ? { ...d, view: { ...d.view, ...next } } : d));
     mapViewRef.current?.flyTo(
       { center: currentDraft.view.center, zoom: currentDraft.view.zoom, ...next },
       true,
@@ -268,20 +216,10 @@ export function MapEditorPage({ pk }: { pk: string }) {
     );
   }
 
-  function undoEdit() {
-    markDirty();
-    undo();
-  }
-  function redoEdit() {
-    markDirty();
-    redo();
-  }
-
   const isConflict = isConflictError(save.error);
   async function reloadLatest() {
     const latest = await client.getMapConfig(pk);
-    // Valeur du serveur : l'historique local ne la défait pas (cf. resetDraft).
-    resetDraft(latest);
+    setDraft(latest);
     baseVersionRef.current = latest.baseVersion;
     setHasUnsavedChanges(false);
     save.reset();
@@ -395,20 +333,11 @@ export function MapEditorPage({ pk }: { pk: string }) {
                 currentVersion={null}
                 onRestored={async () => {
                   const restored = await client.getMapConfig(pk);
-                  setHasUnsavedChanges(true);
-                  resetDraft(restored);
+                  updateDraft(restored);
                   baseVersionRef.current = restored.baseVersion;
                 }}
               />
               {exportEnabled && <ExportPanel itemId={pk} />}
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="outline" disabled={!canUndo} onClick={undoEdit}>
-                  {t("mapEditor.undo")}
-                </Button>
-                <Button size="sm" variant="outline" disabled={!canRedo} onClick={redoEdit}>
-                  {t("mapEditor.redo")}
-                </Button>
-              </div>
               <Button
                 size="sm"
                 className="w-fit"
