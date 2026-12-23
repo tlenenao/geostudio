@@ -289,7 +289,7 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
         {/* P07 : rendu de rapport (export, rapports planifiés) d'un document du sous-ensemble
             -> renderer DOM. Un contexte analytique (?ctx=) filtre les sources : AppRenderer. */}
         {isExportRender && !searchParams.get("ctx") ? (
-          <LiveDomDocument config={query.data} fallback={appRenderer} />
+          <LiveDomDocument config={query.data} fallback={appRenderer} grid />
         ) : (
           appRenderer
         )}

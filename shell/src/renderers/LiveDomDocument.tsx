@@ -14,7 +14,16 @@ import {
   type ExportRenderer,
 } from "../staticExport/chooseRenderer";
 
-export function LiveDomDocument({ config, fallback }: { config: AppConfig; fallback: ReactNode }) {
+export function LiveDomDocument({
+  config,
+  fallback,
+  grid = false,
+}: {
+  config: AppConfig;
+  fallback: ReactNode;
+  /** Rendu de rapport : grille de l'app (x/w/y/h) ; sinon pile d'une colonne (intégration). */
+  grid?: boolean;
+}) {
   const client = useItemClient();
   const ref = useRef<HTMLDivElement>(null);
   const eligible = chooseLiveRenderer(config) === "dom";
@@ -29,7 +38,7 @@ export function LiveDomDocument({ config, fallback }: { config: AppConfig; fallb
     void loadDomSources(config, client).then((data) => {
       if (cancelled) return;
       const next = chooseLiveRenderer(config, data);
-      if (next === "dom") applyDomDocument(container, config, data);
+      if (next === "dom") applyDomDocument(container, config, data, { grid });
       setChoice(next);
       release();
     });
@@ -37,7 +46,7 @@ export function LiveDomDocument({ config, fallback }: { config: AppConfig; fallb
       cancelled = true;
       release();
     };
-  }, [config, client, eligible]);
+  }, [config, client, eligible, grid]);
 
   // ponytail: une table qui déborde sa page n'est connue qu'après lecture ; AppRenderer relit
   // alors les sources (double lecture, cas rare).
@@ -47,7 +56,10 @@ export function LiveDomDocument({ config, fallback }: { config: AppConfig; fallb
       ref={ref}
       data-renderer="dom"
       aria-busy={choice === null}
-      className="flex h-full w-full flex-col gap-2 overflow-auto p-2"
+      // Grille : même conteneur que GridCanvas (aucun rognage d'une page longue à la capture).
+      className={
+        grid ? "h-full w-full gap-1 p-1" : "flex h-full w-full flex-col gap-2 overflow-auto p-2"
+      }
     />
   );
 }

@@ -104,9 +104,15 @@ export function applyDomDocument(
   container: HTMLElement,
   config: AppConfig,
   data: Record<string, DomSourceState>,
+  { grid = false }: { grid?: boolean } = {},
 ): void {
   const style = { ...themeToShellTokens(config.theme), ...themeToCssVars(config.theme) };
   for (const [name, value] of Object.entries(style))
     container.style.setProperty(name, String(value));
-  renderDocument(container, config, { manifests: DOM_MANIFESTS, data, locale: getLocale() });
+  renderDocument(container, config, {
+    manifests: DOM_MANIFESTS,
+    data,
+    locale: getLocale(),
+    grid,
+  });
 }

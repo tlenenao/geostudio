@@ -197,6 +197,36 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
 });
 
 // P05 (ADR 0042 § 8) : widgets à effet, rendus seulement si l'hôte fournit chaque effet déclaré.
+describe("renderDocument, grille (rendu de rapport)", () => {
+  const twoSideBySide: DomDocument = {
+    layout: {
+      items: [
+        { id: "b", widget: "text", x: 6, y: 0, w: 6, h: 2, props: { text: "B" } },
+        { id: "a", widget: "text", x: 0, y: 0, w: 6, h: 3, props: { text: "A" } },
+      ],
+    },
+  };
+
+  it("grid : 12 colonnes, x/w/y/h de chaque widget respectés, ordre de lecture y puis x", () => {
+    const c = document.createElement("div");
+    renderDocument(c, twoSideBySide, { manifests, data: {}, locale: "fr", grid: true });
+    expect(c.style.display).toBe("grid");
+    expect(c.style.gridTemplateColumns).toBe("repeat(12, 1fr)");
+    const [a, b] = [...c.children] as HTMLElement[];
+    expect(a.textContent).toBe("A");
+    expect(a.style.gridColumn).toBe("1 / span 6");
+    expect(a.style.gridRow).toBe("1 / span 3");
+    expect(b.style.gridColumn).toBe("7 / span 6");
+    expect(b.style.gridRow).toBe("1 / span 2");
+  });
+
+  it("sans grid (export statique, intégration) : pile d'une colonne, aucun placement", () => {
+    const c = render(twoSideBySide);
+    expect(c.style.display).toBe("");
+    expect((c.children[0] as HTMLElement).style.gridColumn).toBe("");
+  });
+});
+
 describe("renderDocument, widgets à effet", () => {
   const FIELDS = [
     { name: "nom", type: "string", label: "Nom", order: 0, hidden: false, required: true },

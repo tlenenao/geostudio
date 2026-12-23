@@ -6,6 +6,7 @@
 // dédié dans `eslint.config.js`).
 import type { DataRecord, WidgetItem } from "../../api/types";
 import { evaluateExpression } from "../../builder/expr";
+import { GRID_COLS, styleForPos } from "../../builder/grid";
 import {
   isFieldVisible,
   localizeField,
@@ -57,6 +58,9 @@ export type RenderOptions = {
   locale: "fr" | "en";
   variables?: Record<string, unknown>;
   effects?: DomEffects;
+  /** Grille de 12 colonnes à la position `lg` (x/y/w/h), comme `GridCanvas` : rendu de rapport.
+   *  Sans elle, pile d'une colonne (export statique et intégration, ADR 0042 § 6). */
+  grid?: boolean;
 };
 
 type Props = Record<string, unknown>;
@@ -515,5 +519,17 @@ function renderItem(item: WidgetItem, opts: RenderOptions): HTMLElement {
 export function renderDocument(container: Element, doc: DomDocument, opts: RenderOptions): void {
   const items = doc.pages?.[0]?.layout.items ?? doc.layout?.items ?? [];
   const ordered = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
-  container.replaceChildren(...ordered.map((item) => renderItem(item, opts)));
+  const hosts = ordered.map((item) => {
+    const host = renderItem(item, opts);
+    if (opts.grid)
+      Object.assign(host.style, styleForPos(item), { minWidth: "0", overflow: "hidden" });
+    return host;
+  });
+  if (opts.grid && container instanceof HTMLElement)
+    Object.assign(container.style, {
+      display: "grid",
+      gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
+      gridAutoRows: "40px",
+    });
+  container.replaceChildren(...hosts);
 }

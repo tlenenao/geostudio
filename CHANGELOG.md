@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **DOM renderer for embeds and reports (ADR 0042 § 8)**: `/embed/:token` and the report/export render
   (`?exportRender=1`) draw a document of the DOM subset without React; any other document keeps `AppRenderer`.
+  Reports keep the app's 12-column grid (widget position and width); embeds stack widgets in one column.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

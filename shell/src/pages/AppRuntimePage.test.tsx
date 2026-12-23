@@ -854,8 +854,12 @@ test("exportRender=1 d'un document du sous-ensemble : renderer DOM, puis signal 
     ["/apps/9/page-1?exportRender=1"],
   );
   await waitFor(() => expect(document.body.getAttribute("data-export-ready")).toBe("true"));
-  const host = container.querySelector('[data-renderer="dom"]');
+  const host = container.querySelector<HTMLElement>('[data-renderer="dom"]');
   expect(host?.querySelector("gs-dom-text")?.textContent).toContain("Rapport DOM");
+  // Rapport : la grille de l'app (x/w) est rendue, pas une pile d'une colonne rognée.
+  expect(host?.style.display).toBe("grid");
+  expect(host?.className).not.toMatch(/overflow-auto|flex-col/);
+  expect(host?.querySelector<HTMLElement>("gs-dom-text")?.style.gridColumn).toBe("1 / span 4");
 });
 
 test("hors rendu d'export ou avec ?ctx=, le même document reste rendu par AppRenderer (P07)", async () => {
