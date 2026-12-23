@@ -2,6 +2,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ActionBus } from "../ActionBus";
+import { AnalyticsContextProvider } from "../AnalyticsContext";
 import { makeWcHost } from "./WcHost";
 import type { WcWidgetManifest } from "./manifest";
 import type { WidgetContext } from "../registry";
@@ -204,4 +205,55 @@ test("contrat v1 : gs:ready est émis une seule fois, après l'assignation des p
   const { rerender } = render(<WcHost props={{}} ctx={{ mode: "runtime" } as WidgetContext} />);
   rerender(<WcHost props={{ a: 1 }} ctx={{ mode: "runtime" } as WidgetContext} />);
   expect(seen).toEqual([{ sdkVersion: 1, detail: { sdkVersion: 1 } }]);
+});
+
+// P08 : contrat DOM v2 (sdkVersion 2) — sélection branchée sur le filtrage croisé existant.
+type V2Element = V1Element & {
+  crossFilter: Record<string, Record<string, { field: string; value: unknown }>>;
+  setSelection(datasetId: string, field: string, value: unknown): void;
+  clearSelection(datasetId: string): void;
+};
+
+function renderV2(ctx: Partial<WidgetContext>) {
+  const WcHost = makeWcHost({ ...manifest, sdkVersion: 2 });
+  const full = { mode: "runtime", widgetId: "w1", ...ctx } as WidgetContext;
+  const { container } = render(
+    <AnalyticsContextProvider interactions="auto">
+      <WcHost props={{}} ctx={full} />
+    </AnalyticsContextProvider>,
+  );
+  return container.querySelector("test-wc-host-widget") as V2Element;
+}
+
+test("contrat v2 : setSelection/clearSelection écrivent le filtrage croisé, relu par crossFilter", () => {
+  const el = renderV2({});
+  expect(el.sdkVersion).toBe(2);
+  expect(el.crossFilter).toEqual({});
+  act(() => el.setSelection("ds", "kind", "a"));
+  expect(el.crossFilter.ds.w1).toMatchObject({ field: "kind", value: "a", originSourceId: "w1" });
+  act(() => el.clearSelection("ds"));
+  expect(el.crossFilter).toEqual({});
+});
+
+test("contrat v2 : sélection inerte en édition ou de valeur invalide", () => {
+  const edit = renderV2({ mode: "edit" });
+  act(() => edit.setSelection("ds", "kind", "a"));
+  expect(edit.crossFilter).toEqual({});
+  cleanup();
+  const el = renderV2({});
+  act(() => el.setSelection("ds", "kind", 42));
+  act(() => el.setSelection("ds", 3 as unknown as string, "a"));
+  expect(el.crossFilter).toEqual({});
+});
+
+test("contrat v1 gelé : ni crossFilter ni setSelection sur l'élément", () => {
+  const WcHost = makeWcHost(manifest);
+  const { container } = render(
+    <AnalyticsContextProvider interactions="auto">
+      <WcHost props={{}} ctx={{ mode: "runtime", widgetId: "w1" } as WidgetContext} />
+    </AnalyticsContextProvider>,
+  );
+  const el = container.querySelector("test-wc-host-widget")!;
+  expect(el).not.toHaveProperty("crossFilter");
+  expect(el).not.toHaveProperty("setSelection");
 });

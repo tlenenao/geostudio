@@ -18,6 +18,22 @@ const DEFS: Variable[] = [
   { id: "v2", name: "free", initialValue: null },
 ];
 vi.mock("../VariablesContext", () => ({ useVariableDefs: () => DEFS }));
+// P08 : filtrage croisé (portée de sélection déjà appliquée par WidgetHost).
+const analytics = vi.hoisted(() => ({
+  crossFilter: { ds: { w0: { field: "kind", value: "a", originSourceId: "w0" } } },
+  setCrossFilter: vi.fn(),
+  clearCrossFilter: vi.fn(),
+}));
+vi.mock("../AnalyticsContext", async (importActual) => ({
+  ...(await importActual<typeof import("../AnalyticsContext")>()),
+  useAnalyticsContext: () => ({
+    timeRange: null,
+    extent: null,
+    crossFilter: analytics.crossFilter,
+  }),
+  useSetCrossFilter: () => analytics.setCrossFilter,
+  useClearCrossFilter: () => analytics.clearCrossFilter,
+}));
 
 const MANIFEST: ExtensionManifest = {
   type: "acme.gauge",
@@ -32,8 +48,8 @@ const MANIFEST: ExtensionManifest = {
   isolation: "sandbox",
 };
 
-function setup(ctx: Partial<WidgetContext> = {}) {
-  const Host = makeSandboxHost(MANIFEST);
+function setup(ctx: Partial<WidgetContext> = {}, manifest: ExtensionManifest = MANIFEST) {
+  const Host = makeSandboxHost(manifest);
   const full: WidgetContext = { mode: "runtime", variables: { n: 1, free: null }, ...ctx };
   const view = render(<Host props={{ initial: 3 }} ctx={full} />);
   const frame = screen.getByTitle("Jauge") as HTMLIFrameElement;
@@ -311,4 +327,75 @@ test("le débit des événements vers le bus est plafonné par instance (suivi r
   const { fromFrame } = setup({ bus: bus as never, widgetId: "w1" });
   for (let i = 0; i < 40; i++) fromFrame({ gs: 1, type: "event", name: "changed", detail: { i } });
   expect(bus.emit).toHaveBeenCalledTimes(FRAME_WRITES_MAX_PER_SECOND);
+});
+
+// P08 : protocole v2 (contrat DOM v2) pour une extension `sdkVersion: 2`.
+const V2: ExtensionManifest = { ...MANIFEST, sdkVersion: 2 };
+
+test("v1 gelé : ni enveloppe 2 ni filtrage croisé dans l'init", () => {
+  const { win, fromFrame } = setup();
+  const post = vi.spyOn(win, "postMessage");
+  fromFrame({ gs: 1, type: "hello" });
+  const msg = post.mock.calls[0][0] as { gs: number; state: Record<string, unknown> };
+  expect(msg.gs).toBe(1);
+  expect(msg.state).not.toHaveProperty("crossFilter");
+});
+
+test("v2 : init en enveloppe 2 avec le filtrage croisé, actions en enveloppe 2", () => {
+  const handlers: Record<string, (p?: unknown) => void> = {};
+  const bus = {
+    emit: vi.fn(),
+    register: vi.fn((_id: string, name: string, h: (p?: unknown) => void) => {
+      handlers[name] = h;
+      return () => {};
+    }),
+  };
+  const { win, fromFrame } = setup({ bus: bus as never, widgetId: "w1" }, V2);
+  const post = vi.spyOn(win, "postMessage");
+  fromFrame({ gs: 1, type: "hello" });
+  expect(post.mock.calls[0][0]).toMatchObject({
+    gs: 2,
+    type: "init",
+    state: { crossFilter: analytics.crossFilter },
+  });
+  handlers.reset({ to: 0 });
+  expect(post.mock.calls.at(-1)![0]).toEqual({
+    gs: 2,
+    type: "action",
+    name: "reset",
+    payload: { to: 0 },
+  });
+});
+
+test("v2 : la sélection de la frame atteint le filtrage croisé, origine = le widget", () => {
+  analytics.setCrossFilter.mockClear();
+  analytics.clearCrossFilter.mockClear();
+  const { fromFrame } = setup({ widgetId: "w1" }, V2);
+  fromFrame({ gs: 2, type: "setSelection", datasetId: "ds", field: "kind", value: "b" });
+  fromFrame({ gs: 2, type: "clearSelection", datasetId: "ds" });
+  // Enveloppe 1 après négociation v2 : ignorée.
+  fromFrame({ gs: 1, type: "setSelection", datasetId: "ds", field: "kind", value: "c" });
+  expect(analytics.setCrossFilter).toHaveBeenCalledTimes(1);
+  expect(analytics.setCrossFilter).toHaveBeenCalledWith("ds", "kind", "b", "w1");
+  expect(analytics.clearCrossFilter).toHaveBeenCalledWith("ds", "w1");
+});
+
+test("v2 : sélection inerte en édition, et refusée à une extension v1", () => {
+  analytics.setCrossFilter.mockClear();
+  const edit = setup({ widgetId: "w1", mode: "edit" }, V2);
+  edit.fromFrame({ gs: 2, type: "setSelection", datasetId: "ds", field: "kind", value: "b" });
+  edit.view.unmount();
+  const v1 = setup({ widgetId: "w1" });
+  v1.fromFrame({ gs: 2, type: "setSelection", datasetId: "ds", field: "kind", value: "b" });
+  v1.fromFrame({ gs: 1, type: "setSelection", datasetId: "ds", field: "kind", value: "b" });
+  expect(analytics.setCrossFilter).not.toHaveBeenCalled();
+});
+
+test("v2 : le débit de la sélection est plafonné par instance", () => {
+  analytics.setCrossFilter.mockClear();
+  const { fromFrame } = setup({ widgetId: "w1" }, V2);
+  for (let i = 0; i < FRAME_WRITES_MAX_PER_SECOND + 5; i++) {
+    fromFrame({ gs: 2, type: "setSelection", datasetId: "ds", field: "kind", value: `v${i}` });
+  }
+  expect(analytics.setCrossFilter).toHaveBeenCalledTimes(FRAME_WRITES_MAX_PER_SECOND);
 });

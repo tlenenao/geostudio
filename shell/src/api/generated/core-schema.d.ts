@@ -5967,10 +5967,30 @@ export interface components {
             /** $Expr */
             $expr: string;
         };
+        /**
+         * ExtensionCapabilities
+         * @description P08 : capacités du contrat DOM v2 (ADR 0042 § 8), absentes du contrat v1 gelé.
+         */
+        ExtensionCapabilities: {
+            /** Actionpayloads */
+            actionPayloads?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Eventpayloads */
+            eventPayloads?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            selection?: components["schemas"]["SelectionCapability"] | null;
+        };
         /** ExtensionCreate */
         ExtensionCreate: {
             /** Actions */
             actions?: string[] | null;
+            capabilities?: components["schemas"]["ExtensionCapabilities"] | null;
             /** Connecthosts */
             connectHosts?: string[];
             defaultSize: components["schemas"]["ExtensionSize"];
@@ -6006,9 +6026,9 @@ export interface components {
             /**
              * Sdkversion
              * @default 1
-             * @constant
+             * @enum {integer}
              */
-            sdkVersion: 1;
+            sdkVersion: 1 | 2;
             /** Tag */
             tag: string;
         };
@@ -6016,6 +6036,7 @@ export interface components {
         ExtensionPatch: {
             /** Actions */
             actions?: string[] | null;
+            capabilities?: components["schemas"]["ExtensionCapabilities"] | null;
             /** Composable */
             composable?: boolean | null;
             /** Connecthosts */
@@ -6039,7 +6060,7 @@ export interface components {
             /** Props */
             props?: components["schemas"]["ExtensionProp"][] | null;
             /** Sdkversion */
-            sdkVersion?: 1 | null;
+            sdkVersion?: (1 | 2) | null;
             /** Tag */
             tag?: string | null;
         };
@@ -9191,9 +9212,9 @@ export interface components {
             connectHosts: string[];
             /**
              * Domcontract
-             * @constant
+             * @enum {integer}
              */
-            domContract: 1;
+            domContract: 1 | 2;
             /** Imghosts */
             imgHosts: string[];
             /** Integrity */

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Pont de la sandbox des extensions (D6, GEO-20, ADR 0031) : sert le contrat DOM v1 à l'élément de
 // l'extension au-dessus de postMessage. Tourne dans une iframe d'origine opaque ; ne parle qu'au
-// parent. Protocole : shell/src/builder/sandbox/protocol.ts (SANDBOX_PROTOCOL = 1).
+// parent. Protocole : shell/src/builder/sandbox/protocol.ts (SANDBOX_PROTOCOL = 1). P08 : un init
+// en enveloppe 2 négocie le protocole v2 et sert le contrat DOM v2 (sélection) ; le salut reste en 1.
 (function () {
   "use strict";
   // Refus d'exécution hors origine opaque : frame.html encadré sans attribut `sandbox` (ou ouvert
   // directement) ferait tourner le module d'extension sur l'origine du shell.
   if (window.origin !== "null") return;
-  var PROTOCOL = 1;
+  var protocol = 1; // fixé par l'enveloppe de l'init (1 ou 2), puis exigé de tout message
   var parentWin = window.parent;
   var manifest = null;
   var el = null;
@@ -15,7 +16,7 @@
   var readySent = false;
 
   function send(msg) {
-    msg.gs = PROTOCOL;
+    msg.gs = protocol;
     // Origine du parent inconnue d'une origine opaque : "*" ; rien de secret ne sort d'ici.
     parentWin.postMessage(msg, "*");
   }
@@ -52,7 +53,7 @@
     el.theme = state.theme;
     el.mode = state.mode;
     el.breakpoint = state.breakpoint;
-    el.sdkVersion = 1;
+    el.sdkVersion = protocol;
     el.navigate = function (pageId) {
       send({ type: "navigate", pageId: String(pageId) });
     };
@@ -63,9 +64,24 @@
     el.setFilter = function (sourceId, query) {
       send({ type: "setFilter", sourceId: String(sourceId), query: plain(query) || {} });
     };
+    if (protocol === 2) {
+      // Contrat DOM v2 : le parent applique la portée de sélection et les règles (édition inerte).
+      el.crossFilter = state.crossFilter || {};
+      el.setSelection = function (datasetId, field, value) {
+        send({
+          type: "setSelection",
+          datasetId: String(datasetId),
+          field: String(field),
+          value: plain(value),
+        });
+      };
+      el.clearSelection = function (datasetId) {
+        send({ type: "clearSelection", datasetId: String(datasetId) });
+      };
+    }
     if (!readySent) {
       readySent = true;
-      el.dispatchEvent(new CustomEvent("gs:ready", { detail: { sdkVersion: 1 } }));
+      el.dispatchEvent(new CustomEvent("gs:ready", { detail: { sdkVersion: protocol } }));
     }
   }
 
@@ -134,7 +150,9 @@
   window.addEventListener("message", function (e) {
     if (e.source !== parentWin) return;
     var d = e.data;
-    if (!d || d.gs !== PROTOCOL) return;
+    if (!d) return;
+    if (d.type === "init" && !manifest && (d.gs === 1 || d.gs === 2)) protocol = d.gs;
+    if (d.gs !== protocol) return;
     if (d.type === "init" && !manifest) {
       if (!validManifest(d.manifest) || !isObject(d.state)) {
         send({ type: "error", message: "malformed init message" });

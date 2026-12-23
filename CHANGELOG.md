@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Extension DOM contract v2 (ADR 0042 § 8)**: an extension registered with `sdkVersion: 2` declares
+  `capabilities` (`selection`, typed `eventPayloads`/`actionPayloads`) and gets the cross-filter
+  (`crossFilter`, `setSelection`, `clearSelection`) in-DOM and in the sandbox (postMessage protocol v2);
+  the frozen v1 contract and protocol are served unchanged.
 - **DOM renderer for embeds and reports (ADR 0042 § 8)**: `/embed/:token` and the report/export render
   (`?exportRender=1`) draw a document of the DOM subset without React; any other document keeps `AppRenderer`.
   Reports keep the app's 12-column grid (widget position and width); embeds stack widgets in one column.

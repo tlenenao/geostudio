@@ -96,6 +96,8 @@ function manifestJson(ext: AdminExtension): string {
       imgHosts: ext.imgHosts ?? [],
       // Revue finale m1 : isolation effective (sandbox si l'opérateur a retiré sa confiance).
       ...(ext.isolation ? { isolation: ext.isolation } : {}),
+      // P08 : capacités v2 reprises telles quelles (sinon perdues à la réédition du JSON).
+      ...(ext.capabilities ? { capabilities: ext.capabilities } : {}),
     },
     null,
     2,

@@ -435,7 +435,7 @@ test("importe un manifeste JSON complet par POST et affiche l'erreur 422 du cœu
     http.post("https://core.test/v1/extensions", async ({ request }) => {
       const body = (await request.json()) as { sdkVersion?: number };
       bodies.push(body);
-      if (body.sdkVersion === 2) {
+      if (body.sdkVersion === 3) {
         return HttpResponse.json(
           {
             type: "about:blank",
@@ -452,7 +452,7 @@ test("importe un manifeste JSON complet par POST et affiche l'erreur 422 du cœu
   render(<Harness />);
   const area = await screen.findByLabelText("Manifeste JSON");
   await userEvent.click(area);
-  await userEvent.paste(JSON.stringify({ ...FULL_EXT, sdkVersion: 2 }));
+  await userEvent.paste(JSON.stringify({ ...FULL_EXT, sdkVersion: 3 }));
   await userEvent.click(screen.getByRole("button", { name: "Importer le manifeste" }));
   expect(await screen.findByText(/sdkVersion inconnu/)).toBeVisible();
 
@@ -505,6 +505,24 @@ test("le manifeste JSON affiche l'isolation effective (revue finale m1)", async 
   const area = (await screen.findByLabelText("Manifeste JSON")) as HTMLTextAreaElement;
   await waitFor(() => expect(area.value).toContain('"label"'));
   expect(JSON.parse(area.value)).toMatchObject({ isolation: "sandbox" });
+});
+
+test("P08 : le manifeste JSON garde le contrat v2 et ses capacités à la réédition", async () => {
+  const capabilities = {
+    selection: { emits: true, consumes: false },
+    eventPayloads: {},
+    actionPayloads: {},
+  };
+  server.use(
+    http.get("https://core.test/v1/extensions", () =>
+      HttpResponse.json({ extensions: [{ ...FULL_EXT, sdkVersion: 2, capabilities }] }),
+    ),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier : Jauge" }));
+  const area = (await screen.findByLabelText("Manifeste JSON")) as HTMLTextAreaElement;
+  await waitFor(() => expect(area.value).toContain('"label"'));
+  expect(JSON.parse(area.value)).toMatchObject({ sdkVersion: 2, capabilities });
 });
 
 // --- Revue T13 : extension héritée sans SRI ---------------------------------------------------

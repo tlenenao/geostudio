@@ -1678,6 +1678,8 @@ export type ExtensionManifest = {
   imgHosts?: string[];
   /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
   isolation?: "sandbox" | "trusted";
+  /** P08 : capacités du contrat DOM v2 (`sdkVersion: 2` seulement). */
+  capabilities?: components["schemas"]["ExtensionCapabilities"] | null;
 };
 
 /** Manifeste complet accepté par `POST /extensions` (validé côté cœur, `ExtensionCreate`). */
@@ -1697,6 +1699,8 @@ export type ExtensionCreateInput = {
   imgHosts?: string[];
   /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
   isolation?: "sandbox" | "trusted";
+  /** P08 : capacités du contrat DOM v2 (`sdkVersion: 2` seulement). */
+  capabilities?: components["schemas"]["ExtensionCapabilities"] | null;
 };
 
 /** `PATCH /extensions/{id}` : tout champ du manifeste sauf l'identifiant. */

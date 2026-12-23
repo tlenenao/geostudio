@@ -4913,6 +4913,40 @@
         "title": "ExprBinding",
         "type": "object"
       },
+      "ExtensionCapabilities": {
+        "additionalProperties": false,
+        "description": "P08 : capacit\u00e9s du contrat DOM v2 (ADR 0042 \u00a7 8), absentes du contrat v1 gel\u00e9.",
+        "properties": {
+          "actionPayloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Actionpayloads",
+            "type": "object"
+          },
+          "eventPayloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Eventpayloads",
+            "type": "object"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionCapability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ExtensionCapabilities",
+        "type": "object"
+      },
       "ExtensionCreate": {
         "properties": {
           "actions": {
@@ -4928,6 +4962,16 @@
               }
             ],
             "title": "Actions"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "connectHosts": {
             "items": {
@@ -5013,8 +5057,11 @@
             "type": "array"
           },
           "sdkVersion": {
-            "const": 1,
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Sdkversion",
             "type": "integer"
           },
@@ -5051,6 +5098,16 @@
               }
             ],
             "title": "Actions"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "composable": {
             "anyOf": [
@@ -5212,7 +5269,10 @@
           "sdkVersion": {
             "anyOf": [
               {
-                "const": 1,
+                "enum": [
+                  1,
+                  2
+                ],
                 "type": "integer"
               },
               {
@@ -13844,7 +13904,10 @@
             "type": "array"
           },
           "domContract": {
-            "const": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Domcontract",
             "type": "integer"
           },

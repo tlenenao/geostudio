@@ -30,3 +30,35 @@ export interface GeoStudioWidgetElement extends HTMLElement {
 
 /** Émis une fois sur l'élément quand les propriétés ci-dessus sont posées. */
 export type GsReadyEvent = CustomEvent<{ sdkVersion: 1 }>;
+
+/** Valeur de sélection : égalité, appartenance (liste) ou intervalle. */
+export type GsSelectionValue = string | string[] | { from: string; to: string };
+
+/** Entrée du filtrage croisé : une par jeu de données ET par widget émetteur. */
+export interface GsCrossFilterEntry {
+  field: string;
+  value: GsSelectionValue;
+  originSourceId: string;
+  geometry?: Record<string, unknown> | null;
+}
+
+/**
+ * Contrat DOM v2 (manifeste `sdkVersion: 2`), servi en parallèle du v1 gelé. Le manifeste déclare
+ * `capabilities.selection` ({ emits, consumes }, fermé par défaut) et, au besoin, le payload typé
+ * d'un événement ou d'une action (`eventPayloads`/`actionPayloads`, validés par l'hôte).
+ */
+export interface GeoStudioWidgetElementV2 extends Omit<
+  GeoStudioWidgetElement,
+  "sdkVersion"
+> {
+  sdkVersion: 2;
+  /** Filtrage croisé courant, par jeu de données puis par émetteur ; `{}` sans `consumes`. */
+  crossFilter: Record<string, Record<string, GsCrossFilterEntry>>;
+  /** Sélection de CE widget sur un jeu de données ; inerte en `edit` ou sans `emits`. */
+  setSelection(datasetId: string, field: string, value: GsSelectionValue): void;
+  /** Retire la sélection de CE widget sur un jeu de données. */
+  clearSelection(datasetId: string): void;
+}
+
+/** Émis une fois sur un élément v2. */
+export type GsReadyEventV2 = CustomEvent<{ sdkVersion: 2 }>;

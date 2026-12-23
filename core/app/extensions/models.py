@@ -54,4 +54,6 @@ class Extension(Base):
     composable: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, server_default=sa.false()
     )
+    # P08 : capacités du contrat DOM v2 (`ExtensionCapabilities`) ; NULL pour toute ligne v1.
+    capabilities: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

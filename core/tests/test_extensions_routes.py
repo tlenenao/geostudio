@@ -304,7 +304,7 @@ def test_manifest_v1_defaults_and_round_trip_aud_109_110(env):
 @pytest.mark.parametrize(
     "extra",
     [
-        {"sdkVersion": 2},
+        {"sdkVersion": 3},
         {"integrity": "md5-abc"},
         {"connectHosts": ["http://insecure.example.org"]},
         {"connectHosts": ["https://api.example.org/path"]},
@@ -329,7 +329,7 @@ def test_patch_updates_v1_fields_and_null_resets_defaults(env):
     assert patched["integrity"] == SRI and patched["connectHosts"] == ["https://api.example.org"]
     cleared = client.patch("/v1/extensions/acme.gauge", json={"connectHosts": None}).json()
     assert cleared["connectHosts"] == []
-    assert client.patch("/v1/extensions/acme.gauge", json={"sdkVersion": 2}).status_code == 422
+    assert client.patch("/v1/extensions/acme.gauge", json={"sdkVersion": 3}).status_code == 422
 
 
 def test_register_without_integrity_is_refused_sec_09(env):
@@ -535,3 +535,76 @@ def test_compose_ui_allowlist_is_admin_managed_and_closed_by_default_b12(env):
     patched = client.patch("/v1/extensions/acme.gauge", json={"composable": True})
     assert patched.status_code == 200 and patched.json()["composable"] is True
     assert client.patch("/v1/extensions/acme.gauge", json={"composable": None}).status_code == 422
+
+
+# P08 : contrat DOM v2 (sélection, payloads typés), réservé à sdkVersion 2.
+PAYLOAD = {
+    "type": "object",
+    "properties": {"value": {"type": "number"}},
+    "required": ["value"],
+    "additionalProperties": False,
+}
+V2_CAPS = {
+    "selection": {"emits": True, "consumes": False},
+    "eventPayloads": {"changed": PAYLOAD},
+    "actionPayloads": {"reset": PAYLOAD},
+}
+
+
+def test_v2_capabilities_round_trip_p08(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    res = client.post(
+        "/v1/extensions", json={**GAUGE_BODY, "sdkVersion": 2, "capabilities": V2_CAPS}
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["sdkVersion"] == 2 and res.json()["capabilities"] == V2_CAPS
+    listed = {e["id"]: e for e in client.get("/v1/extensions").json()["extensions"]}
+    assert listed["acme.gauge"]["capabilities"] == V2_CAPS
+    manifest = client.get("/v1/schemas/widgets").json()["manifests"]["acme.gauge"]
+    assert manifest["runtime"]["domContract"] == 2
+    assert manifest["capabilities"]["selection"] == {"emits": True, "consumes": False}
+    assert manifest["capabilities"]["events"] == [{"name": "changed", "payload": PAYLOAD}]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Capacités v2 sur un contrat v1 gelé.
+        {"capabilities": V2_CAPS},
+        {"sdkVersion": 1, "capabilities": {"selection": {"emits": True, "consumes": True}}},
+        # Payload d'un événement ou d'une action non déclarés.
+        {"sdkVersion": 2, "capabilities": {"eventPayloads": {"other": PAYLOAD}}},
+        {"sdkVersion": 2, "capabilities": {"actionPayloads": {"other": PAYLOAD}}},
+        # Schéma hors sous-ensemble plat (spec C0 § 1.3).
+        {
+            "sdkVersion": 2,
+            "capabilities": {
+                "eventPayloads": {
+                    "changed": {**PAYLOAD, "properties": {"value": {"type": "object"}}}
+                }
+            },
+        },
+        {"sdkVersion": 2, "capabilities": {"unknown": True}},
+    ],
+)
+def test_v2_capabilities_rejected_p08(env, body):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    assert client.post("/v1/extensions", json={**GAUGE_BODY, **body}).status_code == 422
+
+
+def test_patch_keeps_v2_capabilities_coherent_p08(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json={**GAUGE_BODY, "sdkVersion": 2, "capabilities": V2_CAPS})
+    url = "/v1/extensions/acme.gauge"
+    # Retour au contrat v1 avec des capacités v2 : refusé ; avec leur retrait : accepté.
+    assert client.patch(url, json={"sdkVersion": 1}).status_code == 422
+    assert client.patch(url, json={"sdkVersion": None}).status_code == 422
+    # Événement retiré alors que son payload reste déclaré : refusé.
+    assert client.patch(url, json={"events": []}).status_code == 422
+    ok = client.patch(url, json={"sdkVersion": 1, "capabilities": None})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["capabilities"] is None and ok.json()["sdkVersion"] == 1
+    assert client.patch(url, json={"capabilities": V2_CAPS}).status_code == 422
