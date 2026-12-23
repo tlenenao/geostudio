@@ -34,6 +34,7 @@ import { IconButton } from "../ui/kit/IconButton";
 import { Popover } from "../ui/kit/Popover";
 import { ConfigHistoryPanel } from "../builder/ConfigHistoryPanel";
 import { useUndoableDraft } from "../builder/useUndoableDraft";
+import { decideUndoRedoShortcut } from "../builder/undoStack";
 import { PipelineCanvas } from "../builder/pipeline/PipelineCanvas";
 import { PipelineNodeInspector } from "../builder/pipeline/PipelineNodeInspector";
 import { PipelinePalette, PIPELINE_PALETTE_SEARCH_ID } from "../builder/pipeline/PipelinePalette";
@@ -57,24 +58,9 @@ import "../i18n/domains/widgets";
 
 const EMPTY_PAYLOAD: PipelinePayload = { nodes: [], edges: [] };
 
-// Revue finale Vague C (point 7, D55) : logique pure du raccourci
-// Ctrl/Cmd+Z, extraite de l'écouteur `keydown` ci-dessous pour être testable
-// directement — la couverture précédente ne pouvait plus jamais amener
-// `canUndo` à vrai en lecture seule (tous les points de mutation sont
-// désormais gardés), donc un test bout-en-bout qui retirait `if (readOnly)
-// return` continuait de passer sans rien détecter. Ce test-ci appelle la
-// fonction directement avec `readOnly: true` et un état où `canUndo` serait
-// normalement vrai en écriture, sans passer par le DOM.
-export function decideUndoRedoShortcut(
-  e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey">,
-  isTextField: boolean,
-  readOnly: boolean,
-): "undo" | "redo" | null {
-  if (isTextField) return null;
-  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return null;
-  if (readOnly) return null;
-  return e.shiftKey ? "redo" : "undo";
-}
+// `decideUndoRedoShortcut` vit dans builder/undoStack.ts (partagé avec
+// l'éditeur de cartes, F03) ; réexporté pour les tests existants.
+export { decideUndoRedoShortcut };
 
 // pk === null : brouillon local (/pipelines/new, design SP-15b §2.2) —
 // rien n'est persisté avant le premier "Enregistrer" (choix de session : le

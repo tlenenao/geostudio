@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Undo/redo in the map editor (F03)**: Undo and Redo buttons plus Ctrl+Z / Ctrl+Shift+Z, bounded history
+  (50 steps, the same as the app and pipeline builders). Panning and zooming are navigation, not edits: they
+  never create a step and undo keeps the current view.
 - **Unified global search (F02)**: the command palette (Ctrl+K) searches items, collections, users (with
   `admin.users.manage`, opens the filtered users page) and the user guides, grouped by type, with a type filter.
 - **QGIS project import (REV-541)**: the layers panel imports a `.qgs` or `.qgz` project through

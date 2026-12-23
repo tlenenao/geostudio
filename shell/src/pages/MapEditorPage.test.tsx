@@ -686,3 +686,65 @@ test("ne bloque pas la navigation juste après une sauvegarde réussie (SP-B6c)"
   await userEvent.click(screen.getByRole("link", { name: "Retour au catalogue" }));
   expect(await screen.findByText("Catalogue")).toBeInTheDocument();
 });
+
+test("F03 : Annuler/Rétablir (boutons et Ctrl+Z / Ctrl+Maj+Z) défont une modification de couche", async () => {
+  const saveMapConfig = vi.fn().mockResolvedValue(undefined);
+  renderEditor({
+    getMapConfig: vi.fn().mockResolvedValue(config),
+    saveMapConfig,
+    listLayerSources: vi.fn().mockResolvedValue([]),
+  });
+  await screen.findAllByText("Couche A");
+  const undo = screen.getByRole("button", { name: "Annuler" });
+  const redo = screen.getByRole("button", { name: "Rétablir" });
+  expect(undo).toBeDisabled();
+  expect(redo).toBeDisabled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Retirer Couche A" }));
+  expect(screen.queryByRole("button", { name: "Retirer Couche A" })).toBeNull();
+  // Fenêtre de regroupement (400 ms) avant que le pas soit inscrit.
+  await waitFor(() => expect(undo).toBeEnabled());
+  await userEvent.click(undo);
+  expect(screen.getByRole("button", { name: "Retirer Couche A" })).toBeInTheDocument();
+  expect(redo).toBeEnabled();
+  await userEvent.click(redo);
+  expect(screen.queryByRole("button", { name: "Retirer Couche A" })).toBeNull();
+
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(screen.getByRole("button", { name: "Retirer Couche A" })).toBeInTheDocument();
+  await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+  expect(screen.queryByRole("button", { name: "Retirer Couche A" })).toBeNull();
+});
+
+test("F03 : déplacer la carte ne crée pas de pas d'annulation et Annuler garde la vue courante", async () => {
+  const saveMapConfig = vi.fn().mockResolvedValue(undefined);
+  renderEditor({
+    getMapConfig: vi.fn().mockResolvedValue(config),
+    saveMapConfig,
+    listLayerSources: vi.fn().mockResolvedValue([]),
+  });
+  await screen.findAllByText("Couche A");
+  await waitFor(() => expect(mapInstances[0]).toBeDefined());
+  const map = mapInstances[0];
+  act(() => {
+    map.opts.center = [5, 45];
+    map.opts.zoom = 9;
+    map.fire("moveend");
+  });
+  // Au-delà de la fenêtre de regroupement : un pas aurait été inscrit.
+  await act(() => new Promise((r) => setTimeout(r, 500)));
+  expect(screen.getByRole("button", { name: "Annuler" })).toBeDisabled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Retirer Couche A" }));
+  act(() => {
+    map.opts.center = [6, 44];
+    map.fire("moveend");
+  });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Annuler" })).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(saveMapConfig).toHaveBeenCalled());
+  const saved = saveMapConfig.mock.calls[0][1];
+  expect(saved.layers.map((l: { id: string }) => l.id)).toEqual(["a"]);
+  expect(saved.view.center).toEqual([6, 44]);
+});

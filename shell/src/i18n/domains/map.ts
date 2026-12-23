@@ -49,6 +49,8 @@ export const map = {
   "cameraControls.pitchLabel": "Inclinaison (pitch) — {pitch}°",
   "cameraControls.bearingLabel": "Orientation (bearing) — {bearing}°",
   "cameraControls.resetButton": "Réinitialiser en 2D",
+  "mapEditor.undo": "Annuler",
+  "mapEditor.redo": "Rétablir",
   "mapEditor.fitToDataButton": "Ajuster à l'emprise des données",
 
   // TerrainPanel (map)

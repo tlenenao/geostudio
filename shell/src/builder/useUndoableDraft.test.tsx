@@ -198,3 +198,31 @@ test("resetDraft annule un burst d'édition encore en attente", () => {
 
   expect(result.current.canUndo).toBe(false);
 });
+
+// F03 : l'éditeur de cartes garde la vue (navigation, pas une modification)
+// hors de l'historique — `replaceDraft` ne crée aucun pas, `keep` reporte la
+// valeur courante sur l'instantané restauré par undo/redo.
+type Doc = { text: string; view: number };
+
+test("F03 : replaceDraft met à jour le brouillon sans créer de pas d'annulation", () => {
+  const { result } = renderHook(() => useUndoableDraft<Doc>());
+  act(() => result.current.seedDraft({ text: "A", view: 0 }));
+  act(() => result.current.replaceDraft((d) => (d ? { ...d, view: 1 } : d)));
+  void act(() => vi.advanceTimersByTime(500));
+  expect(result.current.draft).toEqual({ text: "A", view: 1 });
+  expect(result.current.canUndo).toBe(false);
+});
+
+test("F03 : keep reporte la vue courante sur l'état restauré par undo puis redo", () => {
+  const keep = (restored: Doc, current: Doc) => ({ ...restored, view: current.view });
+  const { result } = renderHook(() => useUndoableDraft<Doc>(keep), { wrapper: StrictMode });
+  act(() => result.current.seedDraft({ text: "A", view: 0 }));
+  act(() => result.current.setDraft((d) => (d ? { ...d, text: "B" } : d)));
+  void act(() => vi.advanceTimersByTime(500));
+  act(() => result.current.replaceDraft((d) => (d ? { ...d, view: 7 } : d)));
+  act(() => result.current.undo());
+  expect(result.current.draft).toEqual({ text: "A", view: 7 });
+  act(() => result.current.replaceDraft((d) => (d ? { ...d, view: 9 } : d)));
+  act(() => result.current.redo());
+  expect(result.current.draft).toEqual({ text: "B", view: 9 });
+});

@@ -43,6 +43,8 @@ export const mapEn: Record<keyof typeof map, string> = {
   "cameraControls.pitchLabel": "Pitch — {pitch}°",
   "cameraControls.bearingLabel": "Bearing — {bearing}°",
   "cameraControls.resetButton": "Reset to 2D",
+  "mapEditor.undo": "Undo",
+  "mapEditor.redo": "Redo",
   "mapEditor.fitToDataButton": "Fit to data extent",
 
   "terrainPanel.heading": "3D terrain",
