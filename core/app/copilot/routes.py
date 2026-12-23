@@ -681,6 +681,7 @@ async def _run_confirmed_write(
     tools_called: list[str],
     user_id: str,
     surface: str,
+    ui_trace: dict[str, Any],
 ) -> CopilotTurnResponse:
     if confirm.name not in ALLOWED_MCP_TOOL_NAMES or confirm.name not in COPILOT_WRITE_TOOL_NAMES:
         raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
@@ -698,6 +699,9 @@ async def _run_confirmed_write(
         raise ApiError(
             403, ErrorCode.CONFIRMATION_REFUS_E, f"Confirmation refusée : {exc}."
         ) from exc
+    if _is_ephemeral_save(confirm, surface):
+        # P01 : l'audit du tour relie l'app créée au document éphémère rendu (même empreinte).
+        ui_trace["uiSha256"] = args_sha256(confirm.arguments["config"])
     tools_called.append(confirm.name)
     try:
         result = await mcp_session.call_tool(confirm.name, confirm.arguments)
@@ -846,7 +850,7 @@ async def _execute_turn(
             return _run_confirmed_mount(body.confirmWrite, user.id, body.surface)
         if body.confirmWrite is not None:
             return await _run_confirmed_write(
-                body.confirmWrite, mcp_session, tools_called, user.id, body.surface
+                body.confirmWrite, mcp_session, tools_called, user.id, body.surface, ui_trace
             )
         return await asyncio.wait_for(
             _run_turn(
