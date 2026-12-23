@@ -21,6 +21,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { fulfillTyped } from "./typedRoute";
 import {
+  WIDGET_ORIGIN,
   ADMIN_ME,
   ANALYST_ME,
   mockCollection,
@@ -675,7 +676,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
             id: "acme.meteo",
             tag: "acme-meteo",
             label: "Météo",
-            moduleUrl: "http://localhost:4174/acme-meteo.js",
+            moduleUrl: `${WIDGET_ORIGIN}/acme-meteo.js`,
             props: [],
             events: [],
             actions: [],

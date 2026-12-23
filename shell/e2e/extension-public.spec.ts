@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { mockCore, mockMe, ADMIN_ME, WIDGET_ORIGIN } from "./mocks";
 
 // L10 (AUD-107 / AUD-109) : un widget d'extension s'affiche sur la surface publique
 // `/embed/:token` (client sans jeton), et le SRI épinglé au manifeste est vérifié par
-// le navigateur avant exécution du module (hébergé en cross-origin sur le port 4174).
+// le navigateur avant exécution du module (hébergé en cross-origin sur PW_WIDGET_PORT, 4174 par défaut).
 const TOKEN = "e2e-embed-ext";
 const WIDGET_JS = readFileSync(
   fileURLToPath(new URL("../../examples/external-widget/widget.js", import.meta.url)),
@@ -20,7 +20,7 @@ function manifest(integrity: string | null) {
     id: "example.external-counter",
     tag: "external-example-widget",
     label: "Compteur externe (exemple)",
-    moduleUrl: "http://localhost:4174/widget.js",
+    moduleUrl: `${WIDGET_ORIGIN}/widget.js`,
     // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
     isolation: "trusted",
     props: [{ name: "initial", type: "number", label: "Valeur initiale", default: 0 }],

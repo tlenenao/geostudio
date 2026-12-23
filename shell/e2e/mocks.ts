@@ -344,6 +344,9 @@ export function mockCollection(overrides: Partial<CollectionFixture> = {}): Coll
 // différent du défaut ("creator", cf. DEFAULT_ME ci-dessus) passent
 // mockMe(page, ADMIN_ME) / mockMe(page, ANALYST_ME) / mockMe(page, READER_ME)
 // plutôt que de composer leur propre littéral role/privileges.
+// Origine du serveur de widgets externes (cf. playwright.config.ts, PW_WIDGET_PORT).
+export const WIDGET_ORIGIN = `http://localhost:${process.env.PW_WIDGET_PORT ?? 4174}`;
+
 export const ADMIN_ME = {
   role: { id: "role-admin", name: "Administrateur", slug: "admin" },
   privileges: [
