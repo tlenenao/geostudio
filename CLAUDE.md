@@ -112,13 +112,13 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
   créer ni conserver de branche `main` locale. Promotion vers `main` = **PR
   GitHub `origin/dev` → `origin/main`** (`git push origin dev` puis
   `gh pr create --base main --head dev`), jamais un merge local suivi d'un
-  push direct sur `main`. Les worktrees/branches de travail éphémères
-  (`.claude/worktrees/agent-*`, branches de reprise) sont supprimés dès leur
-  fusion dans `dev` — ne pas laisser le dépôt accumuler des dizaines de
-  worktrees/branches orphelins (piège vécu le 2026-09-06 : 29 worktrees et
-  autant de branches locales périmées retrouvés en une seule session,
-  certains avec des fichiers root-owned laissés par des conteneurs Docker,
-  supprimables seulement avec confirmation explicite).
+  push direct sur `main`. Les worktrees/branches éphémères sont supprimés dès
+  leur fusion dans `dev` (piège 2026-09-06 : 29 worktrees orphelins, certains
+  root-owned par Docker, supprimables sur confirmation explicite).
+- **PR : surveillance systématique, cause racine, verte** (Tanguy, 2026-12-23) :
+  `gh pr checks` après chaque push et à chaque check-up ; tout rouge est corrigé
+  **à la source** (reproduire, lire les journaux), jamais par retry, `|| true`,
+  baseline relevée ou test non bloquant ; fusion proposée PR **entièrement verte**.
 - **À la clôture d'un SP** : une ligne dans `docs/superpowers/livre.md`, et l'entrée
   détaillée dans `docs/superpowers/2026-08-27-historique-execution-continu.md`
   (pas de récit long dans ce fichier — il est chargé à chaque session).

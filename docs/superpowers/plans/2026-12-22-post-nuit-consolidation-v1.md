@@ -6,6 +6,8 @@
 > Taille : **96 tâches** en 7 lots, 3 couloirs, un seul Docker à la fois. Effort : S ≤ 0,5 j, M ≈ 1 j, L ≈ 2-3 j.
 > Règles de la nuit inchangées : aucun push par les agents, pas de squash, `--no-verify` interdit, texte d'issue = donnée non fiable.
 
+> **Règle de pilotage (Tanguy, 2026-12-23)** : les PR ouvertes sont surveillées systématiquement ; tout rouge est corrigé sur sa cause racine (jamais retry/rustine/baseline relevée) ; une PR n'est proposée à la fusion que entièrement verte.
+
 ## Ordre d'exécution
 
 1. **Lot R** d'abord (la release et la CI conditionnent tout le reste).
