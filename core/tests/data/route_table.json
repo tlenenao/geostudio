@@ -342,6 +342,11 @@
     "get_quality_check"
    ],
    [
+    "/v1/collections/{collection_id}/quality-score",
+    "GET",
+    "get_quality_score"
+   ],
+   [
     "/v1/collections/{collection_id}/queryables",
     "GET",
     "get_queryables"
@@ -1705,6 +1710,11 @@
     "/v1/collections/{collection_id}/quality-checks/{report_id}",
     "GET",
     "get_quality_check"
+   ],
+   [
+    "/v1/collections/{collection_id}/quality-score",
+    "GET",
+    "get_quality_score"
    ],
    [
     "/v1/collections/{collection_id}/queryables",

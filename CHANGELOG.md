@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Data quality score and trend (K08)**: a finished quality report carries `score` (% of features that break
+  no `constraint`/`batch` rule) and `GET /v1/collections/{collection_id}/quality-score` returns the latest score,
+  the previous one, the trend (`up`/`down`/`stable`) and the chronological history, never mixing masked and
+  unmasked reports (migration 0323, `quality_reports.score`).
 - **Routing data attribution (K07, ADR 0025 amended)**: every routing result (REST `/v1/routing/*`, MCP tools)
   carries `attribution` (OpenStreetMap, ODbL) and the Directions widget shows it; the ADR records the Valhalla
   dependency (optional `routing` profile, off by default), why OSRM was set aside and where free OSM extracts come from.

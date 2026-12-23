@@ -987,6 +987,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/collections/{collection_id}/quality-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quality Score
+         * @description K08 : score du dernier rapport terminé et tendance. L'historique ne mêle jamais vue
+         *     masquée et non masquée (règles sensibles retirées = autre dénominateur de règles).
+         */
+        get: operations["get_quality_score_v1_collections__collection_id__quality_score_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/collections/{collection_id}/queryables": {
         parameters: {
             query?: never;
@@ -8179,6 +8200,8 @@ export interface components {
             finishedAt: string | null;
             /** Id */
             id: string;
+            /** Score */
+            score: number | null;
             /** Status */
             status: string;
             /** Summary */
@@ -8187,6 +8210,28 @@ export interface components {
             } | null;
             /** Violations */
             violations: unknown[] | null;
+        };
+        /** QualityScoreOut */
+        QualityScoreOut: {
+            /** History */
+            history: components["schemas"]["QualityScorePoint"][];
+            /** Previousscore */
+            previousScore: number | null;
+            /** Score */
+            score: number | null;
+            /** Trend */
+            trend: string | null;
+        };
+        /** QualityScorePoint */
+        QualityScorePoint: {
+            /** Checked */
+            checked: number;
+            /** Createdat */
+            createdAt: string;
+            /** Reportid */
+            reportId: string;
+            /** Score */
+            score: number;
         };
         /** RasterBand */
         RasterBand: {
@@ -13505,6 +13550,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualityReportOut"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_quality_score_v1_collections__collection_id__quality_score_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityScoreOut"];
                 };
             };
             /** @description Authentication required */

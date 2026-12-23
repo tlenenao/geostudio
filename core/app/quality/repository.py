@@ -54,6 +54,25 @@ def list_reports(
     )
 
 
+def scored_history(
+    session: Session, *, tenant_id: str, collection_id: str, masked: bool, limit: int
+) -> list[QualityReport]:
+    """Derniers rapports terminés et notés d'une même vue (masquée ou non), chronologiques."""
+    rows = session.execute(
+        select(QualityReport)
+        .where(
+            QualityReport.tenant_id == tenant_id,
+            QualityReport.collection_id == collection_id,
+            QualityReport.status == "done",
+            QualityReport.score.is_not(None),
+            QualityReport.masked == masked,
+        )
+        .order_by(QualityReport.created_at.desc())
+        .limit(limit)
+    ).scalars()
+    return list(rows)[::-1]
+
+
 def mark_running(session: Session, report_id: str) -> bool:
     """`pending -> running` conditionnel ; False si le rapport n'est plus prenable."""
     result = session.execute(
@@ -66,7 +85,13 @@ def mark_running(session: Session, report_id: str) -> bool:
 
 
 def mark_done(
-    session: Session, report_id: str, *, checked: int, summary: dict, violations: list
+    session: Session,
+    report_id: str,
+    *,
+    checked: int,
+    summary: dict,
+    violations: list,
+    score: float | None,
 ) -> bool:
     result = session.execute(
         update(QualityReport)
@@ -76,6 +101,7 @@ def mark_done(
             checked=checked,
             summary=summary,
             violations=violations,
+            score=score,
             finished_at=utcnow(),
         )
     )

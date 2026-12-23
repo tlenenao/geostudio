@@ -10803,6 +10803,17 @@
             "title": "Id",
             "type": "string"
           },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -10837,6 +10848,7 @@
           "collectionId",
           "status",
           "checked",
+          "score",
           "summary",
           "violations",
           "error",
@@ -10844,6 +10856,86 @@
           "finishedAt"
         ],
         "title": "QualityReportOut",
+        "type": "object"
+      },
+      "QualityScoreOut": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/QualityScorePoint"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "previousScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousscore"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          }
+        },
+        "required": [
+          "score",
+          "previousScore",
+          "trend",
+          "history"
+        ],
+        "title": "QualityScoreOut",
+        "type": "object"
+      },
+      "QualityScorePoint": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "reportId": {
+            "title": "Reportid",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reportId",
+          "createdAt",
+          "score",
+          "checked"
+        ],
+        "title": "QualityScorePoint",
         "type": "object"
       },
       "RasterBand": {
@@ -21274,6 +21366,112 @@
           }
         ],
         "summary": "Get Quality Check",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/v1/collections/{collection_id}/quality-score": {
+      "get": {
+        "description": "K08 : score du dernier rapport termin\u00e9 et tendance. L'historique ne m\u00eale jamais vue\nmasqu\u00e9e et non masqu\u00e9e (r\u00e8gles sensibles retir\u00e9es = autre d\u00e9nominateur de r\u00e8gles).",
+        "operationId": "get_quality_score_v1_collections__collection_id__quality_score_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 2,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Quality Score",
         "tags": [
           "collections"
         ]

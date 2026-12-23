@@ -17,6 +17,7 @@ from app.errors import ApiError
 from app.jobs.enqueue import enqueue
 from app.quality import repository as repo
 from app.quality.jobs import run_quality_check_task
+from app.quality.runner import quality_trend
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 
@@ -28,6 +29,7 @@ class QualityReportOut(BaseModel):
     collectionId: str
     status: str
     checked: int
+    score: float | None
     summary: dict | None
     violations: list | None
     error: str | None
@@ -41,11 +43,59 @@ def _out(r) -> QualityReportOut:
         collectionId=r.collection_id,
         status=r.status,
         checked=r.checked,
+        score=r.score,
         summary=r.summary,
         violations=r.violations,
         error=r.error,
         createdAt=r.created_at.isoformat(),
         finishedAt=r.finished_at.isoformat() if r.finished_at else None,
+    )
+
+
+class QualityScorePoint(BaseModel):
+    reportId: str
+    createdAt: str
+    score: float
+    checked: int
+
+
+class QualityScoreOut(BaseModel):
+    score: float | None
+    previousScore: float | None
+    trend: str | None  # "up" | "down" | "stable"
+    history: list[QualityScorePoint]  # chronologique
+
+
+@router.get("/collections/{collection_id}/quality-score")
+def get_quality_score(
+    collection_id: str,
+    limit: int = Query(20, ge=2, le=100),
+    user=Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+    geo_limits=Depends(get_request_geo_limits),
+) -> QualityScoreOut:
+    """K08 : score du dernier rapport terminé et tendance. L'historique ne mêle jamais vue
+    masquée et non masquée (règles sensibles retirées = autre dénominateur de règles)."""
+    col = get_collection_for_read(session, user, collection_id)
+    refuse_if_geo_limited(geo_limits, col.table_name, path="quality report")
+    rows = repo.scored_history(
+        session,
+        tenant_id=col.tenant_id,
+        collection_id=col.id,
+        masked=not may_read_sensitive(session, user, col),
+        limit=limit,
+    )
+    scores = [r.score for r in rows if r.score is not None]
+    return QualityScoreOut(
+        score=scores[-1] if scores else None,
+        previousScore=scores[-2] if len(scores) > 1 else None,
+        trend=quality_trend(scores),
+        history=[
+            QualityScorePoint(
+                reportId=r.id, createdAt=r.created_at.isoformat(), score=s, checked=r.checked
+            )
+            for r, s in zip(rows, scores, strict=True)
+        ],
     )
 
 

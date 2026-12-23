@@ -16,7 +16,7 @@ from app.jobs import app
 from app.jobs.common import session_factory
 from app.jobs.enqueue import enqueue
 from app.quality import repository as quality_repo
-from app.quality.runner import run_batch
+from app.quality.runner import quality_score, run_batch
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +45,17 @@ def run_quality_check_task(report_id: str, tenant_id: str) -> None:
                 rules = strip_hidden_rules(info.rules, col.sensitive_fields)
                 info = dataclasses.replace(info, rules=rules)
         with request_scoped_session(factory) as session:
-            checked, summary, violations = run_batch(
+            checked, summary, violations, failing = run_batch(
                 session, info, tenant_id=tenant_id, masked=masked
             )
         with request_scoped_session(factory) as session:
             quality_repo.mark_done(
-                session, report_id, checked=checked, summary=summary, violations=violations
+                session,
+                report_id,
+                checked=checked,
+                summary=summary,
+                violations=violations,
+                score=quality_score(checked=checked, failing=failing),
             )
     except Exception:  # jamais de rapport zombie
         logger.exception("rapport de qualité %s : échec", report_id)
