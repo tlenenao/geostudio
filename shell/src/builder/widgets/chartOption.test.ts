@@ -431,3 +431,21 @@ test("agrégat inconnu (valeur liée hors vocabulaire) : repli sur le défaut, j
   );
   expect(series(opt)[0].data[2]).toEqual(["2026-01-03", 0]);
 });
+
+test("resolveClickFilter: no cross-filter while a resample grain is active (bucket label ≠ raw value)", () => {
+  const props = { categoryField: "ts", tsResample: "week" };
+  expect(resolveClickFilter("line", props, { name: "2026-01-05" })).toBeNull();
+  expect(
+    resolveClickFilter("bar", { ...props, tsResample: "hour" }, { name: "2026-01-01T10:00" }),
+  ).toBeNull();
+  // window / anomalies alone keep raw x labels → the filter still resolves
+  expect(resolveClickFilter("line", { categoryField: "ts", tsWindow: 3 }, { name: "d1" })).toEqual({
+    field: "ts",
+    value: "d1",
+  });
+  // pie ignores ts operators → unchanged
+  expect(resolveClickFilter("pie", props, { name: "Nord" })).toEqual({
+    field: "ts",
+    value: "Nord",
+  });
+});

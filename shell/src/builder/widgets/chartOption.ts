@@ -415,6 +415,11 @@ export function resolveClickFilter(
     return { field, value: String(params.name) };
   }
 
+  // K02 : un libellé de bucket rééchantillonné (semaine ISO, heure…) ne correspond à
+  // aucune valeur brute de categoryField — pas de filtre croisé par égalité.
+  // ponytail: plage temporelle non émise, à ajouter si le filtre croisé gagne un opérateur de plage.
+  if (TS_TYPES.has(chartType) && GRAINS.has(String(props.tsResample ?? ""))) return null;
+
   const field = props.categoryField;
   if (!field) return null;
   return { field, value: params.name != null ? String(params.name) : "" };
