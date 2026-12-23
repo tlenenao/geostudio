@@ -125,8 +125,20 @@ def _renderer(
     return kind, rules_to_paint(parsed, kind, skipped), skipped
 
 
+_SOURCE_NAME = re.compile(r"^[\w .-]+$")
+
+
 def _source_name(provider: str, ds: str) -> str | None:
-    """Clé de rapprochement sans chemin ni identifiant : nom de table ou de couche."""
+    """Clé de rapprochement sans chemin ni identifiant : nom de table ou de couche.
+
+    Seul un identifiant simple sort : une chaîne de connexion OGR (`PG:…`, `MSSQL:…`), qui
+    n'a pas de séparateur de chemin, reviendrait sinon entière, mot de passe compris.
+    """
+    name = _raw_source_name(provider, ds)
+    return name if name and _SOURCE_NAME.match(name) else None
+
+
+def _raw_source_name(provider: str, ds: str) -> str | None:
     if provider == "postgres":
         m = re.search(r'table="?[^".\s]*"?\."?([^"\s(]+)"?', ds)
         return m.group(1) if m else None

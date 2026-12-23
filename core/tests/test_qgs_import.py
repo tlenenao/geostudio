@@ -4,7 +4,7 @@
 
 import pytest
 
-from app.styles.qgs_import import QgsImportError, qgs_to_layers
+from app.styles.qgs_import import QgsImportError, _source_name, qgs_to_layers
 
 
 def _opt(name: str, value: str) -> str:
@@ -135,6 +135,10 @@ def test_vector_sources_expose_a_match_key_never_paths_or_credentials(parsed):
     dump = repr(layers)
     for leak in ("s3cret", "bob", "10.0.0.5", "/home", "C:/"):
         assert leak not in dump
+    # Chaînes de connexion OGR sans `layername`/`table` : jamais renvoyées.
+    assert _source_name("ogr", "PG:dbname='gis' host=db user=bob password=s3cret") is None
+    assert _source_name("ogr", "MSSQL:server=db;database=gis;uid=sa;pwd=s3cret") is None
+    assert _source_name("ogr", "/data/routes.gpkg") == "routes"
 
 
 def test_categorized_renderer_becomes_a_match_with_else(parsed):
