@@ -93,7 +93,7 @@ Repris du [modèle de menace](modele-de-menace.md#risques-résiduels) :
 4. Désactivation non instantanée.
 5. DAST en mode mock.
 6. Admin du realm `master` sans OTP imposé.
-7. Enregistrement dynamique de clients (DCR) ouvert.
+7. Enregistrement dynamique de clients (DCR) : fermé par défaut, opt-in documenté.
 8. `app.audit_maintenance` positionnable par le runtime.
 
 ## Signaler une vulnérabilité
