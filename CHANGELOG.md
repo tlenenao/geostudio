@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Indicator in the DOM renderer (#275, V1)**: a sum/avg/min/max computed on a truncated page now shows the
+  "sample: n of total" notice, like the React indicator.
 - **Collection extent in a projected CRS** (OGC `extent.spatial`, STAC/DCAT): the box is densified before
   reprojection; reprojecting its 4 corners only left up to ~22 km of Lambert-93 data outside the served extent.
 
