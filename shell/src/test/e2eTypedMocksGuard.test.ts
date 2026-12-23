@@ -22,6 +22,8 @@ function counts(pattern: RegExp = UNTYPED): Record<string, number> {
   const out: Record<string, number> = {};
   for (const f of walk("e2e")) {
     if (f === "e2e/typedRoute.ts") continue;
+    // Fond de carte local : style, tuiles PNG et glyphes d'hôtes tiers, aucun contrat OpenAPI du cœur.
+    if (f === "e2e/fixtures/mapStyle.ts") continue;
     const n = (readFileSync(f, "utf8").match(pattern) ?? []).length;
     if (n > 0) out[f] = n;
   }
