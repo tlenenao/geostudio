@@ -49,6 +49,7 @@ from app.sharing.share_links import (
     mint_share_link_token,
     share_link_secret_configured,
 )
+from app.upload_sniff import HEAD_BYTES, allowed_for_kind, sniff_content_type
 from app.users.models import User
 
 router = APIRouter()
@@ -189,13 +190,15 @@ def upload_thumbnail(
         )
     require_kind_privilege(session, user, facts)
 
-    content_type = file.content_type or "application/octet-stream"
-    if not content_type.startswith("image/"):
-        raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
     # Borné à limite + 1 octet : jamais un upload non borné en RAM.
     content = file.file.read(_MAX_THUMBNAIL_BYTES + 1)
     if len(content) > _MAX_THUMBNAIL_BYTES:
         raise ApiError(413, ErrorCode.THUMBNAIL_TOO_LARGE, "thumbnail too large")
+    # REV-443 : le type vient des octets (JPEG/PNG/GIF/WebP), jamais de l'en-tête déclaré ;
+    # un SVG (scriptable) est refusé.
+    content_type = sniff_content_type(content[:HEAD_BYTES])
+    if content_type is None or not allowed_for_kind(content_type, "image"):
+        raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
 
     key = f"{item_id}.bin"
     store.upload(key, content, content_type)
@@ -217,7 +220,16 @@ def read_thumbnail(
     if key is None:
         raise ApiError(404, ErrorCode.NO_THUMBNAIL, "no thumbnail")
     content, content_type = store.read(key)
-    return Response(content=content, media_type=content_type)
+    # Mêmes en-têtes que la jumelle publique (app/public/routes.py) : une vignette ancienne
+    # (SVG accepté avant REV-443) ouverte dans l'origine du cœur n'exécute rien.
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.get("/items/{item_id}/sharing", response_model=Sharing)

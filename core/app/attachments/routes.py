@@ -48,7 +48,13 @@ from app.quotas.service import enforce_storage_quota
 from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
-from app.upload_sniff import HEAD_BYTES, allowed_for_kind, looks_executable, sniff_content_type
+from app.upload_sniff import (
+    HEAD_BYTES,
+    allowed_for_kind,
+    inert_content_type,
+    looks_executable,
+    sniff_content_type,
+)
 from app.users.models import User
 
 router = APIRouter()
@@ -325,7 +331,7 @@ def confirm_attachment(
     ):
         _discard_object(s3, bucket, body.key)
         raise ApiError(415, ErrorCode.TYPE_DE_FICHIER_NON_AUTORIS, "type de fichier non autorisé")
-    content_type = sniffed or head.get("ContentType") or body.contentType
+    content_type = sniffed or inert_content_type(head.get("ContentType") or body.contentType)
     _reject_invalid_content_type(content_type)
     # SP-58 Tâche 5 (GAP-73/GAP-11) : même patron de nettoyage que le
     # plafond par fichier ci-dessus — un rejet de quota ne doit jamais
@@ -453,6 +459,9 @@ def read_attachment_file(
             # fichier utilisateur authentifié.
             "Cache-Control": "private, max-age=3600",
             "X-Content-Type-Options": "nosniff",
+            # REV-443 : jumelle de GET /public/items/{id}/thumbnail (pièces jointes anciennes
+            # stockées sous un type déclaré actif, avant inert_content_type).
+            "Content-Security-Policy": "default-src 'none'; sandbox",
             "Content-Disposition": _content_disposition_header(attachment.filename),
         },
     )
