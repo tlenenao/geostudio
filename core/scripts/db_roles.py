@@ -244,6 +244,21 @@ def transfer_ownership(conn: psycopg.Connection, names: RoleNames) -> list[str]:
             cur.execute(
                 sql.SQL("ALTER FUNCTION " + signature + " OWNER TO {}").format(_id(names.migrator))
             )
+        # `app_geo_limit(text)` est posée à l'exécution par le runtime (ensure_geo_limit_policy,
+        # CREATE OR REPLACE) comme les tables de collections : sur une instance montée depuis
+        # v0.2 (un seul rôle) elle appartient à l'ancien superutilisateur et tout import de
+        # collection géométrique échoue en « must be owner of function ».
+        cur.execute(
+            "SELECT p.oid::regprocedure::text FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' "
+            "AND p.proname = 'app_geo_limit' AND pg_get_userbyid(p.proowner) <> %s AND NOT "
+            + _EXTENSION_MEMBER.format(oid="p.oid"),
+            (names.app,),
+        )
+        for (signature,) in cur.fetchall():
+            cur.execute(
+                sql.SQL("ALTER FUNCTION " + signature + " OWNER TO {}").format(_id(names.app))
+            )
         cur.execute(
             "SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
             "LEFT JOIN pg_class c ON c.oid = t.typrelid WHERE n.nspname = 'public' "
