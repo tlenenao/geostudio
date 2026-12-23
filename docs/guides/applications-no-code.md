@@ -3,7 +3,8 @@
 Apps et dashboards partagent **un seul moteur** : une configuration déclarative
 (JSON schématisé) rendue en mode édition, aperçu ou exécution. Rien n'est caché
 hors de cette configuration — c'est ce qui permet aussi de la générer par un
-agent ([MCP](mcp.md)) ou le copilote du builder.
+agent ([MCP](mcp.md)) ou le copilote du builder, qui peut aussi répondre par une
+[carte interactive](copilote-reponses-interactives.md) à insérer dans l'app.
 
 ## Créer
 

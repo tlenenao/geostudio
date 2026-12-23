@@ -11,6 +11,13 @@ function isExprBinding(value: unknown): value is { $expr: string } {
   );
 }
 
+/** Vrai si `value` contient une liaison `{ $expr }` à n'importe quelle profondeur. */
+export function hasExprBinding(value: unknown): boolean {
+  if (isExprBinding(value)) return true;
+  if (typeof value !== "object" || value === null) return false;
+  return Object.values(value).some(hasExprBinding);
+}
+
 export function resolveExprBindings(value: unknown, ctx: ExprContext): unknown {
   if (isExprBinding(value)) {
     return evaluateExpression(value.$expr, ctx);

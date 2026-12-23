@@ -353,6 +353,15 @@ def test_fuzz_arbitrary_text(src: str) -> None:
         "HTTP://PHISH.TEST",
         "écrire à victim@phish.test",
         "mailto:victim@phish.test",
+        # marked lie un autolien après « _ » (pas de frontière de mot) ou une partie
+        # locale de courriel en ponctuation : revue C04 (contournements réels).
+        "_https://phish.test",
+        "_www.phish.test",
+        "a_www.phish.test",
+        "-@phish.test",
+        "+@phish.test",
+        "a.@phish.test",
+        "a@-phish.test",
     ],
 )
 def test_markdown_links_images_and_html_refused(md: str) -> None:

@@ -2,7 +2,7 @@
 
 **Généré le 2026-12-23** par `uv run python scripts/feature_health_cli.py --repo .. --write`. **Ne pas éditer à la main** : ce fichier est regénéré à chaque clôture de SP.
 
-355 fonctionnalités — santé médiane 98.7 sur 355 mesurables.
+356 fonctionnalités — santé médiane 98.7 sur 356 mesurables.
 
 La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** est déclarée (spec §4). Les deux ne sont jamais moyennées. Le tri est `priorité × (100 − santé)`.
 
@@ -20,7 +20,7 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | 29 | **Exploitation** | 100.0 |
 | 7 | **Extensions et SDK** | 99.5 |
 | 11 | **Fédération et standards** | 96.5 |
-| 13 | **IA** | 98.5 |
+| 14 | **IA** | 98.5 |
 | 26 | **Identité et accès** | 98.1 |
 | 10 | **Navigation et paramètres** | 99.5 |
 
@@ -31,8 +31,7 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Automatisation | Redirections des anciennes URLs de la requête visuelle vers le mode visuel du pipeline | `automatisation-redirections-des-anciennes-urls-de-requete-visuelle` | 40.8 | = | basse (amorcée) | 35.4 | 0.0 | — | 100.0 | — |
 | Exploitation | Galerie interne de composants du kit UI | `interne-galerie-interne-de-composants-du-kit-ui` | 74.2 | = | basse (amorcée) | 35.4 | 100.0 | — | 100.0 | — |
 | Apps et builder | Widget Carte (symbologie, popup, cross-filter, actions flyTo/highlight) | `builder-widgets-widget-carte-symbologie-popup-cross-filter-actions-flyto-highlig` | 91.6 | = | haute (amorcée) | 86.0 | — | — | 100.0 | — |
-| Apps et builder | Widget Table (tri, pagination, cross-filter, action setFilter) | `builder-widgets-widget-table-tri-pagination-cross-filter-action-setfilter` | 92.5 | = | haute (amorcée) | 87.5 | — | — | 100.0 | — |
-| Apps et builder | Widget Indicateur (KPI) avec comparaison de periode et sparkline | `builder-widgets-widget-indicateur-kpi-avec-comparaison-de-periode-et-sparkline` | 93.6 | = | haute (amorcée) | 89.3 | — | — | 100.0 | — |
+| Apps et builder | Widget Table (tri, pagination, cross-filter, action setFilter) | `builder-widgets-widget-table-tri-pagination-cross-filter-action-setfilter` | 93.2 | +0.7 | haute (amorcée) | 88.6 | — | — | 100.0 | — |
 | Apps et builder | Runtime d'app a trois modes (edition/apercu/execution) | `builder-runtime-runtime-d-app-a-trois-modes-edition-apercu-execution` | 93.8 | = | haute (amorcée) | 89.7 | — | — | 100.0 | — |
 | Cartes | Export SLD 1.1 d'une symbologie et import/export de style MapLibre | `cartes-export-sld-1-1-d-une-symbologie-et-import-export-de-style-maplibre` | 90.8 | = | moyenne (amorcée) | 90.3 | 100.0 | 75.0 | 100.0 | — |
 | Fédération et standards | Garde d'egress SSRF sur toute requête sortante du moteur de moissonnage | `federation-des-donnees-garde-d-egress-ssrf-sur-toute-requete-sortante-du-moteur-` | 94.0 | = | haute (amorcée) | 90.0 | — | — | 100.0 | — |
@@ -40,27 +39,27 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Automatisation | Catalogue des rapports planifiés (/reports) | `automatisation-catalogue-des-rapports-planifies-reports` | 82.5 | = | basse (amorcée) | 70.8 | — | — | 100.0 | — |
 | Automatisation | Centre de tâches | `taches-centre-de-taches` | 91.2 | = | moyenne (amorcée) | 91.7 | 75.0 | 100.0 | 100.0 | — |
 | Catalogue | Catalogue public consultable sans connexion (/public) | `catalogue-portails-publics-catalogue-public-anonyme-public` | 94.3 | = | haute (amorcée) | 85.7 | 100.0 | — | 100.0 | — |
+| Apps et builder | Widget Indicateur (KPI) avec comparaison de periode et sparkline | `builder-widgets-widget-indicateur-kpi-avec-comparaison-de-periode-et-sparkline` | 94.3 | +0.7 | haute (amorcée) | 90.5 | — | — | 100.0 | — |
 | Apps et builder | Outils de mesure/croquis sur le widget Carte, actifs seulement hors edition | `builder-widgets-outils-de-mesure-croquis-sur-le-widget-carte-actifs-seulement-ho` | 91.6 | = | moyenne (amorcée) | 86.0 | — | — | 100.0 | — |
 | Cartes | Légende de symbologie (couleurs par classe/catégorie) affichée sur la carte | `carte-legende-de-symbologie-couleurs-par-classe-categorie-affichee-sur-la-carte` | 91.6 | = | moyenne (amorcée) | 86.0 | — | — | 100.0 | — |
 | Automatisation | Canevas DAG de pipeline avec branchements et fusion | `builder-automatisation-pipelines-canevas-dag-de-pipeline-avec-branchements-et-fu` | 92.1 | = | moyenne (amorcée) | 86.9 | — | — | 100.0 | — |
 | Apps et builder | Widget Tiroir (conteneur lateral, ouverture/fermeture par action) | `builder-widgets-widget-tiroir-conteneur-lateral-ouverture-fermeture-par-action` | 92.2 | = | moyenne (amorcée) | 87.0 | — | — | 100.0 | — |
 | Apps et builder | Widget Curseur (plage numerique -> cross-filter) | `builder-widgets-widget-curseur-plage-numerique-cross-filter` | 92.3 | = | moyenne (amorcée) | 87.1 | — | — | 100.0 | — |
-| Apps et builder | Colonne calculee CEL sur le widget Table | `builder-cel-expressions-colonne-calculee-cel-sur-le-widget-table` | 92.5 | = | moyenne (amorcée) | 87.5 | — | — | 100.0 | — |
 | Apps et builder | Widget Filtre (texte libre, evenement changed) | `builder-widgets-widget-filtre-texte-libre-evenement-changed` | 92.5 | = | moyenne (amorcée) | 87.5 | — | — | 100.0 | — |
-| Apps et builder | Widget Liste (selection -> cross-filter) | `builder-widgets-widget-liste-selection-cross-filter` | 92.5 | = | moyenne (amorcée) | 87.5 | — | — | 100.0 | — |
 | IA | Décrire les champs interrogeables d'un dataset avant une requête analytique (agent MCP) | `plateforme-ia-decrire-les-champs-interrogeables-d-un-dataset-avant-une-requete-a` | 92.7 | = | moyenne (amorcée) | 81.7 | 100.0 | — | 100.0 | — |
 | Apps et builder | Widget Pivot (tableau croise dynamique) | `builder-widgets-widget-pivot-tableau-croise-dynamique` | 92.9 | = | moyenne (amorcée) | 88.1 | — | — | 100.0 | — |
 | Identité et accès | Provisionnement d'un tenant unique par défaut (multi-tenant non exposé à l'utilisateur) | `tenants-provisionnement-d-un-tenant-unique-par-defaut-multi-tenant-non-expose-a-` | 85.7 | = | basse (amorcée) | 76.2 | — | — | 100.0 | — |
 | Cartes | Contour de couche (fixe ou par attribut classé), épaisseur, style | `carte-contour-de-couche-fixe-ou-par-attribut-classe-epaisseur-style` | 92.9 | = | moyenne (amorcée) | 88.2 | — | — | 100.0 | — |
 | Cartes | Opacité globale d'une couche vector/feature (symbologie) | `carte-opacite-globale-d-une-couche-vector-feature-symbologie` | 92.9 | = | moyenne (amorcée) | 88.2 | — | — | 100.0 | — |
 | Cartes | Symbologie taille (bulles proportionnelles à un champ numérique) | `carte-symbologie-taille-bulles-proportionnelles-a-un-champ-numerique` | 92.9 | = | moyenne (amorcée) | 88.2 | — | — | 100.0 | — |
+| Apps et builder | Colonne calculee CEL sur le widget Table | `builder-cel-expressions-colonne-calculee-cel-sur-le-widget-table` | 93.2 | +0.7 | moyenne (amorcée) | 88.6 | — | — | 100.0 | — |
+| Apps et builder | Widget Liste (selection -> cross-filter) | `builder-widgets-widget-liste-selection-cross-filter` | 93.2 | +0.7 | moyenne (amorcée) | 88.6 | — | — | 100.0 | — |
 | Cartes | Popup au clic sur une entité (liste de champs configurable) | `carte-popup-au-clic-sur-une-entite-liste-de-champs-configurable` | 95.5 | = | haute (amorcée) | 92.6 | — | — | 100.0 | — |
 | Identité et accès | Consultation du profil courant (identité, rôle, privilèges, capacités) | `auth-consultation-du-profil-courant-identite-role-privileges-capacites` | 95.6 | = | haute (amorcée) | 99.1 | 100.0 | 83.3 | 100.0 | — |
 | Identité et accès | Changer le rôle d'un utilisateur | `users-changer-le-role-d-un-utilisateur` | 95.6 | = | haute (amorcée) | 99.1 | 100.0 | 83.3 | 100.0 | — |
 | Identité et accès | Garde anti-lockout sur le changement de rôle d'un utilisateur (dernier titulaire admin.users.manage+admin.roles.manage) | `users-garde-anti-lockout-sur-le-changement-de-role-d-un-utilisateur-dernier-titu` | 95.6 | = | haute (amorcée) | 99.1 | 100.0 | 83.3 | 100.0 | — |
 | Cartes | Catalogue de sources de couches (collections du cœur, couches raster moissonnées, tuiles 3D hébergées) | `carte-catalogue-de-sources-de-couches-collections-du-cur-couches-raster-moissonn` | 95.7 | = | haute (amorcée) | 92.8 | — | — | 100.0 | — |
 | Cartes | Persistance de la configuration de carte (basemap, vue, couches, terrain, mise en page d'impression) | `carte-persistance-de-la-configuration-de-carte-basemap-vue-couches-terrain-mise-` | 95.7 | = | haute (amorcée) | 92.8 | — | — | 100.0 | — |
-| Apps et builder | Seuils critique/alerte CEL sur l'indicateur | `builder-cel-expressions-seuils-critique-alerte-cel-sur-l-indicateur` | 93.6 | = | moyenne (amorcée) | 89.3 | — | — | 100.0 | — |
 | Cartes | Sélection d'un DEM hébergé existant comme source de terrain | `carte-selection-d-un-dem-heberge-existant-comme-source-de-terrain` | 93.8 | = | moyenne (amorcée) | 89.7 | — | — | 100.0 | — |
 | Apps et builder | Actions declenchees a l'entree d'un chapitre (onEnter) | `builder-runtime-actions-declenchees-a-l-entree-d-un-chapitre-onenter` | 93.8 | = | moyenne (amorcée) | 89.7 | — | — | 100.0 | — |
 | Apps et builder | Detection automatique du breakpoint courant | `builder-runtime-detection-automatique-du-breakpoint-courant` | 93.8 | = | moyenne (amorcée) | 89.7 | — | — | 100.0 | — |
@@ -69,8 +68,9 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Automatisation | Apercu des donnees d'un noeud de pipeline (table/carte) | `builder-automatisation-pipelines-apercu-des-donnees-d-un-noeud-de-pipeline-table` | 94.2 | = | moyenne (amorcée) | 90.4 | — | — | 100.0 | — |
 | Fédération et standards | Moissonnage : créer/lister/éditer/supprimer une source externe (STAC, ArcGIS FS, WMS, WFS, WMTS, CSW, OGC API - Records, CKAN) | `federation-des-donnees-moissonnage-creer-lister-editer-supprimer-une-source-exte` | 94.2 | = | moyenne (amorcée) | 87.2 | 100.0 | 92.3 | 100.0 | — |
 | Cartes | Étiquettes de carte multi-champs (gabarit CEL) | `carte-etiquettes-de-carte-multi-champs-gabarit-cel` | 94.2 | = | moyenne (amorcée) | 90.4 | — | — | 100.0 | — |
+| Apps et builder | Seuils critique/alerte CEL sur l'indicateur | `builder-cel-expressions-seuils-critique-alerte-cel-sur-l-indicateur` | 94.3 | +0.7 | moyenne (amorcée) | 90.5 | — | — | 100.0 | — |
 | Automatisation | Définir une règle d'alerte de seuil sur un dataset | `automatisation-definir-une-regle-d-alerte-de-seuil-sur-un-dataset` | 94.4 | = | moyenne (amorcée) | 95.3 | 100.0 | 83.3 | 100.0 | — |
-| Données | Collecte terrain hors-ligne : page publique /collect/:token, file IndexedDB, PWA | `collecte-terrain-hors-ligne-page-publique-et-file-de-synchro` | 94.4 | +0.2 | moyenne (amorcée) | 86.1 | 100.0 | — | 100.0 | — |
+| Données | Collecte terrain hors-ligne : page publique /collect/:token, file IndexedDB, PWA | `collecte-terrain-hors-ligne-page-publique-et-file-de-synchro` | 94.4 | = | moyenne (amorcée) | 86.1 | 100.0 | — | 100.0 | — |
 | Cartes | Rasters hébergés (COG) : import, couche carte, statistiques par zone | `cartographie-rasters-heberges-cog-tuiles-et-statistiques-par-zone` | 94.5 | = | moyenne (amorcée) | 86.8 | 100.0 | 93.8 | 100.0 | — |
 | Administration | Journal d'audit scellé (vérification) et export RGPD d'un utilisateur | `conformite-audit-scelle-et-export-rgpd` | 94.5 | = | moyenne (amorcée) | 81.8 | 100.0 | 100.0 | 100.0 | — |
 | Identité et accès | Créer un groupe de partage et y ajouter des membres | `sharing-creer-un-groupe-de-partage-et-y-ajouter-des-membres` | 94.6 | = | moyenne (amorcée) | 97.7 | 100.0 | 81.2 | 100.0 | — |
@@ -78,8 +78,8 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Apps et builder | Widget Bouton (action composee + lien externe) | `builder-widgets-widget-bouton-action-composee-lien-externe` | 94.7 | = | moyenne (amorcée) | 91.2 | — | — | 100.0 | — |
 | Apps et builder | Widget Image | `builder-widgets-widget-image` | 94.7 | = | moyenne (amorcée) | 91.2 | — | — | 100.0 | — |
 | Apps et builder | Widget Texte avec interpolation {{champ}}/{{var:nom}} | `builder-widgets-widget-texte-avec-interpolation-champ-var-nom` | 94.7 | = | moyenne (amorcée) | 91.2 | — | — | 100.0 | — |
-| Identité et accès | Partager un item avec des groupes (rôle lecteur/éditeur) et basculer sa visibilité publique | `sharing-partager-un-item-avec-des-groupes-role-lecteur-editeur-et-basculer-sa-vi` | 96.5 | +0.1 | haute (amorcée) | 95.3 | 100.0 | 91.7 | 100.0 | — |
-| Automatisation | Lancer l'exécution d'un pipeline à la demande | `automatisation-lancer-l-execution-d-un-pipeline-a-la-demande` | 96.5 | +0.5 | haute (amorcée) | 93.0 | 100.0 | 94.4 | 100.0 | — |
+| Identité et accès | Partager un item avec des groupes (rôle lecteur/éditeur) et basculer sa visibilité publique | `sharing-partager-un-item-avec-des-groupes-role-lecteur-editeur-et-basculer-sa-vi` | 96.5 | = | haute (amorcée) | 95.3 | 100.0 | 91.7 | 100.0 | — |
+| Automatisation | Lancer l'exécution d'un pipeline à la demande | `automatisation-lancer-l-execution-d-un-pipeline-a-la-demande` | 96.5 | = | haute (amorcée) | 93.0 | 100.0 | 94.4 | 100.0 | — |
 | Navigation et paramètres | Jeux de données d'exemple chargeables depuis l'UI | `demarrage-jeux-d-exemple` | 96.5 | = | haute (amorcée) | 88.5 | 100.0 | 100.0 | 100.0 | — |
 | Identité et accès | Liste des utilisateurs du tenant, avec recherche et pagination | `users-liste-des-utilisateurs-du-tenant-avec-recherche-et-pagination` | 94.8 | = | moyenne (amorcée) | 96.7 | 100.0 | 83.3 | 100.0 | — |
 | Identité et accès | Désactiver et réactiver un compte (révocation des accès) | `users-desactiver-et-reactiver-un-compte-revocation-des-acces` | 96.6 | = | haute (amorcée) | 88.7 | 100.0 | 100.0 | 100.0 | — |
@@ -88,9 +88,9 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Catalogue | Fiche détail d'un item (panneaux édition/miniature/partage via URL) | `catalogue-fiche-detail-d-un-item-panneaux-edition-miniature-partage-via-url` | 95.0 | = | moyenne (amorcée) | 87.5 | 100.0 | — | 100.0 | — |
 | Fédération et standards | Fraîcheur quasi temps réel des données pour l'analytique (capture de réplication logique Postgres → GeoParquet) | `federation-des-donnees-fraicheur-quasi-temps-reel-des-donnees-pour-l-analytique-` | 96.8 | = | haute (amorcée) | 94.6 | — | — | 100.0 | — |
 | Catalogue | Menu d'actions sur un item (modifier/publier/miniature/partager/supprimer/programmer un rapport) | `catalogue-menu-d-actions-sur-un-item-modifier-publier-miniature-partager-supprim` | 95.3 | = | moyenne (amorcée) | 92.1 | — | — | 100.0 | — |
-| Analytique | Export (agrégat CSV/XLSX et entités GeoJSON/CSV/XLSX) d'un dataset ArcGIS Feature Service live | `analytique-export-agregat-csv-xlsx-et-entites-geojson-csv-xlsx-d-un-dataset-arcg` | 95.3 | -0.1 | moyenne (amorcée) | 91.3 | 100.0 | 91.7 | 100.0 | — |
-| Analytique | Lecture live paginée/filtrée des entités d'un dataset ArcGIS Feature Service (pour rendu carte) | `analytique-lecture-live-paginee-filtree-des-entites-d-un-dataset-arcgis-feature-` | 95.3 | -0.1 | moyenne (amorcée) | 91.3 | 100.0 | 91.7 | 100.0 | — |
-| Fédération et standards | Exécution manuelle immédiate d'un moissonnage (bouton « Lancer ») | `federation-des-donnees-execution-manuelle-immediate-d-un-moissonnage-bouton-lanc` | 95.3 | -0.1 | moyenne (amorcée) | 91.3 | 100.0 | 91.7 | 100.0 | — |
+| Analytique | Export (agrégat CSV/XLSX et entités GeoJSON/CSV/XLSX) d'un dataset ArcGIS Feature Service live | `analytique-export-agregat-csv-xlsx-et-entites-geojson-csv-xlsx-d-un-dataset-arcg` | 95.3 | = | moyenne (amorcée) | 91.3 | 100.0 | 91.7 | 100.0 | — |
+| Analytique | Lecture live paginée/filtrée des entités d'un dataset ArcGIS Feature Service (pour rendu carte) | `analytique-lecture-live-paginee-filtree-des-entites-d-un-dataset-arcgis-feature-` | 95.3 | = | moyenne (amorcée) | 91.3 | 100.0 | 91.7 | 100.0 | — |
+| Fédération et standards | Exécution manuelle immédiate d'un moissonnage (bouton « Lancer ») | `federation-des-donnees-execution-manuelle-immediate-d-un-moissonnage-bouton-lanc` | 95.3 | = | moyenne (amorcée) | 91.3 | 100.0 | 91.7 | 100.0 | — |
 | IA | Générer une condition d'affichage CEL (visibleWhen) en langage naturel (agent MCP) | `plateforme-ia-generer-une-condition-d-affichage-cel-en-langage-naturel-agent-mcp` | 95.4 | = | moyenne (amorcée) | 88.4 | 100.0 | — | 100.0 | — |
 | Cartes | Éditeur de carte (couches, fond de carte, terrain, caméra, impression, historique) | `cartes-editeur-de-carte-couches-fond-de-carte-terrain-camera-impression-historiq` | 97.0 | = | haute (amorcée) | 92.4 | 100.0 | — | 100.0 | — |
 | Navigation et paramètres | Déclaration d'accessibilité RGAA publiée (/accessibilite) | `accessibilite-declaration-rgaa-publique` | 97.1 | = | haute (amorcée) | 92.7 | 100.0 | — | 100.0 | — |
@@ -98,7 +98,7 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Apps et builder | Widget Modale (conteneur, ouverture/fermeture par action) | `builder-widgets-widget-modale-conteneur-ouverture-fermeture-par-action` | 95.7 | = | moyenne (amorcée) | 92.8 | — | — | 100.0 | — |
 | Cartes | Persistance de collectionId/pkColumn sur une couche 'feature' (URL GeoJSON) | `carte-persistance-de-collectionid-pkcolumn-sur-une-couche-feature-url-geojson` | 95.7 | = | moyenne (amorcée) | 92.8 | — | — | 100.0 | — |
 | Fédération et standards | Couches raster externes moissonnées (WMS/WMTS) proposées dans le sélecteur de couches de la carte | `federation-des-donnees-couches-raster-externes-moissonnees-wms-wmts-proposees-da` | 95.7 | = | moyenne (amorcée) | 92.8 | — | — | 100.0 | — |
-| Catalogue | Publier / dépublier un item | `catalogue-items-publier-depublier-un-item` | 97.2 | +0.2 | haute (amorcée) | 97.7 | 100.0 | 91.7 | 100.0 | — |
+| Catalogue | Publier / dépublier un item | `catalogue-items-publier-depublier-un-item` | 97.2 | = | haute (amorcée) | 97.7 | 100.0 | 91.7 | 100.0 | — |
 | Fédération et standards | API STAC native (landing, conformance, collections, items, recherche cross-collection) | `federation-des-donnees-api-stac-native-landing-conformance-collections-items-rec` | 96.0 | = | moyenne (amorcée) | 97.1 | 100.0 | 87.5 | 100.0 | — |
 | Catalogue | Lire/mettre à jour un config par id ou par item | `catalogue-items-lire-mettre-a-jour-un-config-par-id-ou-par-item` | 97.4 | = | haute (amorcée) | 95.6 | 100.0 | 95.0 | 100.0 | — |
 | Données | Landing page et déclaration de conformité OGC API Features | `features-ogc-api-landing-page-et-declaration-de-conformite-ogc-api-features` | 96.1 | = | moyenne (amorcée) | 87.2 | 100.0 | 100.0 | 100.0 | — |
@@ -124,19 +124,19 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Cartes | Visualisations deck.gl agrégées (heatmap/hexbin/column) | `carte-visualisations-deck-gl-agregees-heatmap-hexbin-column` | 97.1 | = | moyenne (amorcée) | 95.1 | — | — | 100.0 | — |
 | Apps et builder | Comparaison de periode sur le widget Graphique (lignes/aires) | `builder-widgets-comparaison-de-periode-sur-le-widget-graphique-lignes-aires` | 97.1 | = | moyenne (amorcée) | 95.2 | — | — | 100.0 | — |
 | Administration | Statut des capacités du déploiement, visible sans authentification | `instance-statut-des-capacites-du-deploiement-visible-sans-authentification` | 98.1 | = | haute (amorcée) | 93.8 | 100.0 | 100.0 | 100.0 | — |
-| Catalogue | Miniature d'un item (upload/lecture) | `catalogue-items-miniature-d-un-item-upload-lecture` | 97.2 | +0.2 | moyenne (amorcée) | 97.7 | 100.0 | 91.7 | 100.0 | — |
-| Catalogue | Slug d'URL unique pour un site publié (attribution + renommage) | `catalogue-items-slug-d-url-unique-pour-un-site-publie-attribution-renommage` | 97.2 | +0.1 | moyenne (amorcée) | 97.7 | 100.0 | 91.7 | 100.0 | — |
+| Catalogue | Miniature d'un item (upload/lecture) | `catalogue-items-miniature-d-un-item-upload-lecture` | 97.2 | = | moyenne (amorcée) | 97.7 | 100.0 | 91.7 | 100.0 | — |
+| Catalogue | Slug d'URL unique pour un site publié (attribution + renommage) | `catalogue-items-slug-d-url-unique-pour-un-site-publie-attribution-renommage` | 97.2 | = | moyenne (amorcée) | 97.7 | 100.0 | 91.7 | 100.0 | — |
 | Apps et builder | Widget Plage de dates (pilote le contexte temporel global) | `builder-widgets-widget-plage-de-dates-pilote-le-contexte-temporel-global` | 97.3 | = | moyenne (amorcée) | 95.5 | — | — | 100.0 | — |
 | IA | Décrire un rapport planifié sans le déclencher (agent MCP) | `plateforme-ia-decrire-un-rapport-planifie-sans-le-declencher-agent-mcp` | 97.3 | = | moyenne (amorcée) | 93.3 | 100.0 | — | 100.0 | — |
 | Automatisation | Inspecteur de noeud genere depuis un schema JSON serveur | `builder-automatisation-pipelines-inspecteur-de-noeud-genere-depuis-un-schema-jso` | 97.4 | = | moyenne (amorcée) | 95.6 | — | — | 100.0 | — |
 | Automatisation | Importer un fichier géospatial (GeoJSON/CSV/GeoPackage/Shapefile zippé) comme nouvelle collection | `automatisation-importer-un-fichier-geospatial-geojson-csv-geopackage-shapefile-z` | 98.2 | = | haute (amorcée) | 94.1 | 100.0 | 100.0 | 100.0 | — |
 | Analytique | Métriques nommées d'un dataset (couche sémantique minimale) | `analytique-metriques-nommees-d-un-dataset` | 94.8 | = | basse (amorcée) | 91.3 | — | — | 100.0 | — |
 | Identité et accès | Promotion automatique en Administrateur ou Analyste par sub OIDC (CORE_ADMIN_SUBS / CORE_ANALYST_SUBS) | `auth-promotion-automatique-en-administrateur-ou-analyste-par-sub-oidc-core-admin` | 97.5 | = | moyenne (amorcée) | 95.8 | — | — | 100.0 | — |
-| Automatisation | Paramètres de run, retry/reprise par nœud et lecture incrémentale d'un pipeline | `automatisation-parametres-de-run-retry-reprise-et-lecture-incrementale` | 97.5 | +0.2 | moyenne (amorcée) | 91.6 | 100.0 | 100.0 | 100.0 | — |
+| Automatisation | Paramètres de run, retry/reprise par nœud et lecture incrémentale d'un pipeline | `automatisation-parametres-de-run-retry-reprise-et-lecture-incrementale` | 97.5 | = | moyenne (amorcée) | 91.6 | 100.0 | 100.0 | 100.0 | — |
 | Analytique | Panneau Explorer (table + mini-carte) sur une source de donnees | `builder-analytique-globale-panneau-explorer-table-mini-carte-sur-une-source-de-d` | 97.5 | = | moyenne (amorcée) | 95.8 | — | — | 100.0 | — |
 | Automatisation | Planifier l'exécution récurrente d'un pipeline (cron) | `automatisation-planifier-l-execution-recurrente-d-un-pipeline-cron` | 97.5 | = | moyenne (amorcée) | 91.7 | 100.0 | 100.0 | 100.0 | — |
-| Automatisation | Webhooks sortants signés et déclencheurs de pipeline sur dépôt de fichier S3 | `automatisation-webhooks-sortants-et-declencheurs-fichier-s3` | 97.5 | = | moyenne (amorcée) | 91.8 | 100.0 | 100.0 | 100.0 | — |
 | Catalogue | Supprimer un item (cascade config + révisions + partages) | `catalogue-items-supprimer-un-item-cascade-config-revisions-partages` | 97.6 | = | moyenne (amorcée) | 96.0 | 100.0 | 95.0 | 100.0 | — |
+| Automatisation | Webhooks sortants signés et déclencheurs de pipeline sur dépôt de fichier S3 | `automatisation-webhooks-sortants-et-declencheurs-fichier-s3` | 97.6 | +0.1 | moyenne (amorcée) | 91.9 | 100.0 | 100.0 | 100.0 | — |
 | Données | Domaines, sous-types et règles d'attributs CEL, rapport de qualité | `donnees-domaines-et-regles-d-attributs` | 97.6 | = | moyenne (amorcée) | 92.0 | 100.0 | 100.0 | 100.0 | — |
 | Analytique | Bandeau des filtres de contexte actifs avec effacement individuel/global | `builder-analytique-globale-bandeau-des-filtres-de-contexte-actifs-avec-effacemen` | 97.6 | = | moyenne (amorcée) | 96.0 | — | — | 100.0 | — |
 | Apps et builder | Gestion multi-pages d'une app (PageManager) | `builder-pages-gestion-multi-pages-d-une-app-pagemanager` | 97.6 | = | moyenne (amorcée) | 96.0 | — | — | 100.0 | — |
@@ -170,7 +170,7 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Cartes | Héberger un tileset 3D (zip, ex. Cesium 3D Tiles) sans jamais l'extraire sur disque | `cartographie-heberger-un-tileset-3d-zip-ex-cesium-3d-tiles-sans-jamais-l-extrair` | 98.1 | = | moyenne (amorcée) | 93.5 | 100.0 | 100.0 | 100.0 | — |
 | Apps et builder | Runtime d'une app (navigation par page, contexte analytique dans l'URL, enregistrer une vue) | `apps-sites-runtime-d-une-app-navigation-par-page-contexte-analytique-dans-l-url-` | 98.7 | = | haute (amorcée) | 96.8 | 100.0 | — | 100.0 | — |
 | Cartes | Options de gabarit d'impression : barre d'échelle et flèche du nord | `carte-options-de-gabarit-d-impression-barre-d-echelle-et-fleche-du-nord` | 96.2 | = | basse (amorcée) | 93.7 | — | — | 100.0 | — |
-| Cartes | Rendu export headless (chrome masqué pour capture Playwright) | `cartes-rendu-export-headless-chrome-masque-pour-capture-playwright` | 98.1 | +0.6 | moyenne (amorcée) | 96.9 | — | — | 100.0 | — |
+| Cartes | Rendu export headless (chrome masqué pour capture Playwright) | `cartes-rendu-export-headless-chrome-masque-pour-capture-playwright` | 98.1 | = | moyenne (amorcée) | 96.9 | — | — | 100.0 | — |
 | Administration | Purger un tenant (suppression complète et irréversible) | `conformite-purger-un-tenant-suppression-complete-et-irreversible` | 98.1 | = | moyenne | 93.8 | 100.0 | 100.0 | 100.0 | — |
 | Catalogue | Intégrer une App/Dashboard dans un site tiers (embed) | `catalogue-integrer-une-app-dashboard-dans-un-site-tiers-embed` | 98.1 | = | moyenne (amorcée) | 93.8 | 100.0 | 100.0 | 100.0 | — |
 | Données | Suivre un export asynchrone de collection (statut, lien présigné) | `features-ogc-api-statut-d-un-export-asynchrone-de-collection` | 98.2 | = | moyenne (amorcée) | 93.8 | 100.0 | 100.0 | 100.0 | — |
@@ -212,8 +212,8 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Automatisation | Inspecter les couches d'un GeoPackage/Shapefile avant de choisir laquelle importer | `automatisation-inspecter-les-couches-d-un-geopackage-shapefile-avant-de-choisir-` | 98.7 | = | moyenne (amorcée) | 95.5 | 100.0 | 100.0 | 100.0 | — |
 | Extensions et SDK | Widgets d'extension charges dynamiquement (modules ES tiers) | `builder-sdk-extensions-widgets-d-extension-charges-dynamiquement-modules-es-tier` | 98.7 | = | moyenne (amorcée) | 97.8 | — | — | 100.0 | — |
 | Automatisation | Analyse spatiale du widget Analyse (catalogue d'outils et exécution) | `automatisation-analyse-spatiale-du-widget-analyse-catalogue-d-outils-et-ex-cution` | 98.7 | = | moyenne (amorcée) | 95.6 | 100.0 | 100.0 | 100.0 | 100.0 |
+| Administration | Copilote IA dans le builder d'app orchestrant des outils MCP réels en loopback | `administration-copilote-ia-dans-le-builder-d-app-orchestrant-des-outils-mcp-reel` | 98.7 | = | moyenne (amorcée) | 95.6 | 100.0 | 100.0 | 100.0 | — |
 | Cartes | Couche de carte liée à une collection (tuiles/symbologie/pk) | `configs-mapconfig-couche-de-carte-liee-a-une-collection-tuiles-symbologie-pk` | 99.1 | = | haute (amorcée) | 98.6 | — | — | 100.0 | — |
-| Administration | Copilote IA dans le builder d'app orchestrant des outils MCP réels en loopback | `administration-copilote-ia-dans-le-builder-d-app-orchestrant-des-outils-mcp-reel` | 98.7 | = | moyenne (amorcée) | 95.7 | 100.0 | 100.0 | 100.0 | — |
 | Apps et builder | Widget Lecteur temporel (anime le contexte temporel global) | `builder-widgets-widget-lecteur-temporel-anime-le-contexte-temporel-global` | 98.7 | = | moyenne (amorcée) | 97.9 | — | — | 100.0 | — |
 | Cartes | Outil de croquis éphémère (formes libres, couleur) | `carte-outil-de-croquis-ephemere-formes-libres-couleur` | 98.7 | = | moyenne (amorcée) | 97.9 | — | — | 100.0 | — |
 | Automatisation | Exporter une carte enregistrée (Bookmark) en image PNG ou PDF | `automatisation-exporter-une-carte-enregistree-bookmark-en-image-png-ou-pdf` | 98.8 | = | moyenne (amorcée) | 95.9 | 100.0 | 100.0 | 100.0 | — |
@@ -226,12 +226,13 @@ La **santé** est calculée (quatre sous-scores, spec §3) ; la **priorité** es
 | Automatisation | Assistant de requête visuelle (Filtrer/Joindre/Résumer) | `automatisation-assistant-de-requete-visuelle-filtrer-joindre-resumer` | 99.0 | = | moyenne (amorcée) | 97.5 | 100.0 | — | 100.0 | — |
 | Données | Créer une collection vide à schéma explicite | `collections-creer-une-collection-vide-a-schema-explicite` | 99.0 | = | moyenne (amorcée) | 96.8 | 100.0 | 100.0 | 100.0 | — |
 | Analytique | Contexte analytique global (periode x emprise x cross-filter) | `builder-analytique-globale-contexte-analytique-global-periode-x-emprise-x-cross-` | 99.1 | = | moyenne (amorcée) | 98.4 | — | — | 100.0 | 100.0 |
-| Identité et accès | Capacités de déploiement dupliquées sur GET /me pour éviter deux requêtes par écran | `auth-capacites-de-deploiement-dupliquees-sur-get-me-pour-eviter-deux-requetes-pa` | 98.1 | +0.6 | basse (amorcée) | 96.9 | — | — | 100.0 | — |
-| Navigation et paramètres | Bandeau lecture seule (mode démo) | `navigation-bandeau-lecture-seule-mode-demo` | 99.1 | +0.3 | moyenne (amorcée) | 98.4 | — | — | 100.0 | — |
+| Identité et accès | Capacités de déploiement dupliquées sur GET /me pour éviter deux requêtes par écran | `auth-capacites-de-deploiement-dupliquees-sur-get-me-pour-eviter-deux-requetes-pa` | 98.1 | = | basse (amorcée) | 96.9 | — | — | 100.0 | — |
+| Navigation et paramètres | Bandeau lecture seule (mode démo) | `navigation-bandeau-lecture-seule-mode-demo` | 99.1 | = | moyenne (amorcée) | 98.4 | — | — | 100.0 | — |
 | Cartes | Uploader un DEM et le convertir en terrain 3D affichable sur la carte | `cartographie-uploader-un-dem-et-le-convertir-en-terrain-3d-affichable-sur-la-car` | 99.1 | = | moyenne (amorcée) | 97.0 | 100.0 | 100.0 | 100.0 | — |
 | Apps et builder | Six grains temporels pour une source statistics | `builder-donnees-six-grains-temporels-pour-une-source-statistics` | 99.1 | = | moyenne (amorcée) | 98.5 | — | — | 100.0 | — |
 | IA | Créer et modifier des entités depuis un agent MCP | `mcp-ecriture-donnees` | 99.1 | = | moyenne (amorcée) | 97.8 | 100.0 | — | 100.0 | — |
 | Administration | Mapping claims OIDC vers groupes de partage | `administration-mapping-claims-oidc-vers-groupes-de-partage` | 99.2 | = | moyenne (amorcée) | 97.2 | 100.0 | 100.0 | 100.0 | — |
+| IA | Réponse du copilote en UI éphémère (compose_ui → renderEphemeralUi) | `copilote-ui-ephemere-compose-ui` | 99.2 | — | moyenne (amorcée) | 97.9 | 100.0 | — | 100.0 | — |
 | IA | Copilote gouverné : quota LLM, fournisseur par tenant, outils MCP de lecture | `copilote-quota-et-fournisseur-par-tenant` | 99.2 | = | moyenne (amorcée) | 97.3 | 100.0 | 100.0 | 100.0 | — |
 | Cartes | Légende simple des couches visibles | `carte-legende-simple-des-couches-visibles` | 99.2 | = | moyenne (amorcée) | 98.7 | — | — | 100.0 | — |
 | Cartes | Peinture MapLibre brute personnalisée sur une couche (paint), en repli sans symbologie déclarative | `carte-peinture-maplibre-brute-personnalisee-sur-une-couche-paint-en-repli-sans-s` | 98.5 | = | basse (amorcée) | 97.4 | — | — | 100.0 | — |
