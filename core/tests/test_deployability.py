@@ -2776,6 +2776,24 @@ def test_every_alert_rule_links_to_its_runbook_section():
         assert uid in sections, f"section « ## {uid} » absente du runbook"
 
 
+ALERT_DRILL_SH = REPO / "scripts/replay/alert-drill.sh"
+
+
+def test_alert_drill_replays_the_real_alerting_provisioning():
+    """O10 : le runbook d'astreinte proposait un POST sur l'Alertmanager de Grafana, refusé par
+    Grafana 13 (400, R07) : la vérification de bout en bout ne marchait pas. Le drill passe par une
+    règle sonde (label slo → politique → contact point) avec le provisioning réel du compose."""
+    script = ALERT_DRILL_SH.read_text()
+    compose = yaml.safe_load(BASE.read_text())
+    mounts = [v for v in compose["services"]["otel-lgtm"]["volumes"] if "/alerting" in v]
+    assert mounts and all(f'"$PWD/{m.removeprefix("./")}"' in script for m in mounts)
+    assert "rule-groups/probe" in script and '\\"slo\\":\\"probe\\"' in script
+    assert "ALERT_DRILL_FALSIFY" in script and "delay_s" in script
+    runbook = ASTREINTE_RUNBOOK.read_text()
+    assert "api/v2/alerts" not in runbook
+    assert "scripts/replay/alert-drill.sh" in runbook
+
+
 def test_publish_edge_triggers_only_on_merge_to_main():
     """Rebuild sur CHAQUE exécution de CI (chaque push, chaque PR) inonderait
     le registre d'images pour des commits jamais mergés — vérifié contre
