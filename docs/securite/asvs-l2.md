@@ -116,7 +116,7 @@
 | V5.3.2 | conforme | Clés générées (UUID + nom assaini, `core/app/attachments/routes.py:240`, `core/app/mapicons/routes.py:170`) ; clé d'import vérifiée (préfixe du tenant, pas de .., `core/app/ingestion/routes.py:83`) ; suffixe temporaire d'une liste fermée (`core/app/ingestion/parsers.py:515`) ; noms d'entrée dangereux refusés dans les tilesets (`core/app/tileset3d/storage.py:97`) |
 | V5.4.1 | conforme | Nom servi toujours fixé par le serveur : pièce jointe assainie avec filename* (`core/app/attachments/routes.py:456`), exports en slug ASCII horodaté (`core/app/analytics/export.py:82`), icônes nommées d'après la clé assainie (`core/app/mapicons/routes.py:285`) |
 | V5.4.2 | conforme | Repli ASCII sans guillemet possible plus filename* percent-encodé selon la RFC 6266 (`core/app/attachments/routes.py:126`) ; slugs d'export en [a-z0-9-] (`core/app/analytics/export.py:84`) |
-| V5.4.3 | non conforme | Aucune analyse antivirus (ni ClamAV ni service équivalent dans le cœur, le compose ou deploy/) : pièces jointes et soumissions publiques servies sans scan (REV-451) |
+| V5.4.3 | conforme si activé | ClamAV optionnel (profil compose `antivirus`, `CORE_CLAMAV_ADDRESS`, ADR 0046) : pièces jointes et soumissions publiques analysées, fermé par défaut si clamd est injoignable ; éteint par défaut (REV-451 fermé) |
 
 ## V6 — Authentication
 

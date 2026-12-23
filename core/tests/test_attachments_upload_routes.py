@@ -381,3 +381,67 @@ def test_confirm_never_keeps_an_unverified_declared_type(client, body, declared)
     )
     assert res.status_code == 201
     assert res.json()["contentType"] == "application/octet-stream"
+
+
+def _confirm(api, key):
+    return api.post(
+        "/v1/collections/col1/items/f1/attachments",
+        json={"key": key, "fieldKey": "photos", "filename": "a.jpg", "contentType": "image/jpeg"},
+    )
+
+
+def test_confirm_streams_the_whole_object_to_the_scanner_and_keeps_a_clean_file(
+    client, monkeypatch
+):
+    """REV-451 (S13) : clamd allumé, l'objet entier lui est envoyé avant l'enregistrement."""
+    from app import antivirus
+
+    scanned = []
+    monkeypatch.setenv("CORE_CLAMAV_ADDRESS", "clamav:3310")
+    monkeypatch.setattr(antivirus, "scan", lambda chunks: scanned.append(b"".join(chunks)))
+    api, _Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-a.jpg"
+    s3.heads[key] = {"ContentLength": 32}
+    assert _confirm(api, key).status_code == 201
+    assert scanned == [JPEG_HEAD]
+
+
+def test_confirm_deletes_and_audits_an_infected_object(client, monkeypatch):
+    from sqlalchemy import func, select
+
+    from app import antivirus
+    from app.attachments.models import Attachment
+    from app.audit.models import AuditLog
+
+    monkeypatch.setenv("CORE_CLAMAV_ADDRESS", "clamav:3310")
+    monkeypatch.setattr(antivirus, "scan", lambda chunks: "Eicar-Test-Signature")
+    api, Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-a.jpg"
+    s3.heads[key] = {"ContentLength": 32}
+    res = _confirm(api, key)
+    assert res.status_code == 422 and res.json()["code"] == "malware_detected"
+    assert key in s3.deleted
+    with Session() as session:
+        assert session.scalar(select(func.count(Attachment.id))) == 0
+        audit = session.scalars(
+            select(AuditLog).where(AuditLog.action == "attachment.malware_detected")
+        ).one()
+        assert audit.payload["signature"] == "Eicar-Test-Signature"
+        assert audit.payload["key"] == key
+
+
+def test_confirm_is_refused_but_keeps_the_object_when_the_scanner_is_down(client, monkeypatch):
+    """Fermé par défaut : clamd injoignable = 503, jamais « sain » ; l'objet reste pour un rejeu."""
+    from app import antivirus
+
+    def down(chunks):
+        raise antivirus.ScannerUnavailable("connexion refusée")
+
+    monkeypatch.setenv("CORE_CLAMAV_ADDRESS", "clamav:3310")
+    monkeypatch.setattr(antivirus, "scan", down)
+    api, _Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-a.jpg"
+    s3.heads[key] = {"ContentLength": 32}
+    res = _confirm(api, key)
+    assert res.status_code == 503 and res.json()["code"] == "antivirus_unavailable"
+    assert key not in s3.deleted

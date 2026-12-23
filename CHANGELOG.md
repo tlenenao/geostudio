@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Optional antivirus scan (REV-451, ADR 0046)**: ClamAV in the `antivirus` compose profile, off by default;
+  with `CORE_CLAMAV_ADDRESS` set, attachments and public submissions are scanned (infected = deleted, 422
+  `malware_detected`; scanner down = 503 `antivirus_unavailable`).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

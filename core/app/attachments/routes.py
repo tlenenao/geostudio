@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import antivirus
 from app.attachments import repository as attachments_repo
 from app.attachments.models import Attachment
 from app.attachments.schemas import (
@@ -207,6 +208,34 @@ def _discard_object(s3, bucket: str, key: str) -> None:
         logger.warning("attachment rejeté %s: objet non supprimé", key, exc_info=True)
 
 
+def _reject_if_infected(session, s3, bucket, key, col, collection_id, fid, user) -> None:
+    try:
+        stream = s3.get_object(Bucket=bucket, Key=key)["Body"]
+    except ClientError as exc:
+        raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
+    signature = antivirus.signature_or_503(iter(lambda: stream.read(1024 * 1024), b""))
+    if signature is None:
+        return
+    # ponytail: suppression plutôt que préfixe de quarantaine (rien d'infecté ne reste servi ni
+    # sauvegardé) ; la trace d'enquête est l'audit (signature, clé, auteur).
+    _discard_object(s3, bucket, key)
+    tenant_id, actor_id = col.tenant_id, user.id
+    session.rollback()  # la réservation idempotente éventuelle ne survit pas au refus
+    write_audit(
+        session,
+        tenant_id=tenant_id,
+        actor_id=actor_id,
+        actor_kind="user",
+        action="attachment.malware_detected",
+        object_type="collection",
+        object_id=collection_id,
+        payload={"fid": fid, "key": key, "signature": signature},
+    )
+    session.commit()
+    logger.warning("pièce jointe infectée supprimée %s (%s)", key, signature)
+    raise antivirus.malware_error()
+
+
 def _read_head(s3, bucket: str, key: str) -> bytes:
     try:
         obj = s3.get_object(Bucket=bucket, Key=key, Range=f"bytes=0-{HEAD_BYTES - 1}")
@@ -327,6 +356,8 @@ def confirm_attachment(
         raise ApiError(415, ErrorCode.TYPE_DE_FICHIER_NON_AUTORIS, "type de fichier non autorisé")
     # REV-443 : jamais le type déclaré (SVG, HTML actifs) ; non reconnu = octet-stream.
     content_type = sniffed or "application/octet-stream"
+    if antivirus.enabled():  # REV-451 (ADR 0046) : analyse avant tout enregistrement
+        _reject_if_infected(session, s3, bucket, body.key, col, collection_id, fid, user)
     # SP-58 Tâche 5 (GAP-73/GAP-11) : même patron de nettoyage que le
     # plafond par fichier ci-dessus — un rejet de quota ne doit jamais
     # laisser un objet orphelin en S3.
