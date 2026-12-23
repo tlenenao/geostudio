@@ -237,6 +237,13 @@ PARITY: dict[str, tuple[str, object]] = {
     "tileset3d": ("excluded", "téléversement binaire de tuiles 3D : pas de canal MCP"),
     "terrain3d": ("excluded", "téléversement binaire de MNT : pas de canal MCP"),
     "referentiels": ("excluded", "import IGN déclenché par un humain depuis l'espace Données"),
+    "processes": (
+        "excluded",
+        "OGC API Processes pour clients OGC ; un agent passe par les pipelines",
+    ),
+    "jobs": ("excluded", "statut et résultats des jobs OGC API Processes, même périmètre"),
+    "live": ("excluded", "flux SSE de versions pour l'UI, sans donnée : pas de canal MCP"),
+    "maps": ("excluded", "export GeoPackage d'une carte, fichier à télécharger : UI"),
 }
 
 
