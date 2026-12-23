@@ -1482,8 +1482,20 @@ def remove_feature(
 
 
 def delete_feature_core(
-    session, user, col, fid, if_match, introspect, repo, rls, masked, relations, s3, *, check=False
-):
+    session: Session,
+    user: User,
+    col: Collection,
+    fid: str,
+    if_match: str | None,
+    introspect: Introspector,
+    repo: ModuleType,
+    rls: RlsScope,
+    masked: bool,
+    relations: Any,
+    s3: Any,
+    *,
+    check: bool = False,
+) -> None:
     """DELETE /collections/{id}/items/{fid}, partagé avec l'outil MCP `delete_feature`.
     `check=True` : vérifie seulement (404/412 sous RLS), sans cascade ni suppression."""
     masked = unmask_for_owner(masked, user, col)
