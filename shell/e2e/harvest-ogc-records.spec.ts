@@ -92,7 +92,7 @@ test("un admin déclare une source OGC API - Records, la moissonne, et l'item ap
 
   await page.getByRole("button", { name: "Moissonner maintenant" }).click();
   await expect.poll(() => runCount).toBe(1);
-  await expect(page.getByText("ok")).toBeVisible();
+  await expect(page.getByText("ok", { exact: true })).toBeVisible();
 
   await page.goto("/");
   await expect(page.getByText("Sentiers de randonnée (OGC Records distant)")).toBeVisible();

@@ -121,7 +121,7 @@ test("un admin déclare une source WMS, la moissonne, et affiche la couche raste
     });
   await page.getByRole("button", { name: "Moissonner maintenant" }).click();
   await expect.poll(() => runCount).toBe(1);
-  await expect(page.getByText("ok")).toBeVisible();
+  await expect(page.getByText("ok", { exact: true })).toBeVisible();
 
   // 2) L'item raster externe apparaît au catalogue
   await page.goto("/");

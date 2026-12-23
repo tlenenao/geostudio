@@ -751,7 +751,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
 
     const card = page.getByRole("region", { name: "Voici la synthèse demandée." });
     await expect(card.getByText("Synthèse", { exact: true })).toBeVisible();
-    const mount = card.getByRole("button", { name: "Confirmer" });
+    const mount = card.getByRole("button", { name: "Monter le composant tiers" });
     await expect(mount).toHaveAccessibleDescription(/acme\.meteo/);
     const focusInCard = () => card.evaluate((el) => el.contains(document.activeElement));
     // Le focus n'est pas volé par la carte : il reste hors d'elle, dans le panneau du chat.
