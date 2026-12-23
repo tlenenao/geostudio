@@ -1382,7 +1382,7 @@ export async function mockWowStarter(
   const DASH_ITEM = {
     ...MAP_ITEM,
     pk: "dash-wow",
-    resourceType: "dashboard",
+    resourceType: "dashboard" as const,
     title: "Chantiers — tableau de bord",
   };
   const DASH_CONFIG: ConfigInput = {

@@ -12,6 +12,7 @@ import type {
   AppExportJobStatus,
   CopilotMessage,
   AlertRuleSummary,
+  AlertWindow,
   ApiKeyCreated,
   ApiKeySummary,
   BaseMap,
@@ -168,6 +169,7 @@ export type _DependencyFixResult = Received<DependencyFixResult, G["FixResultRea
 export type _GeocodeResult = Received<GeocodeResult, G["GeocodeResult"]>;
 // Noms identiques au schéma du cœur (configs d'alerte, de pipeline, de carte).
 export type _AlertCondition = Received<AlertCondition, G["AlertCondition"]>;
+export type _AlertWindow = Received<AlertWindow, G["AlertWindow"]>;
 export type _AlertRuleSummary = Received<AlertRuleSummary, G["AlertRuleSummary"]>;
 export type _BaseMap = Received<BaseMap, G["BaseMap"]>;
 export type _BookmarkCrossFilterEntry = Received<
@@ -208,6 +210,7 @@ export type _AppLayout = Sent<AppLayout, G["Layout"]>;
 export type _WidgetItem = Sent<WidgetItem, G["LayoutItem"]>;
 export type _ActionMessage = Sent<ActionMessage, G["Message"]>;
 export type _AlertConditionSent = Sent<AlertCondition, G["AlertCondition"]>;
+export type _AlertWindowSent = Sent<AlertWindow, G["AlertWindowInput"]>;
 export type _PipelineEdgeSent = Sent<PipelineEdge, G["PipelineEdge"]>;
 export type _PipelineCanvasNoteSent = Sent<PipelineCanvasNote, G["PipelineCanvasNote"]>;
 export type _BookmarkCrossFilterEntrySent = Sent<
