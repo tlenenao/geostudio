@@ -26,6 +26,7 @@ def _cache_on(monkeypatch):
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "0")
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")  # lu à create_app() : routes OGC Tiles montées
     monkeypatch.setenv("CORE_TILE_CACHE_BYTES", str(8 * 1024 * 1024))
+    monkeypatch.setenv("CORE_TILE_CACHE_SHARED_BYTES", str(8 * 1024 * 1024))
     tile_cache.clear()
     yield
     tile_cache.clear()
@@ -111,6 +112,7 @@ def stack(pg_engine):
             text("TRUNCATE collection_shares, collections, audit_log, users, tenants CASCADE")
         )
         conn.execute(text("DELETE FROM collection_tile_versions WHERE table_name = :t"), {"t": T})
+        conn.execute(text("DELETE FROM tile_cache_entries"))
 
 
 def test_second_identical_request_is_a_hit_with_the_same_bytes(stack):
@@ -173,3 +175,56 @@ def test_ogc_tiles_delegation_shares_the_same_visibility_key(stack):
     app.dependency_overrides[get_request_geo_limits] = lambda: {T: [box]}
     ogc = client.get(f"/v1/collections/{T}/tiles/WebMercatorQuad/0/0/0")
     assert ogc.status_code == 200 and b"rio" not in ogc.content and b"salary" not in ogc.content
+
+
+def test_another_process_is_served_from_the_shared_cache(stack, pg_engine):
+    """O06 / REV-494 : un autre processus (cache mémoire vide) lit la tuile dans Postgres."""
+    client, *_ = stack
+    a = client.get(TILE)
+    assert a.headers["x-tile-cache"] == "miss"
+    with pg_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM tile_cache_entries")).scalar() == 1
+    tile_cache.clear()  # nouveau processus : mémoire locale vide
+    b = client.get(TILE)
+    assert b.headers["x-tile-cache"] == "hit" and b.content == a.content
+    assert b.headers["etag"] == a.headers["etag"]
+
+
+def test_the_shared_cache_stays_within_its_budget(stack, pg_engine, monkeypatch):
+    client, *_ = stack
+    monkeypatch.setenv("CORE_TILE_CACHE_SHARED_BYTES", "1")  # aucune tuile n'y tient
+    assert client.get(TILE).status_code == 200
+    with pg_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM tile_cache_entries")).scalar() == 0
+    tenant = stack[3].tenant_id
+    with pg_engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO tile_cache_entries (key, tenant_id, content, aggregated, truncated, "
+                "created_at) SELECT md5(g::text), :t, '\\x00', false, false, "
+                "now() - make_interval(secs => 1000 - g) FROM generate_series(1, 100) g"
+            ),
+            {"t": tenant},
+        )
+    monkeypatch.setenv("CORE_TILE_CACHE_SHARED_BYTES", str(10 * 1024))
+    with pg_engine.begin() as conn:
+        tile_cache.trim_shared(conn)
+        left = conn.execute(text("SELECT count(*) FROM tile_cache_entries")).scalar()
+        newest = conn.execute(
+            text("SELECT count(*) FROM tile_cache_entries WHERE key = md5('100')")
+        ).scalar()
+    assert 0 < left * (1 + tile_cache._ENTRY_OVERHEAD) <= 10 * 1024 < 100 * 201
+    assert newest == 1  # les plus anciennes partent d'abord
+
+
+def test_a_broken_shared_cache_never_breaks_a_tile(stack, pg_engine):
+    client, *_ = stack
+    with pg_engine.begin() as conn:
+        conn.execute(text("ALTER TABLE tile_cache_entries RENAME TO tile_cache_entries_off"))
+    try:
+        a, b = client.get(TILE), client.get(TILE)
+        assert a.status_code == b.status_code == 200
+        assert a.headers["x-tile-cache"] == "miss" and b.headers["x-tile-cache"] == "hit"
+    finally:
+        with pg_engine.begin() as conn:
+            conn.execute(text("ALTER TABLE tile_cache_entries_off RENAME TO tile_cache_entries"))

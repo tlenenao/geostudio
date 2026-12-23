@@ -163,8 +163,9 @@ def ip_bucket(host: str | None) -> str:
 # AVANT l'authentification) ne fait confiance qu'à ce registre : un jeton jamais validé est
 # compté sur l'IP, donc varier le jeton ne donne plus de budget neuf, et tous les jetons
 # rafraîchis d'un même utilisateur partagent un budget. Aucune validation ici (pas de JWKS).
-# ponytail: registre par process ; sur un autre réplica, la 1re requête d'un jeton est
-# comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
+# REV-404 : en backend Postgres, le registre est aussi partagé entre réplicas
+# (`rate_limit_verified_tokens`, SHA-256 du jeton seulement) ; le registre mémoire reste le
+# premier niveau, la base n'est lue qu'à son défaut et écrite à la 1re validation par process.
 _VERIFIED_MAX = 10_000
 _VERIFIED_TTL_S = 300.0
 _verified: OrderedDict[str, tuple[str, str | None, str | None, float]] = OrderedDict()
@@ -175,26 +176,85 @@ def _token_digest(auth_header: str) -> str:
     return hashlib.sha256(auth_header.encode()).hexdigest()
 
 
-def remember_verified_caller(
-    auth_header: str, subject: str, tenant_id: str | None = None, owner: str | None = None
+def _remember_locally(
+    key: str, subject: str, tenant_id: str | None, owner: str | None, ttl: float
 ) -> None:
-    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user). `tenant_id`
-    rattache l'appelant au plafond agrégé de son tenant (Z06). `owner` : créateur d'une clé
-    d'API, dont le budget est AUSSI consommé (sinon N clés = N budgets pour un seul compte)."""
-    key = _token_digest(auth_header)
     with _verified_lock:
-        _verified[key] = (subject, tenant_id, owner, time.monotonic() + _VERIFIED_TTL_S)
+        _verified[key] = (subject, tenant_id, owner, time.monotonic() + ttl)
         _verified.move_to_end(key)
         while len(_verified) > _VERIFIED_MAX:
             _verified.popitem(last=False)
 
 
-def _verified_entry(auth_header: str) -> tuple[str, str | None, str | None] | None:
+def remember_verified_caller(
+    auth_header: str, subject: str, tenant_id: str | None = None, owner: str | None = None
+) -> None:
+    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user). `tenant_id`
+    rattache l'appelant au plafond agrégé de son tenant (Z06). `owner` : créateur d'une clé
+    d'API, dont le budget est AUSSI consommé (sinon N clés = N budgets pour un seul compte).
+    I/O bloquante en backend Postgres (1re validation du jeton par process, REV-404) : jamais
+    sur la boucle."""
+    key = _token_digest(auth_header)
     with _verified_lock:
-        entry = _verified.get(_token_digest(auth_header))
-    if entry is None or entry[3] < time.monotonic():
+        entry = _verified.get(key)
+    known = (
+        entry is not None
+        and entry[3] >= time.monotonic()
+        and entry[:3] == (subject, tenant_id, owner)
+    )
+    _remember_locally(key, subject, tenant_id, owner, _VERIFIED_TTL_S)
+    engine = shared_engine()
+    if known or engine is None:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = 250"))
+            # ponytail: purge des expirés à chaque écriture (une par jeton et par process) ;
+            # index sur expires_at si la table grossit au point de le mesurer.
+            conn.execute(text("DELETE FROM rate_limit_verified_tokens WHERE expires_at < now()"))
+            conn.execute(
+                text(
+                    "INSERT INTO rate_limit_verified_tokens "
+                    "(token_hash, subject, tenant, owner, expires_at) "
+                    "VALUES (:k, :s, :t, :o, now() + make_interval(secs => :ttl)) "
+                    "ON CONFLICT (token_hash) DO UPDATE "
+                    "SET subject = EXCLUDED.subject, tenant = EXCLUDED.tenant, "
+                    "owner = EXCLUDED.owner, expires_at = EXCLUDED.expires_at"
+                ),
+                {"k": key, "s": subject, "t": tenant_id, "o": owner, "ttl": _VERIFIED_TTL_S},
+            )
+    except Exception:
+        logger.warning("ratelimit: registre partagé des jetons indisponible", exc_info=True)
+
+
+def _verified_entry(auth_header: str) -> tuple[str, str | None, str | None] | None:
+    """(sujet, tenant, créateur) d'un jeton déjà validé : registre local, sinon (backend
+    Postgres) registre partagé entre réplicas, avec tenant et créateur (Z06 × REV-404)."""
+    key = _token_digest(auth_header)
+    with _verified_lock:
+        entry = _verified.get(key)
+    if entry is not None and entry[3] >= time.monotonic():
+        return entry[0], entry[1], entry[2]
+    engine = shared_engine()
+    if engine is None:
         return None
-    return entry[0], entry[1], entry[2]
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = 250"))
+            row = conn.execute(
+                text(
+                    "SELECT subject, tenant, owner, EXTRACT(EPOCH FROM expires_at - now()) "
+                    "FROM rate_limit_verified_tokens WHERE token_hash = :k AND expires_at > now()"
+                ),
+                {"k": key},
+            ).first()
+    except Exception:
+        logger.warning("ratelimit: registre partagé des jetons indisponible", exc_info=True)
+        return None
+    if row is None:
+        return None
+    _remember_locally(key, row[0], row[1], row[2], float(row[3]))
+    return str(row[0]), row[1], row[2]
 
 
 def _verified_subject(auth_header: str) -> str | None:

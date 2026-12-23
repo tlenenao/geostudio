@@ -198,6 +198,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **DOM renderer for embeds and reports (ADR 0042 § 8)**: `/embed/:token` and the report/export render
   (`?exportRender=1`) draw a document of the DOM subset without React; any other document keeps `AppRenderer`.
   Reports keep the app's 12-column grid (widget position and width); embeds stack widgets in one column.
+- **CI `skip-audit` job** (R13, #317): every `ci.yml` run and every `dev → main` PR fails if a job is
+  skipped outside the commented allowlist of `scripts/ci/skip_audit.py`, and summarises
+  "N exécutés / M ignorés par conception"; the `dev → main` PR no longer re-triggers `ci.yml`
+  (19 skipped duplicates gone), the new `promotion.yml` reuses the `dev` push verdict.
+- **Rate limiter: verified-token registry shared between replicas** (O07, REV-404): with
+  `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one `core` replica is counted on its user
+  from its first request on another (UNLOGGED table `rate_limit_verified_tokens`, migration 0322,
+  SHA-256 of the token only, 300 s TTL).
+- **Shared vector tile cache** (O06, REV-494): second level shared by every `core` process and replica
+  (UNLOGGED table `tile_cache_entries`, migration 0321), bounded by `CORE_TILE_CACHE_SHARED_BYTES`
+  (default 256 MiB, 0 = per-process memory only); oldest entries evicted; purged with the tenant.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights
@@ -290,6 +301,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Third-party components in copilot answers (ADR 0043 § 2/§ 4)**: the admin extensions page manages the
   `compose_ui` allowlist ("Copilot" column, empty by default); a composed extension that contacts hosts or declares
   effects shows them separately and is mounted in the sandbox only after a signed confirmation.
+
+### Fixed
+
+- **Sovereign app export (REV-369)**: with `CORE_EXTERNAL_BASEMAPS_ENABLED=false`, a map widget without its own
+  basemap is exported with the local blank basemap instead of falling back to the third-party IGN tiles (the
+  exported bundle cannot read `/instance`).
 
 ### Changed
 

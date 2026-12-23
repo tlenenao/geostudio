@@ -136,6 +136,27 @@ class CollectionTileVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
 
 
+class TileCacheEntry(Base):
+    """O06 / REV-494 : niveau partagé (entre processus et réplicas) du cache de tuiles MVT
+    (app.features.tile_cache, migration 0321). UNLOGGED : un cache, perdu sans dommage au crash.
+    Clé = SHA-256 de tout ce qui détermine les octets visibles (tenant, version, masquage, limites
+    géographiques...) ; pas d'audit_log (écriture à chaque tuile manquée, comme
+    rate_limit_counters)."""
+
+    __tablename__ = "tile_cache_entries"
+    __table_args__ = (
+        Index("ix_tile_cache_entries_created_at", "created_at"),
+        {"prefixes": ["UNLOGGED"]},
+    )
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False)
+    content: Mapped[bytes] = mapped_column(sa.LargeBinary, nullable=False)  # b"" = 204
+    aggregated: Mapped[bool] = mapped_column(sa.Boolean, nullable=False)
+    truncated: Mapped[bool] = mapped_column(sa.Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
 class CollectionIndex(Base):
     """Spec 0181 / GEO-08 : index d'attribut déclaré par un administrateur de collections,
     construit hors transaction (`CREATE INDEX CONCURRENTLY`) par app.collections.jobs."""

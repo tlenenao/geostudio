@@ -47,18 +47,22 @@ def map_item_ids(config: BuilderConfig | dict) -> list[str]:
 
 
 def inline_map_widgets(
-    config: BuilderConfig, load_map: Callable[[str], MapConfig | None]
+    config: BuilderConfig,
+    load_map: Callable[[str], MapConfig | None],
+    *,
+    fallback_basemap_style: str | None = None,
 ) -> BuilderConfig:
     """Réécrit chaque widget à `mapItemId` en config inline (export d'app : le bundle ne doit
     dépendre d'aucun item). Carte introuvable ou illisible : la référence est retirée, le widget
-    retombe sur la vue par défaut (même rendu qu'un widget sans réglage)."""
+    retombe sur la vue par défaut (même rendu qu'un widget sans réglage).
+
+    `fallback_basemap_style` (REV-369) : figé sur tout widget carte resté sans fond — le bundle
+    ne lit pas /instance et retomberait sinon sur le fond tiers, même en mode souverain."""
     raw = config.model_dump(mode="json", by_alias=True)
     for node in _map_nodes(raw):
         props = dict(node.get("props") or {})
         ref = props.pop("mapItemId", None)
-        if not ref:
-            continue
-        loaded = load_map(ref) if isinstance(ref, str) else None
+        loaded = load_map(ref) if isinstance(ref, str) and ref else None
         if loaded is not None:
             props.update(
                 {
@@ -73,6 +77,8 @@ def inline_map_widgets(
                     ],
                 }
             )
+        if fallback_basemap_style:
+            props.setdefault("basemapStyle", fallback_basemap_style)
         node["props"] = props
     return BuilderConfig.model_validate(raw)
 

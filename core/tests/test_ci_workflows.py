@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hygiène et chemins réels de la CI (V4, REV-400, gel desktop-etl)."""
 
+import re
 import subprocess
 import sys
 import time
@@ -101,30 +102,17 @@ def test_ci_checks_never_pipe_into_grep_q():
         assert "| grep -q" not in script and "| grep -vq" not in script, name
 
 
-# Une PR de fork nommée « dev » n'est pas la PR dev → main : elle rejoue la CI complète.
+# REV-400 / R13 (PR dev -> main sans doublon) : gardé par test_skip_audit.py.
+
+
+# R04 : hors ci.yml (R13, promotion.yml), un workflow lancé par push sur dev et par
+# pull_request saute ses jobs sur la PR dev → main. Une PR de fork nommée « dev » n'est pas la
+# PR dev → main : elle rejoue tout.
 DEV_PR = (
     "github.event_name == 'pull_request' && github.head_ref == 'dev'"
     " && github.event.pull_request.head.repo.full_name == github.repository"
 )
 SKIP_ON_DEV_PR = f"!({DEV_PR})"
-LIGHT_JOBS = {"commitlint", "dev-push-verdict", "release-freeze"}
-
-
-def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
-    """REV-400 : push sur dev conservé (seul CI automatique de dev) ; la PR dev → main ne
-    rejoue pas les jobs lourds, elle reprend le verdict du run push du même SHA."""
-    wf = _load("ci.yml")
-    assert _on(wf)["push"]["branches"] == ["main", "dev"]
-    for name, job in wf["jobs"].items():
-        if name in LIGHT_JOBS:
-            continue
-        assert SKIP_ON_DEV_PR in str(job.get("if", "")), name
-    verdict = wf["jobs"]["dev-push-verdict"]
-    assert verdict["if"] == DEV_PR
-    assert verdict["permissions"] == {"actions": "read"}
-    run = " ".join(s.get("run", "") for s in verdict["steps"])
-    assert "|| line=" in run  # gh transitoire : nouvel essai au lieu d'un échec sous -e
-    assert "--event push" in run and "github.event.pull_request.head.sha" in str(verdict)
 
 
 # Gardes de sécurité : leur verdict doit rester visible sur la PR dev → main (rien ne
@@ -223,7 +211,10 @@ def test_contributor_cold_start_pulls_through_the_mirror_without_token():
     steps = _load("contributor-cold-start.yml")["jobs"]["cold-start"]["steps"]
     uses = [str(s.get("uses", "")) for s in steps]
     mirror = uses.index("./.github/actions/docker-mirror")
-    test_db = next(i for i, s in enumerate(steps) if "make test-db" in s.get("run", ""))
+    # M06 : `make dev` (cible du démarrage à froid) dépend de `test-db`.
+    test_db = next(
+        i for i, s in enumerate(steps) if re.search(r"make (dev|test-db)\b", s.get("run", ""))
+    )
     assert mirror < test_db
     assert not (steps[mirror].get("with") or {}).get("dockerhub-token")
 
@@ -335,7 +326,6 @@ def test_workflow_audit_job_runs_actionlint_and_zizmor():
     import re
 
     job = _load("ci.yml")["jobs"]["workflow-audit"]
-    assert SKIP_ON_DEV_PR in str(job.get("if", ""))
     run = " ".join(s.get("run", "") for s in job["steps"])
     hooks = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text())["repos"]
     image = next(h["entry"] for r in hooks for h in r["hooks"] if h["id"] == "actionlint")
@@ -401,7 +391,7 @@ def test_shell_check_aggregates_unit_and_e2e_jobs():
     jobs = _load("ci.yml")["jobs"]
     shell = jobs["shell"]
     assert shell["needs"] == ["shell-unit", "shell-e2e"]
-    assert shell["if"].startswith("${{ always() && ")
+    assert shell["if"] == "always()"  # R13 : ci.yml ne tourne plus sur la PR dev → main
     run = " ".join(s.get("run", "") for s in shell["steps"])
     for dep in shell["needs"]:
         assert f'[ "${{{{ needs.{dep}.result }}}}" = "success" ]' in run
@@ -424,7 +414,8 @@ def test_main_protection_enforces_admins_and_only_requires_produced_checks():
     assert spec.get("required_linear_history", False) is False
     assert spec["allow_force_pushes"] is False and spec["allow_deletions"] is False
     contexts = spec["required_status_checks"]["contexts"]
-    jobs = _load("ci.yml")["jobs"]
-    assert set(contexts) <= set(jobs), set(contexts) - set(jobs)
-    # Jobs lourds sautés sur la PR dev → main : le verdict y passe par ce job.
+    # R13 : ci.yml ne tourne plus sur la PR dev → main ; ses checks requis sont ceux du run push
+    # de dev sur le même SHA, dont promotion.yml (dev-push-verdict) reprend le verdict.
+    jobs = set(_load("ci.yml")["jobs"]) | set(_load("promotion.yml")["jobs"])
+    assert set(contexts) <= jobs, set(contexts) - jobs
     assert "dev-push-verdict" in contexts

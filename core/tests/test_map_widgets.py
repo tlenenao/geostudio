@@ -74,6 +74,22 @@ def test_inline_map_widgets_drops_an_unloadable_reference_without_inlining():
     assert out.layout.items[0].props == {}
 
 
+def test_inline_map_widgets_freezes_the_fallback_basemap_where_none_is_set():
+    """REV-369 : le bundle exporté ne peut pas interroger /instance ; sans fond figé, le shell
+    retombe sur le fond tiers par défaut, même sur une instance souveraine."""
+    out = inline_map_widgets(
+        _app(
+            _map_widget("w1"),
+            _map_widget("w2", basemapStyle="mine.json"),
+            _map_widget("w3", mapItemId="gone"),
+        ),
+        lambda _id: None,
+        fallback_basemap_style="/basemaps/blank.json",
+    )
+    styles = [item.props.get("basemapStyle") for item in out.layout.items]
+    assert styles == ["/basemaps/blank.json", "mine.json", "/basemaps/blank.json"]
+
+
 @pytest.mark.postgis
 def test_deleting_a_map_used_by_an_app_is_refused(core_db):
     factory = make_session_factory(make_engine(core_db))

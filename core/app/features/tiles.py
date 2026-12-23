@@ -477,7 +477,7 @@ def get_collection_tile(
                 agg_max_zoom=tile_agg_max_zoom(),
                 max_features=MAX_TILE_FEATURES,
             )
-            hit = tile_cache.get(cache_key)
+            hit = tile_cache.get(cache_key, session)
             if hit is not None:
                 return _tile_response(request, col, user, guest, hit, "hit")
 
@@ -553,5 +553,5 @@ def get_collection_tile(
         truncated=not aggregated and feature_count > MAX_TILE_FEATURES,
     )
     if cache_key is not None:
-        tile_cache.put(cache_key, tile)
+        tile_cache.put(cache_key, tile, session, tenant_id=col.tenant_id)
     return _tile_response(request, col, user, guest, tile, "miss" if cache_key else "bypass")

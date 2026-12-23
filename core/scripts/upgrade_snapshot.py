@@ -68,6 +68,8 @@ VOLATILE = {
     "collect_client_ops": "idempotence de collecte, purgée par âge",
     "idempotency_keys": "idempotence REST (Z04), purgée par âge",
     "collection_tile_versions": "journal de versions des tuiles (trigger d'écriture), compacté",
+    "tile_cache_entries": "cache de tuiles partagé, évincé par budget (UNLOGGED)",
+    "rate_limit_verified_tokens": "jetons vérifiés du limiteur, TTL 300 s (UNLOGGED)",
 }
 # Sous-ensemble de VOLATILE légitimement purgé par un balayage de rétention : baisse tolérée.
 PURGED = {
@@ -76,7 +78,7 @@ PURGED = {
     "rate_limit_counters", "outbox", "file_trigger_seen", "notifications",
     "collect_client_ops", "idempotency_keys", "harvest_records", "quality_reports",
     "alert_evaluations",
-    "collection_tile_versions",
+    "collection_tile_versions", "tile_cache_entries", "rate_limit_verified_tokens",
 }  # fmt: skip
 APPEND_ONLY = {"audit_log"}  # peut croître pendant la montée, jamais décroître
 # Colonnes réécrites par la simple marche de la stack, exclues de l'empreinte (le reste de la

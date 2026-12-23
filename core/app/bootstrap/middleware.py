@@ -204,19 +204,23 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
         )
         if group is not None:
             auth_header = request.headers.get("authorization")
-            caller_key_value = caller_key(
+            key_args = (
                 auth_header,
                 request.client.host if request.client else None,
                 group,
                 request.url.path,
             )
-            # Backend Postgres : I/O bloquante -> thread ; backend mémoire : appel direct
+
+            # Backend Postgres : I/O bloquante (compteurs, et registre partagé des jetons lu par
+            # caller_key et limit_request, REV-404) -> thread ; backend mémoire : appel direct
             # (non thread-safe, et sans I/O).
-            args = (rate_limiter, auth_header, caller_key_value, group)
+            def _limit() -> bool:
+                return limit_request(rate_limiter, auth_header, caller_key(*key_args), group)
+
             if shared_limiter:
-                allowed = await run_in_threadpool(limit_request, *args)
+                allowed = await run_in_threadpool(_limit)
             else:
-                allowed = limit_request(*args)
+                allowed = _limit()
             if not allowed:
                 return problem(
                     429,
