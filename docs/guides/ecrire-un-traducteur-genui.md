@@ -5,16 +5,19 @@ Un traducteur GenUI convertit une description d'interface produite par un agent 
 par le même `AppRenderer` que les applications (ADR 0043 § 7). Ce guide s'adresse aux
 contributeurs du cœur ; il décrit le contrat de `core/app/genui/` tel qu'il est codé.
 
-Deux traducteurs existent et servent de modèles :
+Trois traducteurs existent et servent de modèles :
 
 | Format | Module | Enregistrement | Entrée |
 | --- | --- | --- | --- |
 | A2UI 1.0, catalogue de base | `core/app/genui/a2ui.py` | `TRANSLATORS["a2ui"]` | liste JSON de messages `createSurface` puis `updateComponents` |
 | OpenUI Lang 1.x | `core/app/genui/openui.py` | `TRANSLATORS["openui"]` | programme texte `nom = Expression`, entrée `root` |
+| JSON Forms 3.x (UI schema) | `core/app/genui/jsonforms.py` | `TRANSLATORS["jsonforms"]` | objet JSON `{uischema, schema?, data?}` |
 
 La table exacte nœud étranger → widget natif, la licence et la maturité de chaque format sont
 consignées dans le
-[spike OpenUI/A2UI](https://github.com/tlenenao/geostudio/blob/main/docs/superpowers/specs/2026-12-22-spike-openui-a2ui.md).
+[spike OpenUI/A2UI](https://github.com/tlenenao/geostudio/blob/main/docs/superpowers/specs/2026-12-22-spike-openui-a2ui.md)
+et dans le
+[spike JSON Forms](https://github.com/tlenenao/geostudio/blob/main/docs/superpowers/specs/2026-12-23-spike-jsonforms.md).
 Un nouveau format commence par le même travail : **lire la spécification publique à un commit
 précis** et citer ce commit dans la docstring du module. Ne rien présumer d'une interface tierce.
 

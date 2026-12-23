@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **JSON Forms translator for ephemeral UI (I08)**: `compose_ui` accepts `format: "jsonforms"` with a JSON Forms
+  `{uischema}` object; layouts, `Group`, `Label` and `Categorization` become native text, section and tab widgets,
+  while `Control`, `rule`, inline `data` and unknown elements are refused (closed by default, same bounds as OpenUI
+  and A2UI).
 - **ISO 19115/19139 record for every catalog item, XSD-validated (I07)**: `GET /v1/items/{itemId}/metadata` returns a
   `gmd:MD_Metadata` record for a map, app, dashboard, site or dataset item (same visibility as its OGC API Records
   record, which now links to it with `rel=describedby`). Collection records (`/v1/collections/{id}/metadata`) gain the

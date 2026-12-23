@@ -8,7 +8,7 @@ règle, où la tracer et comment diagnostiquer une carte absente. Décision :
 ## Chaîne de traitement
 
 1. Le LLM du copilote appelle l'outil MCP **`compose_ui`** (lecture, `core/app/mcp/tools/ui.py`)
-   avec un `document` (format maison) ou `format: "openui" | "a2ui"` + `source` (traduit par
+   avec un `document` (format maison) ou `format: "openui" | "a2ui" | "jsonforms"` + `source` (traduit par
    `core/app/genui/`, puis revalidé).
 2. `compose_ui` valide (`core/app/configs/ephemeral_ui.py`) et vérifie la lecture de chaque
    source par `can()`. Un refus est renvoyé au LLM, qui peut corriger dans la limite de
