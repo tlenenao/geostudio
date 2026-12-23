@@ -3,9 +3,10 @@
 
 Seules les sources TRANSPORTABLES deviennent des couches : tuiles XYZ et WMS (raster), GeoJSON
 distant (feature). Un fichier du poste, une base PostGIS/SpatiaLite locale, une source
-authentifiée (`authcfg`, identifiants) ou un protocole non rendu (WMTS, WFS, ArcGIS...) est listé
-dans `skipped` avec sa raison : rien n'est deviné. Ordre et visibilité suivent l'arbre des
-couches de QGIS ; la symbologie vectorielle passe par l'import SLD existant.
+authentifiée (`authcfg`, identifiants, en-tête `http-header:*`, paramètre d'URL `key`/`token`...)
+ou un protocole non rendu (WMTS, WFS, ArcGIS...) est listé dans `skipped` avec sa raison : rien
+n'est deviné. Ordre et visibilité suivent l'arbre des couches de QGIS ;
+la symbologie vectorielle passe par l'import SLD existant.
 Fonction pure ; XML non fiable lu avec defusedxml (pas d'entités, pas de DTD)."""
 
 import base64
@@ -14,7 +15,7 @@ import io
 import uuid
 import zipfile
 from typing import Any, Literal
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import parse_qsl, quote, unquote, urlparse
 
 from defusedxml import ElementTree as ET
 from defusedxml.common import DefusedXmlException
@@ -23,6 +24,13 @@ MAX_QGS_BYTES = 10_000_000
 MAX_QGS_B64_CHARS = 4 * (MAX_QGS_BYTES // 3 + 1)
 MAX_LAYERS = 500
 SkipReason = Literal["local_source", "authentication", "unsupported"]
+# Paramètres d'URL qui portent un identifiant : recopiés, ils fuiraient dans la MapConfig partagée.
+# ponytail: liste nominative ; un nom exotique (`k=`, `x-api`) passe, l'étendre au besoin.
+CREDENTIAL_PARAMS = frozenset(
+    {"key", "apikey", "api_key", "api-key", "token", "access_token", "accesstoken", "auth",
+     "authkey", "password", "passwd", "secret", "client_secret", "sig", "signature",
+     "subscription-key", "subscription_key", "ticket", "session", "sessionid"}
+)  # fmt: skip
 
 
 class QgsImportError(ValueError):
@@ -67,13 +75,27 @@ def _http_url(url: str) -> bool:
     return p.scheme in ("http", "https") and bool(p.netloc)
 
 
+def _url_has_credentials(url: str) -> bool:
+    p = urlparse(url)
+    if p.username or p.password:
+        return True
+    return any(
+        k.lower() in CREDENTIAL_PARAMS for k, _ in parse_qsl(p.query, keep_blank_values=True)
+    )
+
+
 def _raster_url(params: dict[str, str]) -> tuple[str | None, SkipReason | None]:
     url = params.get("url", "")
-    if params.get("authcfg") or params.get("username") or params.get("password"):
+    if (
+        params.get("authcfg")
+        or params.get("username")
+        or params.get("password")
+        or any(k.lower().startswith("http-header:") for k in params)
+    ):
         return None, "authentication"
     if not _http_url(url):
         return None, "unsupported"
-    if urlparse(url).username or urlparse(url).password:
+    if _url_has_credentials(url):
         return None, "authentication"
     kind = params.get("type", "")
     if kind == "xyz":
@@ -158,8 +180,8 @@ def qgs_to_layers(data_b64: str) -> tuple[list[dict], list[dict]]:
             if tiles_url:
                 layer = {"kind": "raster", "tilesUrl": tiles_url, "opacity": _opacity(m)}
         elif provider == "ogr" and _http_url(source.split("|", 1)[0]):
-            url = source.split("|", 1)[0]
-            if urlparse(url).username or urlparse(url).password:
+            url, *options = source.split("|")
+            if _url_has_credentials(url) or any(o.startswith("authcfg=") for o in options):
                 reason = "authentication"
             elif urlparse(url).path.lower().endswith((".geojson", ".json")):
                 layer = {"kind": "feature", "url": url}

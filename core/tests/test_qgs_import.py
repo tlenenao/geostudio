@@ -170,3 +170,48 @@ def test_route_refuses_hostile_and_oversized_input(client):
     assert r.status_code == 422 and "illisible" in r.text
     r = client.post("/v1/styles/qgs/import", json={"data": "A" * 14_000_000})
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "provider,datasource",
+    [
+        # Clé d'API dans le gabarit XYZ : elle finirait dans la MapConfig partagée.
+        (
+            "wms",
+            "type=xyz&amp;url=https://api.maptiler.com/%7Bz%7D/%7Bx%7D/%7By%7D.png?key%3DSECRET",
+        ),
+        ("wms", "format=image/png&amp;layers=x&amp;url=https://w.example.org/wms?token%3DSECRET"),
+        (
+            "wms",
+            "type=xyz&amp;url=https://t.example.org/%7Bz%7D/%7Bx%7D/%7By%7D.png?Access_Token%3DSECRET",
+        ),
+        # En-tête HTTP (Bearer...) : la couche partirait cassée sans rien signaler.
+        (
+            "wms",
+            "http-header:Authorization=Bearer%20SECRET&amp;format=image/png&amp;layers=x&amp;url=https://w.example.org/wms",
+        ),
+        (
+            "wms",
+            "http-header:referer=https://moi.example.org&amp;type=xyz&amp;url=https://t.example.org/%7Bz%7D/%7Bx%7D/%7By%7D.png",
+        ),
+        # authcfg après `|` côté OGR.
+        ("ogr", "https://example.org/a.geojson|authcfg=SECRET"),
+        ("ogr", "https://example.org/a.geojson?apikey=SECRET"),
+    ],
+)
+def test_authenticated_sources_are_skipped_without_leaking(provider, datasource):
+    qgs = f"""<qgis><projectlayers><maplayer><id>a</id><layername>A</layername>
+      <provider>{provider}</provider><datasource>{datasource}</datasource></maplayer>
+    </projectlayers></qgis>"""
+    layers, skipped = qgs_to_layers(_b64(qgs.encode()))
+    assert layers == []
+    assert skipped == [{"title": "A", "provider": provider, "reason": "authentication"}]
+    assert "SECRET" not in repr((layers, skipped))
+
+
+def test_harmless_query_parameters_are_kept():
+    qgs = """<qgis><projectlayers><maplayer><id>a</id><layername>A</layername><provider>ogr</provider>
+      <datasource>https://example.org/a.geojson?keyword=x&amp;monkey=1</datasource></maplayer>
+    </projectlayers></qgis>"""
+    layers, _ = qgs_to_layers(_b64(qgs.encode()))
+    assert layers[0]["url"] == "https://example.org/a.geojson?keyword=x&monkey=1"
