@@ -2797,6 +2797,11 @@
     "get_tile_matrix_set"
    ],
    [
+    "/v1/tileset3d/from-collection",
+    "POST",
+    "create_tileset3d_from_collection"
+   ],
+   [
     "/v1/tileset3d/uploads",
     "POST",
     "create_tileset3d_upload"

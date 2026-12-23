@@ -4758,6 +4758,7 @@
           "harvest_source_already_exists",
           "harvest_source_is_already_running",
           "harvest_source_not_found",
+          "height_field_must_be_numeric",
           "http_error",
           "icon_file_not_found",
           "icon_not_found",
@@ -13608,6 +13609,49 @@
           "parts"
         ],
         "title": "Tileset3DCompleteRequest",
+        "type": "object"
+      },
+      "Tileset3DFromCollectionCreate": {
+        "description": "I06 : tuilage serveur d'une collection de b\u00e2timents (emprises extrud\u00e9es).",
+        "properties": {
+          "collectionId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "defaultHeight": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Defaultheight",
+            "type": "number"
+          },
+          "heightField": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heightfield"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collectionId",
+          "title"
+        ],
+        "title": "Tileset3DFromCollectionCreate",
         "type": "object"
       },
       "Tileset3DJobStatus": {
@@ -38678,6 +38722,86 @@
         "tags": [
           "tileMatrixSets"
         ]
+      }
+    },
+    "/v1/tileset3d/from-collection": {
+      "post": {
+        "description": "I06 : tuilage serveur d'une collection de b\u00e2timents en 3D Tiles. M\u00eame privil\u00e8ge\nque le t\u00e9l\u00e9versement (l'item cr\u00e9\u00e9 est un tileset3d), lecture de la collection exig\u00e9e ;\nle job se suit par GET /tileset3d/uploads/{jobId}.",
+        "operationId": "create_tileset3d_from_collection_v1_tileset3d_from_collection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Tileset3DFromCollectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tileset3DUploadCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Tileset3D From Collection",
+        "tags": [
+          "tileset3d"
+        ],
+        "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/uploads": {

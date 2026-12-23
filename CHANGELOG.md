@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Server-side 3D Tiles from a building collection (I06)**: with `CORE_TILESET3D_ENABLED`,
+  `POST /v1/tileset3d/from-collection` (`collectionId`, `title`, optional numeric `heightField`, `defaultHeight`)
+  extrudes the collection's footprints into a 3D Tiles 1.0 tileset (quadtree of b3dm/glTF tiles in a local ENU
+  frame) in a worker job, under the requester's read rights; the result becomes a `tileset3d` item through the same
+  finalisation and proxy as uploaded tilesets. Follow the job with `GET /v1/tileset3d/uploads/{jobId}`. New error code
+  `height_field_must_be_numeric`.
 - **OGC API Records `datasets` collection aligned with STAC and DCAT-AP (I03)**: `GET /v1/records/collections`
   now lists `catalog` (items) and `datasets` (data collections). Each `datasets` record is built from the same
   collection metadata as `/v1/stac/collections/{id}` and `/v1/dcat/datasets/{id}` (title, description, keywords,

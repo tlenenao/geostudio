@@ -207,6 +207,7 @@ class ErrorCode(StrEnum):
     HARVEST_SOURCE_ALREADY_EXISTS = "harvest_source_already_exists"
     HARVEST_SOURCE_IS_ALREADY_RUNNING = "harvest_source_is_already_running"
     HARVEST_SOURCE_NOT_FOUND = "harvest_source_not_found"
+    HEIGHT_FIELD_MUST_BE_NUMERIC = "height_field_must_be_numeric"
     ICON_FILE_NOT_FOUND = "icon_file_not_found"
     ICON_NOT_FOUND = "icon_not_found"
     ICON_TOO_LARGE_LIMITE_OCTETS = "icon_too_large_limite_octets"

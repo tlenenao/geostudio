@@ -28,3 +28,13 @@ class Tileset3DJobStatus(BaseModel):
     status: str
     errorMessage: str | None
     itemId: str | None
+
+
+class Tileset3DFromCollectionCreate(BaseModel):
+    """I06 : tuilage serveur d'une collection de bâtiments (emprises extrudées)."""
+
+    collectionId: str = Field(min_length=1, max_length=255)
+    title: str = Field(min_length=1, max_length=255)
+    # Champ numérique de hauteur en mètres ; absent, nul ou <= 0 -> defaultHeight.
+    heightField: str | None = Field(default=None, min_length=1, max_length=63)
+    defaultHeight: float = Field(default=10.0, gt=0, le=1000)
