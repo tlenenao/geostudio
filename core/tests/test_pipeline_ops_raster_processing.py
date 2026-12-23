@@ -17,6 +17,9 @@ from app.items import repository as items_repo
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops import raster_processing as r2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
+from app.pipelines.ops.raster_processing import base as rbase
+from app.pipelines.ops.raster_processing import cells as rcells
+from app.pipelines.ops.raster_processing import imagery as rimg
 from app.pipelines.registries import READERS
 from app.raster import publish
 from app.raster.models import RasterAsset
@@ -70,7 +73,7 @@ def env(core_db, tmp_path, monkeypatch):
         shutil.copyfile(path, dest)
         paths[key] = str(dest)
 
-    monkeypatch.setattr(r2, "open_asset", opener)
+    monkeypatch.setattr(rbase, "open_asset", opener)
     monkeypatch.setattr(publish, "_upload", upload)
     e = Env()
     e.tmp, e.paths = tmp_path, paths
@@ -194,6 +197,18 @@ def test_contracts_and_catalog(monkeypatch):
     assert all(c.engine_license for c in r2.CONTRACTS)
 
 
+def test_split_modules_stay_small_and_constants_are_not_reexported():
+    """Q02 : le module de voie (1797 lignes) est découpé par famille ; aucun morceau ne
+    redevient un fourre-tout, et les plafonds ne sont pas réexportés par le paquet (un
+    monkeypatch de `r2.MAX_PIXELS` serait silencieusement sans effet)."""
+    from pathlib import Path
+
+    files = Path(r2.__file__).parent.glob("*.py")
+    sizes = {f.name: len(f.read_text().splitlines()) for f in files}
+    assert len(sizes) == 7 and max(sizes.values()) <= 500, sizes
+    assert not [n for n in vars(r2) if n.startswith("MAX_") or n in {"BLOCK", "open_asset"}]
+
+
 # ------------------------------------------------------------ portes communes
 
 
@@ -257,13 +272,13 @@ def test_publish_needs_catalog_manage_and_preview_never_publishes(env):
 
 def test_caps_pixels_rows_and_timeout(env, monkeypatch):
     a = env.add("a", RAMP)
-    monkeypatch.setattr(r2, "MAX_PIXELS", 10)
+    monkeypatch.setattr(rbase, "MAX_PIXELS", 10)
     with pytest.raises(PipelineRuntimeError, match="trop grand"):
         run(env, "transform.rasterStats", {}, [a])
-    monkeypatch.setattr(r2, "MAX_PIXELS", 4_000_000)
+    monkeypatch.setattr(rbase, "MAX_PIXELS", 4_000_000)
     with pytest.raises(PipelineRuntimeError, match="more than"):
-        run(env, "transform.rasterStats", {}, [a] * (r2.MAX_ROWS + 1))
-    monkeypatch.setattr(r2, "MAX_SECONDS", -1.0)
+        run(env, "transform.rasterStats", {}, [a] * (rbase.MAX_ROWS + 1))
+    monkeypatch.setattr(rbase, "MAX_SECONDS", -1.0)
     with pytest.raises(PipelineRuntimeError, match="délai"):
         run(env, "transform.rasterStats", {}, [a])
 
@@ -356,7 +371,7 @@ def test_mosaic_first_last_and_alignment(env, monkeypatch):
         run(env, "transform.rasterMosaic", {}, [a, off])
     with pytest.raises(PipelineRuntimeError, match="deux rasters"):
         run(env, "transform.rasterMosaic", {}, [a])
-    monkeypatch.setattr(r2, "MAX_OUT_PIXELS", 80)
+    monkeypatch.setattr(rcells, "MAX_OUT_PIXELS", 80)
     with pytest.raises(PipelineRuntimeError, match="trop grande"):
         run(env, "transform.rasterMosaic", {}, [a, b])
 
@@ -393,7 +408,7 @@ def test_pyramid_levels(env):
 
 
 def test_stats_match_numpy_across_blocks(env, monkeypatch):
-    monkeypatch.setattr(r2, "BLOCK", 3)  # force la combinaison multi-blocs
+    monkeypatch.setattr(rbase, "BLOCK", 3)  # force la combinaison multi-blocs
     d = np.array(RAMP)
     d[0, :] = -9999
     two = np.stack([d, RAMP * 2])
@@ -460,11 +475,11 @@ def test_extract_png_gtiff_and_limits(env, monkeypatch):
     blob = bytes(rows(c, "SELECT raster_blob FROM out")[0][0])
     with rasterio.MemoryFile(blob) as m, m.open() as ds:
         np.testing.assert_array_equal(ds.read(1), RAMP)
-    monkeypatch.setattr(r2, "MAX_BLOB_PIXELS", 10)
+    monkeypatch.setattr(rimg, "MAX_BLOB_PIXELS", 10)
     with pytest.raises(PipelineRuntimeError, match="trop grand"):
         run(env, "transform.rasterExtract", {}, [u8])
-    monkeypatch.setattr(r2, "MAX_BLOB_PIXELS", 1_000_000)
-    monkeypatch.setattr(r2, "MAX_BLOB_BYTES", 10)
+    monkeypatch.setattr(rimg, "MAX_BLOB_PIXELS", 1_000_000)
+    monkeypatch.setattr(rimg, "MAX_BLOB_BYTES", 10)
     c = run(env, "transform.rasterExtract", {}, [u8])
     assert "volumineuse" in rows(c, "SELECT raster_error FROM out")[0][0]
 
@@ -491,15 +506,15 @@ def test_tiler_png_tiles_and_cap(env, monkeypatch):
         ds = m.open()
         assert (ds.width, ds.height, ds.count) == (256, 256, 2)
         assert ds.read(2).max() == 255 and ds.read(1).max() == 100
-    monkeypatch.setattr(r2, "MAX_TILES", 1)
+    monkeypatch.setattr(rimg, "MAX_TILES", 1)
     with pytest.raises(PipelineRuntimeError, match="tuiles"):
         run(env, "transform.webMapTiler", {"minZoom": 5, "maxZoom": 8}, [a])
     f = env.add("f", RAMP)
-    monkeypatch.setattr(r2, "MAX_TILES", 256)
+    monkeypatch.setattr(rimg, "MAX_TILES", 256)
     run(env, "transform.webMapTiler", {"minZoom": 6, "maxZoom": 6}, [f])  # float: stats de l'asset
     with pytest.raises(ValueError):
         run(env, "transform.webMapTiler", {"minZoom": 7, "maxZoom": 6}, [a])
-    monkeypatch.setattr(r2, "MAX_TILE_BYTES", 10)
+    monkeypatch.setattr(rimg, "MAX_TILE_BYTES", 10)
     with pytest.raises(PipelineRuntimeError, match="volumineuses"):
         run(env, "transform.webMapTiler", {"minZoom": 5, "maxZoom": 5}, [a])
 
@@ -708,7 +723,7 @@ def test_image_fetch_egress_guard_is_real(env):
 def test_image_fetch_publishes_georeferenced_image_and_row_errors(env, monkeypatch):
     png = _png()
     monkeypatch.setattr(
-        r2, "_fetch", lambda url, run=None: png if url.endswith("ok.png") else b"<html>"
+        rimg, "_fetch", lambda url, run=None: png if url.endswith("ok.png") else b"<html>"
     )
     c = run(
         env,
@@ -732,7 +747,7 @@ def test_image_fetch_publishes_georeferenced_image_and_row_errors(env, monkeypat
             col="url",
             preview=True,
         )
-    monkeypatch.setattr(r2, "MAX_PIXELS", 4)
+    monkeypatch.setattr(rbase, "MAX_PIXELS", 4)
     c = run(env, "transform.imageFetch", {"bounds": [0, 0, 4, 4]}, ["http://x/ok.png"], col="url")
     assert "trop grande" in rows(c, "SELECT raster_error FROM out")[0][0]
 
@@ -752,11 +767,11 @@ def test_image_fetch_size_cap_streams(monkeypatch):
         def __exit__(self, *a): ...
 
     monkeypatch.setattr(
-        r2, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
+        rimg, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
     )
-    monkeypatch.setattr(r2, "MAX_IMAGE_BYTES", 50)
-    with pytest.raises(r2._RowError, match="volumineuse"):
-        r2._fetch("http://x/")
+    monkeypatch.setattr(rimg, "MAX_IMAGE_BYTES", 50)
+    with pytest.raises(rbase._RowError, match="volumineuse"):
+        rimg._fetch("http://x/")
 
 
 def test_output_item_cap_and_limit_collection_inheritance(env, monkeypatch):
@@ -769,7 +784,7 @@ def test_output_item_cap_and_limit_collection_inheritance(env, monkeypatch):
     b = env.add("b", RAMP, limit="col-2")
     c = run(env, "transform.rasterCalc", {"otherItemId": b, "operation": "add"}, [a])
     assert "limites différentes" in rows(c, "SELECT raster_error FROM out")[0][0]
-    monkeypatch.setattr(r2, "MAX_OUT_ITEMS", 2)
+    monkeypatch.setattr(rbase, "MAX_OUT_ITEMS", 2)
     with pytest.raises(PipelineRuntimeError, match="plus de 2 rasters"):
         run(env, "transform.rasterPyramid", {"levels": 3}, [env.add("p", np.ones((16, 16)))])
 
@@ -777,7 +792,7 @@ def test_output_item_cap_and_limit_collection_inheritance(env, monkeypatch):
 def test_failed_run_deletes_published_s3_keys(env, monkeypatch):
     deleted: list[str] = []
     monkeypatch.setattr(publish, "delete_key", deleted.append)
-    monkeypatch.setattr(r2, "MAX_OUT_ITEMS", 2)
+    monkeypatch.setattr(rbase, "MAX_OUT_ITEMS", 2)
     a = env.add("a", np.ones((16, 16)))
     with pytest.raises(PipelineRuntimeError, match="plus de 2 rasters"):
         run(env, "transform.rasterPyramid", {"levels": 3}, [a])
@@ -830,16 +845,16 @@ def test_image_fetch_drip_feed_is_bounded_by_node_deadline(env, monkeypatch):
         def __exit__(self, *a): ...
 
     monkeypatch.setattr(
-        r2, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
+        rimg, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
     )
-    monkeypatch.setattr(r2, "MAX_SECONDS", 0.2)
+    monkeypatch.setattr(rbase, "MAX_SECONDS", 0.2)
     with pytest.raises(PipelineRuntimeError, match="délai"):
         run(env, "transform.imageFetch", {"bounds": [0, 0, 1, 1]}, ["http://x/slow"], col="url")
 
 
 def test_image_fetch_checks_publish_privilege_before_network(env, monkeypatch):
     calls: list[str] = []
-    monkeypatch.setattr(r2, "_fetch", lambda url, run=None: calls.append(url) or b"")
+    monkeypatch.setattr(rimg, "_fetch", lambda url, run=None: calls.append(url) or b"")
     set_user_role(
         env.s,
         tenant_id=env.tid,

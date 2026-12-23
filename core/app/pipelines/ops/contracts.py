@@ -965,6 +965,7 @@ def op_limits() -> dict[str, dict[str, float]]:
     from app.pipelines.ops import filtering, geocode, routing
     from app.pipelines.ops import geometry as geom
     from app.pipelines.ops import raster_processing as rproc
+    from app.pipelines.ops.raster_processing import base as rproc_base
     from app.raster import zonal
 
     out: dict[str, dict[str, float]] = {}
@@ -988,9 +989,9 @@ def op_limits() -> dict[str, dict[str, float]]:
     }
     for c in rproc.CONTRACTS:
         out[c.op] = {
-            "maxRows": rproc.MAX_ROWS,
-            "maxPixels": rproc.MAX_PIXELS,
-            "timeoutSeconds": rproc.MAX_SECONDS,
+            "maxRows": rproc_base.MAX_ROWS,
+            "maxPixels": rproc_base.MAX_PIXELS,
+            "timeoutSeconds": rproc_base.MAX_SECONDS,
         }
     for op in ("transform.route", "transform.isochrone"):
         out[op] = {"maxRows": routing.MAX_ROWS}
