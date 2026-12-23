@@ -7,6 +7,7 @@ plus les DSN (le résolveur aiohttp vit dans egress_aio, CORE-07)."""
 
 import ipaddress
 import logging
+from typing import Any
 
 import requests
 from sqlalchemy.engine import make_url
@@ -133,14 +134,16 @@ def _pin_ip(host: str) -> str:
 
 
 class _GuardedHTTPAdapter(pinned_adapter(requests.adapters.HTTPAdapter, _pin_ip)):  # type: ignore[misc]
-    def send(self, request, **kwargs):
+    def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        assert request.url is not None  # requête préparée, prête à l'envoi
         assert_egress_allowed(request.url)
         # requests n'a aucun délai par défaut (P16.03) : sans cela un serveur
         # lent bloque le worker indéfiniment. ponytail: délai par lecture,
         # pas un budget global ; un serveur qui goutte-à-goutte le contourne.
         if not kwargs.get("timeout"):
             kwargs["timeout"] = (_connect_timeout_s(), _read_timeout_s())
-        return super().send(request, **kwargs)
+        response: requests.Response = super().send(request, **kwargs)
+        return response
 
 
 def build_guarded_session() -> requests.Session:

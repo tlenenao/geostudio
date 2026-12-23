@@ -26,11 +26,13 @@ import time
 import warnings
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
-from typing import Any, Literal
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import pandas as pd
 import rasterio
+from duckdb import DuckDBPyConnection
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 from rasterio.enums import Resampling
@@ -38,6 +40,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import Affine, GroundControlPoint, from_gcps
 from rasterio.warp import reproject, transform, transform_geom
 from rasterio.windows import Window
+from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_raster_enabled
 from app.pipelines.egress import EgressBlockedError, build_guarded_session
@@ -53,6 +56,10 @@ from app.raster import publish as _publish
 from app.raster.service import open_asset
 from app.sql_ident import quote_ident_duckdb as _qi
 from app.terrain3d.conversion import LOCAL_ONLY_GDAL
+from app.users.models import User
+
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
 
 MAX_PIXELS = 4_000_000  # par raster d'entrée
 MAX_OUT_PIXELS = 16_000_000  # mosaïque
@@ -73,8 +80,8 @@ _NODATA = -9999.0
 _ORIGIN = 20037508.342789244
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 
 class _RowError(Exception):
@@ -104,7 +111,12 @@ class _Run:
     def __enter__(self) -> "_Run":
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.stack.close()
         if exc_type is not None:
             # run en échec : l'item publié sera annulé avec la session, pas l'objet S3
@@ -142,7 +154,7 @@ class _Run:
             raise PipelineRuntimeError(f"{self.op}: plus de {MAX_BANDS} bandes")
         return ds, asset
 
-    def publish(self, tif: str, title: str, limit_ids: list, filename: str = "pipeline.tif"):
+    def publish(self, tif: str, title: str, limit_ids: list[Any], filename: str = "pipeline.tif"):
         """Dict de colonnes de sortie. Aperçu : métadonnées seules, rien n'est publié."""
         with rasterio.open(tif) as o:
             w, h, n = o.width, o.height, o.count
@@ -189,12 +201,12 @@ def _blocks(w: int, h: int) -> Iterator[Window]:
             yield Window(c, r, min(BLOCK, w - c), min(BLOCK, h - r))
 
 
-def _columns(conn, view: str) -> list[str]:
+def _columns(conn: DuckDBPyConnection, view: str) -> list[str]:
     return [d[0] for d in conn.execute(f"DESCRIBE {_qi(view)}").fetchall()]
 
 
 def _item_rows(
-    conn, view: str, col: str, op: str
+    conn: DuckDBPyConnection, view: str, col: str, op: str
 ) -> tuple[list[str], list[tuple[int, str | None]]]:
     cols = _columns(conn, view)
     if col not in cols:
@@ -220,7 +232,13 @@ def _no_clash(op: str, cols: list[str], new: list[str]) -> None:
         raise PipelineRuntimeError(f"{op}: input already has column(s) {clash}")
 
 
-def _emit_join(conn, view: str, name: str, types: dict[str, str], results: dict[int, dict]) -> None:
+def _emit_join(
+    conn: DuckDBPyConnection,
+    view: str,
+    name: str,
+    types: dict[str, str],
+    results: dict[int, dict[str, Any]],
+) -> None:
     """Colonnes d'entrée + colonnes de sortie typées (NULL pour les lignes sans résultat)."""
     frame = pd.DataFrame(
         [{"rn": rn, **r} for rn, r in results.items()], columns=["rn", *types]
@@ -237,7 +255,9 @@ def _emit_join(conn, view: str, name: str, types: dict[str, str], results: dict[
         conn.unregister("_r2_res")
 
 
-def _emit_table(conn, name: str, rows: list[dict], types: dict[str, str]) -> None:
+def _emit_table(
+    conn: DuckDBPyConnection, name: str, rows: list[dict[str, Any]], types: dict[str, str]
+) -> None:
     frame = pd.DataFrame(rows, columns=list(types)).astype(object)
     conn.register("_r2_tab", frame)
     try:
@@ -266,7 +286,7 @@ def _fits(value: float | None, dtype: str) -> bool:
     return bool(np.isfinite(value)) and abs(value) <= float(np.finfo(dt).max)
 
 
-def _same_grid(a, b) -> None:
+def _same_grid(a: Any, b: Any) -> None:
     if (
         a.width != b.width
         or a.height != b.height
@@ -281,7 +301,7 @@ def _same_grid(a, b) -> None:
 
 def _write(
     path: str,
-    ds,
+    ds: Any,
     *,
     count: int,
     dtype: str,
@@ -290,7 +310,7 @@ def _write(
     crs=None,
     width: int | None = None,
     height: int | None = None,
-    tags: dict | None = None,
+    tags: dict[str, Any] | None = None,
 ):
     out = rasterio.open(
         path,
@@ -315,15 +335,15 @@ def _write(
 
 def _copy(
     run: _Run,
-    ds,
+    ds: Any,
     out_path: str,
     *,
     bands: list[int] | None = None,
     nodata: Any = "keep",
     transform_: Affine | None = None,
     crs=None,
-    post: Callable | None = None,
-    tags: dict | None = None,
+    post: Callable[..., Any] | None = None,
+    tags: dict[str, Any] | None = None,
 ) -> None:
     """Copie fenêtrée (bandes choisies), géoréférence/nodata surchargeables ; `post(arr, win)`
     peut modifier le bloc (masked array de forme (bandes, h, w)) avant écriture."""
@@ -349,7 +369,9 @@ def _copy(
             out.write(arr, window=win)
 
 
-def _finish_rows(conn, view, name, cols, results, extra: dict[str, str]) -> None:
+def _finish_rows(
+    conn: DuckDBPyConnection, view, name, cols, results, extra: dict[str, str]
+) -> None:
     _emit_join(conn, view, name, {**_OUT_TYPES, **extra}, results)
 
 
@@ -359,7 +381,7 @@ class _ItemColumn(BaseModel):
 
 
 def _derive_per_row(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     op: str,
     view: str,
@@ -373,7 +395,7 @@ def _derive_per_row(
     """Une ligne = un raster source -> un raster dérivé (`build(run, ds, asset, out_path)`)."""
     cols, rows = _item_rows(conn, view, p.itemColumn, op)
     _no_clash(op, cols, list(_OUT_TYPES))
-    results: dict[int, dict] = {}
+    results: dict[int, dict[str, Any]] = {}
     with _Run(op, resolver, preview) as run:
         for rn, item_id in rows:
             run.tick()
@@ -401,7 +423,15 @@ class ReaderRasterItemsParams(BaseModel):
 
 
 def read_raster_items(
-    conn, *, session, tenant_id, node_id, params, view_name, user, base_uri
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
 ) -> int:
     p = ReaderRasterItemsParams.model_validate(params)
     rows = []
@@ -460,11 +490,18 @@ _CALC: dict[str, Callable[..., Any]] = {
 
 
 def execute_calc(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterCalcParams.model_validate(params)
 
-    def build(run: _Run, a, asset_a, out_path: str) -> None:
+    def build(run: _Run, a: Any, asset_a, out_path: str) -> None:
         b, asset_b = run.open(p.otherItemId)
         _same_grid(a, b)
         if p.band > a.count or p.otherBand > b.count:
@@ -523,15 +560,22 @@ class TransformRasterConvolveParams(_ItemColumn):
 
 
 def execute_convolve(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterConvolveParams.model_validate(params)
     k = np.array(p.kernel, dtype="float64")
     if p.normalize:
         k = k / k.sum()
     ky, kx = k.shape[0] // 2, k.shape[1] // 2
 
-    def build(run: _Run, ds, asset, out_path: str) -> None:
+    def build(run: _Run, ds: Any, asset: Any, out_path: str) -> None:
         with _write(out_path, ds, count=ds.count, dtype="float32", nodata=_NODATA) as out:
             for win in _blocks(ds.width, ds.height):
                 run.tick()
@@ -587,7 +631,14 @@ class TransformRasterMosaicParams(_ItemColumn):
 
 
 def execute_mosaic(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformRasterMosaicParams.model_validate(params)
     op = "transform.rasterMosaic"
@@ -688,12 +739,19 @@ class TransformRasterPyramidParams(_ItemColumn):
 
 
 def execute_pyramid(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterPyramidParams.model_validate(params)
     op = "transform.rasterPyramid"
     _, rows = _item_rows(conn, input_view, p.itemColumn, op)
-    out_rows: list[dict] = []
+    out_rows: list[dict[str, Any]] = []
     with _Run(op, secret_resolver, preview) as run:
         for _, item_id in rows:
             if item_id is None:
@@ -750,13 +808,13 @@ class TransformRasterStatsParams(_ItemColumn):
 
     @field_validator("bands")
     @classmethod
-    def _pos(cls, v):
+    def _pos(cls, v: Any):
         if any(b < 1 for b in v):
             raise ValueError("bands are 1-based")
         return list(dict.fromkeys(v))
 
 
-def _band_stats(run: _Run, ds, band: int) -> dict[str, float | int | None]:
+def _band_stats(run: _Run, ds: Any, band: int) -> dict[str, float | int | None]:
     n, mean, m2, lo, hi = 0, 0.0, 0.0, math.inf, -math.inf
     for win in _blocks(ds.width, ds.height):
         run.tick()
@@ -777,8 +835,15 @@ def _band_stats(run: _Run, ds, band: int) -> dict[str, float | int | None]:
 
 
 def execute_stats(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterStatsParams.model_validate(params)
     op = "transform.rasterStats"
     cols, rows = _item_rows(conn, input_view, p.itemColumn, op)
@@ -791,7 +856,7 @@ def execute_stats(
             }
         )
     _no_clash(op, cols, list(types))
-    results: dict[int, dict] = {}
+    results: dict[int, dict[str, Any]] = {}
     with _Run(op, secret_resolver, preview) as run:
         for rn, item_id in rows:
             if item_id is None:
@@ -802,7 +867,7 @@ def execute_stats(
             if missing:
                 results[rn] = {"raster_error": f"bande(s) inexistante(s) : {missing}"}
                 continue
-            r: dict = {}
+            r: dict[str, Any] = {}
             for b in p.bands:
                 for s, v in _band_stats(run, ds, b).items():
                     r[f"raster_b{b}_{s}"] = v
@@ -821,7 +886,14 @@ class TransformRasterBandCombineParams(_ItemColumn):
 
 
 def execute_band_combine(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformRasterBandCombineParams.model_validate(params)
     op = "transform.rasterBandCombine"
@@ -871,12 +943,19 @@ class TransformRasterBandSeparateParams(_ItemColumn):
 
 
 def execute_band_separate(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterBandSeparateParams.model_validate(params)
     op = "transform.rasterBandSeparate"
     _, rows = _item_rows(conn, input_view, p.itemColumn, op)
-    out_rows: list[dict] = []
+    out_rows: list[dict[str, Any]] = []
     with _Run(op, secret_resolver, preview) as run:
         for _, item_id in rows:
             if item_id is None:
@@ -909,18 +988,25 @@ class TransformRasterBandRemoveParams(_ItemColumn):
 
     @field_validator("removeBands")
     @classmethod
-    def _pos(cls, v):
+    def _pos(cls, v: Any):
         if any(b < 1 for b in v):
             raise ValueError("bands are 1-based")
         return v
 
 
 def execute_band_remove(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterBandRemoveParams.model_validate(params)
 
-    def build(run: _Run, ds, asset, out_path: str) -> None:
+    def build(run: _Run, ds: Any, asset: Any, out_path: str) -> None:
         keep = [b for b in ds.indexes if b not in set(p.removeBands)]
         if len(keep) == ds.count and not set(p.removeBands) & set(ds.indexes):
             raise _RowError("aucune des bandes demandées n'existe")
@@ -949,11 +1035,18 @@ class TransformRasterBandNodataParams(_ItemColumn):
 
 
 def execute_band_nodata(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterBandNodataParams.model_validate(params)
 
-    def build(run: _Run, ds, asset, out_path: str) -> None:
+    def build(run: _Run, ds: Any, asset: Any, out_path: str) -> None:
         _copy(run, ds, out_path, nodata=p.nodata)
 
     _derive_per_row(
@@ -1015,14 +1108,25 @@ def _crs(srid: int, op: str):
 
 
 def execute_georeference(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterGeoreferenceParams.model_validate(params)
 
-    def build(run: _Run, ds, asset, out_path: str) -> None:
+    def build(run: _Run, ds: Any, asset: Any, out_path: str) -> None:
         if p.mode == "corners":
+            # garanti par _need (mode corners)
+            assert p.ulx is not None and p.uly is not None
+            assert p.lrx is not None and p.lry is not None
             t = Affine((p.lrx - p.ulx) / ds.width, 0, p.ulx, 0, (p.lry - p.uly) / ds.height, p.uly)
         else:
+            assert p.cellHeight is not None  # garanti par _need (mode origine)
             t = (
                 Affine.translation(p.originX, p.originY)
                 * Affine.rotation(p.rotation)
@@ -1070,7 +1174,14 @@ def _affine_rmse(gcps: list[GcpModel], t: Affine) -> float:
 
 
 def execute_gcp_set(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformRasterGcpSetParams.model_validate(params)
     cols, rows = _item_rows(conn, input_view, p.itemColumn, "transform.rasterGcpSet")
@@ -1089,7 +1200,7 @@ def execute_gcp_set(
     rmse = _affine_rmse(p.gcps, t)
     tag = json.dumps([g.model_dump() for g in p.gcps])
 
-    def build(run: _Run, ds, asset, out_path: str) -> None:
+    def build(run: _Run, ds: Any, asset: Any, out_path: str) -> None:
         _copy(run, ds, out_path, transform_=t, crs=_crs(p.srid, "gcp"), tags={"GS_GCPS": tag})
 
     _derive_per_row(
@@ -1114,12 +1225,19 @@ class TransformRasterGcpExtractParams(_ItemColumn):
 
 
 def execute_gcp_extract(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
-):
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
+) -> None:
     p = TransformRasterGcpExtractParams.model_validate(params)
     op = "transform.rasterGcpExtract"
     _, rows = _item_rows(conn, input_view, p.itemColumn, op)
-    out_rows: list[dict] = []
+    out_rows: list[dict[str, Any]] = []
     with _Run(op, secret_resolver, preview) as run:
         for _, item_id in rows:
             if item_id is None:
@@ -1188,7 +1306,14 @@ class TransformRasterExtractParams(_ItemColumn):
 
 
 def execute_extract(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformRasterExtractParams.model_validate(params)
     op = "transform.rasterExtract"
@@ -1201,7 +1326,7 @@ def execute_extract(
         "raster_error": "VARCHAR",
     }
     _no_clash(op, cols, list(types))
-    results: dict[int, dict] = {}
+    results: dict[int, dict[str, Any]] = {}
     with _Run(op, secret_resolver, preview) as run:
         for rn, item_id in rows:
             if item_id is None:
@@ -1285,12 +1410,19 @@ class TransformWebMapTilerParams(_ItemColumn):
 
 
 def execute_tiler(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformWebMapTilerParams.model_validate(params)
     op = "transform.webMapTiler"
     _, rows = _item_rows(conn, input_view, p.itemColumn, op)
-    out_rows: list[dict] = []
+    out_rows: list[dict[str, Any]] = []
     total_bytes = 0
     with _Run(op, secret_resolver, preview) as run:
         # plan complet AVANT tout calcul : le plafond de tuiles est un plafond de travail
@@ -1327,6 +1459,8 @@ def execute_tiler(
             valid = ~np.isnan(chans[0])
             if not valid.any():
                 continue
+            lo: float | None
+            hi: float | None
             if ds.dtypes[0] == "uint8" and not p.scale:
                 lo, hi = 0.0, 255.0
             else:
@@ -1378,7 +1512,14 @@ class TransformVectorOnRasterParams(BaseModel):
 
 
 def execute_vector_on_raster(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformVectorOnRasterParams.model_validate(params)
     op = "transform.vectorOnRaster"
@@ -1488,7 +1629,14 @@ def _horn(win: np.ma.MaskedArray, dx: float, dy: float) -> tuple[float | None, f
 
 
 def execute_drape(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformSurfaceDrapeParams.model_validate(params)
     op = "transform.surfaceDrape"
@@ -1512,7 +1660,7 @@ def execute_drape(
     ).fetchall()
     if len(pts) > MAX_POINTS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_POINTS} points")
-    results: dict[int, dict] = {}
+    results: dict[int, dict[str, Any]] = {}
     with _Run(op, secret_resolver, preview) as run:
         ds, _ = run.open(p.itemId)
         if p.band > ds.count:
@@ -1537,7 +1685,7 @@ def execute_drape(
             win = ds.read(p.band, window=Window(c - 1, r - 1, 3, 3), boundless=True, masked=True)
             if win.mask.shape and win.mask[1, 1]:
                 continue
-            res = {"drape_z": float(win[1, 1])}
+            res: dict[str, float | None] = {"drape_z": float(win[1, 1])}
             if p.slopeAspect:
                 rx, ry = abs(ds.res[0]), abs(ds.res[1])
                 if geographic:
@@ -1550,7 +1698,15 @@ def execute_drape(
 MAX_DRAPE_VERTICES = 500_000
 
 
-def _drape_geometries(conn, input_view, view_name, p, secret_resolver, preview, input_srid):
+def _drape_geometries(
+    conn: DuckDBPyConnection,
+    input_view: str,
+    view_name: str,
+    p: Any,
+    secret_resolver: "SecretResolver | None",
+    preview,
+    input_srid: int | None,
+):
     """mode=geometry : géométries 3D drapées (cf. TransformSurfaceDrapeParams)."""
     import shapely
 
@@ -1566,7 +1722,7 @@ def _drape_geometries(conn, input_view, view_name, p, secret_resolver, preview, 
     ).fetchall()
     if len(rows) > MAX_GEOMS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_GEOMS} geometries")
-    results: dict[int, dict] = {}
+    results: dict[int, dict[str, Any]] = {}
     with _Run(op, secret_resolver, preview) as run:
         ds, _ = run.open(p.itemId)
         if p.band > ds.count:
@@ -1660,7 +1816,7 @@ class TransformImageFetchParams(BaseModel):
 
     @field_validator("bounds")
     @classmethod
-    def _b(cls, v):
+    def _b(cls, v: Any):
         if v is not None and (not all(math.isfinite(x) for x in v) or v[2] <= v[0] or v[3] <= v[1]):
             raise ValueError(
                 "bounds must be [west, south, east, north] with east>west, north>south"
@@ -1702,7 +1858,14 @@ def _fetch(url: str, run: _Run | None = None) -> bytes:
 
 
 def execute_image_fetch(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     p = TransformImageFetchParams.model_validate(params)
     op = "transform.imageFetch"
@@ -1710,7 +1873,7 @@ def execute_image_fetch(
         raise PipelineRuntimeError(f"{op}: indisponible en aperçu (appel réseau et publication)")
     cols, rows = _item_rows(conn, input_view, p.urlColumn, op)
     _no_clash(op, cols, list(_OUT_TYPES))
-    results: dict[int, dict] = {}
+    results: dict[int, dict[str, Any]] = {}
     with _Run(op, secret_resolver, preview) as run:
         run.require_publish()
         for rn, url in rows:
@@ -1751,7 +1914,7 @@ def execute_image_fetch(
 _LIC = "BSD-3-Clause (rasterio) ; GDAL (MIT)"
 
 
-def _c(op: str, model: type[BaseModel], fn: Callable) -> OperationContract:
+def _c(op: str, model: type[BaseModel], fn: Callable[..., Any]) -> OperationContract:
     return OperationContract(
         op=op,
         kind="transform",

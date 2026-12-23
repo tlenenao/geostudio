@@ -37,13 +37,15 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Literal
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, Literal
 
 import duckdb
+from duckdb import DuckDBPyConnection
 from sqlalchemy.orm import Session
 
 from app.analytics.aggregate import _dedup_cte, _has_any_file, lake_as_of
-from app.analytics.duckdb_conn import open_connection, retry_on_vanished_file
+from app.analytics.duckdb_conn import fetch_row, open_connection, retry_on_vanished_file
 from app.analytics.lake_lag import LakeWaitRefusedError, lake_lag_bytes, wait_for_lake
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
@@ -112,6 +114,9 @@ from app.sharing.geo_limits import resolve_geo_limits
 from app.sql_ident import quote_ident_duckdb as _qi
 from app.users.models import User
 
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
+
 # Dérivé de BINARY_OPS (REV-198) : une op binaire ajoutée au registre est ici d'office.
 # Modèles hétérogènes qui partagent tous `withCollectionId` (BINARY_OPS).
 _JOIN_PARAM_MODELS: dict[str, Any] = {op: OP_PARAMS[op] for op in BINARY_OPS}
@@ -134,14 +139,18 @@ _WRITE_BATCH_SIZE = 2000
 
 class NodeStat:
     def __init__(
-        self, node_id: str, op: str, row_count: int | None = None, extra: dict | None = None
-    ):
+        self,
+        node_id: str,
+        op: str,
+        row_count: int | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         self.nodeId = node_id
         self.op = op
         self.rowCount = row_count
         self.extra = extra or {}  # F1/F2 : détail d'écriture, rejets, rapport qualité
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {"nodeId": self.nodeId, "op": self.op, "rowCount": self.rowCount, **self.extra}
 
 
@@ -216,13 +225,15 @@ def _masked_fields(
     return masked_fields_for(session, user, collection)
 
 
-def access_facts(session: Session, payload: PipelinePayload, *, tenant_id: str, user: User) -> list:
+def access_facts(
+    session: Session, payload: PipelinePayload, *, tenant_id: str, user: User
+) -> list[Any]:
     """Droits dont dépend ce que les lecteurs ont lu (lisibilité et limites géographiques des
     collections lues ou jointes, champs masqués, secrets de connecteur), pour l'acteur du run.
     Ils entrent dans l'empreinte des points de reprise F5 (revue finale vague 4, I1) : un
     droit retiré ou un masquage changé entre l'échec et la reprise invalide les points de
     reprise, donc la reprise relit les sources et réapplique tous les contrôles."""
-    facts: list = [user.id]
+    facts: list[Any] = [user.id]
     resolver = _chain_resolver(session, tenant_id, user)
     for node in payload.nodes:
         refs = [node.params.get("withCollectionId")]
@@ -303,14 +314,14 @@ def _table_info_for_collection(session: Session | None, collection_id: str) -> T
         raise PipelineRuntimeError(exc.reason) from exc
 
 
-def _materialize_reader(conn, **kwargs: Any) -> None:
+def _materialize_reader(conn: DuckDBPyConnection, **kwargs: Any) -> None:
     # DATA-10 : une compaction CDC peut effacer un fichier listé avant sa lecture ;
     # relecture unique, listage du lac compris (le widget Analyse passe aussi par ici).
     retry_on_vanished_file(partial(_materialize_reader_once, conn, **kwargs))
 
 
 def _materialize_reader_once(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     view_name: str,
     base_uri: str,
@@ -358,12 +369,12 @@ RUN_LAKE_WAIT: ContextVar[dict[str, bool] | None] = ContextVar(
 
 
 def _read_collection(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -427,12 +438,12 @@ def _read_collection(
 
 
 def _read_connector_rest(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -457,12 +468,12 @@ def _read_connector_rest(
 
 
 def _read_connector_postgres(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -485,12 +496,12 @@ def _read_connector_postgres(
 
 
 def _read_connector_mssql(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -514,12 +525,12 @@ def _read_connector_mssql(
 
 
 def _read_connector_oracle(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -542,12 +553,12 @@ def _read_connector_oracle(
 
 
 def _read_connector_blob(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -570,12 +581,12 @@ def _read_connector_blob(
 
 
 def _read_file(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
     user: User,
     base_uri: str,
@@ -677,7 +688,7 @@ def _validate_node_exprs(conn: duckdb.DuckDBPyConnection, node: PipelineNode) ->
 
 
 def _prepare(
-    conn,
+    conn: DuckDBPyConnection,
     session: Session | None,
     payload: PipelinePayload,
     *,
@@ -857,7 +868,9 @@ def _prepare(
     return ordered, view_by_node, srid_by_node, join_srid_by_node
 
 
-def _chain_resolver(session, tenant_id: str, user):
+def _chain_resolver(
+    session: Session | None, tenant_id: str, user: User | None
+) -> "SecretResolver | None":
     """Résolveur de secrets pour les op `execute` à contexte (transform.httpCall) ; None sans
     session (tests, contextes sans base) — l'op échoue alors proprement si elle exige un secret."""
     if session is None:
@@ -877,7 +890,9 @@ class _Orders:
     Une op `execute` produisant une VIEW (testFilter) n'a pas de clé en run (`of_view` exige
     une table) : son consommateur trie sur la ligne entière — correct, plus cher."""
 
-    def __init__(self, conn, nodes, edges, view_by_node: dict[str, str], *, verify: bool):
+    def __init__(
+        self, conn: DuckDBPyConnection, nodes, edges, view_by_node: dict[str, str], *, verify: bool
+    ) -> None:
         self.conn = conn
         self.nodes = {n.id: n for n in nodes}
         self.edges = edges
@@ -888,9 +903,9 @@ class _Orders:
 
     def _is_table(self, view: str) -> bool:
         return bool(
-            self.conn.execute(
-                "SELECT count(*) FROM duckdb_tables() WHERE table_name = ?", [view]
-            ).fetchone()[0]
+            fetch_row(
+                self.conn, "SELECT count(*) FROM duckdb_tables() WHERE table_name = ?", [view]
+            )[0]
         )
 
     def _columns(self, view: str) -> set[str]:
@@ -1010,7 +1025,7 @@ class _Orders:
 
 
 def _execute_transform_chain(
-    conn,
+    conn: DuckDBPyConnection,
     ordered: list[PipelineNode],
     edges,
     view_by_node: dict[str, str],
@@ -1019,7 +1034,7 @@ def _execute_transform_chain(
     *,
     stop_at: str | None = None,
     on_node_complete: Callable[["NodeStat"], None] | None = None,
-    secret_resolver=None,
+    secret_resolver: "SecretResolver | None" = None,
     preview: bool = False,
     checkpoint: Checkpoint | None = None,
     reader_state: ReaderState | None = None,
@@ -1198,7 +1213,9 @@ def _execute_transform_chain(
     return stats
 
 
-def _checkpoint_save(checkpoint, conn, node_id, view_name, srid, cursors) -> None:
+def _checkpoint_save(
+    checkpoint, conn: DuckDBPyConnection, node_id: str, view_name: str, srid, cursors
+) -> None:
     """Best-effort : un disque plein ou une erreur d'écriture coûte la reprise
     de ce nœud, jamais le run. Aucun point de reprise après une publication de raster
     dans ce run (revue finale FME, I2) : l'item est annulé avec la transaction du run en
@@ -1224,8 +1241,8 @@ def _node_error(node: PipelineNode, exc: Exception) -> PipelineRuntimeError:
     )
 
 
-def _view_row_count(conn, view_name: str) -> int:
-    return conn.execute(f"SELECT count(*) FROM {_qi(view_name)}").fetchone()[0]
+def _view_row_count(conn: DuckDBPyConnection, view_name: str) -> int:
+    return fetch_row(conn, f"SELECT count(*) FROM {_qi(view_name)}")[0]
 
 
 _GEOMETRY_DECODERS = {
@@ -1235,7 +1252,9 @@ _GEOMETRY_DECODERS = {
 }
 
 
-def _decode_connector_geometry(conn, view_name: str, params: dict) -> int | None:
+def _decode_connector_geometry(
+    conn: DuckDBPyConnection, view_name: str, params: dict[str, Any]
+) -> int | None:
     """AUD-082 : décode `geometryColumn` d'un reader connecteur en colonne `geometry`.
     Retourne le SRID déclaré, ou None si aucune colonne géométrie n'est configurée."""
     col = params.get("geometryColumn")
@@ -1278,7 +1297,9 @@ class _RunGuard:
     ponytail: un code Python bloquant hors DuckDB (GEOS, GDAL, boucle httpCall) n'est
     arrêté qu'au nœud suivant ; l'arrêter net exigerait un sous-processus par run."""
 
-    def __init__(self, conn, should_cancel: Callable[[], bool] | None, timeout_s: float) -> None:
+    def __init__(
+        self, conn: DuckDBPyConnection, should_cancel: Callable[[], bool] | None, timeout_s: float
+    ) -> None:
         self._conn = conn
         self._should_cancel = should_cancel
         self._timeout_s = timeout_s
@@ -1291,7 +1312,12 @@ class _RunGuard:
         self._thread.start()
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> Literal[False]:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> Literal[False]:
         self._stop.set()
         self._thread.join()
         if (
@@ -1343,10 +1369,12 @@ class _RunGuard:
         return False
 
 
-def preview_pipeline(*, limit: int = 50, **kwargs: Any) -> list[dict]:
+def preview_pipeline(*, limit: int = 50, **kwargs: Any) -> list[dict[str, Any]]:
     """Échantillon de lignes du nœud `up_to` (mêmes arguments que `_on_preview_view`)."""
 
-    def consume(conn: Any, view_name: str, target: PipelineNode, srid: int | None) -> list[dict]:
+    def consume(
+        conn: Any, view_name: str, target: PipelineNode, srid: int | None
+    ) -> list[dict[str, Any]]:
         # Même conversion que _write_collection : DuckDB renvoie "geometry" en
         # WKB (bytes), que jsonable_encoder (route FastAPI) ne sait pas
         # décoder — on convertit en GeoJSON ici, au point de sortie de la
@@ -1427,7 +1455,7 @@ def _on_preview_view[T](
     access_key: str,
     secret_key: str,
     base_uri: str,
-    params: dict | None = None,
+    params: dict[str, Any] | None = None,
     consume: Callable[[Any, str, PipelineNode, int | None], T],
 ) -> T:
     # `{{param.x}}` résolus comme pour un run (défauts + valeurs fournies) —
@@ -1489,10 +1517,10 @@ def _on_preview_view[T](
 
 def _write_collection(
     session: Session,
-    conn,
+    conn: DuckDBPyConnection,
     *,
     node: PipelineNode,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
     user: User,
     on_progress: Callable[["NodeStat"], None] | None = None,
@@ -1607,10 +1635,10 @@ def _write_collection(
 
 def _write_dataset(
     session: Session,
-    conn,
+    conn: DuckDBPyConnection,
     *,
     node: PipelineNode,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
     user: User,
     on_progress: Callable[["NodeStat"], None] | None = None,
@@ -1734,12 +1762,12 @@ def _write_dataset(
 
 
 def _write_export(
-    conn,
+    conn: DuckDBPyConnection,
     s3_client,
     exports_bucket: str,
     *,
     node: PipelineNode,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
 ) -> NodeStat:
     p = WriterExportParams.model_validate(node.params)
@@ -1804,7 +1832,9 @@ def _write_export(
     return NodeStat(node.id, node.op, count)
 
 
-def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> NodeStat:
+def _write_file(
+    conn: DuckDBPyConnection, *, node: PipelineNode, view_by_node: dict[str, Any], srid: int
+) -> NodeStat:
     """writer.file (registre WRITERS, design desktop-etl §3) — écrit via
     COPY ... FORMAT GDAL DRIVER ..., pas la sérialisation manuelle de
     _write_export. Signature sans session/tenant_id/user (même traitement
@@ -1836,7 +1866,7 @@ def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> N
         f"COPY (SELECT {select_list} FROM {_qi(input_view)}) TO {_ql(p.path)} "
         f"WITH (FORMAT GDAL, DRIVER {_ql(p.driver)}{srs})"
     )
-    row_count = conn.execute(f"SELECT count(*) FROM {_qi(input_view)}").fetchone()[0]
+    row_count = fetch_row(conn, f"SELECT count(*) FROM {_qi(input_view)}")[0]
     return NodeStat(node.id, node.op, row_count)
 
 

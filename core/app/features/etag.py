@@ -6,9 +6,10 @@ géométrie découpée sous limite géographique) : c'est la même fonction côt
 
 import hashlib
 import json
+from typing import Any
 
 
-def feature_etag(feature: dict) -> str:
+def feature_etag(feature: dict[str, Any]) -> str:
     body = {k: feature.get(k) for k in ("id", "geometry", "properties")}
     raw = json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
     return '"' + hashlib.sha256(raw.encode()).hexdigest()[:32] + '"'

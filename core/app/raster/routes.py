@@ -377,6 +377,7 @@ def raster_zonal_stats(
     else:
         # Polygones d'une collection : même porte de lecture, RLS, limites et masquage
         # que GET /collections/{id}/items.
+        assert body.collectionId is not None  # exactement un de geojson/collectionId (schéma)
         col = get_collection_for_read(session, user, body.collectionId)
         masked = unmask_for_owner(masked, user, col)
         info = introspect(session, col.table_name)

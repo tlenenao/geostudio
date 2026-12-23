@@ -15,6 +15,9 @@ sur `dlt.sources.incremental`, dont l'état vit dans ce scratch jetable).
 # avec exactement la valeur du curseur est perdue (dédup de frontière dlt non
 # reproduite) — choisir un curseur strictement croissant."""
 
+from duckdb import DuckDBPyConnection
+
+from app.analytics.duckdb_conn import fetch_row
 from app.pipelines.errors import PipelineRuntimeError
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -33,7 +36,9 @@ class ReaderState:
         self.pending[node_id] = value
 
 
-def apply_incremental(conn, table: str, cursor_field: str, stored: str | None) -> str | None:
+def apply_incremental(
+    conn: DuckDBPyConnection, table: str, cursor_field: str, stored: str | None
+) -> str | None:
     """Filtre `table` (TEMP TABLE d'un reader connecteur) aux lignes plus
     récentes que `stored` ; retourne le nouveau curseur (max, texte) ou None
     si ni curseur ni ligne. Les lignes à curseur NULL sont conservées."""
@@ -43,15 +48,17 @@ def apply_incremental(conn, table: str, cursor_field: str, stored: str | None) -
             f"lecture incrémentale : colonne curseur '{cursor_field}' absente de la source"
         )
     col, ctype = _qi(cursor_field), cols[cursor_field]
+    new: str | None
     try:
         if stored is None:
-            new = conn.execute(f"SELECT max({col})::VARCHAR FROM {_qi(table)}").fetchone()[0]
+            new = fetch_row(conn, f"SELECT max({col})::VARCHAR FROM {_qi(table)}")[0]
         else:
             # greatest ignore les NULL ; `stored` est lié, jamais interpolé.
-            new = conn.execute(
+            new = fetch_row(
+                conn,
                 f"SELECT greatest(max({col}), CAST(? AS {ctype}))::VARCHAR FROM {_qi(table)}",
                 [stored],
-            ).fetchone()[0]
+            )[0]
             conn.execute(f"DELETE FROM {_qi(table)} WHERE {col} <= CAST(? AS {ctype})", [stored])
     except Exception as exc:  # type non ordonnable, curseur stocké incompatible…
         raise PipelineRuntimeError(

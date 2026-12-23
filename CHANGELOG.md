@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Static typing (Q11)**: `mypy --strict` now covers `app/collections`, `app/features` and 38 of the 50
+  `app/pipelines` modules (the 12 others are excluded by name; that list can only shrink); the
+  per-file `mypy app/` baseline drops from 76 to 56 errors.
 - **Mutation testing (Q10)**: weekly instead of nightly, now also on gsllm's trust boundaries
   (`sanitize`, `verify`); per-module report in the run summary; floors only warn until
   `enforce_from` (2027-01-20), then fail.

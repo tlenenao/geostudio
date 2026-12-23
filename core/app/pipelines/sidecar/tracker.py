@@ -13,7 +13,7 @@ from typing import Any
 class RunRegistry:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._records: dict[str, list[dict]] = {}
+        self._records: dict[str, list[dict[str, Any]]] = {}
 
     def create(self, item_id: str) -> str:
         run_id = uuid.uuid4().hex
@@ -32,7 +32,7 @@ class RunRegistry:
     def tracker_for(self, item_id: str, run_id: str) -> "InMemoryRunTracker":
         return InMemoryRunTracker(self, item_id=item_id, run_id=run_id)
 
-    def list(self, item_id: str, *, limit: int, offset: int) -> list[dict]:
+    def list(self, item_id: str, *, limit: int, offset: int) -> list[dict[str, Any]]:
         with self._lock:
             records = [
                 {**record, "nodeStats": dict(record["nodeStats"])}
@@ -73,7 +73,7 @@ class InMemoryRunTracker:
             startedAt=datetime.now(UTC).isoformat(),
         )
 
-    def mark_succeeded(self, node_stats: dict) -> None:
+    def mark_succeeded(self, node_stats: dict[str, Any]) -> None:
         self._registry._update(
             self._item_id,
             self._run_id,

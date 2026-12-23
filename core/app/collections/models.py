@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import date, datetime
+from typing import Any
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
@@ -67,25 +68,27 @@ class Collection(Base):
     # test_model_alembic_parity.py vit uniquement côté test (comparateur JSON
     # dédié), pas ici — cf. _compare_server_default dans
     # tests/test_model_alembic_parity.py.
-    attachment_fields: Mapped[list] = mapped_column(
+    attachment_fields: Mapped[list[Any]] = mapped_column(
         JSON, default=list, nullable=False, server_default="[]"
     )
     # Noms de colonnes réelles marquées sensibles (GAP-22, masquage par
     # colonne) — jamais pk_column/geometry_column/tenant_id, validé côté
     # route (app/collections/routes.py::_reject_invalid_sensitive_fields).
-    sensitive_fields: Mapped[list] = mapped_column(
+    sensitive_fields: Mapped[list[Any]] = mapped_column(
         JSON, default=list, nullable=False, server_default="[]"
     )
     # ARC-13 : {champ: {"type": "list", "values": [...]} | {"type": "range", "min", "max"}} et
     # {"field": str, "items": [{"value", "label", "defaults", "domains"}]} (ou {} = aucun) ;
     # appliqués à l'écriture seulement (app/features/validation.py), jamais rétro-appliqués.
-    field_domains: Mapped[dict] = mapped_column(
+    field_domains: Mapped[dict[str, Any]] = mapped_column(
         JSON, default=dict, nullable=False, server_default="{}"
     )
-    subtypes: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False, server_default="{}")
+    subtypes: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, nullable=False, server_default="{}"
+    )
     # ARC-14 : règles d'attributs CEL [{id, kind: calculation|constraint|batch, field?, expression,
     # message, mode}] ; calculation/constraint appliquées à l'écriture, batch en job de qualité.
-    attribute_rules: Mapped[list] = mapped_column(
+    attribute_rules: Mapped[list[Any]] = mapped_column(
         JSON, default=list, nullable=False, server_default="[]"
     )
     # Métadonnées ouvertes (chantier 4.9,
@@ -107,7 +110,9 @@ class Collection(Base):
     temporal_start: Mapped[date | None] = mapped_column(Date, nullable=True)
     temporal_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     # AUD-047 : mots-clés libres + thème INSPIRE (code, cf. app.catalog.metadata.INSPIRE_THEMES).
-    keywords: Mapped[list] = mapped_column(JSON, default=list, nullable=False, server_default="[]")
+    keywords: Mapped[list[Any]] = mapped_column(
+        JSON, default=list, nullable=False, server_default="[]"
+    )
     inspire_theme: Mapped[str] = mapped_column(
         String, default="", server_default="", nullable=False
     )

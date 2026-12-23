@@ -34,15 +34,18 @@ from typing import Any
 import pandas as pd
 import shapely.geometry
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
 
 from app.pipelines import egress
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
+from app.users.models import User
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 MAX_BYTES = 100 * 1024 * 1024
 DEADLINE_S = 120.0
@@ -119,7 +122,7 @@ def _max_rows() -> int:
     return m()
 
 
-def _resolve_uri(op: str, session, tenant_id, user, name: str) -> str:
+def _resolve_uri(op: str, session: Session, tenant_id: str, user: User, name: str) -> str:
     from app.pipelines.connector_runtime import PostgresSecretResolver
 
     try:
@@ -188,7 +191,7 @@ def _scalar(value: Any) -> Any:
     return str(value)  # Regex, Timestamp, Code, MinKey…
 
 
-def _flatten(doc: dict, out: dict, prefix: str = "", depth: int = 0) -> None:
+def _flatten(doc: dict[str, Any], out: dict[str, Any], prefix: str = "", depth: int = 0) -> None:
     for key, value in doc.items():
         name = f"{prefix}{key}"
         if isinstance(value, dict) and value and depth < _MAX_DEPTH:
@@ -199,12 +202,12 @@ def _flatten(doc: dict, out: dict, prefix: str = "", depth: int = 0) -> None:
         out[name] = _scalar(value)
 
 
-def _row(doc: dict, geometry_field: str | None) -> dict:
+def _row(doc: dict[str, Any], geometry_field: str | None) -> dict[str, Any]:
     """Un document -> une ligne ; une erreur reste sur cette ligne (`_error`) : géométrie
     invalide = géométrie nulle, collision de noms = ligne réduite à `_id`."""
     doc = dict(doc)
     geom = doc.pop(geometry_field, None) if geometry_field is not None else None
-    row: dict = {}
+    row: dict[str, Any] = {}
     error = None
     try:
         _flatten(doc, row)
@@ -228,7 +231,7 @@ def _missing(v: Any) -> bool:
     return v is None or (pd.api.types.is_scalar(v) and bool(pd.isna(v)))  # None/NaN/NaT
 
 
-def _frame(rows: list[dict], op: str, geometry_field: str | None) -> pd.DataFrame:
+def _frame(rows: list[dict[str, Any]], op: str, geometry_field: str | None) -> pd.DataFrame:
     columns: dict[str, None] = {}
     for r in rows:
         columns.update(dict.fromkeys(r))
@@ -253,7 +256,17 @@ def _frame(rows: list[dict], op: str, geometry_field: str | None) -> pd.DataFram
     return frame
 
 
-def read_mongodb(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_mongodb(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     op = "reader.mongodb"
     p = ReaderMongoDbParams.model_validate(params)
     kwargs, uri_db = _client_kwargs(op, _resolve_uri(op, session, tenant_id, user, p.secretName))
@@ -267,7 +280,7 @@ def read_mongodb(conn, *, session, tenant_id, node_id, params, view_name, user, 
     cap = _max_rows()
     want = min(p.maxDocuments, cap)
     deadline = time.monotonic() + DEADLINE_S
-    rows: list[dict] = []
+    rows: list[dict[str, Any]] = []
     total = 0
     client = None
     # AUD-081 : Extended JSON ({"$oid": ..}, {"$date": ..}) -> types BSON ; sans cela un
@@ -304,7 +317,7 @@ def read_mongodb(conn, *, session, tenant_id, node_id, params, view_name, user, 
     return 4326
 
 
-def MongoClient(**kwargs):  # noqa: N802 — seam de test (remplacé par un faux client)
+def MongoClient(**kwargs: Any) -> Any:  # noqa: N802 — seam de test (remplacé par un faux client)
     from pymongo import MongoClient as _Client
 
     return _Client(**kwargs)

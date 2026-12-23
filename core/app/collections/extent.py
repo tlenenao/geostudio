@@ -5,8 +5,9 @@ importer vers le haut. L'appelant pose rls_scope() si l'emprise doit être
 bornée au tenant."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import ExitStack
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -78,7 +79,7 @@ def bounded_table_extent(
         return WORLD if _timed_out(exc) else None
 
 
-def table_extents(session: Session, infos) -> dict[str, list[float]]:
+def table_extents(session: Session, infos: Iterable[Any]) -> dict[str, list[float]]:
     """Emprises de plusieurs tables (liste /collections : pas de N+1), en CRS84. `infos` :
     objets portant `table_name`, `geometry_column`, `srid`. Une seule requête ; si elle échoue
     sur une erreur (table cassée), repli table par table : la fautive n'a pas d'emprise sans
@@ -107,7 +108,7 @@ def table_extents(session: Session, infos) -> dict[str, list[float]]:
     return out
 
 
-def _union(session: Session, infos: list) -> dict[str, list[float]]:
+def _union(session: Session, infos: list[Any]) -> dict[str, list[float]]:
     with ExitStack() as stack:
         parts = []
         for k, info in enumerate(infos):

@@ -19,6 +19,7 @@ from app.users.models import User
 def _validate_dataset_payload(session: Session, config: BuilderConfig, user: User) -> None:
     payload = config.dataset
     assert payload is not None  # guaranteed by BuilderConfig._require_kind_payload
+    assert payload.collectionId is not None  # guaranteed by source == "collection"
     collection = collections_repo.get_collection(
         session,
         tenant_id=user.tenant_id,

@@ -10,7 +10,7 @@ import logging
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Protocol
+from typing import Any, Protocol
 
 import duckdb
 from fastapi import HTTPException
@@ -30,11 +30,14 @@ from app.jobs.common import session_factory as _session_factory
 from app.jobs.enqueue import enqueue
 from app.pipelines import checkpoints, isolation
 from app.pipelines import repository as pipelines_repo
-from app.pipelines.errors import PipelineCancelledError, PipelineTerminatedError
+from app.pipelines.errors import (
+    PipelineCancelledError,
+    PipelineRuntimeError,
+    PipelineTerminatedError,
+)
 from app.pipelines.reader_state import ReaderState
 from app.pipelines.runtime import (
     NodeStat,
-    PipelineRuntimeError,
     _run_timeout_s,
     access_facts,
     run_pipeline,
@@ -46,7 +49,7 @@ from app.users.models import User
 logger = logging.getLogger(__name__)
 
 
-def _get_pipeline_payload(session, *, item_id: str) -> PipelinePayload:
+def _get_pipeline_payload(session: Session, *, item_id: str) -> PipelinePayload:
     config = configs_repo.get_config_by_item(session, item_id)
     if config is None or config.config.kind != "pipeline":
         raise ValueError(f"pipeline item '{item_id}' not found")
@@ -55,7 +58,7 @@ def _get_pipeline_payload(session, *, item_id: str) -> PipelinePayload:
     return payload
 
 
-def _acting_user(session, *, tenant_id: str, item_id: str) -> User:
+def _acting_user(session: Session, *, tenant_id: str, item_id: str) -> User:
     # Le run s'exécute en arrière-plan, sans session HTTP authentifiée — on
     # ré-évalue les permissions (design §7 "double vérification") avec
     # l'identité du PROPRIÉTAIRE du pipeline, jamais un contournement admin
@@ -74,7 +77,7 @@ def _acting_user(session, *, tenant_id: str, item_id: str) -> User:
         raise ValueError(str(exc)) from exc
 
 
-def _owner_and_title(session, *, tenant_id: str, item_id: str) -> tuple[str, str]:
+def _owner_and_title(session: Session, *, tenant_id: str, item_id: str) -> tuple[str, str]:
     from sqlalchemy import select
 
     from app.items.models import Item
@@ -85,14 +88,16 @@ def _owner_and_title(session, *, tenant_id: str, item_id: str) -> tuple[str, str
     return row.owner_id, row.title
 
 
-def _schedule_enabled(session, item_id: str) -> bool:
+def _schedule_enabled(session: Session, item_id: str) -> bool:
     cfg = configs_repo.get_config_by_item(session, item_id)
     pipeline = cfg.config.pipeline if cfg is not None else None
     policy = pipeline.refreshPolicy if pipeline is not None else None
     return policy is not None and policy.enabled
 
 
-def _should_notify_success(session_factory, *, tenant_id: str, item_id: str, run_id: str) -> bool:
+def _should_notify_success(
+    session_factory: sessionmaker[Session], *, tenant_id: str, item_id: str, run_id: str
+) -> bool:
     """AUD-084 : seuls les runs PLANIFIÉS taisent leurs succès (sauf rétablissement
     après échec) ; un run manuel, webhook ou déclencheur reste toujours notifié."""
     try:
@@ -106,7 +111,7 @@ def _should_notify_success(session_factory, *, tenant_id: str, item_id: str, run
 
 
 def _notify(
-    session_factory,
+    session_factory: sessionmaker[Session],
     *,
     tenant_id: str,
     item_id: str,
@@ -160,7 +165,9 @@ def _notify(
 _MAX_RETRY_DELAY_S = 6 * 3600
 
 
-def _flag_resumable(factory, run_id: str, root_id: str | None, tenant_id: str) -> None:
+def _flag_resumable(
+    factory: sessionmaker[Session], run_id: str, root_id: str | None, tenant_id: str
+) -> None:
     """Échec définitif : signale à l'API (autre conteneur) que des points de
     reprise existent côté worker, pour proposer « Reprendre »."""
     if root_id is None:
@@ -173,7 +180,7 @@ def _flag_resumable(factory, run_id: str, root_id: str | None, tenant_id: str) -
         logger.exception("pipeline run %s : drapeau resumable non posé", run_id)
 
 
-def _clear_resumable(factory, root_ids: list[str]) -> None:
+def _clear_resumable(factory: sessionmaker[Session], root_ids: list[str]) -> None:
     try:
         with request_scoped_session(factory) as session:
             pipelines_repo.clear_resumable_for_roots(session, root_ids)
@@ -182,7 +189,7 @@ def _clear_resumable(factory, root_ids: list[str]) -> None:
 
 
 def _schedule_retry(
-    factory,
+    factory: sessionmaker[Session],
     *,
     run_id: str,
     tenant_id: str,
@@ -218,7 +225,7 @@ def _schedule_retry(
     return True
 
 
-def _s3_client_from_env():
+def _s3_client_from_env() -> Any:
     from app.ingestion.storage import make_s3_client
 
     return make_s3_client(
@@ -240,7 +247,7 @@ _HEARTBEAT_SECONDS = 60
 
 
 @contextmanager
-def _heartbeat(session_factory, run_id: str) -> Iterator[None]:
+def _heartbeat(session_factory: sessionmaker[Session], run_id: str) -> Iterator[None]:
     """AUD-026 : thread de battement de cœur pendant l'exécution du run. Un
     battement échoué est seulement journalisé (pire cas : ancien comportement)."""
     stop = threading.Event()
@@ -263,7 +270,7 @@ def _heartbeat(session_factory, run_id: str) -> Iterator[None]:
 
 
 def _make_progress_callback(
-    session_factory,
+    session_factory: sessionmaker[Session],
     *,
     run_id: str,
     tenant_id: str,
@@ -293,7 +300,7 @@ class RunTracker(Protocol):
         alors rien exécuter (REV-275 c)."""
         ...
 
-    def mark_succeeded(self, node_stats: dict) -> None: ...
+    def mark_succeeded(self, node_stats: dict[str, Any]) -> None: ...
     def mark_failed(self, error: str, failed_node_id: str | None = None) -> None: ...
     def mark_cancelled(self) -> None: ...
     def is_cancel_requested(self) -> bool: ...
@@ -324,7 +331,7 @@ class PostgresRunTracker:
         with request_scoped_session(self._session_factory) as session:
             return pipelines_repo.mark_running(session, run_id=self._run_id)
 
-    def mark_succeeded(self, node_stats: dict) -> None:
+    def mark_succeeded(self, node_stats: dict[str, Any]) -> None:
         with request_scoped_session(self._session_factory) as session:
             pipelines_repo.mark_succeeded(session, run_id=self._run_id, node_stats=node_stats)
 
@@ -588,7 +595,12 @@ def _kill_message(outcome: isolation.Outcome) -> str:
 
 
 def _close_unfinished_run(
-    factory, tracker: RunTracker, *, run_id: str, tenant_id: str, outcome: isolation.Outcome
+    factory: sessionmaker[Session],
+    tracker: RunTracker,
+    *,
+    run_id: str,
+    tenant_id: str,
+    outcome: isolation.Outcome,
 ) -> None:
     """Clôt un run que l'enfant n'a pas pu clore.
 

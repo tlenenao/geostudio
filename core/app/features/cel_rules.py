@@ -11,6 +11,7 @@ from typing import Any
 
 import celpy
 from celpy import celtypes
+from celpy.adapter import json_to_cel
 from celpy.evaluation import CELEvalError
 
 from app.collections.domains import cel_syntax_error  # noqa: F401  (ré-export)
@@ -24,7 +25,7 @@ class RuleNotApplicable(Exception):
 
 
 @lru_cache(maxsize=512)
-def _program(expression: str):
+def _program(expression: str) -> celpy.Runner:
     return _ENV.program(_ENV.compile(expression))
 
 
@@ -44,14 +45,12 @@ def _to_py(value: Any) -> Any:
     return value
 
 
-def evaluate(info: TableInfo, expression: str, props: dict) -> Any:
+def evaluate(info: TableInfo, expression: str, props: dict[str, Any]) -> Any:
     """Valeur Python de l'expression sur `props`. Lève RuleNotApplicable si non évaluable."""
     activation = {c.name: None for c in info.columns}
     activation.update(props)
     try:
-        result = _program(expression).evaluate(
-            {k: celpy.json_to_cel(v) for k, v in activation.items()}
-        )
+        result = _program(expression).evaluate({k: json_to_cel(v) for k, v in activation.items()})
     except (CELEvalError, TypeError, ValueError, KeyError) as exc:
         raise RuleNotApplicable(str(exc)) from exc
     if isinstance(result, CELEvalError):  # celpy renvoie parfois l'erreur au lieu de la lever
@@ -59,7 +58,7 @@ def evaluate(info: TableInfo, expression: str, props: dict) -> Any:
     return _to_py(result)
 
 
-def constraint_errors(info: TableInfo, props: dict) -> list[dict]:
+def constraint_errors(info: TableInfo, props: dict[str, Any]) -> list[dict[str, Any]]:
     """Erreurs {field, code, message} des règles `constraint` (celles `batch` ne s'évaluent
     qu'en job) violées par `props`."""
     errors = []
@@ -81,7 +80,7 @@ def constraint_errors(info: TableInfo, props: dict) -> list[dict]:
     return errors
 
 
-def apply_calculations(info: TableInfo, props: dict) -> None:
+def apply_calculations(info: TableInfo, props: dict[str, Any]) -> None:
     """Pose en place les résultats des règles `calculation`, dans l'ordre de déclaration :
     `default` seulement si le champ est absent/nul, `derived` toujours."""
     for rule in info.rules:

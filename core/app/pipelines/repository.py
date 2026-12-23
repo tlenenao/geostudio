@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import croniter
-from sqlalchemy import case, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, case, delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app.audit.models import AuditLog
@@ -29,9 +30,9 @@ def create_run(
     *,
     tenant_id: str,
     pipeline_item_id: str,
-    params: dict | None = None,
+    params: dict[str, Any] | None = None,
     resume_of: str | None = None,
-    node_stats: dict | None = None,
+    node_stats: dict[str, Any] | None = None,
     idempotency_key: str | None = None,
 ) -> PipelineRun:
     run = PipelineRun(
@@ -57,7 +58,7 @@ class PipelineRunActive(Exception):
 _ACTIVE_STATUSES = ("queued", "pending", "running", "cancel_requested", "retrying")
 
 
-def _run_anchor():
+def _run_anchor() -> ColumnElement[datetime]:
     """Horloge de péremption d'un run : `started_at` une fois démarré, sinon
     `created_at` (même règle que reclaim_stuck_runs)."""
     return func.coalesce(
@@ -79,9 +80,9 @@ def create_run_unless_active(
     tenant_id: str,
     pipeline_item_id: str,
     stale_minutes: int = _RUNNING_RECLAIM_MINUTES,
-    params: dict | None = None,
+    params: dict[str, Any] | None = None,
     resume_of: str | None = None,
-    node_stats: dict | None = None,
+    node_stats: dict[str, Any] | None = None,
     idempotency_key: str | None = None,
 ) -> PipelineRun:
     """REV-310 : crée un run SAUF si un run actif non périmé existe (lève
@@ -300,7 +301,7 @@ def _emit_run_finished(session: Session, run: PipelineRun, *, previous: str | No
     )
 
 
-def mark_succeeded(session: Session, *, run_id: str, node_stats: dict) -> None:
+def mark_succeeded(session: Session, *, run_id: str, node_stats: dict[str, Any]) -> None:
     run = session.get(PipelineRun, run_id)
     if run is None:
         return
@@ -460,7 +461,7 @@ def reclaim_stuck_runs(
 
 
 def append_node_stat(
-    session: Session, *, tenant_id: str, run_id: str, node_id: str, stat: dict
+    session: Session, *, tenant_id: str, run_id: str, node_id: str, stat: dict[str, Any]
 ) -> None:
     """Écrit un NodeStat dans PipelineRun.node_stats immédiatement (fusion,
     pas un remplacement) — c'est ce qui permet à la progression d'un run

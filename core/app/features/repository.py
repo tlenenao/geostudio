@@ -9,11 +9,12 @@ validation.py) : jamais écrites ici."""
 import base64
 import json
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
-from sqlalchemy import text
+from sqlalchemy import CursorResult, Row, text
 from sqlalchemy.exc import DataError, DBAPIError
 from sqlalchemy.orm import Session
 
@@ -32,7 +33,7 @@ from app.sql_ident import quote_ident
 
 @dataclass(frozen=True)
 class FeaturePage:
-    features: list[dict]
+    features: list[dict[str, Any]]
     number_matched: int | None
     number_returned: int
     next_cursor: str | None = None
@@ -63,7 +64,7 @@ def decode_cursor(value: str) -> Any:
 
 
 class FilterError(Exception):
-    def __init__(self, field: str, message: str, code: str = "unknown_filter"):
+    def __init__(self, field: str, message: str, code: str = "unknown_filter") -> None:
         self.field = field
         self.message = message
         self.code = code
@@ -85,7 +86,7 @@ def _int8(raw: str) -> int:
     return n
 
 
-def _coerce(col: ColumnInfo, raw: str):
+def _coerce(col: ColumnInfo, raw: str) -> Any:
     try:
         if col.type == "integer":
             return _int8(raw)
@@ -119,7 +120,7 @@ def _split_filter_key(raw_name: str) -> tuple[str, str | None]:
 
 
 def _temporal_clause(
-    session: Session, info: TableInfo, raw: str, field: str | None, params: dict
+    session: Session, info: TableInfo, raw: str, field: str | None, params: dict[str, Any]
 ) -> str:
     """`datetime=` OGC : instant, `a/b`, `a/..`, `../b`. Colonne = `field` ou l'unique
     colonne date/datetime du schéma (sinon 400)."""
@@ -167,9 +168,9 @@ def _temporal_clause(
 def _where(
     session: Session,
     info: TableInfo,
-    bbox,
-    geom_intersects,
-    filters,
+    bbox: Sequence[float] | None,
+    geom_intersects: dict[str, Any] | None,
+    filters: Mapping[str, str] | None,
     *,
     bbox_srid: int = 4326,
     datetime_: str | None = None,
@@ -177,8 +178,9 @@ def _where(
     cql2: str | None = None,
     cql2_srid: int = 4326,
     ids: list[str] | None = None,
-):
-    clauses, params = [], {}
+) -> tuple[str, dict[str, Any]]:
+    clauses: list[str] = []
+    params: dict[str, Any] = {}
     if cql2 is not None:
         from app.features.cql2 import compile_cql2  # import tardif : cql2 importe ce module
 
@@ -256,12 +258,12 @@ def _where(
     if ids is not None:
         # AUD-043 : filtre d'identifiants EN SQL (avant pagination/comptage) ; un id
         # non convertible au type de la PK ne peut correspondre à aucune ligne.
-        values = [v for v in (_coerce_fid(info, i) for i in ids) if v is not None]
-        if not values:
+        fids = [v for v in (_coerce_fid(info, i) for i in ids) if v is not None]
+        if not fids:
             clauses.append("FALSE")
         else:
             keys = []
-            for j, v in enumerate(values):
+            for j, v in enumerate(fids):
                 params[f"__id{j}"] = v
                 keys.append(f":__id{j}")
             clauses.append(f"{quote_ident(session, info.pk_column)} IN ({', '.join(keys)})")
@@ -271,6 +273,7 @@ def _where(
 def _geojson_out(session: Session, info: TableInfo, out_srid: int | None = None) -> str:
     """`ST_AsGeoJSON` de la géométrie : lon/lat 4326 par défaut (RFC 7946) quel que soit le SRID
     de stockage ; `out_srid` explicite (`?crs=`) = CRS demandé (Content-Crs posé par la route)."""
+    assert info.geometry_column is not None  # appelé seulement pour une table géométrique
     g = quote_ident(session, info.geometry_column)
     target = out_srid if out_srid is not None else 4326
     if target == (info.srid or 4326):  # chemin historique : aucune reprojection
@@ -286,7 +289,9 @@ def _select_list(session: Session, info: TableInfo, out_srid: int | None = None)
     return ", ".join(cols)
 
 
-def _order_by(session: Session, info: TableInfo, sortby) -> tuple[str, bool]:
+def _order_by(
+    session: Session, info: TableInfo, sortby: list[tuple[str, bool]] | None
+) -> tuple[str, bool]:
     """(clause ORDER BY, tri personnalisé ?). `sortby` = [(colonne, desc)]. Le tri sur la
     seule PK croissante reste le tri keyset par défaut ; sinon la PK départage (stable)."""
     pk = quote_ident(session, info.pk_column)
@@ -303,7 +308,7 @@ def _order_by(session: Session, info: TableInfo, sortby) -> tuple[str, bool]:
     return ", ".join(items), True
 
 
-def _row_to_feature(info: TableInfo, row) -> dict:
+def _row_to_feature(info: TableInfo, row: Row[Any]) -> dict[str, Any]:
     m = row._mapping
     props = {c.name: m[c.name] for c in _property_columns(info)}
     geometry = None
@@ -312,7 +317,7 @@ def _row_to_feature(info: TableInfo, row) -> dict:
     return {"type": "Feature", "id": m[info.pk_column], "geometry": geometry, "properties": props}
 
 
-def select_features(session: Session, info: TableInfo, **kwargs) -> FeaturePage:
+def select_features(session: Session, info: TableInfo, **kwargs: Any) -> FeaturePage:
     """Lecture paginée. Sous une limite géographique (v2), la source est la géométrie
     DÉCOUPÉE (`geo_source`) : filtres bbox/geom_intersects, comptes et sortie portent
     tous sur ce que l'appelant a le droit de voir."""
@@ -326,9 +331,9 @@ def _select_features(
     *,
     limit: int,
     offset: int,
-    bbox=None,
-    geom_intersects=None,
-    filters=None,
+    bbox: Sequence[float] | None = None,
+    geom_intersects: dict[str, Any] | None = None,
+    filters: Mapping[str, str] | None = None,
     after: str | None = None,
     count_mode: Literal["exact", "capped", "none"] = "exact",
     count_cap: int | None = None,
@@ -397,10 +402,13 @@ def _select_features(
         matched = None  # l'appelant (export) ne consomme pas le total
     elif count_mode == "capped":
         count_cap = EXACT_COUNT_CAP if count_cap is None else count_cap
-        n = session.execute(
-            text(f"SELECT count(*) FROM (SELECT 1 FROM {src}{where} LIMIT :__cap) q"),
-            {**params, "__cap": count_cap + 1},
-        ).scalar()
+        n = cast(
+            int,
+            session.execute(
+                text(f"SELECT count(*) FROM (SELECT 1 FROM {src}{where} LIMIT :__cap) q"),
+                {**params, "__cap": count_cap + 1},
+            ).scalar(),
+        )
         lower_bound = n > count_cap
         matched = count_cap if lower_bound else n
     else:
@@ -415,7 +423,7 @@ def _select_features(
     )
 
 
-def _coerce_fid(info: TableInfo, fid: str):
+def _coerce_fid(info: TableInfo, fid: str) -> int | str | None:
     pk = next((c for c in info.columns if c.name == info.pk_column), None)
     if pk is not None and pk.type == "integer":
         try:
@@ -427,7 +435,7 @@ def _coerce_fid(info: TableInfo, fid: str):
 
 def get_feature(
     session: Session, info: TableInfo, *, fid: str, out_srid: int | None = None
-) -> dict | None:
+) -> dict[str, Any] | None:
     value = _coerce_fid(info, fid)
     if value is None:
         return None
@@ -462,7 +470,13 @@ def _geometry_sql(info: TableInfo) -> str:
     return base
 
 
-def insert_feature(session: Session, info: TableInfo, *, properties: dict, geometry: dict | None):
+def insert_feature(
+    session: Session,
+    info: TableInfo,
+    *,
+    properties: dict[str, Any],
+    geometry: dict[str, Any] | None,
+) -> Any:
     t = quote_ident(session, info.table_name)
     cols, values, params = ["tenant_id"], ["current_setting('app.tenant_id')"], {}
     for i, col in enumerate(_property_columns(info)):
@@ -487,7 +501,7 @@ def insert_feature(session: Session, info: TableInfo, *, properties: dict, geome
 
 
 def insert_features(
-    session: Session, info: TableInfo, rows: list[tuple[dict, dict | None]]
+    session: Session, info: TableInfo, rows: list[tuple[dict[str, Any], dict[str, Any] | None]]
 ) -> None:
     """Insertion groupée (une instruction multi-lignes par tranche) de lignes
     (properties, geometry) déjà validées. Contrairement à insert_feature, toutes
@@ -541,12 +555,15 @@ def insert_features(
         )
 
 
-def _straddle_gate(session: Session, info: TableInfo, value, geometry: dict | None) -> str | None:
+def _straddle_gate(
+    session: Session, info: TableInfo, value: int | str, geometry: dict[str, Any] | None
+) -> str | None:
     """Mise à jour sous limite géographique : classe l'entité visible. None = invisible
     (404) ; "inside" = entièrement contenue (mise à jour normale, la policy contrôle la
     nouvelle géométrie) ; "straddle" = à cheval. Pour une entité à cheval, une géométrie
     de corps différente de la version DÉCOUPÉE visible lève GeoLimitStraddling : écrire
     la version découpée écraserait la partie cachée (fail-closed)."""
+    assert info.geometry_column is not None  # appelé seulement sous limite géographique
     g = quote_ident(session, info.geometry_column)
     lim = limit_sql(session, info.table_name, info.srid or 4326)
     # ponytail: égalité = même type et distance de Hausdorff (discrète, sommets) <= tolérance
@@ -576,7 +593,7 @@ def _straddle_gate(session: Session, info: TableInfo, value, geometry: dict | No
             __tol=1.0e-2 if geographic is False else 1e-6,
         )
 
-    def run(same_expr: str):
+    def run(same_expr: str) -> Row[Any] | None:
         sql = text(
             f"SELECT ST_CoveredBy({g}, {lim}) AS inside, {same_expr} AS same "
             f"FROM public.{table} WHERE {pk} = :__fid"
@@ -599,7 +616,12 @@ def _straddle_gate(session: Session, info: TableInfo, value, geometry: dict | No
 
 
 def replace_feature(
-    session: Session, info: TableInfo, *, fid: str, properties: dict, geometry: dict | None
+    session: Session,
+    info: TableInfo,
+    *,
+    fid: str,
+    properties: dict[str, Any],
+    geometry: dict[str, Any] | None,
 ) -> bool:
     value = _coerce_fid(info, fid)
     if value is None:
@@ -613,7 +635,8 @@ def replace_feature(
         if state is None:
             return False
         straddle = state == "straddle"
-    sets, params = [], {"__fid": value}
+    sets: list[str] = []
+    params: dict[str, Any] = {"__fid": value}
     for i, col in enumerate(_property_columns(info)):
         if col.type == "unsupported":  # read-only (contrat de validation.py) : intouchée
             continue
@@ -634,7 +657,7 @@ def replace_feature(
             r = session.execute(stmt, params)
     else:
         r = session.execute(stmt, params)
-    return r.rowcount == 1
+    return cast(CursorResult[Any], r).rowcount == 1
 
 
 def lock_feature(session: Session, info: TableInfo, *, fid: str) -> None:
@@ -662,10 +685,10 @@ def delete_feature(session: Session, info: TableInfo, *, fid: str) -> bool:
         text(f"DELETE FROM public.{t} WHERE {quote_ident(session, info.pk_column)} = :__fid"),
         {"__fid": value},
     )
-    return r.rowcount == 1
+    return cast(CursorResult[Any], r).rowcount == 1
 
 
 def delete_all_features(session: Session, info: TableInfo) -> int:
     t = quote_ident(session, info.table_name)
     result = session.execute(text(f"DELETE FROM public.{t}"))
-    return result.rowcount
+    return cast(CursorResult[Any], result).rowcount
