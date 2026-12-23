@@ -162,8 +162,7 @@ _DECISIONS = {"publish": "ouvrir la publication : gh variable set GSLLM_PUBLISH 
               "observation_in_progress": f"moins de {OBSERVATION_DAYS} jours observés : continuer le dry-run"}
 
 
-def cmd_report(c: Ctx) -> int:
-    st, providers = _state(c), _providers(c)
+def _report_doc(st: dict, providers: dict, now: float) -> dict:
     calls: dict[str, dict[str, int]] = {}
     for key, s in _perf(st.get("perf.json")).items():
         row = calls.setdefault(key.split("/", 1)[0], {"ok": 0, "fail": 0})
@@ -179,23 +178,93 @@ def cmd_report(c: Ctx) -> int:
     judged = [e for e in everything if not _is_triage(e) and e.get("human") in ("accepted", "rejected")]
     accepted = sum(1 for e in judged if e["human"] == "accepted")
     seen = [e["first_seen"] for e in everything if type(e.get("first_seen")) in (int, float)]
-    days = round((c.clock() - min(seen)) / 86400, 1) if seen else 0.0
+    days = round((now - min(seen)) / 86400, 1) if seen else 0.0
     rate = round(accepted / len(judged), 3) if judged else None
     decision = ("observation_in_progress" if days < OBSERVATION_DAYS else "insufficient_sample"
                 if len(judged) < MIN_JUDGED else "publish" if accepted / len(judged) >= MIN_ACCEPT_RATE
                 else "adjust_panel")
-    doc = {"observed_days": days, "calls": calls, "judged": len(judged), "accepted": accepted, "accept_rate": rate,
-           "decision": decision, "cost_violations": violations}
+    return {"observed_days": days, "calls": calls, "judged": len(judged), "accepted": accepted, "accept_rate": rate,
+            "decision": decision, "cost_violations": violations}
+
+
+def cmd_report(c: Ctx) -> int:
+    doc = _report_doc(_state(c), _providers(c), c.clock())
+    rate, violations = doc["accept_rate"], doc["cost_violations"]
     if c.args.json:
         c.say(json.dumps(doc, ensure_ascii=False, indent=2))
     else:
-        c.say(f"observation : {days} jour(s) (premier constat)")
-        c.say(*(clean(f"{pid} : {r['ok']} ok / {r['fail']} échec") for pid, r in sorted(calls.items())))
-        c.say(f"constats acceptés : {accepted}/{len(judged)}" + ("" if rate is None else f" ({rate:.0%})"))
-        c.say(f"décision : {_DECISIONS[decision]}")
+        c.say(f"observation : {doc['observed_days']} jour(s) (premier constat)")
+        c.say(*(clean(f"{pid} : {r['ok']} ok / {r['fail']} échec") for pid, r in sorted(doc["calls"].items())))
+        c.say(f"constats acceptés : {doc['accepted']}/{doc['judged']}" + ("" if rate is None else f" ({rate:.0%})"))
+        c.say(f"décision : {_DECISIONS[doc['decision']]}")
         c.say("coût zéro : " + ("toutes les routes appelées sont derrière une porte économique" if not violations
                                 else "VIOLATION, fournisseur(s) sans porte économique : " + clean(", ".join(violations))))
     return 1 if violations else 0
+
+
+# -- dashboard (G03: Markdown page generated into docs/, from the state only) ---------
+def _cell(text) -> str:
+    """Untrusted text in a Markdown table cell: defanged, one line, pipes escaped."""
+    return " ".join(defang(str(text), max_chars=100, allowed_hosts=()).split()).replace("|", "\\|")
+
+
+def _day(ts) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d") if type(ts) in (int, float) else "-"
+
+
+def cmd_dashboard(c: Ctx) -> int:
+    st, providers, now = _state(c), _providers(c), c.clock()
+    ledger, perf = Ledger(st.get("ledger.json"), clock=c.clock), _perf(st.get("perf.json"))
+    # Empty env: the page must not depend on where it is generated (keys, consent, gates live in CI).
+    router = Router(providers, ledger, {}, perf, clock=c.clock)
+    lines = [f"# Tableau de bord gsllm — {datetime.fromtimestamp(now, timezone.utc):%Y-%m-%d %H:%M} UTC", "",
+             ("> Page générée par `python3 -m gsllm --state <état> dashboard --out <page>` (ADR 0041, runbook "
+              "`docs/runbooks/gsllm.md`) depuis la branche `automation/state` : ne pas éditer à la main. "
+              "L'état d'une route ne lit que le registre ; clés, consentement et portes se lisent avec `status` en CI."),
+             "", "## Quotas", "",
+             "| Route | Famille | Utilisé / limite | Remise dans | Appels | Précision | État |",
+             "|---|---|---|---|---|---|---|"]
+    for p in providers.values():
+        for m in p.models:
+            r = Route(p, m)
+            s = perf.get(r.key, dict.fromkeys(PERF_FIELDS, 0))
+            judged = s["accepted"] + s["rejected"]
+            dims = ", ".join(f"{d} {ledger.used(r.key, d, p.reset_hour_utc)}/{v}" for d, v in m.limits.items())
+            hours = round((ledger.window("rpd", p.reset_hour_utc, now)[1] - now) / 3600, 1)
+            state = "désactivé" if not p.enabled else router.quota_issue(r) or "disponible"
+            prec = "-" if not judged else f"{s['accepted'] / judged:.0%}".replace("%", " %")
+            lines.append(f"| {_cell(r.key)} | {_cell(m.family)} | {dims} | {hours} h | {s['ok']} ok / {s['fail']} échec "
+                         f"| {prec} | {_cell(state)} |")
+    rep = _report_doc(st, providers, now)
+    rate = "-" if rep["accept_rate"] is None else f"{rep['accept_rate']:.0%}".replace("%", " %")
+    jobs = (st.get("queue.json") or {}).get("jobs")
+    lines += ["", "## Bilan du dry-run", "",
+              f"- observation : {rep['observed_days']} jour(s) depuis le premier constat",
+              *(f"- {_cell(pid)} : {r['ok']} ok / {r['fail']} échec" for pid, r in sorted(rep["calls"].items())),
+              f"- constats acceptés : {rep['accepted']}/{rep['judged']} ({rate})",
+              f"- décision : {_DECISIONS[rep['decision']]}",
+              "- coût zéro : " + ("toutes les routes appelées sont derrière une porte économique"
+                                  if not rep["cost_violations"] else
+                                  "VIOLATION, " + _cell(", ".join(rep["cost_violations"]))),
+              f"- file : {len(jobs) if isinstance(jobs, list) else 0} job(s)"]
+    store = {fp: e for fp, e in (st.get("findings.json") or {}).items() if isinstance(e, dict) and _FP.match(fp)}
+    listed = sorted(((fp, e) for fp, e in store.items() if not _is_triage(e)),
+                    key=lambda x: (x[1].get("first_seen") if type(x[1].get("first_seen")) in (int, float) else 0, x[0]))
+    counts: dict[str, int] = {}
+    for _, e in listed:
+        counts[_cell(e.get("status"))] = counts.get(_cell(e.get("status")), 0) + 1
+    lines += ["", "## Constats", "",
+              "Par statut : " + (", ".join(f"{k} : {v}" for k, v in sorted(counts.items())) or "aucun")
+              + f" ; triage : {len(store) - len(listed)} (jamais publiable, non listé).",
+              "Chaque affirmation est une sortie de modèle non fiable (texte neutralisé) : une hypothèse à reproduire.",
+              "", "| Empreinte | Statut | Jugement | Vu le | Affirmation |", "|---|---|---|---|---|"]
+    lines += [f"| {fp} | {_cell(e.get('status'))} | {_cell(e.get('human') or '-')} | {_day(e.get('first_seen'))} "
+              f"| {_cell(_claim(e))} |" for fp, e in listed]
+    out = Path(c.args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(clean(ln) + "\n" for ln in lines), encoding="utf-8")
+    c.say(f"dashboard : {len(listed)} constat(s) -> {out}")
+    return 0
 
 
 # -- providers ---------------------------------------------------------------------
@@ -524,6 +593,7 @@ def _parser() -> argparse.ArgumentParser:
 
     add(sub, "status", cmd_status).add_argument("--json", action="store_true")
     add(sub, "report", cmd_report).add_argument("--json", action="store_true")
+    add(sub, "dashboard", cmd_dashboard).add_argument("--out", required=True, help="page Markdown générée")
     prov = sub.add_parser("providers").add_subparsers(dest="sub", required=True)
     add(prov, "check", cmd_providers_check).add_argument("--live", action="store_true")
     add(prov, "sync", cmd_providers_sync).add_argument("id")

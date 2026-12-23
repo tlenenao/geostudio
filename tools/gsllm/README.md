@@ -60,6 +60,7 @@ premier passage), `--checkout DIR` (défaut `.`). Codes de sortie : 0 ok, 2 usag
 | `enqueue TYPE` | `--param k=v` (répétable) `[--priority N]` | met un job en file (`challenge_change`, `audit_module`, `triage_issue`) |
 | `challenge` | `--range A..B` | met en file une contestation de changement (priorité 90) |
 | `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N] [--no-rotation]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables (jamais une empreinte déjà jugée) ; `--no-rotation` : seuls les jobs en file tournent |
+| `dashboard` | `--out PAGE` | tableau de bord Markdown (G03) : quotas par route, bilan du dry-run, constats hors triage (affirmations défangées). État seul : ni environnement, ni réseau ; page `docs/revue/gsllm-tableau-de-bord.md` |
 | `findings list` | `[--status S] [--json] [--all]` | constats défangés sur une ligne ; `--all` inclut les issues triées (`kind = triage`) |
 | `findings show FP` | | entrée complète (JSON) |
 | `findings accept FP` | `[--reason R]` | marque le constat exact et nourrit la précision des modèles (constat publiable seulement) |

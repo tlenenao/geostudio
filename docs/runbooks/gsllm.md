@@ -90,6 +90,11 @@ c'est l'état vu depuis ce poste, pas celui du workflow (les budgets et blocages
 de fichiers d'état sont ceux de la branche (`ledger.json`, `queue.json`, `perf.json`, `coverage.json`,
 `findings.json`). `findings list` masque les issues triées (`kind = triage`, jamais publiables) ; `--all` les montre.
 
+Tableau de bord (G03) : `python3 -m gsllm --state "$state" dashboard --out ../../docs/revue/gsllm-tableau-de-bord.md`
+régénère la page des quotas (utilisé/limite, remise, appels, précision, blocage), du bilan du dry-run et des constats
+non triés. Elle ne lit que l'état (aucune variable d'environnement, aucun réseau) : à régénérer et committer sur `dev`
+au fil des jugements, jamais à éditer à la main.
+
 ## Que faire d'un constat
 
 Un constat est une hypothèse. Reproduire sur `dev` (le SHA est dans l'issue). Si le défaut est réel : corriger, puis

@@ -901,5 +901,55 @@ class ReportTests(CliCase):
             self.assertIn(needle, out)
 
 
+class DashboardTests(CliCase):
+    """G03: Markdown dashboard of quotas and findings, generated into docs/ from the state alone."""
+
+    def setUp(self):
+        super().setUp()
+        manifest(self.prov, "free", gates=["FREE_OK"])
+        manifest(self.prov, "off", enabled=False)
+        manifest(self.prov, "jammed")
+        day = (NOW // 86400) * 86400
+        save_state(self.state, {
+            "ledger.json": {"usage": {"free/free/m": {"rpd": {"start": day, "used": 7}}}, "obs": {},
+                            "blocks": {"jammed/jammed/m": {"until": NOW + 600, "reason": "rate_limit"}}},
+            "perf.json": {"free/free/m": {"ok": 6, "fail": 1, "accepted": 1, "rejected": 1}},
+            "queue.json": {"jobs": [{"type": "audit"}, {"type": "audit"}], "dropped": []},
+            "findings.json": {
+                "0123456789abcdef": {"status": "confirmed", "human": None, "first_seen": NOW - 86400, "models": [],
+                                     "finding": {"claim": "fuite | voir [ici](http://evil.example) @someone\nfin"}},
+                "fedcba9876543210": {"status": "rejected", "human": "rejected", "first_seen": NOW, "models": [],
+                                     "finding": {"claim": "faux positif"}},
+                "aaaaaaaaaaaaaaaa": {"status": "unverified", "human": None, "first_seen": NOW,
+                                     "finding": {"kind": "triage", "claim": "issue n°1 : valid"}}}})
+        self.out = self.root / "docs" / "tableau.md"
+
+    def dashboard(self, env=None):
+        code, _, err = self.run_cli("dashboard", "--out", str(self.out), env=env)
+        self.assertEqual(code, 0, err)
+        return self.out.read_text(encoding="utf-8")
+
+    def test_page_shows_quotas_report_and_findings(self):
+        page = self.dashboard()
+        for needle in ("| free/free/m |", "rpd 7/100", "disponible", "| off/off/m |", "désactivé",
+                       "bloqué (rate_limit)", "6 ok / 1 échec", "50 %", "file : 2 job(s)",
+                       "continuer le dry-run", "coût zéro", "0123456789abcdef", "faux positif"):
+            self.assertIn(needle, page)
+        self.assertNotIn("issue n°1", page)  # triage counted, never listed
+        self.assertIn("triage : 1", page)
+
+    def test_page_depends_on_state_only_never_on_env(self):
+        env = {"FREE_KEY": SECRET, "FREE_OK": "true", "GSLLM_DATA_USE_ACCEPTED": "free,off,jammed",
+               "JAMMED_KEY": SECRET}
+        self.assertEqual(self.dashboard(), self.dashboard(env=env))
+        self.assertNotIn(SECRET, self.out.read_text(encoding="utf-8"))
+
+    def test_untrusted_claim_cannot_break_the_table_or_link_out(self):
+        row = next(ln for ln in self.dashboard().splitlines() if "0123456789abcdef" in ln)
+        self.assertEqual(row.count("|") - row.count("\\|"), 6)  # 5 columns, claim pipe escaped
+        self.assertNotIn("http://evil", row)
+        self.assertNotIn("@someone", row)
+
+
 if __name__ == "__main__":
     unittest.main()
