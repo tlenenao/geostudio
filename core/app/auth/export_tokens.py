@@ -17,6 +17,7 @@ import time
 
 import jwt
 
+from app.hmac_jwt import decode_hs256, encode_hs256
 from app.settings import get_settings
 
 _ALGORITHM = "HS256"
@@ -66,7 +67,7 @@ def mint_export_token(
         "iat": now,
         "exp": now + ttl_seconds,
     }
-    return jwt.encode(claims, _secret(), algorithm=_ALGORITHM)
+    return encode_hs256(claims, _secret())
 
 
 def is_export_token(token: str) -> bool:
@@ -79,9 +80,7 @@ def is_export_token(token: str) -> bool:
 
 def decode_export_token(token: str) -> ExportTokenClaims:
     try:
-        claims = jwt.decode(
-            token, _secret(), algorithms=[_ALGORITHM], options={"require": ["exp", "iat"]}
-        )
+        claims = decode_hs256(token, _secret(), options={"require": ["exp", "iat"]})
     except (jwt.PyJWTError, KeyError) as exc:
         # KeyError couvre CORE_EXPORT_TOKEN_SECRET absente (_secret() ci-dessus) :
         # une instance qui n'a jamais déployé le worker d'export ne doit jamais

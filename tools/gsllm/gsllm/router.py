@@ -83,8 +83,10 @@ class Router:
     def route_issue(self, route: Route) -> str | None:
         """Why the route is not routable right now, ignoring request size; None = routable."""
         issues = self.provider_issues(route.provider)
-        if issues:
-            return " ; ".join(issues)
+        return " ; ".join(issues) if issues else self.quota_issue(route)
+
+    def quota_issue(self, route: Route) -> str | None:
+        """route_issue from the ledger alone (no env, no consent): what the dashboard can publish."""
         blocked = self.ledger.blocked(route.key)
         if blocked:
             return f"bloqué ({blocked})"

@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Références générées (QDC-15, V12) : variables d'environnement, op de pipeline, CEL.
+"""Références générées (QDC-15, V12) : variables d'environnement, op de pipeline, CEL,
+privilèges par route (REV-428).
 
   PYTHONPATH=. uv run python scripts/gen_reference_docs.py --write   # régénère docs/reference/
   PYTHONPATH=. uv run python scripts/gen_reference_docs.py --check   # 1 si un fichier est périmé
 
 Le catalogue MCP reste `docs/guides/mcp-outils.md` (`gen_mcp_catalog.py`)."""
 
+import json
 import re
 import sys
 import types
@@ -160,10 +162,57 @@ def render_cel() -> str:
     return "".join(parts)
 
 
+def _privilege_cell(value: object) -> str:
+    if value is None:
+        return "—"
+    if value == "dynamic":
+        return "dans le handler"
+    if isinstance(value, dict):
+        ((op, items),) = value.items()
+        return (" ou " if op == "anyOf" else " et ").join(_privilege_cell(v) for v in items)
+    return f"`{value}`"
+
+
+def render_privileges() -> str:
+    """REV-428 (ASVS V8.1.1) : privilège de rôle exigé par route, lu dans `core/openapi.json`
+    (`x-required-privilege`, ADR 0044 § 3 bis), lui-même tenu à jour par la porte de dérive."""
+    spec = json.loads((REPO / "core" / "openapi.json").read_text(encoding="utf-8"))
+    rows = []
+    for path, ops in sorted(spec["paths"].items()):
+        for method in ("get", "post", "put", "patch", "delete"):
+            if method not in ops:
+                continue
+            op = ops[method]
+            security = op.get("security", [])
+            schemes = sorted({name for s in security for name in s})
+            if not security or {} in security:
+                schemes.append("anonyme")
+            rows.append(
+                f"| {method.upper()} | `{path}` | {', '.join(schemes)} | "
+                f"{_privilege_cell(op.get('x-required-privilege'))} |\n"
+            )
+    return (
+        "# Privilèges par route\n\n"
+        + BANNER
+        + "Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : schémas "
+        "acceptés (`bearerAuth` = jeton OIDC, clé d'API ou jeton d'export ; `anonyme` = appel "
+        "sans jeton accepté). **Privilège** : privilège de rôle exigé avant le handler ; « dans "
+        "le handler » = contrôle conditionnel fait par le handler ou par le service partagé avec "
+        "le MCP ; « — » = aucun privilège déclaré à l'export : la porte d'objet `can()` "
+        "(propriétaire, partage, publication) décide, et le handler peut encore exiger un "
+        "privilège qui dépend de l'objet (privilège du type d'item à l'écriture, "
+        "`require_kind_privilege`). La porte d'objet s'ajoute partout où un objet est lu ou "
+        "écrit.\n\n"
+        f"{len(rows)} opérations.\n\n"
+        "| Méthode | Chemin | Authentification | Privilège |\n|---|---|---|---|\n" + "".join(rows)
+    )
+
+
 RENDERERS = {
     "variables-environnement.md": render_env,
     "operations-pipeline.md": render_ops,
     "cel.md": render_cel,
+    "privileges-par-route.md": render_privileges,
 }
 
 

@@ -47,6 +47,8 @@ nav:
       - Réponses interactives du copilote: guides/copilote-reponses-interactives.md
       - Pipelines: guides/pipelines.md
       - Administration et rôles: guides/administration-et-roles.md
+      - Limites et validation: guides/limites-et-validation.md
+      - Téléversements: guides/televersements.md
       - Agents IA (MCP): guides/mcp.md
       - Signature des webhooks: guides/webhooks-signature.md
       - Écrire un widget: guides/2026-07-13-ecrire-un-widget-web-component.md
@@ -54,10 +56,14 @@ nav:
       - Variables d'environnement: reference/variables-environnement.md
       - Opérations de pipeline: reference/operations-pipeline.md
       - Expressions CEL: reference/cel.md
+      - Privilèges par route: reference/privileges-par-route.md
       - Outils MCP: guides/mcp-outils.md
   - Décisions (ADR): adr/README.md
   - Sécurité:
       - Auto-évaluation 1.0: securite/auto-evaluation-1.0.md
       - Modèle de menace: securite/modele-de-menace.md
       - Matrice ASVS niveau 2: securite/asvs-l2.md
+      - Authentification et sessions: securite/authentification-et-sessions.md
+      - Matrice d'autorisation: securite/matrice-autorisation.md
+      - Inventaire cryptographique: securite/inventaire-cryptographique.md
   - Processus de développement: PROCESSUS.md

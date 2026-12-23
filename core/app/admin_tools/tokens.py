@@ -9,9 +9,9 @@ import time
 
 import jwt
 
+from app.hmac_jwt import decode_hs256, encode_hs256
 from app.settings import get_settings
 
-_ALGORITHM = "HS256"
 _LAUNCH_TYP = "admin_launch"
 _SESSION_TYP = "admin_session"
 _LAUNCH_TTL_SECONDS = 60
@@ -49,12 +49,12 @@ def mint_launch_token(*, sub: str, tool: str) -> str:
         "iat": now,
         "exp": now + _LAUNCH_TTL_SECONDS,
     }
-    return jwt.encode(claims, _secret(), algorithm=_ALGORITHM)
+    return encode_hs256(claims, _secret())
 
 
 def decode_launch_token(token: str) -> LaunchTokenClaims:
     try:
-        claims = jwt.decode(token, _secret(), algorithms=[_ALGORITHM])
+        claims = decode_hs256(token, _secret())
     except (jwt.PyJWTError, KeyError) as exc:
         raise AdminToolsTokenError(str(exc)) from exc
     if claims.get("typ") != _LAUNCH_TYP:
@@ -73,12 +73,12 @@ def mint_session_token(*, sub: str) -> str:
         "iat": now,
         "exp": now + _SESSION_TTL_SECONDS,
     }
-    return jwt.encode(claims, _secret(), algorithm=_ALGORITHM)
+    return encode_hs256(claims, _secret())
 
 
 def decode_session_token(token: str) -> SessionTokenClaims:
     try:
-        claims = jwt.decode(token, _secret(), algorithms=[_ALGORITHM])
+        claims = decode_hs256(token, _secret())
     except (jwt.PyJWTError, KeyError) as exc:
         raise AdminToolsTokenError(str(exc)) from exc
     if claims.get("typ") != _SESSION_TYP:

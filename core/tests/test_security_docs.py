@@ -187,3 +187,14 @@ def test_asvs_tally_matches_footer_and_security_md():
         f"{counts['partiel']} partielles, {counts['non conforme']} non conformes, "
         f"{counts['non applicable']} non applicables"
     ) in security
+
+
+def test_public_api_docs_decision_is_written():
+    """REV-452 : /docs et /openapi.json publics en production, décision écrite."""
+    security = (REPO / "SECURITY.md").read_text()
+    entry = re.search(r"^- \*\*[^\n]*REV-452[^\n]*\n(?:  .*\n)*", security, re.M)
+    assert entry, "entrée REV-452 absente de SECURITY.md"
+    assert "/docs" in entry.group(0) and "/openapi.json" in entry.group(0)
+    rows = {r[0]: r[2] for r in _asvs_rows()}
+    for req in ("V13.4.5", "V15.2.3"):
+        assert "sans décision écrite" not in rows[req], req

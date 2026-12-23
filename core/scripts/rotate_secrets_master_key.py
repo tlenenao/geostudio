@@ -55,12 +55,17 @@ def main(argv: list[str] | None = None) -> None:
         with Session() as session:
             from app.secrets import repository as repo
             from app.secrets.crypto import decrypt
+            from app.secrets.rotation import list_copilot_keys
 
             secrets = repo.list_all_secrets(session)
             for secret in secrets:
                 decrypt(secret.ciphertext, secret.nonce, key=old_key)
+            copilot_keys = list_copilot_keys(session)
+            for row in copilot_keys:
+                decrypt(row.key_ciphertext, row.key_nonce, key=old_key)  # type: ignore[arg-type]
             print(
-                f"[dry-run] {len(secrets)} secret(s) déchiffré(s) avec succès avec "
+                f"[dry-run] {len(secrets)} secret(s) et {len(copilot_keys)} clé(s) d'API du "
+                "copilote déchiffré(s) avec succès avec "
                 "l'ancienne clé — la nouvelle clé décode correctement. Aucune écriture."
             )
         engine.dispose()
@@ -76,7 +81,7 @@ def main(argv: list[str] | None = None) -> None:
 
     engine.dispose()
 
-    print(f"Rotation terminée : {result.total} secret(s) rechiffré(s).")
+    print(f"Rotation terminée : {result.total} chiffré(s) rechiffré(s) (coffre + clés copilote).")
     for tenant_id, count in sorted(result.rotated_by_tenant.items()):
         print(f"  - tenant {tenant_id} : {count} secret(s)")
     print()

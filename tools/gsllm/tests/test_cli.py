@@ -719,6 +719,31 @@ class TickTests(CliCase):
         self.assertIn("queue-empty", out)
         self.assertEqual(load_state(self.root / "out")["coverage.json"], {})
 
+    def idle_tick(self, coverage, *args):
+        repo, ran = self.make_repo(), []
+
+        def runner(job, ctx):
+            ran.append(job.id)
+            return []
+        save_state(self.state, {"coverage.json": coverage})
+        with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(runner, {"module": "module", "theme": "theme"})}), \
+                mock.patch("gsllm.cli.routable", return_value=lambda job: True):
+            code, _, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(self.root / "out"), *args,
+                                        env={}, runner=subprocess.run)
+        self.assertEqual(code, 0, err)
+        return ran
+
+    def test_idle_tick_runs_idle_jobs_not_max_jobs(self):
+        self.assertEqual(len(self.idle_tick({})), 2)  # --idle-jobs 2 by default, not --max-jobs 12
+        self.assertEqual(len(self.idle_tick({}, "--idle-jobs", "5")), 5)
+
+    def test_idle_tick_skips_pairs_audited_within_min_age(self):
+        rules = jobs.load_rules()
+        recent = {f"{m}|{t}": NOW - 3600 for m in rules.modules for t in rules.themes}
+        recent["core|security"] = NOW - 25 * 3600
+        self.assertEqual(self.idle_tick(recent), ["audit:core:security"])
+        self.assertEqual(len(self.idle_tick(recent, "--rotation-min-age-hours", "0")), 2)
+
     def test_interrupt_after_a_job_keeps_its_findings_and_verdicts(self):
         repo = self.make_repo()
         v = Verdict(finding(), fingerprint(finding()), "confirmed", ("a/a/m", "b/b/m"), ())
@@ -822,6 +847,173 @@ class EndToEndTests(CliCase):
         self.assertIn("[llm] nouveau défaut", out)
         self.assertNotIn("déjà rejeté", out)
         self.assertNotIn(SECRET, out + err)
+
+
+class ReportTests(CliCase):
+    """G01: dry-run observation report (accept rate, calls per provider, zero-cost check)."""
+
+    def setUp(self):
+        super().setUp()
+        manifest(self.prov, "free", gates=["FREE_OK"])
+        manifest(self.prov, "other", gates=["OTHER_OK"])
+        manifest(self.prov, "nogate")
+        manifest(self.prov, "off", enabled=False, gates=["OFF_OK"])
+
+    def save(self, perf, findings=None, usage=None):
+        save_state(self.state, {"perf.json": perf, "findings.json": findings or {},
+                                "ledger.json": {"usage": usage or {}, "obs": {}, "blocks": {}}})
+
+    @staticmethod
+    def judged(n_acc, n_rej, first_seen=NOW - 8 * 86400):
+        out = {}
+        for i in range(n_acc + n_rej):
+            out[f"{i:016x}"] = {"status": "confirmed", "models": [], "first_seen": first_seen,
+                                "human": "accepted" if i < n_acc else "rejected", "reason": ""}
+        return out
+
+    def report(self):
+        code, out, err = self.run_cli("report", "--json")
+        return code, (json.loads(out) if out else None), err
+
+    def test_calls_are_summed_per_provider(self):
+        self.save({"free/free/m": {"ok": 3, "fail": 1, "accepted": 0, "rejected": 0},
+                   "free/free/n": {"ok": 2, "fail": 0, "accepted": 0, "rejected": 0},
+                   "other/other/m": {"ok": 0, "fail": 4, "accepted": 0, "rejected": 0}})
+        code, doc, err = self.report()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(doc["calls"], {"free": {"ok": 5, "fail": 1}, "other": {"ok": 0, "fail": 4}})
+
+    def test_accept_rate_ignores_triage_and_unjudged(self):
+        f = self.judged(12, 9)
+        f["aaaaaaaaaaaaaaaa"] = {"status": "confirmed", "human": None, "first_seen": NOW}
+        f["bbbbbbbbbbbbbbbb"] = {"status": "unverified", "human": "accepted", "finding": {"kind": "triage"}}
+        self.save({}, f)
+        code, doc, err = self.report()
+        self.assertEqual((doc["judged"], doc["accepted"], doc["accept_rate"]), (21, 12, round(12 / 21, 3)))
+        self.assertEqual(doc["decision"], "publish")
+
+    def test_decision_thresholds(self):
+        for acc, rej, want in ((10, 10, "publish"), (9, 11, "adjust_panel"), (15, 4, "insufficient_sample")):
+            with self.subTest(acc=acc, rej=rej):
+                self.save({}, self.judged(acc, rej))
+                self.assertEqual(self.report()[1]["decision"], want)
+
+    def test_observation_shorter_than_seven_days_is_insufficient(self):
+        self.save({}, self.judged(20, 0, first_seen=NOW - 3 * 86400))
+        code, doc, err = self.report()
+        self.assertEqual((doc["observed_days"], doc["decision"]), (3.0, "observation_in_progress"))
+
+    def test_zero_cost_fails_on_ungated_disabled_or_unknown_provider(self):
+        self.save({"free/free/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0},
+                   "nogate/nogate/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0},
+                   "off/off/m": {"ok": 0, "fail": 1, "accepted": 0, "rejected": 0}},
+                  usage={"ghost/x/m": {"rpd": {"start": 0, "used": 1}}})
+        code, doc, err = self.report()
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(doc["cost_violations"]), ["ghost", "nogate", "off"])
+
+    def test_zero_cost_ok_when_every_called_provider_is_gated(self):
+        self.save({"free/free/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0}},
+                  usage={"other/other/m": {"rpd": {"start": 0, "used": 1}}})
+        code, doc, err = self.report()
+        self.assertEqual((code, doc["cost_violations"]), (0, []))
+
+    def test_text_report_names_the_decision(self):
+        self.save({"free/free/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0}}, self.judged(10, 10))
+        code, out, err = self.run_cli("report")
+        self.assertEqual(code, 0, err)
+        for needle in ("free : 1 ok / 0 échec", "10/20", "GSLLM_PUBLISH --body true", "coût zéro"):
+            self.assertIn(needle, out)
+
+
+class CoverageTests(CliCase):
+    """G04: audit coverage measured over the closed module x theme catalogue."""
+
+    def setUp(self):
+        super().setUp()
+        rules = jobs.load_rules()
+        self.pairs = len(rules.modules) * len(rules.themes)
+        cov = {f"docs/adr|{t}": NOW - 86400 for t in rules.themes}
+        cov |= {"core/alembic|security": NOW, "triage|12": NOW, "ghost|security": NOW, "core|nope": NOW,
+                "core|tests": "hier"}
+        save_state(self.state, {"coverage.json": cov})
+
+    def test_report_measures_audited_pairs_per_module(self):
+        code, out, err = self.run_cli("report", "--json")
+        cov = json.loads(out)["coverage"]
+        self.assertEqual((cov["pairs"], cov["audited"]), (self.pairs, 7))  # triage, off-catalogue, non-numeric ignored
+        self.assertEqual(cov["modules"]["docs/adr"], {"audited": 6, "last": NOW - 86400})
+        self.assertEqual(cov["modules"]["core/alembic"], {"audited": 1, "last": NOW})
+        self.assertEqual(cov["modules"][".github/workflows"], {"audited": 0, "last": None})
+        self.assertEqual(cov["modules"]["core"]["audited"], 0)
+        code, out, err = self.run_cli("report")
+        self.assertIn(f"couverture : 7/{self.pairs}", out)
+
+    def test_dashboard_lists_coverage_per_module(self):
+        out = self.root / "t.md"
+        self.run_cli("dashboard", "--out", str(out))
+        page = out.read_text(encoding="utf-8")
+        self.assertIn(f"7/{self.pairs}", page)
+        self.assertIn("| docs/adr | 6/6 |", page)
+        self.assertIn("| .github/workflows | 0/6 | - |", page)
+
+
+class DashboardTests(CliCase):
+    """G03: Markdown dashboard of quotas and findings, generated into docs/ from the state alone."""
+
+    def setUp(self):
+        super().setUp()
+        manifest(self.prov, "free", gates=["FREE_OK"])
+        manifest(self.prov, "off", enabled=False)
+        manifest(self.prov, "jammed")
+        day = (NOW // 86400) * 86400
+        save_state(self.state, {
+            "ledger.json": {"usage": {"free/free/m": {"rpd": {"start": day, "used": 7}}}, "obs": {},
+                            "blocks": {"jammed/jammed/m": {"until": NOW + 600, "reason": "rate_limit"}}},
+            "perf.json": {"free/free/m": {"ok": 6, "fail": 1, "accepted": 1, "rejected": 1}},
+            "queue.json": {"jobs": [{"type": "audit"}, {"type": "audit"}], "dropped": []},
+            "findings.json": {
+                "0123456789abcdef": {"status": "confirmed", "human": None, "first_seen": NOW - 86400, "models": [],
+                                     "finding": {"claim": "fuite | voir [ici](http://evil.example) @someone\nfin"}},
+                "fedcba9876543210": {"status": "rejected", "human": "rejected", "first_seen": NOW, "models": [],
+                                     "finding": {"claim": "faux positif"}},
+                "aaaaaaaaaaaaaaaa": {"status": "unverified", "human": None, "first_seen": NOW,
+                                     "finding": {"kind": "triage", "claim": "issue n°1 : valid"}},
+                "bbbbbbbbbbbbbbbb": {"status": "unverified", "human": None, "first_seen": NOW, "models": [],
+                                     "finding": {"claim": "hypothèse non vérifiée"}}}})
+        self.out = self.root / "docs" / "tableau.md"
+
+    def dashboard(self, env=None):
+        code, _, err = self.run_cli("dashboard", "--out", str(self.out), env=env)
+        self.assertEqual(code, 0, err)
+        return self.out.read_text(encoding="utf-8")
+
+    def test_page_shows_quotas_report_and_findings(self):
+        page = self.dashboard()
+        for needle in ("| free/free/m |", "rpd 7/100", "disponible", "| off/off/m |", "désactivé",
+                       "bloqué (rate_limit)", "6 ok / 1 échec", "50 %", "file : 2 job(s)",
+                       "continuer le dry-run", "coût zéro", "0123456789abcdef", "faux positif"):
+            self.assertIn(needle, page)
+        self.assertNotIn("issue n°1", page)  # triage counted, never listed
+        self.assertIn("triage : 1", page)
+
+    def test_unverified_finding_is_counted_never_listed(self):
+        page = self.dashboard()  # ADR 0041: only the verified survivor (PUBLISHABLE) or a human verdict goes to docs/
+        self.assertIn("unverified : 1", page)
+        self.assertNotIn("bbbbbbbbbbbbbbbb", page)
+        self.assertNotIn("hypothèse non vérifiée", page)
+
+    def test_page_depends_on_state_only_never_on_env(self):
+        env = {"FREE_KEY": SECRET, "FREE_OK": "true", "GSLLM_DATA_USE_ACCEPTED": "free,off,jammed",
+               "JAMMED_KEY": SECRET}
+        self.assertEqual(self.dashboard(), self.dashboard(env=env))
+        self.assertNotIn(SECRET, self.out.read_text(encoding="utf-8"))
+
+    def test_untrusted_claim_cannot_break_the_table_or_link_out(self):
+        row = next(ln for ln in self.dashboard().splitlines() if "0123456789abcdef" in ln)
+        self.assertEqual(row.count("|") - row.count("\\|"), 6)  # 5 columns, claim pipe escaped
+        self.assertNotIn("http://evil", row)
+        self.assertNotIn("@someone", row)
 
 
 if __name__ == "__main__":

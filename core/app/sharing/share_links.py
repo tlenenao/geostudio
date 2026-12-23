@@ -13,9 +13,9 @@ import time
 
 import jwt
 
+from app.hmac_jwt import decode_hs256, encode_hs256
 from app.settings import get_settings
 
-_ALGORITHM = "HS256"
 _TYP = "share_link"
 _REQUIRED_CLAIMS = ("share_link_id", "tenant_id", "item_id")
 _MAX_TTL_SECONDS = 30 * 86400
@@ -57,12 +57,12 @@ def mint_share_link_token(
         "iat": now,
         "exp": now + ttl_seconds,
     }
-    return jwt.encode(claims, _secret(), algorithm=_ALGORITHM)
+    return encode_hs256(claims, _secret())
 
 
 def decode_share_link_token(token: str) -> ShareLinkTokenClaims:
     try:
-        claims = jwt.decode(token, _secret(), algorithms=[_ALGORITHM])
+        claims = decode_hs256(token, _secret())
     except (jwt.PyJWTError, KeyError) as exc:
         # KeyError couvre CORE_SHARE_LINK_TOKEN_SECRET absente (_secret()
         # ci-dessus) : une instance qui n'a jamais configuré ce secret ne

@@ -14,7 +14,9 @@ Contracts:
 - Runners never touch the network or ``gh``: everything comes through ``JobContext`` callables.
 - Job.priority is clamped to [0, 100]. ``skips`` counts the ticks in which ``is_runnable`` rejected
   the job; after MAX_SKIPS it is dropped ("never routable"). The rotation refill runs once per tick,
-  when the queue is empty OR none of its jobs is runnable. ``stopped="no-route"`` also covers jobs
+  when the queue is empty OR none of its jobs is runnable (adaptive cadence, ADR 0041: at most
+  ``idle_jobs`` rotation jobs, and never a pair audited less than ``min_age`` seconds ago; queued jobs
+  are never capped by it). ``stopped="no-route"`` also covers jobs
   left in the queue only because they were already tried (aborted) in this tick.
 - A runner raises JobAborted when the panel aborted (or input is missing). Tick re-queues a retryable
   abort with ``attempts + 1`` (not retried in the same tick), drops it after MAX_ATTEMPTS, never
@@ -222,11 +224,11 @@ class Queue:
         return {"jobs": [asdict(j) for j in self._jobs], "dropped": list(self.dropped)}
 
 
-def rotation(coverage: dict, themes, modules, now: float, n: int) -> list:
+def rotation(coverage: dict, themes, modules, now: float, n: int, min_age: float = 0.0) -> list:
     def last(m, t):
         v = coverage.get(f"{m}|{t}")
         return v if type(v) in (int, float) and math.isfinite(v) else -math.inf  # never audited first
-    pairs = sorted(((m, t) for m in modules for t in themes), key=lambda p: last(*p))
+    pairs = sorted(((m, t) for m in modules for t in themes if now - last(m, t) >= min_age), key=lambda p: last(*p))
     return [Job(f"audit:{m}:{t}", "audit_module", {"module": m, "theme": t}, ROTATION_PRIORITY, float(now))
             for m, t in pairs[:max(n, 0)]]
 
@@ -392,8 +394,9 @@ class TickReport:
 class Tick:
     def __init__(self, *, queue: Queue, coverage: dict, modules, themes, is_runnable, max_seconds: float,
                  max_jobs: int, clock=time.time, runners: dict | None = None, ctx: JobContext | None = None,
-                 checkpoint: Callable[[], None] | None = None):
+                 checkpoint: Callable[[], None] | None = None, idle_jobs: int | None = None, min_age: float = 0.0):
         self.queue, self.coverage, self.modules, self.themes = queue, coverage, modules, themes
+        self.idle_jobs, self.min_age = idle_jobs, min_age  # adaptive cadence of the rotation refill
         self.is_runnable, self.max_seconds, self.max_jobs, self.clock = is_runnable, max_seconds, max_jobs, clock
         self.runners = runners if runners is not None else {k: t.run for k, t in JOB_TYPES.items()}
         self.ctx, self.checkpoint = ctx, checkpoint
@@ -426,7 +429,10 @@ class Tick:
             job = self.queue.pop_best(ok)
             if job is None and not refilled:  # empty queue, or nothing in it is runnable
                 refilled = True
-                for j in rotation(self.coverage, self.themes, self.modules, self.clock(), self.max_jobs - report.jobs_run):
+                n = self.max_jobs - report.jobs_run
+                if self.idle_jobs is not None:
+                    n = min(n, self.idle_jobs)
+                for j in rotation(self.coverage, self.themes, self.modules, self.clock(), n, self.min_age):
                     if j.id not in tried:  # a job dropped this tick is not re-created by the refill
                         self.queue.push(j)
                 job = self.queue.pop_best(ok)

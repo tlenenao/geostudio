@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do case "$1" in
 esac; done
 
 PARALLEL="j01 j02 j03 j04 j05 j05b j06 j06b j07 j10 j10b j12 t01 t01b t04"
-SERIAL="j08 j08b j09 j09b j09c j11 j13 t02 t03 t03b"
+SERIAL="j08 j08b j09 j09b j09c j11 j13 j14 t02 t03 t03b"
 # Garde --specs-file : toute spec listée doit tomber dans un dossier PARALLEL ou SERIAL, sinon
 # elle ne serait jamais exécutée (dossier nouveau non classé, sous-dossier).
 if [ -n "$SPECS_FILE" ]; then

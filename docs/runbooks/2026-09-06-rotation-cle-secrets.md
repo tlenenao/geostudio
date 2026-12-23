@@ -9,8 +9,9 @@
 ## Ce que fait ce script, ce qu'il ne fait pas
 
 `core/scripts/rotate_secrets_master_key.py` déchiffre l'intégralité des
-secrets connecteurs (`connector_secrets`, tous tenants) avec l'ancienne clé
-maître, les rechiffre avec la nouvelle, en une transaction atomique
+secrets connecteurs (`connector_secrets`, tous tenants) **et les clés d'API du
+copilote** (`tenant_llm_settings.key_ciphertext`, chiffrées par la même clé — D07)
+avec l'ancienne clé maître, les rechiffre avec la nouvelle, en une transaction atomique
 (`app.secrets.rotation.rotate_all_secrets` — voir §3.1 de la spec pour la
 garantie exacte : toute ligne déchiffrée avec succès avant qu'aucune ne soit
 réécrite ; un échec de déchiffrement abandonne l'opération entière sans avoir
@@ -71,8 +72,8 @@ de son absence du compose dans une session future — ce n'est pas un oubli.
      --entrypoint python core -m scripts.rotate_secrets_master_key
    ```
 
-   Le résumé affiché donne le nombre de secrets rechiffrés par tenant et le
-   total.
+   Le résumé affiché donne le nombre de chiffrés rechiffrés (secrets du coffre
+   et clés d'API du copilote) par tenant et le total.
 
 4. **Seulement après un succès confirmé** (le script s'est terminé sans
    erreur, résumé affiché) : remplacer la valeur de
@@ -92,7 +93,8 @@ de son absence du compose dans une session future — ce n'est pas un oubli.
    déclencher un pipeline `reader.connector` qui l'utilise — **pas**
    seulement `GET /secrets`, qui liste les métadonnées mais ne déchiffre
    jamais (cf. docstring de `app/secrets/repository.py::get_secret_payload`
-   et le module `app/secrets/routes.py`).
+   et le module `app/secrets/routes.py`). Si un tenant a une clé d'API de
+   copilote propre, envoyer aussi un message au copilote sur ce tenant.
 
 7. **Fenêtre de risque assumée et documentée** : entre l'étape 3 (commit en
    base avec la nouvelle clé) et l'étape 5 (redémarrage effectif de `core`),

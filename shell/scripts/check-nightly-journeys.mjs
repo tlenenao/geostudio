@@ -1,5 +1,7 @@
 // QDC-05 : la nocturne (e2e/journeys/nightly.txt) couvre au moins 30 % des fichiers de parcours,
-// et chaque spec listée existe. Lancé par `npm run lint`.
+// et chaque spec listée existe ; chaque dossier de parcours est classé dans
+// scripts/audit/run-suite.sh (sinon ni run.sh ni la nocturne ne le rejouent, REV-468).
+// Lancé par `npm run lint`.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +15,18 @@ export function nightlyViolations({ listed, all, exists }) {
   if (ratio < MIN_RATIO)
     out.push(`nocturne : ${Math.round(ratio * 100)} % < ${MIN_RATIO * 100} % des parcours`);
   return out;
+}
+
+export function unclassifiedDirs(dirs, suite) {
+  const lanes = ["PARALLEL", "SERIAL"].flatMap((v) =>
+    (suite.match(new RegExp(`^${v}="([^"]*)"`, "m"))?.[1] ?? "").split(/\s+/),
+  );
+  return dirs
+    .filter((d) => !lanes.includes(d))
+    .map(
+      (d) =>
+        `e2e/journeys/${d} : absent de PARALLEL/SERIAL (scripts/audit/run-suite.sh), jamais rejoué`,
+    );
 }
 
 function walk(dir) {
@@ -34,7 +48,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
-  const v = nightlyViolations({ listed, all, exists: (f) => existsSync(join(root, f)) });
+  const dirs = readdirSync(join(root, "e2e/journeys"), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("_"))
+    .map((e) => e.name);
+  const suite = readFileSync(join(root, "../scripts/audit/run-suite.sh"), "utf8");
+  const v = [
+    ...nightlyViolations({ listed, all, exists: (f) => existsSync(join(root, f)) }),
+    ...unclassifiedDirs(dirs, suite),
+  ];
   if (v.length) {
     console.error(v.join("\n"));
     process.exit(1);

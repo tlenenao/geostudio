@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Key management (REV-424)**: cryptographic inventory and key lifecycle policy in
+  `docs/securite/inventaire-cryptographique.md`; connector vault ciphertexts now carry an authenticated format
+  version and key id (older ciphertexts stay readable and are upgraded on rotation); home-made HS256 tokens (export,
+  share link, admin tools) carry a `kid` and a token naming another key is refused. Master key rotation now also
+  re-encrypts the copilot API keys (`tenant_llm_settings`), which it previously left undecryptable.
+- **Administrator OTP recovery runbook (REV-454)**: `docs/runbooks/2026-12-23-recuperation-otp-administrateur.md`
+  resets a lost OTP with `kcadm.sh` through the `master` realm admin, even when the only administrator is locked out.
+- **ASVS documents (D04)**: authentication and sessions, authorization matrix (with `docs/reference/privileges-par-route.md`
+  generated from the OpenAPI), input limits and validation, uploads guide, and vulnerability remediation delays in
+  `SECURITY.md`; quoted values are checked against the code by `core/tests/test_asvs_documents.py`.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
@@ -21,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Thirty-minute contributor path** in `README.md` and `README.en.md` (`make setup`, `make test-db`,
+  `make test-core MOD=items`, `make stack`); a test fails if the docs cite a `make` target the Makefile lacks.
 
 ### Changed
 
