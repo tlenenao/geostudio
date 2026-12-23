@@ -2,6 +2,7 @@
 // shell/src/desktop/DesktopItemClient.test.ts
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createDesktopItemClient } from "./DesktopItemClient";
+import { activateLocale } from "../i18n";
 
 const CONNECTION = { baseUrl: "http://127.0.0.1:9999", token: "s3cr3t" };
 
@@ -105,5 +106,18 @@ describe("createDesktopItemClient", () => {
   it("a method with no desktop meaning at all rejects with a clear message", async () => {
     const client = createDesktopItemClient(CONNECTION);
     await expect(client.listCollections()).rejects.toThrow(/desktop/i);
+  });
+
+  it("the unsupported message follows the active locale (REV-467 c)", async () => {
+    await activateLocale("en");
+    try {
+      const client = createDesktopItemClient(CONNECTION);
+      await expect(client.listCollections()).rejects.toThrow("Not available in desktop mode.");
+      await expect(client.previewPipeline(null, "n1")).rejects.toThrow(
+        "Not available in desktop mode.",
+      );
+    } finally {
+      await activateLocale("fr");
+    }
   });
 });

@@ -165,6 +165,7 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "resourceType.raster": "Raster",
   "resourceType.external": "External",
   "desktop.startupError": "Startup error: {message}",
+  "desktop.unsupported": "Not available in desktop mode.",
   "icon.unknown": "Unknown Lucide icon: {name}",
   "publicPage.notFound": "Page not found.",
   "publicPage.notFoundHeading": "Public page",

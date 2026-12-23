@@ -199,6 +199,7 @@ export const fr = {
 
   // Motif partagé : indicateur de chargement générique (role="status").
   "common.loading": "Chargement…",
+  "common.extensionUnavailable": "Extension indisponible",
 
   // Motifs partagés supplémentaires (SP-57a, lot builder/widgets) : états
   // génériques de données répétés à l'identique par presque tous les widgets.

@@ -201,6 +201,7 @@ export const misc = {
   "resourceType.raster": "Raster",
   "resourceType.external": "Externe",
   "desktop.startupError": "Erreur de démarrage : {message}",
+  "desktop.unsupported": "Non disponible en mode desktop.",
   "icon.unknown": "Icône Lucide inconnue : {name}",
 
   // Catalogue public, SEO et parcours lecteur (P35)

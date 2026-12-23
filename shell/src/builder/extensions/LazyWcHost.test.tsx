@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { makeLazyWcHost } from "./LazyWcHost";
+import { activateLocale } from "../../i18n";
 import { _resetModuleCache } from "./moduleCache";
 import type { ExtensionManifest } from "../../api/types";
 import type { WidgetContext } from "../registry";
@@ -44,3 +45,17 @@ test("shows an error placeholder when the module import rejects", async () => {
   expect(await screen.findByText("Extension indisponible")).toBeInTheDocument();
   expectTokenizedClasses(container);
 });
+
+test("placeholders go through the i18n catalogue (REV-402)", async () => {
+  await activateLocale("en");
+  try {
+    const ctx = { mode: "runtime" } as WidgetContext;
+    render(<LazyWcHost404 props={{}} ctx={ctx} />);
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(await screen.findByText("Extension unavailable")).toBeInTheDocument();
+  } finally {
+    await activateLocale("fr");
+  }
+});
+
+const LazyWcHost404 = makeLazyWcHost({ ...errorManifest, type: "test.lazy-en" });

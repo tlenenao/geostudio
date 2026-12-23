@@ -253,3 +253,12 @@ test("avertissement refusé (ADR 0038 option 4) : rien en file ; après un cœur
   expect(screen.getByLabelText(/^Nom/)).toHaveValue("Marie");
   online.mockRestore();
 });
+
+test("REV-467 (d) : la page de collecte porte le lien vers la déclaration d'accessibilité", async () => {
+  fetchPublicKit.mockResolvedValue(kit());
+  renderPage();
+  await screen.findByRole("heading", { level: 1, name: "Relevé de terrain" });
+  expect(screen.getByRole("link", { name: /accessibilit/i }).getAttribute("href")).toBe(
+    "/accessibilite",
+  );
+});

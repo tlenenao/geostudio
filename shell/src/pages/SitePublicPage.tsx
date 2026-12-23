@@ -8,6 +8,7 @@ import { useDocumentMeta } from "../shell/useDocumentMeta";
 import { t } from "../i18n";
 import { PublicNotFound } from "./PublicNotFound";
 import { LoadingState } from "../ui/kit/LoadingState";
+import { AccessibilityLink } from "./accessibility/AccessibilityLink";
 import "../i18n/domains/misc";
 
 registerBuiltinWidgets();
@@ -53,10 +54,15 @@ export function SitePublicPage({ slug }: { slug: string }) {
     return <PublicNotFound />;
   }
   return (
-    <main className="h-full w-full">
+    <main className="flex h-full w-full flex-col">
       {/* REV-284(b) : repère de titre pour les technologies d'assistance. */}
       <h1 className="sr-only">{itemQuery.data?.title}</h1>
-      <AppRenderer config={configQuery.data} mode="runtime" />
+      <div className="min-h-0 flex-1">
+        <AppRenderer config={configQuery.data} mode="runtime" />
+      </div>
+      <p className="px-2">
+        <AccessibilityLink />
+      </p>
     </main>
   );
 }

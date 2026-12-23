@@ -170,6 +170,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "settings.accountKeycloakLink": "Manage my account (password, two-factor authentication) →",
 
   "common.loading": "Loading…",
+  "common.extensionUnavailable": "Extension unavailable",
 
   "common.dataError": "Data error",
   "common.noData": "No data",

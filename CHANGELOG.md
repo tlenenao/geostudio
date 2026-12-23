@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Accessibility statement link on public sites and collection pages** (REV-467): `/sites/:slug` and
+  `/collect/:token` now link to `/accessibilite`; extension and desktop fallback messages are translated.
 
 ### Changed
 

@@ -526,3 +526,10 @@ def test_major_tags_replay_gates_freeze_and_release_notes():
     assert 'check_release_notes.py "$GITHUB_REF_NAME"' in run
     assert 'check_gates.py --tag "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"' in run
     assert "GATES_TOKEN" in step["env"]["GH_TOKEN"] and "github.token" in step["env"]["GH_TOKEN"]
+
+
+def test_upgrade_test_concurrency_group_separates_the_matrix_legs():
+    """REV-409 : sous `workflow_call`, les jambes `from` de la matrice de release partagent
+    `github.run_id` ; sans `inputs.from` dans le groupe, elles se sérialisent."""
+    group = _load("upgrade-test.yml")["concurrency"]["group"]
+    assert "inputs.from" in group
