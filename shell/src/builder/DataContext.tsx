@@ -14,6 +14,7 @@ import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
 import { qk } from "../api/queryKeys";
+import { keepStreaming } from "../api/sse";
 
 type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
 
@@ -185,6 +186,7 @@ export function DataProvider({
   useEffect(() => {
     prevStates.current = states;
   });
+  useLiveSources(sources, states);
 
   return (
     <SetFilterContext.Provider value={setFilter}>
@@ -196,9 +198,61 @@ export function DataProvider({
 }
 
 /** AUD-131 (D7) : intervalle de rafraîchissement planifié d'une source (borné à 5 s), partagé
- * par la source et ses requêtes dérivées (page serveur du tableau, agrégat exact — revue I2). */
+ * par la source et ses requêtes dérivées (page serveur du tableau, agrégat exact — revue I2).
+ * Source en direct (Z07) : sondage lent de repli si le flux est coupé (proxy, plafond). */
 export function refreshIntervalMs(source: DataSource | undefined): number | false {
-  return source?.refreshSeconds ? Math.max(5, source.refreshSeconds) * 1000 : false;
+  if (source?.refreshSeconds) return Math.max(5, source.refreshSeconds) * 1000;
+  return source?.live ? LIVE_FALLBACK_MS : false;
+}
+
+const LIVE_FALLBACK_MS = 60_000;
+// Requêtes d'une source (clé [préfixe, sourceId, …]) : la source, la page serveur du tableau,
+// l'agrégat exact de l'indicateur.
+const SOURCE_QUERY_PREFIXES = new Set(["datasource", "table-page", "indicator-exact"]);
+
+/** Z07 / ADR 0026 : un seul flux SSE pour toutes les collections en direct de l'app ; une
+ * version qui change relit les requêtes des sources de cette collection (droits et filtres
+ * inchangés : le flux ne porte aucune donnée). La 1re version vue n'est qu'une synchronisation. */
+function useLiveSources(sources: DataSource[], states: Record<string, DataSourceState>) {
+  const client = useItemClient();
+  const queryClient = useQueryClient();
+  const pairs = JSON.stringify(
+    sources
+      .filter((s) => s.live && states[s.id]?.collectionId)
+      .map((s) => [s.id, states[s.id].collectionId]),
+  );
+  useEffect(() => {
+    const live = JSON.parse(pairs) as [string, string][];
+    if (!client.subscribeCollectionVersions || live.length === 0) return;
+    const ids = [...new Set(live.map(([, c]) => c))].sort();
+    const seen: Record<string, string | null> = {};
+    const controller = new AbortController();
+    void keepStreaming(
+      (alive) =>
+        client.subscribeCollectionVersions!(
+          ids,
+          (versions) => {
+            alive();
+            for (const [cid, version] of Object.entries(versions)) {
+              const changed = cid in seen && seen[cid] !== version;
+              seen[cid] = version;
+              if (!changed) continue;
+              const sourceIds = new Set(live.filter(([, c]) => c === cid).map(([s]) => s));
+              void queryClient.invalidateQueries({
+                predicate: (q) =>
+                  SOURCE_QUERY_PREFIXES.has(q.queryKey[0] as string) &&
+                  sourceIds.has(q.queryKey[1] as string),
+              });
+            }
+          },
+          controller.signal,
+        ),
+      controller.signal,
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [client, queryClient, pairs]);
 }
 
 export function useDataStates(): Record<string, DataSourceState> {

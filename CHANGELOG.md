@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Live widgets over SSE (Z07, ADR 0026)**: a core collection data source can be set to « En direct »
+  (`DataSource.live`); the app opens one read-only SSE stream (`GET /v1/live/collections`) that pushes each
+  collection's version, and widgets re-read their usual queries when it changes (60 s polling fallback).
+  Notifications and live collections now share one SSE path (`core/app/sse.py`). New error code
+  `too_many_live_streams` (429).
 - **Rate limits per API key and per tenant (Z06, REV-490)**: each API key has its own budget and also draws
   on its creator's (more keys never mean more budget); an opt-in tenant-wide cap
   (`CORE_RATELIMIT_TENANT_MULTIPLIER`, default 0 = off) aggregates all

@@ -812,6 +812,11 @@
     "upload_thumbnail"
    ],
    [
+    "/v1/live/collections",
+    "GET",
+    "stream_collection_versions"
+   ],
+   [
     "/v1/map-icons",
     "GET",
     "list_map_icons"
@@ -2190,6 +2195,11 @@
     "/v1/items/{item_id}/thumbnail",
     "POST",
     "upload_thumbnail"
+   ],
+   [
+    "/v1/live/collections",
+    "GET",
+    "stream_collection_versions"
    ],
    [
     "/v1/map-icons",

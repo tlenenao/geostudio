@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 
+from app import sse
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
@@ -83,7 +84,7 @@ def get_notifications_stream(request: Request, user: User = Depends(get_current_
     return StreamingResponse(
         stream.event_stream(request, user.tenant_id, user.id),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers=sse.SSE_HEADERS,
     )
 
 

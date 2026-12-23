@@ -294,6 +294,7 @@ tileset_not_found
 token_not_found
 too_many_concurrent_aggregates
 too_many_entities_matched_refine_your_filters
+too_many_live_streams
 too_many_notification_streams
 too_many_polygons_max
 too_many_related_records_to_cascade

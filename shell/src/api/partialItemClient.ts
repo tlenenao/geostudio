@@ -34,6 +34,7 @@ export const ITEM_CLIENT_METHODS = {
   listNotifications: "method",
   getUnreadNotificationCount: "method",
   subscribeNotifications: "method",
+  subscribeCollectionVersions: "optional",
   markNotificationRead: "method",
   markAllNotificationsRead: "method",
   getNotificationPreference: "method",

@@ -39,6 +39,7 @@ class ErrorCode(StrEnum):
     READ_ONLY_MODE = "read_only_mode"
     BODY_TOO_LARGE = "body_too_large"
     TOO_MANY_NOTIFICATION_STREAMS = "too_many_notification_streams"
+    TOO_MANY_LIVE_STREAMS = "too_many_live_streams"
     TILE_AGGREGATION_TIMED_OUT = "tile_aggregation_timed_out"
     IF_MATCH_REQUIRED = "if_match_required"
     INVALID_GEO_LIMIT = "invalid_geo_limit"

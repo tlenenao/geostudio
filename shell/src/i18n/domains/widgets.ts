@@ -644,6 +644,7 @@ export const widgets = {
   "dataSourcePanel.binsPlaceholder": "classes (histogramme)",
   "dataSourcePanel.refreshAria": "Rafraîchissement de la source {id}",
   "dataSourcePanel.refreshNever": "Pas de rafraîchissement",
+  "dataSourcePanel.refreshLive": "En direct",
   "dataSourcePanel.refresh10s": "Toutes les 10 s",
   "dataSourcePanel.refresh30s": "Toutes les 30 s",
   "dataSourcePanel.refresh1m": "Toutes les minutes",

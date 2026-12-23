@@ -16,6 +16,7 @@ import { createIdentityMethods } from "./domains/identity";
 import { createApiKeysMethods } from "./domains/apiKeys";
 import { createLlmGovernanceMethods } from "./domains/llmGovernance";
 import { createNotificationsMethods } from "./domains/notifications";
+import { createLiveMethods } from "./domains/live";
 import { createSavedQueriesMethods } from "./domains/savedQueries";
 import { createStarterMethods } from "./domains/starter";
 import { createQuotaUsageMethods } from "./domains/quotaUsage";
@@ -41,6 +42,7 @@ export function createItemClient(opts: {
     ...createApiKeysMethods(base),
     ...createLlmGovernanceMethods(base),
     ...createNotificationsMethods(base),
+    ...createLiveMethods(base),
     ...createSavedQueriesMethods(base),
     ...createStarterMethods(base),
     ...lazyDomain(base, () => import("./domains/items").then((m) => m.createItemsMethods), [

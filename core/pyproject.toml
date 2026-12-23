@@ -545,6 +545,8 @@ source_modules = [
     "app.jobs.after_commit",
     "app.jobs.engine",
     "app.ratelimit.limiter",
+    # Z07 (ADR 0026) : voie unique du temps réel (SSE), consommée par notifications et features.
+    "app.sse",
     # C02 (ADR 0043 § 7) : traducteurs GenUI purs, validateur EphemeralUi injecté par l'appelant.
     "app.genui",
 ]

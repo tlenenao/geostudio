@@ -209,14 +209,24 @@ export function DataSourcePanel({
               <NativeSelect
                 aria-label={t("dataSourcePanel.refreshAria", { id: s.id })}
                 className="mt-1 text-xs"
-                value={String(s.refreshSeconds ?? "")}
+                value={s.live ? "live" : String(s.refreshSeconds ?? "")}
                 onChange={(e) =>
-                  patch(s.id, {
-                    refreshSeconds: e.target.value ? Number(e.target.value) : undefined,
-                  })
+                  patch(
+                    s.id,
+                    e.target.value === "live"
+                      ? { live: true, refreshSeconds: undefined }
+                      : {
+                          live: undefined,
+                          refreshSeconds: e.target.value ? Number(e.target.value) : undefined,
+                        },
+                  )
                 }
               >
                 <option value="">{t("dataSourcePanel.refreshNever")}</option>
+                {s.service === "core" && (
+                  // Z07 / ADR 0026 : flux SSE des versions de la collection du cœur.
+                  <option value="live">{t("dataSourcePanel.refreshLive")}</option>
+                )}
                 {REFRESH_CHOICES.map(([seconds, key]) => (
                   <option key={seconds} value={seconds}>
                     {t(key)}
