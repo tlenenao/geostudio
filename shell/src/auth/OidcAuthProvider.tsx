@@ -88,7 +88,7 @@ function OidcBridge({
       const token = user?.access_token;
       const revoke = token
         ? fetchWithTimeout(
-            `${config.coreUrl}/me/sign-out`,
+            `${config.coreUrl}/v1/me/sign-out`,
             { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${token}` } },
             5_000,
           ).catch(() => undefined)

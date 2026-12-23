@@ -145,7 +145,7 @@ describe("OidcAuthProvider -> useAuth", () => {
       releasePurge();
       await vi.waitFor(() => expect(oidc.signoutRedirect).toHaveBeenCalledTimes(1));
       expect(fetchMock).toHaveBeenCalledWith(
-        "http://core.test/me/sign-out",
+        "http://core.test/v1/me/sign-out",
         expect.objectContaining({
           method: "POST",
           keepalive: true,
