@@ -23,6 +23,7 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
 | Modèle de menace STRIDE par surface | [modele-de-menace.md](modele-de-menace.md) | revue écrite | à chaque version majeure |
 | Matrice OWASP ASVS 5.0.0 niveau 2 | [asvs-l2.md](asvs-l2.md) | revue du code + tests cités | à chaque version majeure |
 | DAST sur le contrat OpenAPI | schemathesis 4.35.0 (`scripts/ci/dast.sh`), en mode d'authentification `mock` | job CI `stack-smoke` | chaque push sur `dev`/`main` et chaque PR, sauf PR `dev` du même dépôt (condition `if:` du job) |
+| DAST en OIDC réel + jetons forgés (audience, émetteur, `alg`, expiration, signature) | schemathesis 4.35.0 + `scripts/ci/dast_oidc_probes.py` (`scripts/ci/dast-oidc.sh`) | `.github/workflows/nightly-journeys.yml`, stack Keycloak | chaque nuit |
 | SAST | CodeQL | `.github/workflows/codeql.yml` | push, pull request, hebdomadaire |
 | Secrets dans l'historique atteignable | gitleaks (historique complet) | `.github/workflows/gitleaks.yml` | push et pull request |
 | Vulnérabilités des images | Trivy : rapport SARIF CRITICAL/HIGH informatif, puis porte bloquante CRITICAL corrigeable | `.github/workflows/_build-and-push.yml` | chaque release (`release.yml`, `run_scans: true` ; coupé sur `publish-edge.yml`) |
@@ -38,7 +39,8 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
   rejetée l'est avec une justification écrite dans GitHub. État constaté le 2026-12-08 : voir « Écarts
   connus » (deux alertes ouvertes à traiter avant le tag).
 - DAST : 0 erreur 5xx hors des défauts connus de `scripts/ci/dast-known-failures.txt` (liste vide à ce jour).
-  Le DAST ne couvre pas la validation des jetons OIDC (mode `mock`) ni Traefik.
+  Premier run sur runner : 18 196 cas, 0 échec, 280 s (run CI 51250017962, 2026-12-23, REV-417). La
+  validation des jetons OIDC est attaquée chaque nuit (REV-457) ; Traefik reste hors du DAST.
 
 ## Écarts connus
 

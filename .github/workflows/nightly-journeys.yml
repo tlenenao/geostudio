@@ -37,6 +37,13 @@ jobs:
         working-directory: shell
       - name: Stack réelle OIDC + parcours de la nocturne
         run: scripts/ci/nightly-journeys.sh
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        if: ${{ !cancelled() }}
+      # REV-457 : jetons forgés (audience, émetteur, alg, expiration) puis schemathesis
+      # avec un vrai jeton Keycloak, sur la stack OIDC montée par l'étape précédente.
+      - name: DAST de l'API en OIDC réel (schemathesis + jetons forgés)
+        if: ${{ !cancelled() }}
+        run: scripts/ci/dast-oidc.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

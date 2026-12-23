@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **OIDC token without `sub` (R06, REV-457)**: a correctly signed token lacking `sub` now gets 401 on the REST API
+  and `/mcp` instead of a 500. The nightly real-stack run also attacks token validation (`scripts/ci/dast-oidc.sh`).
 - **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
   current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
   owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.

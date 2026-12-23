@@ -65,13 +65,30 @@ if [ -z "$($K get clients -r geostudio -q clientId=geostudio-e2e --fields id --f
   $K create clients -r geostudio -f - <<'JSON'
 {"clientId":"geostudio-e2e","enabled":true,"publicClient":true,"standardFlowEnabled":false,
  "implicitFlowEnabled":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":false,
- "defaultClientScopes":["web-origins","acr","roles","profile","email"],
+ "defaultClientScopes":["web-origins","acr","roles","profile","basic","email"],
  "optionalClientScopes":["offline_access","geostudio-mcp-audience","mcp:write"],
  "protocolMappers":[{"name":"geostudio-core-audience","protocol":"openid-connect",
   "protocolMapper":"oidc-audience-mapper","consentRequired":false,
   "config":{"included.client.audience":"geostudio-core","id.token.claim":"false","access.token.claim":"true"}}]}
 JSON
 fi
+
+# REV-457 : clients des sondes OIDC de scripts/ci/dast-oidc.sh, même schéma que ci-dessus.
+# geostudio-dast : audience du cœur, jeton d'1 h (passe schemathesis entière) ;
+# -noaud : sans audience geostudio-core ; -short : jeton de 2 s (cas « expiré »).
+dast_client() {  # $1 clientId, $2 durée de vie (s), $3 mappers JSON
+  [ -n "$($K get clients -r geostudio -q "clientId=$1" --fields id --format csv --noquotes | tr -d '\r')" ] && return
+  $K create clients -r geostudio -f - <<JSON
+{"clientId":"$1","enabled":true,"publicClient":true,"standardFlowEnabled":false,
+ "implicitFlowEnabled":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":false,
+ "defaultClientScopes":["web-origins","acr","roles","profile","basic","email"],
+ "attributes":{"access.token.lifespan":"$2"},"protocolMappers":$3}
+JSON
+}
+AUD_MAPPER='[{"name":"geostudio-core-audience","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","consentRequired":false,"config":{"included.client.audience":"geostudio-core","id.token.claim":"false","access.token.claim":"true"}}]'
+dast_client geostudio-dast 3600 "$AUD_MAPPER"
+dast_client geostudio-dast-noaud 3600 '[]'
+dast_client geostudio-dast-short 2 "$AUD_MAPPER"
 
 sub_of() { $K get users -r geostudio -q exact=true -q "username=$1" --fields id --format csv --noquotes | tr -d '\r'; }
 

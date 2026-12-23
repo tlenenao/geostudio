@@ -187,9 +187,10 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
    décision de l'opérateur. La CSP `script-src` est l'union des origines de tous les tenants.
 4. **Désactivation non instantanée** : un jeton OIDC d'un compte désactivé reste accepté jusqu'au
    tick suivant de la synchro (≤ ~60 s).
-5. **DAST en mode mock** : `scripts/ci/dast.sh` couvre les routes et la robustesse aux entrées,
-   pas la validation des jetons OIDC (couverte par la suite `shell/e2e-oidc/`) ; Traefik et ses
-   en-têtes ne sont pas dans le job `stack-smoke` ; premier run sur runner : REV-417.
+5. **DAST** : `scripts/ci/dast.sh` couvre les routes et la robustesse aux entrées en mode mock
+   (job `stack-smoke`) ; la validation des jetons OIDC est attaquée chaque nuit par
+   `scripts/ci/dast-oidc.sh` (jetons forgés puis schemathesis avec un vrai jeton Keycloak,
+   REV-457) ; Traefik et ses en-têtes ne sont dans aucune des deux passes.
 6. **Admin du realm `master` sans OTP imposé**, console `/auth/admin` exposée selon l'entrée
    réseau : REV-414.
 7. **Enregistrement dynamique de clients (DCR) ouvert** pour les clients MCP (politique
