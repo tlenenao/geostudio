@@ -5,6 +5,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { legendLayersOf } from "../builder/widgets/mapWidgetConfig";
 import { AppRenderer } from "../builder/AppRenderer";
+import { LiveDomDocument } from "../renderers/LiveDomDocument";
 import { EXTENT_DEBOUNCE_MS, type AnalyticsContextState } from "../builder/AnalyticsContext";
 import { getPageLayout, getPages } from "../builder/pages";
 import type { MapLayer } from "../api/types";
@@ -248,6 +249,18 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
     Object.keys(currentAnalyticsContext.crossFilter).length > 0
       ? encodeAnalyticsContext(currentAnalyticsContext)
       : undefined;
+  const appRenderer = (
+    <AppRenderer
+      config={query.data}
+      mode="runtime"
+      pageId={pageId}
+      onNavigate={(nextPageId) =>
+        void navigate(`/apps/${encodeURIComponent(pk)}/${encodeURIComponent(nextPageId)}`)
+      }
+      initialAnalyticsContext={initialAnalyticsContext}
+      onAnalyticsContextChange={handleAnalyticsContextChangeAndTrack}
+    />
+  );
   return (
     <main className="relative flex h-full w-full flex-col">
       {/* REV-284 : repère <main> + h1 pour les lecteurs d'écran (route hors AppLayout). */}
@@ -273,16 +286,13 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
         </div>
       )}
       <div className="min-h-0 flex-1">
-        <AppRenderer
-          config={query.data}
-          mode="runtime"
-          pageId={pageId}
-          onNavigate={(nextPageId) =>
-            void navigate(`/apps/${encodeURIComponent(pk)}/${encodeURIComponent(nextPageId)}`)
-          }
-          initialAnalyticsContext={initialAnalyticsContext}
-          onAnalyticsContextChange={handleAnalyticsContextChangeAndTrack}
-        />
+        {/* P07 : rendu de rapport (export, rapports planifiés) d'un document du sous-ensemble
+            -> renderer DOM. Un contexte analytique (?ctx=) filtre les sources : AppRenderer. */}
+        {isExportRender && !searchParams.get("ctx") ? (
+          <LiveDomDocument config={query.data} fallback={appRenderer} />
+        ) : (
+          appRenderer
+        )}
       </div>
       {/* Export/print chrome (fix round, finding I4): mirrors MapEditorPage's
           title/cartouche overlay markup so PrintLayout authoring isn't

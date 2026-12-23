@@ -173,3 +173,53 @@ test("tells a network failure apart from an expired link (AUD-135)", async () =>
   expect(await screen.findByText(/injoignable/i)).toBeInTheDocument();
   expect(screen.queryByText(/expiré ou révoqué/i)).not.toBeInTheDocument();
 });
+
+// P07 (ADR 0042 § 8) : intégration légère d'un document du sous-ensemble -> renderer DOM, sans
+// AppRenderer ; les sources passent par le client du lien de partage (jamais Authorization).
+function mockEmbed(token: string, items: unknown[], seen: Headers[]) {
+  server.use(
+    http.get(`https://core.test/v1/share-links/${token}`, () =>
+      HttpResponse.json({ itemId: "app-dom", title: "App", resourceType: "app" }),
+    ),
+    http.get("https://core.test/v1/configs/by-item/app-dom", () =>
+      HttpResponse.json({
+        config: {
+          kind: "app",
+          theme: {},
+          messages: [],
+          dataSources: [
+            { id: "ds1", type: "features", service: "core", layer: "incidents", query: {} },
+          ],
+          layout: { type: "grid", breakpoints: {}, items },
+        },
+      }),
+    ),
+    http.get("https://core.test/v1/collections/incidents/items", ({ request }) => {
+      seen.push(request.headers);
+      return HttpResponse.json({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", id: 1, properties: { nom: "Incident A" }, geometry: null }],
+        numberMatched: 1,
+        numberReturned: 1,
+      });
+    }),
+    http.get("https://core.test/v1/extensions/active", () => HttpResponse.json([])),
+  );
+}
+
+test("document du sous-ensemble : rendu par le renderer DOM avec le jeton de partage (P07)", async () => {
+  const seen: Headers[] = [];
+  mockEmbed(
+    "tok-dom",
+    [{ id: "l", widget: "list", x: 0, y: 0, w: 4, h: 2, props: { dataSourceId: "ds1" } }],
+    seen,
+  );
+  const { container } = renderWithClient("tok-dom");
+  await waitFor(() => expect(container.querySelector("gs-dom-list")).not.toBeNull());
+  expect(container.querySelector('[data-renderer="dom"]')?.textContent).toContain("Incident A");
+  expect(seen.length).toBeGreaterThan(0);
+  for (const headers of seen) {
+    expect(headers.get("authorization")).toBeNull();
+    expect(headers.get("x-share-link-token")).toBe("tok-dom");
+  }
+});
