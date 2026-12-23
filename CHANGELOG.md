@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Frozen SQL plans** (`core/tests/test_sql_plans_frozen.py`): the 20 hottest repository queries are captured
+  from the real functions, EXPLAINed and compared to `core/tests/sql_plans/hot_queries.json`; any Seq Scan outside
+  a reasoned allowlist fails.
 - **Nightly E2E flaky detection** (`e2e-flaky.yml`, `shell/scripts/detect-flaky-e2e.mjs`): the mock E2E suite is
   replayed three times per test; tests that both pass and fail are proposed for quarantine (owner and ticket left
   blank for a human) and open or update the `e2e-flaky` issue.
