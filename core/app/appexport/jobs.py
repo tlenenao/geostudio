@@ -25,6 +25,7 @@ from app.configs import repository as configs_repo
 from app.configs.map_widgets import inline_map_widgets, tenant_map_loader
 from app.configs.schemas import BuilderConfig
 from app.db import request_scoped_session
+from app.ingestion.importer import default_basemap_style
 from app.ingestion.storage import ensure_uploads_bucket, make_s3_client
 from app.items import repository as items_repo
 from app.job_errors import public_error
@@ -159,7 +160,9 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
             # modes (le bundle ne dépend d'aucun item carte) ; une carte que le demandeur ne
             # peut pas lire n'est jamais embarquée.
             resolved = inline_map_widgets(
-                resolved, tenant_map_loader(session, tenant_id, user_id=user_id or "")
+                resolved,
+                tenant_map_loader(session, tenant_id, user_id=user_id or ""),
+                fallback_basemap_style=default_basemap_style(),
             )
             zip_file, export_warnings = _build_zip(
                 session, tenant_id=tenant_id, mode=mode, config=resolved

@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
 
+### Fixed
+
+- **Sovereign app export (REV-369)**: with `CORE_EXTERNAL_BASEMAPS_ENABLED=false`, a map widget without its own
+  basemap is exported with the local blank basemap instead of falling back to the third-party IGN tiles (the
+  exported bundle cannot read `/instance`).
+
 ### Changed
 
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
