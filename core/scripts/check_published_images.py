@@ -114,6 +114,26 @@ def cosign_verify(image: str, digest: str) -> bool:
     return result.returncode == 0
 
 
+def provenance_verify(image: str, digest: str) -> bool:
+    """M01 : attestation de provenance SLSA v1 émise par ce dépôt pour ce digest (exige `gh`
+    et un jeton GH_TOKEN/GITHUB_TOKEN avec `attestations: read`)."""
+    result = subprocess.run(  # noqa: S603
+        [
+            "gh",
+            "attestation",
+            "verify",
+            f"oci://ghcr.io/{OWNER}/{image}@{digest}",
+            "--repo",
+            f"{OWNER}/geostudio",
+            "--predicate-type",
+            "https://slsa.dev/provenance/v1",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
 def check_signatures(
     images: list[str], tag: str, *, resolver=resolve_digest, verifier=cosign_verify
 ) -> list[str]:
@@ -138,6 +158,11 @@ def main() -> int:
         "--verify-signatures",
         action="store_true",
         help="Vérifie aussi la signature cosign keyless de chaque image (ADR 0014)",
+    )
+    parser.add_argument(
+        "--verify-provenance",
+        action="store_true",
+        help="Vérifie aussi l'attestation de provenance SLSA de chaque image (M01)",
     )
     args = parser.parse_args()
 
@@ -164,6 +189,17 @@ def main() -> int:
             )
             return 1
         print(f"✓ Les {len(images)} images portent une signature cosign valide.")
+
+    if args.verify_provenance:
+        bad = check_signatures(images, args.tag, verifier=provenance_verify)
+        if bad:
+            print(
+                f"✗ {len(bad)}/{len(images)} image(s) sans provenance SLSA valide sous le tag "
+                f"'{args.tag}' : {', '.join(bad)}",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"✓ Les {len(images)} images portent une provenance SLSA valide.")
     return 0
 
 

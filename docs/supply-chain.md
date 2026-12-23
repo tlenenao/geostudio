@@ -17,6 +17,12 @@
 - Binaire `mc` (image de sauvegarde, AGPL) vérifié par **sha256** au build.
 - Compose de production : pas de repli `latest` — `GEOSTUDIO_VERSION` est requis.
 
+- **Provenance SLSA v1** (M01) : chaque image (edge compris) porte une attestation de provenance
+  `actions/attest` poussée au registre à côté de son digest ; `verify-published` la vérifie
+  (`check_published_images.py --verify-provenance`). Le chart Helm OCI est signé par cosign au
+  digest. Chaque asset de la Release a une provenance (API d'attestations GitHub) et un bundle
+  cosign `<asset>.sigstore.json` joint à la Release.
+
 ## Côté consommateur : vérifier avant de déployer
 
 ```bash
@@ -28,8 +34,10 @@
 # .env. Le fichier porte sa version en 1re ligne : verify-images.sh refuse un fichier d'une autre
 # version que celle vérifiée. Avec la surcouche PITR, install.sh dérive
 # docker-compose.pitr-digests.yml (pg-wal-ship = image backup, même digest).
-# Limite : le fichier lui-même n'est pas signé (HTTPS GitHub) ; un fichier remplacé par
-# d'anciens digests signés (rétrogradation) passerait la vérification.
+# M01 : le fichier est signé (bundle cosign docker-compose.digests.yml.sigstore.json, identité
+# release.yml sur un tag) et vérifié avant adoption ; sa 1re ligne porte la version, une
+# rétrogradation par un ancien fichier signé est donc refusée. Releases antérieures à M01 : pas
+# de bundle, simple avertissement. La CI signe avec cosign v3 : utiliser cosign v3 pour vérifier.
 ```
 
 Équivalent manuel pour une image :
@@ -43,7 +51,21 @@ cosign verify \
 
 Pour épingler par digest : `COMPOSE_FILE="$(grep ^COMPOSE_FILE= .env | cut -d= -f2-):docker-compose.digests.yml"
 docker compose up -d` avec le fichier joint à la Release GitHub (l'installeur le fait seul ; jamais `-f` : il ferait ignorer
-l'overlay d'entrée réseau de `COMPOSE_FILE`). Le SBOM d'une
+l'overlay d'entrée réseau de `COMPOSE_FILE`).
+
+Provenance et assets (M01) :
+
+```bash
+gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z --repo tlenenao/geostudio
+gh attestation verify geostudio-X.Y.Z.tgz --repo tlenenao/geostudio      # tout asset téléchargé
+cosign verify-blob --bundle geostudio-X.Y.Z.tgz.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/tlenenao/geostudio/\.github/workflows/release\.yml@refs/tags/v.+$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com geostudio-X.Y.Z.tgz
+cosign verify --certificate-identity-regexp '^https://github\.com/tlenenao/geostudio/\.github/workflows/release\.yml@refs/tags/v.+$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com ghcr.io/tlenenao/charts/geostudio:X.Y.Z
+```
+
+Le SBOM d'une
 image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 --repo tlenenao/geostudio`.
 

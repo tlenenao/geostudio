@@ -70,7 +70,11 @@ def test_cosign_installer_and_attest_are_pinned_by_sha():
 
 
 def test_sbom_is_attested_to_the_image_digest():
-    attest = next(s for s in _steps() if str(s.get("uses", "")).startswith("actions/attest@"))
+    attest = next(
+        s
+        for s in _steps()
+        if str(s.get("uses", "")).startswith("actions/attest@") and "sbom-path" in s["with"]
+    )
     assert attest["with"]["subject-digest"] == "${{ steps.build.outputs.digest }}"
     assert attest["with"]["push-to-registry"] is True
     assert "sbom-path" in attest["with"]
@@ -406,7 +410,13 @@ def test_release_publishes_a_github_release_with_digests_sbom_and_chart():
     rel = jobs["github-release"]
     assert {"pin-digests", "helm-chart"} <= set(rel["needs"])
     # actions: write = dispatch de cold-install.yml (I1 revue T17).
-    assert rel["permissions"] == {"contents": "write", "actions": "write"}
+    # id-token + attestations : provenance et bundles cosign des assets (M01).
+    assert rel["permissions"] == {
+        "contents": "write",
+        "actions": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
     downloads = [
         s["with"]
         for s in rel["steps"]
@@ -526,3 +536,89 @@ def test_major_tags_replay_gates_freeze_and_release_notes():
     assert 'check_release_notes.py "$GITHUB_REF_NAME"' in run
     assert 'check_gates.py --tag "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"' in run
     assert "GATES_TOKEN" in step["env"]["GH_TOKEN"] and "github.token" in step["env"]["GH_TOKEN"]
+
+
+# M01 (V7) : provenance SLSA des images, signature des artefacts de release.
+SLSA = "https://slsa.dev/provenance/v1"
+
+
+def _index(steps, pred):
+    return next(i for i, s in enumerate(steps) if pred(s))
+
+
+def test_every_image_gets_a_slsa_provenance_attestation_by_digest():
+    """actions/attest sans sbom-path ni predicate = provenance SLSA (README de l'action, SHA
+    épinglé). Sur chaque publication, edge compris : pas de `if: run_scans`."""
+    steps = _steps()
+    prov = [
+        s
+        for s in steps
+        if str(s.get("uses", "")).startswith("actions/attest@")
+        and not {"sbom-path", "predicate", "predicate-path"} & set(s["with"])
+    ]
+    assert len(prov) == 1, "attestation de provenance absente"
+    step = prov[0]
+    assert "if" not in step
+    assert step["with"]["subject-digest"] == "${{ steps.build.outputs.digest }}"
+    assert step["with"]["subject-name"] == "ghcr.io/tlenenao/${{ matrix.image }}"
+    assert step["with"]["push-to-registry"] is True
+    build = _index(steps, lambda s: s.get("id") == "build")
+    assert build < steps.index(step)
+
+
+def test_release_assets_get_provenance_and_cosign_bundles_before_publication():
+    rel = _load("release.yml")["jobs"]["github-release"]
+    assert rel["permissions"]["id-token"] == "write"
+    assert rel["permissions"]["attestations"] == "write"
+    steps = rel["steps"]
+    check = _index(steps, lambda s: "-sbom.cdx.json" in s.get("run", ""))
+    attest = _index(steps, lambda s: str(s.get("uses", "")).startswith("actions/attest@"))
+    assert steps[attest]["with"] == {"subject-path": "assets/*"}
+    installer = _index(
+        steps, lambda s: str(s.get("uses", "")).startswith("sigstore/cosign-installer@")
+    )
+    sign = _index(steps, lambda s: "cosign sign-blob" in s.get("run", ""))
+    run = steps[sign]["run"]
+    assert '--bundle "$f.sigstore.json"' in run and "--yes" in run
+    create = _index(steps, lambda s: "gh release create" in s.get("run", ""))
+    # bundles produits avant l'envoi (assets/* les embarque), jamais signés eux-mêmes
+    assert check < attest < create and installer < sign < create
+    assert "*.sigstore.json" in run
+
+
+def test_helm_chart_is_signed_by_digest_in_the_registry():
+    job = _load("release.yml")["jobs"]["helm-chart"]
+    assert job["permissions"]["id-token"] == "write"
+    run = " ".join(s.get("run", "") for s in job["steps"])
+    assert 'sign-image.sh "ghcr.io/tlenenao/charts/geostudio@${digest}"' in run
+    assert any(
+        str(s.get("uses", "")).startswith("sigstore/cosign-installer@") for s in job["steps"]
+    )
+    # cosign lit la config Docker, pas celle de helm
+    assert any(str(s.get("uses", "")).startswith("docker/login-action@") for s in job["steps"])
+
+
+def test_verify_published_checks_provenance_in_both_publish_workflows():
+    for name in ("release.yml", "publish-edge.yml"):
+        job = _load(name)["jobs"]["verify-published"]
+        assert job["permissions"].get("attestations") == "read", name
+        assert any("--verify-provenance" in str(s.get("run", "")) for s in job["steps"]), name
+
+
+def test_provenance_verifier_asks_gh_for_a_slsa_attestation_of_the_digest(monkeypatch):
+    from scripts import check_published_images as cpi
+
+    calls = []
+
+    class R:
+        returncode = 0
+
+    monkeypatch.setattr(cpi.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or R())
+    assert cpi.provenance_verify("geostudio-core", "sha256:abc")
+    cmd = calls[0]
+    assert cmd[:3] == ["gh", "attestation", "verify"]
+    assert "oci://ghcr.io/tlenenao/geostudio-core@sha256:abc" in cmd
+    assert cmd[cmd.index("--predicate-type") + 1] == SLSA
+    assert cmd[cmd.index("--repo") + 1] == "tlenenao/geostudio"
+    R.returncode = 1
+    assert not cpi.provenance_verify("geostudio-core", "sha256:abc")
