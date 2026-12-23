@@ -14,9 +14,10 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.models import User
 from app.users.repository import get_or_create_user
 
-# Colonnes sans clé étrangère (choix assumé : l'acteur survit à l'effacement) reconnues au nom.
+# Colonnes sans clé étrangère (choix assumé : l'acteur survit à l'effacement) reconnues au nom ;
+# tout suffixe `_by` (moderated_by, loaded_by…) désigne un acteur.
 _USER_COLUMN_NAME = re.compile(
-    r"^(user_id|actor_id|owner_id|created_by|requested_by|requested_by_user_id|recipient_user_id)$"
+    r"^(user_id|actor_id|owner_id|requested_by_user_id|recipient_user_id|\w+_by)$"
 )
 
 

@@ -53,9 +53,11 @@ USER_REFERENCES: dict[str, str] = {
     "purge_receipts.requested_by_user_id": KEEP,  # preuve de purge (obligation légale)
     "quality_reports.requested_by": KEEP,
     "raster_jobs.created_by": KEEP,
+    "sample_datasets.loaded_by": KEEP,
     "saved_queries.owner_id": DELETE,
     "share_link.created_by": REVOKE,
     "submission_tokens.created_by": REVOKE,
+    "submissions.moderated_by": KEEP,
     "tenant_basemaps.created_by": KEEP,
     "terrain3d_jobs.created_by": KEEP,
     "tileset3d_jobs.created_by": KEEP,
