@@ -1479,16 +1479,12 @@
         "subComponents": {},
         "config": {
           "host-sending-registration-request-must-match": [
-            "false"
+            "true"
           ],
           "client-uris-must-match": [
             "true"
           ],
-          "trusted-hosts": [
-            "localhost",
-            "127.0.0.1",
-            "claude.ai"
-          ]
+          "trusted-hosts": []
         }
       },
       {

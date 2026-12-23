@@ -287,6 +287,44 @@ sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm exi
       *) echo "$out" >&2; return 1 ;;
     esac
   }
+  sync_mcp_dcr_policy "$kc" "$(env_value KEYCLOAK_MCP_DCR_TRUSTED_HOSTS)"
+}
+
+DCR_POLICY_TYPE=org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy
+
+sync_mcp_dcr_policy() { # sync_mcp_dcr_policy <kc> <hôtes séparés par des virgules> (REV-415)
+  # Enregistrement dynamique anonyme (DCR) fermé par défaut : sans hôte, Keycloak refuse toute
+  # demande (« Host not trusted »). Avec des hôtes (opt-in de l'opérateur, ex. claude.ai), seules
+  # les redirect_uris vers ces hôtes passent, mais un client sans redirect_uri (client_credentials)
+  # passe aussi et obtient un jeton /mcp de compte de service (vérifié sur 26.8.2) : risque accepté
+  # par l'opt-in, documenté dans deploy/keycloak/README.md.
+  local kc="$1" hosts="$2" host id must_match=true list="" sep="" items=()
+  if [ -n "$hosts" ]; then
+    must_match=false # les clients MCP (claude.ai…) s'enregistrent depuis des IP arbitraires
+    IFS=',' read -ra items <<<"$hosts" # tableau, jamais de globbing sur `*.domaine`
+    for host in "${items[@]}"; do
+      [[ "$host" =~ ^(\*\.)?[A-Za-z0-9.-]+$ ]] || {
+        echo "✗ KEYCLOAK_MCP_DCR_TRUSTED_HOSTS : hôte invalide « ${host} »." >&2
+        return 1
+      }
+      list="${list}${sep}\"${host}\""
+      sep=","
+    done
+  fi
+  # `trusted-hosts=[]` vide bien la liste (vérifié sur 26.8.2, mise à jour comme création).
+  local settings=(-s "config.\"host-sending-registration-request-must-match\"=[\"${must_match}\"]"
+    -s 'config."client-uris-must-match"=["true"]' -s "config.\"trusted-hosts\"=[${list}]")
+  # --import-realm n'écrase jamais un realm existant : politique réalignée à chaque install/montée,
+  # recréée si un opérateur l'a supprimée (sans elle, le DCR anonyme n'a plus de filtre d'hôte).
+  id="$($COMPOSE exec -T keycloak "$kc" get components -r geostudio -q "type=${DCR_POLICY_TYPE}" \
+    -q "name=Trusted Hosts" | jq -r '.[0].id // empty')"
+  if [ -n "$id" ]; then
+    $COMPOSE exec -T keycloak "$kc" update "components/${id}" -r geostudio "${settings[@]}" >/dev/null
+  else
+    $COMPOSE exec -T keycloak "$kc" create components -r geostudio -s "name=Trusted Hosts" \
+      -s providerId=trusted-hosts -s "providerType=${DCR_POLICY_TYPE}" -s subType=anonymous \
+      "${settings[@]}" >/dev/null
+  fi
 }
 
 SHELL_SCOPES_OUT_FILTER='.[] | select(.name | IN("address", "phone", "offline_access", "microprofile-jwt")) | .id'

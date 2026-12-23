@@ -1,6 +1,6 @@
 # Auto-évaluation de sécurité GeoStudio 1.0
 
-<!-- asvs: conforme=121 partiel=85 non-conforme=15 non-applicable=32 -->
+<!-- asvs: conforme=122 partiel=84 non-conforme=15 non-applicable=32 -->
 
 ## Déclaration
 
@@ -32,7 +32,7 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
 ## Résultats
 
 - ASVS niveau 2 : 253 exigences évaluées, décompte en commentaire de tête de page (recalculé par
-  `core/tests/test_security_self_assessment.py`) : 121 conformes, 85 partielles,
+  `core/tests/test_security_self_assessment.py`) : 122 conformes, 84 partielles,
   15 non conformes, 32 non applicables.
 - Alertes CodeQL, Dependabot et secret scanning : la porte V7 exige **0 alerte ouverte** au tag ; une alerte
   rejetée l'est avec une justification écrite dans GitHub. État constaté le 2026-12-08 : voir « Écarts
@@ -50,7 +50,7 @@ chaque exigence sont dans la [matrice](asvs-l2.md). « post-1.0 » : écart assu
 | Exigences | Suivi |
 |---|---|
 | partiel : V13.4.5 | REV-414, REV-452 |
-| partiel : V10.4.6, V10.4.7, V10.7.1 | REV-415 |
+| partiel : V10.4.6, V10.7.1 | REV-415 |
 | partiel : V16.4.2 | REV-416 |
 | partiel : V6.1.2, V6.2.3, V6.2.11, V6.2.12 | REV-418 |
 | non conforme : V6.3.3 ; partiel : V6.5.5, V6.8.4, V10.3.4 | REV-419 |
@@ -109,7 +109,7 @@ Repris du [modèle de menace](modele-de-menace.md#risques-résiduels) :
 4. Désactivation non instantanée.
 5. DAST en mode mock.
 6. Admin du realm `master` sans OTP imposé.
-7. Enregistrement dynamique de clients (DCR) ouvert.
+7. Enregistrement dynamique de clients (DCR) : fermé par défaut, opt-in documenté.
 8. `app.audit_maintenance` positionnable par le runtime.
 
 ## Signaler une vulnérabilité

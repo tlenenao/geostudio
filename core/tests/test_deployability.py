@@ -3122,7 +3122,9 @@ def test_prod_traefik_reaches_docker_only_through_a_read_only_socket_proxy():
 
 
 def test_keycloak_realm_scopes_dynamic_client_registration_with_trusted_hosts():
-    """P08.08 : DCR anonyme cadré (hôtes des redirect_uris) et documenté."""
+    """REV-415 : DCR anonyme fermé par défaut (aucun hôte de confiance, hôte émetteur exigé :
+    Keycloak répond « Host not trusted » à toute demande, vérifié sur 26.8.2) ; l'ouverture est
+    un opt-in de l'opérateur (KEYCLOAK_MCP_DCR_TRUSTED_HOSTS, ligne commentée), documenté."""
     realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
     policies = realm["components"][
         "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy"
@@ -3131,8 +3133,13 @@ def test_keycloak_realm_scopes_dynamic_client_registration_with_trusted_hosts():
         p for p in policies if p["providerId"] == "trusted-hosts" and p["subType"] == "anonymous"
     ]
     assert len(trusted) == 1
-    assert trusted[0]["config"]["client-uris-must-match"] == ["true"]
-    assert "Trusted Hosts" in (REPO / "deploy/keycloak/README.md").read_text()
+    config = trusted[0]["config"]
+    assert config.get("trusted-hosts", []) == []
+    assert config["host-sending-registration-request-must-match"] == ["true"]
+    assert config["client-uris-must-match"] == ["true"]
+    assert "KEYCLOAK_MCP_DCR_TRUSTED_HOSTS" not in documented_env_vars(include_commented=False)
+    assert "KEYCLOAK_MCP_DCR_TRUSTED_HOSTS" in documented_env_vars()
+    assert "KEYCLOAK_MCP_DCR_TRUSTED_HOSTS" in (REPO / "deploy/keycloak/README.md").read_text()
 
 
 # ─── P17 : passerelle d'administration (RC-14) ─────────────────────────

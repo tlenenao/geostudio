@@ -223,7 +223,7 @@
 | V10.4.4 | conforme | geostudio-shell n'autorise que le flux code avec PKCE, sans implicite ni ROPC (`deploy/keycloak/geostudio-realm.json:719`) ; ROPC coupé aussi sur admin-cli (`deploy/keycloak/geostudio-realm.json:600`) (REV-421 fermé) |
 | V10.4.5 | conforme | Rotation des jetons de rafraîchissement à usage unique (revokeRefreshToken, refreshTokenMaxReuse 0, `deploy/keycloak/geostudio-realm.json:6`) ; vérifié sur Keycloak 26.8.2 jetable : un refresh rejoué est refusé et révoque la session du client (REV-421 fermé) |
 | V10.4.6 | partiel | PKCE S256 exigé pour geostudio-shell (`deploy/keycloak/geostudio-realm.json:725`) ; aucune politique cliente n'impose PKCE aux clients MCP enregistrés dynamiquement (`deploy/keycloak/geostudio-realm.json:2448`) (REV-415) |
-| V10.4.7 | partiel | Enregistrement dynamique anonyme encadré par Trusted Hosts (`deploy/keycloak/geostudio-realm.json:1477`), Consent Required et Max Clients ; hôtes acceptés sans jeton initial ni avertissement de client non vérifié (REV-415) |
+| V10.4.7 | conforme | Enregistrement dynamique anonyme fermé par défaut : politique Trusted Hosts sans hôte de confiance, hôte émetteur exigé (`deploy/keycloak/geostudio-realm.json:1487`), réalignée à chaque installation et montée (`scripts/lib/common.sh:295`) ; ouverture = opt-in de l'opérateur (KEYCLOAK_MCP_DCR_TRUSTED_HOSTS), risque documenté dans `deploy/keycloak/README.md` (REV-415) |
 | V10.4.8 | conforme | Jetons de rafraîchissement bornés par ssoSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:11`) et, hors ligne, par offlineSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:16`) ; offline_access retiré des scopes du shell (`deploy/keycloak/geostudio-realm.json:754`) (REV-421 fermé) |
 | V10.4.9 | conforme | Console de compte Keycloak active (`deploy/keycloak/geostudio-realm.json:532`) et exposée sous /auth (`docker-compose.prod.yml:86`) : l'utilisateur y ferme ses sessions et révoque l'accès d'une application (comportement natif de Keycloak 26) |
 | V10.4.10 | conforme | Le client confidentiel geostudio-identity-sync s'authentifie par secret à l'endpoint de jeton (`core/app/compliance/identity_sync.py:45`), créé confidentiel (`scripts/lib/common.sh:301`) |
@@ -235,7 +235,7 @@
 | V10.5.5 | non applicable | Pas de déconnexion back-channel OIDC côté RP : aucune URL backchannel.logout.url sur geostudio-shell (`deploy/keycloak/geostudio-realm.json:724`) ni dans le cœur |
 | V10.6.1 | conforme | Flux implicite désactivé (implicitFlowEnabled false, `deploy/keycloak/geostudio-realm.json:718`), le shell n'utilise que response_type code (`shell/src/auth/OidcAuthProvider.tsx:110`) |
 | V10.6.2 | conforme | oidc-client-ts envoie id_token_hint à signoutRedirect (`shell/src/auth/OidcAuthProvider.tsx:51`), redirections après déconnexion listées (`deploy/keycloak/geostudio-realm.json:728`) ; sans indice, Keycloak 26 demande confirmation |
-| V10.7.1 | partiel | Consentement imposé aux clients enregistrés dynamiquement (`deploy/keycloak/geostudio-realm.json:1509`), pas au client de première partie geostudio-shell ; hôtes de confiance larges (REV-415) |
+| V10.7.1 | partiel | Consentement imposé aux clients enregistrés dynamiquement (`deploy/keycloak/geostudio-realm.json:1509`), pas au client de première partie geostudio-shell (REV-415) |
 | V10.7.2 | conforme | L'écran de consentement explique le scope d'écriture (« Écrire dans GeoStudio en votre nom… », `deploy/keycloak/geostudio-realm.json:920`), Keycloak affiche le client concerné |
 | V10.7.3 | conforme | Console de compte active (`deploy/keycloak/geostudio-realm.json:532`) et exposée (`docker-compose.prod.yml:86`) : voir et retirer les accès accordés aux applications (comportement natif de Keycloak 26) |
 
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 121 |
-| partiel | 85 |
+| conforme | 122 |
+| partiel | 84 |
 | non conforme | 15 |
 | non applicable | 32 |
 | total | 253 |

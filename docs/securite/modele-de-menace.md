@@ -60,7 +60,7 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 
 | STRIDE | Menace | Mitigation en place | Risque résiduel |
 |---|---|---|---|
-| U | Jeton REST rejoué sur `/mcp` | audience distincte `CORE_MCP_AUDIENCE` (`core/app/mcp/auth.py:22`) | DCR anonyme ouvert (risque résiduel 7) |
+| U | Jeton REST rejoué sur `/mcp` | audience distincte `CORE_MCP_AUDIENCE` (`core/app/mcp/auth.py:22`) | DCR anonyme rouvert par l'opérateur (risque résiduel 7) |
 | A | Agent IA qui écrit sans consentement | scope `mcp:write` exigé par outil d'écriture (`core/app/mcp/tools/harness.py:79`) ; écritures du copilote confirmées par jeton HMAC | — |
 | R | Appel d'outil non tracé | une ligne `mcp.tool_call` par appel (`core/app/mcp/tools/harness.py:11`) | — |
 | D | Fuite de données par un outil | outils exécutés avec les permissions de l'utilisateur (`can()`), masquage GAP-22 | — |
@@ -162,7 +162,7 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 | É | Prise d'un compte administrateur GeoStudio | OTP obligatoire pour le rôle `geostudio-admin` (sous-flux conditionnel, `deploy/keycloak/geostudio-realm.json:2255`, `scripts/lib/common.sh:224`) | Console `/auth/admin` exposée selon l'entrée réseau (risque résiduel 6) |
 | R | Désactivation sans effet côté cœur | synchro chaque minute : désactivé → refusé partout, clés d'API, liens, jetons et webhooks révoqués (`core/app/compliance/identity_sync.py:116`, `core/app/apikeys/service.py:158`) | ≤ ~60 s |
 | D | Base Keycloak lue par le cœur | base `keycloak` séparée, rôle dédié (`core/scripts/db_roles.py:17`) | — |
-| A, DoS | Client de synchro en lecture seule (`view-users`) ; anti-brute-force | DCR anonyme (risque résiduel 7) |
+| A, DoS | Client de synchro en lecture seule (`view-users`) ; anti-brute-force | DCR anonyme rouvert par l'opérateur (risque résiduel 7) |
 
 ### base de données (rôles séparés, RLS, audit append-only)
 
@@ -193,8 +193,10 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 6. ~~Admin du realm `master` sans OTP imposé~~ : fermé par S02 (REV-414) — action requise
    CONFIGURE_TOTP sur `admin`, scripts par le client de service `geostudio-automation` ; reste
    la console `/auth/admin` exposée selon l'entrée réseau.
-7. **Enregistrement dynamique de clients (DCR) ouvert** pour les clients MCP (politique
-   `trusted-hosts` anonyme, `deploy/keycloak/geostudio-realm.json:1478`) : REV-415.
+7. ~~Enregistrement dynamique de clients (DCR) ouvert~~ : fermé par défaut par S04 (REV-415,
+   `deploy/keycloak/geostudio-realm.json:1487`). L'opt-in `KEYCLOAK_MCP_DCR_TRUSTED_HOSTS` le
+   rouvre : un client `client_credentials` anonyme obtient alors un jeton `/mcp` de compte de
+   service (`deploy/keycloak/README.md`) ; restent PKCE non imposé aux clients MCP enregistrés.
 8. **`app.audit_maintenance` positionnable par le runtime** (rétention, effacement RGPD) : un
    attaquant maître du runtime peut réécrire l'audit dans sa transaction ; ancrage externe de la
    chaîne différé (SEC-15) : REV-416.

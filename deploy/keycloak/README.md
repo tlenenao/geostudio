@@ -102,18 +102,38 @@ Voir aussi le runbook
 
 ## Enregistrement dynamique de clients (DCR) : surface d'onboarding MCP
 
-`POST /realms/geostudio/clients-registrations/openid-connect` est ouvert
-**volontairement** : c'est ce qui permet à un client MCP (Claude, un client
-OAuth 2.1 + PKCE) de s'enregistrer seul. Un client ainsi créé reçoit
-l'audience `geostudio-mcp` (jeton accepté par `/mcp`, refusé par l'API REST).
+`POST /realms/geostudio/clients-registrations/openid-connect` est **fermé par
+défaut** (REV-415) : la politique anonyme **Trusted Hosts** n'a aucun hôte de
+confiance et exige que l'hôte émetteur en soit un, Keycloak répond donc 403
+(« Host not trusted ») à toute demande anonyme. `install.sh` et `upgrade.sh`
+réalignent cette politique à chaque passage (`sync_mcp_dcr_policy`,
+`scripts/lib/common.sh`) et la recréent si elle a été supprimée : une
+ouverture faite à la main dans la console est donc annulée à la montée
+suivante, seule la variable ci-dessous la rend durable.
 
-Il est cadré par la politique **Trusted Hosts** (anonyme) du realm :
-`client-uris-must-match=true`, les `redirect_uris` demandées doivent pointer
-un hôte de la liste (`localhost`, `127.0.0.1`, `claude.ai`) — vérifié contre
-Keycloak 24.0.5 : `localhost` et `claude.ai` donnent 201, un hôte tiers 403.
-S'ajoutent *Max Clients* (200) et *Consent Required*. Pour autoriser un autre
-client MCP : *Realm settings → Client registration → Client registration
-policies → Anonymous access policies → Trusted Hosts* (ou modifier
-`geostudio-realm.json`). Comme pour tout réglage du realm, ce fichier ne
-s'applique qu'à une installation neuve (cf. section précédente) : sur une
-instance existante, ajouter la politique à la main dans la console.
+Pourquoi : ouvert, n'importe qui sur Internet peut enregistrer un client
+**sans `redirect_uri`** et de type `client_credentials` (le filtre d'hôte ne
+porte que sur les URI présentes), puis obtenir un jeton d'audience
+`geostudio-mcp` pour le compte de service de ce client — vérifié sur
+Keycloak 26.8.2. `/mcp` l'accepte et crée l'utilisateur correspondant dans
+l'organisation par défaut, qui voit alors ce qu'un utilisateur authentifié
+voit.
+
+Pour connecter un client MCP, au choix :
+
+1. **Recommandé** : créer le client à la main (console → *Clients → Create
+   client*, client public + PKCE ou confidentiel, `redirect_uri` exacte du
+   client MCP, scope optionnel `mcp:write` si l'écriture est voulue) et saisir
+   son identifiant dans le client MCP (Claude : réglages avancés du
+   connecteur). Aucun DCR n'est nécessaire.
+2. **Jeton d'accès initial** : *Realm settings → Client registration →
+   Initial access token* ; le client MCP s'enregistre avec ce jeton (politiques
+   *authenticated*), le DCR anonyme reste fermé.
+3. **Opt-in anonyme** : `KEYCLOAK_MCP_DCR_TRUSTED_HOSTS=claude.ai,localhost`
+   dans `.env`, puis relancer `scripts/upgrade.sh` (ou `install.sh`). Seules
+   les `redirect_uris` vers ces hôtes passent, l'hôte émetteur n'est plus
+   vérifié (les clients MCP appellent depuis des IP arbitraires), *Max
+   Clients* (200) et *Consent Required* restent en place. **Le risque
+   ci-dessus (client `client_credentials` anonyme) est alors accepté** : à
+   réserver à une instance dont l'organisation par défaut ne contient rien de
+   lisible par tout utilisateur authentifié.

@@ -49,6 +49,8 @@ case "$*" in
       case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "${FAKE_KC_FAIL_MSG:-boom}" >&2; exit 1 ;; esac
     fi
     case "$*" in
+      *"get components"*"ClientRegistrationPolicy"*)
+        [ "${FAKE_KC_DCR_POLICY_EXISTS:-0}" = "1" ] && echo '[{"id":"dcr-policy-id"}]' || echo '[]' ;;
       *"get components"*) echo '[]' ;;
       *"get users/master-admin-id/credentials"*) echo '[{"type":"password"}]' ;;
       *"get users/master-admin-id"*) echo '{"id":"master-admin-id"}' ;;
@@ -526,6 +528,48 @@ def test_upgrade_hardens_realm_clients_and_tokens(upgrade_workdir):
         line.endswith("-r geostudio -s directAccessGrantsEnabled=false")
         for line in log.splitlines()
     )
+
+
+DCR_CLOSED = (
+    '-s config."host-sending-registration-request-must-match"=["true"] '
+    '-s config."client-uris-must-match"=["true"] -s config."trusted-hosts"=[]'
+)
+
+
+def test_upgrade_closes_anonymous_dcr_by_default(upgrade_workdir):
+    """REV-415 : le DCR anonyme d'une instance existante est fermé (politique Trusted Hosts sans
+    hôte, hôte émetteur exigé), et la politique est recréée si elle a été supprimée."""
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_DCR_POLICY_EXISTS="1")
+    assert result.returncode == 0, result.stderr
+    assert f"update components/dcr-policy-id -r geostudio {DCR_CLOSED}" in log
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert "create components -r geostudio -s name=Trusted Hosts -s providerId=trusted-hosts" in log
+    assert f"-s subType=anonymous {DCR_CLOSED}" in log
+
+
+def test_upgrade_opens_dcr_only_for_the_hosts_the_operator_lists(upgrade_workdir):
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write("KEYCLOAK_MCP_DCR_TRUSTED_HOSTS=claude.ai,localhost\n")
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_DCR_POLICY_EXISTS="1")
+    assert result.returncode == 0, result.stderr
+    assert (
+        "update components/dcr-policy-id -r geostudio "
+        '-s config."host-sending-registration-request-must-match"=["false"] '
+        '-s config."client-uris-must-match"=["true"] '
+        '-s config."trusted-hosts"=["claude.ai","localhost"]'
+    ) in log
+
+
+def test_upgrade_rejects_an_invalid_dcr_host(upgrade_workdir):
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write('KEYCLOAK_MCP_DCR_TRUSTED_HOSTS=claude.ai,"]evil\n')
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_DCR_POLICY_EXISTS="1")
+    assert result.returncode == 1
+    assert "hôte invalide" in result.stderr
+    assert "components/dcr-policy-id" not in log
 
 
 def test_upgrade_without_public_host_keeps_redirects_but_hardens_scopes(upgrade_workdir):

@@ -583,6 +583,18 @@ def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_work
     ) in log
 
 
+def test_install_closes_anonymous_dcr(install_workdir, fake_bin_path):
+    """REV-415 : l'installeur (re)pose la politique Trusted Hosts fermée (aucun hôte)."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        "-s subType=anonymous "
+        '-s config."host-sending-registration-request-must-match"=["true"] '
+        '-s config."client-uris-must-match"=["true"] -s config."trusted-hosts"=[]'
+    ) in log
+
+
 def test_install_disables_demo_accounts_and_the_password_grant(install_workdir, fake_bin_path):
     """AUD-132 : le realm importé en production crée alice/bob (Demo1234!) et
     laisse le flux mot de passe ouvert sur le client public du shell."""
