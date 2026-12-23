@@ -248,6 +248,43 @@ describe("CopilotChat", () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("REV-543 : la réponse s'affiche mot à mot, remise à zéro à chaque outil", async () => {
+    let finish: (r: unknown) => void = () => {};
+    const copilotTurn = vi.fn(
+      (
+        _i: unknown,
+        _p: unknown,
+        onStep: (t: string) => void,
+        _s: AbortSignal,
+        onToken: (t: string) => void,
+      ) => {
+        onToken("Je cherche");
+        onStep("search_catalog");
+        onToken("Trou");
+        onToken("vé");
+        return new Promise((resolve) => (finish = resolve));
+      },
+    );
+    render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="sql_lab"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={vi.fn()}
+        />
+      </ItemClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByText("Trouvé")).toBeInTheDocument();
+    expect(screen.queryByText(/Je cherche/)).not.toBeInTheDocument();
+    finish({ reply: "Trouvé !", clientOps: [] });
+    expect(await screen.findByText("Trouvé !")).toBeInTheDocument();
+    expect(screen.queryByText("Trouvé")).not.toBeInTheDocument();
+  });
+
   it("un outil sans libellé connu est annoncé par un libellé générique", async () => {
     const copilotTurn = vi.fn((_i: unknown, _p: unknown, onStep: (t: string) => void) => {
       onStep("future_tool");

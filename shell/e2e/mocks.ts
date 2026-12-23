@@ -1501,9 +1501,16 @@ export async function mockCopilotTurn(
 ): Promise<void> {
   await page.route("https://core.test/v1/copilot/turn/stream", async (route) => {
     const { message } = route.request().postDataJSON() as { message: string };
+    const result = reply(message);
+    // REV-543 : le texte arrive aussi mot à mot (`token`), avant le résultat qui le remplace.
+    const tokens = String(result.reply ?? "")
+      .split(/(?<= )/)
+      .map((text) => `event: token\ndata: ${JSON.stringify({ text })}\n\n`)
+      .join("");
     const body =
       'event: step\ndata: {"tool":"search_catalog"}\n\n' +
-      `event: result\ndata: ${JSON.stringify(reply(message))}\n\n`;
+      tokens +
+      `event: result\ndata: ${JSON.stringify(result)}\n\n`;
     await fulfillRaw(route, { status: 200, contentType: "text/event-stream", body });
   });
 }

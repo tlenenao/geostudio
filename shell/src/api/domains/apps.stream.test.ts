@@ -27,6 +27,22 @@ test("GEO-19 : les étapes arrivent avant le résultat", async () => {
   expect(result.reply).toBe("Trouvé");
 });
 
+test("REV-543 : les jetons sont relayés dans l'ordre avant le résultat", async () => {
+  server.use(
+    http.post("https://core.test/v1/copilot/turn/stream", () =>
+      sse([
+        'event: token\ndata: {"text": "Bon"}\n\n',
+        'event: token\ndata: {"text": "jour"}\n\n',
+        'event: result\ndata: {"reply": "Bonjour", "clientOps": []}\n\n',
+      ]),
+    ),
+  );
+  const onToken = vi.fn();
+  const result = await mk().copilotTurn(undefined, body, vi.fn(), undefined, onToken);
+  expect(onToken.mock.calls).toEqual([["Bon"], ["jour"]]);
+  expect(result.reply).toBe("Bonjour");
+});
+
 test("un événement error devient une erreur avec son statut", async () => {
   server.use(
     http.post("https://core.test/v1/copilot/turn/stream", () =>

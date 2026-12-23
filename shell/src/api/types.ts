@@ -1029,6 +1029,8 @@ export interface ItemClient {
     /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
     onStep?: (tool: string) => void,
     signal?: AbortSignal,
+    /** REV-543 : fragments du texte de la réponse, mot à mot (flux seulement). */
+    onToken?: (text: string) => void,
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;

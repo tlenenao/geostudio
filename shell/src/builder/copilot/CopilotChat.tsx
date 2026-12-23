@@ -170,6 +170,9 @@ export function CopilotChat({
   const [error, setError] = useState<string | null>(null);
   // GEO-19 : dernier outil annoncé par le flux ; le tour en cours est annulé au démontage.
   const [step, setStep] = useState<string | null>(null);
+  // REV-543 : texte de la réponse reçu mot à mot ; remis à zéro à chaque outil (le texte qui
+  // précède un appel d'outil n'est pas la réponse finale), remplacé par la réponse complète.
+  const [draft, setDraft] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
   const [lastOpsSummary, setLastOpsSummary] = useState<string[]>([]);
@@ -298,9 +301,14 @@ export function CopilotChat({
           surface,
         },
         (tool) => {
-          if (!ac.signal.aborted) setStep(tool);
+          if (ac.signal.aborted) return;
+          setStep(tool);
+          setDraft("");
         },
         ac.signal,
+        (fragment) => {
+          if (!ac.signal.aborted) setDraft((d) => d + fragment);
+        },
       );
       if (ac.signal.aborted) return;
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
@@ -354,6 +362,7 @@ export function CopilotChat({
       onExchange?.({ message, opsCount: 0, status: "error" });
     } finally {
       setStep(null);
+      setDraft("");
       setSending(false);
     }
   }
@@ -371,6 +380,8 @@ export function CopilotChat({
             {m.content}
           </p>
         ))}
+        {/* Sans aria-live : une annonce par jeton noierait le lecteur d'écran. */}
+        {sending && draft && <p className="text-ink-2">{draft}</p>}
       </div>
       {ephemeral && queryClient && (
         // Carte bornée, nommée par la réponse qui l'introduit ; atteignable au clavier (§ 9).

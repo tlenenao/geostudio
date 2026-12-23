@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Copilot word-by-word replies (REV-543)**: `POST /v1/copilot/turn/stream` emits `token` events while the
+  model answers (provider called with `stream: true`, partial `tool_calls` reassembled); the shell shows the reply
+  as it arrives. An LLM call cut by an SSE disconnect or the turn deadline now records an estimated usage
+  (~4 characters per token) instead of none (REV-548).
 
 ### Changed
 

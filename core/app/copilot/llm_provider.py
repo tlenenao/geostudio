@@ -4,8 +4,10 @@ app.search.providers.EmbeddingProvider (SP-7) : un provider HTTP compatible
 OpenAI pour la production, un provider déterministe sans réseau pour
 dev/test/mock (CORE_LLM_PROVIDER=fake, ou absent)."""
 
+import contextlib
 import json
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -16,6 +18,9 @@ from app.settings import get_settings
 
 # Plafond par appel, sous le budget global du tour (app.copilot.routes).
 LLM_CALL_TIMEOUT_SECONDS = 30.0
+
+# REV-543 : reçoit chaque fragment de texte d'une réponse diffusée.
+OnToken = Callable[[str], Awaitable[None]]
 
 
 class LLMNotConfiguredError(ValueError):
@@ -71,13 +76,57 @@ def parse_chat_message(message: dict[str, Any]) -> tuple[str, list[ToolCall]]:
     return text, calls
 
 
+async def _read_stream(
+    response: httpx.Response, on_token: OnToken
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Flux SSE chat-completions -> (message complet, usage). Les `tool_calls` arrivent en
+    fragments indexés (id et nom au premier, `arguments` concaténés ensuite)."""
+    text: list[str] = []
+    calls: dict[int, dict[str, Any]] = {}
+    usage: dict[str, Any] = {}
+    async for line in response.aiter_lines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            break
+        chunk = json.loads(data)
+        usage = chunk.get("usage") or usage
+        for choice in chunk.get("choices") or []:
+            delta = choice.get("delta") or {}
+            if delta.get("content"):
+                text.append(delta["content"])
+                await on_token(delta["content"])
+            for tc in delta.get("tool_calls") or []:
+                # Sans `index` (Ollama), chaque fragment est un appel entier.
+                idx = tc["index"] if "index" in tc else len(calls)
+                call = calls.setdefault(idx, {"function": {"arguments": ""}})
+                if tc.get("id"):
+                    call["id"] = tc["id"]
+                fn = tc.get("function") or {}
+                if fn.get("name"):
+                    call["function"]["name"] = fn["name"]
+                args = fn.get("arguments")
+                if isinstance(args, dict):  # objet déjà décodé, cf. parse_chat_message
+                    call["function"]["arguments"] = args
+                else:
+                    call["function"]["arguments"] += args or ""
+    message = {"content": "".join(text), "tool_calls": [calls[i] for i in sorted(calls)]}
+    return message, usage
+
+
 class LLMProvider(Protocol):
     # Asynchrone par contrat : un `chat` bloquant gèlerait la boucle
     # d'événements de tout le process (la stack tourne sans `--workers`) et
     # ne serait pas annulable, donc l'échéance du tour ne ferait que cesser
     # de l'attendre au lieu de l'interrompre.
+    # `on_token` (REV-543) : réponse diffusée, chaque fragment de texte lui est passé avant le
+    # retour du tour complet (même LLMTurn qu'en mode non diffusé).
     async def chat(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        on_token: OnToken | None = None,
     ) -> LLMTurn: ...
 
 
@@ -91,9 +140,16 @@ class FakeLLMProvider:
         self._responses = responses or [LLMTurn(text="(réponse simulée)")]
         self._i = 0
 
-    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMTurn:
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        on_token: OnToken | None = None,
+    ) -> LLMTurn:
         turn = self._responses[min(self._i, len(self._responses) - 1)]
         self._i += 1
+        if on_token is not None and turn.text:
+            await on_token(turn.text)
         return turn
 
 
@@ -121,7 +177,16 @@ class OpenAICompatibleLLMProvider:
         # peu face à la latence d'un aller-retour LLM.
         self._client = http_client
 
-    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMTurn:
+    @property
+    def model(self) -> str:
+        return self._model
+
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        on_token: OnToken | None = None,
+    ) -> LLMTurn:
         # Les outils arrivent en forme MCP/shell ({name, description,
         # inputSchema}) ; l'API chat-completions attend {name, description,
         # parameters}. Sans cette conversion, un vrai fournisseur rejette la
@@ -144,18 +209,33 @@ class OpenAICompatibleLLMProvider:
             payload["temperature"] = self._temperature
         if self._max_tokens is not None:
             payload["max_tokens"] = self._max_tokens
+        if on_token is not None:
+            # Sans `include_usage`, l'API OpenAI ne rapporte aucun usage en flux (quota faussé).
+            payload["stream"] = True
+            payload["stream_options"] = {"include_usage": True}
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
-        if self._client is not None:
-            response = await self._client.post(self._api_url, headers=headers, json=payload)
-        else:
-            async with build_guarded_async_client(
-                timeout=LLM_CALL_TIMEOUT_SECONDS, instance=self._instance
-            ) as client:
-                response = await client.post(self._api_url, headers=headers, json=payload)
-        response.raise_for_status()
-        body = response.json()
-        text, tool_calls = parse_chat_message(body["choices"][0]["message"])
-        usage = body.get("usage") or {}
+        async with contextlib.AsyncExitStack() as stack:
+            client = self._client
+            if client is None:
+                client = await stack.enter_async_context(
+                    build_guarded_async_client(
+                        timeout=LLM_CALL_TIMEOUT_SECONDS, instance=self._instance
+                    )
+                )
+            response = await stack.enter_async_context(
+                client.stream("POST", self._api_url, headers=headers, json=payload)
+            )
+            response.raise_for_status()
+            # Un serveur qui ignore `stream` répond en JSON entier : lu comme tel.
+            if on_token is None or response.headers.get("content-type", "").startswith(
+                "application/json"
+            ):
+                body = json.loads(await response.aread())
+                message = body["choices"][0]["message"]
+                usage = body.get("usage") or {}
+            else:
+                message, usage = await _read_stream(response, on_token)
+        text, tool_calls = parse_chat_message(message)
         return LLMTurn(
             text=text,
             tool_calls=tool_calls,
