@@ -1,7 +1,24 @@
-import type { Locator, Page } from "@playwright/test";
+import { test, type Locator, type Page } from "@playwright/test";
 import type { components } from "../src/api/generated/core-schema";
 import { E2E_BASEMAP_STYLE, routeE2eBasemap } from "./fixtures/mapStyle";
 import { fulfillNoContent, fulfillRaw, fulfillTyped } from "./typedRoute";
+
+// Garde d'herméticité : hôtes que le navigateur peut joindre sans mock explicite.
+// - localhost / 127.0.0.1 : serveur de prévisualisation et serveur de widgets (PW_PORT…) ;
+// - core.test : cœur factice, routé par mockCore et les specs (une route manquante y lève
+//   la bannière de connectivité, comportement testé par client-errors) ;
+// Les fonds de carte (basemap.test et les fonds tiers de l'app : IGN, demotiles, CARTO) sont
+// servis localement par fixtures/mapStyle.ts, route posée après la garde.
+// Tout autre hôte (minio.test ou external.test non routés, tuiles d'un service tiers…) est avorté et fait échouer
+// le test en le nommant : une dépendance à Internet ne revient jamais en silence.
+const ALLOWED_HOSTS = new Set(["localhost", "127.0.0.1", "core.test"]);
+let blockedRequests: string[] = [];
+test.afterEach(() => {
+  const blocked = [...new Set(blockedRequests)].slice(0, 10);
+  blockedRequests = [];
+  if (blocked.length)
+    throw new Error(`requêtes vers un hôte non mocké (garde mockCore) :\n${blocked.join("\n")}`);
+});
 
 type Schemas = components["schemas"];
 type ItemRead = Schemas["ItemRead"];
@@ -416,6 +433,16 @@ export async function bindTemplateSources(dialog: Locator) {
 }
 
 export async function mockCore(page: Page) {
+  // Enregistrée en premier, donc consultée en dernier : toute route posée ensuite (par un
+  // spec pour minio.test, external.test…) passe avant elle.
+  blockedRequests = [];
+  await page.route(
+    (url) => /^https?:$/.test(url.protocol) && !ALLOWED_HOSTS.has(url.hostname),
+    (route) => {
+      blockedRequests.push(`${route.request().method()} ${route.request().url()}`);
+      return route.abort("blockedbyclient");
+    },
+  );
   await routeE2eBasemap(page);
   // P22 : une requête cœur non mockée échoue en CoreUnreachableError et lève la
   // bannière de connectivité (suivi par requête, plus levée par le premier
