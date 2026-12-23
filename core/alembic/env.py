@@ -44,6 +44,10 @@ def run_migrations_offline() -> None:
 
 def _guard_destructive_downgrade(connection) -> None:
     """AUD-192 : refuse, avant toute étape, un downgrade qui détruirait des lignes."""
+    # `alembic current`/`check` n'ont pas de destination (get_revision_argument lèverait KeyError) :
+    # rien ne descend. scripts/upgrade.sh vérifie la tête par `alembic current`.
+    if "destination_rev" not in context.get_context().opts:
+        return
     script = ScriptDirectory.from_config(config)
     current = context.get_context().get_current_heads()
     if not current:

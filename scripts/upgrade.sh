@@ -226,8 +226,10 @@ if ! wait_core; then
   echo "$reprise" >&2
   exit 1
 fi
-if ! docker compose exec -T core alembic current 2>/dev/null | grep -q "(head)"; then
-  echo "✗ Les migrations ne sont pas à la tête (docker compose exec core alembic current)." >&2
+# Sortie d'alembic affichée en cas d'échec : masquée, un KeyError d'env.py a passé pour « pas à la tête ».
+if ! alembic_out="$(docker compose exec -T core alembic current 2>&1)" || ! grep -q "(head)" <<<"$alembic_out"; then
+  echo "✗ Les migrations ne sont pas à la tête (docker compose exec core alembic current) :" >&2
+  printf '%s\n' "$alembic_out" | tail -n 5 >&2
   echo "$reprise" >&2
   exit 1
 fi
