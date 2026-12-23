@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Data notebook (K01)** (`/analytics/notebook`): a sequence of SQL cells run through the SQL Lab sandbox, each
+  shown as a table, bar or line chart; kept per account in the browser and purged at logout.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

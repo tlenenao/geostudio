@@ -88,6 +88,9 @@ const ReportEditPage = lazy(() =>
 const SqlLabPage = lazy(() =>
   import("../pages/SqlLabPage").then((m) => ({ default: m.SqlLabPage })),
 );
+const NotebookPage = lazy(() =>
+  import("../pages/NotebookPage").then((m) => ({ default: m.NotebookPage })),
+);
 const AdminExtensionsPage = lazy(() =>
   import("../pages/AdminExtensionsPage").then((m) => ({ default: m.AdminExtensionsPage })),
 );
@@ -347,6 +350,17 @@ function routeElements() {
               deniedMessage={t("routes.analystOnly")}
             >
               <SqlLabPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/analytics/notebook"
+          element={
+            <RequirePrivilege
+              privilege="analytics.sql_lab.access"
+              deniedMessage={t("routes.analystOnly")}
+            >
+              <NotebookPage />
             </RequirePrivilege>
           }
         />

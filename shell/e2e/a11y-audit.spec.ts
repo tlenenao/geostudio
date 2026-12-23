@@ -242,6 +242,14 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "SqlLabPage");
   });
 
+  test("NotebookPage (famille Analytique, K01)", async ({ page }) => {
+    await mockCore(page);
+    await mockMe(page, ANALYST_ME);
+    await page.goto("/analytics/notebook");
+    await expect(page.getByRole("heading", { name: "Carnet de données" })).toBeVisible();
+    await runAxeAudit(page, "NotebookPage");
+  });
+
   test("DataPage (espace Données)", async ({ page }) => {
     await mockCore(page);
     await page.goto("/data");

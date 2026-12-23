@@ -26,6 +26,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.reportNew": "New report",
   "docTitle.reportEdit": "Report editor",
   "docTitle.sqlLab": "SQL Lab",
+  "docTitle.notebook": "Data notebook",
   "docTitle.adminExtensions": "Extensions",
   "docTitle.adminCollections": "Collections",
   "docTitle.adminHarvest": "Harvesting",

@@ -337,6 +337,21 @@ export const misc = {
   "referentiels.loadCommunes": "Charger les communes",
   "referentiels.loaded": "Communes chargées : la collection et sa carte sont dans le catalogue.",
   "referentiels.failed": "Chargement impossible (code invalide ou Géoplateforme injoignable).",
+  "notebook.heading": "Carnet de données",
+  "notebook.intro":
+    "Une suite de cellules SQL exécutées dans le bac à sable de SQL Lab, chacune affichée en tableau ou en graphique. Le carnet est conservé dans ce navigateur.",
+  "notebook.cellLabel": "Cellule {n}",
+  "notebook.runCell": "Exécuter la cellule {n}",
+  "notebook.removeCell": "Supprimer la cellule {n}",
+  "notebook.addCell": "Ajouter une cellule",
+  "notebook.vizLabel": "Visualisation de la cellule {n}",
+  "notebook.vizTable": "Tableau",
+  "notebook.vizBar": "Barres",
+  "notebook.vizLine": "Courbe",
+  "notebook.xLabel": "Axe X de la cellule {n}",
+  "notebook.yLabel": "Valeur de la cellule {n}",
+  "notebook.auto": "Automatique",
+  "notebook.noNumericColumn": "Aucune colonne numérique à tracer.",
 } as const;
 
 registerMessages(misc);
