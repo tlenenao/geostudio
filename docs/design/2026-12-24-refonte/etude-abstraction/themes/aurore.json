@@ -1,0 +1,224 @@
+{
+  "$description": "Look « Aurore » : chaleureux, arrondi, aéré, mouvement à ressort. Ne surcharge que ce qui change ; tout le reste vient de tokens.json.",
+  "primitive": {
+    "color": {
+      "neutral": {
+        "0": {
+          "$value": "#ffffff"
+        },
+        "25": {
+          "$value": "#fffcfa"
+        },
+        "50": {
+          "$value": "#f8f3f0"
+        },
+        "75": {
+          "$value": "#f3ece9"
+        },
+        "100": {
+          "$value": "#efe6e2"
+        },
+        "150": {
+          "$value": "#ebe0db"
+        },
+        "200": {
+          "$value": "#ddd0cb"
+        },
+        "300": {
+          "$value": "#c9babd"
+        },
+        "400": {
+          "$value": "#a5969d"
+        },
+        "500": {
+          "$value": "#8a7a83"
+        },
+        "600": {
+          "$value": "#6a5b64"
+        },
+        "700": {
+          "$value": "#4d3f48"
+        },
+        "800": {
+          "$value": "#3a2e37"
+        },
+        "820": {
+          "$value": "#2e242c"
+        },
+        "840": {
+          "$value": "#2a2029"
+        },
+        "860": {
+          "$value": "#1f171e"
+        },
+        "900": {
+          "$value": "#1d161c"
+        },
+        "950": {
+          "$value": "#22161f"
+        },
+        "1000": {
+          "$value": "#140e13"
+        }
+      },
+      "brand": {
+        "100": {
+          "$value": "#ffe3db"
+        },
+        "300": {
+          "$value": "#ffb4a3"
+        },
+        "400": {
+          "$value": "#ff8a70"
+        },
+        "600": {
+          "$value": "#b83a27"
+        },
+        "700": {
+          "$value": "#93291a"
+        },
+        "900": {
+          "$value": "#3d1a14"
+        }
+      },
+      "terrain": {
+        "land": {
+          "$value": "#f2ece2"
+        },
+        "alt": {
+          "$value": "#e6efdc"
+        },
+        "water": {
+          "$value": "#c8def0"
+        },
+        "road": {
+          "$value": "#ffffff"
+        },
+        "land-night": {
+          "$value": "#231a20"
+        },
+        "alt-night": {
+          "$value": "#2a2026"
+        },
+        "water-night": {
+          "$value": "#243146"
+        },
+        "road-night": {
+          "$value": "#3a2e37"
+        }
+      }
+    },
+    "font": {
+      "rounded": {
+        "$value": "ui-rounded, \"Nunito\", \"Ubuntu\", system-ui, sans-serif"
+      },
+      "serif": {
+        "$value": "\"Fraunces\", Georgia, \"DejaVu Serif\", serif"
+      }
+    }
+  },
+  "semantic": {
+    "shadow": {
+      "sm": {
+        "$value": "0 1px 2px rgba(60, 30, 40, 0.05), 0 4px 14px rgba(60, 30, 40, 0.07)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.35)"
+          }
+        }
+      },
+      "md": {
+        "$value": "0 10px 30px rgba(60, 30, 40, 0.12)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 10px 30px rgba(0, 0, 0, 0.5)"
+          }
+        }
+      },
+      "lg": {
+        "$value": "0 30px 80px rgba(60, 30, 40, 0.22)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 30px 80px rgba(0, 0, 0, 0.65)"
+          }
+        }
+      }
+    },
+    "radius": {
+      "sm": {
+        "$value": "{primitive.radius.md}"
+      },
+      "md": {
+        "$value": "{primitive.radius.lg}"
+      },
+      "lg": {
+        "$value": "{primitive.radius.2xl}"
+      }
+    },
+    "font": {
+      "ui": {
+        "$value": "{primitive.font.rounded}"
+      },
+      "display": {
+        "$value": "{primitive.font.serif}"
+      }
+    },
+    "type": {
+      "text-base": {
+        "$value": "1.0625rem"
+      },
+      "text-2xl": {
+        "$value": "2rem"
+      },
+      "heading-weight": {
+        "$value": "600"
+      },
+      "heading-tracking": {
+        "$value": "-0.02em"
+      }
+    },
+    "motion": {
+      "duration-base": {
+        "$value": "{primitive.duration.240}"
+      },
+      "duration-slow": {
+        "$value": "{primitive.duration.420}"
+      },
+      "ease-emphasized": {
+        "$value": "{primitive.easing.spring}"
+      }
+    },
+    "density": {
+      "control-h": {
+        "$value": "2.75rem"
+      },
+      "control-px": {
+        "$value": "1.25rem"
+      },
+      "gap": {
+        "$value": "1rem"
+      },
+      "panel-pad": {
+        "$value": "1.5rem"
+      }
+    }
+  },
+  "component": {
+    "button": {
+      "radius": {
+        "$value": "{semantic.radius.pill}"
+      },
+      "weight": {
+        "$value": "600"
+      }
+    },
+    "card": {
+      "shadow": {
+        "$value": "{semantic.shadow.md}"
+      },
+      "border-width": {
+        "$value": "0px"
+      }
+    }
+  }
+}

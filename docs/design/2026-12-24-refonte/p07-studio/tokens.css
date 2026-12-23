@@ -1,0 +1,159 @@
+/* GeoStudio — Proposition 07 « Studio » — jetons de design.
+   UN SEUL bloc :root. Clair/sombre : `color-scheme` (posé par data-theme sur <html>) pilote light-dark().
+   Changer de look = remplacer ce bloc. Aucune valeur de couleur ailleurs. */
+:root {
+  /* ===== 1. Primitifs ===== */
+  /* Gris charbon bleutés */
+  --gs-ink-0: #ffffff;
+  --gs-ink-25: #f6f7fb;
+  --gs-ink-50: #eef0f6;
+  --gs-ink-100: #e2e5ee;
+  --gs-ink-200: #cdd2e0;
+  --gs-ink-300: #a3abc0;
+  --gs-ink-400: #8a92a9;
+  --gs-ink-500: #69718a;
+  --gs-ink-600: #4d5468;
+  --gs-ink-700: #333949;
+  --gs-ink-750: #2a2f3d;
+  --gs-ink-800: #232836;
+  --gs-ink-850: #1c202c;
+  --gs-ink-900: #161923;
+  --gs-ink-925: #11141c;
+  --gs-ink-950: #0c0e14;
+  /* Accent électrique : indigo */
+  --gs-indigo-200: #cfd1ff;
+  --gs-indigo-300: #b0b3ff;
+  --gs-indigo-400: #9195fb;
+  --gs-indigo-500: #7377f6;
+  --gs-indigo-600: #5a5ee8;
+  --gs-indigo-700: #4649d0;
+  --gs-indigo-800: #3739a6;
+  --gs-indigo-50: #eceeff;
+  --gs-indigo-100: #dfe1ff;
+  /* États */
+  --gs-green-400: #4fd69c;
+  --gs-green-700: #12784f;
+  --gs-amber-400: #f2b84b;
+  --gs-amber-700: #8f5a00;
+  --gs-red-400: #ff8a8a;
+  --gs-red-700: #b42323;
+
+  /* ===== 2. Sémantiques (clair, sombre) ===== */
+  --gs-bg-app: light-dark(var(--gs-ink-25), var(--gs-ink-950));
+  --gs-bg-panel: light-dark(var(--gs-ink-0), var(--gs-ink-925));
+  --gs-bg-raised: light-dark(var(--gs-ink-0), var(--gs-ink-900));
+  --gs-bg-sunken: light-dark(var(--gs-ink-50), var(--gs-ink-950));
+  --gs-bg-hover: light-dark(var(--gs-ink-50), var(--gs-ink-850));
+  --gs-bg-active: light-dark(var(--gs-ink-100), var(--gs-ink-800));
+  --gs-bg-selected: light-dark(var(--gs-indigo-50), #1b1f3d);
+  --gs-bg-input: light-dark(var(--gs-ink-0), var(--gs-ink-950));
+  --gs-border: light-dark(var(--gs-ink-100), var(--gs-ink-800));
+  --gs-border-strong: light-dark(var(--gs-ink-200), var(--gs-ink-700));
+  --gs-border-ctl: light-dark(var(--gs-ink-400), var(--gs-ink-500));
+  --gs-text: light-dark(var(--gs-ink-900), #e9ebf3);
+  --gs-text-muted: light-dark(var(--gs-ink-600), var(--gs-ink-300));
+  --gs-text-subtle: light-dark(#5e667e, #8c94ab);
+  --gs-text-on-accent: #ffffff;
+  --gs-accent: light-dark(var(--gs-indigo-700), var(--gs-indigo-600));
+  --gs-accent-hover: light-dark(var(--gs-indigo-800), var(--gs-indigo-700));
+  --gs-accent-text: light-dark(var(--gs-indigo-700), var(--gs-indigo-300));
+  --gs-accent-soft: light-dark(var(--gs-indigo-100), #262a55);
+  --gs-focus: light-dark(var(--gs-indigo-600), var(--gs-indigo-400));
+  --gs-success-text: light-dark(var(--gs-green-700), var(--gs-green-400));
+  --gs-warning-text: light-dark(var(--gs-amber-700), var(--gs-amber-400));
+  --gs-danger-text: light-dark(var(--gs-red-700), var(--gs-red-400));
+  --gs-scrim: light-dark(rgb(17 20 28 / 0.35), rgb(4 5 9 / 0.62));
+  --gs-glass: light-dark(rgb(255 255 255 / 0.86), rgb(17 20 28 / 0.82));
+  --gs-canvas-dot: light-dark(var(--gs-ink-200), var(--gs-ink-800));
+
+  /* Carte simulée */
+  --gs-map-land: light-dark(#edeff3, #151922);
+  --gs-map-water: light-dark(#bcd3ee, #1b3150);
+  --gs-map-park: light-dark(#d4e7d3, #17302a);
+  --gs-map-building: light-dark(#dfe2ea, #1d2230);
+  --gs-map-road-casing: light-dark(#d2d6e0, #0d1017);
+  --gs-map-road: light-dark(#ffffff, #2b3142);
+  --gs-map-label: light-dark(#5d657c, #8791aa);
+  --gs-map-z1: light-dark(#c7c9ff, #5a5ee8);
+  --gs-map-z2: light-dark(#8f93f5, #7a7ef0);
+  --gs-map-z3: light-dark(#5d61e0, #a4a7ff);
+  --gs-map-point: light-dark(#0f8a5c, #4fd69c);
+  --gs-map-point-halo: light-dark(#ffffff, #0c0e14);
+
+  /* Dataviz (barres) : séquence indigo + libellés chiffrés, jamais la couleur seule */
+  --gs-chart-1: light-dark(var(--gs-indigo-700), var(--gs-indigo-400));
+  --gs-chart-2: light-dark(var(--gs-indigo-500), var(--gs-indigo-600));
+
+  /* ===== 3. Composants ===== */
+  --gs-kbd-bg: light-dark(var(--gs-ink-50), var(--gs-ink-850));
+  --gs-kbd-border: light-dark(var(--gs-ink-200), var(--gs-ink-700));
+  --gs-kbd-text: light-dark(var(--gs-ink-600), var(--gs-ink-300));
+  --gs-btn-primary-bg: var(--gs-accent);
+  --gs-btn-primary-bg-hover: var(--gs-accent-hover);
+  --gs-btn-primary-text: var(--gs-text-on-accent);
+  --gs-btn-ghost-hover: var(--gs-bg-hover);
+  --gs-card-bg: var(--gs-bg-raised);
+  --gs-card-border: var(--gs-border);
+  --gs-card-border-hover: var(--gs-border-strong);
+  --gs-tab-indicator: var(--gs-accent-text);
+  --gs-slider-track: light-dark(var(--gs-ink-200), var(--gs-ink-700));
+
+  /* ===== 4. Rayons ===== */
+  --gs-radius-xs: 4px;
+  --gs-radius-sm: 6px;
+  --gs-radius-md: 8px;
+  --gs-radius-lg: 12px;
+  --gs-radius-xl: 16px;
+  --gs-radius-full: 999px;
+
+  /* ===== 5. Ombres (anneau 1 px + halo) ===== */
+  --gs-ring: 0 0 0 1px var(--gs-border);
+  --gs-shadow-sm: 0 1px 2px rgb(8 10 20 / 0.18);
+  --gs-shadow-md: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 6px 16px -4px rgb(8 10 20 / 0.28);
+  --gs-shadow-lg: 0 0 0 1px var(--gs-border-strong), 0 24px 56px -12px rgb(8 10 20 / 0.5);
+  --gs-shadow-focus: 0 0 0 2px var(--gs-bg-panel), 0 0 0 4px var(--gs-focus);
+  --gs-glow-accent: 0 0 0 1px var(--gs-accent), 0 0 24px -4px rgb(90 94 232 / 0.45);
+
+  /* ===== 6. Espacements (base 4 px) ===== */
+  --gs-space-1: 4px;
+  --gs-space-2: 8px;
+  --gs-space-3: 12px;
+  --gs-space-4: 16px;
+  --gs-space-5: 20px;
+  --gs-space-6: 24px;
+  --gs-space-8: 32px;
+  --gs-space-10: 40px;
+  --gs-space-12: 48px;
+  --gs-topbar-h: 48px;
+  --gs-rail-w: 52px;
+  --gs-panel-w: 288px;
+  --gs-statusbar-h: 26px;
+  --gs-hit-min: 44px;
+
+  /* ===== 7. Typographie ===== */
+  --gs-font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --gs-font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --gs-text-2xs: 10.5px;
+  --gs-text-xs: 11.5px;
+  --gs-text-sm: 12.5px;
+  --gs-text-base: 13.5px;
+  --gs-text-lg: 16px;
+  --gs-text-xl: 22px;
+  --gs-text-2xl: 30px;
+  --gs-weight-regular: 400;
+  --gs-weight-medium: 500;
+  --gs-weight-semibold: 600;
+  --gs-tracking-tight: -0.015em;
+  --gs-tracking-caps: 0.06em;
+  --gs-leading: 1.45;
+
+  /* ===== 8. Mouvement ===== */
+  --gs-dur-fast: 120ms;
+  --gs-dur-base: 180ms;
+  --gs-dur-slow: 260ms;
+  --gs-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --gs-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }

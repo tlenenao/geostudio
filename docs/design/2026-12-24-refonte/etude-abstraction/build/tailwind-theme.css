@@ -1,0 +1,60 @@
+/* GÉNÉRÉ par build-tokens.mjs — ne pas éditer : modifier tokens.json ou themes/*.json */
+@theme inline {
+  --color-background: var(--gs-background);
+  --color-surface: var(--gs-surface);
+  --color-raised: var(--gs-raised);
+  --color-sunken: var(--gs-sunken);
+  --color-ink: var(--gs-ink);
+  --color-ink-2: var(--gs-ink-2);
+  --color-ink-3: var(--gs-ink-3);
+  --color-rule: var(--gs-rule);
+  --color-rule-2: var(--gs-rule-2);
+  --color-control: var(--gs-control);
+  --color-accent: var(--gs-accent);
+  --color-accent-soft: var(--gs-accent-soft);
+  --color-accent-ink: var(--gs-accent-ink);
+  --color-on-accent: var(--gs-on-accent);
+  --color-focus: var(--gs-focus);
+  --color-scrim: var(--gs-scrim);
+  --color-ai: var(--gs-ai);
+  --color-ai-soft: var(--gs-ai-soft);
+  --color-ok: var(--gs-ok);
+  --color-ok-soft: var(--gs-ok-soft);
+  --color-warn: var(--gs-warn);
+  --color-warn-soft: var(--gs-warn-soft);
+  --color-danger: var(--gs-danger);
+  --color-danger-soft: var(--gs-danger-soft);
+  --color-on-danger: var(--gs-on-danger);
+  --color-map-land: var(--gs-map-land);
+  --color-map-alt: var(--gs-map-alt);
+  --color-map-water: var(--gs-map-water);
+  --color-map-road: var(--gs-map-road);
+  --color-primary: var(--gs-primary);
+  --color-text: var(--gs-text);
+  --color-muted: var(--gs-muted);
+  --color-border: var(--gs-border);
+
+  --radius: var(--gs-radius-md);
+  --radius-sm: var(--gs-radius-sm);
+  --radius-md: var(--gs-radius-md);
+  --radius-lg: var(--gs-radius-lg);
+  --shadow: var(--gs-shadow-sm);
+  --shadow-sm: var(--gs-shadow-sm);
+  --shadow-md: var(--gs-shadow-md);
+  --shadow-lg: var(--gs-shadow-lg);
+  --font-ui: var(--gs-font-ui);
+  --font-display: var(--gs-font-display);
+  --font-mono: var(--gs-font-mono);
+  --text-xs: var(--gs-text-xs);
+  --text-sm: var(--gs-text-sm);
+  --text-base: var(--gs-text-base);
+  --text-lg: var(--gs-text-lg);
+  --text-xl: var(--gs-text-xl);
+  --text-2xl: var(--gs-text-2xl);
+  --default-transition-duration: var(--gs-duration-base);
+  --default-transition-timing-function: var(--gs-ease-standard);
+  --spacing-control: var(--gs-control-h);    /* h-control */
+  --spacing-control-x: var(--gs-control-px); /* px-control-x */
+  --spacing-panel: var(--gs-panel-pad);      /* p-panel */
+  --spacing-stack: var(--gs-gap);            /* gap-stack */
+}

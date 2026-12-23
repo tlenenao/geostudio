@@ -1,0 +1,107 @@
+/* GeoStudio — proposition 09 « Helvète ». Changer de look = remplacer ce bloc. */
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-style:normal;font-display:swap;
+  src:url("fonts/inter-tight-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-style:normal;font-display:swap;
+  src:url("fonts/inter-tight-latin-wght-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  /* ── primitifs : couleur (clair) ── */
+  --gs-paper:#ffffff;
+  --gs-ink:#0a0a0a;
+  --gs-grey-100:#f2f2ef;
+  --gs-grey-300:#d4d4cf;
+  --gs-grey-600:#595955;
+  --gs-signal:#d90000;
+  --gs-on-signal:#ffffff;
+  /* ── sémantiques ── */
+  --gs-bg:var(--gs-paper);
+  --gs-fg:var(--gs-ink);
+  --gs-fg-muted:var(--gs-grey-600);
+  --gs-surface:var(--gs-grey-100);
+  --gs-rule:var(--gs-ink);
+  --gs-rule-soft:var(--gs-grey-300);
+  --gs-accent:var(--gs-signal);
+  --gs-accent-fg:var(--gs-on-signal);
+  --gs-focus:var(--gs-signal);
+  --gs-inverse-bg:var(--gs-ink);
+  --gs-inverse-fg:var(--gs-paper);
+  /* carte simulée */
+  --gs-map-land:var(--gs-paper);
+  --gs-map-water:#e4e4e0;
+  --gs-map-road:#c4c4be;
+  --gs-map-road-major:var(--gs-ink);
+  --gs-map-zone-1:transparent;
+  --gs-map-zone-2:#ecece8;
+  --gs-map-zone-3:#b9b9b3;
+  --gs-map-zone-4:var(--gs-signal);
+  --gs-map-point:var(--gs-ink);
+  /* ── typographie ── */
+  --gs-font-sans:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --gs-fw-regular:400;
+  --gs-fw-medium:500;
+  --gs-fw-bold:700;
+  --gs-fw-black:800;
+  --gs-text-xs:0.75rem;
+  --gs-text-sm:0.875rem;
+  --gs-text-md:1rem;
+  --gs-text-lg:1.25rem;
+  --gs-text-xl:2rem;
+  --gs-text-2xl:3.5rem;
+  --gs-text-display:clamp(2.75rem,7.4vw,7.25rem);
+  --gs-lh-tight:0.94;
+  --gs-lh-snug:1.15;
+  --gs-lh-body:1.45;
+  --gs-tracking-display:-0.032em;
+  --gs-tracking-title:-0.006em;
+  --gs-tracking-caps:0.08em;
+  /* ── espacement : grille de 8 px, 12 colonnes ── */
+  --gs-u:8px;
+  --gs-space-1:8px;
+  --gs-space-2:16px;
+  --gs-space-3:24px;
+  --gs-space-4:40px;
+  --gs-space-5:64px;
+  --gs-space-6:96px;
+  --gs-gutter:24px;
+  --gs-margin:40px;
+  --gs-rule-w:1px;
+  --gs-rule-w-strong:2px;
+  --gs-rule-w-heavy:6px;
+  /* ── rayons : aucun (le point seul est rond) ── */
+  --gs-radius:0px;
+  --gs-radius-dot:50%;
+  /* ── ombres : aucune, un filet en relief ── */
+  --gs-shadow-none:none;
+  --gs-shadow-float:0 0 0 var(--gs-rule-w-strong) var(--gs-ink);
+  /* ── mouvement : net, sans rebond ── */
+  --gs-dur-fast:120ms;
+  --gs-dur:200ms;
+  --gs-dur-slow:320ms;
+  --gs-ease:cubic-bezier(0.2,0,0,1);
+  /* ── composants ── */
+  --gs-control-h:44px;
+  --gs-header-h:64px;
+  --gs-btn-bg:var(--gs-ink);
+  --gs-btn-fg:var(--gs-paper);
+  --gs-btn-primary-bg:var(--gs-signal);
+  --gs-btn-primary-fg:var(--gs-on-signal);
+  --gs-row-hover-shift:12px;
+}
+/* Seules les couleurs changent en sombre (même bloc de jetons, valeurs primitives surchargées). */
+:root[data-theme="dark"]{
+  --gs-paper:#0b0b0b;
+  --gs-ink:#f4f4f0;
+  --gs-grey-100:#181817;
+  --gs-grey-300:#363633;
+  --gs-grey-600:#a2a29c;
+  --gs-signal:#ff4b3e;
+  --gs-on-signal:#0b0b0b;
+  --gs-map-water:#1f1f1d;
+  --gs-map-road:#3a3a37;
+  --gs-map-zone-2:#1c1c1a;
+  --gs-map-zone-3:#4a4a46;
+}
+@media (max-width:760px){:root{--gs-margin:16px;--gs-gutter:16px;--gs-text-xl:1.5rem;--gs-text-2xl:2.5rem}}
+@media (prefers-reduced-motion:reduce){:root{--gs-dur-fast:0ms;--gs-dur:0ms;--gs-dur-slow:0ms;--gs-row-hover-shift:0px}}

@@ -1,0 +1,25 @@
+--- CLAIR
+texte #14202e / surface (sur land)             16.10
+texte atténué #5a6879 / surface (sur land)     5.57
+texte atténué #5a6879 / surface (sur zone flood) 4.80
+texte atténué / surface solide blanc           5.69
+texte atténué / sunken #eef2f6                 5.06
+blanc / accent #1d5fd1                         5.82
+accent-text #1a4fb4 / accent-soft #dce8ff      6.04
+accent-text #1a4fb4 / blanc                    7.44
+succès #12603f / #d8f0e4                       6.32
+warning #8a5a00 / #f8ecd2                      5.06
+baisse #b53a14 / blanc                         5.87
+bordure forte #8794a4 / blanc (UI 3:1)         3.09
+étiquette carte #56655a / land                 5.25
+toast : surface / texte                        16.46
+--- SOMBRE
+texte #e9eff6 / surface                        14.12
+texte atténué #a3b2c4 / surface                7.56
+#0b1626 / accent #8bb4ff                       8.70
+accent-text #a9c8ff / accent-soft sur surface  6.98
+succès #6fd3a6 / surface                       8.98
+warning #f2c15c / surface                      9.77
+bordure forte #7d8da1 / surface solide #182231 (UI 3:1) 4.72
+étiquette carte #8a9bb0 / land                 5.65
+texte atténué sur surface/zone flood claire    5.90

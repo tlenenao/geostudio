@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr" data-look="geostudio">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GeoStudio — preuve d'abstraction : un look = un fichier</title>
+    <!-- Les 3 looks sont tous chargés ; [data-look] choisit. Aucun style n'est généré à l'exécution. -->
+    <link rel="stylesheet" href="build/geostudio.css" />
+    <link rel="stylesheet" href="build/aurore.css" />
+    <link rel="stylesheet" href="build/cadastre.css" />
+    <link rel="stylesheet" href="build/modes.css" />
+    <link rel="stylesheet" href="components.css" />
+    <style>
+      /* Mise en page de la démo seulement (grilles, largeurs) : aucun choix visuel ici. */
+      .page { max-width: 1200px; margin: 0 auto; padding: calc(var(--gs-panel-pad) * 1.5); display: grid; gap: calc(var(--gs-gap) * 1.5); }
+      .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gs-gap); }
+      .controls { display: flex; flex-wrap: wrap; gap: var(--gs-gap); align-items: center; }
+      .file { font-family: var(--gs-font-mono); font-size: var(--gs-text-xs); color: var(--gs-ink-2); background: var(--gs-sunken); padding: calc(var(--gs-gap) * 0.5) var(--gs-gap); border-radius: var(--gs-radius-md); }
+      .row { display: flex; flex-wrap: wrap; gap: calc(var(--gs-gap) * 0.75); align-items: center; }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gs-gap); }
+      .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--gs-gap) * 1.5); align-items: start; }
+      .meta { display: flex; justify-content: space-between; align-items: center; gap: var(--gs-gap); }
+      .stack { display: grid; gap: var(--gs-gap); }
+      dialog.gs-dialog { max-width: 28rem; }
+      .flush { margin: 0; }
+      .tight { gap: 0; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    </style>
+  </head>
+  <body class="gs-body">
+    <main class="page">
+      <header class="bar">
+        <div class="stack tight">
+          <span class="gs-label">GeoStudio · étude d'abstraction</span>
+          <h1 class="gs-h1">Changer de look = changer un fichier</h1>
+        </div>
+        <div class="controls" aria-label="Réglages d'apparence">
+          <div class="gs-seg" role="group" aria-label="Look" data-attr="look">
+            <button type="button" data-value="geostudio">GeoStudio</button>
+            <button type="button" data-value="aurore">Aurore</button>
+            <button type="button" data-value="cadastre">Cadastre</button>
+          </div>
+          <div class="gs-seg" role="group" aria-label="Ambiance" data-attr="theme">
+            <button type="button" data-value="light">Clair</button>
+            <button type="button" data-value="dark">Sombre</button>
+          </div>
+          <div class="gs-seg" role="group" aria-label="Densité" data-attr="density">
+            <button type="button" data-value="compact">Compacte</button>
+            <button type="button" data-value="">Normale</button>
+            <button type="button" data-value="spacious">Aérée</button>
+          </div>
+          <div class="gs-seg" role="group" aria-label="Mouvement" data-attr="motion">
+            <button type="button" data-value="">Animé</button>
+            <button type="button" data-value="reduced">Réduit</button>
+          </div>
+        </div>
+      </header>
+
+      <p class="file" id="file">Source : tokens.json + themes/geostudio.json → build/geostudio.css</p>
+
+      <section class="stack" aria-labelledby="t-cat">
+        <div class="meta">
+          <h2 class="gs-h2" id="t-cat">Catalogue</h2>
+          <div class="row">
+            <button type="button" class="gs-btn gs-btn--ghost">Filtrer</button>
+            <button type="button" class="gs-btn gs-btn--secondary">Importer des données</button>
+            <button type="button" class="gs-btn gs-btn--primary">Créer une carte</button>
+          </div>
+        </div>
+        <div class="grid">
+          <article class="gs-card">
+            <div class="gs-thumb" role="img" aria-label="Aperçu de carte"></div>
+            <span class="gs-badge">Carte</span>
+            <h3 class="gs-h3">Plan local d'urbanisme</h3>
+            <p class="gs-muted flush">Zonage, servitudes et emplacements réservés. Mis à jour il y a 2 jours.</p>
+          </article>
+          <article class="gs-card">
+            <div class="gs-thumb" role="img" aria-label="Aperçu de carte"></div>
+            <span class="gs-badge gs-badge--warn">Données · à vérifier</span>
+            <h3 class="gs-h3">Zones inondables (PPRI)</h3>
+            <p class="gs-muted flush">Aléas et enjeux, 1 284 entités. Source : DDT, 2025.</p>
+          </article>
+          <article class="gs-card">
+            <div class="gs-thumb" role="img" aria-label="Aperçu de tableau de bord"></div>
+            <span class="gs-badge gs-badge--ok">Tableau de bord · publié</span>
+            <h3 class="gs-h3">Mobilité douce — tableau de bord</h3>
+            <p class="gs-muted flush">Comptages vélo, pistes cyclables, stationnement.</p>
+          </article>
+        </div>
+      </section>
+
+      <div class="split">
+        <section class="gs-card" aria-labelledby="t-form">
+          <h2 class="gs-h2" id="t-form">Nouvelle carte</h2>
+          <div class="gs-field">
+            <label class="gs-label" for="f-title">Titre</label>
+            <input class="gs-input" id="f-title" value="Arbres remarquables" />
+            <span class="gs-help">Visible dans le catalogue et les résultats de recherche.</span>
+          </div>
+          <div class="gs-field">
+            <label class="gs-label" for="f-src">Source de données</label>
+            <input class="gs-input" id="f-src" value="arbres_2024.gpkg" aria-invalid="true" aria-describedby="f-src-err" />
+            <span class="gs-error" id="f-src-err">Ce fichier n'a pas de système de coordonnées : choisissez-en un.</span>
+          </div>
+          <div class="row">
+            <span class="gs-badge gs-badge--ai">Suggéré par l'assistant</span>
+          </div>
+          <div class="gs-dialog-actions">
+            <button type="button" class="gs-btn gs-btn--secondary">Annuler</button>
+            <button type="button" class="gs-btn gs-btn--primary">Créer</button>
+          </div>
+        </section>
+
+        <section class="gs-dialog" role="group" aria-labelledby="t-dlg">
+          <h2 class="gs-h2" id="t-dlg">Supprimer « Collecte des déchets — tournées » ?</h2>
+          <p class="gs-muted flush">La carte et ses 3 vues partagées seront supprimées. Les données sources sont conservées.</p>
+          <div class="gs-dialog-actions">
+            <button type="button" class="gs-btn gs-btn--ghost" id="open">Ouvrir en vrai dialogue</button>
+            <button type="button" class="gs-btn gs-btn--secondary">Annuler</button>
+            <button type="button" class="gs-btn gs-btn--danger">Supprimer</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <dialog class="gs-dialog" id="dlg" aria-labelledby="dlg-t">
+      <h2 class="gs-h2" id="dlg-t">Enquête de terrain — voirie</h2>
+      <p class="gs-muted flush">Dialogue natif : son entrée suit --gs-duration-slow et --gs-ease-emphasized du look actif.</p>
+      <form method="dialog" class="gs-dialog-actions"><button class="gs-btn gs-btn--primary">Fermer</button></form>
+    </dialog>
+
+    <script>
+      // Seul JS de la démo : poser des attributs. Pas un octet de style n'est calculé ici.
+      const root = document.documentElement;
+      const params = new URLSearchParams(location.search);
+      const set = (attr, value) => {
+        if (value) root.dataset[attr] = value;
+        else delete root.dataset[attr];
+        document.querySelectorAll(`[data-attr="${attr}"] button`).forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.value === (value || ""))));
+        const look = root.dataset.look || "geostudio";
+        document.getElementById("file").textContent =
+          `Source : tokens.json + themes/${look}.json → build/${look}.css   ·   ` +
+          `data-look="${look}" data-theme="${root.dataset.theme || "light"}"` +
+          ` data-density="${root.dataset.density || "normale"}" data-motion="${root.dataset.motion || "animé"}"`;
+      };
+      document.querySelectorAll("[data-attr]").forEach((g) =>
+        g.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (b) set(g.dataset.attr, b.dataset.value);
+        }));
+      set("look", params.get("look") || "geostudio");
+      set("theme", params.get("theme") || "light");
+      set("density", params.get("density") || "");
+      set("motion", params.get("motion") || "");
+      document.getElementById("open").addEventListener("click", () => document.getElementById("dlg").showModal());
+    </script>
+  </body>
+</html>

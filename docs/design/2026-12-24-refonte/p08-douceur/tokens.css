@@ -1,0 +1,72 @@
+/* P08 « Douceur » — claymorphisme discret. UN SEUL bloc :root.
+   Clair/sombre : light-dark() ; la bascule se fait par color-scheme (data-theme sur <html>, règle dans index.html).
+   Changer de look = remplacer ce bloc. */
+@font-face{font-family:"Nunito Variable";font-style:normal;font-weight:200 1000;font-display:swap;
+  src:url("fonts/nunito-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Nunito Variable";font-style:normal;font-weight:200 1000;font-display:swap;
+  src:url("fonts/nunito-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+
+:root{
+  /* ---- Typographie ---- */
+  --font-sans:"Nunito Variable","Nunito","Varela Round",ui-rounded,"SF Pro Rounded",system-ui,sans-serif;
+  --font-display:var(--font-sans);
+  --fs-xs:.8125rem; --fs-sm:.9375rem; --fs-md:1.0625rem; --fs-lg:1.3125rem; --fs-xl:1.75rem; --fs-2xl:2.375rem; --fs-kpi:2.75rem;
+  --fw-regular:500; --fw-bold:700; --fw-heavy:800;
+  --lh-tight:1.15; --lh-body:1.5;
+
+  /* ---- Primitives de couleur (clair, sombre) ---- */
+  --bg:light-dark(#fff5ec,#1c1829);
+  --bg-well:light-dark(#fbe7d6,#141120);        /* creux, canevas */
+  --surface:light-dark(#fffbf6,#2a2540);
+  --surface-2:light-dark(#fff0e3,#342e50);
+  --border:light-dark(#ecd8c6,#4a4270);         /* décoratif uniquement */
+  --border-strong:light-dark(#8a7b9c,#9d92bd);  /* bordures de champs : >= 3:1 */
+  --text:light-dark(#33284a,#f6f1ff);
+  --text-muted:light-dark(#62557a,#c9bfdf);
+
+  --lav-fill:light-dark(#b7a2ff,#b9a6ff);       /* action principale (texte sombre dessus) */
+  --lav-fill-hover:light-dark(#a78eff,#c9b9ff);
+  --lav-on:light-dark(#231552,#1c1236);
+  --lav-strong:light-dark(#5a38c8,#d3c7ff);     /* liens, icônes sur surface */
+
+  --peach-soft:light-dark(#ffe0cc,#4c3329); --peach-ink:light-dark(#7a3510,#ffcdb0); --peach-solid:light-dark(#d9622a,#ff9f6b);
+  --mint-soft:light-dark(#cff2e3,#21443a);  --mint-ink:light-dark(#14573f,#b5efd6);  --mint-solid:light-dark(#1e9e70,#5ccb9e);
+  --sky-soft:light-dark(#d0e8ff,#213e5c);   --sky-ink:light-dark(#174c80,#bcddff);   --sky-solid:light-dark(#2f7fd0,#6bb4f5);
+  --lav-soft:light-dark(#e2d9ff,#3c3366);   --lav-ink:light-dark(#3f2896,#d9ceff);   --lav-solid:light-dark(#7557e0,#9b83f5);
+  --danger-soft:light-dark(#ffd9dc,#5a2a35); --danger-ink:light-dark(#8a1c2b,#ffc4cb);
+
+  --focus-color:light-dark(#3b1fa8,#ffe27a);
+  --focus-width:4px; --focus-offset:3px;
+
+  /* ---- Ombres d'argile (couleurs puis compositions) ---- */
+  --sh-dark:light-dark(rgba(190,130,90,.34),rgba(6,3,16,.6));
+  --sh-light:light-dark(rgba(255,255,255,.95),rgba(150,130,220,.16));
+  --sh-in-light:light-dark(rgba(255,255,255,.85),rgba(190,170,255,.2));
+  --sh-in-dark:light-dark(rgba(214,150,110,.26),rgba(0,0,0,.35));
+  --shadow-raised:10px 12px 26px -8px var(--sh-dark),-8px -8px 18px -6px var(--sh-light),inset 2px 3px 5px var(--sh-in-light),inset -3px -4px 8px var(--sh-in-dark);
+  --shadow-float:16px 22px 40px -12px var(--sh-dark),-8px -8px 20px -8px var(--sh-light),inset 2px 3px 5px var(--sh-in-light),inset -3px -4px 8px var(--sh-in-dark);
+  --shadow-soft:6px 8px 16px -6px var(--sh-dark),-5px -5px 12px -4px var(--sh-light);
+  --shadow-pressed:inset 5px 6px 12px var(--sh-in-dark),inset -4px -4px 9px var(--sh-in-light);
+  --shadow-well:inset 6px 8px 16px -4px var(--sh-in-dark),inset -5px -6px 12px -4px var(--sh-in-light);
+
+  /* ---- Rayons ---- */
+  --r-sm:14px; --r-md:22px; --r-lg:32px; --r-xl:44px; --r-pill:999px;
+
+  /* ---- Espacements ---- */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px;
+  --tap-min:44px; --control-h:48px;
+
+  /* ---- Mouvement ---- */
+  --dur-fast:150ms; --dur:220ms; --dur-slow:320ms;
+  --ease-out:cubic-bezier(.22,.8,.3,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+
+  /* ---- Carte simulée ---- */
+  --map-land:light-dark(#fdeedd,#2b2742); --map-water:light-dark(#bfdcf7,#27466b);
+  --map-park:light-dark(#c4ecd6,#24493d); --map-road:light-dark(#ffffff,#4b4470);
+  --map-road-edge:light-dark(#ecd2bb,#3a335a); --map-label:light-dark(#62557a,#c9bfdf);
+  --map-z1:light-dark(#ffc7a3,#6b4535); --map-z2:light-dark(#d5c8ff,#5a4d99); --map-z3:light-dark(#ffe9a8,#7a6a2e);
+  --map-flood:light-dark(#2f7fd0,#6bb4f5); --map-point:light-dark(#14573f,#7ee0b4); --map-point-edge:light-dark(#fffbf6,#1c1829);
+}

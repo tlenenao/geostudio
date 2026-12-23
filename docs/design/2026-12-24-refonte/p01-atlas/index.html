@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoStudio — Proposition 01 « Atlas »</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* Tout passe par var(--gs-*). Seul [data-theme] fixe color-scheme (pas de jeton ici). */
+[data-theme=light]{color-scheme:light}
+[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:var(--gs-font-body);font-weight:var(--gs-weight-body);font-size:var(--gs-text-md);line-height:var(--gs-leading-body);color:var(--gs-text);background:var(--gs-bg);-webkit-font-smoothing:antialiased;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:var(--gs-grain-opacity);mix-blend-mode:multiply;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .15  0 0 0 .09 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>")}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+h1,h2,h3,h4{font-family:var(--gs-font-display);font-weight:var(--gs-weight-display);line-height:var(--gs-leading-tight);letter-spacing:-.01em}
+em{font-family:var(--gs-font-display);font-style:italic}
+:focus-visible{outline:none;box-shadow:var(--gs-focus-ring);border-radius:var(--gs-radius-sm)}
+.ic{width:1.25em;height:1.25em;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.eyebrow{font-size:var(--gs-text-xs);letter-spacing:var(--gs-tracking-caps);text-transform:uppercase;font-weight:var(--gs-weight-strong);color:var(--gs-text-muted)}
+
+/* ---------- barre de prototype ---------- */
+.proto{height:48px;display:flex;align-items:center;gap:var(--gs-space-4);padding:0 var(--gs-space-4);background:var(--gs-bg-sunken);border-bottom:1px solid var(--gs-border)}
+.proto b{font-family:var(--gs-font-display);font-weight:var(--gs-weight-display);font-size:var(--gs-text-lg)}
+.proto .tabs{display:flex;gap:var(--gs-space-1);margin:0 auto;background:var(--gs-surface-2);padding:3px;border-radius:var(--gs-radius-pill);border:1px solid var(--gs-border)}
+.tab{padding:6px 16px;border-radius:var(--gs-radius-pill);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong);color:var(--gs-text-muted);transition:all var(--gs-dur-fast) var(--gs-ease-out)}
+.tab:hover{color:var(--gs-text)}
+.tab[aria-selected=true]{background:var(--gs-surface);color:var(--gs-text);box-shadow:var(--gs-shadow-1)}
+.theme-btn{display:flex;align-items:center;gap:var(--gs-space-2);padding:6px 14px;border-radius:var(--gs-radius-pill);border:1px solid var(--gs-border-strong);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong);background:var(--gs-surface)}
+.theme-btn:hover{background:var(--gs-surface-2)}
+.screen{display:none;height:calc(100vh - 48px);overflow:auto}
+.screen.on{display:flex;flex-direction:column}
+
+/* ---------- boutons & champs ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--gs-space-2);height:var(--gs-control-h);padding:0 var(--gs-space-5);border-radius:var(--gs-btn-radius);font-weight:var(--gs-weight-strong);font-size:var(--gs-text-sm);border:1px solid var(--gs-border-strong);background:var(--gs-surface);transition:transform var(--gs-dur-base) var(--gs-ease-spring),background var(--gs-dur-fast),box-shadow var(--gs-dur-fast);white-space:nowrap}
+.btn:hover{background:var(--gs-surface-2);transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.primary{background:var(--gs-accent);border-color:var(--gs-accent);color:var(--gs-text-on-accent);box-shadow:var(--gs-shadow-1)}
+.btn.primary:hover{background:var(--gs-accent-hover);box-shadow:var(--gs-shadow-2)}
+.btn.ink{background:var(--gs-ink-accent);border-color:var(--gs-ink-accent);color:var(--gs-text-on-accent)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--gs-surface-2)}
+.btn.sm{height:2.125rem;padding:0 var(--gs-space-4)}
+.iconbtn{width:var(--gs-control-h);height:var(--gs-control-h);display:grid;place-items:center;border-radius:var(--gs-radius-pill);color:var(--gs-text);transition:background var(--gs-dur-fast),transform var(--gs-dur-base) var(--gs-ease-spring)}
+.iconbtn:hover{background:var(--gs-surface-2);transform:scale(1.06)}
+.iconbtn[aria-pressed=true]{background:var(--gs-ink-accent-soft);color:var(--gs-ink-accent)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:var(--gs-text-sm)}
+.field>span{font-weight:var(--gs-weight-strong);color:var(--gs-text-muted)}
+.input,.select{height:var(--gs-control-h);padding:0 var(--gs-space-3);border-radius:var(--gs-radius-sm);border:1px solid var(--gs-border-strong);background:var(--gs-surface);width:100%;transition:box-shadow var(--gs-dur-fast)}
+.input:hover,.select:hover{background:var(--gs-surface-2)}
+.search{position:relative;display:flex;align-items:center;gap:var(--gs-space-2);height:var(--gs-control-h);padding:0 var(--gs-space-3);border-radius:var(--gs-radius-pill);background:var(--gs-surface);border:1px solid var(--gs-border-strong);color:var(--gs-text-muted);min-width:0}
+.search input{border:0;background:none;flex:1;min-width:0;outline:none;color:var(--gs-text)}
+.search:focus-within{box-shadow:var(--gs-focus-ring)}
+kbd{font-family:var(--gs-font-mono);font-size:var(--gs-text-xs);padding:2px 7px;border-radius:var(--gs-radius-xs);border:1px solid var(--gs-border-strong);background:var(--gs-surface-2);color:var(--gs-text-muted)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);padding:3px 10px 3px 8px;border-radius:var(--gs-radius-pill);background:var(--gs-ink-accent-soft);color:var(--gs-ink-accent)}
+.tag.clay{background:var(--gs-accent-soft);color:var(--gs-accent-text)}
+.tag.ok{background:var(--gs-success-soft);color:var(--gs-success)}
+.tag.warn{background:var(--gs-warning-soft);color:var(--gs-warning)}
+.tag.bad{background:var(--gs-danger-soft);color:var(--gs-danger)}
+.avatar{width:2.25rem;height:2.25rem;border-radius:50%;display:grid;place-items:center;background:var(--gs-ink-accent);color:var(--gs-text-on-accent);font-weight:var(--gs-weight-strong);font-size:var(--gs-text-sm);flex:none}
+.seg{display:inline-flex;padding:3px;border-radius:var(--gs-radius-pill);background:var(--gs-surface-2);border:1px solid var(--gs-border)}
+.seg button{padding:6px 16px;border-radius:var(--gs-radius-pill);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong);color:var(--gs-text-muted);display:flex;align-items:center;gap:6px;transition:all var(--gs-dur-fast)}
+.seg button[aria-pressed=true]{background:var(--gs-surface);color:var(--gs-text);box-shadow:var(--gs-shadow-1)}
+.switch{width:2.5rem;height:1.5rem;border-radius:var(--gs-radius-pill);background:var(--gs-border-strong);position:relative;transition:background var(--gs-dur-base);flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:1.125rem;height:1.125rem;border-radius:50%;background:var(--gs-surface);transition:transform var(--gs-dur-base) var(--gs-ease-spring)}
+.switch[aria-checked=true]{background:var(--gs-ink-accent)}
+.switch[aria-checked=true]::after{transform:translateX(1rem)}
+input[type=range]{accent-color:var(--gs-accent);width:100%;height:1.5rem}
+
+/* ---------- barre d'en-tête ---------- */
+.topbar{display:flex;align-items:center;gap:var(--gs-space-5);padding:var(--gs-space-3) var(--gs-space-6);border-bottom:1px solid var(--gs-border);background:color-mix(in srgb,var(--gs-bg) 88%,transparent);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--gs-font-display);font-weight:var(--gs-weight-display);font-size:var(--gs-text-xl);letter-spacing:-.02em}
+.brand svg{width:30px;height:30px}
+.nav{display:flex;gap:var(--gs-space-1)}
+.nav a{padding:8px 14px;border-radius:var(--gs-radius-pill);font-weight:var(--gs-weight-strong);font-size:var(--gs-text-sm);color:var(--gs-text-muted);text-decoration:none;transition:background var(--gs-dur-fast)}
+.nav a:hover{background:var(--gs-surface-2);color:var(--gs-text)}
+.nav a[aria-current=page]{color:var(--gs-accent-text);background:var(--gs-accent-soft)}
+.topbar .search{width:340px;margin-left:auto}
+
+/* ---------- catalogue ---------- */
+.wrap{width:100%;max-width:1240px;margin:0 auto;padding:0 var(--gs-space-6)}
+.hero{position:relative;display:grid;grid-template-columns:1.4fr 1fr;gap:var(--gs-space-7);align-items:center;padding:var(--gs-space-6) 0 var(--gs-space-5)}
+.hero h1{font-size:2.5rem;margin:var(--gs-space-3) 0 var(--gs-space-3);max-width:16em;font-variation-settings:"opsz" 144}
+.hero h1 em{color:var(--gs-accent-text);font-weight:440}
+.hero p{max-width:34em;color:var(--gs-text-muted);font-size:var(--gs-text-md)}
+.hero .cta{display:flex;gap:var(--gs-space-3);margin-top:var(--gs-space-4)}
+.contours{position:absolute;left:58%;top:-40px;width:520px;height:140%;opacity:.5;pointer-events:none;z-index:0}
+.contours path{fill:none;stroke:var(--gs-border-strong);stroke-width:1}
+.hero>:not(.contours){position:relative;z-index:1}
+.steps{background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius-md);padding:var(--gs-space-4) var(--gs-space-5);box-shadow:var(--gs-shadow-2)}
+.steps h2{font-size:var(--gs-text-lg);margin-bottom:var(--gs-space-3)}
+.steps ol{list-style:none;padding:0;display:grid;gap:var(--gs-space-2)}
+.steps li{display:flex;gap:var(--gs-space-3);align-items:center;padding:6px 10px;border-radius:var(--gs-radius-sm);transition:background var(--gs-dur-fast)}
+.steps li:hover{background:var(--gs-surface-2)}
+.steps .n{width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;font-family:var(--gs-font-display);font-weight:700;border:1.5px solid var(--gs-border-strong);flex:none}
+.steps li.done .n{background:var(--gs-success-soft);border-color:var(--gs-success);color:var(--gs-success)}
+.steps li small{display:block;color:var(--gs-text-muted);font-size:var(--gs-text-sm)}
+.steps li b{font-weight:var(--gs-weight-strong)}
+.progress{height:6px;border-radius:var(--gs-radius-pill);background:var(--gs-surface-2);margin-top:var(--gs-space-3);overflow:hidden}
+.progress i{display:block;height:100%;width:34%;background:var(--gs-accent);border-radius:inherit}
+.filters{display:flex;align-items:center;gap:var(--gs-space-2);flex-wrap:wrap;padding:var(--gs-space-4) 0;border-top:1px solid var(--gs-border);border-bottom:1px solid var(--gs-border)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:2.25rem;padding:0 14px;border-radius:var(--gs-radius-pill);border:1px solid var(--gs-border-strong);background:var(--gs-surface);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong);transition:all var(--gs-dur-fast) var(--gs-ease-out)}
+.chip:hover{background:var(--gs-surface-2)}
+.chip[aria-pressed=true]{background:var(--gs-ink-accent);border-color:var(--gs-ink-accent);color:var(--gs-text-on-accent)}
+.chip small{opacity:.8;font-weight:var(--gs-weight-body)}
+.filters .select{width:auto;height:2.25rem;border-radius:var(--gs-radius-pill);font-size:var(--gs-text-sm);padding:0 var(--gs-space-4)}
+.sec-title{display:flex;align-items:baseline;justify-content:space-between;margin:var(--gs-space-6) 0 var(--gs-space-4)}
+.sec-title h2{font-size:var(--gs-text-xl)}
+.sec-title a{color:var(--gs-ink-accent);font-weight:var(--gs-weight-strong);font-size:var(--gs-text-sm)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gs-space-5);padding-bottom:var(--gs-space-8)}
+.plate{position:relative;background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-card-radius);padding:var(--gs-card-frame-inset);box-shadow:var(--gs-card-shadow);transition:transform var(--gs-dur-slow) var(--gs-ease-spring),box-shadow var(--gs-dur-base) var(--gs-ease-out);cursor:pointer;text-align:left;display:block;color:inherit;text-decoration:none}
+.plate:hover,.plate:focus-visible{transform:translateY(-4px) rotate(-.2deg);box-shadow:var(--gs-card-shadow-hover)}
+.plate .thumb{position:relative;aspect-ratio:16/10;overflow:hidden;border-radius:calc(var(--gs-card-radius) - 3px);border:1px solid var(--gs-border-strong);background:var(--gs-map-land)}
+.plate .thumb svg{width:100%;height:100%;display:block;transition:transform var(--gs-dur-slow) var(--gs-ease-out)}
+.plate:hover .thumb svg{transform:scale(1.05)}
+.plate .no{position:absolute;left:8px;top:8px;font-family:var(--gs-font-display);font-style:italic;font-size:var(--gs-text-xs);background:var(--gs-surface);padding:2px 9px;border-radius:var(--gs-radius-pill);border:1px solid var(--gs-border);color:var(--gs-text-muted)}
+.plate .cap{padding:var(--gs-space-3) var(--gs-space-2) var(--gs-space-2)}
+.plate h3{font-size:var(--gs-text-lg);margin:6px 0 4px}
+.plate .meta{font-size:var(--gs-text-sm);color:var(--gs-text-muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.plate .more{opacity:0;transition:opacity var(--gs-dur-fast)}
+.plate:hover .more,.plate:focus-within .more{opacity:1}
+.plate.hide{display:none}
+.empty{grid-column:span 3;display:flex;align-items:center;gap:var(--gs-space-6);padding:var(--gs-space-6) var(--gs-space-7);border:1.5px dashed var(--gs-border-strong);border-radius:var(--gs-radius-md);background:color-mix(in srgb,var(--gs-surface) 55%,transparent)}
+.empty svg{width:110px;height:110px;flex:none}
+.empty h3{font-size:var(--gs-text-xl);margin-bottom:6px}
+.empty p{color:var(--gs-text-muted);max-width:38em;margin-bottom:var(--gs-space-3)}
+
+/* ---------- carte ---------- */
+.mapscreen{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--gs-map-land)}
+.mapscreen>svg.basemap{position:absolute;inset:0;width:100%;height:100%}
+.m-title{position:absolute;left:var(--gs-space-4);right:var(--gs-space-4);top:var(--gs-space-3);display:flex;align-items:center;gap:var(--gs-space-3);pointer-events:none;z-index:3}
+.m-title>*{pointer-events:auto}
+.pill{background:color-mix(in srgb,var(--gs-surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--gs-border);box-shadow:var(--gs-shadow-2)}
+.m-name{display:flex;align-items:center;gap:var(--gs-space-2);padding:4px 18px 4px 6px;border-radius:var(--gs-radius-pill)}
+.m-name h1{font-size:var(--gs-text-lg)}
+.m-name small{color:var(--gs-text-muted);font-size:var(--gs-text-xs)}
+.toolbar{position:absolute;left:50%;transform:translateX(-50%);top:var(--gs-space-3);display:flex;align-items:center;gap:2px;padding:4px;border-radius:var(--gs-radius-pill)}
+.toolbar .sep{width:1px;height:1.5rem;background:var(--gs-border);margin:0 4px}
+.toolbar .search{border:0;background:var(--gs-surface-2);height:2.25rem;width:250px}
+.m-actions{margin-left:auto;display:flex;gap:var(--gs-space-2);align-items:center}
+.panel{position:absolute;z-index:2;border-radius:var(--gs-panel-radius);background:var(--gs-surface);border:1px solid var(--gs-border);box-shadow:var(--gs-panel-shadow);display:flex;flex-direction:column}
+.panel>header{padding:var(--gs-space-4) var(--gs-space-4) var(--gs-space-2);display:flex;align-items:center;justify-content:space-between}
+.panel>header h2{font-size:var(--gs-text-lg)}
+.layers{left:var(--gs-space-4);top:72px;bottom:var(--gs-space-4);width:320px}
+.style{right:var(--gs-space-4);top:72px;width:320px;max-height:calc(100% - 100px);overflow:auto}
+.lyr-list{list-style:none;padding:var(--gs-space-1) var(--gs-space-2);overflow:auto;flex:1}
+.lyr{display:flex;align-items:center;gap:var(--gs-space-2);padding:6px var(--gs-space-2);border-radius:var(--gs-radius-sm);border:1px solid transparent;transition:background var(--gs-dur-fast),transform var(--gs-dur-base) var(--gs-ease-spring)}
+.lyr:hover{background:var(--gs-surface-2)}
+.lyr.sel{background:var(--gs-ink-accent-soft);border-color:var(--gs-ink-accent)}
+.lyr .grip{color:var(--gs-text-muted);cursor:grab;opacity:.7;width:1rem}
+.lyr .swatch{width:1.5rem;height:1.5rem;border-radius:var(--gs-radius-xs);border:1px solid var(--gs-border-strong);flex:none}
+.lyr .nm{flex:1;min-width:0;text-align:left;font-weight:var(--gs-weight-strong);font-size:var(--gs-text-sm);line-height:1.25}
+.lyr .nm small{display:block;font-weight:var(--gs-weight-body);color:var(--gs-text-muted);font-size:var(--gs-text-xs)}
+.lyr .iconbtn{width:2.25rem;height:2.25rem}
+.lyr.off .nm,.lyr.off .swatch{opacity:.5}
+.opacity{padding:var(--gs-space-3) var(--gs-space-4);border-top:1px solid var(--gs-border);display:grid;gap:var(--gs-space-1)}
+.opacity label{display:flex;justify-content:space-between;font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong)}
+.panel .foot{padding:var(--gs-space-3) var(--gs-space-4) var(--gs-space-4)}
+.panel .body{padding:0 var(--gs-space-4) var(--gs-space-4);display:grid;gap:var(--gs-space-3)}
+.classes{list-style:none;padding:0;display:grid;gap:4px}
+.classes li{display:flex;align-items:center;gap:var(--gs-space-3);padding:6px 8px;border-radius:var(--gs-radius-sm);font-size:var(--gs-text-sm)}
+.classes li:hover{background:var(--gs-surface-2)}
+.classes .sw{width:2rem;height:1.5rem;border-radius:var(--gs-radius-xs);border:1px solid var(--gs-border-strong)}
+.classes code{margin-left:auto;font-family:var(--gs-font-mono);font-size:var(--gs-text-xs);color:var(--gs-text-muted)}
+.sw.u{background:var(--gs-map-zone-a)}
+.sw.au{background:repeating-linear-gradient(45deg,var(--gs-map-zone-b) 0 3px,var(--gs-surface) 3px 7px)}
+.sw.n{background:radial-gradient(var(--gs-sage-600) 1.5px,var(--gs-map-park) 2px) 0 0/6px 6px}
+.legend{border:1px solid var(--gs-border);border-radius:var(--gs-radius-sm);padding:var(--gs-space-3);background:var(--gs-surface-2);font-size:var(--gs-text-sm)}
+.legend h4{font-size:var(--gs-text-md);margin-bottom:var(--gs-space-2)}
+.legend div{display:flex;align-items:center;gap:8px;margin-top:4px}
+.legend i{width:1.25rem;height:.875rem;border-radius:3px;border:1px solid var(--gs-border-strong)}
+.basemaps{position:absolute;left:var(--gs-space-4);bottom:var(--gs-space-4);left:352px;display:flex;gap:6px;padding:6px;border-radius:var(--gs-radius-md);z-index:2}
+.basemaps button{width:68px;text-align:center;font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);padding:3px;border-radius:var(--gs-radius-sm);border:2px solid transparent}
+.basemaps button[aria-pressed=true]{border-color:var(--gs-ink-accent)}
+.basemaps i{display:block;height:34px;border-radius:5px;margin-bottom:3px;border:1px solid var(--gs-border-strong)}
+.bm1{background:var(--gs-map-land)}.bm2{background:linear-gradient(135deg,var(--gs-map-park),var(--gs-map-water))}.bm3{background:var(--gs-ink-900)}
+.corner{position:absolute;right:calc(var(--gs-space-4) + 336px);bottom:var(--gs-space-4);display:flex;align-items:flex-end;gap:var(--gs-space-3);z-index:2}
+.scale{font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);color:var(--gs-text);background:color-mix(in srgb,var(--gs-surface) 85%,transparent);padding:4px 10px;border-radius:var(--gs-radius-pill)}
+.scale i{display:block;width:96px;height:6px;border:2px solid var(--gs-text);border-top:0;margin-top:3px}
+.zoom{display:flex;flex-direction:column;border-radius:var(--gs-radius-pill);overflow:hidden}
+.compass{width:3rem;height:3rem;border-radius:50%;display:grid;place-items:center}
+
+/* ---------- tableau de bord ---------- */
+.dash-head{display:flex;align-items:center;gap:var(--gs-space-4);padding:var(--gs-space-3) var(--gs-space-5);border-bottom:1px solid var(--gs-border);background:var(--gs-surface)}
+.dash-head h1{font-size:var(--gs-text-lg)}
+.dash-head .grow{flex:1}
+.dash-body{display:flex;flex:1;min-height:0}
+.palette{width:92px;border-right:1px solid var(--gs-border);background:var(--gs-surface);padding:var(--gs-space-3);display:flex;flex-direction:column;gap:var(--gs-space-2);overflow:auto}
+.palette .eyebrow{text-align:center;margin-bottom:4px}
+.pw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:var(--gs-radius-md);border:1px dashed var(--gs-border-strong);font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);cursor:grab;transition:all var(--gs-dur-base) var(--gs-ease-spring)}
+.pw:hover{background:var(--gs-accent-soft);border-style:solid;border-color:var(--gs-accent);transform:translateY(-2px)}
+.pw .ic{width:1.5rem;height:1.5rem;color:var(--gs-accent-text)}
+.stage{flex:1;overflow:auto;background:var(--gs-bg-sunken);padding:var(--gs-space-5);display:flex;justify-content:center;background-image:radial-gradient(var(--gs-border) 1px,transparent 1px);background-size:20px 20px}
+.sheet{width:100%;max-width:880px;background:var(--gs-bg);border:1px solid var(--gs-border);border-radius:var(--gs-radius-md);box-shadow:var(--gs-shadow-3);padding:var(--gs-space-5);align-self:flex-start;transition:max-width var(--gs-dur-slow) var(--gs-ease-spring);display:grid;gap:var(--gs-space-3);grid-template-columns:repeat(6,1fr)}
+.sheet[data-device=tablet]{max-width:640px}
+.sheet[data-device=mobile]{max-width:380px}
+.sheet[data-device=mobile] .w{grid-column:span 6!important}
+.sheet[data-device=tablet] .w.kpi{grid-column:span 2}
+.sheet h2.doc{grid-column:span 6;font-size:var(--gs-text-2xl);margin-bottom:2px}
+.sheet .sub{grid-column:span 6;color:var(--gs-text-muted);margin-top:-8px}
+.w{position:relative;background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius-md);padding:var(--gs-space-4);box-shadow:var(--gs-shadow-1);transition:box-shadow var(--gs-dur-base),outline-color var(--gs-dur-fast);outline:2px solid transparent;outline-offset:3px}
+.edit .w:hover{outline-color:var(--gs-border-strong)}
+.edit .w.sel{outline-color:var(--gs-ink-accent)}
+.edit .w.sel::before{content:"Graphique";position:absolute;top:-24px;left:-2px;font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);background:var(--gs-ink-accent);color:var(--gs-text-on-accent);padding:2px 10px;border-radius:var(--gs-radius-xs) var(--gs-radius-xs) 0 0}
+.edit .w.sel::after{content:"";position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;border-radius:3px;background:var(--gs-ink-accent);border:2px solid var(--gs-surface)}
+.w h3{font-size:var(--gs-text-md);font-family:var(--gs-font-body);font-weight:var(--gs-weight-strong);color:var(--gs-text-muted)}
+.w.filter{grid-column:span 6;display:flex;align-items:center;gap:var(--gs-space-3);padding:var(--gs-space-3) var(--gs-space-4);flex-wrap:wrap}
+.w.kpi{grid-column:span 2}
+.kpi .v{font-family:var(--gs-font-display);font-size:var(--gs-text-3xl);font-weight:560;line-height:1.05;margin:6px 0 4px;font-variation-settings:"opsz" 144}
+.kpi .d{font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong);display:inline-flex;gap:4px;align-items:center}
+.w.map{grid-column:span 4;padding:0;overflow:hidden;display:flex;flex-direction:column}
+.w.map h3{position:absolute;left:12px;top:10px;z-index:1;background:var(--gs-surface);padding:2px 10px;border-radius:var(--gs-radius-pill);border:1px solid var(--gs-border)}
+.w.map svg{height:0;flex:1 1 auto;min-height:250px;width:100%}
+.w.chart{grid-column:span 2}
+.w.table{grid-column:span 6}
+table{width:100%;border-collapse:collapse;font-size:var(--gs-text-sm);margin-top:var(--gs-space-2)}
+th{text-align:left;font-weight:var(--gs-weight-strong);color:var(--gs-text-muted);padding:6px 8px;border-bottom:1px solid var(--gs-border-strong);font-size:var(--gs-text-xs);letter-spacing:.06em;text-transform:uppercase}
+td{padding:9px 8px;border-bottom:1px solid var(--gs-border)}
+tr:last-child td{border-bottom:0}
+.preview .palette,.preview .inspector{display:none}
+.preview .stage{background-image:none}
+.inspector{width:330px;border-left:1px solid var(--gs-border);background:var(--gs-surface);overflow:auto;padding:var(--gs-space-4);display:grid;gap:var(--gs-space-4);align-content:start}
+.inspector h2{font-size:var(--gs-text-lg)}
+.itabs{display:flex;gap:var(--gs-space-4);border-bottom:1px solid var(--gs-border)}
+.itabs button{padding:8px 0;font-weight:var(--gs-weight-strong);font-size:var(--gs-text-sm);color:var(--gs-text-muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.itabs button[aria-selected=true]{color:var(--gs-text);border-color:var(--gs-accent)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--gs-space-3);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-strong)}
+.swatches{display:flex;gap:var(--gs-space-2)}
+.swatches button{width:2.25rem;height:2.25rem;border-radius:50%;border:2px solid var(--gs-surface);box-shadow:0 0 0 1px var(--gs-border-strong);display:grid;place-items:center;transition:transform var(--gs-dur-base) var(--gs-ease-spring)}
+.swatches button:hover{transform:scale(1.12)}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 2px var(--gs-ink-accent)}
+.swatches .ic{width:1rem;height:1rem;color:var(--gs-text-on-accent);stroke-width:2.5;opacity:0}
+.swatches button[aria-pressed=true] .ic{opacity:1}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,40px);opacity:0;pointer-events:none;background:var(--gs-ink-900);color:var(--gs-paper-50);padding:12px 20px;border-radius:var(--gs-radius-pill);box-shadow:var(--gs-shadow-3);transition:all var(--gs-dur-base) var(--gs-ease-spring);z-index:200;display:flex;gap:10px;align-items:center;font-weight:var(--gs-weight-strong)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- mobile ---------- */
+.mobile-wrap{display:flex;gap:var(--gs-space-8);justify-content:center;align-items:flex-start;padding:var(--gs-space-5);background:var(--gs-bg-sunken);min-height:100%}
+.phone-col{display:grid;gap:var(--gs-space-3);justify-items:center}
+.phone-col>span{font-family:var(--gs-font-display);font-style:italic;color:var(--gs-text-muted)}
+.phone{width:410px;height:864px;border-radius:44px;border:10px solid var(--gs-ink-900);overflow:hidden;position:relative;background:var(--gs-bg);box-shadow:var(--gs-shadow-3);display:flex;flex-direction:column;flex:none}
+.phone .status{height:38px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);flex:none;z-index:6}
+.phone .scroll{flex:1;overflow:auto;padding:0 var(--gs-space-4) var(--gs-space-4)}
+.m-head{display:flex;align-items:center;justify-content:space-between;padding:var(--gs-space-2) 0 var(--gs-space-3)}
+.m-head .brand{font-size:var(--gs-text-lg)}
+.m-head .brand svg{width:26px;height:26px}
+.phone h1.m-h{font-size:var(--gs-text-2xl);margin:var(--gs-space-2) 0 var(--gs-space-3)}
+.hchips{display:flex;gap:var(--gs-space-2);overflow-x:auto;padding:var(--gs-space-3) 0;margin:0 calc(var(--gs-space-4)*-1);padding-left:var(--gs-space-4);padding-right:var(--gs-space-4);scrollbar-width:none}
+.hchips .chip{height:2.75rem;flex:none;padding:0 18px}
+.mlist{display:grid;gap:var(--gs-space-4)}
+.mlist .plate .thumb{aspect-ratio:16/9}
+.tabbar{height:78px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--gs-border);background:var(--gs-surface);padding:6px 6px 18px;flex:none;z-index:6}
+.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:var(--gs-text-xs);font-weight:var(--gs-weight-strong);color:var(--gs-text-muted);min-height:44px;border-radius:var(--gs-radius-md)}
+.tabbar button[aria-current=page]{color:var(--gs-accent-text)}
+.tabbar button[aria-current=page] .ic{background:var(--gs-accent-soft);border-radius:var(--gs-radius-pill);width:3.25rem;height:1.75rem;padding:4px 14px}
+.phone .mapbox{flex:1;position:relative;overflow:hidden;background:var(--gs-map-land)}
+.phone .mapbox>svg{position:absolute;inset:0;width:100%;height:100%}
+.m-top{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:8px;z-index:3}
+.m-top .search{flex:1;height:2.75rem;box-shadow:var(--gs-shadow-2)}
+.m-top .iconbtn{width:2.75rem;height:2.75rem;box-shadow:var(--gs-shadow-2);background:var(--gs-surface);border:1px solid var(--gs-border)}
+.m-side{position:absolute;right:12px;top:68px;display:grid;gap:8px;z-index:3}
+.m-side .iconbtn{width:2.75rem;height:2.75rem;background:var(--gs-surface);border:1px solid var(--gs-border);box-shadow:var(--gs-shadow-2)}
+.sheetm{position:absolute;left:0;right:0;bottom:0;background:var(--gs-surface);border-radius:var(--gs-radius-lg) var(--gs-radius-lg) 0 0;border-top:1px solid var(--gs-border);box-shadow:var(--gs-shadow-3);padding:10px var(--gs-space-4) var(--gs-space-4);z-index:4}
+.sheetm .grab{width:44px;height:5px;border-radius:3px;background:var(--gs-border-strong);margin:0 auto 10px}
+.sheetm h2{font-size:var(--gs-text-lg);margin-bottom:6px}
+.sheetm .lyr{min-height:3rem}
+.sheetm .lyr .iconbtn{width:2.75rem;height:2.75rem}
+.m-fab{position:absolute;right:12px;top:-62px;z-index:5}
+.m-fab .btn{height:3rem;box-shadow:var(--gs-shadow-3)}
+.mapchip{position:absolute;left:12px;bottom:calc(100% + 14px);font-size:var(--gs-text-xs)}
+
+/* ---------- ⌘K ---------- */
+.cmdk{position:fixed;inset:0;background:color-mix(in srgb,var(--gs-ink-900) 45%,transparent);display:none;align-items:flex-start;justify-content:center;padding-top:14vh;z-index:150;backdrop-filter:blur(3px)}
+.cmdk.on{display:flex}
+.cmdk>div{width:560px;max-width:92vw;background:var(--gs-surface);border-radius:var(--gs-radius-lg);box-shadow:var(--gs-shadow-3);border:1px solid var(--gs-border);overflow:hidden;animation:pop var(--gs-dur-base) var(--gs-ease-spring)}
+.cmdk .search{border:0;border-bottom:1px solid var(--gs-border);border-radius:0;height:3.5rem;font-size:var(--gs-text-lg)}
+.cmdk ul{list-style:none;padding:var(--gs-space-2)}
+.cmdk li{display:flex;align-items:center;gap:var(--gs-space-3);padding:10px 12px;border-radius:var(--gs-radius-sm)}
+.cmdk li:first-child{background:var(--gs-accent-soft)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important}}
+
+/* ---------- carte simulée (classes partagées) ---------- */
+.m-land{fill:var(--gs-map-land)}.m-water{stroke:var(--gs-map-water);fill:none;stroke-linecap:round}
+.m-park{fill:var(--gs-map-park)}
+.m-road-e{stroke:var(--gs-map-road-edge);fill:none;stroke-linecap:round}.m-road{stroke:var(--gs-map-road);fill:none;stroke-linecap:round}
+.m-lbl{font-family:var(--gs-font-display);font-style:italic;fill:var(--gs-map-label);font-size:17px}
+.m-lbl.wt{fill:var(--gs-ink-accent)}
+.z-u{fill:var(--gs-map-zone-a);fill-opacity:.55;stroke:var(--gs-map-zone-a);stroke-width:2}
+.z-au{fill:url(#p-hatch-ochre);stroke:var(--gs-map-zone-b);stroke-width:2.5}
+.z-n{fill:url(#p-dots-sage);stroke:var(--gs-sage-600);stroke-width:2;stroke-dasharray:6 4}
+.z-flood{fill:url(#p-hatch-blue);stroke:var(--gs-map-flood);stroke-width:2.5}
+.tree{fill:var(--gs-map-tree);stroke:var(--gs-surface);stroke-width:1.5}
+.pt{fill:var(--gs-map-point);stroke:var(--gs-surface);stroke-width:3}
+.pt-ring{fill:none;stroke:var(--gs-map-point);stroke-width:1.5;opacity:.5}
+.p-ochre{stroke:var(--gs-map-zone-b);stroke-width:2}.p-blue{stroke:var(--gs-map-flood);stroke-width:2}.p-sage{fill:var(--gs-sage-600)}
+.hid{display:none}
+.thumb .t-bar{fill:var(--gs-chart-2)}.thumb .t-bar2{fill:var(--gs-chart-1)}.thumb .t-card{fill:var(--gs-surface);stroke:var(--gs-border-strong)}
+.route{fill:none;stroke:var(--gs-accent);stroke-width:4;stroke-dasharray:2 8;stroke-linecap:round}
+</style>
+</head>
+<body>
+
+<!-- ===== sprite : icônes, motifs, symboles de carte ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="p-hatch-ochre" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" class="m-land" style="fill:var(--gs-map-zone-b);fill-opacity:.18"/><path d="M0 0V9" class="p-ochre"/></pattern>
+    <pattern id="p-hatch-blue" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="8" height="8" style="fill:var(--gs-map-flood);fill-opacity:.16"/><path d="M0 0V8" class="p-blue"/></pattern>
+    <pattern id="p-dots-sage" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" style="fill:var(--gs-map-park);fill-opacity:.55"/><circle cx="5" cy="5" r="1.8" class="p-sage"/></pattern>
+  </defs>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 17 14-14 4 4L7 21l-4-4Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1Z"/><path d="m14 7 3 3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.7C3.7 8.4 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m9 4-6 2v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></symbol>
+  <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z"/></symbol>
+  <symbol id="i-num" viewBox="0 0 24 24"><path d="M8 3 6 21M18 3l-2 18M4 9h17M3 15h17"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4l2-2Z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m5 3 14 7-6 2-2 6L5 3Z"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+
+  <!-- fond de carte : planche d'atlas (1200x760) -->
+  <symbol id="map-base" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice">
+    <rect width="1200" height="760" class="m-land"/>
+    <path class="m-park" d="M90 120c60-50 190-60 250-10s40 130-30 160-190 20-230-30-50-70 10-120Z"/>
+    <path class="m-park" d="M820 90c70-40 170-30 220 20s20 110-40 130-170 10-210-30-20-90 30-120Z"/>
+    <path class="m-park" d="M700 600c50-30 150-20 190 30s0 100-60 110-140 0-160-40 0-70 30-100Z"/>
+    <path class="m-water" stroke-width="58" d="M-40 520C190 465 330 610 520 545S820 385 1000 425s160 135 260 95"/>
+    <path class="m-water" stroke-width="46" style="stroke:var(--gs-map-land);opacity:.0" d="M0 0"/>
+    <g class="m-road-e" stroke-width="12"><path d="M-20 150C300 110 600 210 1240 140"/><path d="M-20 335C300 365 700 280 1240 325"/><path d="M260-20C285 200 235 500 300 780"/><path d="M620-20C600 250 665 500 640 780"/><path d="M940-20C965 200 900 480 965 780"/></g>
+    <g class="m-road" stroke-width="7"><path d="M-20 150C300 110 600 210 1240 140"/><path d="M-20 335C300 365 700 280 1240 325"/><path d="M260-20C285 200 235 500 300 780"/><path d="M620-20C600 250 665 500 640 780"/><path d="M940-20C965 200 900 480 965 780"/></g>
+    <g class="m-road-e" stroke-width="7"><path d="M-20 240C200 230 400 260 620 250S1000 230 1240 240"/><path d="M-20 650C200 670 420 700 640 690"/><path d="M450-20C440 120 470 260 450 330"/><path d="M780 330C790 400 770 470 790 520"/><path d="M100 330C110 420 90 470 110 520"/><path d="M1100 340C1090 430 1110 470 1100 520"/><path d="M300 640C500 600 620 620 1240 650"/></g>
+    <g class="m-road" stroke-width="3.5"><path d="M-20 240C200 230 400 260 620 250S1000 230 1240 240"/><path d="M-20 650C200 670 420 700 640 690"/><path d="M450-20C440 120 470 260 450 330"/><path d="M780 330C790 400 770 470 790 520"/><path d="M100 330C110 420 90 470 110 520"/><path d="M1100 340C1090 430 1110 470 1100 520"/><path d="M300 640C500 600 620 620 1240 650"/></g>
+    <text class="m-lbl wt" x="380" y="590" transform="rotate(-12 380 590)">Rivière l’Orme</text>
+    <text class="m-lbl" x="150" y="190" font-size="20">Parc Saint-Martin</text>
+    <text class="m-lbl" x="360" y="225">Quartier des Tanneurs</text>
+    <text class="m-lbl" x="700" y="305">Les Hauts-Prés</text>
+    <text class="m-lbl" x="880" y="165">Bois de la Garenne</text>
+    <text class="m-lbl" x="770" y="672">Étang Neuf</text>
+  </symbol>
+  <symbol id="map-plu" viewBox="0 0 1200 760"><path class="z-u" d="M295 195 600 205 612 332 308 352Z"/><path class="z-au" d="M652 215 925 192 934 322 660 300Z"/><path class="z-n" d="M322 610 598 588 612 745 335 745Z"/></symbol>
+  <symbol id="map-ppri" viewBox="0 0 1200 760"><path class="z-flood" d="M60 480C250 425 370 560 520 500S820 340 1000 380s100 120 190 90v130c-90 40-160-80-310-80S600 650 450 660 200 585 60 580Z"/></symbol>
+  <symbol id="map-trees" viewBox="0 0 1200 760"><g id="trees"></g></symbol>
+  <symbol id="map-voirie" viewBox="0 0 1200 760"><g>
+    <circle class="pt-ring" cx="240" cy="160" r="16"/><circle class="pt" cx="240" cy="160" r="8"/><circle class="pt" cx="520" cy="195" r="8"/><circle class="pt-ring" cx="760" cy="248" r="16"/><circle class="pt" cx="760" cy="248" r="8"/>
+    <circle class="pt" cx="935" cy="300" r="8"/><circle class="pt" cx="455" cy="300" r="8"/><circle class="pt-ring" cx="640" cy="640" r="16"/><circle class="pt" cx="640" cy="640" r="8"/><circle class="pt" cx="300" cy="705" r="8"/><circle class="pt" cx="1095" cy="470" r="8"/></g></symbol>
+  <symbol id="thumb-ppri" viewBox="0 0 240 150"><rect width="240" height="150" class="m-land"/><path class="m-water" stroke-width="14" d="M-10 90C40 70 80 110 120 95S190 60 250 80"/><path class="z-flood" style="stroke-width:1.5" d="M-5 62C40 45 85 90 125 72s70-30 120-12v50C190 95 160 120 120 125S40 105-5 112Z"/><path class="m-road" stroke-width="3" d="M20-5C30 40 18 100 35 155M150-5C160 50 140 100 160 155"/></symbol>
+</svg>
+
+<!-- ===== barre de prototype ===== -->
+<div class="proto">
+  <b>Atlas</b><span class="eyebrow">Proposition 01</span>
+  <div class="tabs" role="tablist" aria-label="Écrans">
+    <button class="tab" role="tab" aria-selected="true" data-go="catalogue">Accueil</button>
+    <button class="tab" role="tab" aria-selected="false" data-go="carte">Éditeur de carte</button>
+    <button class="tab" role="tab" aria-selected="false" data-go="dashboard">Tableau de bord</button>
+    <button class="tab" role="tab" aria-selected="false" data-go="mobile">Mobile</button>
+  </div>
+  <button class="theme-btn" id="theme" aria-label="Basculer le thème clair ou sombre"><svg class="ic"><use href="#i-moon"/></svg><span>Sombre</span></button>
+</div>
+
+<!-- ============ ÉCRAN 1 : CATALOGUE ============ -->
+<section class="screen on" id="catalogue" aria-label="Accueil et catalogue">
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" style="fill:var(--gs-accent)"/><circle cx="16" cy="16" r="10.5" style="fill:none;stroke:var(--gs-text-on-accent);stroke-width:1" opacity=".6"/><path d="m16 6 3 10-3 10-3-10Z" style="fill:var(--gs-text-on-accent)"/><path d="m6 16 10-3 10 3-10 3Z" style="fill:var(--gs-text-on-accent)" opacity=".5"/></svg>GeoStudio</div>
+    <nav class="nav" aria-label="Principal"><a href="#" aria-current="page">Accueil</a><a href="#">Cartes</a><a href="#">Tableaux de bord</a><a href="#">Données</a><a href="#">Alertes</a></nav>
+    <label class="search"><svg class="ic"><use href="#i-search"/></svg><span class="sr">Recherche globale</span><input placeholder="Chercher une carte, des données…" data-cmdk><kbd>⌘K</kbd></label>
+    <button class="btn primary"><svg class="ic"><use href="#i-plus"/></svg>Créer</button>
+    <button class="iconbtn" aria-label="Notifications"><svg class="ic"><use href="#i-bell"/></svg></button>
+    <span class="avatar" title="Camille Barbier">CB</span>
+  </header>
+  <div class="wrap">
+    <div class="hero">
+      <svg class="contours" viewBox="0 0 620 360" aria-hidden="true"><path d="M310 60c90-10 170 40 190 110s-30 140-130 150-190-40-200-120S230 70 310 60Z"/><path d="M310 90c70-8 135 30 150 88s-25 110-100 118-150-30-160-95S250 97 310 90Z"/><path d="M312 122c50-5 98 22 108 66s-18 78-72 84-108-22-114-70 28-74 78-80Z"/><path d="M314 152c30-3 60 14 66 42s-12 50-44 54-66-14-70-42 18-51 48-54Z"/><path d="M315 180c14-1 28 7 30 19s-6 22-20 24-30-6-32-19 8-23 22-24Z"/><path d="M310 28c120-16 230 50 255 150s-40 180-170 190S130 330 100 220 190 44 310 28Z"/></svg>
+      <div>
+        <span class="eyebrow">Atlas de la Communauté de communes du Val d’Orme</span>
+        <h1>Bonjour Camille, <em>que cartographions-nous aujourd’hui ?</em></h1>
+        <p>Rassemblez vos données, dessinez une carte, partagez-la avec les élus et les habitants. Tout est au même endroit, sans une ligne de code.</p>
+        <div class="cta"><button class="btn primary"><svg class="ic"><use href="#i-map"/></svg>Nouvelle carte</button><button class="btn"><svg class="ic"><use href="#i-chart"/></svg>Nouveau tableau de bord</button></div>
+      </div>
+      <aside class="steps" aria-labelledby="st">
+        <span class="eyebrow">Premiers pas · 1 sur 3</span>
+        <h2 id="st">Votre première planche en trois gestes</h2>
+        <ol>
+          <li class="done"><span class="n"><svg class="ic" style="width:1rem"><use href="#i-check"/></svg></span><span><b>Ajouter des données</b><small>Fichier, tableur ou service en ligne</small></span></li>
+          <li><span class="n">2</span><span><b>Composer la carte</b><small>Couches, couleurs et légende</small></span></li>
+          <li><span class="n">3</span><span><b>Partager avec vos équipes</b><small>Un lien, ou un tableau de bord public</small></span></li>
+        </ol>
+        <div class="progress" role="progressbar" aria-valuenow="34" aria-valuemin="0" aria-valuemax="100" aria-label="Progression"><i></i></div>
+      </aside>
+    </div>
+
+    <div class="filters" id="chips" role="group" aria-label="Filtrer par type">
+      <button class="chip" aria-pressed="true" data-f="all">Tout <small>6</small></button>
+      <button class="chip" aria-pressed="false" data-f="Carte">Cartes <small>2</small></button>
+      <button class="chip" aria-pressed="false" data-f="Tableau de bord">Tableaux de bord <small>1</small></button>
+      <button class="chip" aria-pressed="false" data-f="Données">Données <small>2</small></button>
+      <button class="chip" aria-pressed="false" data-f="Enquête">Enquêtes <small>1</small></button>
+      <span style="flex:1"></span>
+      <select class="select" aria-label="Thème"><option>Tous les thèmes</option><option>Urbanisme</option><option>Environnement</option><option>Mobilité</option></select>
+      <select class="select" aria-label="Auteur"><option>Tous les auteurs</option><option>Camille Barbier</option><option>Service voirie</option></select>
+    </div>
+
+    <div class="sec-title"><h2>Vos planches récentes</h2><a href="#">Tout voir →</a></div>
+    <div class="grid" id="grid">
+      <a class="plate" href="#carte" data-t="Carte"><div class="thumb"><span class="no">Pl. 01</span>
+        <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#map-base" width="240" height="150"/><svg viewBox="0 0 1200 760" width="240" height="150" preserveAspectRatio="xMidYMid slice"><use href="#map-plu" width="1200" height="760"/></svg></svg></div>
+        <div class="cap"><span class="tag"><svg class="ic" style="width:.9rem"><use href="#i-map"/></svg>Carte</span><h3>Plan local d’urbanisme</h3><div class="meta"><span>Modifiée il y a 2 jours · Camille B.</span><svg class="ic more"><use href="#i-dots"/></svg></div></div></a>
+      <a class="plate" href="#" data-t="Carte"><div class="thumb"><span class="no">Pl. 02</span>
+        <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#thumb-ppri" width="240" height="150"/></svg></div>
+        <div class="cap"><span class="tag"><svg class="ic" style="width:.9rem"><use href="#i-map"/></svg>Carte</span><h3>Zones inondables (PPRI)</h3><div class="meta"><span>Publiée · Service urbanisme</span><svg class="ic more"><use href="#i-dots"/></svg></div></div></a>
+      <a class="plate" href="#dashboard" data-t="Tableau de bord"><div class="thumb"><span class="no">Pl. 03</span>
+        <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><rect width="240" height="150" style="fill:var(--gs-bg)"/><rect x="12" y="12" width="64" height="30" rx="5" class="t-card"/><rect x="88" y="12" width="64" height="30" rx="5" class="t-card"/><rect x="164" y="12" width="64" height="30" rx="5" class="t-card"/><rect x="20" y="20" width="26" height="6" rx="2" class="t-bar2"/><rect x="96" y="20" width="34" height="6" rx="2" class="t-bar"/><rect x="172" y="20" width="22" height="6" rx="2" class="t-bar"/><rect x="12" y="52" width="130" height="86" rx="5" class="t-card"/><svg x="14" y="54" width="126" height="82" viewBox="300 150 600 400" preserveAspectRatio="xMidYMid slice"><use href="#map-base" width="1200" height="760"/></svg><rect x="152" y="52" width="76" height="86" rx="5" class="t-card"/><rect x="162" y="106" width="9" height="22" class="t-bar"/><rect x="176" y="90" width="9" height="38" class="t-bar2"/><rect x="190" y="78" width="9" height="50" class="t-bar"/><rect x="204" y="98" width="9" height="30" class="t-bar"/></svg></div>
+        <div class="cap"><span class="tag clay"><svg class="ic" style="width:.9rem"><use href="#i-chart"/></svg>Tableau de bord</span><h3>Mobilité douce — tableau de bord</h3><div class="meta"><span>Brouillon · Camille B.</span><svg class="ic more"><use href="#i-dots"/></svg></div></div></a>
+      <a class="plate" href="#" data-t="Données"><div class="thumb"><span class="no">Pl. 04</span>
+        <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#map-base" width="240" height="150"/><svg viewBox="0 0 1200 760" width="240" height="150" preserveAspectRatio="xMidYMid slice"><use href="#map-trees" width="1200" height="760"/></svg></svg></div>
+        <div class="cap"><span class="tag ok"><svg class="ic" style="width:.9rem"><use href="#i-db"/></svg>Données</span><h3>Arbres remarquables</h3><div class="meta"><span>312 éléments · Espaces verts</span><svg class="ic more"><use href="#i-dots"/></svg></div></div></a>
+      <a class="plate" href="#" data-t="Carte"><div class="thumb"><span class="no">Pl. 05</span>
+        <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#map-base" width="240" height="150"/><path class="route" d="M30 110C60 90 70 60 100 62S150 95 185 55 215 40 215 40"/><circle class="pt" cx="30" cy="110" r="5" style="stroke-width:2"/><circle class="pt" cx="100" cy="62" r="5" style="stroke-width:2"/><circle class="pt" cx="185" cy="55" r="5" style="stroke-width:2"/><circle class="pt" cx="215" cy="40" r="5" style="stroke-width:2"/></svg></div>
+        <div class="cap"><span class="tag"><svg class="ic" style="width:.9rem"><use href="#i-map"/></svg>Carte</span><h3>Collecte des déchets — tournées</h3><div class="meta"><span>Modifiée la semaine passée</span><svg class="ic more"><use href="#i-dots"/></svg></div></div></a>
+      <a class="plate" href="#" data-t="Enquête"><div class="thumb"><span class="no">Pl. 06</span>
+        <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#map-base" width="240" height="150"/><svg viewBox="0 0 1200 760" width="240" height="150" preserveAspectRatio="xMidYMid slice"><use href="#map-voirie" width="1200" height="760"/></svg></svg></div>
+        <div class="cap"><span class="tag warn"><svg class="ic" style="width:.9rem"><use href="#i-pin"/></svg>Enquête</span><h3>Enquête de terrain — voirie</h3><div class="meta"><span>8 relevés cette semaine</span><svg class="ic more"><use href="#i-dots"/></svg></div></div></a>
+      <div class="empty">
+        <svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="48" style="fill:var(--gs-surface-2);stroke:var(--gs-border-strong)" stroke-dasharray="4 4"/><circle cx="55" cy="55" r="34" style="fill:none;stroke:var(--gs-border-strong)"/><path d="m55 20 8 28-8 7-8-7Z" style="fill:var(--gs-accent)"/><path d="m55 90-8-28 8-7 8 7Z" style="fill:var(--gs-ink-accent)"/><circle cx="55" cy="55" r="4" style="fill:var(--gs-surface)"/></svg>
+        <div><h3>Une page blanche dans votre atlas</h3><p>Vous n’avez pas encore de <em>brouillon</em> en cours. Partez d’un modèle — « Carte de quartier », « Suivi d’indicateurs » — ou d’une feuille vierge.</p><button class="btn sm"><svg class="ic"><use href="#i-plus"/></svg>Parcourir les modèles</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ÉCRAN 2 : ÉDITEUR DE CARTE ============ -->
+<section class="screen" id="carte" aria-label="Éditeur de carte">
+  <header class="topbar" style="padding:var(--gs-space-2) var(--gs-space-4)">
+    <button class="iconbtn" aria-label="Retour à l’accueil"><svg class="ic"><use href="#i-back"/></svg></button>
+    <div><h1 style="font-size:var(--gs-text-lg)">Plan local d’urbanisme</h1><small style="color:var(--gs-text-muted)">Carte · enregistrée à l’instant</small></div>
+    <span style="flex:1"></span>
+    <button class="iconbtn" aria-label="Annuler"><svg class="ic"><use href="#i-undo"/></svg></button>
+    <button class="btn"><svg class="ic"><use href="#i-share"/></svg>Partager</button>
+    <button class="btn primary">Publier la carte</button>
+  </header>
+  <div class="mapscreen">
+    <svg class="basemap" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte simulée du Val d’Orme">
+      <use href="#map-base" width="1200" height="760"/>
+      <use href="#map-ppri" width="1200" height="760" data-layer="ppri"/>
+      <use href="#map-plu" width="1200" height="760" data-layer="plu"/>
+      <use href="#map-trees" width="1200" height="760" data-layer="trees"/>
+      <use href="#map-voirie" width="1200" height="760" data-layer="voirie"/>
+    </svg>
+
+    <div class="toolbar pill" role="toolbar" aria-label="Outils">
+      <button class="iconbtn" aria-pressed="true" aria-label="Sélection"><svg class="ic"><use href="#i-cursor"/></svg></button>
+      <button class="iconbtn" aria-pressed="false" aria-label="Mesurer"><svg class="ic"><use href="#i-ruler"/></svg></button>
+      <button class="iconbtn" aria-pressed="false" aria-label="Dessiner"><svg class="ic"><use href="#i-pencil"/></svg></button>
+      <span class="sep"></span>
+      <label class="search"><svg class="ic"><use href="#i-search"/></svg><span class="sr">Adresse</span><input placeholder="Rechercher une adresse"></label>
+    </div>
+
+    <aside class="panel layers" aria-labelledby="lh">
+      <header><h2 id="lh">Couches</h2><button class="btn sm ghost"><svg class="ic"><use href="#i-plus"/></svg>Ajouter</button></header>
+      <ul class="lyr-list" id="lyrs">
+        <li class="lyr" data-l="voirie"><svg class="ic grip"><use href="#i-grip"/></svg><i class="swatch" style="background:var(--gs-map-point);border-radius:50%"></i><button class="nm">Enquête de terrain<small>11 relevés · points</small></button><button class="iconbtn" aria-pressed="true" aria-label="Afficher ou masquer Enquête de terrain"><svg class="ic"><use href="#i-eye"/></svg></button></li>
+        <li class="lyr" data-l="trees"><svg class="ic grip"><use href="#i-grip"/></svg><i class="swatch" style="background:var(--gs-map-tree);border-radius:50%"></i><button class="nm">Arbres remarquables<small>312 éléments · points</small></button><button class="iconbtn" aria-pressed="true" aria-label="Afficher ou masquer Arbres remarquables"><svg class="ic"><use href="#i-eye"/></svg></button></li>
+        <li class="lyr sel" data-l="plu"><svg class="ic grip"><use href="#i-grip"/></svg><i class="swatch sw u" style="background:var(--gs-map-zone-a)"></i><button class="nm">Zonage PLU<small>3 catégories · surfaces</small></button><button class="iconbtn" aria-pressed="true" aria-label="Afficher ou masquer Zonage PLU"><svg class="ic"><use href="#i-eye"/></svg></button></li>
+        <li class="lyr" data-l="ppri"><svg class="ic grip"><use href="#i-grip"/></svg><i class="swatch" style="background:repeating-linear-gradient(-45deg,var(--gs-map-flood) 0 2px,var(--gs-surface) 2px 6px)"></i><button class="nm">Zones inondables (PPRI)<small>1 zone · surfaces</small></button><button class="iconbtn" aria-pressed="true" aria-label="Afficher ou masquer Zones inondables"><svg class="ic"><use href="#i-eye"/></svg></button></li>
+      </ul>
+      <div class="opacity"><label for="op"><span>Opacité · Zonage PLU</span><output id="opv">100 %</output></label><input id="op" type="range" min="10" max="100" value="100"></div>
+      <div class="foot"><button class="btn" style="width:100%"><svg class="ic"><use href="#i-db"/></svg>Depuis mes données</button></div>
+    </aside>
+
+    <aside class="panel style" aria-labelledby="sh">
+      <header><h2 id="sh">Style · Zonage PLU</h2><button class="iconbtn" style="width:2.25rem;height:2.25rem" aria-label="Plus d’options"><svg class="ic"><use href="#i-dots"/></svg></button></header>
+      <div class="body">
+        <label class="field"><span>Colorer selon</span><select class="select"><option>Catégories — type de zone</option><option>Une seule couleur</option><option>Dégradé numérique</option></select></label>
+        <div><span class="eyebrow" style="display:block;margin-bottom:6px">Catégories</span>
+        <ul class="classes"><li><i class="sw u"></i>Urbaine<code>U</code></li><li><i class="sw au"></i>À urbaniser<code>AU</code></li><li><i class="sw n"></i>Naturelle<code>N</code></li></ul></div>
+        <div class="row"><span>Afficher le contour</span><button class="switch" role="switch" aria-checked="true" aria-label="Afficher le contour"></button></div>
+        <div class="legend"><h4>Légende · Zonage</h4><div><i class="sw u" style="background:var(--gs-map-zone-a)"></i>Zone urbaine</div><div><i class="sw au"></i>Zone à urbaniser</div><div><i class="sw n"></i>Zone naturelle</div></div>
+      </div>
+    </aside>
+
+    <div class="basemaps pill" role="group" aria-label="Fond de carte">
+      <button aria-pressed="true"><i class="bm1"></i>Papier</button><button aria-pressed="false"><i class="bm2"></i>Relief</button><button aria-pressed="false"><i class="bm3"></i>Nuit</button>
+    </div>
+    <div class="corner">
+      <div class="scale pill" style="box-shadow:none">500 m<i></i></div>
+      <div class="compass pill" aria-label="Nord en haut"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="m16 3 5 13h-10Z" style="fill:var(--gs-accent)"/><path d="m16 29-5-13h10Z" style="fill:var(--gs-border-strong)"/><text x="16" y="12.5" text-anchor="middle" font-size="6" font-weight="700" style="fill:var(--gs-text-on-accent)">N</text></svg></div>
+      <div class="zoom pill"><button class="iconbtn" aria-label="Zoom avant"><svg class="ic"><use href="#i-plus"/></svg></button><button class="iconbtn" aria-label="Zoom arrière"><svg class="ic"><path d="M5 12h14"/></svg></button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ÉCRAN 3 : TABLEAU DE BORD ============ -->
+<section class="screen" id="dashboard" aria-label="Constructeur de tableau de bord">
+  <header class="dash-head">
+    <button class="iconbtn" aria-label="Retour"><svg class="ic"><use href="#i-back"/></svg></button>
+    <div><h1>Mobilité douce</h1><small style="color:var(--gs-text-muted)">Tableau de bord · brouillon</small></div>
+    <span class="grow"></span>
+    <div class="seg" id="mode" role="group" aria-label="Mode"><button aria-pressed="true" data-m="edit"><svg class="ic" style="width:1rem"><use href="#i-pencil"/></svg>Édition</button><button aria-pressed="false" data-m="preview"><svg class="ic" style="width:1rem"><use href="#i-eye"/></svg>Aperçu</button><button aria-pressed="false" data-m="pub"><svg class="ic" style="width:1rem"><use href="#i-share"/></svg>Publier</button></div>
+    <span class="grow"></span>
+    <div class="seg" id="device" role="group" aria-label="Appareil"><button aria-pressed="true" data-d="desktop" aria-label="Ordinateur"><svg class="ic"><use href="#i-desktop"/></svg></button><button aria-pressed="false" data-d="tablet" aria-label="Tablette"><svg class="ic"><use href="#i-tablet"/></svg></button><button aria-pressed="false" data-d="mobile" aria-label="Mobile"><svg class="ic"><use href="#i-phone"/></svg></button></div>
+  </header>
+  <div class="dash-body edit" id="dbody">
+    <aside class="palette" aria-label="Widgets"><span class="eyebrow">Ajouter</span>
+      <div class="pw"><svg class="ic"><use href="#i-map"/></svg>Carte</div><div class="pw"><svg class="ic"><use href="#i-num"/></svg>Chiffre</div><div class="pw"><svg class="ic"><use href="#i-chart"/></svg>Graphique</div><div class="pw"><svg class="ic"><use href="#i-table"/></svg>Tableau</div><div class="pw"><svg class="ic"><use href="#i-funnel"/></svg>Filtre</div>
+    </aside>
+    <div class="stage">
+      <div class="sheet" id="sheet" data-device="desktop">
+        <h2 class="doc">Se déplacer sans voiture en Val d’Orme</h2><p class="sub">Suivi des mobilités douces, mis à jour chaque semaine.</p>
+        <div class="w filter"><svg class="ic" style="color:var(--gs-text-muted)"><use href="#i-funnel"/></svg><span class="row" style="gap:8px">Période</span><select class="select" style="width:auto;height:2.25rem" aria-label="Période"><option>Année 2026</option></select><button class="chip" aria-pressed="true">Centre-ville</button><button class="chip" aria-pressed="false">Les Hauts-Prés</button><button class="chip" aria-pressed="false">Tanneurs</button></div>
+        <div class="w kpi"><h3>Trajets à vélo par jour</h3><div class="v">12 480</div><span class="d tag ok"><svg class="ic" style="width:.9rem"><use href="#i-up"/></svg>+ 8 % sur un an</span></div>
+        <div class="w kpi"><h3>Pistes cyclables</h3><div class="v">86 km</div><span class="d tag ok"><svg class="ic" style="width:.9rem"><use href="#i-up"/></svg>+ 6 km cette année</span></div>
+        <div class="w kpi"><h3>Habitants satisfaits</h3><div class="v">74 %</div><span class="d tag warn"><svg class="ic" style="width:.9rem"><use href="#i-warn"/></svg>objectif : 80 %</span></div>
+        <div class="w map"><h3>Réseau cyclable</h3><svg viewBox="200 120 800 520" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte du réseau cyclable"><use href="#map-base" width="1200" height="760"/><use href="#map-ppri" width="1200" height="760"/><use href="#map-trees" width="1200" height="760"/><path d="M260 330C300 300 420 260 620 255S860 235 940 300" fill="none" style="stroke:var(--gs-accent);stroke-width:6;stroke-linecap:round"/><path d="M450 120C445 200 465 270 450 330M620 255C640 380 630 450 640 560" fill="none" style="stroke:var(--gs-accent);stroke-width:6;stroke-dasharray:2 11;stroke-linecap:round"/></svg></div>
+        <div class="w chart sel" id="chartw"><h3>Trajets par mois (milliers)</h3>
+          <svg viewBox="0 0 220 205" role="img" aria-label="Histogramme : 9, 11, 14, 18, 21, 24 milliers de trajets de janvier à juin" style="width:100%;margin-top:8px"><g style="stroke:var(--gs-border);stroke-width:1"><path d="M24 20H214M24 73H214M24 127H214M24 180H214"/></g><g style="fill:var(--gs-text-muted);font-size:9px;font-family:var(--gs-font-body)"><text x="0" y="23">30</text><text x="0" y="76">20</text><text x="0" y="130">10</text><text x="6" y="183">0</text></g><g id="bars" style="fill:var(--gs-chart-1)"><rect x="32" y="132" width="20" height="48" rx="3"/><rect x="62" y="121" width="20" height="59" rx="3"/><rect x="92" y="105" width="20" height="75" rx="3"/><rect x="122" y="84" width="20" height="96" rx="3"/><rect x="152" y="68" width="20" height="112" rx="3"/><rect x="182" y="52" width="20" height="128" rx="3"/></g><g style="fill:var(--gs-text-muted);font-size:9px;font-family:var(--gs-font-body);text-anchor:middle"><text x="42" y="196">Jan</text><text x="72" y="196">Fév</text><text x="102" y="196">Mar</text><text x="132" y="196">Avr</text><text x="162" y="196">Mai</text><text x="192" y="196">Juin</text></g><g style="fill:var(--gs-text);font-size:9px;font-weight:700;text-anchor:middle"><text x="42" y="127">9</text><text x="192" y="47">24</text></g></svg></div>
+        <div class="w table"><h3>Stations de vélos en libre-service</h3><table><thead><tr><th>Station</th><th>Quartier</th><th>Vélos</th><th>État</th></tr></thead><tbody>
+          <tr><td>Gare — parvis</td><td>Centre-ville</td><td>14 / 20</td><td><span class="tag ok"><svg class="ic" style="width:.85rem"><use href="#i-check"/></svg>En service</span></td></tr>
+          <tr><td>Marché couvert</td><td>Tanneurs</td><td>3 / 16</td><td><span class="tag warn"><svg class="ic" style="width:.85rem"><use href="#i-warn"/></svg>Presque vide</span></td></tr>
+          <tr><td>Collège Jean-Moulin</td><td>Hauts-Prés</td><td>0 / 12</td><td><span class="tag bad"><svg class="ic" style="width:.85rem"><use href="#i-warn"/></svg>Hors service</span></td></tr></tbody></table></div>
+      </div>
+    </div>
+    <aside class="inspector" aria-labelledby="ih">
+      <div><span class="eyebrow">Graphique sélectionné</span><h2 id="ih">Trajets par mois</h2></div>
+      <div class="itabs" role="tablist"><button role="tab" aria-selected="true">Données</button><button role="tab" aria-selected="false">Apparence</button><button role="tab" aria-selected="false">Avancé</button></div>
+      <label class="field"><span>Titre</span><input class="input" id="ttl" value="Trajets par mois (milliers)"></label>
+      <label class="field"><span>Jeu de données</span><select class="select"><option>Comptages vélo — 2026</option></select></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--gs-space-3)"><label class="field"><span>Axe horizontal</span><select class="select"><option>Mois</option></select></label><label class="field"><span>Valeur</span><select class="select"><option>Somme des trajets</option></select></label></div>
+      <div class="field"><span>Couleur des barres</span><div class="swatches" id="sw"><button aria-pressed="true" aria-label="Terre cuite" style="background:var(--gs-chart-1)" data-c="1"><svg class="ic"><use href="#i-check"/></svg></button><button aria-pressed="false" aria-label="Bleu encre" style="background:var(--gs-chart-2)" data-c="2"><svg class="ic"><use href="#i-check"/></svg></button><button aria-pressed="false" aria-label="Sauge" style="background:var(--gs-chart-3)" data-c="3"><svg class="ic"><use href="#i-check"/></svg></button><button aria-pressed="false" aria-label="Ocre" style="background:var(--gs-chart-4)" data-c="4"><svg class="ic"><use href="#i-check"/></svg></button></div></div>
+      <div class="row"><span>Afficher les valeurs</span><button class="switch" role="switch" aria-checked="true" aria-label="Afficher les valeurs"></button></div>
+      <div class="row"><span>Réagit au filtre « Période »</span><button class="switch" role="switch" aria-checked="true" aria-label="Réagir au filtre"></button></div>
+      <button class="btn" style="color:var(--gs-danger);border-color:var(--gs-danger)">Retirer du tableau de bord</button>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ ÉCRAN 4 : MOBILE ============ -->
+<section class="screen" id="mobile" aria-label="Vue mobile">
+  <div class="mobile-wrap">
+    <div class="phone-col"><div class="phone" id="phone-cat">
+      <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+      <div class="scroll">
+        <div class="m-head"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" style="fill:var(--gs-accent)"/><path d="m16 6 3 10-3 10-3-10Z" style="fill:var(--gs-text-on-accent)"/><path d="m6 16 10-3 10 3-10 3Z" style="fill:var(--gs-text-on-accent)" opacity=".5"/></svg>GeoStudio</div><span class="avatar">CB</span></div>
+        <span class="eyebrow">Val d’Orme</span>
+        <h1 class="m-h">Bonjour Camille, <em>quelle carte aujourd’hui ?</em></h1>
+        <label class="search" style="height:3rem"><svg class="ic"><use href="#i-search"/></svg><span class="sr">Rechercher</span><input placeholder="Chercher une carte…"></label>
+        <div class="hchips"><button class="chip" aria-pressed="true">Tout</button><button class="chip" aria-pressed="false">Cartes</button><button class="chip" aria-pressed="false">Tableaux de bord</button><button class="chip" aria-pressed="false">Données</button></div>
+        <div class="mlist">
+          <a class="plate" href="#"><div class="thumb"><span class="no">Pl. 01</span><svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#map-base" width="240" height="150"/><svg viewBox="0 0 1200 760" width="240" height="150" preserveAspectRatio="xMidYMid slice"><use href="#map-plu" width="1200" height="760"/></svg></svg></div><div class="cap"><span class="tag"><svg class="ic" style="width:.9rem"><use href="#i-map"/></svg>Carte</span><h3>Plan local d’urbanisme</h3><div class="meta"><span>Modifiée il y a 2 jours</span></div></div></a>
+          <a class="plate" href="#"><div class="thumb"><span class="no">Pl. 02</span><svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><use href="#thumb-ppri" width="240" height="150"/></svg></div><div class="cap"><span class="tag"><svg class="ic" style="width:.9rem"><use href="#i-map"/></svg>Carte</span><h3>Zones inondables (PPRI)</h3><div class="meta"><span>Publiée · Urbanisme</span></div></div></a>
+        </div>
+      </div>
+      <nav class="tabbar" aria-label="Navigation mobile"><button aria-current="page"><svg class="ic"><use href="#i-home"/></svg>Accueil</button><button><svg class="ic"><use href="#i-map"/></svg>Cartes</button><button><svg class="ic"><use href="#i-db"/></svg>Données</button><button><svg class="ic"><use href="#i-user"/></svg>Moi</button></nav>
+    </div><span>Catalogue</span></div>
+
+    <div class="phone-col"><div class="phone" id="phone-map">
+      <div class="status" style="position:absolute;left:0;right:0;top:0"><span>9:41</span><span>●●● 5G</span></div>
+      <div class="mapbox">
+        <svg viewBox="-60 0 1200 760" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte simulée"><use href="#map-base" width="1200" height="760"/><use href="#map-ppri" width="1200" height="760" data-layer="ppri"/><use href="#map-plu" width="1200" height="760" data-layer="plu"/><use href="#map-trees" width="1200" height="760" data-layer="trees"/><use href="#map-voirie" width="1200" height="760" data-layer="voirie"/></svg>
+        <div class="m-top" style="top:46px"><button class="iconbtn" aria-label="Retour"><svg class="ic"><use href="#i-back"/></svg></button><label class="search"><svg class="ic"><use href="#i-search"/></svg><span class="sr">Adresse</span><input placeholder="Rechercher une adresse"></label></div>
+        <div class="m-side" style="top:104px"><button class="iconbtn" aria-label="Me localiser"><svg class="ic"><use href="#i-locate"/></svg></button><button class="iconbtn" aria-label="Mesurer"><svg class="ic"><use href="#i-ruler"/></svg></button><button class="iconbtn" aria-label="Couches"><svg class="ic"><use href="#i-layers"/></svg></button></div>
+        <div class="sheetm"><div class="grab"></div><h2>Plan local d’urbanisme</h2>
+          <div class="lyr"><i class="swatch sw u" style="background:var(--gs-map-zone-a)"></i><span class="nm">Zonage PLU<small>3 catégories</small></span><button class="iconbtn" aria-pressed="true" aria-label="Afficher Zonage PLU"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+          <div class="lyr"><i class="swatch" style="background:repeating-linear-gradient(-45deg,var(--gs-map-flood) 0 2px,var(--gs-surface) 2px 6px)"></i><span class="nm">Zones inondables<small>PPRI</small></span><button class="iconbtn" aria-pressed="true" aria-label="Afficher Zones inondables"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+          <div class="lyr"><i class="swatch" style="background:var(--gs-map-tree);border-radius:50%"></i><span class="nm">Arbres remarquables<small>312 éléments</small></span><button class="iconbtn" aria-pressed="false" aria-label="Afficher Arbres remarquables"><svg class="ic"><use href="#i-eyeoff"/></svg></button></div>
+          <div><div class="m-fab"><button class="btn primary"><svg class="ic"><use href="#i-pin"/></svg>Signaler un point</button></div></div>
+        </div>
+      </div>
+    </div><span>Carte consultée au doigt</span></div>
+  </div>
+</section>
+
+<div class="cmdk" id="cmdk" role="dialog" aria-label="Recherche globale"><div>
+  <label class="search"><svg class="ic"><use href="#i-search"/></svg><input placeholder="Que cherchez-vous ?" id="cmdin"><kbd>Échap</kbd></label>
+  <ul><li><svg class="ic"><use href="#i-map"/></svg>Plan local d’urbanisme<small style="margin-left:auto;color:var(--gs-text-muted)">Carte</small></li><li><svg class="ic"><use href="#i-chart"/></svg>Mobilité douce — tableau de bord<small style="margin-left:auto;color:var(--gs-text-muted)">Tableau de bord</small></li><li><svg class="ic"><use href="#i-db"/></svg>Arbres remarquables<small style="margin-left:auto;color:var(--gs-text-muted)">Données</small></li></ul>
+</div></div>
+<div class="toast" id="toast" role="status"><svg class="ic"><use href="#i-check"/></svg><span></span></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+// arbres (graine fixe)
+(()=>{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;const g=$('#trees');let h='';
+for(let i=0;i<30;i++){const x=60+r()*1080,y=40+r()*680;if(y>470&&y<600&&x<1040)continue;h+=`<circle class="tree" cx="${x|0}" cy="${y|0}" r="${(4+r()*3)|0}"/>`}
+g.innerHTML=h})();
+// onglets
+function go(id){$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id));$$('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.go===id));history.replaceState(0,'','#'+id)}
+$$('.tab').forEach(t=>t.onclick=()=>go(t.dataset.go));
+$$('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const id=a.getAttribute('href').slice(1);e.preventDefault();if(id&&$('#'+id))go(id)}));
+if(location.hash&&$(location.hash)&&$(location.hash).classList.contains('screen'))go(location.hash.slice(1));
+// thème
+const tb=$('#theme');function setTheme(t){document.documentElement.dataset.theme=t;tb.innerHTML=`<svg class="ic"><use href="#i-${t==='dark'?'sun':'moon'}"/></svg><span>${t==='dark'?'Clair':'Sombre'}</span>`}
+tb.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+const q=new URLSearchParams(location.search);if(q.get('theme'))setTheme(q.get('theme'));
+// filtres catalogue
+$$('#chips .chip').forEach(c=>c.onclick=()=>{$$('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x===c));$$('#grid .plate').forEach(p=>p.classList.toggle('hide',c.dataset.f!=='all'&&p.dataset.t!==c.dataset.f))});
+$$('.hchips .chip').forEach(c=>c.onclick=()=>{$$('.hchips .chip').forEach(x=>x.setAttribute('aria-pressed',x===c))});
+// couches
+const state={sel:'plu',op:{}};
+$$('#lyrs .lyr').forEach(li=>{const l=li.dataset.l,b=$('.iconbtn',li);
+ b.onclick=e=>{e.stopPropagation();const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);li.classList.toggle('off',!on);b.firstElementChild.innerHTML=`<use href="#i-${on?'eye':'eyeoff'}"/>`;$$(`[data-layer=${l}]`).forEach(u=>u.style.display=on?'':'none')};
+ li.onclick=()=>{$$('#lyrs .lyr').forEach(x=>x.classList.toggle('sel',x===li));state.sel=l;const n=$('.nm',li).firstChild.textContent;$('#opv').textContent=(state.op[l]??100)+' %';$('#op').value=state.op[l]??100;$('label[for=op] span').textContent='Opacité · '+n}});
+$('#op').oninput=e=>{state.op[state.sel]=e.target.value;$('#opv').textContent=e.target.value+' %';$$(`[data-layer=${state.sel}]`).forEach(u=>u.style.opacity=e.target.value/100)};
+$$('.switch').forEach(s=>s.onclick=()=>s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true'));
+$$('.toolbar .iconbtn').forEach(b=>b.onclick=()=>{$$('.toolbar .iconbtn').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$$('.basemaps button').forEach(b=>b.onclick=()=>$$('.basemaps button').forEach(x=>x.setAttribute('aria-pressed',x===b)));
+// tableau de bord
+$$('#device button').forEach(b=>b.onclick=()=>{$$('#device button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#sheet').dataset.device=b.dataset.d});
+function toast(t){const e=$('#toast');$('span',e).textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2400)}
+$$('#mode button').forEach(b=>b.onclick=()=>{$$('#mode button').forEach(x=>x.setAttribute('aria-pressed',x===b));const body=$('#dbody');body.classList.toggle('edit',b.dataset.m==='edit');body.classList.toggle('preview',b.dataset.m!=='edit');if(b.dataset.m==='pub')toast('Tableau de bord publié · lien copié')});
+$$('#sw button').forEach(b=>b.onclick=()=>{$$('#sw button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#bars').style.fill=`var(--gs-chart-${b.dataset.c})`});
+$('#ttl').oninput=e=>$('#chartw h3').textContent=e.target.value;
+$$('.itabs button').forEach(b=>b.onclick=()=>$$('.itabs button').forEach(x=>x.setAttribute('aria-selected',x===b)));
+// ⌘K
+const k=$('#cmdk');function ck(o){k.classList.toggle('on',o);if(o)setTimeout(()=>$('#cmdin').focus(),20)}
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();ck(true)}if(e.key==='Escape')ck(false)});
+$$('[data-cmdk]').forEach(i=>i.onfocus=()=>{i.blur();ck(true)});k.onclick=e=>{if(e.target===k)ck(false)};
+</script>
+</body>
+</html>

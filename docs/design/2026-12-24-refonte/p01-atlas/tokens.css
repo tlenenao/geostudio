@@ -1,0 +1,99 @@
+/* Proposition 01 « Atlas » — UN SEUL bloc :root. Clair/sombre via light-dark() ;
+   la bascule se fait par color-scheme (voir index.html : [data-theme] -> color-scheme). */
+@font-face{font-family:"Fraunces Variable";src:url("fonts/fraunces-latin-wght-normal.woff2") format("woff2-variations");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Fraunces Variable";src:url("fonts/fraunces-latin-wght-italic.woff2") format("woff2-variations");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:"Figtree Variable";src:url("fonts/figtree-latin-wght-normal.woff2") format("woff2-variations");font-weight:300 900;font-style:normal;font-display:swap}
+
+:root{
+  color-scheme:light dark;
+
+  /* ---- Primitifs : papier, encre, terre cuite, bleu encre, sauge ---- */
+  --gs-paper-50:#fbf6ea; --gs-paper-100:#f5edda; --gs-paper-200:#ebdfc4; --gs-paper-300:#dccba8;
+  --gs-ink-900:#2a2118; --gs-ink-700:#4d3f30; --gs-ink-600:#6a5846;
+  --gs-clay-600:#a8452a; --gs-clay-700:#8f3720; --gs-clay-100:#f3d9cb;
+  --gs-indigo-700:#243b6b; --gs-indigo-100:#d9e1f1;
+  --gs-sage-600:#4f6b3f; --gs-ochre-500:#c48a1f;
+
+  /* ---- Sémantiques : surfaces ---- */
+  --gs-bg:            light-dark(#f5edda,#1a1511);
+  --gs-bg-sunken:     light-dark(#ece1c8,#14100d);
+  --gs-surface:       light-dark(#fffaf0,#241d17);
+  --gs-surface-2:     light-dark(#f8f0de,#2c241c);
+  --gs-border:        light-dark(#ddcdaa,#43382c);
+  --gs-border-strong: light-dark(#8a7550,#8c7a5f);
+
+  /* texte */
+  --gs-text:          light-dark(#2a2118,#f3e9d6);
+  --gs-text-muted:    light-dark(#65543f,#c3b49a);
+  --gs-text-on-accent:light-dark(#ffffff,#1a1511);
+
+  /* accents */
+  --gs-accent:        light-dark(#a8452a,#e8936f);   /* terre cuite : action principale */
+  --gs-accent-hover:  light-dark(#8f3720,#f0a584);
+  --gs-accent-soft:   light-dark(#f3dccd,#3a2519);
+  --gs-accent-text:   light-dark(#8f3720,#f0a584);
+  --gs-ink-accent:    light-dark(#243b6b,#a9bff0);   /* bleu encre : liens, sélection, données */
+  --gs-ink-accent-soft:light-dark(#dbe3f3,#222c47);
+  --gs-focus:         light-dark(#243b6b,#a9bff0);
+
+  /* états */
+  --gs-success:light-dark(#3f6130,#9cc98a);  --gs-success-soft:light-dark(#e1ecd6,#233020);
+  --gs-warning:light-dark(#8a5a00,#e8b655);  --gs-warning-soft:light-dark(#f6e6bf,#38290f);
+  --gs-danger: light-dark(#a1281c,#f0897c);  --gs-danger-soft: light-dark(#f6d9d4,#3a1f1b);
+
+  /* carte simulée */
+  --gs-map-land:   light-dark(#f1e7cd,#2a231a);
+  --gs-map-water:  light-dark(#bdd0e0,#1f3042);
+  --gs-map-park:   light-dark(#cddcae,#2e3d24);
+  --gs-map-road:   light-dark(#fffaf0,#4a3e30);
+  --gs-map-road-edge:light-dark(#cdb98e,#5d4e3a);
+  --gs-map-label:  light-dark(#6a5846,#b9a98c);
+  --gs-map-zone-a: light-dark(#c9633f,#e8936f);
+  --gs-map-zone-b: light-dark(#d9a441,#d9a441);
+  --gs-map-flood:  light-dark(#2f5da8,#7fa4ec);
+  --gs-map-tree:   light-dark(#3f6130,#9cc98a);
+  --gs-map-point:  light-dark(#243b6b,#a9bff0);
+
+  /* graphiques (séquence de 4, distincte par teinte ET luminosité) */
+  --gs-chart-1:light-dark(#a8452a,#e8936f); --gs-chart-2:light-dark(#243b6b,#a9bff0);
+  --gs-chart-3:light-dark(#4f6b3f,#9cc98a); --gs-chart-4:light-dark(#c48a1f,#e3b559);
+
+  /* ---- Typographie ---- */
+  --gs-font-display:"Fraunces Variable","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --gs-font-body:"Figtree Variable",ui-rounded,"Segoe UI",system-ui,-apple-system,sans-serif;
+  --gs-font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --gs-text-xs:.75rem; --gs-text-sm:.875rem; --gs-text-md:1rem; --gs-text-lg:1.125rem;
+  --gs-text-xl:1.5rem; --gs-text-2xl:2.125rem; --gs-text-3xl:3rem;
+  --gs-leading-tight:1.12; --gs-leading-body:1.5;
+  --gs-weight-display:560; --gs-weight-body:420; --gs-weight-strong:640;
+  --gs-tracking-caps:.12em;
+
+  /* ---- Espacement (base 4) ---- */
+  --gs-space-1:.25rem; --gs-space-2:.5rem; --gs-space-3:.75rem; --gs-space-4:1rem;
+  --gs-space-5:1.5rem; --gs-space-6:2rem; --gs-space-7:3rem; --gs-space-8:4.5rem;
+
+  /* ---- Rayons ---- */
+  --gs-radius-xs:4px; --gs-radius-sm:8px; --gs-radius-md:12px; --gs-radius-lg:18px; --gs-radius-pill:999px;
+
+  /* ---- Ombres chaudes (teinte brune, jamais noir pur) ---- */
+  --gs-shadow-color:light-dark(60 40 15,0 0 0);
+  --gs-shadow-1:0 1px 2px rgb(var(--gs-shadow-color)/.10),0 1px 1px rgb(var(--gs-shadow-color)/.06);
+  --gs-shadow-2:0 6px 16px -4px rgb(var(--gs-shadow-color)/.16),0 2px 4px rgb(var(--gs-shadow-color)/.08);
+  --gs-shadow-3:0 22px 44px -12px rgb(var(--gs-shadow-color)/.28),0 4px 10px rgb(var(--gs-shadow-color)/.10);
+
+  /* ---- Mouvement ---- */
+  --gs-dur-fast:150ms; --gs-dur-base:220ms; --gs-dur-slow:360ms;
+  --gs-ease-out:cubic-bezier(.2,.8,.2,1);
+  --gs-ease-spring:cubic-bezier(.3,1.35,.5,1);
+
+  /* ---- Composants ---- */
+  --gs-control-h:2.5rem; --gs-control-h-touch:2.75rem;   /* 44 px */
+  --gs-btn-radius:var(--gs-radius-pill);
+  --gs-card-radius:var(--gs-radius-sm);
+  --gs-card-shadow:var(--gs-shadow-1); --gs-card-shadow-hover:var(--gs-shadow-3);
+  --gs-card-frame-inset:6px;                 /* double filet « planche d'atlas » */
+  --gs-panel-radius:var(--gs-radius-lg);
+  --gs-panel-shadow:var(--gs-shadow-2);
+  --gs-focus-ring:0 0 0 2px var(--gs-surface),0 0 0 4px var(--gs-focus);
+  --gs-grain-opacity:light-dark(.5,.25);
+}

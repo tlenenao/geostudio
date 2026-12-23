@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoStudio — Pop</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--font-sans);font-weight:var(--font-weight-body);font-size:var(--fs-md);line-height:var(--lh-body);color:var(--text);background:var(--bg);background-image:radial-gradient(var(--bg-dots) 1.5px,transparent 1.5px);background-size:22px 22px;display:flex;flex-direction:column;min-height:100vh}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-weight:var(--font-weight-display);line-height:var(--lh-tight);letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:var(--border-w) solid var(--focus);outline-offset:3px;border-radius:var(--radius-sm)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg{display:block}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- composants de base ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-height);padding:0 var(--space-4);background:var(--btn-bg);color:var(--on-accent);border:var(--border-w) solid var(--border);border-radius:var(--btn-radius);box-shadow:var(--shadow-sm);font-weight:var(--font-weight-strong);cursor:pointer;white-space:nowrap;transition:transform var(--dur-base) var(--ease-bounce),box-shadow var(--dur-base) var(--ease-bounce)}
+.btn:hover{transform:translate(var(--lift),var(--lift));box-shadow:var(--shadow-hover)}
+.btn:active{transform:translate(3px,3px);box-shadow:var(--shadow-press);transition-duration:var(--dur-fast)}
+.btn.primary{background:var(--btn-bg-primary)}
+.btn.blue{background:var(--accent-3)}
+.btn.mint{background:var(--accent-4)}
+.btn.plain{background:var(--surface);color:var(--text)}
+.btn.icon{width:var(--btn-height);padding:0}
+.btn[aria-pressed="true"],.btn[aria-selected="true"]{background:var(--accent-1);color:var(--on-accent)}
+.card{background:var(--card-bg);border:var(--border-w) solid var(--border);border-radius:var(--card-radius);box-shadow:var(--card-shadow)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border:var(--border-w-thin) solid var(--border);border-radius:var(--badge-radius);font-size:var(--fs-xs);font-weight:var(--font-weight-strong);color:var(--on-accent)}
+.badge .ico{width:14px;height:14px;stroke-width:3}
+.b-carte{background:var(--accent-3)}.b-dash{background:var(--accent-2)}.b-data{background:var(--accent-4)}.b-enq{background:var(--accent-1)}
+.field{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap);padding:0 var(--space-3);background:var(--surface);border:var(--border-w) solid var(--border);border-radius:var(--input-radius);box-shadow:var(--shadow-sm)}
+.field input,.field select{border:0;background:transparent;outline:0;flex:1;min-width:0;font-weight:var(--font-weight-strong)}
+.field:focus-within{outline:var(--border-w) solid var(--focus);outline-offset:3px}
+.field select{cursor:pointer}
+.field select option{background:var(--surface);color:var(--text)}
+kbd{font:inherit;font-size:var(--fs-xs);font-weight:var(--font-weight-strong);padding:1px 7px;border:var(--border-w-thin) solid var(--border);border-radius:var(--radius-sm);background:var(--surface-2)}
+.chip{min-height:var(--tap);padding:0 var(--space-4);border:var(--border-w) solid var(--border);border-radius:var(--chip-radius);background:var(--surface);font-weight:var(--font-weight-strong);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform var(--dur-base) var(--ease-bounce)}
+.chip:hover{transform:translateY(-3px) rotate(-1.5deg)}
+.chip[aria-pressed="true"]{background:var(--accent-1);color:var(--on-accent);box-shadow:var(--shadow-sm)}
+
+/* ---------- coque ---------- */
+.appbar{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-5);background:var(--surface);border-bottom:var(--border-w) solid var(--border);position:sticky;top:0;z-index:20}
+.logo{color:inherit;text-decoration:none;display:flex;align-items:center;gap:var(--space-2);font-weight:var(--font-weight-display);font-size:var(--fs-lg);letter-spacing:-.02em}
+.logo-mark{width:38px;height:38px;border:var(--border-w) solid var(--border);border-radius:50% 50% 50% 8px;background:var(--accent-2);display:grid;place-items:center;box-shadow:var(--shadow-sm);transition:transform var(--dur-slow) var(--ease-bounce)}
+.logo:hover .logo-mark{transform:rotate(-12deg) scale(1.1)}
+.tabs{display:flex;gap:var(--space-2);margin-left:var(--space-5)}
+.tab{min-height:var(--tap);padding:0 var(--space-4);border:var(--border-w) solid transparent;border-radius:var(--radius-pill);background:transparent;font-weight:var(--font-weight-strong);cursor:pointer;display:inline-flex;align-items:center;gap:var(--space-2);transition:transform var(--dur-base) var(--ease-bounce),background var(--dur-fast)}
+.tab:hover{transform:translateY(-2px);border-color:var(--border)}
+.tab[aria-selected="true"]{background:var(--tab-active-bg);color:var(--on-accent);border-color:var(--border);box-shadow:var(--shadow-sm)}
+.appbar .spacer{flex:1}
+.avatar{width:var(--tap);height:var(--tap);border-radius:50%;border:var(--border-w) solid var(--border);background:var(--accent-4);color:var(--on-accent);display:grid;place-items:center;font-weight:var(--font-weight-display)}
+.theme-ico-dark{display:none}
+[data-theme="dark"] .theme-ico-dark{display:block}[data-theme="dark"] .theme-ico-light{display:none}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+.screen{display:none;flex:1;min-height:0}
+.screen.on{display:flex;flex-direction:column;animation:pop var(--dur-slow) var(--ease-bounce)}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+
+/* ---------- catalogue ---------- */
+.wrap{max-width:1240px;width:100%;margin:0 auto;padding:var(--space-5)}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:var(--space-5);background:var(--accent-1);color:var(--on-accent);padding:var(--space-5) var(--space-6);overflow:hidden;position:relative}
+.hero h1{font-size:var(--fs-2xl)}
+.hero p{margin-top:var(--space-2);font-size:var(--fs-lg);font-weight:var(--font-weight-strong)}
+.hero .cta{margin-top:var(--space-4);display:flex;gap:var(--space-3);flex-wrap:wrap}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2);align-content:center}
+.steps li{display:flex;align-items:center;gap:var(--space-3);background:var(--p-white);color:var(--p-ink);border:var(--border-w) solid var(--p-ink);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);font-weight:var(--font-weight-strong);box-shadow:3px 3px 0 0 var(--p-ink);transition:transform var(--dur-base) var(--ease-bounce)}
+.steps li:hover{transform:translateX(6px) rotate(.6deg)}
+.steps .n{width:30px;height:30px;border-radius:50%;border:var(--border-w-thin) solid var(--p-ink);display:grid;place-items:center;flex:none;font-weight:var(--font-weight-display)}
+.steps li:nth-child(1) .n{background:var(--p-pink)}.steps li:nth-child(2) .n{background:var(--p-blue)}.steps li:nth-child(3) .n{background:var(--p-mint)}
+.sticker{position:absolute;right:-18px;top:-18px;width:90px;height:90px;border-radius:50%;background:var(--accent-2);border:var(--border-w) solid var(--p-ink);display:none}
+.toolbar{display:flex;gap:var(--space-3);margin:var(--space-6) 0 var(--space-4);align-items:center;flex-wrap:wrap}
+.toolbar .search{flex:1 1 320px}
+.filters{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center;margin-bottom:var(--space-5)}
+.filters .field{min-width:170px}
+.filters label:not(.field){font-size:var(--fs-xs);font-weight:var(--font-weight-strong);color:var(--text-muted);display:block;margin-bottom:2px}
+.sect{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--space-4)}
+.sect h2{font-size:var(--fs-xl)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-5)}
+.obj{padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;transition:transform var(--dur-base) var(--ease-bounce),box-shadow var(--dur-base) var(--ease-bounce);font:inherit;color:inherit}
+.obj:hover{transform:translate(var(--lift),var(--lift)) rotate(-.6deg);box-shadow:var(--shadow-lg)}
+.obj:active{transform:translate(4px,4px);box-shadow:var(--shadow-press)}
+.obj .thumb{height:150px;border-bottom:var(--border-w) solid var(--border);position:relative;overflow:hidden}
+.obj .thumb>svg{width:100%;height:100%}
+.obj .thumb .badge{position:absolute;left:12px;top:12px}
+.obj .body{padding:var(--space-3) var(--space-4) var(--space-4);display:grid;gap:4px}
+.obj h3{font-size:var(--fs-lg)}
+.obj .meta{font-size:var(--fs-sm);color:var(--text-muted);font-weight:var(--font-weight-strong)}
+.empty{border-style:dashed;box-shadow:none;background:transparent;display:grid;place-items:center;text-align:center;padding:var(--space-5);gap:var(--space-3);min-height:260px}
+.empty .blob{width:76px;height:76px;border:var(--border-w) solid var(--border);border-radius:60% 40% 55% 45%/50% 60% 40% 50%;background:var(--accent-4);display:grid;place-items:center;animation:wobble 3.2s var(--ease-bounce) infinite}
+@keyframes wobble{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.06)}}
+.empty h3{font-size:var(--fs-lg)}
+
+/* ---------- éditeur de carte ---------- */
+.mapstage{position:relative;flex:1;min-height:640px;margin:var(--space-4);border:var(--border-w) solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-md);background:var(--map-land)}
+.mapstage>svg.map{position:absolute;inset:0;width:100%;height:100%}
+.m-land{fill:var(--map-land)}.m-block{fill:var(--map-block);stroke:var(--border);stroke-width:2}
+.m-road{fill:none;stroke:var(--border);stroke-width:15;stroke-linecap:round}
+.m-road-in{fill:none;stroke:var(--map-road);stroke-width:9;stroke-linecap:round}
+.m-water{fill:var(--map-water);stroke:var(--border);stroke-width:3}
+.m-park{fill:var(--map-park);stroke:var(--border);stroke-width:2}
+.m-flood{fill:var(--map-flood);stroke:var(--border);stroke-width:2.5;stroke-dasharray:7 5}
+.m-lbl{font-weight:var(--font-weight-display);font-size:13px;fill:var(--text);paint-order:stroke;stroke:var(--map-land);stroke-width:4}
+.panel{position:absolute;background:var(--surface);border:var(--border-w) solid var(--border);border-radius:var(--panel-radius);box-shadow:var(--shadow-md);z-index:5}
+.layers{left:var(--space-4);top:76px;width:300px;padding:var(--space-4);display:grid;gap:var(--space-3)}
+.panel h2{font-size:var(--fs-lg);display:flex;justify-content:space-between;align-items:center}
+.layer{display:grid;grid-template-columns:20px 1fr auto;gap:var(--space-2) var(--space-2);align-items:center;padding:var(--space-2) var(--space-3);border:var(--border-w-thin) solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);cursor:grab;transition:transform var(--dur-base) var(--ease-bounce)}
+.layer:hover{transform:translateX(4px)}
+.layer.sel{background:var(--accent-1-soft);border-width:var(--border-w);box-shadow:var(--shadow-sm)}
+.layer .grip{color:var(--text-muted)}
+.layer .name{font-weight:var(--font-weight-strong);display:flex;align-items:center;gap:var(--space-2);min-width:0}
+.layer .dot{width:16px;height:16px;border-radius:50%;border:var(--border-w-thin) solid var(--border);flex:none}
+.eye{width:var(--tap);height:36px;margin:-6px -8px -6px 0;display:grid;place-items:center;background:transparent;border:0;cursor:pointer;border-radius:var(--radius-md)}
+.eye input{position:absolute;opacity:0;width:1px;height:1px}
+.eye .on,.eye .off{display:none}
+.eye input:checked~.on{display:block}.eye input:not(:checked)~.off{display:block}
+.eye:has(input:focus-visible){outline:var(--border-w) solid var(--focus);outline-offset:2px}
+.layer .op{grid-column:2/4;display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-xs);color:var(--text-muted);font-weight:var(--font-weight-strong)}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:14px;background:var(--surface);border:var(--border-w-thin) solid var(--border);border-radius:var(--radius-pill);min-width:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent-2);border:var(--border-w) solid var(--border);cursor:grab;transition:transform var(--dur-base) var(--ease-bounce)}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent-2);border:var(--border-w) solid var(--border)}
+.sym{right:var(--space-4);top:76px;width:290px;padding:var(--space-4);display:grid;gap:var(--space-3)}
+.swatches{display:flex;gap:var(--space-2)}
+.sw{width:36px;height:36px;border-radius:50%;border:var(--border-w) solid var(--border);cursor:pointer;transition:transform var(--dur-base) var(--ease-bounce);padding:0}
+.sw:hover{transform:scale(1.18) rotate(8deg)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 6px var(--border)}
+.legend{display:grid;gap:6px;font-weight:var(--font-weight-strong);font-size:var(--fs-sm)}
+.legend div{display:flex;align-items:center;gap:var(--space-2)}
+.legend i{width:26px;height:18px;border-radius:6px;border:var(--border-w-thin) solid var(--border);flex:none}
+.legend span:last-child{margin-left:auto;color:var(--text-muted)}
+.tools{left:50%;transform:translateX(-50%);top:var(--space-4);display:flex;gap:var(--space-2);padding:var(--space-2);align-items:center;border-radius:var(--radius-pill)}
+.tools .field{box-shadow:none;border-radius:var(--radius-pill);min-width:230px}
+.tools .btn{box-shadow:none}
+.tools .btn:hover{box-shadow:var(--shadow-sm)}
+.corner{right:var(--space-4);bottom:var(--space-4);display:flex;gap:var(--space-3);align-items:center;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pill)}
+.scale{left:var(--space-4);bottom:var(--space-4);padding:var(--space-2) var(--space-4);border-radius:var(--radius-pill);font-weight:var(--font-weight-strong);font-size:var(--fs-sm);display:flex;align-items:center;gap:var(--space-3)}
+.scale i{display:block;width:70px;height:8px;border:var(--border-w-thin) solid var(--border);border-top:0}
+.compass{width:var(--tap);height:var(--tap);border-radius:50%;border:var(--border-w) solid var(--border);background:var(--accent-3);display:grid;place-items:center;color:var(--on-accent);font-weight:var(--font-weight-display);transition:transform var(--dur-slow) var(--ease-bounce)}
+.compass:hover{transform:rotate(360deg)}
+.pin{position:absolute;display:none}
+.sheet-handle{display:none}
+
+/* ---------- tableau de bord ---------- */
+.dbbar{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;padding:var(--space-4) var(--space-5) 0}
+.dbbar h1{font-size:var(--fs-xl)}
+.seg{display:inline-flex;border:var(--border-w) solid var(--border);border-radius:var(--radius-pill);overflow:hidden;box-shadow:var(--shadow-sm);background:var(--surface)}
+.seg button{min-height:calc(var(--tap) - 6px);padding:0 var(--space-4);border:0;background:transparent;font-weight:var(--font-weight-strong);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background var(--dur-fast)}
+.seg button+button{border-left:var(--border-w-thin) solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--accent-1);color:var(--on-accent)}
+.seg button.pub[aria-pressed="true"]{background:var(--accent-4)}
+.dbbody{display:grid;grid-template-columns:1fr 310px;gap:var(--space-5);padding:var(--space-5);flex:1;align-items:start}
+.canvas{margin:0 auto;width:100%;transition:max-width var(--dur-slow) var(--ease-bounce);max-width:100%;display:grid;grid-template-columns:repeat(12,1fr);gap:var(--space-4);padding:var(--space-4);border:var(--border-w) dashed var(--border);border-radius:var(--radius-lg);background:var(--surface-2)}
+.canvas.tablet{max-width:640px}.canvas.mobile{max-width:390px}
+.w{padding:var(--space-4);position:relative;display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.w h3{font-size:var(--fs-sm);font-weight:var(--font-weight-strong)}
+.w-map{grid-column:span 7;grid-row:span 2;padding:0;overflow:hidden}
+.w-map h3{position:absolute;left:12px;top:12px;z-index:2;background:var(--surface);border:var(--border-w-thin) solid var(--border);border-radius:var(--radius-pill);padding:2px 12px}
+.w-map svg{width:100%;height:100%;min-height:260px}
+.w-kpi{grid-column:span 4;display:flex;flex-direction:row;align-items:center;gap:var(--space-3)}
+.w-kpi .big{font-size:var(--fs-2xl);font-weight:var(--font-weight-display);line-height:1}
+.w-kpi .lbl{font-weight:var(--font-weight-strong)}
+.w-kpi .trend{margin-left:auto;font-size:var(--fs-sm);font-weight:var(--font-weight-display);padding:2px 10px;border:var(--border-w-thin) solid var(--border);border-radius:var(--radius-pill);background:var(--surface);white-space:nowrap}
+.k1{background:var(--accent-3);color:var(--on-accent)}.k2{background:var(--accent-4);color:var(--on-accent)}.k3{background:var(--accent-2);color:var(--on-accent)}
+.w-chart{grid-column:span 5}.w-table{grid-column:span 5}.w-filter{grid-column:span 12;flex-direction:row;align-items:center;gap:var(--space-4)}
+.w.sel{outline:var(--border-w) dashed var(--focus);outline-offset:5px}
+.w.sel::after{content:"";position:absolute;right:-12px;bottom:-12px;width:18px;height:18px;border-radius:50%;background:var(--focus);border:var(--border-w-thin) solid var(--border)}
+.bars{display:flex;align-items:flex-end;gap:var(--space-3);height:150px;padding:0 var(--space-2);border-bottom:var(--border-w) solid var(--border)}
+.bars div{flex:1;border:var(--border-w) solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;position:relative;transition:transform var(--dur-base) var(--ease-bounce);transform-origin:bottom}
+.bars div:hover{transform:scaleY(1.06)}
+.bars span{position:absolute;top:-24px;left:0;right:0;text-align:center;font-size:var(--fs-xs);font-weight:var(--font-weight-display)}
+.xl{display:flex;gap:var(--space-3);padding:var(--space-1) var(--space-2) 0;font-size:var(--fs-xs);font-weight:var(--font-weight-strong);color:var(--text-muted)}
+.xl span{flex:1;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+th{text-align:left;font-weight:var(--font-weight-strong);color:var(--text-muted);font-size:var(--fs-xs);padding:0 0 4px}
+td{padding:6px 0;border-top:var(--border-w-thin) solid var(--border-soft);font-weight:var(--font-weight-strong)}
+td:last-child,th:last-child{text-align:right}
+.pillbar{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.pillbar .chip{min-height:36px;padding:0 var(--space-3);font-size:var(--fs-sm)}
+.insp{padding:var(--space-4);display:grid;gap:var(--space-3);position:sticky;top:84px}
+.insp h2{font-size:var(--fs-lg)}
+.insp label:not(.field){font-size:var(--fs-xs);font-weight:var(--font-weight-strong);color:var(--text-muted);display:block;margin-bottom:2px}
+.toggle{display:flex;align-items:center;justify-content:space-between;font-weight:var(--font-weight-strong)}
+.switch{position:relative;width:56px;height:32px;flex:none}
+.switch input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%;z-index:1}
+.switch i{position:absolute;inset:0;border:var(--border-w) solid var(--border);border-radius:var(--radius-pill);background:var(--surface-2);transition:background var(--dur-base)}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:transform var(--dur-base) var(--ease-bounce)}
+.switch input:checked+i{background:var(--accent-4)}
+.switch input:checked+i::after{transform:translateX(24px);background:var(--p-ink)}
+.switch input:focus-visible+i{outline:var(--border-w) solid var(--focus);outline-offset:3px}
+.toast{position:fixed;right:var(--space-5);bottom:var(--space-5);padding:var(--space-3) var(--space-4);background:var(--accent-4);color:var(--on-accent);border:var(--border-w) solid var(--p-ink);border-radius:var(--radius-md);box-shadow:5px 5px 0 0 var(--p-ink);font-weight:var(--font-weight-strong);display:none;z-index:30}
+.toast.on{display:block;animation:pop var(--dur-slow) var(--ease-bounce)}
+
+/* ---------- mobile ---------- */
+@media (max-width:820px){
+  .hide-m,.kbd-hint,.toolbar>.btn{display:none}
+  .tab{white-space:nowrap}
+  .tab{font-size:var(--fs-xs)}
+  .appbar{padding:var(--space-2) var(--space-3);gap:var(--space-2);position:sticky}
+  .logo span.t{display:none}
+  .tabs{position:fixed;left:var(--space-3);right:var(--space-3);bottom:var(--space-3);margin:0;z-index:40;background:var(--surface);border:var(--border-w) solid var(--border);border-radius:var(--radius-pill);padding:6px;box-shadow:var(--shadow-md);justify-content:space-between}
+  .tab{flex:1;justify-content:center;flex-direction:column;gap:0;min-height:var(--tap);padding:0 4px;font-size:var(--fs-xs);border-radius:var(--radius-pill)}
+  .tab[aria-selected="true"]{box-shadow:none}
+  body{padding-bottom:88px}
+  .wrap{padding:var(--space-4)}
+  .hero{grid-template-columns:1fr;padding:var(--space-4);gap:var(--space-3)}
+  .hero h1{font-size:var(--fs-xl)}.hero p{font-size:var(--fs-md)}
+  .steps{display:none}
+  .toolbar{margin-top:var(--space-5)}
+  .filters{flex-wrap:nowrap;overflow-x:auto;padding:4px 4px 10px;margin:0 -4px var(--space-4)}
+  .filters>*{flex:none}
+  .grid{grid-template-columns:1fr;gap:var(--space-4)}
+  .obj .thumb{height:130px}
+  .appbar .kbd-hint,.appbar .hide-m{display:none}
+  .mapstage{margin:0;border-radius:0;border-left:0;border-right:0;min-height:calc(100vh - 140px);box-shadow:none}
+  .tools{left:var(--space-2);right:var(--space-2);transform:none;top:var(--space-2);justify-content:space-between;padding:6px}
+  .tools .field{min-width:0;flex:1}
+  .tools .btn.opt{display:none}
+  .sym,.scale,.corner .btn{display:none}
+  .layers{left:var(--space-2);right:var(--space-2);top:auto;bottom:var(--space-2);width:auto;border-radius:var(--radius-lg)}
+  .layers .layer:nth-of-type(n+3){display:none}
+  .layers .layer .op{display:none}
+  .layers .layer.sel .op{display:flex}
+  .sheet-handle{display:block;width:56px;height:6px;border-radius:var(--radius-pill);background:var(--border);margin:-4px auto 0}
+  .corner{right:var(--space-3);bottom:auto;top:76px;flex-direction:column;padding:var(--space-2)}
+  .dbbody{grid-template-columns:1fr;padding:var(--space-3)}
+  .insp{display:none}
+  .canvas{display:flex;flex-direction:column;padding:var(--space-3)}
+  .w-map{min-height:260px}
+  .dbbar{padding:var(--space-3) var(--space-3) 0}
+  .dbbar .devices{display:none}
+}
+@media (max-width:1100px) and (min-width:821px){.grid{grid-template-columns:repeat(2,1fr)}.layers{width:250px}.sym{width:240px}.dbbody{grid-template-columns:1fr}.insp{position:static}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:1ms!important}.btn:hover,.obj:hover,.chip:hover,.tab:hover{transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></symbol>
+    <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-form" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v10h14V10"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.6 9.6 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.8 8.4 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 17 14-14 4 4L7 21z M8 12l2 2M11 9l2 2M14 6l2 2"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="3"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 19c0-3 2-4 2-4M12 3c4 1 7 4 8 9l-5 3-6-6zM9 9 4 12l3 3M15 15l-3 5-3-3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="logo" href="#" aria-label="GeoStudio, accueil">
+    <span class="logo-mark"><svg class="ico" style="color:var(--on-accent)"><use href="#i-map"/></svg></span><span class="t">GeoStudio</span>
+  </a>
+  <div class="tabs" role="tablist" aria-label="Écrans de démonstration">
+    <button class="tab" role="tab" id="t-cat" aria-selected="true" aria-controls="s-cat"><svg class="ico"><use href="#i-home"/></svg>Accueil</button>
+    <button class="tab" role="tab" id="t-map" aria-selected="false" aria-controls="s-map" tabindex="-1"><svg class="ico"><use href="#i-map"/></svg>Carte</button>
+    <button class="tab" role="tab" id="t-dash" aria-selected="false" aria-controls="s-dash" tabindex="-1"><svg class="ico"><use href="#i-dash"/></svg>Tableau de bord</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn plain hide-m" type="button"><svg class="ico"><use href="#i-search"/></svg>Rechercher <kbd>⌘K</kbd></button>
+  <button class="btn icon plain" type="button" id="theme" aria-label="Basculer entre thème clair et sombre"><svg class="ico theme-ico-light"><use href="#i-moon"/></svg><svg class="ico theme-ico-dark"><use href="#i-sun"/></svg></button>
+  <span class="avatar" aria-label="Camille Durand">CD</span>
+</header>
+
+<main>
+<!-- ================= ACCUEIL ================= -->
+<section class="screen on" id="s-cat" role="tabpanel" aria-labelledby="t-cat">
+ <div class="wrap">
+  <div class="hero card">
+    <div>
+      <h1>Bonjour Camille, on cartographie quoi aujourd’hui ?</h1>
+      <p>Trois clics pour partager une carte avec les élus.</p>
+      <div class="cta">
+        <button class="btn primary" type="button"><svg class="ico"><use href="#i-plus"/></svg>Créer</button>
+        <button class="btn plain" type="button">Visiter un exemple</button>
+      </div>
+    </div>
+    <ol class="steps" aria-label="Pour démarrer">
+      <li><span class="n">1</span>Ajoutez vos données</li>
+      <li><span class="n">2</span>Dessinez votre carte</li>
+      <li><span class="n">3</span>Partagez le lien</li>
+    </ol>
+  </div>
+
+  <div class="toolbar">
+    <label class="field search"><svg class="ico"><use href="#i-search"/></svg><span class="sr">Rechercher</span><input type="search" placeholder="Rechercher une carte, un tableau de bord…"><kbd class="kbd-hint">⌘K</kbd></label>
+    <button class="btn primary" type="button"><svg class="ico"><use href="#i-plus"/></svg>Créer</button>
+  </div>
+  <div class="filters">
+    <div class="pillbar" role="group" aria-label="Type">
+      <button class="chip" type="button" aria-pressed="true">Tout</button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="ico"><use href="#i-map"/></svg>Cartes</button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="ico"><use href="#i-dash"/></svg>Tableaux de bord</button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="ico"><use href="#i-data"/></svg>Données</button>
+    </div>
+    <label class="field"><span class="sr">Thème</span><select><option>Tous les thèmes</option><option>Urbanisme</option><option>Risques</option><option>Mobilité</option></select></label>
+    <label class="field"><span class="sr">Auteur</span><select><option>Tous les auteurs</option><option>Camille Durand</option><option>Service SIG</option></select></label>
+  </div>
+  <div class="sect"><h2>Vos créations</h2><span class="meta" style="color:var(--text-muted);font-weight:800">6 éléments</span></div>
+  <div class="grid" id="grid"></div>
+ </div>
+</section>
+
+<!-- ================= CARTE ================= -->
+<section class="screen" id="s-map" role="tabpanel" aria-labelledby="t-map" hidden>
+ <div class="mapstage">
+  <svg class="map" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte simulée de la commune : zones inondables en bleu, parcs en vert, arbres remarquables en rose">
+    <rect class="m-land" width="1200" height="700"/>
+    <g id="g-plu">
+      <path class="m-block" d="M40 80h210v150H40zM290 60h230v120H290zM560 90h200v140H560zM800 50h180v150H800zM1020 80h160v130h-160zM60 290h190v150H60zM300 260h220v140H300zM570 290h190v110H570zM810 260h180v170H810zM1030 270h150v160h-150zM80 500h200v170H80zM330 460h190v210H330zM570 450h200v220H570zM820 490h160v180H820zM1030 480h150v190h-150z"/>
+    </g>
+    <path class="m-water" d="M-10 400c150-40 280 30 420 0s250-70 400-20 260 30 400-20v90c-140 50-260 70-400 20s-260-10-400 40-270 30-420-10z" id="g-eau"/>
+    <g id="g-parc"><path class="m-park" d="M300 460h190v110H300z M830 60h140v120H830z M600 560l100-40 80 70-90 70z"/></g>
+    <g id="g-ppri"><path class="m-flood" d="M10 410c150-40 280 30 420 0s250-70 400-20 260 30 360-10v70c-110 40-260 50-400 0s-260 0-400 40-270 20-380-10z" opacity=".75"/></g>
+    <g>
+      <path class="m-road" d="M0 240h1200M0 440h1200M270 0v700M540 0v700M790 0v700M1000 0v700M0 640l1200-40"/>
+      <path class="m-road-in" d="M0 240h1200M0 440h1200M270 0v700M540 0v700M790 0v700M1000 0v700M0 640l1200-40"/>
+    </g>
+    <g id="g-arbres" stroke="var(--border)" stroke-width="2.5">
+      <circle cx="150" cy="260" r="9" fill="var(--p-pink)"/><circle cx="332" cy="215" r="9" fill="var(--p-pink)"/><circle cx="420" cy="310" r="9" fill="var(--p-pink)"/><circle cx="660" cy="150" r="9" fill="var(--p-pink)"/><circle cx="700" cy="365" r="9" fill="var(--p-pink)"/><circle cx="880" cy="330" r="9" fill="var(--p-pink)"/><circle cx="905" cy="130" r="9" fill="var(--p-pink)"/><circle cx="1100" cy="360" r="9" fill="var(--p-pink)"/><circle cx="470" cy="515" r="9" fill="var(--p-pink)"/><circle cx="720" cy="560" r="9" fill="var(--p-pink)"/>
+    </g>
+    <text class="m-lbl" x="320" y="232">Rue des Tilleuls</text>
+    <text class="m-lbl" x="880" y="430">La Garonnette</text>
+    <text class="m-lbl" x="850" y="125">Parc Verdi</text>
+    <g transform="translate(600 342)"><path d="M0 0c-18-22-26-30-26-44a26 26 0 0 1 52 0c0 14-8 22-26 44z" fill="var(--p-yellow)" stroke="var(--border)" stroke-width="3.5"/><circle cy="-44" r="9" fill="var(--p-ink)"/></g>
+  </svg>
+
+  <div class="panel tools" role="toolbar" aria-label="Outils de la carte">
+    <label class="field"><svg class="ico"><use href="#i-search"/></svg><span class="sr">Rechercher une adresse</span><input type="search" placeholder="Rechercher une adresse"></label>
+    <button class="btn opt plain" type="button"><svg class="ico"><use href="#i-ruler"/></svg>Mesurer</button>
+    <button class="btn opt plain" type="button"><svg class="ico"><use href="#i-pen"/></svg>Dessiner</button>
+    <button class="btn blue" type="button" aria-label="Fond de carte"><svg class="ico"><use href="#i-layers"/></svg><span class="hide-m">Fond de carte</span></button>
+  </div>
+
+  <aside class="panel layers" aria-labelledby="h-couches">
+    <span class="sheet-handle"></span>
+    <h2 id="h-couches">Couches <button class="btn icon mint" type="button" aria-label="Ajouter une couche"><svg class="ico"><use href="#i-plus"/></svg></button></h2>
+    <div class="layer sel">
+      <svg class="ico grip"><use href="#i-grip"/></svg>
+      <span class="name"><span class="dot" style="background:var(--map-flood)"></span>Zones inondables</span>
+      <label class="eye"><input type="checkbox" checked data-layer="g-ppri"><span class="sr">Afficher Zones inondables</span><svg class="ico on"><use href="#i-eye"/></svg><svg class="ico off"><use href="#i-eyeoff"/></svg></label>
+      <label class="op"><span>Opacité</span><input type="range" min="0" max="100" value="75" data-op="g-ppri" aria-label="Opacité des zones inondables"><span>75 %</span></label>
+    </div>
+    <div class="layer">
+      <svg class="ico grip"><use href="#i-grip"/></svg>
+      <span class="name"><span class="dot" style="background:var(--p-pink)"></span>Arbres remarquables</span>
+      <label class="eye"><input type="checkbox" checked data-layer="g-arbres"><span class="sr">Afficher Arbres remarquables</span><svg class="ico on"><use href="#i-eye"/></svg><svg class="ico off"><use href="#i-eyeoff"/></svg></label>
+      <label class="op"><span>Opacité</span><input type="range" min="0" max="100" value="100" data-op="g-arbres" aria-label="Opacité des arbres"><span>100 %</span></label>
+    </div>
+    <div class="layer">
+      <svg class="ico grip"><use href="#i-grip"/></svg>
+      <span class="name"><span class="dot" style="background:var(--map-park)"></span>Parcs et jardins</span>
+      <label class="eye"><input type="checkbox" checked data-layer="g-parc"><span class="sr">Afficher Parcs et jardins</span><svg class="ico on"><use href="#i-eye"/></svg><svg class="ico off"><use href="#i-eyeoff"/></svg></label>
+    </div>
+    <div class="layer">
+      <svg class="ico grip"><use href="#i-grip"/></svg>
+      <span class="name"><span class="dot" style="background:var(--map-block)"></span>Plan local d’urbanisme</span>
+      <label class="eye"><input type="checkbox" checked data-layer="g-plu"><span class="sr">Afficher Plan local d’urbanisme</span><svg class="ico on"><use href="#i-eye"/></svg><svg class="ico off"><use href="#i-eyeoff"/></svg></label>
+    </div>
+  </aside>
+
+  <aside class="panel sym" aria-labelledby="h-sym">
+    <h2 id="h-sym">Style · Zones inondables</h2>
+    <div>
+      <label style="font-size:var(--fs-xs);color:var(--text-muted);font-weight:800" id="lbl-couleur">Couleur</label>
+      <div class="swatches" role="group" aria-labelledby="lbl-couleur">
+        <button class="sw" type="button" style="background:var(--p-blue)" aria-label="Bleu" aria-pressed="true"></button>
+        <button class="sw" type="button" style="background:var(--p-mint)" aria-label="Menthe" aria-pressed="false"></button>
+        <button class="sw" type="button" style="background:var(--p-pink)" aria-label="Rose" aria-pressed="false"></button>
+        <button class="sw" type="button" style="background:var(--p-yellow)" aria-label="Jaune" aria-pressed="false"></button>
+        <button class="sw" type="button" style="background:var(--p-orange)" aria-label="Orange" aria-pressed="false"></button>
+      </div>
+    </div>
+    <label class="field"><span class="sr">Méthode</span><select><option>Par niveau d’aléa</option><option>Couleur unique</option></select></label>
+    <div class="legend" aria-label="Légende">
+      <div><i style="background:var(--p-blue-soft)"></i>Aléa faible<span>412 ha</span></div>
+      <div><i style="background:var(--p-blue)"></i>Aléa moyen<span>286 ha</span></div>
+      <div><i style="background:var(--p-ink)"></i>Aléa fort<span>97 ha</span></div>
+    </div>
+    <button class="btn primary" type="button" id="apply">Appliquer le style</button>
+  </aside>
+
+  <div class="panel scale"><i></i>200 m</div>
+  <div class="panel corner"><button class="btn icon plain" type="button" aria-label="Zoomer"><svg class="ico"><use href="#i-plus"/></svg></button><span class="compass" role="img" aria-label="Nord">N</span></div>
+ </div>
+</section>
+
+<!-- ================= TABLEAU DE BORD ================= -->
+<section class="screen" id="s-dash" role="tabpanel" aria-labelledby="t-dash" hidden>
+ <div class="dbbar">
+  <h1>Mobilité douce</h1>
+  <div class="seg" role="group" aria-label="Mode"><button type="button" aria-pressed="true"><svg class="ico"><use href="#i-pencil"/></svg>Édition</button><button type="button" aria-pressed="false"><svg class="ico"><use href="#i-eye"/></svg>Aperçu</button><button type="button" aria-pressed="false" class="pub"><svg class="ico"><use href="#i-rocket"/></svg>Publier</button></div>
+  <div class="spacer" style="flex:1"></div>
+  <div class="seg devices" role="group" aria-label="Appareil"><button type="button" data-dev="" aria-pressed="true" aria-label="Ordinateur"><svg class="ico"><use href="#i-desk"/></svg></button><button type="button" data-dev="tablet" aria-pressed="false" aria-label="Tablette"><svg class="ico"><use href="#i-tablet"/></svg></button><button type="button" data-dev="mobile" aria-pressed="false" aria-label="Mobile"><svg class="ico"><use href="#i-phone"/></svg></button></div>
+ </div>
+ <div class="dbbody">
+  <div class="canvas" id="canvas">
+    <article class="w w-filter card"><h3>Filtrer par année</h3>
+      <div class="pillbar"><button class="chip" type="button" aria-pressed="false">2023</button><button class="chip" type="button" aria-pressed="true">2024</button><button class="chip" type="button" aria-pressed="false">2025</button></div>
+    </article>
+    <article class="w w-kpi k1 card"><div><div class="big">128 km</div><div class="lbl">Pistes cyclables</div></div><span class="trend">▲ 12 %</span></article>
+    <article class="w w-kpi k2 card"><div><div class="big">4 210</div><div class="lbl">Passages / jour</div></div><span class="trend">▲ 8 %</span></article>
+    <article class="w w-kpi k3 card"><div><div class="big">37</div><div class="lbl">Stations en libre-service</div></div><span class="trend">▲ 3</span></article>
+    <article class="w w-map card" aria-label="Carte">
+      <h3>Pistes cyclables</h3>
+      <svg viewBox="0 0 560 340" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte des pistes cyclables">
+        <rect class="m-land" width="560" height="340"/>
+        <path class="m-block" d="M20 20h140v90H20zM190 20h160v90H190zM380 20h160v90H380zM20 140h120v80H20zM170 140h190v80H170zM390 140h150v80H390zM20 250h180v70H20zM230 250h140v70H230zM400 250h140v70H400z"/>
+        <path class="m-water" d="M0 120c120 20 200-20 300 0s200 20 260-10v30c-60 30-160 30-260 10S120 150 0 150z" transform="translate(0 -2)" opacity=".0"/>
+        <g><path class="m-road" d="M0 125h560M0 235h560M175 0v340M375 0v340"/><path class="m-road-in" d="M0 125h560M0 235h560M175 0v340M375 0v340"/></g>
+        <path d="M0 125h175v110h200V125h185" fill="none" stroke="var(--p-pink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/>
+        <path d="M40 300 175 235 375 235 520 60" fill="none" stroke="var(--border)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M40 300 175 235 375 235 520 60" fill="none" stroke="var(--p-mint)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </article>
+    <article class="w w-chart card"><h3>Passages par mois</h3>
+      <div class="bars" role="img" aria-label="Histogramme des passages mensuels : janvier 32, février 41, mars 58, avril 74, mai 91, juin 100">
+        <div style="height:32%;background:var(--accent-3)"><span>32</span></div><div style="height:41%;background:var(--accent-4)"><span>41</span></div><div style="height:58%;background:var(--accent-1)"><span>58</span></div><div style="height:74%;background:var(--accent-2)"><span>74</span></div><div style="height:91%;background:var(--accent-3)"><span>91</span></div><div style="height:100%;background:var(--accent-4)"><span>100</span></div>
+      </div>
+      <div class="xl"><span>Jan</span><span>Fév</span><span>Mar</span><span>Avr</span><span>Mai</span><span>Juin</span></div>
+    </article>
+    <article class="w w-table card sel" tabindex="0" aria-label="Tableau des quartiers, sélectionné"><h3>Quartiers les plus cyclables</h3>
+      <table><thead><tr><th>Quartier</th><th>Km</th></tr></thead><tbody><tr><td>Centre-ville</td><td>34</td></tr><tr><td>Les Tilleuls</td><td>27</td></tr><tr><td>Port-Neuf</td><td>19</td></tr><tr><td>Val Fleuri</td><td>11</td></tr></tbody></table>
+    </article>
+  </div>
+  <aside class="insp card" aria-labelledby="h-insp">
+    <h2 id="h-insp">Propriétés</h2>
+    <span class="badge b-enq" style="justify-self:start"><svg class="ico"><use href="#i-form"/></svg>Tableau</span>
+    <div><label for="i-titre">Titre</label><div class="field"><input id="i-titre" value="Quartiers les plus cyclables"></div></div>
+    <div><label for="i-src">Source de données</label><label class="field"><select id="i-src"><option>Pistes par quartier</option></select></label></div>
+    <div><label for="i-lim">Nombre de lignes</label><div class="field"><input id="i-lim" type="number" value="4"></div></div>
+    <div class="toggle"><span id="l-sw">Afficher les totaux</span><span class="switch"><input type="checkbox" role="switch" aria-labelledby="l-sw" checked><i></i></span></div>
+    <button class="btn primary" type="button" id="save">Enregistrer</button>
+  </aside>
+ </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const D=[["Plan local d’urbanisme","carte","Mis à jour hier · Service SIG","var(--map-block)"],["Zones inondables (PPRI)","carte","Il y a 3 jours · Camille D.","var(--map-water)"],["Mobilité douce — tableau de bord","dash","Publié · Camille D.","var(--accent-2-soft)"],["Arbres remarquables","data","1 284 points · Service parcs","var(--accent-4-soft)"],["Collecte des déchets — tournées","carte","Il y a 1 semaine · Voirie","var(--accent-1-soft)"],["Enquête de terrain — voirie","enq","12 réponses · Voirie","var(--accent-3-soft)"]];
+const T={carte:["b-carte","i-map","Carte"],dash:["b-dash","i-dash","Tableau de bord"],data:["b-data","i-data","Données"],enq:["b-enq","i-form","Enquête"]};
+function thumb(i,c){const s='stroke="var(--border)" stroke-width="3"';const k=[
+`<path d="M10 20h70v50H10zM95 15h90v45H95zM200 25h80v60h-80zM20 90h100v50H20zM140 80h70v60h-70z" fill="var(--map-block)" ${s}/><path d="M0 76h300M88 0v150" stroke="var(--map-road)" stroke-width="8"/>`,
+`<path d="M0 90c50-30 90 25 150-5s100-30 150 0v65H0z" fill="var(--p-blue)" ${s}/><path d="M30 20h60v40H30zM200 15h70v50h-70z" fill="var(--map-block)" ${s}/>`,
+`<rect x="20" y="20" width="120" height="70" rx="12" fill="var(--map-road)" ${s}/><rect x="160" y="20" width="120" height="30" rx="10" fill="var(--p-mint)" ${s}/><rect x="160" y="60" width="120" height="30" rx="10" fill="var(--p-yellow)" ${s}/><path d="M35 80V60M55 80V40M75 80V50M95 80V35" stroke="var(--p-pink)" stroke-width="10" stroke-linecap="round"/>`,
+`<path d="M0 60h300M0 105h300" stroke="var(--map-road)" stroke-width="10"/><g ${s} fill="var(--p-pink)"><circle cx="50" cy="40" r="11"/><circle cx="120" cy="85" r="11"/><circle cx="180" cy="35" r="11"/><circle cx="230" cy="100" r="11"/><circle cx="270" cy="50" r="11"/><circle cx="90" cy="120" r="11"/></g>`,
+`<path d="M0 40h300M0 100h300M80 0v150M200 0v150" stroke="var(--map-road)" stroke-width="9"/><path d="M20 130 80 100 200 40 280 20" fill="none" stroke="var(--p-ink)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 130 80 100 200 40 280 20" fill="none" stroke="var(--p-pink)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
+`<rect x="60" y="14" width="180" height="122" rx="14" fill="var(--map-road)" ${s}/><g ${s} fill="var(--p-yellow)"><circle cx="90" cy="45" r="8"/><circle cx="90" cy="75" r="8"/><circle cx="90" cy="105" r="8" fill="var(--p-mint)"/></g><path d="M112 45h100M112 75h80M112 105h90" stroke="var(--p-ink)" stroke-width="6" stroke-linecap="round"/>`][i];
+return `<svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" style="fill:${c}"/>${k}</svg>`}
+document.getElementById("grid").innerHTML=D.map((d,i)=>{const t=T[d[1]];return `<button class="obj card" type="button"><span class="thumb">${thumb(i,d[3])}<span class="badge ${t[0]}"><svg class="ico"><use href="#${t[1]}"/></svg>${t[2]}</span></span><span class="body"><h3>${d[0]}</h3><span class="meta">${d[2]}</span></span></button>`}).join("")+`<div class="empty card"><div><div class="blob"><svg class="ico" style="width:34px;height:34px;color:var(--on-accent)"><use href="#i-plus"/></svg></div></div><div><h3>Une idée de carte ?</h3><p style="color:var(--text-muted);font-weight:800">Ici arriveront vos prochaines créations.</p></div><button class="btn primary" type="button">Créer ma première carte</button></div>`;
+
+const tabs=[...document.querySelectorAll(".tab")];
+function show(i){tabs.forEach((t,j)=>{t.setAttribute("aria-selected",j==i);t.tabIndex=j==i?0:-1;const p=document.getElementById(t.getAttribute("aria-controls"));p.hidden=j!=i;p.classList.toggle("on",j==i)})}
+tabs.forEach((t,i)=>{t.onclick=()=>show(i);t.onkeydown=e=>{const n=e.key=="ArrowRight"?1:e.key=="ArrowLeft"?-1:0;if(n){const k=(i+n+3)%3;show(k);tabs[k].focus()}}});
+const h=location.hash.slice(1);if(h)show({carte:1,dash:2}[h]||0);
+const r=document.documentElement,tb=document.getElementById("theme");
+tb.onclick=()=>r.dataset.theme=r.dataset.theme=="dark"?"light":"dark";
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200)}
+document.querySelectorAll("[data-layer]").forEach(c=>c.onchange=()=>document.getElementById(c.dataset.layer).style.display=c.checked?"":"none");
+document.querySelectorAll("[data-op]").forEach(s=>s.oninput=()=>{document.getElementById(s.dataset.op).style.opacity=s.value/100;s.nextElementSibling.textContent=s.value+" %"});
+document.querySelectorAll(".chip,.seg button:not([data-dev]),.sw").forEach(b=>b.addEventListener("click",()=>{const g=b.parentElement;if(!g.matches(".pillbar,.seg,.swatches"))return;if(g.classList.contains("pillbar")&&g.closest(".w"))return;g.querySelectorAll("[aria-pressed]").forEach(x=>x.setAttribute("aria-pressed",x==b))}));
+document.querySelectorAll("[data-dev]").forEach(b=>b.onclick=()=>{b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));document.getElementById("canvas").className="canvas "+b.dataset.dev});
+document.getElementById("apply").onclick=()=>toast("Style appliqué, joli !");
+document.getElementById("save").onclick=()=>toast("Enregistré. Bravo !");
+</script>
+</body>
+</html>

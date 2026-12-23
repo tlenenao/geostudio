@@ -1,0 +1,156 @@
+/* GeoStudio — proposition 05 « Bento » — jetons.
+   Changer de look = remplacer le bloc :root ci-dessous (clair/sombre via light-dark()).
+   Le sélecteur [data-theme] ne sert qu'à fixer `color-scheme` : ce n'est pas un jeton. */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  color-scheme: light;
+
+  /* ---- Typographie ---- */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-features: "cv11", "ss03", "tnum";
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.5rem;
+  --text-kpi: 2.25rem;
+  --weight-regular: 450;
+  --weight-medium: 550;
+  --weight-bold: 680;
+  --tracking-tight: -0.022em;
+  --tracking-normal: -0.006em;
+  --tracking-wide: 0.04em;
+  --leading-tight: 1.12;
+  --leading-normal: 1.45;
+
+  /* ---- Espacements ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* ---- Rayons ---- */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-pill: 999px;
+
+  /* ---- Surfaces & texte ---- */
+  --bg: light-dark(#f3f3f6, #0b0b0e);
+  --surface: light-dark(#ffffff, #17171b);
+  --surface-raised: light-dark(#ffffff, #1e1e23);
+  --surface-sunken: light-dark(#ececf0, #101013);
+  --surface-glass: light-dark(rgb(255 255 255 / 0.82), rgb(23 23 27 / 0.8));
+  --text: light-dark(#17171a, #f3f3f5);
+  --text-muted: light-dark(#5a5a66, #a3a3af);
+  --border: light-dark(#e2e2e8, #2a2a31);
+  --border-strong: light-dark(#80808e, #7a7a88);
+  --scrim: light-dark(rgb(15 15 25 / 0.32), rgb(0 0 0 / 0.6));
+
+  /* ---- Accent unique ---- */
+  --accent: light-dark(#2a55d6, #93acff);
+  --accent-hover: light-dark(#2047bb, #aabdff);
+  --accent-fg: light-dark(#ffffff, #0b1230);
+  --accent-soft: light-dark(#e8eeff, #1d2646);
+  --accent-text: light-dark(#2a55d6, #93acff);
+  --focus-ring: light-dark(#2a55d6, #93acff);
+  --hero-from: light-dark(#1d3fae, #1c2754);
+  --hero-to: light-dark(#2a55d6, #2b3d80);
+  --hero-fg: light-dark(#ffffff, #f3f3f5);
+  --hero-fg-muted: light-dark(#dfe7ff, #c4cdee);
+
+  /* ---- Statuts ---- */
+  --success-bg: light-dark(#e3f4e8, #15281c);
+  --success-fg: light-dark(#17693a, #86d9a4);
+  --danger-fg: light-dark(#b3261e, #ff9a92);
+
+  /* ---- Teintes par type d'objet (fond de tuile / texte / pastille) ---- */
+  --tint-map-bg: light-dark(#e9f5ed, #14241b);
+  --tint-map-fg: light-dark(#1a5c33, #90d9a9);
+  --tint-map-dot: light-dark(#2f9e5b, #4fbf7e);
+  --tint-data-bg: light-dark(#e8f0fb, #131f33);
+  --tint-data-fg: light-dark(#1d4c94, #9cc1f5);
+  --tint-data-dot: light-dark(#3a7bd5, #5b9ae8);
+  --tint-dash-bg: light-dark(#f0ebfa, #221a34);
+  --tint-dash-fg: light-dark(#59389f, #bfa8f3);
+  --tint-dash-dot: light-dark(#7c55d6, #9d7bea);
+  --tint-flow-bg: light-dark(#fbf1e1, #2c2212);
+  --tint-flow-fg: light-dark(#7f4b00, #f0c36f);
+  --tint-flow-dot: light-dark(#bf7700, #e8a93a);
+  --tint-form-bg: light-dark(#fbebef, #311820);
+  --tint-form-fg: light-dark(#9c1f3c, #f5a3b6);
+  --tint-form-dot: light-dark(#d23a5e, #e8627f);
+
+  /* ---- Ombres en couches ---- */
+  --shadow-ambient: light-dark(rgb(20 20 40 / 0.04), rgb(0 0 0 / 0.35));
+  --shadow-key: light-dark(rgb(20 20 40 / 0.07), rgb(0 0 0 / 0.45));
+  --shadow-deep: light-dark(rgb(20 20 40 / 0.12), rgb(0 0 0 / 0.6));
+  --shadow-1: 0 0 0 1px var(--border), 0 1px 1px var(--shadow-ambient), 0 2px 4px var(--shadow-ambient), 0 8px 20px -8px var(--shadow-key);
+  --shadow-2: 0 0 0 1px var(--border), 0 2px 2px var(--shadow-ambient), 0 6px 12px var(--shadow-ambient), 0 18px 36px -10px var(--shadow-deep);
+  --shadow-float: 0 0 0 1px var(--border), 0 2px 4px var(--shadow-ambient), 0 12px 24px var(--shadow-key), 0 32px 64px -16px var(--shadow-deep);
+
+  /* ---- Mouvement ---- */
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 250ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --lift: -3px;
+  --press-scale: 0.98;
+
+  /* ---- Composants ---- */
+  --tile-radius: var(--radius-xl);
+  --tile-pad: var(--space-5);
+  --tile-gap: var(--space-4);
+  --tile-row: 92px;
+  --control-h: 40px;
+  --control-h-touch: 44px;
+  --header-h: 64px;
+  --page-max: 1360px;
+  --page-pad: var(--space-6);
+
+  /* ---- Carte simulée ---- */
+  --map-land: light-dark(#eef0e8, #1a1d1b);
+  --map-water: light-dark(#bcd8ee, #1d3447);
+  --map-park: light-dark(#cfe5c6, #1f3a29);
+  --map-block: light-dark(#e1e3da, #232724);
+  --map-road: light-dark(#ffffff, #34383a);
+  --map-road-major: light-dark(#fbe3b3, #5a4a2a);
+  --map-label: light-dark(#4d5560, #aab3bc);
+  --map-flood: light-dark(#3b82d6, #5b9ae8);
+  --map-class-1: light-dark(#d6e4ff, #26325c);
+  --map-class-2: light-dark(#9fbcf6, #3b55a6);
+  --map-class-3: light-dark(#5f86e8, #5f82e0);
+  --map-class-4: light-dark(#2a55d6, #93acff);
+  --map-point: light-dark(#1f7a45, #62cf8f);
+  --map-measure: light-dark(#d23a5e, #ff7c98);
+}
+
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }

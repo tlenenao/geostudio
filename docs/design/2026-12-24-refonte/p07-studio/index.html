@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoStudio — Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+@font-face{font-family:"Inter Variable";font-weight:100 900;font-style:normal;font-display:swap;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2")}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:var(--gs-weight-regular) var(--gs-text-base)/var(--gs-leading) var(--gs-font-sans);color:var(--gs-text);background:var(--gs-bg-app);-webkit-font-smoothing:antialiased;letter-spacing:-0.005em;overflow:hidden;font-feature-settings:"cv11","ss03"}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;cursor:pointer;text-align:inherit}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:none;box-shadow:var(--gs-shadow-focus);border-radius:var(--gs-radius-sm)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* Kbd */
+kbd{font:var(--gs-weight-medium) var(--gs-text-2xs)/1 var(--gs-font-sans);display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--gs-radius-xs);background:var(--gs-kbd-bg);color:var(--gs-kbd-text);box-shadow:0 0 0 1px var(--gs-kbd-border),0 1px 0 var(--gs-kbd-border)}
+.keys{display:inline-flex;gap:3px}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;gap:var(--gs-space-2);height:30px;padding:0 var(--gs-space-3);border-radius:var(--gs-radius-md);font-weight:var(--gs-weight-medium);font-size:var(--gs-text-sm);white-space:nowrap;transition:background var(--gs-dur-fast) var(--gs-ease),box-shadow var(--gs-dur-fast) var(--gs-ease),transform var(--gs-dur-fast) var(--gs-ease);color:var(--gs-text);box-shadow:0 0 0 1px var(--gs-border-strong);background:var(--gs-bg-raised)}
+.btn:hover{background:var(--gs-bg-hover)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--gs-btn-primary-bg);color:var(--gs-btn-primary-text);box-shadow:0 0 0 1px var(--gs-accent),var(--gs-shadow-sm)}
+.btn.primary:hover{background:var(--gs-btn-primary-bg-hover)}
+.btn.primary kbd{background:rgb(255 255 255 / .16);color:var(--gs-text-on-accent);box-shadow:none}
+.btn.ghost{background:none;box-shadow:none;color:var(--gs-text-muted)}
+.btn.ghost:hover{background:var(--gs-btn-ghost-hover);color:var(--gs-text)}
+.ibtn{display:grid;place-items:center;width:30px;height:30px;border-radius:var(--gs-radius-md);color:var(--gs-text-muted);transition:background var(--gs-dur-fast),color var(--gs-dur-fast)}
+.ibtn:hover{background:var(--gs-bg-hover);color:var(--gs-text)}
+.ibtn[aria-pressed=true],.ibtn.on{background:var(--gs-accent-soft);color:var(--gs-accent-text)}
+
+/* Structure */
+.app{display:grid;grid-template-columns:var(--gs-rail-w) 1fr;grid-template-rows:var(--gs-topbar-h) 1fr;height:100vh}
+.topbar{grid-column:1/3;display:flex;align-items:center;gap:var(--gs-space-3);padding:0 var(--gs-space-3);background:var(--gs-bg-panel);border-bottom:1px solid var(--gs-border)}
+.brand{display:flex;align-items:center;gap:var(--gs-space-2);font-weight:var(--gs-weight-semibold);letter-spacing:var(--gs-tracking-tight);width:calc(var(--gs-rail-w) - var(--gs-space-3));}
+.logo{width:26px;height:26px;border-radius:var(--gs-radius-md);background:var(--gs-accent);display:grid;place-items:center;color:var(--gs-text-on-accent);box-shadow:var(--gs-glow-accent)}
+.brand b{font-weight:var(--gs-weight-semibold)}
+.crumbs{display:flex;align-items:center;gap:6px;color:var(--gs-text-subtle);font-size:var(--gs-text-sm);min-width:0}
+.crumbs b{color:var(--gs-text);font-weight:var(--gs-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+.cmdk{display:flex;align-items:center;gap:var(--gs-space-2);width:min(380px,36vw);height:30px;padding:0 6px 0 10px;border-radius:var(--gs-radius-md);background:var(--gs-bg-input);box-shadow:0 0 0 1px var(--gs-border-strong);color:var(--gs-text-subtle);font-size:var(--gs-text-sm);transition:box-shadow var(--gs-dur-fast),background var(--gs-dur-fast)}
+.cmdk:hover{box-shadow:0 0 0 1px var(--gs-border-ctl);color:var(--gs-text-muted)}
+.cmdk span{flex:1}
+.avatar{width:26px;height:26px;border-radius:var(--gs-radius-full);background:var(--gs-accent-soft);color:var(--gs-accent-text);display:grid;place-items:center;font-size:var(--gs-text-xs);font-weight:var(--gs-weight-semibold)}
+.rail{grid-row:2;display:flex;flex-direction:column;align-items:center;gap:var(--gs-space-1);padding:var(--gs-space-2) 0;background:var(--gs-bg-panel);border-right:1px solid var(--gs-border)}
+.rail .tab{position:relative;width:36px;height:36px;border-radius:var(--gs-radius-md);display:grid;place-items:center;color:var(--gs-text-subtle);transition:background var(--gs-dur-fast),color var(--gs-dur-fast)}
+.rail .tab:hover{background:var(--gs-bg-hover);color:var(--gs-text)}
+.rail .tab[aria-selected=true]{background:var(--gs-accent-soft);color:var(--gs-accent-text)}
+.rail .tab[aria-selected=true]::before{content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--gs-tab-indicator)}
+.rail .tab .tip{position:absolute;left:46px;white-space:nowrap;background:var(--gs-bg-raised);box-shadow:var(--gs-shadow-lg);border-radius:var(--gs-radius-sm);padding:4px 8px;font-size:var(--gs-text-xs);color:var(--gs-text);opacity:0;pointer-events:none;transform:translateX(-4px);transition:all var(--gs-dur-base) var(--gs-ease);z-index:30;display:flex;gap:8px;align-items:center}
+.rail .tab:hover .tip{opacity:1;transform:none}
+.rail .sep{flex:1}
+.screen{grid-row:2;grid-column:2;min-height:0;min-width:0;display:none}
+.screen.on{display:grid;animation:in var(--gs-dur-slow) var(--gs-ease)}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+.pane{background:var(--gs-bg-panel);min-height:0;overflow:auto;scrollbar-width:thin}
+.ph{display:flex;align-items:center;gap:var(--gs-space-2);height:36px;padding:0 var(--gs-space-3);font-size:var(--gs-text-xs);font-weight:var(--gs-weight-semibold);text-transform:uppercase;letter-spacing:var(--gs-tracking-caps);color:var(--gs-text-subtle);border-bottom:1px solid var(--gs-border);position:sticky;top:0;background:var(--gs-bg-panel);z-index:2}
+.ph .spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:var(--gs-radius-full);font-size:var(--gs-text-xs);font-weight:var(--gs-weight-medium);background:var(--gs-bg-hover);color:var(--gs-text-muted);box-shadow:0 0 0 1px var(--gs-border)}
+.chip.ok{color:var(--gs-success-text)}
+.chip.acc{background:var(--gs-accent-soft);color:var(--gs-accent-text);box-shadow:none}
+
+/* ===== Catalogue ===== */
+#s-catalogue{grid-template-columns:232px 1fr;background:var(--gs-bg-app)}
+.side{border-right:1px solid var(--gs-border);padding:var(--gs-space-3) var(--gs-space-2)}
+.side h6{font-size:var(--gs-text-2xs);text-transform:uppercase;letter-spacing:var(--gs-tracking-caps);color:var(--gs-text-subtle);font-weight:var(--gs-weight-semibold);padding:var(--gs-space-3) var(--gs-space-2) 6px}
+.nav{display:flex;align-items:center;gap:var(--gs-space-2);width:100%;height:30px;padding:0 var(--gs-space-2);border-radius:var(--gs-radius-md);color:var(--gs-text-muted);transition:background var(--gs-dur-fast),color var(--gs-dur-fast)}
+.nav:hover{background:var(--gs-bg-hover);color:var(--gs-text)}
+.nav[aria-current=true]{background:var(--gs-bg-active);color:var(--gs-text)}
+.nav .n{margin-left:auto;font-size:var(--gs-text-xs);color:var(--gs-text-subtle);font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:2px;flex:none;background:var(--gs-accent-text)}
+.dot.b{background:var(--gs-map-point)}.dot.c{background:var(--gs-amber-400)}
+.cat-main{padding:var(--gs-space-6) var(--gs-space-8);overflow:auto;min-width:0;scrollbar-width:thin}
+.cat-head{display:flex;align-items:center;gap:var(--gs-space-3);margin-bottom:var(--gs-space-5)}
+.cat-head h1{font-size:var(--gs-text-xl);letter-spacing:var(--gs-tracking-tight);font-weight:var(--gs-weight-semibold)}
+.hero{position:relative;display:flex;align-items:center;gap:var(--gs-space-6);padding:var(--gs-space-5) var(--gs-space-6);border-radius:var(--gs-radius-xl);background:linear-gradient(120deg,var(--gs-accent-soft),var(--gs-bg-raised) 70%);box-shadow:var(--gs-ring);margin-bottom:var(--gs-space-6);overflow:hidden}
+.hero h2{font-size:var(--gs-text-lg);letter-spacing:var(--gs-tracking-tight);font-weight:var(--gs-weight-semibold)}
+.hero p{color:var(--gs-text-muted);margin-top:2px}
+.steps{display:flex;gap:var(--gs-space-2);margin-left:auto}
+.step{display:flex;align-items:center;gap:var(--gs-space-2);padding:8px 12px;border-radius:var(--gs-radius-md);background:var(--gs-bg-panel);box-shadow:var(--gs-ring);font-size:var(--gs-text-sm);color:var(--gs-text-muted);transition:box-shadow var(--gs-dur-base),transform var(--gs-dur-base) var(--gs-ease)}
+.step:hover{box-shadow:0 0 0 1px var(--gs-accent);transform:translateY(-1px);color:var(--gs-text)}
+.step i{font-style:normal;display:grid;place-items:center;width:18px;height:18px;border-radius:var(--gs-radius-full);font-size:var(--gs-text-2xs);font-weight:var(--gs-weight-semibold);box-shadow:0 0 0 1px var(--gs-border-ctl)}
+.step.done i{background:var(--gs-success-text);color:var(--gs-bg-panel);box-shadow:none}
+.step.now{color:var(--gs-text)}
+.step.now i{background:var(--gs-accent);color:var(--gs-text-on-accent);box-shadow:none}
+.hero .x{position:absolute;top:6px;right:6px}
+.toolbar{display:flex;align-items:center;gap:var(--gs-space-2);margin-bottom:var(--gs-space-4)}
+.seg{display:inline-flex;padding:2px;border-radius:var(--gs-radius-md);background:var(--gs-bg-sunken);box-shadow:0 0 0 1px var(--gs-border)}
+.seg button{height:26px;padding:0 10px;border-radius:var(--gs-radius-sm);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-medium);color:var(--gs-text-muted);transition:all var(--gs-dur-fast) var(--gs-ease);display:inline-flex;align-items:center;gap:6px}
+.seg button:hover{color:var(--gs-text)}
+.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--gs-bg-raised);color:var(--gs-text);box-shadow:0 0 0 1px var(--gs-border-strong),var(--gs-shadow-sm)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--gs-space-4)}
+.card{position:relative;display:flex;flex-direction:column;border-radius:var(--gs-radius-lg);background:var(--gs-card-bg);box-shadow:0 0 0 1px var(--gs-card-border);cursor:pointer;transition:box-shadow var(--gs-dur-base) var(--gs-ease),transform var(--gs-dur-base) var(--gs-ease);overflow:hidden}
+.card:hover{box-shadow:0 0 0 1px var(--gs-card-border-hover),var(--gs-shadow-md);transform:translateY(-2px)}
+.card:focus-visible{box-shadow:var(--gs-shadow-focus)}
+.thumb{aspect-ratio:16/9;background:var(--gs-bg-sunken);border-bottom:1px solid var(--gs-border);position:relative;overflow:hidden}
+.thumb svg{width:100%;height:100%;display:block}
+.card .meta{padding:var(--gs-space-3) var(--gs-space-3) var(--gs-space-3)}
+.card .t{display:flex;align-items:center;gap:6px;font-size:var(--gs-text-xs);color:var(--gs-text-subtle);margin-bottom:3px}
+.card h3{font-size:var(--gs-text-base);font-weight:var(--gs-weight-semibold);letter-spacing:var(--gs-tracking-tight);line-height:1.3}
+.card .s{font-size:var(--gs-text-xs);color:var(--gs-text-subtle);margin-top:2px}
+.card .hov{position:absolute;top:8px;right:8px;display:flex;gap:4px;opacity:0;transform:translateY(-3px);transition:all var(--gs-dur-base) var(--gs-ease)}
+.card:hover .hov,.card:focus-within .hov{opacity:1;transform:none}
+.card .hov .btn{height:24px;padding:0 8px;background:var(--gs-glass);backdrop-filter:blur(6px)}
+.sec-t{display:flex;align-items:center;gap:8px;margin:var(--gs-space-8) 0 var(--gs-space-3);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-semibold);color:var(--gs-text-muted)}
+.empty{display:flex;align-items:center;gap:var(--gs-space-4);padding:var(--gs-space-5) var(--gs-space-6);border:1px dashed var(--gs-border-strong);border-radius:var(--gs-radius-lg);color:var(--gs-text-muted)}
+.empty .ic{width:44px;height:44px;border-radius:var(--gs-radius-lg);background:var(--gs-accent-soft);color:var(--gs-accent-text);display:grid;place-items:center;flex:none}
+.empty b{display:block;color:var(--gs-text);font-weight:var(--gs-weight-semibold)}
+.empty .btn{margin-left:auto}
+
+/* ===== Carte ===== */
+#s-carte{grid-template-columns:var(--gs-panel-w) 1fr var(--gs-panel-w);grid-template-rows:1fr var(--gs-statusbar-h)}
+#s-carte>.pane.l{grid-column:1;grid-row:1/3;border-right:1px solid var(--gs-border)}
+#s-carte>.pane.r{grid-column:3;grid-row:1/3;border-left:1px solid var(--gs-border)}
+.mapwrap{grid-column:2;grid-row:1;position:relative;overflow:hidden;background:var(--gs-map-land);min-width:0}
+.mapwrap>svg.map{position:absolute;inset:0;width:100%;height:100%}
+#mapart .land{fill:var(--gs-map-land)}#mapart .water{stroke:var(--gs-map-water);fill:none;stroke-linecap:round}
+#mapart .park{fill:var(--gs-map-park)}#mapart .bld{fill:var(--gs-map-building)}
+#mapart .rc{stroke:var(--gs-map-road-casing);fill:none;stroke-linecap:round}#mapart .rd{stroke:var(--gs-map-road);fill:none;stroke-linecap:round}
+#mapart .z1{stroke:var(--gs-map-z1);fill:none;stroke-linecap:round;opacity:.5}#mapart .z2{stroke:var(--gs-map-z2);fill:none;stroke-linecap:round;opacity:.55}#mapart .z3{stroke:var(--gs-map-z3);fill:none;stroke-linecap:round;opacity:.6}
+#mapart .pt{fill:var(--gs-map-point);stroke:var(--gs-map-point-halo);stroke-width:2.5}
+#mapart text{fill:var(--gs-map-label);font:500 12px var(--gs-font-sans);letter-spacing:.04em}
+#mapart .sel{fill:none;stroke:var(--gs-accent-text);stroke-width:1.5;stroke-dasharray:5 4}
+#mapart .meas{stroke:var(--gs-accent-text);stroke-width:2;fill:none}
+#mapart .mdot{fill:var(--gs-bg-panel);stroke:var(--gs-accent-text);stroke-width:2}
+.float{position:absolute;z-index:3;background:var(--gs-glass);backdrop-filter:blur(10px);border-radius:var(--gs-radius-lg);box-shadow:var(--gs-shadow-lg)}
+.tools{left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:2px;padding:4px}
+.tool{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:var(--gs-radius-md);color:var(--gs-text-muted);font-size:var(--gs-text-sm);font-weight:var(--gs-weight-medium);transition:all var(--gs-dur-fast) var(--gs-ease)}
+.tool:hover{background:var(--gs-bg-hover);color:var(--gs-text)}
+.tool[aria-pressed=true]{background:var(--gs-accent);color:var(--gs-text-on-accent)}
+.tool[aria-pressed=true] kbd{background:rgb(255 255 255 / .18);color:var(--gs-text-on-accent);box-shadow:none}
+.tools .vr{width:1px;background:var(--gs-border-strong);margin:6px 4px}
+.search{left:16px;top:16px;width:320px;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 12px;color:var(--gs-text-subtle);font-size:var(--gs-text-sm)}
+.search span{flex:1;white-space:nowrap}
+.zoom{right:16px;top:16px;display:flex;flex-direction:column;padding:3px}
+.compass{right:16px;top:112px;width:36px;height:36px;display:grid;place-items:center;border-radius:var(--gs-radius-full);color:var(--gs-text-muted)}
+.basemap{right:68px;top:16px;height:36px;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 5px;font-size:var(--gs-text-sm);font-weight:var(--gs-weight-medium)}
+.basemap .sw{width:28px;height:28px;border-radius:var(--gs-radius-sm);background:var(--gs-map-land);box-shadow:0 0 0 1px var(--gs-border-strong);display:block;position:relative;overflow:hidden}
+.basemap .sw::after{content:"";position:absolute;left:-4px;right:-4px;top:12px;height:5px;background:var(--gs-map-water);transform:rotate(-14deg)}
+.measure{left:16px;bottom:72px;padding:8px 12px;font-size:var(--gs-text-sm);display:flex;gap:10px;align-items:center}
+.measure b{font-size:var(--gs-text-lg);font-weight:var(--gs-weight-semibold);font-variant-numeric:tabular-nums;letter-spacing:var(--gs-tracking-tight)}
+.status{grid-column:2;grid-row:2;display:flex;align-items:center;gap:var(--gs-space-4);padding:0 var(--gs-space-3);background:var(--gs-bg-panel);border-top:1px solid var(--gs-border);font-size:var(--gs-text-xs);color:var(--gs-text-subtle);font-variant-numeric:tabular-nums}
+.status .scale{display:flex;align-items:center;gap:6px}
+.status .bar{width:56px;height:5px;border:1.5px solid var(--gs-text-subtle);border-top:0}
+.layer{display:flex;align-items:center;gap:6px;height:38px;padding:0 var(--gs-space-2) 0 4px;margin:2px 6px;border-radius:var(--gs-radius-md);color:var(--gs-text-muted);cursor:pointer;transition:background var(--gs-dur-fast)}
+.layer:hover{background:var(--gs-bg-hover)}
+.layer[aria-selected=true]{background:var(--gs-bg-selected);color:var(--gs-text);box-shadow:inset 0 0 0 1px var(--gs-accent)}
+.layer .grip{color:var(--gs-text-subtle);opacity:0;cursor:grab;transition:opacity var(--gs-dur-fast)}
+.layer:hover .grip,.layer[aria-selected=true] .grip{opacity:1}
+.layer .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--gs-weight-medium);font-size:var(--gs-text-sm)}
+.layer .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.layer .eye{opacity:.9}
+.layer.off .nm,.layer.off .sw{opacity:.45}
+.layer .op{font-size:var(--gs-text-xs);color:var(--gs-text-subtle);font-variant-numeric:tabular-nums;width:40px;white-space:nowrap;text-align:right}
+.sw-1{background:var(--gs-map-z2)}.sw-2{background:var(--gs-map-point)}.sw-3{background:var(--gs-map-building);box-shadow:0 0 0 1px var(--gs-border-strong)}.sw-4{background:var(--gs-map-park)}
+.field{padding:var(--gs-space-3);border-bottom:1px solid var(--gs-border)}
+.field>label,.lbl{display:block;font-size:var(--gs-text-xs);color:var(--gs-text-subtle);margin-bottom:6px;font-weight:var(--gs-weight-medium)}
+.row{display:flex;align-items:center;gap:var(--gs-space-2)}
+.select{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;width:100%;border-radius:var(--gs-radius-md);background:var(--gs-bg-input);box-shadow:0 0 0 1px var(--gs-border-strong);font-size:var(--gs-text-sm);transition:box-shadow var(--gs-dur-fast)}
+.select:hover{box-shadow:0 0 0 1px var(--gs-border-ctl)}
+.select .i:last-child{margin-left:auto;color:var(--gs-text-subtle)}
+.ramp{height:10px;border-radius:var(--gs-radius-full);background:linear-gradient(90deg,var(--gs-map-z1),var(--gs-map-z2),var(--gs-map-z3))}
+.classes{display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.cls{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:var(--gs-radius-sm);font-size:var(--gs-text-sm);transition:background var(--gs-dur-fast)}
+.cls:hover{background:var(--gs-bg-hover)}
+.cls .sw{width:20px;height:14px;border-radius:3px;box-shadow:0 0 0 1px var(--gs-border-strong)}
+.cls .v{margin-left:auto;color:var(--gs-text-subtle);font-variant-numeric:tabular-nums}
+.slider{position:relative;flex:1;height:4px;border-radius:4px;background:var(--gs-slider-track)}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--gs-accent-text)}
+.slider b{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--gs-text);transform:translate(-50%,-50%);box-shadow:0 0 0 3px var(--gs-bg-panel),var(--gs-shadow-sm);transition:transform var(--gs-dur-fast) var(--gs-ease-spring)}
+.slider:hover b{transform:translate(-50%,-50%) scale(1.2)}
+.val{font-size:var(--gs-text-sm);font-variant-numeric:tabular-nums;color:var(--gs-text-muted);min-width:38px;white-space:nowrap;text-align:right}
+.color{width:30px;height:30px;border-radius:var(--gs-radius-md);background:var(--gs-map-z2);box-shadow:0 0 0 1px var(--gs-border-strong),inset 0 0 0 2px var(--gs-bg-panel);flex:none}
+.legend{display:grid;gap:6px;font-size:var(--gs-text-sm);color:var(--gs-text-muted)}
+.legend div{display:flex;gap:8px;align-items:center}
+.legend .sw{width:14px;height:14px;border-radius:3px}
+
+/* ===== Constructeur ===== */
+#s-dashboard{grid-template-columns:220px 1fr var(--gs-panel-w);grid-template-rows:40px 1fr}
+.dbar{grid-column:1/4;display:flex;align-items:center;gap:var(--gs-space-3);padding:0 var(--gs-space-3);background:var(--gs-bg-panel);border-bottom:1px solid var(--gs-border)}
+.dbar .name{font-weight:var(--gs-weight-semibold);letter-spacing:var(--gs-tracking-tight)}
+.dbar .grp{flex:1;display:flex;justify-content:center}
+.dbar .right{display:flex;gap:var(--gs-space-2);align-items:center}
+.pal{padding:var(--gs-space-2)}
+.wi{display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:var(--gs-radius-md);color:var(--gs-text-muted);cursor:grab;transition:background var(--gs-dur-fast),color var(--gs-dur-fast)}
+.wi:hover{background:var(--gs-bg-hover);color:var(--gs-text)}
+.wi .ico{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--gs-radius-sm);background:var(--gs-bg-hover);box-shadow:0 0 0 1px var(--gs-border)}
+.wi:hover .ico{color:var(--gs-accent-text)}
+.wi kbd{margin-left:auto}
+.canvas{position:relative;overflow:auto;background:radial-gradient(var(--gs-canvas-dot) 1px,transparent 1.2px) 0 0/20px 20px var(--gs-bg-sunken);display:grid;place-items:start center;padding:var(--gs-space-6)}
+.frame{width:min(100%,820px);background:var(--gs-bg-app);border-radius:var(--gs-radius-lg);box-shadow:var(--gs-shadow-lg);padding:var(--gs-space-4);display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(0,auto);gap:var(--gs-space-3);transition:width var(--gs-dur-slow) var(--gs-ease)}
+.frame.tablet{width:600px}.frame.mobile{width:340px}
+.w{position:relative;border-radius:var(--gs-radius-lg);background:var(--gs-bg-raised);box-shadow:0 0 0 1px var(--gs-border);padding:var(--gs-space-3);min-width:0;transition:box-shadow var(--gs-dur-fast)}
+.w:hover{box-shadow:0 0 0 1px var(--gs-border-ctl)}
+.w.sel{box-shadow:0 0 0 1.5px var(--gs-accent-text)}
+.w.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:9px;height:9px;border-radius:2px;background:var(--gs-accent-text);box-shadow:0 0 0 2px var(--gs-bg-app)}
+.w .tag{position:absolute;top:-10px;left:10px;background:var(--gs-accent);color:var(--gs-text-on-accent);font-size:var(--gs-text-2xs);font-weight:var(--gs-weight-semibold);padding:2px 7px;border-radius:var(--gs-radius-xs);display:none}
+.w.sel .tag{display:block}
+.w h4{font-size:var(--gs-text-xs);font-weight:var(--gs-weight-medium);color:var(--gs-text-subtle);margin-bottom:6px}
+.kpi b{display:block;font-size:var(--gs-text-2xl);letter-spacing:-0.03em;font-weight:var(--gs-weight-semibold);font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi small{font-size:var(--gs-text-xs);color:var(--gs-success-text);font-weight:var(--gs-weight-medium)}
+.span4{grid-column:span 4}.span12{grid-column:span 12}.span7{grid-column:span 7}.span5{grid-column:span 5}.span8{grid-column:span 8}
+.bars{display:flex;align-items:flex-end;gap:10px;height:132px;padding-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:var(--gs-text-2xs);color:var(--gs-text-subtle);font-variant-numeric:tabular-nums}
+.bars i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--gs-chart-1)}
+.bars div:nth-child(even) i{background:var(--gs-chart-2)}
+.wmap{position:relative;height:196px;border-radius:var(--gs-radius-md);overflow:hidden;background:var(--gs-map-land)}
+.wmap svg{position:absolute;inset:0;width:100%;height:100%}
+table.t{width:100%;border-collapse:collapse;font-size:var(--gs-text-xs);font-variant-numeric:tabular-nums}
+table.t td,table.t th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--gs-border)}
+table.t th{color:var(--gs-text-subtle);font-weight:var(--gs-weight-medium)}
+table.t td:last-child,table.t th:last-child{text-align:right}
+.tabs{display:flex;gap:var(--gs-space-4);padding:0 var(--gs-space-3);border-bottom:1px solid var(--gs-border);position:sticky;top:0;background:var(--gs-bg-panel);z-index:2}
+.tabs button{position:relative;height:36px;font-size:var(--gs-text-sm);font-weight:var(--gs-weight-medium);color:var(--gs-text-subtle);transition:color var(--gs-dur-fast)}
+.tabs button:hover{color:var(--gs-text)}
+.tabs button[aria-selected=true]{color:var(--gs-text)}
+.tabs button[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--gs-tab-indicator);border-radius:2px}
+.tog{width:30px;height:18px;border-radius:var(--gs-radius-full);background:var(--gs-slider-track);position:relative;flex:none;transition:background var(--gs-dur-base)}
+.tog::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--gs-ink-0);transition:transform var(--gs-dur-base) var(--gs-ease-spring)}
+.tog.on{background:var(--gs-accent)}.tog.on::after{transform:translateX(12px)}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:var(--gs-text-sm);color:var(--gs-text-muted)}
+.inp{height:30px;display:flex;align-items:center;padding:0 10px;border-radius:var(--gs-radius-md);background:var(--gs-bg-input);box-shadow:0 0 0 1px var(--gs-border-strong);font-size:var(--gs-text-sm);width:100%}
+
+/* ===== Palette de commandes ===== */
+.scrim{position:fixed;inset:0;background:var(--gs-scrim);backdrop-filter:blur(3px);display:none;z-index:50;justify-content:center;align-items:flex-start;padding-top:12vh}
+.scrim.on{display:flex;animation:fade var(--gs-dur-base) var(--gs-ease)}
+@keyframes fade{from{opacity:0}}
+.palette{width:min(600px,calc(100vw - 24px));background:var(--gs-bg-raised);border-radius:var(--gs-radius-xl);box-shadow:var(--gs-shadow-lg);overflow:hidden;animation:pop var(--gs-dur-slow) var(--gs-ease-spring)}
+@keyframes pop{from{transform:translateY(-8px) scale(.98);opacity:0}}
+.palette .in{display:flex;align-items:center;gap:var(--gs-space-3);padding:0 var(--gs-space-4);height:52px;border-bottom:1px solid var(--gs-border);color:var(--gs-text-subtle)}
+.palette input{flex:1;background:none;border:0;outline:0;font-size:var(--gs-text-lg);color:var(--gs-text)}
+.palette input:focus-visible{box-shadow:none}.legend .sw{box-shadow:0 0 0 1px var(--gs-border-strong)}
+.palette input::placeholder{color:var(--gs-text-subtle)}
+.palette .list{padding:var(--gs-space-2);max-height:56vh;overflow:auto}
+.palette h6{font-size:var(--gs-text-2xs);text-transform:uppercase;letter-spacing:var(--gs-tracking-caps);color:var(--gs-text-subtle);padding:10px 10px 4px;font-weight:var(--gs-weight-semibold)}
+.cmd{display:flex;align-items:center;gap:var(--gs-space-3);width:100%;height:40px;padding:0 10px;border-radius:var(--gs-radius-md);color:var(--gs-text-muted)}
+.cmd .ico{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--gs-radius-sm);background:var(--gs-bg-hover);box-shadow:0 0 0 1px var(--gs-border)}
+.cmd .ty{margin-left:auto;font-size:var(--gs-text-xs);color:var(--gs-text-subtle)}
+.cmd[aria-selected=true]{background:var(--gs-bg-selected);color:var(--gs-text);box-shadow:inset 0 0 0 1px var(--gs-accent)}
+.cmd[aria-selected=true] .ico{color:var(--gs-accent-text)}
+.cmd .keys{margin-left:auto}
+.palette .foot{display:flex;gap:var(--gs-space-4);padding:8px 14px;border-top:1px solid var(--gs-border);font-size:var(--gs-text-xs);color:var(--gs-text-subtle);background:var(--gs-bg-panel)}
+.palette .foot span{display:flex;gap:6px;align-items:center}
+
+.mob-only{display:none}
+/* ===== Mobile ===== */
+@media (max-width:760px){
+  body{overflow:hidden}
+  .app{grid-template-columns:1fr;grid-template-rows:52px 1fr 64px}
+  .topbar{grid-column:1;padding:0 var(--gs-space-3)}
+  .brand{width:auto}.crumbs,.cmdk,.hide-m,.status,.dbar .right .btn:not(.primary){display:none}
+  .ibtn{width:var(--gs-hit-min);height:var(--gs-hit-min)}
+  .rail{grid-row:3;grid-column:1;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--gs-border);padding:0 var(--gs-space-2)}
+  .rail .tab{width:auto;flex:1;height:100%;border-radius:0;flex-direction:column;gap:2px;font-size:var(--gs-text-2xs);font-weight:var(--gs-weight-medium)}
+  .rail .tab[aria-selected=true]{background:none}
+  .rail .tab[aria-selected=true]::before{left:30%;right:30%;top:0;bottom:auto;width:auto;height:2px}
+  .rail .tab .tip,.rail .sep,.rail .tab.x{display:none}
+  .rail .tab .lab{display:block}
+  .screen{grid-column:1;grid-row:2;position:relative;overflow:hidden}
+  .mob-only{display:flex}
+  #s-catalogue{grid-template-columns:1fr}.side{display:none}
+  .cat-main{padding:var(--gs-space-4)}
+  .cat-head h1{font-size:var(--gs-text-lg)}
+  .cat-head .btn{height:var(--gs-hit-min);padding:0 var(--gs-space-4)}
+  .cat-head .btn kbd{display:none}
+  .hero{flex-direction:column;align-items:flex-start;gap:var(--gs-space-3);padding:var(--gs-space-4)}
+  .steps{margin:0;flex-direction:column;width:100%}.step{min-height:var(--gs-hit-min)}
+  .toolbar{overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--gs-space-4)*-1)}
+  .seg button{height:36px;padding:0 14px}
+  .grid{grid-template-columns:1fr;gap:var(--gs-space-3)}
+  .card{flex-direction:row;min-height:84px}
+  .thumb{width:112px;aspect-ratio:auto;flex:none;border-bottom:0;border-right:1px solid var(--gs-border)}
+  .card .meta{padding:var(--gs-space-3);display:flex;flex-direction:column;justify-content:center}
+  .card .hov,.empty .btn{display:none}
+  .empty{padding:var(--gs-space-4)}
+  #s-carte{grid-template-columns:1fr;grid-template-rows:1fr}
+  #s-carte>.pane.r,#s-carte>.pane.l,.tools,.zoom,.compass,.basemap,.measure{display:none}
+  #s-carte>.mapwrap{grid-column:1;grid-row:1}
+  .search{left:12px;right:12px;top:12px;width:auto;height:var(--gs-hit-min)}
+  .mfab{position:absolute;right:12px;top:68px;z-index:3;display:flex;flex-direction:column;gap:8px}
+  .mfab .float{position:static;width:var(--gs-hit-min);height:var(--gs-hit-min);display:grid;place-items:center;color:var(--gs-text-muted)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--gs-bg-panel);border-radius:var(--gs-radius-xl) var(--gs-radius-xl) 0 0;box-shadow:var(--gs-shadow-lg);padding:0 0 var(--gs-space-2);display:block}
+  .sheet .grab{width:36px;height:4px;border-radius:4px;background:var(--gs-border-ctl);margin:8px auto}
+  .sheet .layer{height:var(--gs-hit-min);margin:0 var(--gs-space-2)}
+  .sheet .layer .grip{display:none}
+  .sheet h5{padding:4px var(--gs-space-4) 6px;font-size:var(--gs-text-base);display:flex;align-items:center;gap:8px}
+  .sheet .layer{padding-right:var(--gs-space-3)}.hero p{display:none}
+  #s-dashboard{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #s-dashboard>.pane{display:none}.dbar{grid-column:1!important}.dbar{grid-column:1;flex-wrap:wrap;height:auto;padding:var(--gs-space-2) var(--gs-space-3)}
+  .canvas{padding:var(--gs-space-3);grid-column:1}.frame,.frame.tablet,.frame.mobile{width:100%}
+  .span4,.span8,.span7,.span5{grid-column:span 12}
+  .palette{margin:0 12px}
+}
+.sheet{display:none}.mfab{display:none}
+@media (max-width:760px){.sheet{display:block}.mfab{display:flex}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4"/></symbol>
+<symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10 6a9 9 0 0112 6 13 13 0 01-3 3.7M6.3 7.5A13 13 0 002 12s4 7 10 7a9 9 0 004-1"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+<symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1L20 7a2.8 2.8 0 00-4-4L4 15z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+<symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+<symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+<symbol id="i-num" viewBox="0 0 24 24"><path d="M8 4L6 20M18 4l-2 16M4 9h17M3 15h17"/></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.8 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></symbol>
+<!-- Carte simulée partagée -->
+<symbol id="mapart" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+  <rect class="land" width="1200" height="800"/>
+  <polygon class="park" points="60,90 250,70 290,170 180,230 70,200"/>
+  <polygon class="park" points="900,560 1110,540 1150,680 960,740"/>
+  <polygon class="park" points="480,640 640,610 700,720 520,760"/>
+  <g id="bld"></g>
+  <path class="z1" d="M-20 520 C 180 470, 300 600, 520 540 S 860 380, 1220 430" stroke-width="250"/>
+  <path class="z2" d="M-20 520 C 180 470, 300 600, 520 540 S 860 380, 1220 430" stroke-width="170"/>
+  <path class="z3" d="M-20 520 C 180 470, 300 600, 520 540 S 860 380, 1220 430" stroke-width="100"/>
+  <path class="water" d="M-20 520 C 180 470, 300 600, 520 540 S 860 380, 1220 430" stroke-width="44"/>
+  <g>
+    <path class="rc" stroke-width="16" d="M-10 250 L1210 330"/><path class="rd" stroke-width="12" d="M-10 250 L1210 330"/>
+    <path class="rc" stroke-width="14" d="M300 -10 L380 810"/><path class="rd" stroke-width="10" d="M300 -10 L380 810"/>
+    <path class="rc" stroke-width="14" d="M800 -10 C 760 300 900 500 840 810"/><path class="rd" stroke-width="10" d="M800 -10 C 760 300 900 500 840 810"/>
+    <path class="rc" stroke-width="9" d="M-10 130 L1210 170"/><path class="rd" stroke-width="6" d="M-10 130 L1210 170"/>
+    <path class="rc" stroke-width="9" d="M560 -10 L590 810"/><path class="rd" stroke-width="6" d="M560 -10 L590 810"/>
+    <path class="rc" stroke-width="9" d="M-10 700 L1210 660"/><path class="rd" stroke-width="6" d="M-10 700 L1210 660"/>
+    <path class="rc" stroke-width="9" d="M1040 -10 L1000 810"/><path class="rd" stroke-width="6" d="M1040 -10 L1000 810"/>
+  </g>
+  <polygon class="sel" points="610,215 790,225 800,330 620,320"/>
+  <g id="pts"></g>
+  <text x="404" y="240" transform="rotate(4 404 240)">Avenue de la République</text>
+  <text x="640" y="582" transform="rotate(-8 640 582)" style="font-style:italic">La Vézère</text>
+  <text x="90" y="160" opacity=".9">Parc des Tilleuls</text>
+</symbol>
+</defs>
+</svg>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24"><use href="#i-compass"/></svg></span></div>
+    <div class="crumbs hide-m"><span>Ville de Valmont</span><svg class="i" style="width:12px"><use href="#i-right"/></svg><b id="crumb">Bibliothèque</b></div>
+    <span class="spacer"></span>
+    <button class="cmdk" id="open-cmd" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><svg class="i"><use href="#i-search"/></svg><span>Rechercher, créer, aller à…</span><span class="keys"><kbd>⌘</kbd><kbd>K</kbd></span></button>
+    <span class="spacer"></span>
+    <button class="ibtn mob-only" id="open-cmd-m" aria-label="Rechercher"><svg class="i"><use href="#i-search"/></svg></button>
+    <button class="ibtn" id="theme" aria-label="Basculer clair / sombre" title="Thème (T)"><svg class="i"><use id="theme-i" href="#i-sun"/></svg></button>
+    <button class="ibtn hide-m" aria-label="Notifications"><svg class="i"><use href="#i-bell"/></svg></button>
+    <span class="avatar" title="Camille Roux">CR</span>
+  </header>
+
+  <nav class="rail" role="tablist" aria-label="Écrans" aria-orientation="vertical">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="s-catalogue" data-go="catalogue"><svg class="i"><use href="#i-home"/></svg><span class="lab mob-only">Accueil</span><span class="tip">Accueil <kbd>G</kbd><kbd>A</kbd></span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="s-carte" data-go="carte"><svg class="i"><use href="#i-map"/></svg><span class="lab mob-only">Carte</span><span class="tip">Éditeur de carte <kbd>G</kbd><kbd>C</kbd></span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="s-dashboard" data-go="dashboard"><svg class="i"><use href="#i-dash"/></svg><span class="lab mob-only">Tableau</span><span class="tip">Tableau de bord <kbd>G</kbd><kbd>T</kbd></span></button>
+    <button class="tab x" tabindex="-1"><svg class="i"><use href="#i-db"/></svg><span class="tip">Données</span></button>
+    <button class="tab x" tabindex="-1"><svg class="i"><use href="#i-bell"/></svg><span class="tip">Alertes</span></button>
+    <span class="sep"></span>
+    <button class="tab x" tabindex="-1"><svg class="i"><use href="#i-cog"/></svg><span class="tip">Administration</span></button>
+  </nav>
+
+  <!-- ============ CATALOGUE ============ -->
+  <section class="screen on" id="s-catalogue" role="tabpanel" aria-label="Accueil">
+    <aside class="pane side">
+      <h6>Bibliothèque</h6>
+      <button class="nav" aria-current="true"><svg class="i"><use href="#i-home"/></svg>Tout<span class="n">48</span></button>
+      <button class="nav"><svg class="i"><use href="#i-map"/></svg>Cartes<span class="n">18</span></button>
+      <button class="nav"><svg class="i"><use href="#i-dash"/></svg>Tableaux de bord<span class="n">9</span></button>
+      <button class="nav"><svg class="i"><use href="#i-db"/></svg>Données<span class="n">16</span></button>
+      <button class="nav"><svg class="i"><use href="#i-bolt"/></svg>Traitements<span class="n">5</span></button>
+      <h6>Thèmes</h6>
+      <button class="nav"><span class="dot"></span>Urbanisme<span class="n">14</span></button>
+      <button class="nav"><span class="dot b"></span>Environnement<span class="n">11</span></button>
+      <button class="nav"><span class="dot c"></span>Mobilité<span class="n">7</span></button>
+      <h6>Auteur</h6>
+      <button class="nav"><span class="avatar" style="width:18px;height:18px;font-size:9px">CR</span>Camille Roux<span class="n">21</span></button>
+      <button class="nav"><span class="avatar" style="width:18px;height:18px;font-size:9px">MB</span>Mehdi Benali<span class="n">12</span></button>
+    </aside>
+    <div class="cat-main">
+      <div class="cat-head"><h1>Bibliothèque</h1><span class="spacer"></span>
+        <button class="btn hide-m"><svg class="i"><use href="#i-upload"/></svg>Importer</button>
+        <button class="btn primary" id="create"><svg class="i"><use href="#i-plus"/></svg>Créer<kbd>C</kbd></button></div>
+      <div class="hero" id="hero">
+        <div><h2>Bonjour Camille, publiez votre première carte en 3 étapes</h2><p>Vous avancez bien : vos données sont prêtes.</p></div>
+        <div class="steps"><button class="step done"><i>✓</i>Importer des données</button><button class="step now"><i>2</i>Composer la carte</button><button class="step"><i>3</i>Publier</button></div>
+        <button class="ibtn x" aria-label="Masquer" onclick="this.parentNode.remove()"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Type"><button aria-pressed="true">Tout</button><button aria-pressed="false">Cartes</button><button aria-pressed="false">Tableaux de bord</button><button aria-pressed="false">Données</button></div>
+        <span class="spacer"></span>
+        <button class="btn hide-m"><svg class="i"><use href="#i-filter"/></svg>Filtres</button>
+        <button class="btn hide-m">Récents<svg class="i" style="width:12px"><use href="#i-down"/></svg></button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="sec-t"><svg class="i"><use href="#i-star"/></svg>Favoris</div>
+      <div class="empty"><span class="ic"><svg class="i" style="width:20px;height:20px"><use href="#i-star"/></svg></span><div><b>Aucun favori pour l’instant</b>Épinglez vos cartes et tableaux de bord pour les retrouver ici, ou tapez <kbd>⌘</kbd> <kbd>K</kbd>.</div><button class="btn">Parcourir</button></div>
+    </div>
+  </section>
+
+  <!-- ============ CARTE ============ -->
+  <section class="screen" id="s-carte" role="tabpanel" aria-label="Éditeur de carte">
+    <aside class="pane l" aria-label="Couches">
+      <div class="ph"><svg class="i"><use href="#i-layers"/></svg>Couches<span class="spacer"></span><button class="ibtn" aria-label="Ajouter une couche" style="width:24px;height:24px"><svg class="i"><use href="#i-plus"/></svg></button></div>
+      <div style="padding-top:4px">
+        <div class="layer" aria-selected="true"><svg class="i grip" style="width:14px"><use href="#i-grip"/></svg><span class="sw sw-1"></span><span class="nm">Zones inondables (PPRI)</span><span class="op">80 %</span><svg class="i eye"><use href="#i-eye"/></svg></div>
+        <div class="layer"><svg class="i grip" style="width:14px"><use href="#i-grip"/></svg><span class="sw sw-2" style="border-radius:50%"></span><span class="nm">Arbres remarquables</span><span class="op">100 %</span><svg class="i eye"><use href="#i-eye"/></svg></div>
+        <div class="layer"><svg class="i grip" style="width:14px"><use href="#i-grip"/></svg><span class="sw sw-4"></span><span class="nm">Espaces verts</span><span class="op">100 %</span><svg class="i eye"><use href="#i-eye"/></svg></div>
+        <div class="layer off"><svg class="i grip" style="width:14px"><use href="#i-grip"/></svg><span class="sw sw-3"></span><span class="nm">Bâti</span><span class="op">60 %</span><svg class="i eye"><use href="#i-eyeoff"/></svg></div>
+      </div>
+      <div class="ph" style="margin-top:8px;position:static"><svg class="i"><use href="#i-map"/></svg>Fond de carte</div>
+      <div class="field" style="border:0"><div class="select"><span class="sw" style="width:14px;height:14px;border-radius:3px;background:var(--gs-map-land);box-shadow:0 0 0 1px var(--gs-border-strong)"></span>Plan sobre<svg class="i"><use href="#i-down"/></svg></div></div>
+      <div class="field" style="border:0;color:var(--gs-text-subtle);font-size:var(--gs-text-xs)">4 couches · 12 480 objets<br>Enregistré il y a 2 min</div>
+    </aside>
+    <div class="mapwrap" aria-label="Carte simulée" role="img">
+      <svg class="map"><use href="#mapart" width="100%" height="100%"/></svg>
+      <div class="float search"><svg class="i"><use href="#i-search"/></svg><span>Rechercher une adresse…</span><span class="keys"><kbd>/</kbd></span></div>
+      <div class="float zoom"><button class="ibtn" aria-label="Zoom avant"><svg class="i"><use href="#i-plus"/></svg></button><button class="ibtn" aria-label="Zoom arrière"><svg class="i"><use href="#i-minus"/></svg></button></div>
+      <div class="float compass" title="Nord"><svg class="i"><use href="#i-compass"/></svg></div>
+      <div class="float measure"><svg class="i" style="color:var(--gs-accent-text)"><use href="#i-ruler"/></svg><span>Distance<br><b>1,24 km</b></span><span class="keys"><kbd>Échap</kbd></span></div>
+      <div class="float tools" role="toolbar" aria-label="Outils de carte">
+        <button class="tool" aria-pressed="false"><svg class="i"><use href="#i-cursor"/></svg>Sélection<kbd>V</kbd></button>
+        <button class="tool" aria-pressed="true"><svg class="i"><use href="#i-ruler"/></svg>Mesure<kbd>M</kbd></button>
+        <button class="tool" aria-pressed="false"><svg class="i"><use href="#i-pen"/></svg>Croquis<kbd>D</kbd></button>
+        <button class="tool" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg>Repère<kbd>P</kbd></button>
+        <span class="vr"></span>
+        <button class="tool" aria-label="Annuler"><svg class="i"><use href="#i-undo"/></svg><kbd>⌘</kbd><kbd>Z</kbd></button>
+      </div>
+      <div class="float basemap"><span class="sw"></span>Plan sobre<svg class="i" style="width:12px"><use href="#i-down"/></svg></div>
+    </div>
+    <aside class="pane r" aria-label="Symbologie">
+      <div class="ph">Symbologie<span class="spacer"></span><span class="chip acc">Zones inondables</span></div>
+      <div class="field"><label>Style</label><div class="select">Par classes<svg class="i"><use href="#i-down"/></svg></div></div>
+      <div class="field"><label>Attribut</label><div class="select"><svg class="i"><use href="#i-table"/></svg>niveau_alea<svg class="i"><use href="#i-down"/></svg></div></div>
+      <div class="field"><label>Palette de couleurs</label><div class="ramp"></div>
+        <div class="classes">
+          <div class="cls"><span class="sw" style="background:var(--gs-map-z1)"></span>Aléa faible<span class="v">412</span></div>
+          <div class="cls"><span class="sw" style="background:var(--gs-map-z2)"></span>Aléa moyen<span class="v">286</span></div>
+          <div class="cls"><span class="sw" style="background:var(--gs-map-z3)"></span>Aléa fort<span class="v">97</span></div>
+        </div></div>
+      <div class="field"><label>Opacité</label><div class="row"><div class="slider"><i style="width:80%"></i><b style="left:80%"></b></div><span class="val">80 %</span></div></div>
+      <div class="field"><label>Contour</label><div class="row"><span class="color"></span><div class="inp">1,5 px</div></div></div>
+      <div class="field" style="border:0"><label>Légende</label>
+        <div class="legend"><div><span class="sw" style="background:var(--gs-map-z1)"></span>Aléa faible</div><div><span class="sw" style="background:var(--gs-map-z2)"></span>Aléa moyen</div><div><span class="sw" style="background:var(--gs-map-z3)"></span>Aléa fort</div></div></div>
+    </aside>
+    <div class="status"><span>45,1843° N, 1,5301° E</span><span class="scale"><span class="bar"></span>500 m</span><span>Zoom 14,2</span><span>RGF93 / Lambert-93</span><span class="spacer" style="flex:1"></span><span><kbd>⌘</kbd> <kbd>K</kbd> commandes</span></div>
+    <div class="mfab"><div class="float"><svg class="i"><use href="#i-layers"/></svg></div><div class="float"><svg class="i"><use href="#i-ruler"/></svg></div><div class="float"><svg class="i"><use href="#i-compass"/></svg></div></div>
+    <div class="sheet"><div class="grab"></div><h5><svg class="i" style="color:var(--gs-accent-text)"><use href="#i-layers"/></svg>Couches<span class="chip" style="margin-left:auto">4</span></h5>
+      <div class="layer" aria-selected="true"><span class="sw sw-1"></span><span class="nm">Zones inondables (PPRI)</span><svg class="i eye"><use href="#i-eye"/></svg></div>
+      <div class="layer"><span class="sw sw-2" style="border-radius:50%"></span><span class="nm">Arbres remarquables</span><svg class="i eye"><use href="#i-eye"/></svg></div>
+    </div>
+  </section>
+
+  <!-- ============ CONSTRUCTEUR ============ -->
+  <section class="screen" id="s-dashboard" role="tabpanel" aria-label="Constructeur de tableau de bord">
+    <div class="dbar">
+      <span class="name">Mobilité douce — tableau de bord</span><span class="chip">Brouillon</span>
+      <div class="grp"><div class="seg" role="tablist" aria-label="Mode"><button role="tab" aria-selected="true">Édition<kbd style="margin-left:4px">E</kbd></button><button role="tab" aria-selected="false">Aperçu<kbd style="margin-left:4px">P</kbd></button><button role="tab" aria-selected="false">Publier</button></div></div>
+      <div class="right">
+        <div class="seg hide-m" id="devices" role="group" aria-label="Appareil"><button aria-pressed="true" aria-label="Ordinateur" data-d=""><svg class="i"><use href="#i-desktop"/></svg></button><button aria-pressed="false" aria-label="Tablette" data-d="tablet"><svg class="i"><use href="#i-tablet"/></svg></button><button aria-pressed="false" aria-label="Mobile" data-d="mobile"><svg class="i"><use href="#i-phone"/></svg></button></div>
+        <button class="btn"><svg class="i"><use href="#i-share"/></svg>Partager</button>
+        <button class="btn primary"><svg class="i"><use href="#i-play"/></svg>Publier<kbd>⌘</kbd><kbd>↵</kbd></button>
+      </div>
+    </div>
+    <aside class="pane" aria-label="Widgets">
+      <div class="ph">Widgets<span class="spacer"></span><kbd>⇧</kbd><kbd>A</kbd></div>
+      <div class="pal">
+        <div class="wi"><span class="ico"><svg class="i"><use href="#i-map"/></svg></span>Carte<kbd>1</kbd></div>
+        <div class="wi"><span class="ico"><svg class="i"><use href="#i-num"/></svg></span>Indicateur<kbd>2</kbd></div>
+        <div class="wi"><span class="ico"><svg class="i"><use href="#i-chart"/></svg></span>Barres<kbd>3</kbd></div>
+        <div class="wi"><span class="ico"><svg class="i"><use href="#i-table"/></svg></span>Tableau<kbd>4</kbd></div>
+        <div class="wi"><span class="ico"><svg class="i"><use href="#i-filter"/></svg></span>Filtre<kbd>5</kbd></div>
+      </div>
+      <div class="ph" style="margin-top:6px;position:static">Structure</div>
+      <div class="pal">
+        <div class="layer" style="margin:0;height:30px"><svg class="i" style="width:14px"><use href="#i-down"/></svg><span class="nm">Page principale</span></div>
+        <div class="layer" style="margin:0 0 0 14px;height:30px"><span class="nm">Filtre quartier</span></div>
+        <div class="layer" style="margin:0 0 0 14px;height:30px"><span class="nm">Indicateurs (3)</span></div>
+        <div class="layer" aria-selected="true" style="margin:0 0 0 14px;height:30px"><span class="nm">Carte des pistes</span></div>
+        <div class="layer" style="margin:0 0 0 14px;height:30px"><span class="nm">Fréquentation</span></div>
+        <div class="layer" style="margin:0 0 0 14px;height:30px"><span class="nm">Pistes à traiter</span></div>
+      </div>
+    </aside>
+    <div class="canvas"><div class="frame" id="frame">
+      <div class="w span12" style="display:flex;gap:12px;align-items:center;padding:8px 12px"><svg class="i" style="color:var(--gs-text-subtle)"><use href="#i-filter"/></svg><span style="color:var(--gs-text-subtle);font-size:var(--gs-text-sm)">Quartier</span><span class="select" style="width:180px">Tous les quartiers<svg class="i"><use href="#i-down"/></svg></span><span class="chip acc">2023</span></div>
+      <div class="w kpi span4"><h4>Pistes cyclables</h4><b>84,2 km</b><small>▲ 6,1 % sur un an</small></div>
+      <div class="w kpi span4"><h4>Stationnements vélo</h4><b>1 340</b><small>▲ 212 nouveaux</small></div>
+      <div class="w kpi span4"><h4>Trajets quotidiens</h4><b>9 870</b><small>▲ 3,4 % vs 2022</small></div>
+      <div class="w sel span7"><span class="tag">Carte · Pistes</span><h4>Carte des pistes cyclables</h4><div class="wmap"><svg><use href="#mapart" width="100%" height="100%"/></svg></div></div>
+      <div class="w span5"><h4>Fréquentation mensuelle (milliers)</h4><div class="bars"><div>38<i style="height:34%"></i>J</div><div>46<i style="height:42%"></i>F</div><div>62<i style="height:56%"></i>M</div><div>81<i style="height:72%"></i>A</div><div>97<i style="height:86%"></i>M</div><div>110<i style="height:100%"></i>J</div></div></div>
+      <div class="w span12"><h4>Pistes à traiter en priorité</h4>
+        <table class="t"><tr><th>Tronçon</th><th>Quartier</th><th>État</th><th>Longueur</th></tr>
+        <tr><td>Avenue de la République</td><td>Centre</td><td>● Dégradé</td><td>1,2 km</td></tr>
+        <tr><td>Quai de la Vézère</td><td>Berges</td><td>▲ À surveiller</td><td>0,8 km</td></tr>
+        <tr><td>Rue des Tilleuls</td><td>Nord</td><td>■ Correct</td><td>0,4 km</td></tr></table></div>
+    </div></div>
+    <aside class="pane" aria-label="Inspecteur">
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Données</button><button role="tab" aria-selected="false">Style</button><button role="tab" aria-selected="false">Actions</button></div>
+      <div class="field"><div class="row" style="margin-bottom:8px"><span class="chip acc"><svg class="i" style="width:12px"><use href="#i-map"/></svg>Carte</span><span style="font-weight:var(--gs-weight-semibold)">Carte des pistes</span></div></div>
+      <div class="field"><label>Source de données</label><div class="select"><svg class="i"><use href="#i-db"/></svg>Pistes cyclables 2023<svg class="i"><use href="#i-down"/></svg></div></div>
+      <div class="field"><label>Couleur selon</label><div class="select">état_revêtement<svg class="i"><use href="#i-down"/></svg></div></div>
+      <div class="field"><label>Filtrer avec</label><div class="select">Filtre « Quartier »<svg class="i"><use href="#i-down"/></svg></div></div>
+      <div class="field"><div class="kv">Afficher la légende<span class="tog on"></span></div><div class="kv">Zoom sur la sélection<span class="tog"></span></div><div class="kv">Infobulle au survol<span class="tog on"></span></div></div>
+      <div class="field" style="border:0"><label>Hauteur</label><div class="row"><div class="slider"><i style="width:55%"></i><b style="left:55%"></b></div><span class="val">8 rangs</span></div>
+        <div class="row" style="margin-top:16px"><button class="btn ghost" style="color:var(--gs-danger-text)">Supprimer<kbd>⌫</kbd></button><button class="btn" style="margin-left:auto">Dupliquer<kbd>⌘</kbd><kbd>D</kbd></button></div></div>
+    </aside>
+  </section>
+</div>
+
+<!-- Palette de commandes -->
+<div class="scrim" id="scrim" role="presentation">
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Palette de commandes">
+    <div class="in"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Que souhaitez-vous faire ?" autocomplete="off"><kbd>Échap</kbd></div>
+    <div class="list" id="cmds"></div>
+    <div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd>naviguer</span><span><kbd>↵</kbd>ouvrir</span><span><kbd>⌘</kbd><kbd>↵</kbd>nouvel onglet</span><span style="margin-left:auto"><kbd>?</kbd>raccourcis</span></div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+/* Vignettes */
+const th={
+ map:(a)=>`<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect width="160" height="90" fill="var(--gs-map-land)"/><path d="M-5 ${50+a} C40 ${30+a},70 ${70-a},110 ${48+a} S150 ${40},170 ${46}" stroke="var(--gs-map-z1)" stroke-width="30" fill="none" opacity=".5"/><path d="M-5 ${50+a} C40 ${30+a},70 ${70-a},110 ${48+a} S150 40,170 46" stroke="var(--gs-map-water)" stroke-width="8" fill="none"/><polygon points="${20+a},12 70,8 76,30 ${28+a},36" fill="var(--gs-map-park)"/><path d="M0 22 L160 30M60 0 L70 90M115 0 L108 90" stroke="var(--gs-map-road)" stroke-width="3" fill="none"/><circle cx="${100+a}" cy="22" r="2.5" fill="var(--gs-map-point)"/><circle cx="${118+a}" cy="70" r="2.5" fill="var(--gs-map-point)"/><circle cx="40" cy="72" r="2.5" fill="var(--gs-map-point)"/></svg>`,
+ dash:()=>`<svg viewBox="0 0 160 90"><rect x="10" y="10" width="40" height="18" rx="3" fill="var(--gs-bg-active)"/><rect x="56" y="10" width="40" height="18" rx="3" fill="var(--gs-bg-active)"/><rect x="102" y="10" width="48" height="18" rx="3" fill="var(--gs-bg-active)"/><rect x="10" y="34" width="80" height="46" rx="3" fill="var(--gs-map-land)" stroke="var(--gs-border-strong)"/><path d="M10 62 C30 50 50 70 90 52" stroke="var(--gs-map-water)" stroke-width="5" fill="none"/><rect x="96" y="34" width="54" height="46" rx="3" fill="var(--gs-bg-active)"/><g fill="var(--gs-chart-1)"><rect x="104" y="64" width="7" height="12"/><rect x="115" y="56" width="7" height="20"/><rect x="126" y="48" width="7" height="28"/><rect x="137" y="42" width="7" height="34"/></g></svg>`,
+ data:()=>`<svg viewBox="0 0 160 90"><g fill="var(--gs-bg-active)"><rect x="12" y="12" width="136" height="14" rx="2"/></g><g fill="var(--gs-border-strong)"><rect x="18" y="17" width="30" height="4" rx="2"/><rect x="62" y="17" width="30" height="4" rx="2"/><rect x="106" y="17" width="30" height="4" rx="2"/></g><g stroke="var(--gs-border)"><path d="M12 40H148M12 54H148M12 68H148"/></g><g fill="var(--gs-text-subtle)" opacity=".6"><rect x="18" y="35" width="26" height="4" rx="2"/><rect x="62" y="35" width="40" height="4" rx="2"/><rect x="106" y="35" width="20" height="4" rx="2"/><rect x="18" y="49" width="34" height="4" rx="2"/><rect x="62" y="49" width="22" height="4" rx="2"/><rect x="106" y="49" width="34" height="4" rx="2"/><rect x="18" y="63" width="20" height="4" rx="2"/><rect x="62" y="63" width="36" height="4" rx="2"/><rect x="106" y="63" width="26" height="4" rx="2"/></g></svg>`
+};
+const items=[
+ ["map",8,"Plan local d’urbanisme","Camille Roux · modifié hier","Carte","map"],
+ ["map",-6,"Zones inondables (PPRI)","Mehdi Benali · il y a 2 h","Carte","map"],
+ ["dash",0,"Mobilité douce — tableau de bord","Camille Roux · il y a 3 j","Tableau de bord","dash"],
+ ["map",14,"Arbres remarquables","Service Espaces verts · le 12 déc.","Carte","map"],
+ ["dash",0,"Collecte des déchets — tournées","Mehdi Benali · le 8 déc.","Tableau de bord","dash"],
+ ["data",0,"Enquête de terrain — voirie","Camille Roux · le 2 déc.","Données","db"]];
+$('#grid').innerHTML=items.map(([k,a,t,s,l,i])=>`<article class="card" tabindex="0"><div class="thumb">${k==="map"?th.map(a):th[k]()}<div class="hov"><button class="btn">Ouvrir<kbd>↵</kbd></button><button class="btn" aria-label="Ajouter aux favoris" style="padding:0 6px">${ic('star')}</button></div></div><div class="meta"><div class="t">${ic(i)}${l}</div><h3>${t}</h3><div class="s">${s}</div></div></article>`).join('');
+/* Carte simulée : bâti + arbres */
+(function(){let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;const ry=x=>520-50*Math.sin(x/190)+(x>520?-(x-520)*.13:0);
+ let h='';for(let x=20;x<1200;x+=46)for(let y=30;y<780;y+=44){if(r()<.42)continue;const w=18+r()*18,hh=14+r()*16,cx=x+r()*10,cy=y+r()*10;
+  if(Math.abs(cy-ry(cx))<160||Math.abs(cx-380)<20||Math.abs(cx-590)<14||Math.abs(cy-(250+cx*.065))<20||Math.abs(cy-(130+cx*.033))<14||Math.abs(cx-820)<30||Math.abs(cx-1020)<14||Math.abs(cy-(700-cx*.033))<14)continue;
+  h+=`<rect class="bld" x="${cx.toFixed(0)}" y="${cy.toFixed(0)}" width="${w.toFixed(0)}" height="${hh.toFixed(0)}" rx="2"/>`}
+ $('#bld').innerHTML=h;
+ const P=[[120,310],[210,390],[470,200],[520,300],[650,120],[700,400],[930,240],[1090,200],[1120,320],[930,110],[250,660],[620,690],[770,720],[1100,600],[160,60]];
+ $('#pts').innerHTML=P.map(p=>`<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="6.5"/>`).join('');
+ /* mesure */
+ const m=`<path class="meas" d="M170 370 L330 330 L520 360 L700 290"/>`+[[170,370],[330,330],[520,360],[700,290]].map(p=>`<circle class="mdot" cx="${p[0]}" cy="${p[1]}" r="5"/>`).join('');
+ $('#pts').insertAdjacentHTML('afterend',m)})();
+/* Écrans */
+const names={catalogue:'Bibliothèque',carte:'Plan local d’urbanisme',dashboard:'Mobilité douce — tableau de bord'};
+function go(id){$$('.screen').forEach(e=>e.classList.toggle('on',e.id==='s-'+id));$$('.rail .tab[data-go]').forEach(t=>t.setAttribute('aria-selected',t.dataset.go===id));$('#crumb').textContent=names[id];location.hash=id}
+$$('.rail .tab[data-go]').forEach(t=>t.onclick=()=>go(t.dataset.go));
+/* Thème */
+function theme(t){document.documentElement.dataset.theme=t;$('#theme-i').setAttribute('href',t==='dark'?'#i-sun':'#i-moon')}
+$('#theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+/* Segments et appareils */
+$$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.hasAttribute('aria-pressed')?'aria-pressed':'aria-selected';[...g.children].forEach(x=>x.setAttribute(k,x===b))}));
+$('#devices').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$('#frame').className='frame '+b.dataset.d});
+$$('.layer').forEach(l=>l.addEventListener('click',()=>{if(l.closest('.sheet'))return;l.parentNode.querySelectorAll('.layer').forEach(x=>x.removeAttribute('aria-selected'));l.setAttribute('aria-selected','true')}));
+/* Palette */
+const cmds=[["Suggestions",[["plus","Créer une carte","Carte","C"],["upload","Importer des données","Données","I"],["dash","Créer un tableau de bord","Tableau de bord","⇧ C"]]],
+ ["Aller à",[["map","Plan local d’urbanisme","Carte"],["map","Zones inondables (PPRI)","Carte"],["dash","Mobilité douce — tableau de bord","Tableau de bord"],["db","Enquête de terrain — voirie","Données"]]],
+ ["Préférences",[["moon","Basculer clair / sombre","","T"]]]];
+let sel=0;
+function render(q=''){q=q.toLowerCase();let n=0,h='';for(const [g,l] of cmds){const f=l.filter(c=>c[1].toLowerCase().includes(q));if(!f.length)continue;h+=`<h6>${g}</h6>`;for(const c of f){h+=`<button class="cmd" role="option" aria-selected="${n++===sel}">${`<span class="ico">${ic(c[0])}</span>`}${c[1]}${c[3]?`<span class="keys">${c[3].split(' ').map(k=>`<kbd>${k}</kbd>`).join('')}</span>`:`<span class="ty">${c[2]}</span>`}</button>`}}
+ $('#cmds').innerHTML=h||'<h6>Aucun résultat</h6>'}
+function palette(on){$('#scrim').classList.toggle('on',on);if(on){sel=0;$('#q').value='';render();$('#q').focus()}}
+['#open-cmd','#open-cmd-m'].forEach(s=>$(s).onclick=()=>palette(true));
+$('#scrim').onclick=e=>{if(e.target.id==='scrim')palette(false)};
+$('#q').oninput=e=>{sel=0;render(e.target.value)};
+addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palette(!$('#scrim').classList.contains('on'));return}
+ if($('#scrim').classList.contains('on')){const n=$$('.cmd').length;if(e.key==='Escape')palette(false);if(e.key==='ArrowDown'){sel=(sel+1)%n;render($('#q').value);e.preventDefault()}if(e.key==='ArrowUp'){sel=(sel-1+n)%n;render($('#q').value);e.preventDefault()}return}
+ if(e.target.closest('input'))return;
+ if(e.key==='t')$('#theme').click();
+});
+const h=location.hash.slice(1);if(names[h])go(h);
+const p=new URLSearchParams(location.search);if(p.get('theme'))theme(p.get('theme'));
+</script>
+</body>
+</html>

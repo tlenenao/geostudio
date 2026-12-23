@@ -1,0 +1,15 @@
+/* GÉNÉRÉ par build-tokens.mjs — ne pas éditer : modifier tokens.json ou themes/*.json */
+:root {
+  --gs-density: 1;
+  --gs-motion: 1;
+  --gs-touch-min: 0px;
+}
+@media (pointer: coarse) {
+  :root { --gs-touch-min: 44px; }
+}
+[data-density="compact"] { --gs-density: 0.85; }
+[data-density="spacious"] { --gs-density: 1.2; }
+[data-motion="reduced"] { --gs-motion: 0; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) { --gs-motion: 0; }
+}

@@ -1,0 +1,163 @@
+/* GeoStudio — proposition 06 « Terroir »
+   UN SEUL bloc :root porte tous les jetons (primitifs -> sémantiques -> composants).
+   Clair/sombre : light-dark() ; seule la ligne color-scheme change selon [data-theme]. */
+
+@font-face {
+  font-family: "Fraunces Variable";
+  src: url("fonts/fraunces-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito Sans Variable";
+  src: url("fonts/nunito-sans-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+:root {
+  /* ---------- 1. PRIMITIFS ---------- */
+  /* sauge / mousse */
+  --gs-p-sage-50: #f1f5ec;
+  --gs-p-sage-100: #e2ebd8;
+  --gs-p-sage-200: #c8d8b8;
+  --gs-p-sage-300: #a6c093;
+  --gs-p-sage-400: #86a872;
+  --gs-p-sage-500: #668c57;
+  --gs-p-sage-600: #4c7041;
+  --gs-p-sage-700: #3c5a35;
+  --gs-p-sage-800: #2e452a;
+  --gs-p-sage-900: #1f2f1d;
+  /* sable / parchemin */
+  --gs-p-paper: #fffcf6;
+  --gs-p-sand-100: #f6f1e6;
+  --gs-p-sand-200: #ede5d2;
+  --gs-p-sand-300: #ddd2b8;
+  --gs-p-sand-500: #8a8063;
+  /* ocre */
+  --gs-p-ocre-100: #f7e7c3;
+  --gs-p-ocre-300: #e8c070;
+  --gs-p-ocre-500: #c9902c;
+  --gs-p-ocre-700: #7f5310;
+  /* argile */
+  --gs-p-clay-100: #f4dcd0;
+  --gs-p-clay-300: #e0a58b;
+  --gs-p-clay-500: #b8573a;
+  --gs-p-clay-700: #8a3d26;
+  /* bleu eau */
+  --gs-p-water-100: #d6eaf0;
+  --gs-p-water-300: #8cc0d2;
+  --gs-p-water-500: #3f8aa6;
+  --gs-p-water-700: #265f79;
+  /* encre (texte clair) et nuit (fonds sombres) */
+  --gs-p-ink-900: #232a20;
+  --gs-p-ink-600: #566050;
+  --gs-p-night-950: #11160f;
+  --gs-p-night-900: #181f17;
+  --gs-p-night-850: #1f271d;
+  --gs-p-night-800: #283326;
+  --gs-p-night-700: #34412f;
+  --gs-p-night-500: #7d8a70;
+  --gs-p-bone: #ede8d8;
+  --gs-p-bone-muted: #adb8a2;
+
+  /* ---------- 2. SÉMANTIQUES (clair, sombre) ---------- */
+  --gs-bg: light-dark(var(--gs-p-sand-100), var(--gs-p-night-900));
+  --gs-surface: light-dark(var(--gs-p-paper), var(--gs-p-night-850));
+  --gs-surface-2: light-dark(var(--gs-p-sand-200), var(--gs-p-night-800));
+  --gs-surface-sunken: light-dark(#ece4d0, var(--gs-p-night-950));
+  --gs-text: light-dark(var(--gs-p-ink-900), var(--gs-p-bone));
+  --gs-text-muted: light-dark(var(--gs-p-ink-600), var(--gs-p-bone-muted));
+  --gs-border: light-dark(var(--gs-p-sand-300), var(--gs-p-night-700));
+  --gs-border-strong: light-dark(var(--gs-p-sand-500), var(--gs-p-night-500));
+  --gs-contour: light-dark(rgb(102 140 87 / 0.28), rgb(166 192 147 / 0.16));
+
+  --gs-primary: light-dark(var(--gs-p-sage-700), var(--gs-p-sage-300));
+  --gs-primary-hover: light-dark(var(--gs-p-sage-800), var(--gs-p-sage-200));
+  --gs-on-primary: light-dark(var(--gs-p-paper), var(--gs-p-sage-900));
+  --gs-primary-soft: light-dark(var(--gs-p-sage-100), rgb(166 192 147 / 0.16));
+  --gs-on-primary-soft: light-dark(var(--gs-p-sage-800), var(--gs-p-sage-200));
+
+  --gs-accent: light-dark(var(--gs-p-ocre-300), var(--gs-p-ocre-300));
+  --gs-on-accent: var(--gs-p-ink-900);
+  --gs-accent-soft: light-dark(var(--gs-p-ocre-100), rgb(232 192 112 / 0.16));
+  --gs-accent-text: light-dark(var(--gs-p-ocre-700), var(--gs-p-ocre-300));
+
+  --gs-danger: light-dark(var(--gs-p-clay-700), var(--gs-p-clay-300));
+  --gs-danger-soft: light-dark(var(--gs-p-clay-100), rgb(224 165 139 / 0.16));
+  --gs-info: light-dark(var(--gs-p-water-700), var(--gs-p-water-300));
+  --gs-info-soft: light-dark(var(--gs-p-water-100), rgb(140 192 210 / 0.16));
+
+  --gs-focus: light-dark(var(--gs-p-water-500), var(--gs-p-ocre-300));
+  --gs-scrim: light-dark(rgb(35 42 32 / 0.4), rgb(0 0 0 / 0.6));
+
+  /* données et carte simulée */
+  --gs-data-1: light-dark(var(--gs-p-sage-600), var(--gs-p-sage-300));
+  --gs-data-2: light-dark(var(--gs-p-ocre-500), var(--gs-p-ocre-300));
+  --gs-data-3: light-dark(var(--gs-p-water-500), var(--gs-p-water-300));
+  --gs-data-4: light-dark(var(--gs-p-clay-500), var(--gs-p-clay-300));
+  --gs-map-land: light-dark(#ebe4cf, #202a1e);
+  --gs-map-park: light-dark(#cfdcba, #2c3f2a);
+  --gs-map-built: light-dark(#e0d3b4, #2e3629);
+  --gs-map-water: light-dark(#a9cfdc, #25475a);
+  --gs-map-road: light-dark(#fffcf6, #4a5844);
+  --gs-map-road-casing: light-dark(#cfc4a6, #11160f);
+
+  /* ---------- 3. ÉCHELLES (non thématiques) ---------- */
+  --gs-space-1: 4px;
+  --gs-space-2: 8px;
+  --gs-space-3: 12px;
+  --gs-space-4: 16px;
+  --gs-space-5: 24px;
+  --gs-space-6: 32px;
+  --gs-space-7: 48px;
+  --gs-space-8: 64px;
+
+  --gs-radius-xs: 8px;
+  --gs-radius-sm: 12px;
+  --gs-radius-md: 18px;
+  --gs-radius-lg: 26px;
+  --gs-radius-xl: 36px;
+  --gs-radius-pill: 999px;
+
+  --gs-shadow-color: light-dark(rgb(60 70 40 / 1), rgb(0 0 0 / 1));
+  --gs-shadow-1: 0 1px 2px color-mix(in srgb, var(--gs-shadow-color) 10%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--gs-shadow-color) 14%, transparent);
+  --gs-shadow-2: 0 2px 4px color-mix(in srgb, var(--gs-shadow-color) 8%, transparent),
+    0 14px 32px -10px color-mix(in srgb, var(--gs-shadow-color) 26%, transparent);
+  --gs-shadow-3: 0 24px 56px -16px color-mix(in srgb, var(--gs-shadow-color) 40%, transparent);
+
+  --gs-font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --gs-font-body: "Nunito Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --gs-font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --gs-text-xs: 0.75rem;
+  --gs-text-sm: 0.875rem;
+  --gs-text-base: 1rem;
+  --gs-text-lg: 1.1875rem;
+  --gs-text-xl: 1.5rem;
+  --gs-text-2xl: 2rem;
+  --gs-text-3xl: 2.75rem;
+  --gs-leading-body: 1.55;
+  --gs-leading-tight: 1.15;
+
+  --gs-dur-fast: 150ms;
+  --gs-dur: 220ms;
+  --gs-dur-slow: 360ms;
+  --gs-ease: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --gs-ease-spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+
+  /* ---------- 4. COMPOSANTS ---------- */
+  --gs-c-control-h: 40px;
+  --gs-c-touch: 44px;
+  --gs-c-button-radius: var(--gs-radius-pill);
+  --gs-c-input-radius: var(--gs-radius-sm);
+  --gs-c-card-radius: var(--gs-radius-lg);
+  --gs-c-card-bg: var(--gs-surface);
+  --gs-c-card-shadow: var(--gs-shadow-1);
+  --gs-c-panel-radius: var(--gs-radius-lg);
+  --gs-c-chip-radius: var(--gs-radius-pill);
+  --gs-c-sidebar-w: 248px;
+  --gs-c-inspector-w: 304px;
+}
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

@@ -1,0 +1,236 @@
+{
+  "$description": "Look « Cadastre » : technique, plat, angles vifs, dense, mouvement sec. Ne surcharge que ce qui change ; tout le reste vient de tokens.json.",
+  "primitive": {
+    "color": {
+      "neutral": {
+        "0": {
+          "$value": "#ffffff"
+        },
+        "25": {
+          "$value": "#fcfcfb"
+        },
+        "50": {
+          "$value": "#f4f4f1"
+        },
+        "75": {
+          "$value": "#ececea"
+        },
+        "100": {
+          "$value": "#e9e9e5"
+        },
+        "150": {
+          "$value": "#e0e0dc"
+        },
+        "200": {
+          "$value": "#c9c9c3"
+        },
+        "300": {
+          "$value": "#b8b8b2"
+        },
+        "400": {
+          "$value": "#93938d"
+        },
+        "500": {
+          "$value": "#77776f"
+        },
+        "600": {
+          "$value": "#55554f"
+        },
+        "700": {
+          "$value": "#3a3a36"
+        },
+        "800": {
+          "$value": "#34342f"
+        },
+        "820": {
+          "$value": "#262624"
+        },
+        "840": {
+          "$value": "#1f1f1d"
+        },
+        "860": {
+          "$value": "#1a1a18"
+        },
+        "900": {
+          "$value": "#161615"
+        },
+        "950": {
+          "$value": "#111110"
+        },
+        "1000": {
+          "$value": "#0d0d0c"
+        }
+      },
+      "brand": {
+        "100": {
+          "$value": "#e2eaf8"
+        },
+        "300": {
+          "$value": "#a9c1fa"
+        },
+        "400": {
+          "$value": "#7aa2f7"
+        },
+        "600": {
+          "$value": "#0b46a8"
+        },
+        "700": {
+          "$value": "#083684"
+        },
+        "900": {
+          "$value": "#0f1d3a"
+        }
+      },
+      "terrain": {
+        "land": {
+          "$value": "#f1f0ea"
+        },
+        "alt": {
+          "$value": "#e4e3da"
+        },
+        "water": {
+          "$value": "#cfdcec"
+        },
+        "road": {
+          "$value": "#ffffff"
+        },
+        "land-night": {
+          "$value": "#1a1a18"
+        },
+        "alt-night": {
+          "$value": "#20201d"
+        },
+        "water-night": {
+          "$value": "#1b2433"
+        },
+        "road-night": {
+          "$value": "#3a3a36"
+        }
+      }
+    },
+    "font": {
+      "grotesk": {
+        "$value": "\"IBM Plex Sans\", \"Ubuntu Sans\", \"Helvetica Neue\", Arial, sans-serif"
+      },
+      "mono-display": {
+        "$value": "\"IBM Plex Mono\", \"Ubuntu Mono\", \"DejaVu Sans Mono\", monospace"
+      }
+    }
+  },
+  "semantic": {
+    "shadow": {
+      "sm": {
+        "$value": "none",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "none"
+          }
+        }
+      },
+      "md": {
+        "$value": "3px 3px 0 rgba(17, 17, 16, 0.18)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "3px 3px 0 rgba(0, 0, 0, 0.6)"
+          }
+        }
+      },
+      "lg": {
+        "$value": "6px 6px 0 rgba(17, 17, 16, 0.85)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "6px 6px 0 rgba(122, 162, 247, 0.35)"
+          }
+        }
+      }
+    },
+    "radius": {
+      "sm": {
+        "$value": "{primitive.radius.none}"
+      },
+      "md": {
+        "$value": "{primitive.radius.none}"
+      },
+      "lg": {
+        "$value": "{primitive.radius.xs}"
+      },
+      "pill": {
+        "$value": "{primitive.radius.xs}"
+      }
+    },
+    "font": {
+      "ui": {
+        "$value": "{primitive.font.grotesk}"
+      },
+      "display": {
+        "$value": "{primitive.font.mono-display}"
+      }
+    },
+    "type": {
+      "text-sm": {
+        "$value": "0.8125rem"
+      },
+      "text-2xl": {
+        "$value": "1.25rem"
+      },
+      "heading-weight": {
+        "$value": "700"
+      },
+      "heading-tracking": {
+        "$value": "0em"
+      },
+      "label-case": {
+        "$value": "uppercase"
+      }
+    },
+    "motion": {
+      "duration-fast": {
+        "$value": "{primitive.duration.60}"
+      },
+      "duration-base": {
+        "$value": "{primitive.duration.100}"
+      },
+      "duration-slow": {
+        "$value": "{primitive.duration.160}"
+      },
+      "ease-standard": {
+        "$value": "{primitive.easing.snap}"
+      },
+      "ease-emphasized": {
+        "$value": "{primitive.easing.snap}"
+      }
+    },
+    "density": {
+      "control-h": {
+        "$value": "2rem"
+      },
+      "control-px": {
+        "$value": "0.75rem"
+      },
+      "gap": {
+        "$value": "0.5rem"
+      },
+      "panel-pad": {
+        "$value": "0.75rem"
+      }
+    },
+    "border": {
+      "width": {
+        "$value": "1.5px"
+      }
+    }
+  },
+  "component": {
+    "button": {
+      "weight": {
+        "$value": "600"
+      },
+      "case": {
+        "$value": "uppercase"
+      },
+      "tracking": {
+        "$value": "0.06em"
+      }
+    }
+  }
+}

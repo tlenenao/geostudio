@@ -1,0 +1,174 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Composants du prototype. RÈGLE (vérifiée par build-tokens.mjs) : aucune
+ * couleur, rayon, ombre, police, taille, durée ni courbe littérale — tout passe
+ * par un jeton --gs-*. Ce fichier ne change JAMAIS quand on change de look.
+ */
+
+.gs-body {
+  margin: 0;
+  background: var(--gs-background);
+  color: var(--gs-ink);
+  font-family: var(--gs-font-ui);
+  font-size: var(--gs-text-sm);
+  transition: background-color var(--gs-duration-slow) var(--gs-ease-standard),
+    color var(--gs-duration-slow) var(--gs-ease-standard);
+}
+
+.gs-h1,
+.gs-h2,
+.gs-h3 {
+  margin: 0;
+  font-family: var(--gs-font-display);
+  font-weight: var(--gs-heading-weight);
+  letter-spacing: var(--gs-heading-tracking);
+  color: var(--gs-ink);
+  line-height: 1.2;
+}
+.gs-h1 { font-size: var(--gs-text-2xl); }
+.gs-h2 { font-size: var(--gs-text-lg); }
+.gs-h3 { font-size: var(--gs-text-base); }
+.gs-muted { color: var(--gs-ink-3); }
+.gs-label {
+  font-size: var(--gs-text-xs);
+  font-weight: var(--gs-button-weight);
+  text-transform: var(--gs-label-case);
+  letter-spacing: var(--gs-button-tracking);
+  color: var(--gs-ink-2);
+}
+
+/* --- Bouton ---------------------------------------------------------------- */
+.gs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--gs-gap) * 0.5);
+  min-height: var(--gs-control-h);
+  padding: 0 var(--gs-control-px);
+  border: var(--gs-border-width) solid transparent;
+  border-radius: var(--gs-button-radius);
+  font: inherit;
+  font-size: var(--gs-text-sm);
+  font-weight: var(--gs-button-weight);
+  text-transform: var(--gs-button-case);
+  letter-spacing: var(--gs-button-tracking);
+  cursor: pointer;
+  transition: background-color var(--gs-duration-fast) var(--gs-ease-standard),
+    border-color var(--gs-duration-fast) var(--gs-ease-standard),
+    transform var(--gs-duration-base) var(--gs-ease-emphasized);
+}
+.gs-btn:active { transform: scale(0.96); }
+.gs-btn:focus-visible,
+.gs-input:focus-visible,
+.gs-seg button:focus-visible {
+  outline: var(--gs-focus-ring-width) solid var(--gs-focus);
+  outline-offset: var(--gs-focus-ring-offset);
+}
+.gs-btn--primary { background: var(--gs-accent); color: var(--gs-on-accent); }
+.gs-btn--primary:hover { background: var(--gs-accent-ink); }
+.gs-btn--secondary { background: var(--gs-raised); color: var(--gs-ink); border-color: var(--gs-rule); }
+.gs-btn--secondary:hover { background: var(--gs-sunken); }
+.gs-btn--ghost { background: transparent; color: var(--gs-accent-ink); }
+.gs-btn--ghost:hover { background: var(--gs-accent-soft); }
+.gs-btn--danger { background: var(--gs-danger); color: var(--gs-on-danger); }
+
+/* --- Carte (objet du catalogue) ---------------------------------------------- */
+.gs-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gs-gap) * 0.75);
+  padding: var(--gs-panel-pad);
+  background: var(--gs-raised);
+  border: var(--gs-card-border-width) solid var(--gs-rule);
+  border-radius: var(--gs-card-radius);
+  box-shadow: var(--gs-card-shadow);
+  transition: transform var(--gs-duration-base) var(--gs-ease-emphasized),
+    box-shadow var(--gs-duration-base) var(--gs-ease-standard);
+}
+.gs-card:hover { transform: translateY(-2px); box-shadow: var(--gs-shadow-md); }
+.gs-thumb {
+  aspect-ratio: 16 / 7;
+  border-radius: calc(var(--gs-card-radius) * 0.6);
+  background:
+    radial-gradient(circle at 72% 38%, var(--gs-accent) 0 3%, transparent 3.5%),
+    radial-gradient(circle at 30% 64%, var(--gs-danger) 0 2.5%, transparent 3%),
+    linear-gradient(118deg, transparent 46%, var(--gs-map-road) 46% 49%, transparent 49%),
+    radial-gradient(ellipse at 15% 100%, var(--gs-map-water) 0 38%, transparent 39%),
+    linear-gradient(160deg, var(--gs-map-land), var(--gs-map-alt));
+}
+.gs-badge {
+  align-self: flex-start;
+  padding: 0 calc(var(--gs-control-px) * 0.5);
+  border-radius: var(--gs-radius-pill);
+  background: var(--gs-accent-soft);
+  color: var(--gs-accent-ink);
+  font-size: var(--gs-text-xs);
+  font-weight: var(--gs-button-weight);
+  text-transform: var(--gs-label-case);
+  letter-spacing: var(--gs-button-tracking);
+  line-height: 1.8;
+}
+.gs-badge--ok { background: var(--gs-ok-soft); color: var(--gs-ok); }
+.gs-badge--warn { background: var(--gs-warn-soft); color: var(--gs-warn); }
+.gs-badge--ai { background: var(--gs-ai-soft); color: var(--gs-ai); }
+
+/* --- Champ --------------------------------------------------------------- */
+.gs-field { display: flex; flex-direction: column; gap: calc(var(--gs-gap) * 0.4); }
+.gs-input {
+  min-height: var(--gs-control-h);
+  padding: 0 calc(var(--gs-control-px) * 0.75);
+  background: var(--gs-field-bg);
+  color: var(--gs-ink);
+  border: var(--gs-border-width) solid var(--gs-control);
+  border-radius: var(--gs-field-radius);
+  font: inherit;
+  font-size: var(--gs-text-sm);
+  transition: border-color var(--gs-duration-fast) var(--gs-ease-standard);
+}
+.gs-input:hover { border-color: var(--gs-ink-2); }
+.gs-input[aria-invalid="true"] { border-color: var(--gs-danger); }
+.gs-help { font-size: var(--gs-text-xs); color: var(--gs-ink-3); }
+.gs-error { font-size: var(--gs-text-xs); color: var(--gs-danger); }
+
+/* --- Dialogue --------------------------------------------------------------- */
+.gs-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-gap);
+  padding: calc(var(--gs-panel-pad) * 1.25);
+  background: var(--gs-raised);
+  color: var(--gs-ink);
+  border: var(--gs-card-border-width) solid var(--gs-rule);
+  border-radius: var(--gs-dialog-radius);
+  box-shadow: var(--gs-dialog-shadow);
+}
+/* Piège réel : display:flex sur .gs-dialog écrase le display:none natif d'un <dialog> fermé. */
+dialog.gs-dialog:not([open]) { display: none; }
+dialog.gs-dialog[open] { animation: gs-pop var(--gs-duration-slow) var(--gs-ease-emphasized); }
+dialog.gs-dialog::backdrop { background: color-mix(in oklab, var(--gs-scrim) 45%, transparent); }
+.gs-dialog-actions { display: flex; justify-content: flex-end; gap: calc(var(--gs-gap) * 0.5); }
+@keyframes gs-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+
+/* --- Bascule segmentée (barre de démo) ----------------------------------------- */
+.gs-seg {
+  display: inline-flex;
+  padding: calc(var(--gs-gap) * 0.2);
+  gap: calc(var(--gs-gap) * 0.2);
+  background: var(--gs-sunken);
+  border-radius: var(--gs-button-radius);
+}
+.gs-seg button {
+  min-height: calc(var(--gs-control-h) * 0.8);
+  padding: 0 calc(var(--gs-control-px) * 0.7);
+  border: 0;
+  border-radius: var(--gs-button-radius);
+  background: transparent;
+  color: var(--gs-ink-2);
+  font: inherit;
+  font-size: var(--gs-text-xs);
+  font-weight: var(--gs-button-weight);
+  cursor: pointer;
+  transition: background-color var(--gs-duration-fast) var(--gs-ease-standard);
+}
+.gs-seg button[aria-pressed="true"] { background: var(--gs-raised); color: var(--gs-ink); box-shadow: var(--gs-shadow-sm); }

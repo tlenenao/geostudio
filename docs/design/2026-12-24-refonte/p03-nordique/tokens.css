@@ -1,0 +1,81 @@
+/* GeoStudio — proposition 03 « Nordique » — jetons de design.
+   Changer de look = remplacer CE bloc. Le thème sombre n'est qu'un basculement de `color-scheme`
+   (voir index.html : [data-theme="dark"] { color-scheme: dark }) ; toutes les valeurs clair/sombre
+   sont résolues ici par light-dark(). */
+:root {
+  color-scheme: light;
+
+  /* ---- Primitifs : pierre chaude ---- */
+  --gs-stone-25: #FBFAF8;  --gs-stone-50: #F6F4F0;  --gs-stone-100: #EFECE6; --gs-stone-200: #E2DED6;
+  --gs-stone-300: #CFCAC0; --gs-stone-400: #A09B91; --gs-stone-500: #6F6A60; --gs-stone-600: #625D54;
+  --gs-stone-700: #4A463F; --gs-stone-800: #34322D; --gs-stone-850: #262521; --gs-stone-900: #1E1E1B;
+  --gs-stone-950: #171715; --gs-stone-ink: #26241F;
+  /* ---- Primitifs : fjord (l'unique accent) ---- */
+  --gs-fjord-50: #E6EEF3;  --gs-fjord-100: #D3E2EB; --gs-fjord-200: #B4CEDD; --gs-fjord-300: #8DB7D2;
+  --gs-fjord-400: #5E93B5; --gs-fjord-500: #3F7499; --gs-fjord-600: #2C5B7A; --gs-fjord-700: #234A64;
+  --gs-fjord-800: #1B3A4F; --gs-fjord-900: #162B3A; --gs-fjord-950: #11202B;
+  /* ---- Primitif : terre cuite (réservé à l'alerte, jamais décoratif) ---- */
+  --gs-clay-600: #9A4B2E; --gs-clay-300: #E0A58A;
+
+  /* ---- Sémantiques : surfaces et filets ---- */
+  --gs-bg:         light-dark(var(--gs-stone-50),  var(--gs-stone-950));
+  --gs-surface:    light-dark(var(--gs-stone-25),  var(--gs-stone-900));
+  --gs-surface-2:  light-dark(var(--gs-stone-100), var(--gs-stone-850));
+  --gs-line:       light-dark(var(--gs-stone-200), var(--gs-stone-800));
+  --gs-line-strong:light-dark(var(--gs-stone-300), var(--gs-stone-700));
+  --gs-control-border:var(--gs-stone-500); /* bordure des contrôles : >= 3:1 (WCAG 1.4.11) */
+  /* ---- Sémantiques : texte ---- */
+  --gs-text:       light-dark(var(--gs-stone-ink), var(--gs-stone-100));
+  --gs-text-muted: light-dark(var(--gs-stone-600), var(--gs-stone-400));
+  --gs-text-faint: light-dark(var(--gs-stone-500), var(--gs-stone-400));
+  /* ---- Sémantiques : accent ---- */
+  --gs-accent:       light-dark(var(--gs-fjord-600), var(--gs-fjord-300));
+  --gs-accent-hover: light-dark(var(--gs-fjord-700), var(--gs-fjord-200));
+  --gs-accent-ink:   light-dark(#FFFFFF, var(--gs-fjord-950));
+  --gs-accent-soft:  light-dark(var(--gs-fjord-50),  var(--gs-fjord-900));
+  --gs-accent-line:  light-dark(var(--gs-fjord-200), var(--gs-fjord-700));
+  --gs-alert:        light-dark(var(--gs-clay-600), var(--gs-clay-300));
+  /* ---- Sémantiques : carte simulée et données (rampe de l'accent + pierre) ---- */
+  --gs-map-land:   light-dark(#EEEBE4, #1B1B19);
+  --gs-map-block:  light-dark(#E6E2DA, #232320);
+  --gs-map-park:   light-dark(#E0E3D9, #20231F);
+  --gs-map-water:  light-dark(#CFE0EA, #1A2B37);
+  --gs-map-road:   light-dark(#FBFAF8, #2E2D29);
+  --gs-map-label:  light-dark(#7A756B, #8B867C);
+  --gs-data-1: light-dark(var(--gs-fjord-100), var(--gs-fjord-900));
+  --gs-data-2: light-dark(var(--gs-fjord-200), var(--gs-fjord-800));
+  --gs-data-3: light-dark(var(--gs-fjord-300), var(--gs-fjord-700));
+  --gs-data-4: light-dark(var(--gs-fjord-400), var(--gs-fjord-500));
+  --gs-data-5: light-dark(var(--gs-fjord-600), var(--gs-fjord-300));
+  --gs-scrim: light-dark(rgb(38 36 31 / .28), rgb(0 0 0 / .55));
+
+  /* ---- Typographie ---- */
+  --gs-font-sans: "Outfit Variable", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --gs-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+  --gs-text-2xs: .6875rem; --gs-text-xs: .75rem; --gs-text-sm: .8125rem; --gs-text-base: .9375rem;
+  --gs-text-lg: 1.125rem; --gs-text-xl: 1.5rem; --gs-text-2xl: 2.25rem; --gs-text-3xl: 3.25rem;
+  --gs-weight-light: 300; --gs-weight-regular: 400; --gs-weight-medium: 500;
+  --gs-leading-tight: 1.1; --gs-leading-snug: 1.3; --gs-leading-body: 1.55;
+  --gs-tracking-tight: -.02em; --gs-tracking-caps: .08em;
+
+  /* ---- Espacements (base 4 px, généreux) ---- */
+  --gs-space-1: .25rem; --gs-space-2: .5rem; --gs-space-3: .75rem; --gs-space-4: 1rem; --gs-space-5: 1.5rem;
+  --gs-space-6: 2rem; --gs-space-7: 3rem; --gs-space-8: 4rem; --gs-space-9: 6rem;
+  --gs-gutter: var(--gs-space-6); --gs-page-max: 1240px;
+  --gs-topbar-h: 3.5rem; --gs-touch: 2.75rem; --gs-control-h: 2.25rem;
+
+  /* ---- Rayons : petits, nets ---- */
+  --gs-radius-sm: 3px; --gs-radius-md: 6px; --gs-radius-lg: 10px; --gs-radius-pill: 999px;
+  /* ---- Filets et ombres : le filet fait le travail, l'ombre est exceptionnelle ---- */
+  --gs-border-w: 1px; --gs-border: var(--gs-border-w) solid var(--gs-line);
+  --gs-shadow-none: none;
+  --gs-shadow-float: 0 10px 28px -14px rgb(38 36 31 / .22);
+  --gs-shadow-overlay: 0 18px 48px -18px rgb(38 36 31 / .32);
+  --gs-focus-ring: 0 0 0 2px var(--gs-bg), 0 0 0 4px var(--gs-accent);
+  --gs-icon-stroke: 1.25;
+
+  /* ---- Mouvement ---- */
+  --gs-dur-fast: 150ms; --gs-dur: 200ms; --gs-dur-slow: 250ms;
+  --gs-ease: cubic-bezier(.2, .7, .2, 1);
+  --gs-ease-spring: cubic-bezier(.34, 1.28, .64, 1);
+}

@@ -1,0 +1,2 @@
+import { Dialog } from "@base-ui/react/dialog"; import { Popover } from "@base-ui/react/popover"; import { Menu } from "@base-ui/react/menu"; import { Select } from "@base-ui/react/select"; import { Tooltip } from "@base-ui/react/tooltip"; import { Tabs } from "@base-ui/react/tabs"; import { Checkbox } from "@base-ui/react/checkbox"; import { Switch } from "@base-ui/react/switch"; import { Slider } from "@base-ui/react/slider"; import { Toast } from "@base-ui/react/toast";
+export const all = [Dialog, Popover, Menu, Select, Tooltip, Tabs, Checkbox, Switch, Slider, Toast];

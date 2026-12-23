@@ -1,0 +1,114 @@
+/* Aurora — jetons GeoStudio. UN SEUL bloc :root.
+   Thème : sombre par défaut ; `data-theme="light"` ou `"dark"` sur <html> force
+   le mode via color-scheme (les jetons de couleur utilisent light-dark(clair, sombre)).
+   Changer de look = remplacer ce bloc. */
+:root {
+  color-scheme: dark light;
+
+  /* --- primitifs : palette aurore --- */
+  --aur-violet-500: #6d4aff;
+  --aur-violet-400: #9b82ff;
+  --aur-violet-300: #b9a8ff;
+  --aur-cyan-500: #0e8fb3;
+  --aur-cyan-400: #2fd4f0;
+  --aur-rose-500: #d6368f;
+  --aur-rose-400: #ff7ac0;
+  --aur-ink-950: #0a0818;
+  --aur-ink-900: #120f2b;
+
+  /* --- sémantiques : surfaces --- */
+  --gs-bg: light-dark(#f3f1ff, #0a0818);
+  --gs-bg-glow-1: light-dark(rgb(139 108 255 / .32), rgb(109 74 255 / .42));
+  --gs-bg-glow-2: light-dark(rgb(47 212 240 / .30), rgb(47 212 240 / .22));
+  --gs-bg-glow-3: light-dark(rgb(255 122 192 / .26), rgb(255 122 192 / .20));
+  --gs-glass: light-dark(rgb(255 255 255 / .66), rgb(24 20 56 / .62));
+  --gs-glass-strong: light-dark(rgb(255 255 255 / .82), rgb(22 18 50 / .80));
+  --gs-glass-solid: light-dark(#fbfaff, #181438); /* repli sans backdrop-filter */
+  --gs-glass-border: light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .12));
+  --gs-glass-highlight: light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .14));
+  --gs-field: light-dark(rgb(255 255 255 / .75), rgb(255 255 255 / .07));
+  --gs-hover: light-dark(rgb(91 61 240 / .08), rgb(255 255 255 / .09));
+  --gs-border-strong: light-dark(#7d7aa6, #8b88b8); /* contours de champs : >= 3:1 */
+
+  /* --- sémantiques : texte --- */
+  --gs-text: light-dark(#17133a, #f2f0ff);
+  --gs-text-muted: light-dark(#4d4977, #bdbae0);
+  --gs-text-on-accent: #ffffff;
+  --gs-link: light-dark(#4a2fd0, #b9a8ff);
+
+  /* --- sémantiques : accent & états --- */
+  --gs-accent: light-dark(#5b3df0, #6d4aff);
+  --gs-accent-2: light-dark(#8a35e8, #9a3fe6);
+  --gs-accent-soft: light-dark(rgb(91 61 240 / .12), rgb(155 130 255 / .18));
+  --gs-accent-text: light-dark(#4a2fd0, #c9bcff);
+  --gs-cyan: light-dark(#0b7a99, #2fd4f0);
+  --gs-rose: light-dark(#b82a79, #ff8cc8);
+  --gs-success: light-dark(#0b7a4f, #4be3a0);
+  --gs-warning: light-dark(#8a5a00, #ffc861);
+  --gs-danger: light-dark(#b3203a, #ff8aa0);
+  --gs-focus: light-dark(#0b7a99, #2fd4f0);
+  --gs-gradient-action: linear-gradient(135deg, var(--gs-accent), var(--gs-accent-2) 60%, #c2379f);
+  --gs-gradient-text: linear-gradient(100deg, light-dark(#5b3df0, #b9a8ff), light-dark(#0b7a99, #2fd4f0) 55%, light-dark(#b82a79, #ff8cc8));
+  --gs-halo: light-dark(rgb(91 61 240 / .42), rgb(140 100 255 / .55));
+
+  /* --- sémantiques : carte simulée --- */
+  --gs-map-land: light-dark(#e6e9f7, #17163a);
+  --gs-map-water: light-dark(#b7dcf2, #0f3a63);
+  --gs-map-park: light-dark(#cdebd8, #14403a);
+  --gs-map-road: light-dark(#ffffff, #4b478f);
+  --gs-map-road-major: light-dark(#f6c9e1, #6a4aa8);
+  --gs-map-label: light-dark(#4d4977, #a9a6d6);
+  --gs-ramp-1: light-dark(#fde2f1, #3b2a78);
+  --gs-ramp-2: light-dark(#f5a3d0, #6d3fc2);
+  --gs-ramp-3: light-dark(#d95fae, #b24fd8);
+  --gs-ramp-4: light-dark(#8a2c86, #ff7ac0);
+
+  /* --- typographie --- */
+  --gs-font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --gs-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --gs-fs-xs: .75rem;
+  --gs-fs-sm: .8125rem;
+  --gs-fs-md: .9375rem;
+  --gs-fs-lg: 1.125rem;
+  --gs-fs-xl: 1.5rem;
+  --gs-fs-2xl: 2.25rem;
+  --gs-fw-regular: 450;
+  --gs-fw-medium: 600;
+  --gs-fw-bold: 750;
+  --gs-lh: 1.5;
+
+  /* --- rayons --- */
+  --gs-radius-sm: 10px;
+  --gs-radius-md: 16px;
+  --gs-radius-lg: 24px;
+  --gs-radius-pill: 999px;
+
+  /* --- espacements --- */
+  --gs-space-1: 4px;
+  --gs-space-2: 8px;
+  --gs-space-3: 12px;
+  --gs-space-4: 16px;
+  --gs-space-5: 24px;
+  --gs-space-6: 32px;
+  --gs-space-7: 48px;
+  --gs-touch: 44px;
+
+  /* --- effets de verre --- */
+  --gs-blur: 22px;
+  --gs-blur-strong: 34px;
+  --gs-saturate: 1.5;
+
+  /* --- ombres --- */
+  --gs-shadow-1: 0 1px 2px light-dark(rgb(40 20 120 / .08), rgb(0 0 0 / .4)), 0 4px 14px light-dark(rgb(60 40 160 / .10), rgb(0 0 0 / .30));
+  --gs-shadow-2: 0 10px 30px light-dark(rgb(60 40 160 / .16), rgb(0 0 0 / .45)), 0 2px 6px light-dark(rgb(40 20 120 / .08), rgb(0 0 0 / .3));
+  --gs-shadow-3: 0 24px 60px light-dark(rgb(60 40 160 / .22), rgb(0 0 0 / .55));
+  --gs-shadow-halo: 0 0 0 1px rgb(255 255 255 / .18) inset, 0 8px 28px var(--gs-halo), 0 0 56px -6px var(--gs-halo);
+
+  /* --- mouvement --- */
+  --gs-dur-fast: 150ms;
+  --gs-dur: 220ms;
+  --gs-dur-slow: 600ms;
+  --gs-ease: cubic-bezier(.22, 1, .36, 1);
+  --gs-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --gs-aurora-drift: 28s;
+}
