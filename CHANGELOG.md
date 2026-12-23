@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **MCP tools `delete_feature` and `get_export`, implicit pages in `get_app_config` (REV-544, REV-545, REV-488)**:
+  `delete_feature` deletes in two steps (a first call returns a signed 10-minute confirmation token, nothing is
+  deleted); `get_export` returns an export's status and a CSV/GeoJSON file up to 256 KiB inline, never a
+  presigned link; `get_app_config` lists `effectivePages`, including the implicit `page-1`.
 - **Sharing dialog shows each used item's state (UX-08)**: before saving, the maps, datasets and collections an item
   uses are listed with "sharing up to date" or "not visible to <audience>"; a dashboard widget whose data is not
   shared with the reader (403/404) says so and who can grant access instead of a bare "Data error".

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """GEO-15 : outils « données » d'un agent — jumeaux de POST /collections/empty,
 GET /collections/{id}/export/items (mode job) et GET /stac/search ; mêmes fonctions de
-service, mêmes privilèges, même RLS et même masquage. P6 : création et export partagent
-le budget du limiteur REST correspondant (groupes `collections_empty` et `jobs`, même clé,
+service, mêmes privilèges, même RLS et même masquage. REV-545 : `get_export` rend le statut
+et, pour un CSV/GeoJSON d'au plus EXPORT_INLINE_MAX_BYTES, le contenu inline — jamais l'URL
+présignée (lien anonyme qui resterait dans le contexte de l'agent). P6 : création et export
+partagent le budget du limiteur REST correspondant (groupes `collections_empty` et `jobs`, même clé,
 compteur Postgres partagé si configuré : `rest_budget`), le middleware HTTP ne voyant
 que /mcp."""
 
@@ -23,13 +25,15 @@ from app.collections.provisioning import create_empty_collection
 from app.collections.routes import get_collection_for_read
 from app.collections.schemas import EmptyCollectionCreate
 from app.collections.sensitive import may_read_sensitive
-from app.dataexport.routes import start_export
+from app.dataexport.jobs import exports_bucket, s3_client_from_env
+from app.dataexport.routes import job_for_read, start_export
 from app.db import request_scoped_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.features import repository as features_repository
 from app.features.rls import rls_scope
 from app.features.routes import EXPORT_FORMATS_ITEMS, get_masked_for_user
+from app.ingestion.storage import ObjectTooLarge, download_object
 from app.mcp.tools.identity import (
     McpToolError,
     http_exception_to_value_error,
@@ -45,6 +49,8 @@ from app.settings import get_settings
 from app.stac.routes import _run_search
 
 _READ_ONLY = "Mode démo : lecture seule, écritures désactivées."
+EXPORT_INLINE_MAX_BYTES = 256 * 1024
+_INLINE_FORMATS = {"csv", "geojson"}
 
 
 def register(server: FastMCP, session_factory) -> None:
@@ -145,6 +151,42 @@ def register(server: FastMCP, session_factory) -> None:
                 query={"bbox": list(parsed_bbox)} if parsed_bbox else {},
             )
             return {"jobId": job_id, "statusPath": f"/v1/collections/{col.id}/export/jobs/{job_id}"}
+
+    @server.tool()
+    async def get_export(ctx: Context, collectionId: str, jobId: str) -> dict:
+        """Status of an export started by export_collection — mirrors GET statusPath, same
+        permissions. When done, a csv/geojson file of at most 256 KiB is returned inline in
+        `content`; larger or binary files (xlsx, gpkg, parquet, fgb) are not: a human or an
+        HTTP client downloads them from statusPath. Never returns a download link."""
+        with request_scoped_session(session_factory) as session:
+            user = resolve_actor(session, get_access_token())
+            try:
+                job = job_for_read(session, user, collectionId, jobId)
+            except HTTPException as exc:
+                raise http_exception_to_value_error(exc) from exc
+            status = {
+                "id": job.id,
+                "status": job.status,
+                "error": job.error,
+                "filename": job.filename,
+                "content": None,
+                "note": None,
+            }
+            if job.status != "done" or not job.result_key:
+                return status
+            path = f"/v1/collections/{collectionId}/export/jobs/{jobId}"
+            if job.format not in _INLINE_FORMATS:
+                return {**status, "note": f"binary format: download it from statusPath {path}"}
+            try:
+                data = download_object(
+                    s3_client_from_env(),
+                    bucket=exports_bucket(),
+                    key=job.result_key,
+                    max_bytes=EXPORT_INLINE_MAX_BYTES,
+                )
+            except ObjectTooLarge:
+                return {**status, "note": f"file too large to inline: statusPath {path}"}
+            return {**status, "content": data.decode("utf-8", errors="replace")}
 
     @server.tool()
     async def search_stac(

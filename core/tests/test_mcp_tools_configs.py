@@ -331,3 +331,29 @@ def test_save_app_config_rejects_map_item_id_that_is_not_a_map(app_client):
         )
 
     assert "mapItemId" in error_text
+
+
+def test_get_app_config_exposes_the_implicit_page(app_client):
+    """REV-488 : sans `pages`, le `layout` racine EST la page implicite « page-1 » du shell."""
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    with app_client:
+        result = call_tool(app_client, "get_app_config", {"itemId": item_id})
+    assert result["effectivePages"] == [
+        {"id": "page-1", "name": "Page 1", "implicit": True, "layoutPath": "config.layout"}
+    ]
+
+
+def test_get_app_config_lists_explicit_pages(app_client):
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    layout = _config_body()["layout"]
+    body = {**_config_body(), "pages": [{"id": "p1", "name": "A", "layout": layout}]}
+    with app_client:
+        call_tool(
+            app_client,
+            "save_app_config",
+            {"itemId": item_id, "config": body, "expectedVersion": 1},
+        )
+        result = call_tool(app_client, "get_app_config", {"itemId": item_id})
+    assert result["effectivePages"] == [
+        {"id": "p1", "name": "A", "implicit": False, "layoutPath": "config.pages[0].layout"}
+    ]
