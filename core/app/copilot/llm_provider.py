@@ -225,6 +225,11 @@ class OpenAICompatibleLLMProvider:
             response = await stack.enter_async_context(
                 client.stream("POST", self._api_url, headers=headers, json=payload)
             )
+            if on_token is not None and response.status_code in (400, 422):
+                # Mistral, vieux vLLM/Ollama refusent `stream_options` (champ inconnu) :
+                # un rejeu sans flux plutôt qu'un 502 à chaque tour.
+                await response.aclose()
+                return await self.chat(messages, tools)
             response.raise_for_status()
             # Un serveur qui ignore `stream` répond en JSON entier : lu comme tel.
             if on_token is None or response.headers.get("content-type", "").startswith(

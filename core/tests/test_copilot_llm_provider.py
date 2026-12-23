@@ -223,6 +223,35 @@ async def test_streamed_chat_raises_on_http_error():
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("status", [400, 422])
+async def test_streamed_chat_falls_back_to_unstreamed_when_provider_rejects_stream(status):
+    """Mistral, vieux vLLM/Ollama : `stream_options` inconnu → 4xx. Le tour
+    doit aboutir en rejouant une fois sans flux, pas rendre 502."""
+    payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        payloads.append(payload)
+        if "stream_options" in payload:
+            return httpx.Response(status, json={"detail": "extra_forbidden"})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 1},
+            },
+        )
+
+    async def on_token(t: str) -> None:
+        pass
+
+    turn = await _provider_on(handler).chat([], [], on_token=on_token)
+    assert (turn.text, turn.prompt_tokens, turn.completion_tokens) == ("ok", 3, 1)
+    assert len(payloads) == 2
+    assert "stream" not in payloads[1]
+
+
+@pytest.mark.anyio
 async def test_unstreamed_chat_does_not_ask_for_a_stream():
     seen: dict = {}
 
