@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
 
 async function mockGpkgIngestionFlow(page: Page) {
   let jobPolls = 0;
@@ -66,7 +67,7 @@ async function mockGpkgIngestionFlow(page: Page) {
           theme: {},
           dataSources: [],
           map: {
-            basemap: { style: "https://demotiles.maplibre.org/style.json" },
+            basemap: { style: E2E_BASEMAP_STYLE },
             view: { center: [1.5, 45.5], zoom: 10 },
             layers: [
               {

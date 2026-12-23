@@ -4,6 +4,16 @@
 # par export (SP-18a, plan §Architecture). Contexte = racine du dépôt (pas
 # ./shell) : c'est le seul service de la stack dont c'est le cas, pour
 # pouvoir COPY shell/ sans changer le contexte des autres services Node.
+# Étape npm sur la plateforme du builder (--platform=$BUILDPLATFORM) : dist-export est statique,
+# node ne tourne donc jamais sous QEMU pour la leg arm64 (SIGILL intermittent, cf.
+# shell/Dockerfile). L'image cible ne reçoit que dist-export, copié au runtime par le CMD.
+FROM --platform=$BUILDPLATFORM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
+WORKDIR /build
+COPY shell/package.json shell/package-lock.json ./
+RUN npm ci
+COPY shell/ .
+RUN npm run build:export-runtime
+
 FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 WORKDIR /build
 # uid/gid FIXE à 1001 (revue finale SP-26 round 2, N2) — même convention que
@@ -20,10 +30,7 @@ WORKDIR /build
 # les deux ; `node` y occupe déjà 1000).
 RUN groupadd --system --gid 1001 builder \
   && useradd --system --uid 1001 --gid builder --create-home builder
-COPY shell/package.json shell/package-lock.json ./
-RUN npm ci
-COPY shell/ .
-RUN npm run build:export-runtime
+COPY --from=build /build/dist-export ./dist-export
 RUN mkdir -p /export-runtime && chown -R builder:builder /build /export-runtime
 USER builder
 CMD ["sh", "-c", "mkdir -p /export-runtime && cp -r dist-export/* /export-runtime/ && echo 'export runtime built'"]

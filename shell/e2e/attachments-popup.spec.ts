@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 
@@ -46,7 +47,7 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
         config: {
           kind: "map",
           map: {
-            basemap: { style: "https://demotiles.maplibre.org/style.json" },
+            basemap: { style: E2E_BASEMAP_STYLE },
             view: { center: [0, 0], zoom: 0 },
             layers: [
               {

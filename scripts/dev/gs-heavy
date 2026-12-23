@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Verrou ÉQUITABLE (FIFO) pour les suites lourdes et Docker, avec garde de charge.
+
+Remplace `flock /tmp/gs-heavy.lock cmd` : flock n'est pas servi dans l'ordre d'arrivée, un couloir
+a attendu le verrou plus d'une heure. Ici chaque demandeur prend un ticket horodaté ; seul le plus
+ancien (dont le processus vit encore) peut prendre le verrou, qui reste le MÊME fichier que
+`flock /tmp/gs-<nom>.lock` : les anciens appelants restent exclus mutuellement avec ce script.
+
+Usage : scripts/dev/gs-heavy [--lock heavy|docker] [--slots 3] [--max-load 18] [--max-wait 1800] -- cmd...
+  --max-load : n'entre pas tant que la charge à 5 min dépasse ce seuil (lisser les tempêtes) ;
+  --slots    : suites lourdes simultanées (défaut 3, GS_SLOTS_HEAVY) ; Docker reste exclusif ;
+  --max-wait : au-delà (secondes), entre quand même, pour ne jamais affamer (0 = jamais).
+Refuse de démarrer (code 75) si le budget réseau (scripts/dev/net-budget, 10 Go) est épuisé.
+Code de sortie = celui de la commande. Un ticket mort (processus disparu) est purgé."""
+
+import argparse
+import fcntl
+import os
+import subprocess
+import sys
+import time
+
+LOCK_DIR = os.environ.get("GS_LOCK_DIR", "/tmp")  # surchargé par les tests
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lock", default="heavy", choices=["heavy", "docker"])
+    ap.add_argument("--max-load", type=float, default=float(os.environ.get("GS_MAX_LOAD", 18)))
+    ap.add_argument("--max-wait", type=int, default=1800)
+    ap.add_argument(
+        "--slots",
+        type=int,
+        default=int(os.environ.get("GS_SLOTS_HEAVY", 3)),
+        help="suites simultanées (verrou heavy seulement ; docker reste à 1)",
+    )
+    ap.add_argument("cmd", nargs=argparse.REMAINDER)
+    a = ap.parse_args()
+    cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
+    if not cmd:
+        ap.error("commande manquante")
+    nb = subprocess.call([os.path.join(os.path.dirname(os.path.abspath(__file__)), "net-budget"), "check"])
+    if nb:  # plafond de volume réseau atteint : aucune suite lourde (npm ci, pull Docker…) ne démarre
+        return nb
+    qdir = f"{LOCK_DIR}/gs-queue-{a.lock}"
+    os.makedirs(qdir, exist_ok=True)
+    ticket = os.path.join(qdir, f"{time.time_ns():020d}-{os.getpid()}")
+    with open(ticket, "w") as t:
+        t.write(" ".join(cmd)[:200] + f"\n{os.getcwd()}\n")
+    # Créneau 0 = l'ancien fichier de verrou (exclusion avec les `flock` directs) ; 1.. = extras.
+    n = max(1, a.slots) if a.lock == "heavy" else 1
+    base = f"{LOCK_DIR}/gs-{a.lock}.lock"
+    lockfds = [os.open(base if i == 0 else f"{base}.{i}", os.O_CREAT | os.O_RDWR, 0o666) for i in range(n)]
+    lockfd = None
+    start = last = time.time()
+    try:
+        while True:
+            tickets = sorted(os.listdir(qdir))
+            for name in list(tickets):  # purge des tickets de processus morts
+                if not alive(int(name.rsplit("-", 1)[1])):
+                    try:
+                        os.unlink(os.path.join(qdir, name))
+                    except FileNotFoundError:
+                        pass
+                    tickets.remove(name)
+            mine = os.path.basename(ticket)
+            if tickets and tickets[0] == mine:
+                load5 = os.getloadavg()[1]
+                overdue = a.max_wait and time.time() - start > a.max_wait
+                if load5 <= a.max_load or overdue:
+                    for fd in lockfds:
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            lockfd = fd
+                            break
+                        except BlockingIOError:
+                            pass
+                    if lockfd is not None:
+                        break
+            if time.time() - last > 60:
+                pos = tickets.index(mine) + 1 if mine in tickets else "?"
+                print(
+                    f"gs-heavy[{a.lock}] : file {pos}/{len(tickets)}, charge5 "
+                    f"{os.getloadavg()[1]:.1f} (seuil {a.max_load}), attente {int(time.time() - start)} s",
+                    file=sys.stderr,
+                )
+                last = time.time()
+            time.sleep(2)
+        os.unlink(ticket)  # le verrou suffit désormais ; le ticket ne doit pas bloquer la suite
+        return subprocess.call(cmd, pass_fds=(lockfd,))
+    finally:
+        try:
+            os.unlink(ticket)
+        except FileNotFoundError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())
