@@ -18419,7 +18419,10 @@ export interface operations {
     };
     item_dependencies_v1_items__item_id__dependencies_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description REV-500 : simule la seule audience anonyme (« et si je publiais ? »), sans rien écrire ; les correctifs restent ceux de l'état réel. */
+                audience?: "anonymous" | null;
+            };
             header?: never;
             path: {
                 item_id: string;

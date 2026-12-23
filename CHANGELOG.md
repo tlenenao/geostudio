@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependency engine (REV-501, REV-502, REV-504)**: the tenant dependency graph is cached until an item,
   collection or config changes (20 000 configs: 0.66 s → 0.01 s); a group grant applied to a dependency expires
   with the root item's share to that group; applying fixes refreshes item lists, impact and publish checks.
+- **Publish check (REV-500, REV-508)**: `GET /v1/items/{id}/dependencies?audience=anonymous` simulates the
+  anonymous audience before publishing; the publish dialog lists the other dependencies (datasets, transitive)
+  an anonymous visitor could not read. Re-saving an item's or a collection's sharing keeps each share's expiry.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
 ### Security

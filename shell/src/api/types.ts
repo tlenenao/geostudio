@@ -559,7 +559,7 @@ export type CollectionIndex = components["schemas"]["IndexRead"];
 export type CollectionIndexKind = CollectionIndex["kind"];
 export type Sharing = {
   public: boolean;
-  groups: { groupId: string; role: ShareRole; name?: string | null }[];
+  groups: { groupId: string; role: ShareRole; name?: string | null; expiresAt?: string | null }[];
 };
 
 export type MapViewport = {
@@ -1106,7 +1106,7 @@ export interface ItemClient {
   /** AUD-086 : sources (amont) et consommateurs (aval) visibles d'un item. */
   getLineage(itemId: string): Promise<Lineage>;
   /** DEPS : lignage, incohérences et correctifs proposés (GET /v1/items/{id}/dependencies). */
-  getDependencies(itemId: string): Promise<DependencyReport>;
+  getDependencies(itemId: string, opts?: { audience?: "anonymous" }): Promise<DependencyReport>;
   /** DEPS : applique des correctifs encore proposés, sous les droits de l'utilisateur. */
   applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult>;
   listHarvestSources(): Promise<HarvestSource[]>;

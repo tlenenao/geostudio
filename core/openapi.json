@@ -28318,6 +28318,25 @@
               "title": "Item Id",
               "type": "string"
             }
+          },
+          {
+            "description": "REV-500 : simule la seule audience anonyme (\u00ab et si je publiais ? \u00bb), sans rien \u00e9crire ; les correctifs restent ceux de l'\u00e9tat r\u00e9el.",
+            "in": "query",
+            "name": "audience",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "anonymous",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "REV-500 : simule la seule audience anonyme (\u00ab et si je publiais ? \u00bb), sans rien \u00e9crire ; les correctifs restent ceux de l'\u00e9tat r\u00e9el.",
+              "title": "Audience"
+            }
           }
         ],
         "responses": {

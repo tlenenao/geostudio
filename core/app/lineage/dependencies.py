@@ -136,10 +136,13 @@ def _unavailable(
     return issues
 
 
-def _audiences(session: Session, user: User, root_id: str) -> list[dict[str, Any]] | None:
+def _audiences(
+    session: Session, user: User, root_id: str, *, simulate_anonymous: bool = False
+) -> list[dict[str, Any]] | None:
     """Audiences de la racine (groupes à partage actif, tenant, anonyme), ou None si l'acteur ne
     peut pas en gérer le partage : il ne voit pas ses groupes ailleurs (GET /sharing exige
-    share)."""
+    share). `simulate_anonymous` (REV-500) : la seule audience anonyme, comme si la racine était
+    publiée — contrôle avant publication, sans rien écrire."""
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=root_id)
     if facts is None or not can(session, user_id=user.id, action="share", item=facts):
         return None
@@ -147,6 +150,8 @@ def _audiences(session: Session, user: User, root_id: str) -> list[dict[str, Any
     # la racine, l'acteur ne voit pas ses groupes ailleurs.
     if not has_privilege(session, user, privilege_for_kind(facts.resource_type or "")):
         return None
+    if simulate_anonymous:
+        return [{"type": "anonymous", "id": None, "name": None}]
     shares = sharing_repo.list_shares(session, item_id=root_id)
     names = sharing_repo.group_names(
         session, tenant_id=user.tenant_id, group_ids=[s.group_id for s in shares]
@@ -402,7 +407,12 @@ def _attach_remove_fixes(
 
 
 def dependency_report(
-    session: Session, user: User, root: NodeKey, *, graph: Graph | None = None
+    session: Session,
+    user: User,
+    root: NodeKey,
+    *,
+    graph: Graph | None = None,
+    simulate_anonymous: bool = False,
 ) -> dict[str, Any]:
     """Analyse de `root` (que l'appelant a vérifié lisible : 404 sinon, cf. routes)."""
     graph = graph or build_graph(session, tenant_id=user.tenant_id)
@@ -422,7 +432,11 @@ def dependency_report(
     members = {root, *nodes}
     edges = sorted((a, b) for a in members for b in graph.uses.get(a, ()) if b in members)
     visited, via, truncated = _reach(graph, root, readable)
-    audiences = _audiences(session, user, root[1]) if root[0] == "item" else None
+    audiences = (
+        _audiences(session, user, root[1], simulate_anonymous=simulate_anonymous)
+        if root[0] == "item"
+        else None
+    )
     issues = _missing_access(session, user, graph, via, audiences) if audiences else []
     issues += _unavailable(graph, visited, readable)
     _attach_remove_fixes(session, user, graph, issues)

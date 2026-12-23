@@ -5,7 +5,7 @@ par ce que l'utilisateur peut lire ; un objet illisible est indistinguable d'un 
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -163,12 +163,23 @@ def collection_lineage(
 @router.get("/items/{item_id}/dependencies", response_model=DependencyReportRead)
 def item_dependencies(
     item_id: str,
+    audience: Literal["anonymous"] | None = Query(
+        None,
+        description="REV-500 : simule la seule audience anonyme (« et si je publiais ? »), "
+        "sans rien écrire ; les correctifs restent ceux de l'état réel.",
+    ),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
 ) -> dict:
     """DEPS (D13b) : lignage + incohérences de dépendances + correctifs proposés à l'acteur."""
     key: NodeKey = ("item", item_id)
-    return dependencies.dependency_report(session, user, key, graph=_resolve(session, user, key))
+    return dependencies.dependency_report(
+        session,
+        user,
+        key,
+        graph=_resolve(session, user, key),
+        simulate_anonymous=audience == "anonymous",
+    )
 
 
 @router.post(

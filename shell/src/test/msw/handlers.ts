@@ -116,5 +116,17 @@ export const handlers = [
     HttpResponse.json({ public: true, groups: [{ groupId: "10", role: "editor" }] }),
   ),
   http.put(`${CORE}/items/:pk/sharing`, () => new HttpResponse(null, { status: 204 })),
+  // REV-500 : PublishDialog lit l'analyse DEPS en audience anonyme simulée.
+  http.get(`${CORE}/items/:pk/dependencies`, ({ params }) =>
+    HttpResponse.json({
+      target: { type: "item", id: String(params.pk), title: "", resourceType: "app" },
+      nodes: [],
+      edges: [],
+      hiddenCount: 0,
+      sharingChecked: true,
+      truncated: false,
+      issues: [],
+    }),
+  ),
   http.get(`${CORE}/items/:pk/share-links`, () => HttpResponse.json([])),
 ];

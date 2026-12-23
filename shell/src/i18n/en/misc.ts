@@ -141,6 +141,8 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "publish.withDependencies": "Publish dependencies too",
   "publish.blockedDependencies":
     "Dependencies you cannot publish (ask their owner to publish them):",
+  "publish.otherDependencies":
+    "Other dependencies an anonymous visitor could not read (publish them from their page or ask their owner):",
   "publish.dependenciesFailed": "The item was not published: publishing {names} failed.",
   "configHistory.heading": "History",
   "configHistory.loadError": "Unable to load version history.",

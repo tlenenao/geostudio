@@ -133,3 +133,17 @@ def test_unreadable_item_is_404_and_body_is_bounded(w):
     )
     too_many = {"fixIds": [str(i) for i in range(101)]}
     assert alice.post(f"/v1/items/{w['map']}/dependencies/fixes", json=too_many).status_code == 422
+
+
+def test_get_dependencies_simulates_anonymous_audience(w):
+    """REV-500 : « et si je publiais ? » — l'audience anonyme est simulée sans publier."""
+    alice = client(w, "alice")
+    body = alice.get(f"/v1/items/{w['map']}/dependencies?audience=anonymous").json()
+    assert body["sharingChecked"] is True
+    (issue,) = body["issues"]
+    assert issue["audience"]["type"] == "anonymous"
+    assert issue["fix"]["id"] == "grant:collection:parcelles:anonymous"
+    assert alice.get(f"/v1/items/{w['map']}/dependencies?audience=tenant").status_code == 422
+    # Rien n'a été publié par la simulation.
+    with w["Session"]() as s:
+        assert s.get(Item, w["map"]).is_published is False
