@@ -24,6 +24,22 @@ LLM_CALL_TIMEOUT_SECONDS = 30.0
 OnToken = Callable[[str], Awaitable[None]]
 
 
+# REV-548 : ~4 caractères par jeton, ordre de grandeur courant des tokenizers BPE.
+CHARS_PER_ESTIMATED_TOKEN = 4
+
+
+def estimated_usage(
+    messages: list[dict[str, Any]], tools: list[dict[str, Any]], completion: str
+) -> dict[str, int]:
+    """Usage estimé quand le fournisseur n'en rapporte pas : prompt envoyé (messages + outils)
+    et texte reçu, arrondis au jeton supérieur."""
+    prompt_chars = len(json.dumps([messages, tools], ensure_ascii=False))
+    return {
+        "prompt_tokens": -(-prompt_chars // CHARS_PER_ESTIMATED_TOKEN),
+        "completion_tokens": -(-len(completion) // CHARS_PER_ESTIMATED_TOKEN),
+    }
+
+
 class LLMNotConfiguredError(ValueError):
     """CORE_LLM_PROVIDER défini mais vide (valeur du compose par défaut)."""
 
@@ -260,6 +276,10 @@ class OpenAICompatibleLLMProvider:
         text, tool_calls = parse_chat_message(
             {"content": "".join(parts), "tool_calls": [calls[i] for i in sorted(calls)]}
         )
+        if not (usage.get("prompt_tokens") or usage.get("completion_tokens")):
+            # Suivi revue P17 : `include_usage` ignoré ou flux tronqué ; 0 jeton contournerait
+            # le quota (`governance.check_quota`), l'usage est donc estimé.
+            usage = estimated_usage(messages, tools, "".join(parts))
         return self._turn(text, tool_calls, usage)
 
     def with_params(

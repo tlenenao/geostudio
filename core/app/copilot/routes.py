@@ -22,7 +22,7 @@ from app.auth.dependency import get_current_user
 from app.copilot import governance
 from app.copilot.confirm_token import ConfirmTokenError, sign_confirmation, verify_confirmation
 from app.copilot.egress import EgressBlockedError
-from app.copilot.llm_provider import LLMTurn, get_llm_provider
+from app.copilot.llm_provider import LLMTurn, estimated_usage, get_llm_provider
 from app.copilot.mcp_loopback import McpLoopbackError, McpLoopbackSession
 from app.copilot.mcp_token import McpTokenError, mcp_token_subject
 from app.copilot.surfaces import SURFACES
@@ -627,10 +627,6 @@ def _run_confirmed_mount(confirm: ConfirmWrite, user_id: str, surface: str) -> C
     return CopilotTurnResponse(reply="", clientOps=[ClientOp(op=MOUNT_EXTENSION_OP, args=args)])
 
 
-# REV-548 : ~4 caractères par jeton, ordre de grandeur courant des tokenizers BPE.
-CHARS_PER_ESTIMATED_TOKEN = 4
-
-
 def _estimated_turn(
     provider: object,
     messages: list[dict[str, Any]],
@@ -638,11 +634,11 @@ def _estimated_turn(
     streamed: list[str],
 ) -> LLMTurn:
     """Usage d'un appel interrompu : prompt envoyé (messages + outils) et texte déjà reçu."""
-    prompt_chars = len(json.dumps([messages, tools], ensure_ascii=False))
+    usage = estimated_usage(messages, tools, "".join(streamed))
     return LLMTurn(
         text="",
-        prompt_tokens=-(-prompt_chars // CHARS_PER_ESTIMATED_TOKEN),
-        completion_tokens=-(-len("".join(streamed)) // CHARS_PER_ESTIMATED_TOKEN),
+        prompt_tokens=usage["prompt_tokens"],
+        completion_tokens=usage["completion_tokens"],
         model=str(getattr(provider, "model", "")),
     )
 

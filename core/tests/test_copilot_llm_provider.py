@@ -227,6 +227,23 @@ async def test_stream_relays_tokens_and_reassembles_partial_tool_calls():
 
 
 @pytest.mark.anyio
+async def test_stream_without_usage_chunk_estimates_usage_for_quota():
+    """Suivi revue P17 : un fournisseur qui diffuse mais ignore `include_usage` ne doit pas
+    inscrire 0 jeton (contournement de `governance.check_quota`) : retombée sur l'estimation."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _sse({"choices": [{"delta": {"content": "x" * 40}}]})
+
+    async def on_token(piece: str) -> None:
+        pass
+
+    messages = [{"role": "user", "content": "y" * 400}]
+    turn = await _provider_on(handler).chat_stream(messages=messages, tools=[], on_token=on_token)
+    assert turn.completion_tokens == 10
+    assert turn.prompt_tokens >= 100
+
+
+@pytest.mark.anyio
 async def test_stream_falls_back_to_json_when_the_provider_ignores_stream():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"choices": [{"message": {"content": "bloc"}}]})
