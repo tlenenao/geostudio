@@ -5,7 +5,7 @@ par requête : cf. design §3.2 et ce plan, Global Constraints)."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import croniter
@@ -228,7 +228,8 @@ def _node_stats_for(node_stats: dict[str, Any], show_lag: bool) -> dict[str, Any
 def _run_status(r: PipelineRun, *, show_lag: bool) -> RunStatus:
     return RunStatus(
         id=r.id,
-        status=r.status,
+        # Colonne texte ; ses valeurs sont celles du Literal (REV-464), revalidées par pydantic.
+        status=cast(PipelineRunStatus, r.status),
         startedAt=iso_utc(r.started_at),
         finishedAt=iso_utc(r.finished_at),
         error=r.error,
