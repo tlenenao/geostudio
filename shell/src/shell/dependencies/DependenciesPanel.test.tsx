@@ -47,6 +47,7 @@ function report(
     edges: [],
     hiddenCount: 2,
     sharingChecked,
+    renderedDependencies: [{ type: "item", id: "m1" }],
     truncated,
     issues,
   };

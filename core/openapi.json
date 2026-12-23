@@ -4168,6 +4168,13 @@
             "title": "Nodes",
             "type": "array"
           },
+          "renderedDependencies": {
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            },
+            "title": "Rendereddependencies",
+            "type": "array"
+          },
           "sharingChecked": {
             "title": "Sharingchecked",
             "type": "boolean"
@@ -4186,6 +4193,7 @@
           "edges",
           "hiddenCount",
           "sharingChecked",
+          "renderedDependencies",
           "truncated",
           "issues"
         ],

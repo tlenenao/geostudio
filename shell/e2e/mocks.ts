@@ -1402,6 +1402,7 @@ export async function mockWowStarter(
       edges: [],
       hiddenCount: 0,
       sharingChecked: true,
+      renderedDependencies: [],
       truncated: false,
       issues:
         opts.fixed && opts.fixed.count > 0

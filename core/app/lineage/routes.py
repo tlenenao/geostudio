@@ -88,6 +88,8 @@ class IssueRead(BaseModel):
 
 class DependencyReportRead(LineageRead):
     sharingChecked: bool  # faux : l'acteur ne gère pas le partage, audiences non calculées
+    # dépendances de rendu atteintes, seules contrôlées pour l'audience (le reste de l'amont non)
+    renderedDependencies: list[NodeRef]
     truncated: bool  # analyse arrêtée à la profondeur 5 (différent d'une référence indisponible)
     issues: list[IssueRead]
 

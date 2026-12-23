@@ -15,7 +15,12 @@ export function ShareDependencyStatus({ itemId }: { itemId: string }) {
   const q = useDependencies(itemId);
   if (!q.data) return null;
   const report = q.data;
-  const upstream = report.nodes.filter((n) => n.direction === "upstream");
+  // Seules les dépendances de rendu ont une audience contrôlée : l'amont non rendu (pipeline d'un
+  // dataset, ses entrées) n'a pas d'état de partage, jamais « à jour ».
+  const rendered = new Set(report.renderedDependencies.map(nodeKey));
+  const upstream = report.nodes.filter(
+    (n) => n.direction === "upstream" && rendered.has(nodeKey(n)),
+  );
   const unavailable = report.issues.filter((i) => i.code === "unavailable_reference").length;
   if (upstream.length === 0 && unavailable === 0) return null;
   const missing = new Map<string, string[]>();

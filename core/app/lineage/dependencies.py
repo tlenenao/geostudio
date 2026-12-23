@@ -449,6 +449,9 @@ def dependency_report(
         # incohérence C4, jamais un compte (spec § 7).
         "hiddenCount": len(hidden),
         "sharingChecked": audiences is not None,
+        # Dépendances de rendu atteintes : les seules dont l'audience est contrôlée (C1-C3). Le
+        # reste de l'amont (pipeline d'un dataset, ses entrées) n'a jamais d'état de partage.
+        "renderedDependencies": [_ref(k) for k in via],
         "truncated": truncated,
         "issues": issues,
     }

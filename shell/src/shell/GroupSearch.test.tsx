@@ -118,12 +118,18 @@ test.each(cases.slice(0, 2))(
       http.put("https://core.test/v1/collections/c1/sharing", put),
       http.put("https://core.test/v1/items/7/sharing", put),
       http.get("https://core.test/v1/items/7/dependencies", () =>
-        HttpResponse.json({ issues: [], nodes: [], edges: [], sharingChecked: true }),
+        HttpResponse.json({
+          issues: [],
+          nodes: [],
+          edges: [],
+          sharingChecked: true,
+          renderedDependencies: [],
+        }),
       ),
     );
     render(<Harness>{ui()}</Harness>);
     await screen.findByRole("checkbox", { name: /Ancien/ });
-    await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
     await waitFor(() => expect(body).not.toBeNull());
     expect(body.groups).toEqual([
       { groupId: "gx", role: "viewer", expiresAt: "2027-01-31T00:00:00" },

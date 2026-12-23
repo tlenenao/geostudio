@@ -946,3 +946,37 @@ def test_group_grant_inherits_the_expiry_of_the_root_share(world, dep_kind):
     with world["Session"]() as s:
         rows = s.scalars(select(model).where(col == dep)).all()
         assert {(r.group_id, r.expires_at) for r in rows} == {(world["group"], expiry)}
+
+
+def test_rendered_dependencies_exclude_non_render_upstream(world):
+    """Revue P12 : l'audience n'est contrôlée que sur les dépendances de rendu. Le pipeline qui
+    alimente un dataset (et sa collection d'entrée) est en amont mais jamais contrôlé : il ne
+    figure pas dans `renderedDependencies`, que le panneau de partage seul badge."""
+    with world["Session"]() as s:
+        collection(s, world, "brute")
+        p = item(
+            s,
+            world,
+            "pipeline",
+            "Pipeline",
+            {
+                "kind": "pipeline",
+                "pipeline": {
+                    "nodes": [
+                        {"id": "r", "op": "reader.collection", "params": {"collectionId": "brute"}}
+                    ]
+                },
+            },
+        )
+        ds = item(
+            s, world, "dataset", "Jeu", {"kind": "dataset", "dataset": {"sourcePipelineId": p}}
+        )
+        d = item(
+            s, world, "dashboard", "Tableau", {"kind": "dashboard", "x": {"datasetItemId": ds}}
+        )
+        share_item(s, world, d)
+        s.commit()
+    rep = report(world, "alice", d)
+    upstream = {n["id"] for n in rep["nodes"] if n["direction"] == "upstream"}
+    assert {p, "brute", ds} <= upstream
+    assert [r["id"] for r in rep["renderedDependencies"]] == [ds]

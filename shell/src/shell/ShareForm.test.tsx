@@ -34,6 +34,7 @@ const depsReport = (issues: unknown[] = []) => ({
   edges: [],
   hiddenCount: 0,
   sharingChecked: true,
+  renderedDependencies: [],
   truncated: false,
   issues,
 });
@@ -515,6 +516,14 @@ test("shows the per-dependency sharing state before saving (UX-08, REV-474)", as
             direction: "upstream",
           },
           { type: "item", id: "m1", title: "Carte", resourceType: "map", direction: "upstream" },
+          // Amont non rendu (pipeline qui alimente le dataset) : audience jamais contrôlée.
+          {
+            type: "item",
+            id: "p1",
+            title: "Pipeline",
+            resourceType: "pipeline",
+            direction: "upstream",
+          },
           {
             type: "item",
             id: "r1",
@@ -522,6 +531,10 @@ test("shows the per-dependency sharing state before saving (UX-08, REV-474)", as
             resourceType: "report",
             direction: "downstream",
           },
+        ],
+        renderedDependencies: [
+          { type: "item", id: "d1" },
+          { type: "item", id: "m1" },
         ],
       }),
     ),

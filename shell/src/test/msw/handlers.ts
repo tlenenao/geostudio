@@ -124,6 +124,7 @@ export const handlers = [
       edges: [],
       hiddenCount: 0,
       sharingChecked: true,
+      renderedDependencies: [],
       truncated: false,
       issues: [],
     }),

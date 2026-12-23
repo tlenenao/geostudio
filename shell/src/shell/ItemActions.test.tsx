@@ -373,6 +373,7 @@ test("publier signale les autres d√©pendances illisibles en anonyme (DEPS simul√
         edges: [],
         hiddenCount: 0,
         sharingChecked: true,
+        renderedDependencies: [],
         truncated: false,
         issues: [
           issue("collection", "coll-1", "Collection 1"),

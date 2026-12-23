@@ -5834,6 +5834,8 @@ export interface components {
             issues: components["schemas"]["IssueRead"][];
             /** Nodes */
             nodes: components["schemas"]["LineageNodeRead"][];
+            /** Rendereddependencies */
+            renderedDependencies: components["schemas"]["NodeRef"][];
             /** Sharingchecked */
             sharingChecked: boolean;
             target: components["schemas"]["NodeRead"];
