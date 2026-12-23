@@ -15,8 +15,9 @@ c'était le seul transform avec un effet de bord (I/O + réseau vers le
 sidecar qgis-worker) ; le moteur a été retiré (Task 28 du volet 3 de
 retrait du sidecar QGIS), la question ne se pose donc plus.
 
-Les fonctions référencées ci-dessous restent DÉFINIES dans
-app.pipelines.runtime, jamais dupliquées ici : plusieurs tests
+Les fonctions référencées ci-dessous sont lues sur app.pipelines.runtime (définies
+là, ou dans runtime_readers/runtime_writers et réexportées — Q01), jamais
+dupliquées ici : plusieurs tests
 (tests/test_pipeline_runtime.py) font
 `monkeypatch.setattr(runtime, "_table_info_for_collection", ...)` ou
 `monkeypatch.setattr(runtime, "_require_readable_collection_id", ...)` —

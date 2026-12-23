@@ -36,7 +36,7 @@ from app.compliance.service import (
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import RequirePrivilege, require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.models import Tenant
@@ -229,6 +229,9 @@ def request_tenant_purge(
         raise ApiError(
             409, ErrorCode.A_PURGE_IS_ALREADY_IN_PROGRESS, "a purge is already in progress"
         )
+    from app.compliance.jobs import purge_tenant_task
+
+    check_backpressure(purge_tenant_task)  # 503 job_queue_full avant tout reçu `pending`
     purge_id = str(uuid.uuid4())
     session.add(
         PurgeReceipt(

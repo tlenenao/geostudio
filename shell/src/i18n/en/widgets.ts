@@ -606,6 +606,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "dataSourcePanel.binsPlaceholder": "bins (histogram)",
   "dataSourcePanel.refreshAria": "Refresh of source {id}",
   "dataSourcePanel.refreshNever": "No refresh",
+  "dataSourcePanel.refreshLive": "Live",
   "dataSourcePanel.refresh10s": "Every 10 s",
   "dataSourcePanel.refresh30s": "Every 30 s",
   "dataSourcePanel.refresh1m": "Every minute",

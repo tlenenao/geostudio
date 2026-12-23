@@ -20,7 +20,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.ingestion.routes import get_s3_client  # même dépendance que export/routes.py
 from app.ingestion.storage import generate_presigned_get_url
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -44,6 +44,7 @@ def start_export(
     query: dict,
     defer=defer_export,
 ) -> str:
+    check_backpressure(run_collection_export)  # avant le job `pending` (repris par balayage)
     job = repo.create_job(
         session,
         tenant_id=tenant_id,

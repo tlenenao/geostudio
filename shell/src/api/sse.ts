@@ -27,3 +27,44 @@ export function takeSseEvents(buffer: string): { events: SseEvent[]; rest: strin
   }
   return { events, rest };
 }
+
+/** Lit un corps `text/event-stream` jusqu'à sa fermeture (voie unique du temps réel, ADR 0026). */
+export async function readSse(res: Response, onEvent: (e: SseEvent) => void): Promise<void> {
+  if (!res.body) return;
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const { events, rest } = takeSseEvents(buffer + value);
+    buffer = rest;
+    events.forEach(onEvent);
+  }
+}
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** Garde un flux ouvert : le cœur le ferme après ~55 s, on se reconnecte (1 s), avec attente
+ * croissante après une erreur ; `alive()` (appelé à chaque événement) remet le compteur à zéro. */
+export async function keepStreaming(
+  open: (alive: () => void) => Promise<void>,
+  signal: AbortSignal,
+  wait: (ms: number) => Promise<void> = sleep,
+): Promise<void> {
+  let failures = 0;
+  while (!signal.aborted) {
+    try {
+      await open(() => {
+        failures = 0;
+      });
+      await wait(1_000);
+    } catch {
+      if (signal.aborted) return;
+      failures += 1;
+      await wait(Math.min(5_000 * 2 ** failures, 60_000));
+    }
+  }
+}

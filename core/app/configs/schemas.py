@@ -74,6 +74,9 @@ class DataSource(BaseModel):
     # AUD-131 / D7 : rafraîchissement planifié (secondes) des widgets qui lisent cette source.
     # Pas de flux : le plancher de 5 s borne la charge exercée sur le cœur (rate limit).
     refreshSeconds: int | None = Field(default=None, ge=5, le=3600)
+    # Z07 / ADR 0026 : mise à jour en direct (SSE des versions de collection, lecture seule).
+    # Source d'une collection du cœur seulement ; ailleurs le shell l'ignore.
+    live: bool | None = None
 
 
 class LayoutItem(BaseModel):

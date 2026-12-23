@@ -11,7 +11,13 @@ class Base(DeclarativeBase):
 
 
 def make_engine(
-    url: str, *, statement_timeout_ms: int = 0, idle_in_transaction_timeout_ms: int = 0
+    url: str,
+    *,
+    statement_timeout_ms: int = 0,
+    idle_in_transaction_timeout_ms: int = 0,
+    pool_size: int = 5,
+    max_overflow: int = 10,
+    pool_timeout: float = 30,
 ) -> Engine:
     """CORE-05 : PostgreSQL seulement (tests compris, via la fixture core_db)."""
     if not url.startswith("postgresql"):
@@ -19,7 +25,16 @@ def make_engine(
     # PgBouncer en pool transaction : l'autoprepare de psycopg3 nomme des statements côté
     # serveur qui entrent en collision d'un backend à l'autre (DuplicatePreparedStatement).
     # pre_ping : les Engines en cache survivent à un redémarrage de pgbouncer/postgres.
-    engine = create_engine(url, connect_args={"prepare_threshold": None}, pool_pre_ping=True)
+    # Pool : défauts de SQLAlchemy (5 + 10 par process, 30 s d'attente) ; au-delà, l'API répond
+    # 503 database_busy (Z08, bootstrap/errors.py).
+    engine = create_engine(
+        url,
+        connect_args={"prepare_threshold": None},
+        pool_pre_ping=True,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        pool_timeout=pool_timeout,
+    )
 
     # REV-280g : horodatages et now() en UTC quel que soit le fuseau du client ou du rôle. Pas
     # de `-c timezone=UTC` au démarrage : PgBouncer refuse `options` ; il suit TimeZone
@@ -60,6 +75,7 @@ def core_table_names() -> frozenset[str]:
     importé avant app.items/app.configs (ordre alphabétique dans main.py), et
     ``Base.metadata`` ne connaît que les modèles déjà importés. Source de
     vérité de la denylist du registre de collections."""
+    from app import idempotency  # noqa: F401
     from app.alerts import models as alerts_models  # noqa: F401
     from app.apikeys import models as apikeys_models  # noqa: F401
     from app.appexport import models as appexport_models  # noqa: F401

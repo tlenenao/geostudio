@@ -44,6 +44,7 @@ from app.pipelines.ops import (
     quality,
     raster_processing,
     srid_join_topojson,
+    subpipeline,
 )
 from app.pipelines.ops import database as _database
 from app.pipelines.ops import execute as _execute
@@ -691,6 +692,7 @@ LANE_MODULES: tuple[ModuleType, ...] = (
     mongodb,
     srid_join_topojson,
     quality,
+    subpipeline,
 )
 
 

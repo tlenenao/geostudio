@@ -143,6 +143,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one finger scrolls the dashboard, two fingers pan and zoom the map (MapLibre cooperative gestures, French hint).
 - **Guided first-use tour (F05, V11)**: a « Visite guidée » button on the Get started panel walks new creators
   through Home, Create, Data and Ctrl+K, and ends on the template gallery (`/create`).
+- **Sub-pipelines, reusable transformers (P13, DATA-20, REV-540)**: new pipeline op `transform.subPipeline`
+  inserts the transforms of another pipeline pinned at a given version (`pipelineId`, `version`, `parameters`
+  binding its run parameters). The child pipeline has one reader (its input, replaced by the upstream flow) and
+  one writer (its output, never run). The author must read the child at save time and the owner at each run;
+  child nodes are validated and run under the parent's identity (collections, secrets). Nesting is capped at
+  3 levels; a pipeline used as a sub-pipeline cannot be deleted (409). Lineage follows `pipelineId`.
+- **Database busy is a retryable 503 (Z08, REV-405)**: when no pooled connection frees up in time, or a query is
+  cancelled by its bound (`statement_timeout`, `lock_timeout`), the API answers `503 database_busy` with
+  `Retry-After: 5` instead of a 500; other database errors stay 500. New error code `database_busy`.
+- **Live widgets over SSE (Z07, ADR 0026)**: a core collection data source can be set to « En direct »
+  (`DataSource.live`); the app opens one read-only SSE stream (`GET /v1/live/collections`) that pushes each
+  collection's version, and widgets re-read their usual queries when it changes (60 s polling fallback).
+  Notifications and live collections now share one SSE path (`core/app/sse.py`). New error code
+  `too_many_live_streams` (429).
+- **Rate limits per API key and per tenant (Z06, REV-490)**: each API key has its own budget and also draws
+  on its creator's (more keys never mean more budget); an opt-in tenant-wide cap
+  (`CORE_RATELIMIT_TENANT_MULTIPLIER`, default 0 = off) aggregates all
+  verified callers of a tenant; budgets are listed in Settings > Infrastructure (`rateLimits` in `GET /admin/usage`).
+  Config reads by item (`/configs/by-item`, `/public/configs/by-item`) get their own `config-read` budget
+  (300/min) and no longer serve a deprecated item anonymously.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
@@ -157,6 +177,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   local owner key are purged at sign-out when nothing is waiting.
 - **Thirty-minute contributor path** in `README.md` and `README.en.md` (`make setup`, `make test-db`,
   `make test-core MOD=items`, `make stack`); a test fails if the docs cite a `make` target the Makefile lacks.
+- **GDPR erasure and access completeness (REV-272)**: every column referencing a user is inventoried with its
+  erasure decision (`core/app/compliance/user_data.py`, guarded by a test); the user export adds a `records`
+  section and locale/timezone, erasure also clears locale/timezone and notification preferences.
+- **Configurable retention (Z02)**: `CORE_NOTIFICATIONS_READ_RETENTION_DAYS` / `CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS`
+  (previously hard-coded 90/365 days) and `CORE_RUNS_RETENTION_DAYS` (pipeline runs, report runs, alert evaluations;
+  0 = unlimited, default), purged daily while keeping the latest row of each item.
+- **Job queue backpressure (Z05)**: once a job type's queue holds `CORE_JOB_QUEUE_MAX_TODO` waiting jobs
+  (default 1000, 0 = unlimited; per-queue overrides `CORE_JOB_QUEUE_LIMITS=etl=50,export=200`), new requests get
+  `503 job_queue_full` with `Retry-After: 30` instead of piling up; recovery sweeps are never refused; a refused request
+  persists nothing (no `pending` report, evaluation, export or index left for a sweep to run later).
+- **Idempotency keys on sensitive writes (Z04)**: `POST /uploads`, `POST /export` and `POST /items/{id}/share-links`
+  accept an `Idempotency-Key` header; a retry with the same key returns the original result
+  (`Idempotent-Replay: true`) instead of a second job or link, the same key for another request is refused (422
+  `idempotency_key_reused`). Keys are per tenant and user, kept 30 days (migration 0321).
+- **Audit log verification command (Z03)**: `python -m scripts.verify_audit_chain` checks the per-tenant hash chain
+  offline (read-only by default), across S3 retention archives (`--archive-dir`, chain must start at seq 1) and
+  against externally kept anchors from a previous run (`--anchors`, detects tail truncation or a full rewrite);
+  exit code 1 on any break. Runbook `docs/runbooks/2026-12-23-verification-journal-audit.md`.
 
 ### Changed
 

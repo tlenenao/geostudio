@@ -2,10 +2,11 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.notifications.models import Notification, NotificationPreference
+from app.settings import get_settings
 
 
 def create_notification(
@@ -122,22 +123,25 @@ def mark_all_notifications_read(
     )
 
 
-READ_RETENTION_DAYS = 90
-UNREAD_RETENTION_DAYS = 365
-
-
 def purge_expired_notifications(session: Session, *, now: datetime | None = None) -> int:
-    """Rétention (REV-401) : lues > 90 j, non lues > 365 j. Balayage cron quotidien."""
+    """Rétention (REV-401, Z02) : lues au-delà de `CORE_NOTIFICATIONS_READ_RETENTION_DAYS`
+    (90 j), toutes au-delà de `CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS` (365 j) ; 0 = sans
+    limite. Balayage cron quotidien."""
     now = (now or datetime.now(UTC)).replace(tzinfo=None)
-    res = session.execute(
-        delete(Notification).where(
-            (Notification.created_at < now - timedelta(days=UNREAD_RETENTION_DAYS))
-            | (
-                Notification.read_at.is_not(None)
-                & (Notification.created_at < now - timedelta(days=READ_RETENTION_DAYS))
-            )
+    settings = get_settings()
+    read_days = settings.core_notifications_read_retention_days
+    all_days = settings.core_notifications_unread_retention_days
+    clauses = []
+    if all_days:
+        clauses.append(Notification.created_at < now - timedelta(days=all_days))
+    if read_days:
+        clauses.append(
+            Notification.read_at.is_not(None)
+            & (Notification.created_at < now - timedelta(days=read_days))
         )
-    )
+    if not clauses:
+        return 0
+    res = session.execute(delete(Notification).where(or_(*clauses)))
     return int(getattr(res, "rowcount", 0) or 0)
 
 

@@ -133,17 +133,17 @@ def register(server: FastMCP, session_factory) -> None:
                         ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
                         "too many entities matched, refine your filters",
                     )
+                job_id = start_export(
+                    session,
+                    tenant_id=col.tenant_id,
+                    collection_id=col.id,
+                    user_id=user.id,
+                    fmt=format,
+                    masked=masked,
+                    query={"bbox": list(parsed_bbox)} if parsed_bbox else {},
+                )
             except HTTPException as exc:
                 raise http_exception_to_value_error(exc) from exc
-            job_id = start_export(
-                session,
-                tenant_id=col.tenant_id,
-                collection_id=col.id,
-                user_id=user.id,
-                fmt=format,
-                masked=masked,
-                query={"bbox": list(parsed_bbox)} if parsed_bbox else {},
-            )
             return {"jobId": job_id, "statusPath": f"/v1/collections/{col.id}/export/jobs/{job_id}"}
 
     @server.tool()

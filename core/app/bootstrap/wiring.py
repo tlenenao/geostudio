@@ -37,6 +37,7 @@ from app.dataexport import routes as dataexport_routes
 from app.dcat import routes as dcat_routes
 from app.export import routes as export_routes
 from app.extensions import routes as extensions_routes
+from app.features import live as features_live
 from app.features import routes as features_routes
 from app.features import tiles as tiles_routes
 from app.geocoding import routes as geocoding_routes
@@ -109,6 +110,7 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(collections_indexes_routes.router)
     v1_router.include_router(catalog_routes.router)
     v1_router.include_router(features_routes.router)
+    v1_router.include_router(features_live.router)  # Z07 / ADR 0026
     v1_router.include_router(analysis_routes.router)
     v1_router.include_router(quality_routes.router)
     v1_router.include_router(history_routes.router)

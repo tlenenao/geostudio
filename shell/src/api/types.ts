@@ -351,6 +351,13 @@ export type QuotaUsage = {
   maxStorageBytes: number | null;
   maxUsers: number | null;
   maxActiveRuns: number | null;
+  // Z06 : budgets de débit par minute (configuration, jamais de compteur).
+  rateLimits?: {
+    windowSeconds: number;
+    backend: string;
+    tenantMultiplier: number;
+    groups: { group: string; perCaller: number; perTenant: number | null }[];
+  };
 };
 
 export type PrivilegeCatalogEntry = {
@@ -978,6 +985,13 @@ export interface ItemClient {
   getUnreadNotificationCount(): Promise<number>;
   /** Flux SSE du compte de non-lues ; se résout à la fermeture du flux (reconnexion à l'appelant). */
   subscribeNotifications(onUnread: (count: number) => void, signal: AbortSignal): Promise<void>;
+  /** Z07 / ADR 0026 : flux SSE des versions des collections (un seul flux par app) ; se résout à
+   * la fermeture du flux. Absent des clients partiels : la source garde son sondage de repli. */
+  subscribeCollectionVersions?(
+    collectionIds: string[],
+    onVersions: (versions: Record<string, string | null>) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
   markNotificationRead(id: string): Promise<NotificationSummary>;
   markAllNotificationsRead(): Promise<void>;
   getNotificationPreference(): Promise<NotificationPreferenceValue>;
@@ -1589,6 +1603,8 @@ export type DataSource = {
   query: Record<string, unknown>;
   // AUD-131 : rafraîchissement planifié en secondes (5 à 3600), absent = jamais.
   refreshSeconds?: number;
+  // Z07 / ADR 0026 : mise à jour en direct (collection du cœur seulement).
+  live?: boolean;
 };
 
 export type DatasetColumnMeta = {

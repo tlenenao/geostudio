@@ -271,7 +271,7 @@ def get_public_config_by_item(
     item_id: str, session: Session = Depends(get_session, scope="function")
 ) -> ConfigRead:
     item = items_repo.get_published_item(session, item_id=item_id, tenant_id=DEFAULT_TENANT_SLUG)
-    if item is None:
+    if item is None or item.contentStatus == "deprecated":  # REV-490, comme /public/items
         raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     result = configs_repo.get_config_by_item(session, item_id)
     if result is None:

@@ -20,3 +20,9 @@ def test_refresh_seconds_is_optional_and_round_trips():
 def test_refresh_seconds_is_bounded(value):
     with pytest.raises(ValidationError):
         _source(refreshSeconds=value)
+
+
+def test_live_is_optional_and_round_trips():
+    """Z07 / ADR 0026 : mise à jour en direct (flux SSE des versions de collection)."""
+    assert _source().live is None
+    assert _source(live=True).model_dump()["live"] is True

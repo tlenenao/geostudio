@@ -193,3 +193,26 @@ def test_score_and_trend_per_collection(pg):
         s.commit()
     again = client.get("/v1/collections/qc_parcelles/quality-score").json()
     assert again["score"] == 75.0 and len(again["history"]) == 2
+
+
+def test_quality_check_refused_when_queue_full_leaves_no_pending_report(pg, monkeypatch):
+    """Z05 : un 503 job_queue_full ne laisse aucun rapport `pending` que le balayage relancerait
+    (sinon le client réessaie, crée un 2e rapport, et les deux finissent par tourner)."""
+    from procrastinate import testing
+
+    from app.jobs import app as jobs_app
+    from app.settings import get_settings
+
+    client, Session, _ = pg
+    client.patch("/v1/collections/qc_parcelles", json={"attributeRules": RULES})
+    monkeypatch.setenv("CORE_JOB_QUEUE_MAX_TODO", "1")
+    get_settings.cache_clear()
+    try:
+        with jobs_app.replace_connector(testing.InMemoryConnector()):
+            quality_jobs.run_quality_check_task.configure().defer(report_id="x", tenant_id="t")
+            r = client.post("/v1/collections/qc_parcelles/quality-checks")
+    finally:
+        get_settings.cache_clear()
+    assert r.status_code == 503 and r.json()["code"] == "job_queue_full", r.text
+    with Session() as s:
+        assert s.execute(text("SELECT count(*) FROM quality_reports")).scalar() == 0

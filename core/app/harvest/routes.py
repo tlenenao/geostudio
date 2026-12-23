@@ -37,7 +37,7 @@ from app.harvest.egress import EgressBlockedError, build_guarded_client
 from app.harvest.jobs import run_harvest_task
 from app.harvest.schemas import HarvestSourceCreate, HarvestSourcePatch
 from app.items import repository as items_repo
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import can, decide
@@ -439,6 +439,7 @@ def run_source(
         raise ApiError(
             409, ErrorCode.HARVEST_SOURCE_IS_ALREADY_RUNNING, "harvest source is already running"
         )
+    check_backpressure(run_harvest_task)  # avant l'audit « run » : rien d'engagé sur 503
     write_audit(
         session,
         tenant_id=user.tenant_id,

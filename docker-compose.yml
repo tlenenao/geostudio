@@ -374,6 +374,9 @@ services:
       CORE_DB_API_STATEMENT_TIMEOUT_MS: ${CORE_DB_API_STATEMENT_TIMEOUT_MS:-60000}
       CORE_DB_API_IDLE_TX_TIMEOUT_MS: ${CORE_DB_API_IDLE_TX_TIMEOUT_MS:-300000}
       CORE_DB_STATEMENT_TIMEOUT_MS: ${CORE_DB_STATEMENT_TIMEOUT_MS:-60000}
+      # Z05 : contre-pression des files de jobs (503 job_queue_full), cf. .env.example.
+      CORE_JOB_QUEUE_MAX_TODO: ${CORE_JOB_QUEUE_MAX_TODO:-1000}
+      CORE_JOB_QUEUE_LIMITS: ${CORE_JOB_QUEUE_LIMITS:-}
       CORE_HARVEST_EGRESS_ALLOWLIST: ${CORE_HARVEST_EGRESS_ALLOWLIST:-}
       # Plafond de taille de réponse du moissonnage (GAP-59, SP-50) — défaut
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
@@ -455,6 +458,8 @@ services:
       CORE_TRUSTED_PROXIES: ${CORE_TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
       # Budget /min (par IP) des liens de partage : route publique + en-tête X-Share-Link-Token (REV-299).
       CORE_RATELIMIT_SHARE_LINK_PER_MIN: ${CORE_RATELIMIT_SHARE_LINK_PER_MIN:-60}
+      # Z06 : plafond agrégé par tenant = budget par appelant x facteur ; 0 = désactivé.
+      CORE_RATELIMIT_TENANT_MULTIPLIER: ${CORE_RATELIMIT_TENANT_MULTIPLIER:-0}
       # Limiteur de débit : `postgres` = budget partagé entre réplicas `core` (ARC-32, repli mémoire si
       # la base est lente) ; `memory` = budget par process (ADR 0019).
       CORE_RATELIMIT_BACKEND: ${CORE_RATELIMIT_BACKEND:-postgres}
@@ -630,6 +635,9 @@ services:
       S3_COMPLIANCE_BUCKET: geostudio-compliance
       CORE_CDC_COMPACTION_RECENT_DAYS: ${CORE_CDC_COMPACTION_RECENT_DAYS:-7}
       CORE_JOBS_RETENTION_DAYS: ${CORE_JOBS_RETENTION_DAYS:-30}
+      CORE_NOTIFICATIONS_READ_RETENTION_DAYS: ${CORE_NOTIFICATIONS_READ_RETENTION_DAYS:-90}
+      CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS: ${CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS:-365}
+      CORE_RUNS_RETENTION_DAYS: ${CORE_RUNS_RETENTION_DAYS:-0}
       # Balayage mensuel de toutes les partitions CDC (REV-280e), éteint par défaut.
       CORE_CDC_COMPACTION_MONTHLY: ${CORE_CDC_COMPACTION_MONTHLY:-false}
       # Snapshot horaire d'état courant du lac (REV-280a), actif par défaut (AUD-013) :

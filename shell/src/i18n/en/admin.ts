@@ -229,6 +229,15 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "infrastructure.usageStorage": "Storage: {size}",
   "infrastructure.usageStorageWithLimit": "Storage: {size} / {limitSize}",
   "infrastructure.usageAlert": "Alert threshold reached (80%)",
+  "infrastructure.rateLimitsHeading": "Rate limits (requests per minute)",
+  "infrastructure.rateLimitsGroup": "Group",
+  "infrastructure.rateLimitsPerCaller": "Per caller",
+  "infrastructure.rateLimitsPerTenant": "Per tenant",
+  "infrastructure.rateLimitsNote":
+    "Caller: signed-in user, API key (own budget, also charged to its creator) or IP address when anonymous.",
+  "infrastructure.rateLimitsTenantOn":
+    "Tenant cap: {multiplier} × the per-caller budget, shared by all its users and keys.",
+  "infrastructure.rateLimitsTenantOff": "Tenant cap disabled (CORE_RATELIMIT_TENANT_MULTIPLIER=0).",
   "infrastructure.usageNoLimit": "no limit configured",
   "collectionsAdmin.title": "Collections",
   "collectionsAdmin.registerTable": "Register a table",

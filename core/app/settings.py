@@ -94,6 +94,14 @@ class Settings(BaseSettings):
     core_db_api_statement_timeout_ms: NonNegativeInt = 60000  # 0 = désactivé
     core_db_api_idle_tx_timeout_ms: NonNegativeInt = 300000  # 0 = désactivé
     core_jobs_retention_days: NonNegativeInt = 30  # 0 désactive la purge
+    # Z02 : rétention (jours) ; 0 = conservation illimitée.
+    core_notifications_read_retention_days: NonNegativeInt = 90
+    core_notifications_unread_retention_days: NonNegativeInt = 365
+    core_runs_retention_days: NonNegativeInt = 0
+    # Z05 : contre-pression, plafond de jobs `todo` par file (type de job) au-delà duquel une
+    # route répond 503 `job_queue_full` ; 0 = sans limite. Surcharges « file=n,file=n ».
+    core_job_queue_max_todo: NonNegativeInt = 1000
+    core_job_queue_limits: str = ""
     core_read_only_mode: bool = False
     core_secrets_master_key: str | None = None
     core_csp_mode: str = "report-only"
@@ -124,6 +132,8 @@ class Settings(BaseSettings):
     core_share_link_token_secret: str | None = None
     core_ratelimit_backend: str = "memory"
     core_ratelimit_share_link_per_min: PositiveInt = 60
+    # Z06 : plafond agrégé d'un tenant = budget par appelant x ce facteur ; 0 = désactivé.
+    core_ratelimit_tenant_multiplier: NonNegativeInt = 0
     core_public_submit_pow_disabled: bool = False
     core_public_submit_token_hourly_limit: PositiveInt = 1000
 
@@ -263,6 +273,12 @@ class Settings(BaseSettings):
         keep = _KeepEmptySource(settings_cls, env_ignore_empty=False)
         return (init_settings, keep, env_settings, dotenv_settings, file_secret_settings)
 
+    @field_validator("core_job_queue_limits")
+    @classmethod
+    def _queue_limits(cls, v: str) -> str:
+        job_queue_limits(v)  # format refusé au démarrage, pas au premier 503
+        return v
+
     @field_validator(*_TRUE_ONLY, mode="before")
     @classmethod
     def _true_only(cls, v: Any) -> Any:
@@ -310,6 +326,17 @@ class Settings(BaseSettings):
         if value is None or value == "":
             raise KeyError(name.upper())
         return str(value)
+
+
+def job_queue_limits(raw: str) -> dict[str, int]:
+    """Z05 : « file=n,file=n » -> {file: n} ; n entier >= 0 (0 = sans limite)."""
+    limits: dict[str, int] = {}
+    for pair in filter(None, (p.strip() for p in raw.split(","))):
+        name, sep, n = pair.partition("=")
+        if not sep or not name.strip() or not n.strip().isdigit():
+            raise ValueError(f"CORE_JOB_QUEUE_LIMITS : entrée invalide {pair!r} (attendu file=n)")
+        limits[name.strip()] = int(n)
+    return limits
 
 
 @cache

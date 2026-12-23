@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ItemClient, NotificationPreferenceValue, NotificationSummary } from "../types";
 import { ensureOk, type ItemClientBase } from "../base";
-import { takeSseEvents } from "../sse";
+import { readSse } from "../sse";
 
 function _preferenceToCore(value: NotificationPreferenceValue): string {
   return value === "failuresOnly" ? "failures_only" : value;
@@ -64,20 +64,9 @@ export function createNotificationsMethods(base: ItemClientBase): NotificationsM
         70_000,
       );
       await ensureOk(res);
-      if (!res.body) return;
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        const { events, rest } = takeSseEvents(buffer + value);
-        buffer = rest;
-        for (const { event, data } of events) {
-          if (event !== "notifications") continue;
-          const { unread } = JSON.parse(data) as { unread: number };
-          onUnread(unread);
-        }
-      }
+      await readSse(res, ({ event, data }) => {
+        if (event === "notifications") onUnread((JSON.parse(data) as { unread: number }).unread);
+      });
     },
 
     async getNotificationPreference(): Promise<NotificationPreferenceValue> {

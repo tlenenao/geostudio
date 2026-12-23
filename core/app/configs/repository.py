@@ -262,6 +262,16 @@ def find_referencing_config_kinds(
             break
     if dataset_referenced:
         found.append("dataset")
+    if item_id is not None and any(
+        node.op == "transform.subPipeline" and node.params.get("pipelineId") == item_id
+        for pipeline_item_id, config in list_configs_by_kind_and_tenant(
+            session, kind="pipeline", tenant_id=tenant_id
+        )
+        # Un pipeline qui réutilise une version antérieure de lui-même ne bloque pas sa suppression.
+        if config.pipeline is not None and pipeline_item_id != item_id
+        for node in config.pipeline.nodes
+    ):
+        found.append("pipeline")  # DATA-20 : sous-pipeline d'un autre pipeline
     if (
         item_id is not None
         and _is_map_item(session, item_id)
@@ -313,6 +323,7 @@ _KIND_LABELS = {
     "report": "un rapport planifié",
     "dataset": "un jeu de données",
     "app": "une application",
+    "pipeline": "un pipeline (sous-pipeline)",
 }
 
 

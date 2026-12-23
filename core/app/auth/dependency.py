@@ -242,10 +242,16 @@ def get_current_user(
     # Appel direct sans requête (tests) = lecture ; FastAPI injecte toujours la requête.
     user = _resolve_current_user(authorization, session, is_read=_is_read(request))
     observability.tag_current_span_with_user(user)  # AUD-040
-    # SEC-07 : le limiteur comptera désormais ce jeton sur son utilisateur. Pas en mode
-    # mock (tout jeton y vaut mockuser : un seul budget pour tous les tests).
-    if not _mock_mode():
-        remember_verified_caller(authorization, user.id)
+    # SEC-07 : le limiteur comptera désormais ce jeton sur son utilisateur — Z06 : une clé d'API
+    # sur elle-même ET sur son créateur, et tout appelant vérifié sur le plafond de son tenant.
+    # Pas en mode mock (tout jeton y vaut mockuser : un seul budget pour tous les tests), sauf
+    # une vraie clé.
+    if user.api_key_id is not None:
+        remember_verified_caller(
+            authorization, f"apikey:{user.api_key_id}", user.tenant_id, owner=user.id
+        )
+    elif not _mock_mode():
+        remember_verified_caller(authorization, user.id, user.tenant_id)
     return user
 
 

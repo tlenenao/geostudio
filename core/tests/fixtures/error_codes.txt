@@ -11,6 +11,7 @@ alert_rule_not_found
 anonymization_lockout
 api_key_not_found
 app_export_job_not_found
+job_queue_full
 app_not_found
 arcgis_layer_not_found
 arcgis_service_unavailable
@@ -62,6 +63,7 @@ cron_expression_has_no_future_occurrence
 cron_must_have_exactly_5_fields
 cross_tenant_purge_not_supported
 data_view_sensitive_or_admin_collections_manage_required_for_sen
+database_busy
 dataset_not_found
 datetime_must_be_an_rfc_3339_instant_or_interval
 delete_restricted_by_relation_related_records_exist
@@ -118,6 +120,7 @@ http_error
 icon_file_not_found
 icon_not_found
 icon_too_large_limite_octets
+idempotency_key_reused
 idempotent_operation_in_progress
 idempotent_operation_unavailable
 identity_provider_unreachable
@@ -299,6 +302,7 @@ tileset_not_found
 token_not_found
 too_many_concurrent_aggregates
 too_many_entities_matched_refine_your_filters
+too_many_live_streams
 too_many_notification_streams
 too_many_polygons_max
 too_many_related_records_to_cascade

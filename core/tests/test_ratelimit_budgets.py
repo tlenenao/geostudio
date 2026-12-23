@@ -24,6 +24,7 @@ EXPECTED = {
     "tiles": 3000,
     "zonal": 10,
     "routing": 100,
+    "config-read": 300,
 }
 
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Q09 : découpe SSE testée directement (jusqu'ici seulement à travers le copilote).
-import { expect, test } from "vitest";
-import { takeSseEvents } from "./sse";
+import { expect, it, test } from "vitest";
+import { keepStreaming, takeSseEvents } from "./sse";
 
 test("événements complets, \\r\\n, data multi-lignes, commentaires et champs inconnus ignorés", () => {
   const { events, rest } = takeSseEvents(
@@ -16,4 +16,26 @@ test("événements complets, \\r\\n, data multi-lignes, commentaires et champs i
 
 test("tampon vide : rien, reste vide", () => {
   expect(takeSseEvents("")).toEqual({ events: [], rest: "" });
+});
+
+it("reconnecte, attend plus longtemps après chaque erreur, et repart de zéro après un événement", async () => {
+  const ac = new AbortController();
+  const waits: number[] = [];
+  let calls = 0;
+  await keepStreaming(
+    (alive) => {
+      calls += 1;
+      if (calls <= 2) return Promise.reject(new Error("coupé"));
+      if (calls === 3) alive();
+      if (calls === 4) return Promise.reject(new Error("coupé"));
+      if (calls === 5) ac.abort();
+      return Promise.resolve();
+    },
+    ac.signal,
+    (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+  );
+  expect(waits).toEqual([10_000, 20_000, 1_000, 10_000, 1_000]);
 });

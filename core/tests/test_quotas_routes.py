@@ -118,6 +118,7 @@ def test_get_usage_returns_snapshot_shape_for_privileged_admin(env):
         "maxStorageBytes",
         "maxUsers",
         "maxActiveRuns",
+        "rateLimits",
     }
     # 2 utilisateurs déjà créés par le fixture (admin + regular).
     assert body["userCount"] == 2
@@ -152,3 +153,26 @@ def test_get_usage_limits_are_null_when_unconfigured(env):
     assert body["maxItems"] is None
     assert body["maxCollections"] is None
     assert body["maxStorageBytes"] is None
+
+
+def test_get_usage_exposes_rate_limit_budgets(env, monkeypatch):
+    """Z06 : les budgets de débit (par appelant, par clé d'API, par tenant) sont lisibles en
+    administration, sans jamais exposer un compteur ni une clé d'appelant."""
+    app, client, admin, _regular = env
+    _as(app, admin)
+    monkeypatch.setenv("CORE_RATELIMIT_TENANT_MULTIPLIER", "4")
+    body = client.get("/v1/admin/usage").json()["rateLimits"]
+    assert body["windowSeconds"] == 60
+    assert body["backend"] == "memory"
+    assert body["tenantMultiplier"] == 4
+    sql = next(g for g in body["groups"] if g["group"] == "sql")
+    assert sql == {"group": "sql", "perCaller": 10, "perTenant": 40}
+    assert "sql:tenant" not in {g["group"] for g in body["groups"]}
+
+
+def test_get_usage_rate_limits_without_tenant_cap(env):
+    app, client, admin, _regular = env
+    _as(app, admin)
+    groups = client.get("/v1/admin/usage").json()["rateLimits"]["groups"]
+    assert {g["perTenant"] for g in groups} == {None}
+    assert "config-read" in {g["group"] for g in groups}

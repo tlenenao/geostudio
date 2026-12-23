@@ -44,6 +44,17 @@ test("Infrastructure : l'usage affiche éléments et collections avec leur limit
   ).toBeVisible();
 });
 
+// Z06 : budgets de débit visibles en administration (lus sur le vrai cœur, jamais un mock).
+test("Infrastructure : les limites de débit par appelant sont listées", async ({ page }) => {
+  await openAs(page, "admin");
+  await toQuotaCore(page);
+  await spaGoto(page, "/settings");
+  await page.getByRole("link", { name: "Outils d'infrastructure →" }).click();
+  const table = page.getByRole("table", { name: /Limites de débit/ });
+  await expect(table.getByRole("row", { name: /^sql 10/ })).toBeVisible();
+  await expect(page.getByText(/Plafond par tenant désactivé/)).toBeVisible();
+});
+
 // Finding j08b-007 : stockage affiché en Mo à une décimale, donc « 0,0 Mo / 0,0 Mo » tant que
 // l'usage et la limite sont sous ~50 Ko : l'écran ne permet pas de voir qu'on approche du quota.
 test("j08b-007 : le stockage affiche une valeur lisible sous le méga-octet", async ({ page }) => {

@@ -376,3 +376,88 @@ def test_post_export_503_marks_the_job_error_instead_of_leaving_it_pending(env):
     with Session() as s:
         (job,) = s.query(ExportJob).all()
         assert job.status == "error" and "mise en file" in job.error
+
+
+def _as(client, user):
+    client.app.dependency_overrides[get_current_user] = lambda: user
+    client.app.dependency_overrides[get_current_user_optional] = lambda: user
+
+
+def test_post_export_replays_the_same_job_for_the_same_idempotency_key(env):
+    """Z04 : un rejeu (coupure réseau) avec la même clé ne crée ni second job ni second defer."""
+    from app.export.models import ExportJob
+
+    make_client, owner, _stranger, item_id, Session = env
+    client, calls = make_client()
+    _as(client, owner)
+    body = {"itemId": item_id, "format": "png"}
+    h = {"Idempotency-Key": "export-key-0001"}
+    first = client.post("/v1/export", json=body, headers=h)
+    again = client.post("/v1/export", json=body, headers=h)
+    assert first.status_code == again.status_code == 202
+    assert again.json() == first.json()
+    assert again.headers["Idempotent-Replay"] == "true"
+    assert "Idempotent-Replay" not in first.headers
+    assert len(calls) == 1
+    with Session() as s:
+        assert s.query(ExportJob).count() == 1
+    # sans clé : comportement inchangé (un job par appel)
+    assert client.post("/v1/export", json=body).json() != first.json()
+
+
+def test_post_export_refuses_the_same_key_for_another_request(env):
+    make_client, owner, _stranger, item_id, _Session = env
+    client, _calls = make_client()
+    _as(client, owner)
+    h = {"Idempotency-Key": "export-key-0002"}
+    assert client.post(
+        "/v1/export", json={"itemId": item_id, "format": "png"}, headers=h
+    ).is_success
+    r = client.post("/v1/export", json={"itemId": item_id, "format": "pdf"}, headers=h)
+    assert r.status_code == 422
+    assert r.json()["code"] == "idempotency_key_reused"
+    bad = client.post(
+        "/v1/export", json={"itemId": item_id, "format": "png"}, headers={"Idempotency-Key": "x"}
+    )
+    assert bad.status_code == 400 and bad.json()["code"] == "invalid_idempotency_key"
+
+
+def test_post_export_keys_are_scoped_to_the_actor(env):
+    """La même clé chez deux utilisateurs = deux opérations distinctes (jamais le job d'autrui)."""
+    make_client, owner, stranger, item_id, Session = env
+    with Session() as s:
+        other = create_item(
+            s, tenant_id=stranger.tenant_id, owner_id=stranger.id, resource_type="map", title="B"
+        )
+        s.commit()
+        other_id = other.id
+    client, calls = make_client()
+    h = {"Idempotency-Key": "export-key-0003"}
+    _as(client, owner)
+    a = client.post("/v1/export", json={"itemId": item_id, "format": "png"}, headers=h)
+    _as(client, stranger)
+    b = client.post("/v1/export", json={"itemId": other_id, "format": "png"}, headers=h)
+    assert a.status_code == b.status_code == 202
+    assert a.json() != b.json() and len(calls) == 2
+
+
+def test_post_export_503_releases_the_idempotency_key(env):
+    """File indisponible : la clé n'est pas consommée, le rejeu crée un job neuf."""
+    from fastapi import HTTPException
+
+    make_client, owner, _stranger, item_id, _Session = env
+    client, calls = make_client()
+    _as(client, owner)
+
+    def down(job_id, tenant_id):
+        raise HTTPException(status_code=503, detail="File de jobs indisponible, réessayez.")
+
+    client.app.dependency_overrides[export_routes.get_task_deferrer] = lambda: down
+    body = {"itemId": item_id, "format": "png"}
+    h = {"Idempotency-Key": "export-key-0004"}
+    assert client.post("/v1/export", json=body, headers=h).status_code == 503
+    deferrer, calls = _fake_deferrer()
+    client.app.dependency_overrides[export_routes.get_task_deferrer] = lambda: deferrer
+    r = client.post("/v1/export", json=body, headers=h)
+    assert r.status_code == 202 and "Idempotent-Replay" not in r.headers
+    assert len(calls) == 1

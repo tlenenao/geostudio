@@ -12,6 +12,7 @@ from enum import StrEnum
 class ErrorCode(StrEnum):
     # Génériques (repli par statut HTTP et réponses construites par le cœur lui-même).
     BAD_REQUEST = "bad_request"
+    DATABASE_BUSY = "database_busy"
     UNAUTHORIZED = "unauthorized"
     FORBIDDEN = "forbidden"
     NOT_FOUND = "not_found"
@@ -39,6 +40,7 @@ class ErrorCode(StrEnum):
     READ_ONLY_MODE = "read_only_mode"
     BODY_TOO_LARGE = "body_too_large"
     TOO_MANY_NOTIFICATION_STREAMS = "too_many_notification_streams"
+    TOO_MANY_LIVE_STREAMS = "too_many_live_streams"
     TILE_AGGREGATION_TIMED_OUT = "tile_aggregation_timed_out"
     IF_MATCH_REQUIRED = "if_match_required"
     INVALID_GEO_LIMIT = "invalid_geo_limit"
@@ -212,6 +214,7 @@ class ErrorCode(StrEnum):
     ICON_FILE_NOT_FOUND = "icon_file_not_found"
     ICON_NOT_FOUND = "icon_not_found"
     ICON_TOO_LARGE_LIMITE_OCTETS = "icon_too_large_limite_octets"
+    IDEMPOTENCY_KEY_REUSED = "idempotency_key_reused"
     IDEMPOTENT_OPERATION_IN_PROGRESS = "idempotent_operation_in_progress"
     IDEMPOTENT_OPERATION_UNAVAILABLE = "idempotent_operation_unavailable"
     IDENTITY_PROVIDER_UNREACHABLE = "identity_provider_unreachable"
@@ -240,6 +243,7 @@ class ErrorCode(StrEnum):
     JOB_FAILED = "job_failed"
     JOB_NOT_FOUND = "job_not_found"
     JOB_RESULT_NOT_READY = "job_result_not_ready"
+    JOB_QUEUE_FULL = "job_queue_full"
     LA_VERSION_N_EST_PLUS_VALIDE_ET_NE_PEUT_PAS_TRE_RESTAUR_E = (
         "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e"
     )

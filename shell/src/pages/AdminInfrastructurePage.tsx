@@ -226,6 +226,41 @@ export function AdminInfrastructurePage() {
                   )}
                 </div>
               )}
+              {usage?.rateLimits && (
+                <div className="flex flex-col gap-1 text-sm text-ink-2">
+                  <table className="text-left">
+                    <caption className="text-left font-medium text-ink">
+                      {t("infrastructure.rateLimitsHeading")}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("infrastructure.rateLimitsGroup")}</th>
+                        <th scope="col">{t("infrastructure.rateLimitsPerCaller")}</th>
+                        <th scope="col">{t("infrastructure.rateLimitsPerTenant")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {usage.rateLimits.groups.map((g) => (
+                        <tr key={g.group}>
+                          <th scope="row" className="font-normal">
+                            {g.group}
+                          </th>
+                          <td>{g.perCaller}</td>
+                          <td>{g.perTenant ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p>{t("infrastructure.rateLimitsNote")}</p>
+                  <p>
+                    {usage.rateLimits.tenantMultiplier > 0
+                      ? t("infrastructure.rateLimitsTenantOn", {
+                          multiplier: usage.rateLimits.tenantMultiplier,
+                        })
+                      : t("infrastructure.rateLimitsTenantOff")}
+                  </p>
+                </div>
+              )}
               {launch.isError && (
                 <p role="alert" className="text-sm text-danger">
                   {t("infrastructure.launchError")}

@@ -25,7 +25,7 @@ from app.collections.routes import get_introspector
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.users.models import User
 
 router = APIRouter(tags=["collection-indexes"])
@@ -132,6 +132,9 @@ def create_collection_index(
         )
     ):
         raise ApiError(409, ErrorCode.CONFLICT, "index already declared")
+    from app.collections.jobs import build_collection_index_task
+
+    check_backpressure(build_collection_index_task)  # avant la ligne `pending` (balayage)
     row = CollectionIndex(
         id=uuid.uuid4().hex,
         tenant_id=user.tenant_id,
@@ -178,6 +181,9 @@ def delete_collection_index(
     )
     if row is None:
         raise ApiError(404, ErrorCode.NOT_FOUND, "index not found")
+    from app.collections.jobs import drop_collection_index_task
+
+    check_backpressure(drop_collection_index_task)  # sinon `dropping` relancé par le balayage
     row.status = "dropping"
     write_audit(
         session,
