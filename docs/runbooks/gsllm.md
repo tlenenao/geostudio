@@ -52,6 +52,14 @@ Checklist de mise en service :
 Ordre conseillé : secrets, portes, `GSLLM_DATA_USE_ACCEPTED`, étiquettes, `GSLLM_ENABLED=true`, **sept jours en
 dry-run** (`GSLLM_PUBLISH` absent), jugement de la précision, puis `GSLLM_PUBLISH=true`.
 
+Fin du dry-run (G01, puis G02) : depuis le worktree d'état (cf. « Lecture quotidienne »),
+`python3 -m gsllm --state "$state" report`. Il donne les jours observés (depuis le premier constat), les appels
+ok/échec par fournisseur, les constats acceptés sur jugés (triage exclu) et la décision : `GSLLM_PUBLISH=true`
+seulement après **7 jours**, **≥ 20 constats jugés** et **≥ 50 % acceptés**, sinon ajuster le panel ou continuer à
+juger. Le contrôle « coût zéro » est structurel (code 1 si un fournisseur appelé est inconnu, désactivé ou sans porte
+économique) : la preuve reste la console de facturation de chaque fournisseur appelé, à relever par Tanguy (montant
+dû = 0) le même jour.
+
 Remise à zéro de Gemini : `reset_hour_utc = 8` vaut minuit heure du Pacifique en hiver (PST) ; en été (PDT) Google
 remet le quota à 07:00 UTC. Le registre local remet alors à zéro une heure **après** Google : la route reste fermée
 une heure de trop, jamais ouverte trop tôt (écart sûr, pas à corriger).

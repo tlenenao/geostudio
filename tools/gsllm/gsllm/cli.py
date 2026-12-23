@@ -154,6 +154,50 @@ def cmd_status(c: Ctx) -> int:
     return 0
 
 
+# -- report (G01: dry-run observation, G02's publication criterion) -------------------
+OBSERVATION_DAYS, MIN_JUDGED, MIN_ACCEPT_RATE = 7, 20, 0.5
+_DECISIONS = {"publish": "ouvrir la publication : gh variable set GSLLM_PUBLISH --body true",
+              "adjust_panel": "précision < 50 % : ajuster le panel avant toute publication",
+              "insufficient_sample": f"moins de {MIN_JUDGED} constats jugés : continuer à juger",
+              "observation_in_progress": f"moins de {OBSERVATION_DAYS} jours observés : continuer le dry-run"}
+
+
+def cmd_report(c: Ctx) -> int:
+    st, providers = _state(c), _providers(c)
+    calls: dict[str, dict[str, int]] = {}
+    for key, s in _perf(st.get("perf.json")).items():
+        row = calls.setdefault(key.split("/", 1)[0], {"ok": 0, "fail": 0})
+        row["ok"], row["fail"] = row["ok"] + s["ok"], row["fail"] + s["fail"]
+    usage = (st.get("ledger.json") or {}).get("usage")
+    called = {k.split("/", 1)[0] for k in (usage if isinstance(usage, dict) else {})}
+    called |= {pid for pid, r in calls.items() if r["ok"] + r["fail"]}
+    # Zero cost, structurally: every provider ever called is enabled and behind an economic gate.
+    # ponytail: the providers' billing consoles stay the proof; this only catches a paid route by construction.
+    violations = sorted(pid for pid in called if pid not in providers or not providers[pid].enabled
+                        or not providers[pid].requires_env_true)
+    everything = [e for e in (st.get("findings.json") or {}).values() if isinstance(e, dict)]
+    judged = [e for e in everything if not _is_triage(e) and e.get("human") in ("accepted", "rejected")]
+    accepted = sum(1 for e in judged if e["human"] == "accepted")
+    seen = [e["first_seen"] for e in everything if type(e.get("first_seen")) in (int, float)]
+    days = round((c.clock() - min(seen)) / 86400, 1) if seen else 0.0
+    rate = round(accepted / len(judged), 3) if judged else None
+    decision = ("observation_in_progress" if days < OBSERVATION_DAYS else "insufficient_sample"
+                if len(judged) < MIN_JUDGED else "publish" if accepted / len(judged) >= MIN_ACCEPT_RATE
+                else "adjust_panel")
+    doc = {"observed_days": days, "calls": calls, "judged": len(judged), "accepted": accepted, "accept_rate": rate,
+           "decision": decision, "cost_violations": violations}
+    if c.args.json:
+        c.say(json.dumps(doc, ensure_ascii=False, indent=2))
+    else:
+        c.say(f"observation : {days} jour(s) (premier constat)")
+        c.say(*(clean(f"{pid} : {r['ok']} ok / {r['fail']} échec") for pid, r in sorted(calls.items())))
+        c.say(f"constats acceptés : {accepted}/{len(judged)}" + ("" if rate is None else f" ({rate:.0%})"))
+        c.say(f"décision : {_DECISIONS[decision]}")
+        c.say("coût zéro : " + ("toutes les routes appelées sont derrière une porte économique" if not violations
+                                else "VIOLATION, fournisseur(s) sans porte économique : " + clean(", ".join(violations))))
+    return 1 if violations else 0
+
+
 # -- providers ---------------------------------------------------------------------
 def cmd_providers_check(c: Ctx) -> int:
     providers = _providers(c)
@@ -479,6 +523,7 @@ def _parser() -> argparse.ArgumentParser:
         return p
 
     add(sub, "status", cmd_status).add_argument("--json", action="store_true")
+    add(sub, "report", cmd_report).add_argument("--json", action="store_true")
     prov = sub.add_parser("providers").add_subparsers(dest="sub", required=True)
     add(prov, "check", cmd_providers_check).add_argument("--live", action="store_true")
     add(prov, "sync", cmd_providers_sync).add_argument("id")

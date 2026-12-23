@@ -824,5 +824,82 @@ class EndToEndTests(CliCase):
         self.assertNotIn(SECRET, out + err)
 
 
+class ReportTests(CliCase):
+    """G01: dry-run observation report (accept rate, calls per provider, zero-cost check)."""
+
+    def setUp(self):
+        super().setUp()
+        manifest(self.prov, "free", gates=["FREE_OK"])
+        manifest(self.prov, "other", gates=["OTHER_OK"])
+        manifest(self.prov, "nogate")
+        manifest(self.prov, "off", enabled=False, gates=["OFF_OK"])
+
+    def save(self, perf, findings=None, usage=None):
+        save_state(self.state, {"perf.json": perf, "findings.json": findings or {},
+                                "ledger.json": {"usage": usage or {}, "obs": {}, "blocks": {}}})
+
+    @staticmethod
+    def judged(n_acc, n_rej, first_seen=NOW - 8 * 86400):
+        out = {}
+        for i in range(n_acc + n_rej):
+            out[f"{i:016x}"] = {"status": "confirmed", "models": [], "first_seen": first_seen,
+                                "human": "accepted" if i < n_acc else "rejected", "reason": ""}
+        return out
+
+    def report(self):
+        code, out, err = self.run_cli("report", "--json")
+        return code, (json.loads(out) if out else None), err
+
+    def test_calls_are_summed_per_provider(self):
+        self.save({"free/free/m": {"ok": 3, "fail": 1, "accepted": 0, "rejected": 0},
+                   "free/free/n": {"ok": 2, "fail": 0, "accepted": 0, "rejected": 0},
+                   "other/other/m": {"ok": 0, "fail": 4, "accepted": 0, "rejected": 0}})
+        code, doc, err = self.report()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(doc["calls"], {"free": {"ok": 5, "fail": 1}, "other": {"ok": 0, "fail": 4}})
+
+    def test_accept_rate_ignores_triage_and_unjudged(self):
+        f = self.judged(12, 9)
+        f["aaaaaaaaaaaaaaaa"] = {"status": "confirmed", "human": None, "first_seen": NOW}
+        f["bbbbbbbbbbbbbbbb"] = {"status": "unverified", "human": "accepted", "finding": {"kind": "triage"}}
+        self.save({}, f)
+        code, doc, err = self.report()
+        self.assertEqual((doc["judged"], doc["accepted"], doc["accept_rate"]), (21, 12, round(12 / 21, 3)))
+        self.assertEqual(doc["decision"], "publish")
+
+    def test_decision_thresholds(self):
+        for acc, rej, want in ((10, 10, "publish"), (9, 11, "adjust_panel"), (15, 4, "insufficient_sample")):
+            with self.subTest(acc=acc, rej=rej):
+                self.save({}, self.judged(acc, rej))
+                self.assertEqual(self.report()[1]["decision"], want)
+
+    def test_observation_shorter_than_seven_days_is_insufficient(self):
+        self.save({}, self.judged(20, 0, first_seen=NOW - 3 * 86400))
+        code, doc, err = self.report()
+        self.assertEqual((doc["observed_days"], doc["decision"]), (3.0, "observation_in_progress"))
+
+    def test_zero_cost_fails_on_ungated_disabled_or_unknown_provider(self):
+        self.save({"free/free/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0},
+                   "nogate/nogate/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0},
+                   "off/off/m": {"ok": 0, "fail": 1, "accepted": 0, "rejected": 0}},
+                  usage={"ghost/x/m": {"rpd": {"start": 0, "used": 1}}})
+        code, doc, err = self.report()
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(doc["cost_violations"]), ["ghost", "nogate", "off"])
+
+    def test_zero_cost_ok_when_every_called_provider_is_gated(self):
+        self.save({"free/free/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0}},
+                  usage={"other/other/m": {"rpd": {"start": 0, "used": 1}}})
+        code, doc, err = self.report()
+        self.assertEqual((code, doc["cost_violations"]), (0, []))
+
+    def test_text_report_names_the_decision(self):
+        self.save({"free/free/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 0}}, self.judged(10, 10))
+        code, out, err = self.run_cli("report")
+        self.assertEqual(code, 0, err)
+        for needle in ("free : 1 ok / 0 échec", "10/20", "GSLLM_PUBLISH --body true", "coût zéro"):
+            self.assertIn(needle, out)
+
+
 if __name__ == "__main__":
     unittest.main()
