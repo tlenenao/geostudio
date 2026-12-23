@@ -144,3 +144,26 @@ def test_security_md_sets_remediation_delays():
         assert re.search(rf"^\| {severity} \| \d+ jours \| \d+ jours \|", section, re.M), severity
     for gate in ("pip-audit", "Trivy", "npm audit", "Dependabot"):
         assert gate in section, gate
+
+
+OTP_RUNBOOK = REPO / "docs/runbooks/2026-12-23-recuperation-otp-administrateur.md"
+
+
+def test_admin_otp_recovery_runbook_matches_the_realm_setup():
+    """REV-454 : un administrateur qui perd son OTP a une procédure kcadm écrite, et les noms
+    qu'elle cite (realm, rôle, flux, chemin de kcadm) sont ceux qu'installe common.sh."""
+    runbook = _text(OTP_RUNBOOK)
+    common = _text(REPO / "scripts/lib/common.sh")
+    for name in ("geostudio-admin", "geostudio admin OTP", "--realm master", "/auth"):
+        assert name in common and name in runbook, name
+    for step in (
+        "get users -r geostudio",
+        "credentials -r geostudio",
+        "delete users/",
+        "CONFIGURE_TOTP",
+        "/logout -r geostudio",
+    ):
+        assert step in runbook, step
+    assert re.search(r"/opt/keycloak/bin/kcadm\.sh", _text(REPO / "scripts/install.sh"))
+    assert "/opt/keycloak/bin/kcadm.sh" in runbook
+    assert OTP_RUNBOOK.name in _text(AUTH)

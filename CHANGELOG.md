@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Administrator OTP recovery runbook (REV-454)**: `docs/runbooks/2026-12-23-recuperation-otp-administrateur.md`
+  resets a lost OTP with `kcadm.sh` through the `master` realm admin, even when the only administrator is locked out.
 - **ASVS documents (D04)**: authentication and sessions, authorization matrix (with `docs/reference/privileges-par-route.md`
   generated from the OpenAPI), input limits and validation, uploads guide, and vulnerability remediation delays in
   `SECURITY.md`; quoted values are checked against the code by `core/tests/test_asvs_documents.py`.

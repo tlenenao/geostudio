@@ -82,7 +82,9 @@ administrateur, qui connaît donc la personne. Réinitialisation en libre-servic
 **Perte de l'OTP** (V6.4.4) — même vérification d'identité (étape 1), puis : Identifiants →
 supprimer l'identifiant OTP, ajouter l'action requise `CONFIGURE_TOTP`, fermer les sessions,
 consigner. La personne réenrôle un OTP à la connexion suivante ; pour un administrateur, le flux
-`geostudio admin OTP` refuse la connexion tant que l'OTP n'est pas configuré.
+`geostudio admin OTP` refuse la connexion tant que l'OTP n'est pas configuré. Commandes `kcadm`
+pas à pas, y compris quand le seul administrateur est bloqué :
+`docs/runbooks/2026-12-23-recuperation-otp-administrateur.md`.
 
 Le mot de passe initial de l'administrateur Keycloak est tiré par `openssl rand`
 (`scripts/lib/common.sh`). Les mots de passe suivent la politique du realm (12 caractères,
