@@ -32,7 +32,7 @@
 
 | Clé ou secret | Algorithme | Usage | Où (code) | Identifiant | Rotation |
 | --- | --- | --- | --- | --- | --- |
-| `CORE_SECRETS_MASTER_KEY` (256 bits) | AES-256-GCM, nonce aléatoire de 96 bits, en-tête authentifié | coffre des secrets connecteurs, clé d'API du copilote | `core/app/secrets/crypto.py` | en-tête `GSv1` + 8 octets d'empreinte de clé en tête du chiffré | `core/scripts/rotate_secrets_master_key.py`, `docs/runbooks/2026-09-06-rotation-cle-secrets.md` ; rechiffre tout, y compris les chiffrés antérieurs sans en-tête |
+| `CORE_SECRETS_MASTER_KEY` (256 bits) | AES-256-GCM, nonce aléatoire de 96 bits, en-tête authentifié | coffre des secrets connecteurs, clé d'API du copilote | `core/app/secrets/crypto.py` | en-tête `GSv1` + 8 octets d'empreinte de clé en tête du chiffré | `core/scripts/rotate_secrets_master_key.py`, `docs/runbooks/2026-09-06-rotation-cle-secrets.md` ; rechiffre le coffre (`connector_secrets`) et les clés d'API du copilote (`tenant_llm_settings`), y compris les chiffrés antérieurs sans en-tête (`core/app/secrets/rotation.py:30`) |
 | sous-clé de confirmation du copilote | HMAC-SHA256 dérivé de la clé maître | jeton de confirmation d'écriture (10 min) | `core/app/copilot/confirm_token.py` | étiquette `copilot-confirm-write-v1` | suit la clé maître |
 | sous-clé de preuve de travail | HMAC-SHA256 dérivé de la clé maître | défi anti-robot de la collecte publique | `core/app/collect/pow.py` | étiquette `gs-collect-pow-v1` | suit la clé maître |
 | `CORE_EXPORT_TOKEN_SECRET` | JWT HS256 | jeton d'export du worker (budget de rendu + 60 s) | `core/app/auth/export_tokens.py` | `kid` d'en-tête (`core/app/hmac_jwt.py`) | remplacer dans `.env`, redémarrer `core` et `export-worker` ; les jetons en vol expirent en quelques minutes |

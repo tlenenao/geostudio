@@ -380,6 +380,9 @@ ignore_imports = [
     # L8 : le défi de preuve de travail dérive sa clé HMAC de la clé maîtresse du coffre (lecture
     # d'une fonction pure, aucun accès aux secrets stockés) — pas de nouveau secret à configurer.
     "app.collect.pow -> app.secrets.crypto",
+    # D07 : la rotation de la clé maître rechiffre aussi la clé d'API du copilote
+    # (tenant_llm_settings), chiffrée par la même clé — lecture du seul modèle.
+    "app.secrets.rotation -> app.copilot.models",
     # P26.03 : le quota d'items est contrôlé au point unique de création
     # (items.repository.create_item) ; quotas.service n'importe que items.models.
     "app.items.repository -> app.quotas.service",
