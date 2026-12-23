@@ -5,11 +5,16 @@ import { roleLabel } from "../../auth/roleLabel";
 import { Avatar } from "../../ui/kit/Avatar";
 import { Popover } from "../../ui/kit/Popover";
 import { Badge } from "../../ui/kit/Badge";
-import { ConfirmDialog } from "../../ui/kit/ConfirmDialog";
 import { useUnsentCount } from "../../offline/useOutbox";
 import { t } from "../../i18n";
 import { useInstallPrompt } from "../../offline/installPrompt";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+
+// Confirmation rare (saisies non envoyées) : chargée à la demande, hors du chargement initial
+// (filet de taille du bundle : Dialog et son domaine i18n n'y entrent pas pour l'en-tête).
+const ConfirmDialog = lazy(() =>
+  import("../../ui/kit/ConfirmDialog").then((m) => ({ default: m.ConfirmDialog })),
+);
 
 function initials(username: string): string {
   return username.slice(0, 2).toUpperCase();
@@ -57,17 +62,21 @@ export function AccountMenu() {
           </button>
         </div>
       </Popover>
-      <ConfirmDialog
-        open={confirming}
-        title={t("account.signOutUnsentTitle")}
-        message={t("account.signOutUnsentMessage")}
-        confirmLabel={t("account.signOutUnsentConfirm")}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          signOut();
-        }}
-      />
+      {confirming && (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            open={confirming}
+            title={t("account.signOutUnsentTitle")}
+            message={t("account.signOutUnsentMessage")}
+            confirmLabel={t("account.signOutUnsentConfirm")}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false);
+              signOut();
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
