@@ -29,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   0 = unlimited, default), purged daily while keeping the latest row of each item.
 - **Job queue backpressure (Z05)**: once a job type's queue holds `CORE_JOB_QUEUE_MAX_TODO` waiting jobs
   (default 1000, 0 = unlimited; per-queue overrides `CORE_JOB_QUEUE_LIMITS=etl=50,export=200`), new requests get
-  `503 job_queue_full` with `Retry-After: 30` instead of piling up; recovery sweeps are never refused.
+  `503 job_queue_full` with `Retry-After: 30` instead of piling up; recovery sweeps are never refused; a refused request
+  persists nothing (no `pending` report, evaluation, export or index left for a sweep to run later).
 - **Idempotency keys on sensitive writes (Z04)**: `POST /uploads`, `POST /export` and `POST /items/{id}/share-links`
   accept an `Idempotency-Key` header; a retry with the same key returns the original result
   (`Idempotent-Replay: true`) instead of a second job or link, the same key for another request is refused (422

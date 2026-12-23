@@ -32,7 +32,7 @@ from app.configs import repository as configs_repo
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.items import repository as items_repo
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -67,6 +67,7 @@ def evaluate_alert_now_service(session: Session, *, user: User, item_id: str) ->
         if (datetime.now(UTC) - created_at) < timedelta(minutes=_PENDING_RECLAIM_MINUTES):
             return latest.id, False
 
+    check_backpressure(alerts_jobs.evaluate_alert_task)  # avant l'évaluation `pending`
     evaluation = alerts_repo.create_evaluation(
         session, tenant_id=user.tenant_id, alert_rule_item_id=item_id
     )

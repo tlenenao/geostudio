@@ -8,7 +8,9 @@
 - Contre-pression (Z05) : hors `best_effort`, une file (type de job) qui compte déjà
   `CORE_JOB_QUEUE_MAX_TODO` jobs `todo` (surcharge par file : `CORE_JOB_QUEUE_LIMITS`) refuse
   la mise en file : 503 `job_queue_full` + Retry-After. Les balayages (best effort) relancent
-  des lignes déjà acceptées : jamais refusés.
+  des lignes déjà acceptées : jamais refusés. Une route dont la ligne `pending` est reprise par
+  un balayage appelle `check_backpressure(task)` AVANT de la persister : sinon le 503 ne refuse
+  rien (le balayage relance la ligne, le client réessaie, le travail tourne deux fois).
 - Balayage de reprise : `if not enqueue(t, best_effort=True, attempts=1, ...): break`.
 Toute tâche enfilée a un balayage de reprise (piège n°14) ; ce module ne le remplace pas."""
 
@@ -30,7 +32,7 @@ logger = logging.getLogger(__name__)
 QUEUE_FULL_RETRY_AFTER_S = 30
 
 
-def _check_backpressure(task: Any) -> None:
+def check_backpressure(task: Any) -> None:
     queue = getattr(task, "queue", None)
     if not isinstance(queue, str):
         return
@@ -67,7 +69,7 @@ def enqueue(
     **kwargs: Any,
 ) -> bool:
     if not best_effort:
-        _check_backpressure(task)
+        check_backpressure(task)
     target = task.configure(schedule_in=schedule_in) if schedule_in else task
     try:
         defer_resilient(lambda: target.defer(**kwargs), attempts=attempts)

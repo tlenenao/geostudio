@@ -14,7 +14,7 @@ from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.quality import repository as repo
 from app.quality.jobs import run_quality_check_task
 from app.sharing.authorization import can
@@ -73,6 +73,7 @@ def start_quality_check(
             ErrorCode.COLLECTION_HAS_NO_CONSTRAINT_BATCH_RULE,
             "collection has no constraint/batch rule",
         )
+    check_backpressure(run_quality_check_task)  # avant le rapport `pending` (repris par balayage)
     report = repo.create_report(
         session,
         tenant_id=col.tenant_id,
