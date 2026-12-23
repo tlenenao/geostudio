@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native LLM clients for the copilot (REV-542)**: `CORE_LLM_PROVIDER` now also accepts `anthropic` (Messages
+  API, tool use, streaming), `mistral` and `ollama` (native `/api/chat`, NDJSON streaming); hosted APIs default
+  their URL, set `CORE_LLM_MODEL` to the provider's model. Per-organization overrides stay OpenAI-compatible.
 - **Copilot reply streamed word by word (REV-543, REV-548)**: `POST /v1/copilot/turn/stream` emits `token`
   events as the LLM writes (OpenAI-compatible `stream: true`, partial `tool_calls` reassembled; a provider that
   ignores streaming is read as before); an LLM call interrupted by an SSE disconnect or the turn timeout now
