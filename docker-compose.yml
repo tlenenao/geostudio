@@ -374,6 +374,9 @@ services:
       CORE_DB_API_STATEMENT_TIMEOUT_MS: ${CORE_DB_API_STATEMENT_TIMEOUT_MS:-60000}
       CORE_DB_API_IDLE_TX_TIMEOUT_MS: ${CORE_DB_API_IDLE_TX_TIMEOUT_MS:-300000}
       CORE_DB_STATEMENT_TIMEOUT_MS: ${CORE_DB_STATEMENT_TIMEOUT_MS:-60000}
+      # Z05 : contre-pression des files de jobs (503 job_queue_full), cf. .env.example.
+      CORE_JOB_QUEUE_MAX_TODO: ${CORE_JOB_QUEUE_MAX_TODO:-1000}
+      CORE_JOB_QUEUE_LIMITS: ${CORE_JOB_QUEUE_LIMITS:-}
       CORE_HARVEST_EGRESS_ALLOWLIST: ${CORE_HARVEST_EGRESS_ALLOWLIST:-}
       # Plafond de taille de réponse du moissonnage (GAP-59, SP-50) — défaut
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.

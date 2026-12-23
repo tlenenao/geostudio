@@ -234,6 +234,7 @@ class ErrorCode(StrEnum):
     JOB_DE_G_OCODAGE_INTROUVABLE = "job_de_g_ocodage_introuvable"
     JOB_IS_CANNOT_BE_CANCELLED = "job_is_cannot_be_cancelled"
     JOB_NOT_FOUND = "job_not_found"
+    JOB_QUEUE_FULL = "job_queue_full"
     LA_VERSION_N_EST_PLUS_VALIDE_ET_NE_PEUT_PAS_TRE_RESTAUR_E = (
         "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e"
     )

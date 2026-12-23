@@ -54,6 +54,8 @@ config:
   CORE_NOTIFICATIONS_READ_RETENTION_DAYS: "90"
   CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS: "365"
   CORE_RUNS_RETENTION_DAYS: "0"   # 0 = historiques d'exécution conservés sans limite
+  CORE_JOB_QUEUE_MAX_TODO: "1000"   # Z05 : 503 job_queue_full au-delà ; 0 = sans limite
+  CORE_JOB_QUEUE_LIMITS: ""        # surcharges « file=n,file=n »
   CORE_CSP_MODE: "report-only"
   CORE_DB_API_IDLE_TX_TIMEOUT_MS: "300000"
   CORE_DB_API_STATEMENT_TIMEOUT_MS: "60000"
