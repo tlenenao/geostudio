@@ -446,7 +446,16 @@ def _apply_grant(
     dep, audience = issue["dependency"], issue["audience"]
     payload: dict[str, object] = {"fixedFrom": root_id}
     group = audience["type"] == "group"
-    viewer = [GroupShare(groupId=audience["id"], role="viewer")] if group else []
+    # REV-502 : la dépendance n'est jamais ouverte au groupe plus longtemps que la racine.
+    expiry = next(
+        (
+            s.expires_at
+            for s in (sharing_repo.list_shares(session, item_id=root_id) if group else ())
+            if s.group_id == audience["id"]
+        ),
+        None,
+    )
+    viewer = [GroupShare(groupId=audience["id"], role="viewer", expiresAt=expiry)] if group else []
     if dep["type"] == "item":
         if audience["type"] == "anonymous":
             update_item_service(

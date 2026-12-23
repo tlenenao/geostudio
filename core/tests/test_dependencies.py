@@ -914,3 +914,35 @@ def test_tenant_and_anonymous_gaps_share_the_single_publish_fix(world):
     res = apply(world, "alice", a, sorted(set(fixes.values())))
     assert res["skipped"] == [] and len(res["applied"]) == 2
     assert access(report(world, "alice", a)) == []
+
+
+@pytest.mark.parametrize("dep_kind", ["item", "collection"])
+def test_group_grant_inherits_the_expiry_of_the_root_share(world, dep_kind):
+    """REV-502 : le partage accordé à la dépendance expire avec celui de la racine (jamais
+    au-delà) ; la dépendance n'est pas ouverte plus longtemps que l'item qui la rend."""
+    expiry = datetime(2099, 6, 1)
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"))
+        root = m if dep_kind == "collection" else item(s, world, "app", "App", app_config(m))
+        s.add(
+            ItemShare(
+                item_id=root,
+                group_id=world["group"],
+                tenant_id=world["tenant"],
+                role="viewer",
+                expires_at=expiry,
+            )
+        )
+        s.commit()
+    dep = "parcelles" if dep_kind == "collection" else m
+    fix = f"grant:{dep_kind}:{dep}:group:{world['group']}"
+    assert apply(world, "alice", root, [fix])["applied"] == [fix]
+    model, col = (
+        (CollectionShare, CollectionShare.collection_id)
+        if dep_kind == "collection"
+        else (ItemShare, ItemShare.item_id)
+    )
+    with world["Session"]() as s:
+        rows = s.scalars(select(model).where(col == dep)).all()
+        assert {(r.group_id, r.expires_at) for r in rows} == {(world["group"], expiry)}

@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
+- **Dependency engine (REV-501, REV-502, REV-504)**: the tenant dependency graph is cached until an item,
+  collection or config changes (20 000 configs: 0.66 s → 0.01 s); a group grant applied to a dependency expires
+  with the root item's share to that group; applying fixes refreshes item lists, impact and publish checks.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
 ### Security
