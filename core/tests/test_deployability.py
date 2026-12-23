@@ -4064,7 +4064,7 @@ def test_role_passwords_are_generated_by_every_script_that_writes_an_env():
     for name in ("install.sh", "upgrade.sh"):
         text = (REPO / "scripts" / name).read_text()
         assert re.search(r"^\s*ensure_generated_secrets$", text, flags=re.M), name
-    for name in ("drill.sh", "ha-failover.sh"):
+    for name in ("drill.sh", "ha-failover.sh", "chaos.sh"):
         assert "$(role_password_lines)" in (REPO / "scripts/replay" / name).read_text(), name
 
 

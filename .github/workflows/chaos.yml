@@ -1,0 +1,51 @@
+name: Chaos
+
+# T07 : arrêt brutal (`docker kill`) du worker, de PgBouncer et de MinIO en plein import, sur
+# stack JETABLE (projet compose dédié, images publiées `edge`). Échoue si un job reste non
+# terminal, si un job procrastinate reste orphelin, si un worker ne revient pas seul ou si un
+# import neuf n'aboutit pas après la panne (cf. scripts/replay/chaos_probe.py).
+on:
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: chaos
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker-mirror
+      - name: Chaos (worker, pgbouncer, minio)
+        env:
+          CHAOS_IMAGE_TAG: edge
+          CHAOS_KEEP: "1"  # runner éphémère : la stack reste pour les journaux d'échec
+        run: scripts/replay/chaos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: chaos-result
+          path: .replay-results/chaos/result.json
+          if-no-files-found: warn
+      - name: Journaux des services en cas d'échec
+        if: failure()
+        run: for c in $(docker ps -aq --filter label=com.docker.compose.project=chaos); do docker logs --tail=80 "$c" 2>&1 | sed "s/^/[$c] /"; done
+      - name: Signaler l'échec (issue chaos)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NOTIFY_LABEL: chaos
+          NOTIFY_TITLE: Tests de chaos en échec
+        run: scripts/ci/notify-drill-failure.sh

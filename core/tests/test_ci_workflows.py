@@ -303,3 +303,19 @@ def test_e2e_flaky_replays_nightly_and_proposes_quarantine():
     notify = wf["jobs"]["notify"]
     assert "schedule" in notify["if"] and notify["permissions"]["issues"] == "write"
     assert "notify-drill-failure.sh" in " ".join(s.get("run", "") for s in notify["steps"])
+
+
+def test_chaos_runs_weekly_on_published_images_and_reports_failures():
+    """T07 : les tests de chaos (scripts/replay/chaos.sh) tournent chaque semaine et sur
+    demande, sans entrée libre réinjectée dans un run:, et un échec ouvre/commente une issue."""
+    wf = _load("chaos.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert "pull_request_target" not in on and wf["permissions"] == {}
+    job = wf["jobs"]["chaos"]
+    assert job["timeout-minutes"] <= 60
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    assert "scripts/replay/chaos.sh" in runs and "notify-drill-failure.sh" in runs
+    assert "${{" not in runs
+    notify = next(s for s in job["steps"] if "notify-drill-failure.sh" in s.get("run", ""))
+    assert notify["if"] == "failure()" and notify["env"]["NOTIFY_LABEL"] == "chaos"

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Chaos tests** (`scripts/replay/chaos.sh`, weekly `chaos.yml`): the worker, PgBouncer and MinIO are killed in the
+  middle of an import on a disposable stack; the interrupted job must end terminal, no procrastinate job may stay
+  orphaned, workers must come back on their own and a fresh import must succeed.
 - **Frozen SQL plans** (`core/tests/test_sql_plans_frozen.py`): the 20 hottest repository queries are captured
   from the real functions, EXPLAINed and compared to `core/tests/sql_plans/hot_queries.json`; any Seq Scan outside
   a reasoned allowlist fails.
