@@ -172,7 +172,11 @@ def test_rest_surface_ids_feeds_the_reachability_facts():
     # +2 GEO-14 (schemas index, schemas/{kind}) ; +1 SHELL-10 (schemas/widgets) ;
     # +2 DEPS (items/{id}/dependencies, dependencies/fixes) ; -1 DEPS (sharing/propagate retiré)
     # +1 P20 (styles/qgs/import)
-    assert len(ids) == 298
+    # +18 fusion du plan post-nuit : OGC Processes 5 (processes x2, execution, jobs x2), raster
+    # map/coverage/references 3, quality-score, config revision, items metadata, live
+    # collections, export gpkg, geocode results PATCH, alerts acknowledge, me/sign-out,
+    # tileset3d from-collection, webhooks rotate-secret ; admin-tools session GET -> POST (0)
+    assert len(ids) == 316
     # +16 vague 4 ARC (webhooks/déclencheurs 9, impact/lineage 4, retry + reader-state 3) ;
     # +5 lot 4b (basemaps 3, geocode jobs 2) ;
     # +2 lot 1 (admin api-keys, REV-366) ; +10 vague 5 ARC (raster 6, routage 4) ;
