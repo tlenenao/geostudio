@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **WFS-T out of scope (I05, ADR 0046)**: `/v1/ows/wfs` stays read-only (`ImplementsTransactionalWFS` = FALSE);
+  writes go through OGC API Features Part 4. The OpenAPI description of `GET /v1/conformance` says so.
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.

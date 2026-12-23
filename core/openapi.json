@@ -24464,6 +24464,7 @@
     },
     "/v1/conformance": {
       "get": {
+        "description": "Classes de conformit\u00e9 OGC annonc\u00e9es, chacune adoss\u00e9e \u00e0 une preuve ex\u00e9cut\u00e9e (ADR 0032).\n\nWFS-T (WFS 2.0 transactionnel) est hors p\u00e9rim\u00e8tre (ADR 0046) : `/v1/ows/wfs` est en lecture\nseule (`ImplementsTransactionalWFS` = FALSE). L'\u00e9criture passe par OGC API Features Part 4,\n`http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete`.",
         "operationId": "conformance_v1_conformance_get",
         "responses": {
           "200": {

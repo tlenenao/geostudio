@@ -1513,7 +1513,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Conformance */
+        /**
+         * Conformance
+         * @description Classes de conformité OGC annoncées, chacune adossée à une preuve exécutée (ADR 0032).
+         *
+         *     WFS-T (WFS 2.0 transactionnel) est hors périmètre (ADR 0046) : `/v1/ows/wfs` est en lecture
+         *     seule (`ImplementsTransactionalWFS` = FALSE). L'écriture passe par OGC API Features Part 4,
+         *     `http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete`.
+         */
         get: operations["conformance_v1_conformance_get"];
         put?: never;
         post?: never;

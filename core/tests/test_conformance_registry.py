@@ -54,3 +54,20 @@ def test_ets_and_stac_evidence_is_run_by_the_ci_script():
 def test_ets_images_are_pinned_by_digest():
     for image in re.findall(r"ogccite/[a-z0-9-]+[^\s\"]*", CI_SCRIPT.read_text()):
         assert "@sha256:" in image, image
+
+
+def test_wfs_t_is_out_of_scope_and_said_so():
+    """I05 / ADR 0046 : WFS-T hors périmètre. La capacité WFS le déclare (contrainte FALSE, aucune
+    opération Transaction) et la description de /conformance renvoie à OGC API Features Part 4."""
+    from app.main import create_app
+    from app.ows import wfs
+
+    caps = wfs.capabilities("http://h/v1/ows/wfs", "t", [])
+    assert '<ows:Operation name="Transaction">' not in caps
+    assert (
+        '<ows:Constraint name="ImplementsTransactionalWFS"><ows:NoValues/>'
+        "<ows:DefaultValue>FALSE</ows:DefaultValue>"
+    ) in caps
+    doc = create_app().openapi()["paths"]["/v1/conformance"]["get"]["description"]
+    assert "WFS-T" in doc and "ADR 0046" in doc
+    assert "ogcapi-features-4/1.0/conf/create-replace-delete" in doc

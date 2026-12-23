@@ -15,7 +15,7 @@
 3. **ETS exécutées (job `ogc-conformance`) :** `ogcapi-features-1.0` (Part 1 + Part 2), `ogcapi-tiles-1.0`,
    `wms13` (informative : le WMS n'a pas de `/conformance`). Images et digests : script CI.
 4. **Frontières gelées (non comblées en 1.0) :** WFS 2.0 = lecture seule, une `typeName`, pas de
-   WFS-T (l'écriture est OGC API Features Part 4, ADR 0018) ; WMS = rendu « aperçu » sans étiquettes
+   WFS-T (l'écriture est OGC API Features Part 4, ADR 0018 ; décision dédiée : ADR 0046) ; WMS = rendu « aperçu » sans étiquettes
    ni antialiasing (GEO-12) ; pas de FeatureServer, pas de WCS, pas de CSW ; un seul TMS
    (WebMercatorQuad) ; cql2-json non supporté.
 5. **STAC :** chaque item vecteur porte un asset `data` (entité GeoJSON via OGC API Features) ; les
