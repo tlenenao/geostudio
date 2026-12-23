@@ -2,65 +2,65 @@
   "blocks": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "reason": "bad_response",
-      "until": 1798005381.783774
+      "until": 1798033280.2592463
     },
     "gemini/gemini-3.6-flash": {
       "reason": "server",
-      "until": 1798005363.5148752
+      "until": 1798033280.5967958
     },
     "gemini/gemini-3.8-flash": {
       "reason": "server",
-      "until": 1798005335.7541397
+      "until": 1798033261.7967582
     },
     "groq/openai/gpt-oss-120b": {
       "reason": "auth",
-      "until": 1798026703.5041723
+      "until": 1798054554.1766403
     },
     "groq/openai/gpt-oss-20b": {
       "reason": "auth",
-      "until": 1798026703.5246212
+      "until": 1798054554.1899376
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
-      "reason": "bad_response",
-      "until": 1798005403.4789202
+      "reason": "server",
+      "until": 1798033253.3879962
     }
   },
   "obs": {},
   "usage": {
     "gemini/gemini-3.1-flash-lite": {
       "rpd": {
-        "start": 1797926400,
-        "used": 5
+        "start": 1798012800,
+        "used": 2
       },
       "rpm": {
-        "start": 1798005000,
+        "start": 1798032960,
         "used": 1
       },
       "tpd": {
-        "start": 1797926400,
-        "used": 39316
+        "start": 1798012800,
+        "used": 8001
       },
       "tpm": {
-        "start": 1798005000,
-        "used": 1929
+        "start": 1798032960,
+        "used": 704
       }
     },
     "gemini/gemini-3.5-flash-lite": {
       "rpd": {
-        "start": 1797926400,
-        "used": 5
+        "start": 1798012800,
+        "used": 2
       },
       "rpm": {
-        "start": 1798005000,
+        "start": 1798032960,
         "used": 1
       },
       "tpd": {
-        "start": 1797926400,
-        "used": 36069
+        "start": 1798012800,
+        "used": 12470
       },
       "tpm": {
-        "start": 1798005000,
-        "used": 658
+        "start": 1798032960,
+        "used": 4474
       }
     },
     "gemini/gemini-3.6-flash": {

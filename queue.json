@@ -2,29 +2,6 @@
   "dropped": [],
   "jobs": [
     {
-      "attempts": 2,
-      "created": 1797983252.1613855,
-      "id": "triage:294",
-      "params": {
-        "number": 294
-      },
-      "priority": 20,
-      "skips": 0,
-      "type": "triage_issue"
-    },
-    {
-      "attempts": 1,
-      "created": 1797965471.184819,
-      "id": "audit:shell:security",
-      "params": {
-        "module": "shell",
-        "theme": "security"
-      },
-      "priority": 10,
-      "skips": 2,
-      "type": "audit_module"
-    },
-    {
       "attempts": 1,
       "created": 1797965471.184819,
       "id": "audit:shell:tests",
@@ -33,7 +10,7 @@
         "theme": "tests"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -45,7 +22,19 @@
         "theme": "security"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 2,
+      "created": 1797965471.184819,
+      "id": "audit:shell:security",
+      "params": {
+        "module": "shell",
+        "theme": "security"
+      },
+      "priority": 10,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -57,7 +46,7 @@
         "theme": "docs-drift"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -69,7 +58,7 @@
         "theme": "concurrency"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -81,7 +70,7 @@
         "theme": "i18n-a11y"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -93,7 +82,7 @@
         "theme": "correctness"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -105,7 +94,7 @@
         "theme": "security"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -117,7 +106,7 @@
         "theme": "tests"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     }
   ]

@@ -1,4 +1,22 @@
 {
+  "0701a0ef40031e73": {
+    "finding": {
+      "claim": "issue n°294 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798032980.5993748,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "0c26f14a97825d97": {
     "finding": {
       "claim": "Le script de mesure des tuiles mentionne une variable d'environnement 'DATABASE_URL' dans sa documentation, mais le code utilise 'make_engine(os.environ[\"DATABASE_URL\"])' sans vérifier sa présence, ce qui provoquera une KeyError explicite au lieu d'une erreur documentée.",
@@ -33,6 +51,24 @@
     "reason": "",
     "status": "confirmed"
   },
+  "0ebab25514bfca5c": {
+    "finding": {
+      "claim": "issue n°278 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798032980.5993748,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "220dfd0cb2ec7799": {
     "finding": {
       "claim": "issue n°280 : valid",
@@ -47,6 +83,34 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "3a73e7abf3fdbf83": {
+    "finding": {
+      "claim": "L'issue n°294 affirme que core/pyproject.toml est resté à la version 0.1.0 alors que la release courante est 0.2.0+.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 3,
+          "line_start": 3,
+          "path": "core/pyproject.toml",
+          "quote": "version = \"0.6.0\""
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Vérification du fichier core/pyproject.toml",
+      "severity": "low"
+    },
+    "first_seen": 1798032980.5993748,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"
@@ -114,6 +178,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "75238a0222251df4": {
+    "finding": {
+      "claim": "issue n°277 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798032980.5993748,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "759fd91e6b858103": {
     "finding": {
       "claim": "issue n°310 : valid",
@@ -142,6 +224,24 @@
       "severity": "low"
     },
     "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "8e6f3eb1a4a39599": {
+    "finding": {
+      "claim": "issue n°320 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798032980.5993748,
     "human": null,
     "models": [],
     "notes": [
