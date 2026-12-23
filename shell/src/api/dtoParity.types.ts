@@ -80,6 +80,7 @@ import type {
   PopupField,
   SecretSummary,
   TenantBasemapOut,
+  QgsSkippedLayer,
   WidgetItem,
 } from "./types";
 
@@ -148,6 +149,7 @@ export type _CollectionColumnProfile = Received<CollectionColumnProfile, G["Colu
 export type _CollectionRelation = Received<CollectionRelation, G["RelationOut"]>;
 export type _AttachmentSummary = Received<AttachmentSummary, G["AttachmentRead"]>;
 export type _TenantBasemapOut = Received<TenantBasemapOut, G["BasemapOut"]>;
+export type _QgsSkippedLayer = Received<QgsSkippedLayer, G["QgsSkippedLayer"]>;
 export type _SecretSummary = Received<SecretSummary, G["ConnectorSecretOut"]>;
 export type _HarvestSourceCreateInput = Sent<HarvestSourceCreateInput, G["HarvestSourceCreate"]>;
 export type _HarvestSourcePatchInput = Sent<HarvestSourcePatchInput, G["HarvestSourcePatch"]>;

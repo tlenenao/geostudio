@@ -11,6 +11,7 @@ import {
 } from "./geojsonIntrospect";
 import { LayerFilterEditor } from "./LayerFilterEditor";
 import { LayerPicker } from "./LayerPicker";
+import { QgsProjectImport } from "./QgsProjectImport";
 import { MapStyleTransfer } from "./MapStyleTransfer";
 import { isHostedCollectionUrl } from "./hostedCoreUrl";
 import { MapSymbologyEditor } from "./MapSymbologyEditor";
@@ -715,6 +716,7 @@ export function LayersPanel({
         <LayerPicker onAdd={(layer) => onChange([...layers, layer])} />
       </div>
       <MapStyleTransfer layers={layers} onChange={onChange} />
+      <QgsProjectImport onAdd={(added) => onChange([...layers, ...added])} />
     </div>
   );
 }

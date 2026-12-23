@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **QGIS project import (REV-541)**: the layers panel imports a `.qgs` or `.qgz` project through
+  `POST /v1/styles/qgs/import`; XYZ and WMS sources become raster layers and remote GeoJSON a feature layer, in
+  QGIS tree order and visibility. Local files and databases, authenticated sources (credentials are never copied)
+  and WMTS/WFS/ArcGIS sources are listed as skipped with their reason. Hidden when external services are off.
 - **Agentic bench on native LLM clients (REV-484)**: `BENCH_LLM_PROVIDER` (`openai`, `anthropic`, `mistral`,
   `ollama`) selects the client, `BENCH_LLM_API_URL` is optional for hosted APIs; first real local measurement
   (Ollama, 7-8B open models: 20 % and 12 %, gate red) in `docs/revue/2026-12-23-banc-agentique-mesure-reelle.md`.
