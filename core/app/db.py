@@ -10,12 +10,27 @@ class Base(DeclarativeBase):
     pass
 
 
+def psycopg_url(url: str) -> str:
+    """Le cœur ne parle à PostgreSQL qu'avec psycopg 3 : ses gardes d'erreur lisent
+    `exc.orig.sqlstate`, que psycopg2 n'expose pas (il a `pgcode`). Or `postgresql://` sans
+    pilote sélectionne psycopg2 sous SQLAlchemy : `rls_scope` masquait alors l'erreur SQL
+    d'origine par l'échec du RESET ROLE (25P02 non reconnu). On normalise l'URL nue et on
+    refuse tout autre pilote."""
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError(
+            "DATABASE_URL doit être une URL postgresql:// ou postgresql+psycopg:// "
+            "(seul PostgreSQL via psycopg 3 est supporté)"
+        )
+    return url
+
+
 def make_engine(
     url: str, *, statement_timeout_ms: int = 0, idle_in_transaction_timeout_ms: int = 0
 ) -> Engine:
     """CORE-05 : PostgreSQL seulement (tests compris, via la fixture core_db)."""
-    if not url.startswith("postgresql"):
-        raise ValueError("DATABASE_URL doit être une URL postgresql:// (seul PostgreSQL supporté)")
+    url = psycopg_url(url)
     # PgBouncer en pool transaction : l'autoprepare de psycopg3 nomme des statements côté
     # serveur qui entrent en collision d'un backend à l'autre (DuplicatePreparedStatement).
     # pre_ping : les Engines en cache survivent à un redémarrage de pgbouncer/postgres.

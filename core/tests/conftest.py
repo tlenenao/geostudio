@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from hypothesis import settings as _hyp_settings
 from sqlalchemy import Engine, create_engine, event, text
 
-from app.db import Base, core_table_names, make_session_factory
+from app.db import Base, core_table_names, make_session_factory, psycopg_url
 from app.tile_proxy import clear_cache as _clear_tile_proxy_cache
 
 # v0.3-A : profil unique des oracles — reproductible (derandomize), aucune base
@@ -73,6 +73,11 @@ os.environ.setdefault("CORE_DEFAULT_ROLE", "creator")
 # AUD-029 : la suite exerce le corps du run en processus (monkeypatch) ; l'isolation réelle
 # est testée explicitement (tests/test_pipeline_isolation.py, test_pipeline_jobs_isolation.py).
 os.environ.setdefault("CORE_ETL_RUN_ISOLATION", "inline")
+# Même pilote que le cœur pour toute la suite (fixtures et lectures directes de la variable) :
+# une URL `postgresql://` y sélectionnait psycopg2 et faisait échouer
+# test_scope_preserves_original_sql_error, longtemps classé « intermittent ».
+if os.environ.get("CORE_TEST_DATABASE_URL"):
+    os.environ["CORE_TEST_DATABASE_URL"] = psycopg_url(os.environ["CORE_TEST_DATABASE_URL"])
 
 from app.settings import reset_settings  # noqa: E402
 
