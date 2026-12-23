@@ -1,0 +1,28 @@
+// M04 (#276) : code mort du shell. Porte CI = fichiers orphelins et dépendances
+// (--include files,dependencies,unlisted) ; les exports inutilisés restent un
+// rapport (arbitrage : docs/revue/2026-12-23-code-mort-m04.md).
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    // Servis tels quels par nginx/vite (URL au runtime), jamais importés.
+    "public/**",
+    "env-config.template.js",
+    // Vérifiés par tsc seul (assertions de parité de types).
+    "src/api/*Parity.types.ts",
+    // Chargé par URL (moduleUrl) dans LazyWcHost/registerExtensionWidget.test.tsx.
+    "src/builder/extensions/__fixtures__/dummyLazyWidget.ts",
+    // Configuration passée en argument par ci.yml (npx vitest --config).
+    "scripts/vitest.scripts.config.mjs",
+  ],
+  "ignoreDependencies": [
+    // Pair requis de @deck.gl/core, chargé par deck.gl lui-même.
+    "@luma.gl/webgl",
+    // commitlint.config.js est à la racine du dépôt, hors du projet shell.
+    "@commitlint/cli",
+    "@commitlint/config-conventional",
+    // Lu depuis node_modules/lucide-static/icons par scripts/gen-lucide-icons.mjs.
+    "lucide-static",
+    // Dépendance transitive de maplibre-gl, importée par 3 tests (types de style).
+    "@maplibre/maplibre-gl-style-spec",
+  ],
+}

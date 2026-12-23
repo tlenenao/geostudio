@@ -24,7 +24,7 @@ from app.db import Base, make_session_factory, request_scoped_session
 from app.items import repository as items_repo
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 pytestmark = pytest.mark.postgis
 
@@ -81,15 +81,7 @@ def app_client(core_db, monkeypatch, pg_engine):
             )
         )
         tenant = get_or_create_default_tenant(s)
-        mock_user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(s, tenant_id=tenant.id)
         s.add_all(
             [
                 Collection(

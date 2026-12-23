@@ -226,6 +226,11 @@ else:
 _FAKE_CURL = r"""#!/bin/sh
 echo "curl $*" >> "$FAKE_BIN_LOG"
 [ "${FAKE_CURL_FAIL:-0}" = "1" ] && exit 22
+# Bundle M01 : curl sans -f, -w '%{http_code}' ; 404 = absent, 000 + code d'erreur = réseau.
+case "$*" in *.sigstore.json*)
+  [ "${FAKE_CURL_NO_BUNDLE:-0}" = "1" ] && { printf 404; exit 0; }
+  [ "${FAKE_CURL_BUNDLE_NETERR:-0}" = "1" ] && { printf 000; exit 6; } ;;
+esac
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
 v=$(printf '%s' "$*" | sed -n 's|.*/download/\([^/]*\)/.*|\1|p')
@@ -233,11 +238,14 @@ img=ghcr.io/tlenenao/geostudio
 [ -n "$out" ] && printf '%s\n' "# geostudio-version: $v" services: \
   "  backup:" "    image: $img-backup@sha256:$(printf %064d 1)" \
   "  core:" "    image: $img-core@sha256:$(printf %064d 0)" > "$out"
+case "$*" in *http_code*) printf 200 ;; esac
 exit 0
 """
 
 _FAKE_COSIGN = r"""#!/bin/sh
 echo "cosign $*" >> "$FAKE_BIN_LOG"
+# FAKE_COSIGN_FAIL = images non signées ; FAKE_COSIGN_BLOB_FAIL = compose épinglé (M01).
+if [ "$1" = "verify-blob" ]; then [ "${FAKE_COSIGN_BLOB_FAIL:-0}" = "1" ] && exit 1; exit 0; fi
 [ "${FAKE_COSIGN_FAIL:-0}" = "1" ] && exit 1
 exit 0
 """
@@ -1519,6 +1527,98 @@ def test_fetch_digests_says_curl_is_missing(tmp_path):
         text=True,
     )
     assert result.returncode == 1 and "curl introuvable" in result.stderr
+
+
+def _fetch(tmp_path, fake_bin_path, version="v1.2.3", **env):
+    bin_dir, log = fake_bin_path
+    full = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_BIN_LOG": str(log)}
+    full.pop("GEOSTUDIO_VERIFY_SIGNATURES", None)
+    full.pop("GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS", None)
+    result = subprocess.run(
+        ["bash", "-c", f'source "{REPO}/scripts/lib/common.sh"; fetch_digests {version}'],
+        cwd=tmp_path,
+        env={**full, **env},
+        capture_output=True,
+        text=True,
+    )
+    return result, log.read_text()
+
+
+def test_fetch_digests_verifies_the_cosign_bundle_of_the_pinned_compose(tmp_path, fake_bin_path):
+    """M01 : le compose épinglé est signé par release.yml ; vérifié avant d'être adopté."""
+    result, log = _fetch(tmp_path, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "releases/download/v1.2.3/docker-compose.digests.yml.sigstore.json" in log
+    blob = next(line for line in log.splitlines() if line.startswith("cosign verify-blob"))
+    assert "--bundle docker-compose.digests.yml.sigstore.json" in blob
+    assert "release\\.yml@refs/tags/v" in blob and "docker-compose.digests.yml.new" in blob
+    assert (tmp_path / "docker-compose.digests.yml").exists()
+    assert not list(tmp_path.glob("*.sigstore.json")) and not list(tmp_path.glob("*.new"))
+
+
+def test_fetch_digests_refuses_a_compose_whose_bundle_does_not_verify(tmp_path, fake_bin_path):
+    (tmp_path / "docker-compose.digests.yml").write_text("# previous\n")
+    result, _ = _fetch(tmp_path, fake_bin_path, FAKE_COSIGN_BLOB_FAIL="1")
+    assert result.returncode == 1
+    assert "Signature" in result.stderr and "docs.sigstore.dev" in result.stderr
+    assert not (tmp_path / "docker-compose.digests.yml").exists()
+    assert not list(tmp_path.glob("*.sigstore.json")) and not list(tmp_path.glob("*.new"))
+
+
+@pytest.mark.parametrize("version", ["v0.6.0", "v0.2.0-rc4"])
+def test_fetch_digests_warns_on_a_release_older_than_the_signed_assets(
+    tmp_path, fake_bin_path, version
+):
+    """Releases antérieures à M01 (<= v0.6.0) : pas de bundle, avertissement."""
+    result, log = _fetch(tmp_path, fake_bin_path, version, FAKE_CURL_NO_BUNDLE="1")
+    assert result.returncode == 0, result.stderr
+    assert "non signé" in result.stderr and "verify-blob" not in log
+    assert (tmp_path / "docker-compose.digests.yml").exists()
+
+
+def test_fetch_digests_refuses_a_recent_release_without_bundle(tmp_path, fake_bin_path):
+    """Revue M01 : bundle supprimé + compose aux anciens digests = rétrogradation, refusée."""
+    (tmp_path / "docker-compose.digests.yml").write_text("# previous\n")
+    result, log = _fetch(tmp_path, fake_bin_path, "v0.6.1", FAKE_CURL_NO_BUNDLE="1")
+    assert result.returncode == 1
+    assert "GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS" in result.stderr and "verify-blob" not in log
+    assert not (tmp_path / "docker-compose.digests.yml").exists()
+    assert not list(tmp_path.glob("*.sigstore.json")) and not list(tmp_path.glob("*.new"))
+
+
+def test_fetch_digests_accepts_a_recent_release_without_bundle_on_explicit_opt_out(
+    tmp_path, fake_bin_path
+):
+    result, _ = _fetch(
+        tmp_path,
+        fake_bin_path,
+        "v0.7.0",
+        FAKE_CURL_NO_BUNDLE="1",
+        GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS="1",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "non signé" in result.stderr
+
+
+def test_fetch_digests_does_not_take_a_network_error_for_a_missing_bundle(tmp_path, fake_bin_path):
+    """Erreur réseau / 5xx sur le bundle : arrêt, même avec l'opt-out des releases non signées."""
+    for version in ("v0.6.0", "v0.7.0"):
+        result, log = _fetch(
+            tmp_path,
+            fake_bin_path,
+            version,
+            FAKE_CURL_BUNDLE_NETERR="1",
+            GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS="1",
+        )
+        assert result.returncode == 1, version
+        assert "injoignable" in result.stderr and "verify-blob" not in log
+        assert not (tmp_path / "docker-compose.digests.yml").exists()
+
+
+def test_fetch_digests_skips_the_bundle_check_when_signatures_are_disabled(tmp_path, fake_bin_path):
+    result, log = _fetch(tmp_path, fake_bin_path, GEOSTUDIO_VERIFY_SIGNATURES="0")
+    assert result.returncode == 0, result.stderr
+    assert "verify-blob" not in log
 
 
 def test_install_generates_the_database_role_passwords(install_workdir, fake_bin_path):

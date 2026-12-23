@@ -1,59 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 
-import pytest
-from fastapi.testclient import TestClient
-
-from app import db
-from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.items import repository as items_repo
-from app.main import create_app
 from app.sharing.models import Group, GroupMember, ItemShare
-from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def app_client(core_db, monkeypatch, tmp_path):
-    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
-    # l'app partagent la même base de test (core_db).
-    db_url = core_db
-    monkeypatch.setenv("DATABASE_URL", db_url)
-    engine = make_engine(db_url)
-    init_db(engine)
-    Session = make_session_factory(engine)
-
-    with Session() as setup_session:
-        tenant = get_or_create_default_tenant(setup_session)
-        # CORE_AUTH_MODE=mock always resolves this exact identity (see
-        # app/auth/dependency.py's mock branch and MockTokenVerifier).
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
-        setup_session.commit()
-
-    app = create_app()
-
-    def override_session():
-        with request_scoped_session(Session) as session:
-            yield session
-
-    app.dependency_overrides[db.get_session] = override_session
-
-    test_client = TestClient(app, base_url="http://localhost:8200")
-    test_client.session_factory = Session  # type: ignore[attr-defined]
-    test_client.tenant = tenant  # type: ignore[attr-defined]
-    test_client.mock_user = mock_user  # type: ignore[attr-defined]
-    yield test_client
-    engine.dispose()
+from tests import factories
 
 
 def call_tool(test_client, name: str, arguments: dict) -> dict:
@@ -120,21 +71,13 @@ def call_tool_raw(test_client, name: str, arguments: dict) -> dict:
     return payload["result"]
 
 
-def _seed_item(test_client, *, owner_id, title="Item") -> str:
-    with test_client.session_factory() as session:
-        item = items_repo.create_item(
-            session,
-            tenant_id=test_client.tenant.id,
-            owner_id=owner_id,
-            resource_type="app",
-            title=title,
-        )
-        session.commit()
-        return item.id
-
-
 def test_list_items_returns_owned_items(app_client):
-    _seed_item(app_client, owner_id=app_client.mock_user.id, title="Mine")
+    factories.seed_item(
+        app_client.session_factory,
+        tenant_id=app_client.tenant.id,
+        owner_id=app_client.mock_user.id,
+        title="Mine",
+    )
 
     with app_client:
         result = call_tool(app_client, "list_items", {"scope": "mine"})
@@ -144,7 +87,12 @@ def test_list_items_returns_owned_items(app_client):
 
 
 def test_get_item_returns_owned_item(app_client):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id, title="Mine")
+    item_id = factories.seed_item(
+        app_client.session_factory,
+        tenant_id=app_client.tenant.id,
+        owner_id=app_client.mock_user.id,
+        title="Mine",
+    )
 
     with app_client:
         result = call_tool(app_client, "get_item", {"itemId": item_id})
@@ -158,7 +106,12 @@ def test_get_item_reports_true_permissions_for_the_owner(app_client):
     permissions réelles de l'appelant, pas le repli conservateur
     `PUBLIC_READ_ONLY` (qui rapporterait `write: false` même pour le
     propriétaire)."""
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id, title="Mine")
+    item_id = factories.seed_item(
+        app_client.session_factory,
+        tenant_id=app_client.tenant.id,
+        owner_id=app_client.mock_user.id,
+        title="Mine",
+    )
 
     with app_client:
         result = call_tool(app_client, "get_item", {"itemId": item_id})
@@ -186,7 +139,12 @@ def test_get_item_invisible_to_a_stranger_errors(app_client):
         )
         session.commit()
         stranger_id = stranger.id
-    item_id = _seed_item(app_client, owner_id=stranger_id, title="Not mine")
+    item_id = factories.seed_item(
+        app_client.session_factory,
+        tenant_id=app_client.tenant.id,
+        owner_id=stranger_id,
+        title="Not mine",
+    )
 
     with app_client:
         error_text = call_tool_expecting_error(app_client, "get_item", {"itemId": item_id})
@@ -243,7 +201,12 @@ def test_get_item_never_returns_a_thumbnail_url_to_an_mcp_caller(app_client):
     # tool ne doit donc plus jamais produire cette URL, même quand l'item a
     # bien une miniature (contrôle : la même donnée, lue via REST, la
     # renvoie).
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id, title="Avec miniature")
+    item_id = factories.seed_item(
+        app_client.session_factory,
+        tenant_id=app_client.tenant.id,
+        owner_id=app_client.mock_user.id,
+        title="Avec miniature",
+    )
     with app_client.session_factory() as session:
         items_repo.set_thumbnail_key(
             session,
@@ -264,7 +227,12 @@ def test_get_item_never_returns_a_thumbnail_url_to_an_mcp_caller(app_client):
 
 
 def test_list_items_never_returns_a_thumbnail_url_to_an_mcp_caller(app_client):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id, title="Avec miniature")
+    item_id = factories.seed_item(
+        app_client.session_factory,
+        tenant_id=app_client.tenant.id,
+        owner_id=app_client.mock_user.id,
+        title="Avec miniature",
+    )
     with app_client.session_factory() as session:
         items_repo.set_thumbnail_key(
             session,

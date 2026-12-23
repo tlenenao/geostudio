@@ -20,6 +20,7 @@ from app.db import Base, make_session_factory
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+from tests import factories
 from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 pytestmark = pytest.mark.postgis
@@ -46,15 +47,7 @@ def app_client(core_db, monkeypatch, pg_engine):
         tenant = get_or_create_default_tenant(setup_session)
         # CORE_AUTH_MODE=mock always resolves this exact identity (see
         # app/auth/dependency.py's mock branch and MockTokenVerifier).
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id)
         setup_session.commit()
 
     app = create_app()

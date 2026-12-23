@@ -9,7 +9,7 @@ from app.items import repository as items_repo
 from app.main import create_app
 from app.reports import repository as reports_repo
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error
 
 
@@ -24,15 +24,7 @@ def app_client(core_db, monkeypatch, tmp_path):
     Session = make_session_factory(engine)
     with Session() as setup_session:
         tenant = get_or_create_default_tenant(setup_session)
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id)
         setup_session.commit()
         tenant_id, user_id = tenant.id, mock_user.id
 

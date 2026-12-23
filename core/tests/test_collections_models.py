@@ -1,19 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 from app.collections.models import Collection
-from app.db import init_db, make_engine, make_session_factory
 from app.sharing.models import CollectionShare
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _session_factory(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def test_collection_row_roundtrip(core_db):
-    Session = _session_factory(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -44,7 +38,7 @@ def test_collection_row_roundtrip(core_db):
 
 
 def test_user_is_admin_defaults_false(core_db):
-    Session = _session_factory(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -71,7 +65,7 @@ def test_collection_share_composite_pk(core_db):
 
 
 def test_collection_row_stores_feature_count(core_db):
-    Session = _session_factory(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -105,7 +99,7 @@ def test_collection_row_stores_feature_count(core_db):
 def test_create_collection_defaults_feature_count_to_none(core_db):
     from app.collections.repository import create_collection
 
-    Session = _session_factory(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -136,7 +130,7 @@ def test_create_collection_defaults_feature_count_to_none(core_db):
 def test_create_collection_stores_feature_count(core_db):
     from app.collections.repository import create_collection
 
-    Session = _session_factory(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(

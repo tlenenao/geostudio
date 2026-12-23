@@ -13,7 +13,7 @@ from app.db import init_db, make_engine, make_session_factory, request_scoped_se
 from app.items.models import Item
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 
 @pytest.fixture()
@@ -27,15 +27,7 @@ def app_client(core_db, monkeypatch, tmp_path):
     Session = make_session_factory(engine)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
-        user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        user = factories.mock_user(s, tenant_id=tenant.id)
         s.add(
             Collection(
                 id="col1",

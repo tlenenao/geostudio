@@ -54,6 +54,7 @@ Options, toutes par variable d'environnement sauf `--abandon` :
 | Option | Effet |
 |---|---|
 | `GEOSTUDIO_ALLOW_UNPINNED=1` | version sans Release GitHub (`edge`) : images tirées par tag, sans digests |
+| `GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1` | release postérieure à v0.6.0 dont le compose épinglé n'a pas de bundle cosign (refusée sinon : rétrogradation possible) |
 | `GEOSTUDIO_ALLOW_DOWNGRADE=1` | autorise une version cible plus ancienne que la version en place (refusée par défaut : une migration appliquée ne se défait pas) |
 | `GEOSTUDIO_WAIT_TRIES` | nombre d'essais de 5 s pour l'attente du cœur (60 par défaut) |
 | `--abandon` | lève le marqueur d'une montée interrompue, après une restauration manuelle |

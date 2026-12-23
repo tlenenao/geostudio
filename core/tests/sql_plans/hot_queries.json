@@ -1,0 +1,281 @@
+{
+  "auth.default_tenant": [
+    {
+      "sql": "SELECT tenants.id, tenants.slug, tenants.name, tenants.created_at FROM tenants WHERE tenants.slug = %(slug_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on tenants using tenants_slug_key"
+      ]
+    }
+  ],
+  "auth.user_by_sub": [
+    {
+      "sql": "SELECT roles.id, roles.tenant_id, roles.name, roles.slug, roles.is_built_in, roles.privileges, roles.created_at, roles.updated_at FROM roles WHERE roles.tenant_id = %(tenant_id_1)s::VARCHAR AND roles.is_built_in IS true",
+      "plan": [
+        "Index Scan on roles using uq_roles_tenant_slug"
+      ]
+    },
+    {
+      "sql": "SELECT users.id, users.tenant_id, users.oidc_sub, users.username, users.email, users.first_name, users.last_name, users.role_id, users.is_admin, users.created_at, users.updated_at, users.erased_at, users.disabled_at, users.disabled_source, users.locale, users.timezone FROM users WHERE users.tenant_id = %(tenant_id_1)s::VARCHAR AND users.oidc_sub = %(oidc_sub_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on users using uq_users_tenant_oidc_sub"
+      ]
+    },
+    {
+      "sql": "SELECT users.id, users.tenant_id, users.oidc_sub, users.username, users.email, users.first_name, users.last_name, users.role_id, users.is_admin, users.created_at, users.updated_at, users.erased_at, users.disabled_at, users.disabled_source, users.locale, users.timezone FROM users WHERE users.id = %(pk_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on users using users_pkey"
+      ]
+    }
+  ],
+  "auth.api_key": [
+    {
+      "sql": "SELECT api_keys.id, api_keys.tenant_id, api_keys.created_by, api_keys.name, api_keys.key_prefix, api_keys.key_hash, api_keys.expires_at, api_keys.revoked_at, api_keys.last_used_at, api_keys.created_at, api_keys.scopes, api_keys.read_only FROM api_keys WHERE api_keys.key_prefix = %(key_prefix_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on api_keys using api_keys_key_prefix_key"
+      ]
+    }
+  ],
+  "items.get": [
+    {
+      "sql": "SELECT items.id, items.tenant_id, items.owner_id, items.resource_type, items.title, items.abstract, items.keywords, items.slug, items.embedding, items.thumbnail_key, items.is_published, items.is_public, items.content_status, items.categories, items.license, items.language, items.created_at, items.updated_at, items.bbox_min_x, items.bbox_min_y, items.bbox_max_x, items.bbox_max_y, users.username FROM items JOIN users ON users.id = items.owner_id WHERE items.id = %(id_1)s::VARCHAR AND items.tenant_id = %(tenant_id_1)s::VARCHAR",
+      "plan": [
+        "Nested Loop Inner",
+        "  Index Scan on items using items_pkey",
+        "  Index Scan on users using users_pkey"
+      ]
+    },
+    {
+      "sql": "SELECT item_shares.item_id, item_shares.role FROM item_shares JOIN group_members ON group_members.group_id = item_shares.group_id WHERE item_shares.item_id IN (%(item_id_1_1)s::VARCHAR) AND item_shares.tenant_id = %(tenant_id_1)s::VARCHAR AND (item_shares.expires_at IS NULL OR item_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE) AND group_members.user_id = %(user_id_1)s::VARCHAR AND group_members.tenant_id = %(tenant_id_2)s::VARCHAR",
+      "plan": [
+        "Nested Loop Inner",
+        "  Index Scan on item_shares using item_shares_pkey",
+        "  Index Scan on group_members using group_members_pkey"
+      ]
+    },
+    {
+      "sql": "SELECT users.role_id FROM users WHERE users.id = %(id_1)s::VARCHAR AND users.tenant_id = %(tenant_id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on users using users_pkey"
+      ]
+    },
+    {
+      "sql": "SELECT roles.id, roles.tenant_id, roles.name, roles.slug, roles.is_built_in, roles.privileges, roles.created_at, roles.updated_at FROM roles WHERE roles.tenant_id = %(tenant_id_1)s::VARCHAR AND roles.id = %(id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on roles using roles_pkey"
+      ]
+    }
+  ],
+  "items.access_facts": [
+    {
+      "sql": "SELECT items.id, items.tenant_id, items.owner_id, items.is_public, items.is_published, items.resource_type FROM items WHERE items.id = %(id_1)s::VARCHAR AND items.tenant_id = %(tenant_id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on items using items_pkey"
+      ]
+    }
+  ],
+  "items.roles": [
+    {
+      "sql": "SELECT item_shares.item_id, item_shares.role FROM item_shares JOIN group_members ON group_members.group_id = item_shares.group_id WHERE item_shares.item_id IN (%(item_id_1_1)s::VARCHAR) AND item_shares.tenant_id = %(tenant_id_1)s::VARCHAR AND (item_shares.expires_at IS NULL OR item_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE) AND group_members.user_id = %(user_id_1)s::VARCHAR AND group_members.tenant_id = %(tenant_id_2)s::VARCHAR",
+      "plan": [
+        "Nested Loop Inner",
+        "  Index Scan on item_shares using item_shares_pkey",
+        "  Index Scan on group_members using group_members_pkey"
+      ]
+    }
+  ],
+  "items.list_all": [
+    {
+      "sql": "SELECT count(*) AS count_1 FROM (SELECT items.id AS id, items.tenant_id AS tenant_id, items.owner_id AS owner_id, items.resource_type AS resource_type, items.title AS title, items.abstract AS abstract, items.keywords AS keywords, items.slug AS slug, items.embedding AS embedding, items.thumbnail_key AS thumbnail_key, items.is_published AS is_published, items.is_public AS is_public, items.content_status AS content_status, items.categories AS categories, items.license AS license, items.language AS language, items.created_at AS created_at, items.updated_at AS updated_at, items.bbox_min_x AS bbox_min_x, items.bbox_min_y AS bbox_min_y, items.bbox_max_x AS bbox_max_x, items.bbox_max_y AS bbox_max_y, users.username AS username FROM items JOIN users ON users.id = items.owner_id WHERE items.tenant_id = %(tenant_id_1)s::VARCHAR AND (items.owner_id = %(owner_id_1)s::VARCHAR OR items.is_public IS true OR items.is_published IS true OR (EXISTS (SELECT item_shares.item_id FROM item_shares JOIN group_members ON group_members.group_id = item_shares.group_id WHERE item_shares.item_id = items.id AND item_shares.tenant_id = %(tenant_id_2)s::VARCHAR AND (item_shares.expires_at IS NULL OR item_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE) AND group_members.user_id = %(user_id_1)s::VARCHAR AND group_members.tenant_id = %(tenant_id_3)s::VARCHAR)))) AS anon_1",
+      "plan": [
+        "Aggregate [Plain]",
+        "  Hash Join Inner",
+        "    Seq Scan on items",
+        "      Nested Loop Inner (SubPlan 2)",
+        "        Index Scan on group_members using group_members_pkey",
+        "        Index Scan on item_shares using item_shares_pkey",
+        "    Hash",
+        "      Index Only Scan on users using users_pkey FULL"
+      ]
+    },
+    {
+      "sql": "SELECT items.id, items.tenant_id, items.owner_id, items.resource_type, items.title, items.abstract, items.keywords, items.slug, items.thumbnail_key, items.is_published, items.is_public, items.content_status, items.categories, items.license, items.language, items.created_at, items.updated_at, items.bbox_min_x, items.bbox_min_y, items.bbox_max_x, items.bbox_max_y, users.username FROM items JOIN users ON users.id = items.owner_id WHERE items.tenant_id = %(tenant_id_1)s::VARCHAR AND (items.owner_id = %(owner_id_1)s::VARCHAR OR items.is_public IS true OR items.is_published IS true OR (EXISTS (SELECT item_shares.item_id FROM item_shares JOIN group_members ON group_members.group_id = item_shares.group_id WHERE item_shares.item_id = items.id AND item_shares.tenant_id = %(tenant_id_2)s::VARCHAR AND (item_shares.expires_at IS NULL OR item_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE) AND group_members.user_id = %(user_id_1)s::VARCHAR AND group_members.tenant_id = %(tenant_id_3)s::VARCHAR))) ORDER BY CASE WHEN (items.content_status = %(content_status_1)s::VARCHAR) THEN %(param_1)s::INTEGER ELSE %(param_2)s::INTEGER END, items.created_at DESC LIMIT %(param_3)s::INTEGER OFFSET %(param_4)s::INTEGER",
+      "plan": [
+        "Limit",
+        "  Sort",
+        "    Hash Join Inner",
+        "      Seq Scan on items",
+        "        Nested Loop Inner (SubPlan 2)",
+        "          Index Scan on group_members using group_members_pkey",
+        "          Index Scan on item_shares using item_shares_pkey",
+        "      Hash",
+        "        Index Scan on users using users_pkey FULL"
+      ]
+    },
+    {
+      "sql": "SELECT item_shares.item_id, item_shares.role FROM item_shares JOIN group_members ON group_members.group_id = item_shares.group_id WHERE item_shares.item_id IN (%(item_id_1_1)s::VARCHAR) AND item_shares.tenant_id = %(tenant_id_1)s::VARCHAR AND (item_shares.expires_at IS NULL OR item_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE) AND group_members.user_id = %(user_id_1)s::VARCHAR AND group_members.tenant_id = %(tenant_id_2)s::VARCHAR",
+      "plan": [
+        "Nested Loop Inner",
+        "  Index Scan on item_shares using item_shares_pkey",
+        "  Index Scan on group_members using group_members_pkey"
+      ]
+    },
+    {
+      "sql": "SELECT users.role_id FROM users WHERE users.id = %(id_1)s::VARCHAR AND users.tenant_id = %(tenant_id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on users using users_pkey"
+      ]
+    },
+    {
+      "sql": "SELECT roles.id, roles.tenant_id, roles.name, roles.slug, roles.is_built_in, roles.privileges, roles.created_at, roles.updated_at FROM roles WHERE roles.tenant_id = %(tenant_id_1)s::VARCHAR AND roles.id = %(id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on roles using roles_pkey"
+      ]
+    }
+  ],
+  "items.list_public": [
+    {
+      "sql": "SELECT count(*) AS count_1 FROM (SELECT items.id AS id, items.tenant_id AS tenant_id, items.owner_id AS owner_id, items.resource_type AS resource_type, items.title AS title, items.abstract AS abstract, items.keywords AS keywords, items.slug AS slug, items.embedding AS embedding, items.thumbnail_key AS thumbnail_key, items.is_published AS is_published, items.is_public AS is_public, items.content_status AS content_status, items.categories AS categories, items.license AS license, items.language AS language, items.created_at AS created_at, items.updated_at AS updated_at, items.bbox_min_x AS bbox_min_x, items.bbox_min_y AS bbox_min_y, items.bbox_max_x AS bbox_max_x, items.bbox_max_y AS bbox_max_y, users.username AS username FROM items JOIN users ON users.id = items.owner_id WHERE items.tenant_id = %(tenant_id_1)s::VARCHAR AND items.is_published IS true AND items.content_status != %(content_status_1)s::VARCHAR AND items.resource_type IN (%(resource_type_1_1)s::VARCHAR, %(resource_type_1_2)s::VARCHAR, %(resource_type_1_3)s::VARCHAR, %(resource_type_1_4)s::VARCHAR, %(resource_type_1_5)s::VARCHAR)) AS anon_1",
+      "plan": [
+        "Aggregate [Plain]",
+        "  Nested Loop Inner",
+        "    Seq Scan on items",
+        "    Index Only Scan on users using users_pkey"
+      ]
+    },
+    {
+      "sql": "SELECT items.id, items.tenant_id, items.owner_id, items.resource_type, items.title, items.abstract, items.keywords, items.slug, items.thumbnail_key, items.is_published, items.is_public, items.content_status, items.categories, items.license, items.language, items.created_at, items.updated_at, items.bbox_min_x, items.bbox_min_y, items.bbox_max_x, items.bbox_max_y, users.username FROM items JOIN users ON users.id = items.owner_id WHERE items.tenant_id = %(tenant_id_1)s::VARCHAR AND items.is_published IS true AND items.content_status != %(content_status_1)s::VARCHAR AND items.resource_type IN (%(resource_type_1_1)s::VARCHAR, %(resource_type_1_2)s::VARCHAR, %(resource_type_1_3)s::VARCHAR, %(resource_type_1_4)s::VARCHAR, %(resource_type_1_5)s::VARCHAR) ORDER BY items.created_at DESC, items.id LIMIT %(param_1)s::INTEGER OFFSET %(param_2)s::INTEGER",
+      "plan": [
+        "Limit",
+        "  Sort",
+        "    Nested Loop Inner",
+        "      Seq Scan on items",
+        "      Index Scan on users using users_pkey"
+      ]
+    }
+  ],
+  "configs.by_item": [
+    {
+      "sql": "SELECT configs.id, configs.tenant_id, configs.kind, configs.item_id, configs.current_version, configs.created_at, configs.updated_at FROM configs WHERE configs.item_id = %(item_id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on configs using ix_configs_item_id"
+      ]
+    },
+    {
+      "sql": "SELECT config_revisions.id, config_revisions.tenant_id, config_revisions.config_id, config_revisions.version, config_revisions.data, config_revisions.created_at FROM config_revisions WHERE config_revisions.config_id = %(config_id_1)s::VARCHAR ORDER BY config_revisions.version DESC",
+      "plan": [
+        "Index Scan on config_revisions using ix_config_revisions_config_version"
+      ]
+    }
+  ],
+  "configs.by_kind": [
+    {
+      "sql": "SELECT configs.id, configs.tenant_id, configs.kind, configs.item_id, configs.current_version, configs.created_at, configs.updated_at, config_revisions.id AS id_1, config_revisions.tenant_id AS tenant_id_1, config_revisions.config_id, config_revisions.version, config_revisions.data, config_revisions.created_at AS created_at_1 FROM configs JOIN config_revisions ON config_revisions.config_id = configs.id AND config_revisions.version = configs.current_version WHERE configs.kind = %(kind_1)s::VARCHAR AND configs.tenant_id = %(tenant_id_2)s::VARCHAR",
+      "plan": [
+        "Hash Join Inner",
+        "  Index Scan on config_revisions using ix_config_revisions_config_version FULL",
+        "  Hash",
+        "    Bitmap Heap Scan on configs",
+        "      Bitmap Index Scan using ix_configs_kind_tenant_id"
+      ]
+    }
+  ],
+  "notifications.unread": [
+    {
+      "sql": "SELECT count(*) AS count_1 FROM notifications WHERE notifications.tenant_id = %(tenant_id_1)s::VARCHAR AND notifications.recipient_user_id = %(recipient_user_id_1)s::VARCHAR AND notifications.read_at IS NULL",
+      "plan": [
+        "Aggregate [Plain]",
+        "  Index Scan on notifications using ix_notifications_recipient_created"
+      ]
+    }
+  ],
+  "notifications.list": [
+    {
+      "sql": "SELECT count(*) AS count_1 FROM (SELECT notifications.id AS id, notifications.tenant_id AS tenant_id, notifications.recipient_user_id AS recipient_user_id, notifications.kind AS kind, notifications.status AS status, notifications.item_id AS item_id, notifications.item_resource_type AS item_resource_type, notifications.item_title AS item_title, notifications.error_message AS error_message, notifications.created_at AS created_at, notifications.read_at AS read_at FROM notifications WHERE notifications.tenant_id = %(tenant_id_1)s::VARCHAR AND notifications.recipient_user_id = %(recipient_user_id_1)s::VARCHAR) AS anon_1",
+      "plan": [
+        "Aggregate [Plain]",
+        "  Index Only Scan on notifications using ix_notifications_recipient_created"
+      ]
+    },
+    {
+      "sql": "SELECT notifications.id, notifications.tenant_id, notifications.recipient_user_id, notifications.kind, notifications.status, notifications.item_id, notifications.item_resource_type, notifications.item_title, notifications.error_message, notifications.created_at, notifications.read_at FROM notifications WHERE notifications.tenant_id = %(tenant_id_1)s::VARCHAR AND notifications.recipient_user_id = %(recipient_user_id_1)s::VARCHAR ORDER BY notifications.created_at DESC LIMIT %(param_1)s::INTEGER OFFSET %(param_2)s::INTEGER",
+      "plan": [
+        "Limit",
+        "  Index Scan on notifications using ix_notifications_recipient_created"
+      ]
+    }
+  ],
+  "notifications.preference": [
+    {
+      "sql": "SELECT notification_preferences.user_id, notification_preferences.tenant_id, notification_preferences.value, notification_preferences.updated_at FROM notification_preferences WHERE notification_preferences.tenant_id = %(tenant_id_1)s::VARCHAR AND notification_preferences.user_id = %(user_id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on notification_preferences using notification_preferences_pkey"
+      ]
+    }
+  ],
+  "collections.get": [
+    {
+      "sql": "SELECT collections.id, collections.tenant_id, collections.owner_id, collections.table_name, collections.title, collections.description, collections.pk_column, collections.geometry_column, collections.geometry_type, collections.srid, collections.feature_count, collections.embedding, collections.is_public, collections.offline_enabled, collections.ows_enabled, collections.editable, collections.geometry_required, collections.attachment_fields, collections.sensitive_fields, collections.field_domains, collections.subtypes, collections.attribute_rules, collections.license, collections.license_uri, collections.producer, collections.contact, collections.update_frequency, collections.lineage, collections.language, collections.version, collections.temporal_start, collections.temporal_end, collections.keywords, collections.inspire_theme, collections.created_at, collections.updated_at FROM collections WHERE collections.tenant_id = %(tenant_id_1)s::VARCHAR AND collections.id = %(id_1)s::VARCHAR",
+      "plan": [
+        "Index Scan on collections using uq_collections_tenant_table"
+      ]
+    }
+  ],
+  "collections.visible": [
+    {
+      "sql": "SELECT collections.id, collections.tenant_id, collections.owner_id, collections.table_name, collections.title, collections.description, collections.pk_column, collections.geometry_column, collections.geometry_type, collections.srid, collections.feature_count, collections.embedding, collections.is_public, collections.offline_enabled, collections.ows_enabled, collections.editable, collections.geometry_required, collections.attachment_fields, collections.sensitive_fields, collections.field_domains, collections.subtypes, collections.attribute_rules, collections.license, collections.license_uri, collections.producer, collections.contact, collections.update_frequency, collections.lineage, collections.language, collections.version, collections.temporal_start, collections.temporal_end, collections.keywords, collections.inspire_theme, collections.created_at, collections.updated_at FROM collections WHERE collections.tenant_id = %(tenant_id_1)s::VARCHAR AND (collections.is_public IS true OR collections.owner_id = %(owner_id_1)s::VARCHAR OR collections.id IN (SELECT collection_shares.collection_id FROM collection_shares JOIN group_members ON group_members.group_id = collection_shares.group_id WHERE group_members.user_id = %(user_id_1)s::VARCHAR AND collection_shares.tenant_id = %(tenant_id_2)s::VARCHAR AND (collection_shares.expires_at IS NULL OR collection_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE))) ORDER BY collections.title",
+      "plan": [
+        "Sort",
+        "  Index Scan on collections using uq_collections_tenant_table",
+        "    Nested Loop Inner (SubPlan 1)",
+        "      Index Only Scan on group_members using group_members_pkey",
+        "      Index Scan on collection_shares using collection_shares_pkey"
+      ]
+    }
+  ],
+  "collections.roles": [
+    {
+      "sql": "SELECT collection_shares.collection_id, collection_shares.role FROM collection_shares JOIN group_members ON group_members.group_id = collection_shares.group_id WHERE collection_shares.collection_id IN (%(collection_id_1_1)s::VARCHAR) AND collection_shares.tenant_id = %(tenant_id_1)s::VARCHAR AND (collection_shares.expires_at IS NULL OR collection_shares.expires_at > %(expires_at_1)s::TIMESTAMP WITHOUT TIME ZONE) AND group_members.user_id = %(user_id_1)s::VARCHAR AND group_members.tenant_id = %(tenant_id_2)s::VARCHAR",
+      "plan": [
+        "Nested Loop Inner",
+        "  Index Scan on collection_shares using collection_shares_pkey",
+        "  Index Scan on group_members using group_members_pkey"
+      ]
+    }
+  ],
+  "tiles.data_version": [
+    {
+      "sql": "SELECT sum(n)::bigint, (SELECT coalesce(max(extract(epoch FROM created_at) * 1000000), 0)::bigint FROM collections WHERE table_name = %(t)s) FROM collection_tile_versions WHERE table_name = %(t)s",
+      "plan": [
+        "Aggregate [Plain]",
+        "  Aggregate [Plain] (InitPlan 1 (returns $0))",
+        "    Index Scan on collections using uq_collections_tenant_table",
+        "  Index Scan on collection_tile_versions using ix_collection_tile_versions_table_id"
+      ]
+    }
+  ],
+  "outbox.has_subscribers": [
+    {
+      "sql": "SELECT outbound_webhooks.event_types FROM outbound_webhooks WHERE outbound_webhooks.tenant_id = %(tenant_id_1)s::VARCHAR AND outbound_webhooks.enabled IS true",
+      "plan": [
+        "Index Scan on outbound_webhooks using ix_outbound_webhooks_tenant_id"
+      ]
+    }
+  ],
+  "history.entity": [
+    {
+      "sql": "SELECT entity_history.id, entity_history.tenant_id, entity_history.collection_id, entity_history.fid, entity_history.op, entity_history.before, entity_history.after, entity_history.actor_id, entity_history.created_at FROM entity_history WHERE entity_history.tenant_id = %(tenant_id_1)s::VARCHAR AND entity_history.collection_id = %(collection_id_1)s::VARCHAR AND entity_history.fid = %(fid_1)s::VARCHAR ORDER BY entity_history.id DESC",
+      "plan": [
+        "Index Scan on entity_history using ix_entity_history_entity"
+      ]
+    }
+  ],
+  "pipelines.latest_run": [
+    {
+      "sql": "SELECT pipeline_runs.id, pipeline_runs.tenant_id, pipeline_runs.pipeline_item_id, pipeline_runs.status, pipeline_runs.idempotency_key, pipeline_runs.started_at, pipeline_runs.finished_at, pipeline_runs.heartbeat_at, pipeline_runs.error, pipeline_runs.failed_node_id, pipeline_runs.node_stats, pipeline_runs.created_at, pipeline_runs.params, pipeline_runs.attempt, pipeline_runs.next_retry_at, pipeline_runs.resume_of, pipeline_runs.resumable FROM pipeline_runs WHERE pipeline_runs.tenant_id = %(tenant_id_1)s::VARCHAR AND pipeline_runs.pipeline_item_id = %(pipeline_item_id_1)s::VARCHAR ORDER BY pipeline_runs.created_at DESC LIMIT %(param_1)s::INTEGER",
+      "plan": [
+        "Limit",
+        "  Index Scan on pipeline_runs using ix_pipeline_runs_pipeline"
+      ]
+    }
+  ]
+}

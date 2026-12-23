@@ -282,3 +282,70 @@ def test_workflow_audit_job_runs_actionlint_and_zizmor():
     assert f"{image} " in run, "même image actionlint qu'en pre-commit"
     assert re.search(r"uvx zizmor==\d+\.\d+\.\d+ --offline --min-severity medium \.github/", run)
     assert (REPO / ".github/zizmor.yml").is_file()
+
+
+def test_e2e_flaky_replays_nightly_and_proposes_quarantine():
+    # T05 (V10) : rejeu nocturne de l'E2E mock en --repeat-each, instables proposés en
+    # quarantaine (jamais écrits dans e2e/quarantine.json), échec notifié par issue.
+    wf = _load("e2e-flaky.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert wf["permissions"] == {}
+    steps = wf["jobs"]["replay"]["steps"]
+    runs = " ".join(s.get("run", "") for s in steps)
+    assert "--repeat-each=" in runs and "--reporter=json" in runs
+    assert "scripts/detect-flaky-e2e.mjs" in runs
+    assert "${{" not in runs
+    # Le code de sortie du script (1 = instables, exception = rapport cassé) doit survivre au
+    # `| tee` : sans `shell: bash` (-eo pipefail), le défaut `bash -e` garde celui de tee.
+    detect = next(s for s in steps if "detect-flaky-e2e.mjs" in s.get("run", ""))
+    assert detect.get("shell") == "bash" or "pipefail" in detect["run"]
+    notify = wf["jobs"]["notify"]
+    assert "schedule" in notify["if"] and notify["permissions"]["issues"] == "write"
+    assert "notify-drill-failure.sh" in " ".join(s.get("run", "") for s in notify["steps"])
+
+
+def test_chaos_runs_weekly_on_published_images_and_reports_failures():
+    """T07 : les tests de chaos (scripts/replay/chaos.sh) tournent chaque semaine et sur
+    demande, sans entrée libre réinjectée dans un run:, et un échec ouvre/commente une issue."""
+    wf = _load("chaos.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert "pull_request_target" not in on and wf["permissions"] == {}
+    job = wf["jobs"]["chaos"]
+    assert job["timeout-minutes"] <= 60
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    assert "scripts/replay/chaos.sh" in runs and "notify-drill-failure.sh" in runs
+    assert "${{" not in runs
+    notify = next(s for s in job["steps"] if "notify-drill-failure.sh" in s.get("run", ""))
+    assert notify["if"] == "failure()" and notify["env"]["NOTIFY_LABEL"] == "chaos"
+
+
+def test_ci_caches_npm_and_uv():
+    """M07 (#276) : setup-node ne met npm en cache que si on le lui demande (pas de
+    `packageManager` dans shell/package.json) ; setup-uv le fait seul (`enable-cache: auto`)
+    tant qu'on ne l'éteint pas."""
+    for name, job in _load("ci.yml")["jobs"].items():
+        for step in job.get("steps", []):
+            uses = step.get("uses", "")
+            if uses.startswith("actions/setup-node@"):
+                assert step["with"].get("cache") == "npm", name
+                assert step["with"].get("cache-dependency-path") == "shell/package-lock.json"
+            if uses.startswith("astral-sh/setup-uv@"):
+                assert (step.get("with") or {}).get("enable-cache") in (None, "auto", True), name
+
+
+def test_shell_check_aggregates_unit_and_e2e_jobs():
+    """M07 (#276) : unitaires et E2E en parallèle ; `shell` (check requis) reste le verdict et
+    ne passe que si les deux sont verts, jamais « skipped »."""
+    jobs = _load("ci.yml")["jobs"]
+    shell = jobs["shell"]
+    assert shell["needs"] == ["shell-unit", "shell-e2e"]
+    assert shell["if"].startswith("${{ always() && ")
+    run = " ".join(s.get("run", "") for s in shell["steps"])
+    for dep in shell["needs"]:
+        assert f'[ "${{{{ needs.{dep}.result }}}}" = "success" ]' in run
+    unit = " ".join(s.get("run", "") for s in jobs["shell-unit"]["steps"])
+    e2e = " ".join(s.get("run", "") for s in jobs["shell-e2e"]["steps"])
+    assert "npm run test -- --coverage" in unit and "check-bundle-size" in unit
+    assert "npm run e2e" in e2e and "npm run e2e" not in unit

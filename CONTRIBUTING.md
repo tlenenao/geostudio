@@ -28,6 +28,10 @@ section for service URLs and how to verify the real `oidc` auth mode.
 
 ## Running the tests
 
+One command: `make dev` installs the dependencies, starts the test PostGIS (port 5433), writes a
+`.env` with strong secrets if missing and brings the stack up until every service is healthy (budget
+30 minutes from a cold start, checked weekly by `contributor-cold-start`).
+
 Quick path (the thirty-minute path of the README, `make help` lists every target): `make setup` once, `make test-db` (PostGIS on port 5433), then `make test` runs only the
 tests of the modules you changed (`make test-core MOD=items`, `make test-shell` for the rest). The
 full suites below are what CI runs; you do not need them locally. A ready-made dev container is in

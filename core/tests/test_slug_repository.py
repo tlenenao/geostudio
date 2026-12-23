@@ -7,36 +7,14 @@ Python de résolution)."""
 
 import pytest
 
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as repo
 from app.items.slug import InvalidSlugError, SlugCollisionError
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
+from tests import factories
 
 
 @pytest.fixture()
 def tenant_and_user(session):
-    tenant = get_or_create_default_tenant(session)
-    user = get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="sub-1",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
+    return factories.tenant_and_user(session, sub="sub-1")
 
 
 def test_create_site_genere_slug_depuis_titre(session, tenant_and_user):

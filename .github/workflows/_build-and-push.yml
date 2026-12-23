@@ -140,6 +140,18 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: scripts/ci/sign-image.sh "ghcr.io/tlenenao/${IMAGE}@${DIGEST}"
 
+      # M01 (V7) : provenance SLSA v1 (README de l'action au SHA épinglé : sans sbom-path ni
+      # predicate, l'attestation générée est la provenance de build), signée Sigstore et poussée
+      # au registre à côté du digest. Edge compris : coût négligeable, rien à scanner.
+      # Vérification : gh attestation verify oci://<image>@<digest> --repo tlenenao/geostudio.
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4.1.0
+        with:
+          subject-name: ghcr.io/tlenenao/${{ matrix.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
       # Les `outputs` d'un job à matrice ne remontent que la dernière leg : le
       # digest de chaque image passe par un artefact, consommé par `pin-digests`
       # (release.yml) pour générer le compose épinglé.

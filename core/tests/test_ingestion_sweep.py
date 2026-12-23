@@ -7,22 +7,16 @@ vérifie que le reclaim a bien lieu et qu'une notification best-effort est
 
 from datetime import UTC, datetime, timedelta
 
-from app.db import init_db, make_engine, make_session_factory
 from app.ingestion import repository as ingestion_repo
 from app.ingestion import tasks as ingestion_tasks
 from app.notifications import repository as notifications_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def test_sweep_reclaims_a_stuck_job_and_notifies_the_creator(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -73,7 +67,7 @@ def test_sweep_reclaims_a_stuck_job_and_notifies_the_creator(core_db, monkeypatc
 
 
 def test_sweep_does_nothing_when_no_job_is_stuck(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -112,7 +106,7 @@ def test_sweep_does_nothing_when_no_job_is_stuck(core_db, monkeypatch):
 
 
 def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

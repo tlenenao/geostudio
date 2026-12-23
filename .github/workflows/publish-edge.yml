@@ -61,6 +61,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      attestations: read # M01 : gh attestation verify (provenance SLSA)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -85,4 +86,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           uv sync
-          uv run python scripts/check_published_images.py edge --verify-signatures
+          uv run python scripts/check_published_images.py edge --verify-signatures --verify-provenance

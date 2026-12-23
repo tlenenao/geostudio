@@ -1,16 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.pipelines import jobs as pipeline_jobs
 from app.pipelines import repository as pipelines_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _session_factory(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _seed_run(factory):
@@ -39,7 +33,7 @@ def _seed_run(factory):
 
 
 def test_postgres_run_tracker_mark_running_sets_status_and_started_at(core_db):
-    factory = _session_factory(core_db)
+    factory = factories.session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
 
@@ -52,7 +46,7 @@ def test_postgres_run_tracker_mark_running_sets_status_and_started_at(core_db):
 
 
 def test_postgres_run_tracker_mark_succeeded_stores_node_stats(core_db):
-    factory = _session_factory(core_db)
+    factory = factories.session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
 
@@ -65,7 +59,7 @@ def test_postgres_run_tracker_mark_succeeded_stores_node_stats(core_db):
 
 
 def test_postgres_run_tracker_mark_failed_stores_error(core_db):
-    factory = _session_factory(core_db)
+    factory = factories.session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
 
@@ -82,7 +76,7 @@ def test_postgres_run_tracker_mark_running_on_unknown_run_is_a_noop(core_db):
     # session.get(...) et ne font rien silencieusement si le run est
     # introuvable (pas d'exception) — ancre ce contrat pour les 3 méthodes
     # de PostgresRunTracker, pas seulement pour un run existant.
-    factory = _session_factory(core_db)
+    factory = factories.session_factory(core_db)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id="does-not-exist", tenant_id="t1")
 
     assert tracker.mark_running() is False  # inconnu : ne lève pas, refuse
@@ -92,7 +86,7 @@ def test_postgres_run_tracker_mark_running_on_unknown_run_is_a_noop(core_db):
 
 def test_postgres_run_tracker_mark_running_refuses_a_cancelled_run(core_db):
     # REV-275 (c) : le seam respecte la nouvelle sémantique conditionnelle.
-    factory = _session_factory(core_db)
+    factory = factories.session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
     with factory() as session:

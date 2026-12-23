@@ -2,16 +2,10 @@
 from app.appexport.datasets import resolve_dataset_sources
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig, DataSource, Layout
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _env(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _owner(s):
@@ -52,7 +46,7 @@ def _app(dataset_id: str) -> BuilderConfig:
 
 
 def test_collection_dataset_is_resolved_to_its_layer(core_db):
-    with _env(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "collection", "collectionId": "col-1"})
         cfg, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=_app(ds))
@@ -62,7 +56,7 @@ def test_collection_dataset_is_resolved_to_its_layer(core_db):
 
 
 def test_arcgis_dataset_is_refused_with_explicit_reason(core_db):
-    with _env(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "arcgis", "arcgisItemId": "x"})
         _, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=_app(ds))
@@ -70,14 +64,14 @@ def test_arcgis_dataset_is_refused_with_explicit_reason(core_db):
 
 
 def test_unknown_or_other_tenant_dataset_is_refused(core_db):
-    with _env(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, _ = _owner(s)
         _, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=_app("nope"))
     assert len(reasons) == 1 and "introuvable" in reasons[0]
 
 
 def test_named_metric_measure_is_refused_with_explicit_reason(core_db):
-    with _env(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "collection", "collectionId": "col-1"})
         app = _app(ds)
@@ -89,7 +83,7 @@ def test_named_metric_measure_is_refused_with_explicit_reason(core_db):
 
 def test_dataset_filter_is_folded_into_the_frozen_source(core_db):
     """DATA-13 : le gel en `layer=collectionId` garde le filtre du dataset (prioritaire)."""
-    with _env(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(
             s,

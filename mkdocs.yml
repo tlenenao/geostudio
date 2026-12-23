@@ -5,6 +5,21 @@ repo_url: https://github.com/tlenenao/geostudio
 edit_uri: edit/main/docs/
 docs_dir: docs
 strict: true
+# M08 : liens vérifiés — strict transforme ces avertissements en échec de build ;
+# les liens vers une page exclue (plafonnés à INFO par mkdocs) sont refusés par build.sh.
+validation:
+  nav:
+    not_found: warn
+    absolute_links: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+markdown_extensions:
+  - toc:
+      # ancres Unicode en minuscules, comme GitHub : un même lien marche sur le dépôt et sur le site
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
 exclude_docs: |
   superpowers/
   revue/
@@ -13,7 +28,7 @@ exclude_docs: |
   design/
   ops/
   runbooks/
-  securite/
+  securite/*.txt
   supply-chain.md
 theme:
   name: material

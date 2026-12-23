@@ -114,11 +114,42 @@ def cosign_verify(image: str, digest: str) -> bool:
     return result.returncode == 0
 
 
+def _attestation_verify(image: str, digest: str, predicate_type: str) -> bool:
+    """Attestation `predicate_type` émise par ce dépôt pour ce digest (exige `gh` et un jeton
+    GH_TOKEN/GITHUB_TOKEN avec `attestations: read`)."""
+    result = subprocess.run(  # noqa: S603
+        [
+            "gh",
+            "attestation",
+            "verify",
+            f"oci://ghcr.io/{OWNER}/{image}@{digest}",
+            "--repo",
+            f"{OWNER}/geostudio",
+            "--predicate-type",
+            predicate_type,
+        ],
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def provenance_verify(image: str, digest: str) -> bool:
+    """M01 : provenance SLSA v1."""
+    return _attestation_verify(image, digest, "https://slsa.dev/provenance/v1")
+
+
+def sbom_verify(image: str, digest: str) -> bool:
+    """M02 : SBOM CycloneDX (type de prédicat posé par actions/attest, src/sbom.ts)."""
+    return _attestation_verify(image, digest, "https://cyclonedx.org/bom")
+
+
 def check_signatures(
-    images: list[str], tag: str, *, resolver=resolve_digest, verifier=cosign_verify
+    images: list[str], tag: str, *, resolver=None, verifier=cosign_verify
 ) -> list[str]:
     """Images dont la signature est invalide ; vérifiée par digest, jamais par tag.
     Un digest introuvable compte comme non signé."""
+    resolver = resolver or resolve_digest
     bad = []
     for image in images:
         digest = resolver(image, tag)
@@ -139,10 +170,20 @@ def main() -> int:
         action="store_true",
         help="Vérifie aussi la signature cosign keyless de chaque image (ADR 0014)",
     )
+    parser.add_argument(
+        "--verify-provenance",
+        action="store_true",
+        help="Vérifie aussi l'attestation de provenance SLSA de chaque image (M01)",
+    )
+    parser.add_argument(
+        "--verify-sbom",
+        action="store_true",
+        help="Vérifie aussi l'attestation SBOM CycloneDX de chaque image (M02, release seulement)",
+    )
     args = parser.parse_args()
 
     images = release_images()
-    missing = check_all(images, args.tag)
+    missing = check_all(images, args.tag, checker=image_exists)
 
     if missing:
         print(
@@ -164,6 +205,28 @@ def main() -> int:
             )
             return 1
         print(f"✓ Les {len(images)} images portent une signature cosign valide.")
+
+    if args.verify_provenance:
+        bad = check_signatures(images, args.tag, verifier=provenance_verify)
+        if bad:
+            print(
+                f"✗ {len(bad)}/{len(images)} image(s) sans provenance SLSA valide sous le tag "
+                f"'{args.tag}' : {', '.join(bad)}",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"✓ Les {len(images)} images portent une provenance SLSA valide.")
+
+    if args.verify_sbom:
+        bad = check_signatures(images, args.tag, verifier=sbom_verify)
+        if bad:
+            print(
+                f"✗ {len(bad)}/{len(images)} image(s) sans SBOM CycloneDX attesté sous le tag "
+                f"'{args.tag}' : {', '.join(bad)}",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"✓ Les {len(images)} images portent un SBOM CycloneDX attesté.")
     return 0
 
 

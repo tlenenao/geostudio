@@ -10,7 +10,6 @@ import pytest
 from bson.raw_bson import RawBSONDocument
 from pydantic import ValidationError
 
-from app.db import init_db, make_engine, make_session_factory
 from app.pipelines import egress as pipelines_egress
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops import mongodb as dbio2
@@ -19,35 +18,10 @@ from app.pipelines.registries import READERS
 from app.secrets import repository as secrets_repo
 from app.secrets.crypto import encrypt
 from app.secrets.schemas import SECRET_PAYLOAD_ADAPTER, SecretCreate
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
 
 TEST_MASTER_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 _REAL_EGRESS_GUARD = pipelines_egress.assert_egress_allowed
 CSV = b"id,nom\n1,a\n2,b\n"
-
-
-@pytest.fixture()
-def session(core_db, monkeypatch):
-    monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine(core_db)
-    init_db(engine)
-    with make_session_factory(engine)() as s:
-        yield s
-    engine.dispose()
-
-
-@pytest.fixture()
-def tenant(session):
-    return get_or_create_default_tenant(session)
-
-
-@pytest.fixture()
-def user(session, tenant):
-    return get_or_create_user(
-        session, tenant_id=tenant.id, oidc_sub="u1", username="u1",
-        email=None, first_name="", last_name="",
-    )  # fmt: skip
 
 
 @pytest.fixture()

@@ -10,11 +10,7 @@ import rasterio
 from app.items import repository as items_repo
 from app.raster.models import RasterAsset
 from tests.raster_fixtures import write_tif
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 POLY = {
     "type": "Polygon",

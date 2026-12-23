@@ -6,11 +6,7 @@ CLAUDE.md n°4 : ne jamais rouvrir côté MCP un trou fermé côté REST."""
 from app.roles.repository import ensure_built_in_roles
 from app.secrets import repository as secrets_repo
 from app.users.repository import set_user_role
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool_expecting_error,
-    call_tool_raw,
-)
+from tests.test_mcp_tools_create import call_tool_expecting_error, call_tool_raw  # noqa: F401
 
 
 def _demote_to_reader(app_client):  # noqa: F811

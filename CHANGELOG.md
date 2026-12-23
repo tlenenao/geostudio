@@ -76,6 +76,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   filled), draw a rolling window (mean, sum, min, max) and flag simple anomalies by z-score threshold.
 - **Data notebook (K01)** (`/analytics/notebook`): a sequence of SQL cells run through the SQL Lab sandbox, each
   shown as a table, bar or line chart; kept per account in the browser and purged at logout.
+- **Verified documentation links** (M08): the versioned docs site (mike, search) now fails its strict build on a
+  broken link, a missing anchor, or a link/nav entry to an excluded page; anchors are Unicode like GitHub, and the
+  Security section (self-assessment, threat model, ASVS L2), previously excluded and missing from the site, is published.
+- **`make dev`** (M06): one command from a fresh clone to installed dependencies, a ready test database and a
+  healthy stack (`.env` generated if missing, bounded `--wait`); the dev container runs it on creation and the weekly
+  `contributor-cold-start` job times the whole path against a 30-minute budget.
+- **License compliance report** (M03): `check_licenses.py` and `check-licenses.mjs` now print a per-license count
+  and list packages without a declared license; SSPL, BUSL, Elastic and Commons Clause are refused alongside GPL/AGPL,
+  a permissive branch of a dual license (`MIT OR GPL`) passes on the Python side, and nested `node_modules` are scanned.
+- **SBOM gate** (M02): `verify-published` in `release.yml` now checks, by digest, that each of the 9 images carries
+  a CycloneDX SBOM attestation from this repository (`check_published_images.py --verify-sbom`); a missing SBOM
+  blocks the pinned compose and the GitHub Release.
+- **SLSA provenance and signed release assets** (M01): every published image gets a SLSA v1 build provenance
+  attestation pushed next to its digest (verified by `verify-published` with `gh attestation verify`); the Helm
+  chart is cosign-signed by digest in GHCR; every Release asset is attested and ships a `<asset>.sigstore.json`
+  cosign bundle. `install.sh`/`upgrade.sh` verify the bundle of `docker-compose.digests.yml` before adopting it; a missing bundle is refused for
+  any version after v0.6.0 unless `GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1`, and an unreachable bundle always stops.
+- **Chaos tests** (`scripts/replay/chaos.sh`, weekly `chaos.yml`): the worker, PgBouncer and MinIO are killed in the
+  middle of an import on a disposable stack; the interrupted job must end terminal, no procrastinate job may stay
+  orphaned, workers must come back on their own and a fresh import must succeed.
+- **Frozen SQL plans** (`core/tests/test_sql_plans_frozen.py`): the 20 hottest repository queries are captured
+  from the real functions, EXPLAINed and compared to `core/tests/sql_plans/hot_queries.json`; any Seq Scan outside
+  a reasoned allowlist fails.
+- **Nightly E2E flaky detection** (`e2e-flaky.yml`, `shell/scripts/detect-flaky-e2e.mjs`): the mock E2E suite is
+  replayed three times per test; tests that both pass and fail are proposed for quarantine (owner and ticket left
+  blank for a human) and open or update the `e2e-flaky` issue.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

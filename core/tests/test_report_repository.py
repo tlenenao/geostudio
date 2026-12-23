@@ -3,18 +3,12 @@ from datetime import UTC, datetime, timedelta
 
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.reports import repository as reports_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _report_body(cron="*/5 * * * *", enabled=True) -> dict:
@@ -42,7 +36,7 @@ def _seed_report(session, *, tenant_id, owner_id, **body_kwargs) -> str:
 
 
 def test_create_run_and_get_run_round_trip(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -67,7 +61,7 @@ def test_create_run_and_get_run_round_trip(core_db):
 
 
 def test_list_runs_orders_most_recent_first(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -93,7 +87,7 @@ def test_list_runs_orders_most_recent_first(core_db):
 
 
 def test_list_runs_respects_limit_and_offset(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -123,7 +117,7 @@ def test_list_runs_respects_limit_and_offset(core_db):
 
 
 def test_get_latest_run_returns_none_when_no_run_exists(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -140,7 +134,7 @@ def test_get_latest_run_returns_none_when_no_run_exists(core_db):
 
 
 def test_mark_notified_sets_timestamp(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -166,7 +160,7 @@ def test_mark_notified_sets_timestamp(core_db):
 
 
 def test_list_unnotified_runs_excludes_already_notified(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -194,7 +188,7 @@ def test_list_unnotified_runs_excludes_already_notified(core_db):
 
 
 def test_list_due_reports_returns_report_with_no_prior_run(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -216,7 +210,7 @@ def test_list_due_reports_returns_report_with_no_prior_run(core_db):
 
 def test_list_due_reports_first_run_waits_for_next_cron_tick_after_creation(core_db):
     # j09b-013 : un cron annuel ne se déclenche pas au premier balayage venu.
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -239,7 +233,7 @@ def test_list_due_reports_first_run_waits_for_next_cron_tick_after_creation(core
 
 
 def test_list_due_reports_ignores_disabled_refresh_policy(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -258,7 +252,7 @@ def test_list_due_reports_ignores_disabled_refresh_policy(core_db):
 
 
 def test_list_due_reports_respects_cron_cadence_against_last_run(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -291,7 +285,7 @@ def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item(core_db)
     # différent de l'ordre chronologique attendu).
     from datetime import timedelta
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -332,6 +326,6 @@ def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item(core_db)
 
 
 def test_get_latest_runs_for_items_returns_empty_dict_for_empty_input(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         assert reports_repo.get_latest_runs_for_items(s, item_ids=[]) == {}

@@ -599,10 +599,6 @@ def _lake_column_names(conn: duckdb.DuckDBPyConnection, glob: str) -> set[str]:
     return {c[0] for c in cols}
 
 
-def _has_lake_geometry(conn: duckdb.DuckDBPyConnection, glob: str) -> bool:
-    return LAKE_GEOMETRY_COLUMN in _lake_column_names(conn, glob)
-
-
 def _dedup_cte(
     conn: duckdb.DuckDBPyConnection,
     table_info: TableInfo,

@@ -14,7 +14,6 @@ from sqlalchemy import select
 
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.notifications.models import Notification
 from app.outbox.emit import emit
@@ -32,11 +31,8 @@ KEY_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 
 
 @pytest.fixture()
-def db(core_db, monkeypatch):
-    monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", KEY_B64)
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+def db(session_factory):
+    return session_factory  # clé du coffre : défaut de tests/conftest.py
 
 
 def _secret(s, tenant_id, user_id, name, payload):

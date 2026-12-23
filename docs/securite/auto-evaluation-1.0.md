@@ -7,7 +7,7 @@
 La sécurité de GeoStudio 1.0 est **auto-évaluée** (décision D10 du 2026-12-06) :
 aucun test d'intrusion externe n'a été mené. Cette page dit ce qui a été vérifié, comment, et ce qui reste ouvert. Elle ne vaut ni
 certification ni engagement : le projet est fourni sans engagement de support ni de rétroportage (D11,
-[SUPPORT.md](../../SUPPORT.md)).
+[SUPPORT.md](https://github.com/tlenenao/geostudio/blob/main/SUPPORT.md)).
 
 ## Périmètre
 
@@ -113,4 +113,4 @@ Repris du [modèle de menace](modele-de-menace.md#risques-résiduels) :
 
 ## Signaler une vulnérabilité
 
-Voir [SECURITY.md](../../SECURITY.md) : signalement privé par GitHub ou par courriel, sans SLA.
+Voir [SECURITY.md](https://github.com/tlenenao/geostudio/blob/main/SECURITY.md) : signalement privé par GitHub ou par courriel, sans SLA.

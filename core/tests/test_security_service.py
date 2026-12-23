@@ -12,7 +12,6 @@ plan (piège CLAUDE.md n°9)."""
 
 from app.configs.repository import create_config
 from app.configs.schemas import BaseMap, BuilderConfig, MapConfig, MapTerrain, MapView
-from app.db import init_db, make_engine, make_session_factory
 from app.extensions.models import Extension
 from app.harvest.models import HarvestSource
 from app.items import repository as items_repo
@@ -20,16 +19,11 @@ from app.security.service import CspAllowlist, compute_csp_allowlist
 from app.settings import reset_settings
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def test_compute_csp_allowlist_aggregates_the_three_sources(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -100,7 +94,7 @@ def test_compute_csp_allowlist_aggregates_the_three_sources(core_db):
 
 def test_compute_csp_allowlist_empty_instance_returns_empty_sets(core_db, monkeypatch):
     monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         allowlist = compute_csp_allowlist(s)
     assert allowlist == CspAllowlist()
@@ -114,7 +108,7 @@ def test_compute_csp_allowlist_still_separates_script_hosts_from_tile_hosts(core
     render_dynamic_conf n'était pas encore touché. Committé avec le même
     esprit de garde intentionnelle (SP-48/GAP-72 blocage 3, spec §4)."""
     monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")  # fonds intégrés hors sujet
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -151,7 +145,7 @@ def test_compute_csp_allowlist_still_separates_script_hosts_from_tile_hosts(core
 
 def test_compute_csp_allowlist_ignores_disabled_extensions(core_db):
     """REV-166 : une extension désactivée ne doit pas élargir script-src."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -193,7 +187,7 @@ def test_builtin_basemap_hosts_follow_the_external_basemaps_flag(core_db, monkey
     img/connect-src tant que l'instance les propose, retirés en mode souverain."""
     from app.security.service import BUILTIN_BASEMAP_ORIGINS
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     monkeypatch.delenv("CORE_EXTERNAL_BASEMAPS_ENABLED", raising=False)
     with Session() as s:
         allowlist = compute_csp_allowlist(s)
@@ -209,7 +203,7 @@ def test_compute_csp_allowlist_adds_declared_extension_connect_and_img_hosts(cor
     """AUD-109 : seules les origines déclarées au manifeste (activé) élargissent
     connect-src/img-src ; l'origine du module reste cantonnée à script-src."""
     monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -256,7 +250,7 @@ def test_only_trusted_extensions_widen_the_shell_csp(core_db, monkeypatch):
     monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")
     monkeypatch.setenv("CORE_EXTENSIONS_TRUSTED_ORIGINS", "https://trusted.example.com")
     reset_settings()
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

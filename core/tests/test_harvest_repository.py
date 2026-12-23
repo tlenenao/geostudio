@@ -5,37 +5,11 @@ import pytest
 from sqlalchemy import text, update
 from sqlalchemy.exc import IntegrityError
 
-from app.db import Base, init_db, make_engine, make_session_factory
+from app.db import Base, make_session_factory
 from app.harvest import repository as repo
 from app.harvest.models import HarvestSource
 from app.items import repository as items_repo
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
-
-
-@pytest.fixture()
-def tenant_and_user(session):
-    tenant = get_or_create_default_tenant(session)
-    user = get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
+from tests import factories
 
 
 @pytest.fixture()
@@ -58,17 +32,7 @@ def tenant(tenant_and_user):
 
 @pytest.fixture()
 def pg_tenant_and_user(pg_session):
-    tenant = get_or_create_default_tenant(pg_session)
-    user = get_or_create_user(
-        pg_session,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
+    return factories.tenant_and_user(pg_session)
 
 
 def test_create_get_list_source(session, tenant_and_user):

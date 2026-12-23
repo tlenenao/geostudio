@@ -16,11 +16,7 @@ from app.copilot.llm_provider import LLMNotConfiguredError, LLMTurn, ToolCall, g
 from app.mcp.tools import register_tools
 from app.mcp.tools.harness import instrument
 from tests.test_copilot_routes import client  # noqa: F401
-from tests.test_mcp_tools_create import (  # noqa: F401,F811
-    app_client,
-    call_tool_expecting_error,
-    call_tool_raw,
-)
+from tests.test_mcp_tools_create import call_tool_expecting_error, call_tool_raw  # noqa: F401,F811
 
 
 def _turn(c, **over):

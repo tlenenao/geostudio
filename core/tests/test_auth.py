@@ -4,17 +4,6 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.auth import dependency
-from app.db import init_db, make_engine, make_session_factory
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
 
 
 def test_mock_mode_resolves_mockuser(monkeypatch, session):
