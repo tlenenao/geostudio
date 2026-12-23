@@ -244,6 +244,9 @@ elif filt == '[.[].type] | index("otp") != null':
 elif filt == '{requiredActions: ((.requiredActions // []) + ["CONFIGURE_TOTP"] | unique)}':
     actions = sorted(set(data.get("requiredActions") or []) | {"CONFIGURE_TOTP"})
     print(json.dumps({"requiredActions": actions}))
+elif filt == '.[] | select(.name | IN("address", "phone", "offline_access", "microprofile-jwt")) | .id':
+    out = {"address", "phone", "offline_access", "microprofile-jwt"}
+    print("\\n".join(s["id"] for s in data if s.get("name") in out))
 elif filt == ".[] | select(.displayName == $n) | .id":
     n = args[args.index("--arg") + 2]
     print("\\n".join(e["id"] for e in data if e["displayName"] == n))
@@ -575,8 +578,8 @@ def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_work
     assert "get clients -r geostudio -q clientId=geostudio-shell" in log
     assert (
         "update clients/shell-client-fake-id -r geostudio "
-        '-s redirectUris=["https://geostudio-test.example/",'
-        '"https://geostudio-test.example/*"] -s webOrigins=["+"]'
+        '-s redirectUris=["https://geostudio-test.example/"] -s webOrigins=["+"] '
+        "-s directAccessGrantsEnabled=false -s fullScopeAllowed=false"
     ) in log
 
 
@@ -607,8 +610,8 @@ def test_install_refreshes_redirect_uris_even_when_admin_account_already_exists(
     assert result.returncode == 0, result.stderr
     assert (
         "update clients/shell-client-fake-id -r geostudio "
-        '-s redirectUris=["https://geostudio-test.example/",'
-        '"https://geostudio-test.example/*"] -s webOrigins=["+"]'
+        '-s redirectUris=["https://geostudio-test.example/"] -s webOrigins=["+"] '
+        "-s directAccessGrantsEnabled=false -s fullScopeAllowed=false"
     ) in log
 
 
@@ -639,8 +642,7 @@ def test_install_refreshes_post_logout_redirect_uris_every_run(install_workdir, 
 
     assert result.returncode == 0, result.stderr
     assert (
-        'STDIN_BODY: {"attributes":{"post.logout.redirect.uris":'
-        '"https://geostudio-test.example/##https://geostudio-test.example/*"}}'
+        'STDIN_BODY: {"attributes":{"post.logout.redirect.uris":"https://geostudio-test.example/"}}'
     ) in log
 
 

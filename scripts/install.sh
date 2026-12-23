@@ -844,19 +844,7 @@ prompt_admin() {
   # produit avec un hôte différent (vide, ancien domaine), les
   # redirectUris du client restent périmés pour toujours sans ce
   # correctif — réappliqué ici via l'API admin à chaque lancement.
-  local shell_client_id
-  shell_client_id="$($COMPOSE exec -T keycloak "$kc" get clients -r geostudio \
-      -q clientId=geostudio-shell --fields id 2>/dev/null \
-    | jq -r '.[0].id')"
-  if [ -z "$shell_client_id" ] || [ "$shell_client_id" = "null" ]; then
-    echo "✗ Client Keycloak 'geostudio-shell' introuvable dans le realm geostudio — impossible de synchroniser les URLs de redirection." >&2
-    exit 1
-  fi
-  $COMPOSE exec -T keycloak "$kc" update "clients/${shell_client_id}" -r geostudio \
-    -s "redirectUris=[\"https://${PUBLIC_HOST}/\",\"https://${PUBLIC_HOST}/*\"]" \
-    -s "webOrigins=[\"+\"]" \
-    -s directAccessGrantsEnabled=false \
-    >/dev/null
+  sync_shell_client "$kc" "$PUBLIC_HOST" || exit 1
   # AUD-132 : le realm livré porte deux comptes de démo au mot de passe public
   # (alice/bob, Demo1234!) ; le flux mot de passe sur un client public permet
   # de s'en servir sans navigateur. Désactivés à chaque lancement (idempotent ;
@@ -870,17 +858,6 @@ prompt_admin() {
       echo "✓ Compte de démonstration « ${demo_user} » désactivé."
     fi
   done
-  # post.logout.redirect.uris est un attribut imbriqué dont le nom contient
-  # des points — `-s attributes.post\.logout\.redirect\.uris=...` et la
-  # variante avec guillemets échouent SILENCIEUSEMENT (code 0, rien
-  # modifié, vérifié empiriquement contre un vrai Keycloak 24.0.5 puis 26.8.2). Seul un
-  # corps JSON via `-f -` fonctionne ; kcadm fait un merge partiel côté
-  # serveur, donc un corps ne contenant que `attributes` ne touche à rien
-  # d'autre sur le client (vérifié : redirectUris/clientId/enabled
-  # préservés).
-  echo "{\"attributes\":{\"post.logout.redirect.uris\":\"https://${PUBLIC_HOST}/##https://${PUBLIC_HOST}/*\"}}" \
-    | $COMPOSE exec -T keycloak "$kc" update "clients/${shell_client_id}" -r geostudio -f - \
-    >/dev/null
 
   echo "Durcissement du realm (TLS, politique de mot de passe, OTP admin, client de synchro)..."
   sync_realm_hardening "$kc"
@@ -901,7 +878,7 @@ prompt_admin() {
     mcp_write_id="$(printf '%s' '{"name":"mcp:write","protocol":"openid-connect","attributes":{"include.in.token.scope":"true","display.on.consent.screen":"true","consent.screen.text":"Écrire dans GeoStudio en votre nom (créer, modifier, partager, supprimer)"}}' \
       | $COMPOSE exec -T keycloak "$kc" create client-scopes -r geostudio -f - -i)"
   fi
-  for attach in "clients/${shell_client_id}/optional-client-scopes/${mcp_write_id}" \
+  for attach in "clients/${SHELL_CLIENT_ID}/optional-client-scopes/${mcp_write_id}" \
                 "default-optional-client-scopes/${mcp_write_id}"; do
     attach_out="$($COMPOSE exec -T keycloak "$kc" update "$attach" -r geostudio 2>&1)" || {
       case "$attach_out" in

@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
+- **Keycloak clients and tokens (S03, REV-421)**: exact redirect URIs (`https://HOST/`, no wildcard), password grant off on the application realm's `admin-cli`, refresh tokens rotated and single-use (a replayed one revokes the client session), offline sessions capped at 60 days, no full-scope clients, unused optional scopes removed from `geostudio-shell`; `install.sh`/`upgrade.sh` apply it to existing instances.
 
 ### Breaking
 

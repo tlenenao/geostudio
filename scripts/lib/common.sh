@@ -263,8 +263,19 @@ REALM_PASSWORD_POLICY="length(15) and maxLength(128) and notUsername(undefined) 
 
 sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm existant.
   local kc="$1"
+  # REV-421 : refresh tournés à usage unique (rejeu détecté, V10.4.5), sessions hors ligne bornées
+  # à 60 jours (V7.3.2, V10.4.8).
   $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s sslRequired=external \
-    -s "passwordPolicy=${REALM_PASSWORD_POLICY}" >/dev/null
+    -s "passwordPolicy=${REALM_PASSWORD_POLICY}" \
+    -s revokeRefreshToken=true -s refreshTokenMaxReuse=0 \
+    -s offlineSessionMaxLifespanEnabled=true -s offlineSessionMaxLifespan=5184000 >/dev/null
+  # REV-421 (V6.3.4, V10.4.4) : client intégré admin-cli du realm applicatif sans ROPC (aucun
+  # script ne s'en sert : l'administration passe par le realm master).
+  local admin_cli
+  admin_cli="$($COMPOSE exec -T keycloak "$kc" get clients -r geostudio -q clientId=admin-cli --fields id \
+    | jq -r '.[0].id // empty')"
+  [ -z "$admin_cli" ] || $COMPOSE exec -T keycloak "$kc" update "clients/${admin_cli}" -r geostudio \
+    -s directAccessGrantsEnabled=false >/dev/null || return 1
   ensure_signing_key_4096 "$kc"
   ensure_master_admin_otp "$kc"
   local out
@@ -276,6 +287,41 @@ sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm exi
       *) echo "$out" >&2; return 1 ;;
     esac
   }
+}
+
+SHELL_SCOPES_OUT_FILTER='.[] | select(.name | IN("address", "phone", "offline_access", "microprofile-jwt")) | .id'
+
+sync_shell_client() { # sync_shell_client <kc> <hôte public> : client du shell durci (REV-421).
+  # --import-realm n'écrase jamais un realm existant : réappliqué à chaque install/montée.
+  local kc="$1" host="$2" id scope
+  # SHELL_CLIENT_ID (global) : réutilisé par install.sh pour rattacher mcp:write.
+  id="$($COMPOSE exec -T keycloak "$kc" get clients -r geostudio -q clientId=geostudio-shell --fields id 2>/dev/null \
+    | jq -r '.[0].id // empty')"
+  if [ -z "$id" ]; then
+    echo "✗ Client Keycloak 'geostudio-shell' introuvable dans le realm geostudio — impossible de synchroniser les URLs de redirection." >&2
+    return 1
+  fi
+  SHELL_CLIENT_ID="$id"
+  if [ -z "$host" ]; then
+    # Montée d'une instance sans hôte connu : jokers de redirection laissés en place, signalés.
+    echo "⚠ GEOSTUDIO_PUBLIC_HOST absent de .env : redirections de geostudio-shell non resserrées (relancer scripts/install.sh)." >&2
+    $COMPOSE exec -T keycloak "$kc" update "clients/${id}" -r geostudio \
+      -s directAccessGrantsEnabled=false -s fullScopeAllowed=false >/dev/null || return 1
+  else
+    # V10.4.1 : URI exactes, sans joker ; le shell ne revient que sur la racine (VITE_OIDC_REDIRECT_URI).
+    $COMPOSE exec -T keycloak "$kc" update "clients/${id}" -r geostudio \
+      -s "redirectUris=[\"https://${host}/\"]" -s 'webOrigins=["+"]' \
+      -s directAccessGrantsEnabled=false -s fullScopeAllowed=false >/dev/null || return 1
+    # post.logout.redirect.uris (nom à points) : seul un corps JSON via `-f -` fonctionne, kcadm
+    # fusionne côté serveur sans toucher au reste (vérifié sur 24.0.5 puis 26.8.2).
+    echo "{\"attributes\":{\"post.logout.redirect.uris\":\"https://${host}/\"}}" \
+      | $COMPOSE exec -T keycloak "$kc" update "clients/${id}" -r geostudio -f - >/dev/null || return 1
+  fi
+  # V10.4.11 : portées optionnelles que le shell ne demande jamais.
+  for scope in $($COMPOSE exec -T keycloak "$kc" get "clients/${id}/optional-client-scopes" -r geostudio \
+    | jq -r "$SHELL_SCOPES_OUT_FILTER"); do
+    $COMPOSE exec -T keycloak "$kc" delete "clients/${id}/optional-client-scopes/${scope}" -r geostudio >/dev/null || return 1
+  done
 }
 
 ensure_admin_role() { # SEC-08 : rôle geostudio-admin (OTP) aux sujets de CORE_ADMIN_SUBS, comme install.sh.

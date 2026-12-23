@@ -1828,10 +1828,12 @@ def test_ropc_never_reaches_a_production_realm():
     rouvrir ROPC."""
     realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
     ropc = {c["clientId"] for c in realm["clients"] if c.get("directAccessGrantsEnabled")}
-    assert ropc <= {"admin-cli"}, ropc
+    assert ropc == set(), ropc  # REV-421 : admin-cli du realm applicatif compris
     assert "geostudio-e2e" not in {c["clientId"] for c in realm["clients"]}
     install = (REPO / "scripts/install.sh").read_text()
-    assert "-s directAccessGrantsEnabled=false" in install
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert 'sync_shell_client "$kc"' in install
+    assert "-s directAccessGrantsEnabled=false" in common  # sync_shell_client (S03)
     allowed = {REPO / "scripts/audit/seed-personas.sh", KEYCLOAK_REALM_JSON}  # realm : vérifié ci-dessus
     roots = [REPO / "scripts", REPO / "deploy", REPO / ".github"]
     files = [p for r in roots for p in r.rglob("*") if p.is_file()]
@@ -4174,6 +4176,41 @@ def test_realm_signing_key_is_rsa_4096():
     assert rsa and all(p["config"].get("keySize") == ["4096"] for p in rsa)
     common = (REPO / "scripts/lib/common.sh").read_text()
     assert f"name={rsa[0]['name']}" in common and """'config.keySize=["4096"]'""" in common
+
+
+REV421_SHELL_SCOPES_OUT = {"address", "phone", "offline_access", "microprofile-jwt"}
+
+
+def test_realm_clients_and_tokens_are_hardened():
+    """REV-421 (ASVS V7.3.2, V10.4.1, V10.4.5, V10.4.8, V10.4.11) : redirections exactes, refresh
+    tournés à usage unique, sessions hors ligne bornées, aucun client à portée pleine. Une instance
+    existante reçoit les mêmes réglages (sync_realm_hardening, sync_shell_client)."""
+    realm = _realm()
+    assert realm["revokeRefreshToken"] is True and realm["refreshTokenMaxReuse"] == 0
+    assert realm["offlineSessionMaxLifespanEnabled"] is True
+    assert 0 < realm["offlineSessionMaxLifespan"] <= 60 * 86400
+    for client in realm["clients"]:
+        # Keycloak remet fullScopeAllowed à true sur admin-cli et security-admin-console à
+        # l'import (vérifié sur 26.8.2) : seuls nos clients sont contraints ici.
+        if client["clientId"].startswith("geostudio-"):
+            assert client["fullScopeAllowed"] is False, client["clientId"]
+        # Seuls les chemins relatifs des consoles intégrées de Keycloak gardent un joker.
+        absolute = [u for u in client.get("redirectUris", []) if not u.startswith("/")]
+        assert not [u for u in absolute if "*" in u], client["clientId"]
+        assert "*" not in client.get("attributes", {}).get("post.logout.redirect.uris", "")
+    shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
+    assert shell["redirectUris"] == ["http://localhost:8300/"]
+    assert not REV421_SHELL_SCOPES_OUT & set(shell["optionalClientScopes"])
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    for knob in (
+        "revokeRefreshToken=true",
+        "refreshTokenMaxReuse=0",
+        "offlineSessionMaxLifespanEnabled=true",
+        "clientId=admin-cli",
+        "fullScopeAllowed=false",
+    ):
+        assert knob in common, knob
+    assert all(name in common for name in REV421_SHELL_SCOPES_OUT)
 
 
 def test_backup_exports_the_realm_with_the_automation_client():

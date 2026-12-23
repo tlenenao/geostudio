@@ -505,6 +505,37 @@ def test_upgrade_hardens_the_realm_after_the_stack_is_up(upgrade_workdir):
     assert log.index("alembic current") < log.index("sslRequired=external")
 
 
+def test_upgrade_hardens_realm_clients_and_tokens(upgrade_workdir):
+    """REV-421 : une instance existante reçoit rotation des refresh, sessions hors ligne bornées,
+    ROPC coupé sur admin-cli et redirections exactes du shell (hôte lu dans .env)."""
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write("GEOSTUDIO_PUBLIC_HOST=geo.example\n")
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    for step in (
+        "-s revokeRefreshToken=true -s refreshTokenMaxReuse=0",
+        "-s offlineSessionMaxLifespanEnabled=true",
+        "get clients -r geostudio -q clientId=admin-cli",
+        '-s redirectUris=["https://geo.example/"]',
+        "-s fullScopeAllowed=false",
+    ):
+        assert step in log, step
+    # admin-cli : mise à jour dédiée, distincte de celle du shell (qui touche aussi fullScopeAllowed).
+    assert any(
+        line.endswith("-r geostudio -s directAccessGrantsEnabled=false")
+        for line in log.splitlines()
+    )
+
+
+def test_upgrade_without_public_host_keeps_redirects_but_hardens_scopes(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert "redirectUris" not in log
+    assert "-s fullScopeAllowed=false" in log
+    assert "GEOSTUDIO_PUBLIC_HOST" in result.stderr
+
+
 def test_upgrade_fails_and_keeps_the_marker_when_the_realm_hardening_fails(upgrade_workdir):
     work, _ = upgrade_workdir
     # Keycloak joignable avant la sauvegarde (kc_login), refus au durcissement du realm geostudio.

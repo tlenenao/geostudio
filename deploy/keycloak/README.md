@@ -42,6 +42,26 @@ l'e2e-oidc ni de `scripts/replay/` (ils utilisent le compose de base).
   (2048) continue de vérifier les jetons en cours. Après la durée de vie d'une session
   (10 h par défaut), la désactiver : console, Realm settings > Keys > Providers.
 
+## Clients et jetons (S03, REV-421)
+
+- **Redirections exactes** : `geostudio-shell` n'accepte que `https://HOST/` (redirection et retour
+  de déconnexion, `http://localhost:8300/` en dev) ; le shell revient toujours sur la racine
+  (`VITE_OIDC_REDIRECT_URI`), la route demandée voyage dans l'état OIDC.
+- **ROPC coupé** sur tous les clients du realm `geostudio`, `admin-cli` compris (l'administration
+  passe par le realm master).
+- **Rotation des refresh** : `revokeRefreshToken`, `refreshTokenMaxReuse: 0`. Vérifié sur 26.8.2 :
+  deux onglets d'une même session SSO renouvellent chacun leur chaîne sans se gêner ; un refresh
+  rejoué est refusé et révoque la session du client (tous les onglets), la session SSO reste et le
+  shell se reconnecte par redirection sans saisie.
+- **Sessions hors ligne** bornées à 60 jours (`offlineSessionMaxLifespanEnabled`).
+- **Portée minimale** : `fullScopeAllowed` faux sur les clients `geostudio-*` (aucun rôle du realm
+  dans le jeton du shell, le cœur ne les lit pas) ; scopes optionnels du shell réduits à
+  `geostudio-mcp-audience` et `mcp:write`.
+- **Instance existante** : `install.sh` et `upgrade.sh` réappliquent ces réglages
+  (`sync_realm_hardening`, `sync_shell_client`). `upgrade.sh` lit l'hôte dans
+  `GEOSTUDIO_PUBLIC_HOST` (`.env`) ; absent, les redirections ne sont pas resserrées (avertissement)
+  et il faut relancer `scripts/install.sh`.
+
 ## `bruteForceProtected` ne se propage pas à une instance déjà déployée
 
 `--import-realm` **n'importe le realm que s'il est absent** — c'est un

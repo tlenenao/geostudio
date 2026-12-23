@@ -249,6 +249,7 @@ set +e
   set -e
   kc_login "$kc"
   sync_realm_hardening "$kc"
+  sync_shell_client "$kc" "$(env_value GEOSTUDIO_PUBLIC_HOST)"
   ensure_admin_mfa_flow "$kc"
   ensure_identity_sync_client "$kc"
   ensure_admin_role "$kc"
