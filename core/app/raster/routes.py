@@ -447,7 +447,9 @@ def read_raster_coverage(
     width, height = _side(width, "width"), _side(height, "height")
     if (width is None) != (height is None):
         raise _bad("width and height go together")
-    params = {"url": f"s3://{bucket}/{asset.source_key}"}
+    # rio-tiler (Reader.part) : sans dst_crs, la sortie suit coord_crs (WGS84 par défaut,
+    # qui reste celui de la bbox) ; on exige le CRS natif pour que Content-Crs dise vrai.
+    params = {"url": f"s3://{bucket}/{asset.source_key}", "dst_crs": f"epsg:{asset.srid}"}
     if width is None:
         params["max_size"] = str(_MAX_IMAGE_SIDE)
     session.commit()  # AUD-056

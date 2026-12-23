@@ -75,7 +75,7 @@ def test_map_rejects_invalid_parameters_with_400(env):  # noqa: F811
 def test_coverage_returns_native_geotiff_capped(env):  # noqa: F811
     env.httpserver.expect_request(
         "/cog/bbox/2.0,48.36,2.64,49.0.tif",
-        query_string=f"{_src(env)}&max_size=4096",
+        query_string=f"{_src(env)}&dst_crs=epsg%3A4326&max_size=4096",
     ).respond_with_data(b"II*\x00cov", content_type="image/tiff")
     r = env.client.get(f"/v1/raster/{env.ids.raster}/coverage")
     assert r.status_code == 200 and r.content == b"II*\x00cov"
@@ -83,9 +83,24 @@ def test_coverage_returns_native_geotiff_capped(env):  # noqa: F811
     assert r.headers["content-crs"] == "<http://www.opengis.net/def/crs/EPSG/0/4326>"
 
 
+def test_coverage_is_reprojected_to_native_crs_not_titiler_wgs84_default(env):  # noqa: F811
+    # rio-tiler Reader.part : sans dst_crs, la sortie suit coord_crs (WGS84) ; il faut donc
+    # demander explicitement le CRS natif pour que l'en-tête Content-Crs dise vrai.
+    with env.Session() as s:
+        s.get(RasterAsset, env.ids.raster).srid = 2154
+        s.commit()
+    env.httpserver.expect_request(
+        "/cog/bbox/2.0,48.36,2.64,49.0.tif",
+        query_string=f"{_src(env)}&dst_crs=epsg%3A2154&max_size=4096",
+    ).respond_with_data(b"II*\x00l93", content_type="image/tiff")
+    r = env.client.get(f"/v1/raster/{env.ids.raster}/coverage")
+    assert r.status_code == 200 and r.content == b"II*\x00l93"
+    assert r.headers["content-crs"] == "<http://www.opengis.net/def/crs/EPSG/0/2154>"
+
+
 def test_coverage_subset_by_bbox_and_size(env):  # noqa: F811
     env.httpserver.expect_request(
-        "/cog/bbox/2.1,48.5,2.3,48.6/20x10.tif", query_string=_src(env)
+        "/cog/bbox/2.1,48.5,2.3,48.6/20x10.tif", query_string=f"{_src(env)}&dst_crs=epsg%3A4326"
     ).respond_with_data(b"II*\x00sub")
     r = env.client.get(
         f"/v1/raster/{env.ids.raster}/coverage",
