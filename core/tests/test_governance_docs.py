@@ -131,3 +131,11 @@ def test_security_policy_points_to_the_owner_actions_table():
     sec = (REPO / "SECURITY.md").read_text(encoding="utf-8")
     assert "docs/runbooks/actions-proprietaire.md" in sec
     assert "v0.2.1" not in sec  # jalon périmé cité par #280
+
+
+def test_ghcr_visibility_check_is_anonymous():
+    """Revue D08 : un jeton propriétaire fait passer un paquet resté privé pour
+    présent ; seul un contrôle anonyme prouve qu'un `docker compose pull` passe."""
+    how = _owner_rows()["OA-04"][5]
+    assert "env -u GITHUB_TOKEN" in how, how
+    assert "gh auth token" not in OWNER_ACTIONS.read_text(encoding="utf-8")
