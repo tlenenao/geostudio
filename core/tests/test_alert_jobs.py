@@ -1194,6 +1194,29 @@ def test_for_evaluations_requires_consecutive_breaches_before_firing(env, monkey
     assert _run_eval(env).state == "ok"
 
 
+def test_transient_error_does_not_end_a_persistent_firing_episode(env, monkeypatch):
+    """Revue K05 : firing -> error -> condition toujours vraie ne doit pas repasser par
+    un faux « retour à la normale » quand forEvaluations > 1."""
+    sent = []
+    monkeypatch.setattr(
+        alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
+    )
+    ok_expr = {"expr": "value > 2", "forEvaluations": 2}
+    _patch_alert(env, condition=ok_expr)
+    assert _run_eval(env).state == "ok"
+    # Une erreur entre deux dépassements n'interrompt pas la série.
+    _patch_alert(env, condition={"expr": "absente > 1", "forEvaluations": 2})
+    assert _run_eval(env).state == "error"
+    _patch_alert(env, condition=ok_expr)
+    assert _run_eval(env).state == "firing"
+    _patch_alert(env, condition={"expr": "absente > 1", "forEvaluations": 2})
+    assert _run_eval(env).state == "error"
+    # Seuil de persistance relevé pendant l'épisode : il reste `firing` malgré l'erreur.
+    _patch_alert(env, condition={"expr": "value > 2", "forEvaluations": 10})
+    assert _run_eval(env).state == "firing"
+    assert "ok" not in [p["state"] for p in sent]
+
+
 def test_window_counts_only_recent_rows(env, monkeypatch, tmp_path):
     from datetime import UTC, datetime, timedelta
 
@@ -1227,6 +1250,23 @@ def test_window_counts_only_recent_rows(env, monkeypatch, tmp_path):
     _patch_alert(env, window={"field": "category", "minutes": 60})
     ev = _run_eval(env)
     assert ev.state == "error" and "category" in ev.error
+
+    # Revue K05 : la fenêtre n'élargit jamais une borne basse plus stricte du dataset.
+    _patch_alert(env, window={"field": "reported_at", "minutes": 600})
+    with Session() as s:
+        alert = configs_repo.get_config_by_item(s, _alert_item_id).config.alert
+        dcfg = configs_repo.get_config_by_item(s, alert.datasetItemId)
+        dbody = dcfg.config.model_dump()
+        since = (now - timedelta(minutes=10)).isoformat()
+        dbody["dataset"]["filters"] = {"reported_at__gte": since}
+        configs_repo.update_config(
+            s, dcfg.id, BuilderConfig.model_validate(dbody), tenant_id=tenant.id
+        )
+        s.commit()
+    assert _run_eval(env).value == 1.0
+    # ... et une fenêtre plus stricte que le filtre du dataset s'applique toujours.
+    _patch_alert(env, window={"field": "reported_at", "minutes": 1})
+    assert _run_eval(env).value == 0.0
 
 
 def test_silence_suppresses_notifications_then_delivers_once_it_ends(env, monkeypatch):

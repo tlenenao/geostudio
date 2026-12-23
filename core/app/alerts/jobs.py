@@ -121,13 +121,30 @@ def _earlier_terminal(
 def _consecutive_breaches(
     evaluations: Iterable[AlertEvaluation], *, current_evaluation_id: str
 ) -> int:
-    """K05 : nombre d'évaluations antérieures consécutives où la condition tenait."""
+    """K05 : nombre d'évaluations antérieures consécutives où la condition tenait. Une
+    évaluation en `error` (condition inconnue) est ignorée : elle n'interrompt pas la série."""
     count = 0
     for evaluation in _earlier_terminal(evaluations, current_evaluation_id=current_evaluation_id):
+        if evaluation.state == "error":
+            continue
         if evaluation.condition_met is not True:
             break
         count += 1
     return count
+
+
+def _last_decided_state(
+    evaluations: Iterable[AlertEvaluation], *, current_evaluation_id: str
+) -> str | None:
+    """K05 : dernier état `ok`/`firing` (une erreur transitoire ne clôt pas un épisode)."""
+    return next(
+        (
+            e.state
+            for e in _earlier_terminal(evaluations, current_evaluation_id=current_evaluation_id)
+            if e.state != "error"
+        ),
+        None,
+    )
 
 
 def _episode_acknowledged(
@@ -252,10 +269,17 @@ def _measure_values(session, *, user: User, payload: AlertRulePayload) -> dict[s
                 f"fenêtre : le champ « {window_field} » n'est pas une date ou une date-heure"
             )
         since = datetime.now(UTC) - timedelta(minutes=payload.window.minutes)
-        # ponytail: une borne `{champ}__gte` du filtre du dataset est remplacée par la fenêtre.
-        query = query.model_copy(
-            update={"filters": {**query.filters, f"{window_field}__gte": since.isoformat()}}
-        )
+        key = f"{window_field}__gte"
+        # DATA-13 : le filtre du dataset prime — la fenêtre ne peut que resserrer sa borne basse.
+        existing = query.filters.get(key)
+        if existing is not None:
+            try:
+                bound = datetime.fromisoformat(existing)
+            except ValueError as exc:
+                raise AlertEvaluationError(f"fenêtre : borne « {key} » illisible") from exc
+            # Le lac compare en TIMESTAMPTZ sous TimeZone=UTC : une borne naïve est en UTC.
+            since = max(since, bound if bound.tzinfo else bound.replace(tzinfo=UTC))
+        query = query.model_copy(update={"filters": {**query.filters, key: since.isoformat()}})
 
     # GAP-22 (Finding I1, revue finale de branche) : ce 4e site réel
     # d'appel à run_collection_aggregate avait été manqué par l'inventaire
@@ -513,7 +537,10 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
             new_state = (
                 "firing"
                 if condition_holds
-                and (previous_state == "firing" or breaches >= payload.condition.forEvaluations)
+                and (
+                    _last_decided_state(history, current_evaluation_id=evaluation_id) == "firing"
+                    or breaches >= payload.condition.forEvaluations
+                )
                 else "ok"
             )
             # P20.05 : la première observation à « ok » est silencieuse ; la première
