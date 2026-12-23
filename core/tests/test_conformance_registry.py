@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """GEO-01 / ADR 0032 : une classe de conformité n'est annoncée que si une preuve la couvre."""
 
+import json
 import re
 from pathlib import Path
 
@@ -59,7 +60,6 @@ def test_ets_images_are_pinned_by_digest():
 def test_wfs_t_is_out_of_scope_and_said_so():
     """I05 / ADR 0046 : WFS-T hors périmètre. La capacité WFS le déclare (contrainte FALSE, aucune
     opération Transaction) et la description de /conformance renvoie à OGC API Features Part 4."""
-    from app.main import create_app
     from app.ows import wfs
 
     caps = wfs.capabilities("http://h/v1/ows/wfs", "t", [])
@@ -68,6 +68,8 @@ def test_wfs_t_is_out_of_scope_and_said_so():
         '<ows:Constraint name="ImplementsTransactionalWFS"><ows:NoValues/>'
         "<ows:DefaultValue>FALSE</ows:DefaultValue>"
     ) in caps
-    doc = create_app().openapi()["paths"]["/v1/conformance"]["get"]["description"]
+    # Spec committée (gardée fraîche par api-types-drift) : pas d'application montée sans base.
+    spec = json.loads((CORE / "openapi.json").read_text())
+    doc = spec["paths"]["/v1/conformance"]["get"]["description"]
     assert "WFS-T" in doc and "ADR 0046" in doc
     assert "ogcapi-features-4/1.0/conf/create-replace-delete" in doc
