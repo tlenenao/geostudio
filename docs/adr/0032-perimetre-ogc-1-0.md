@@ -92,3 +92,13 @@ Quand `CORE_ETL_ENABLED` monte les pipelines, `/conformance` annonce Processes `
 (`async-execute`) ; non annoncées : `job-list`, `dismiss`, `callback`, `oas30` (le document `/v1/api` reste celui
 des Features). Les processus sont les pipelines lisibles par l'appelant, jamais anonymes : aucune exposition
 nouvelle (mêmes gardes que `/pipelines/{id}/run`).
+
+## Amendement I02 (2026-12-23) : OGC API Maps et Coverages, sous-ensemble raster non annoncé
+
+Sous `CORE_RASTER_ENABLED`, chaque raster COG hébergé (ADR 0024) sert `GET /v1/raster/{id}/map` (Maps Part 1
+`core` : `bbox` CRS84, `width`/`height`, PNG/JPEG, rendu en CRS84) et `GET /v1/raster/{id}/coverage` (Coverages :
+valeurs brutes en GeoTIFF dans le CRS natif, `bbox` CRS84, `width`+`height`, lecture native plafonnée à 4096 px).
+Rendu par le proxy TiTiler, mêmes gardes que les tuiles. **Aucune classe annoncée** : la ressource est
+`/raster/{id}` et non `/collections/{id}` (les collections OGC restent les tables vecteur), aucune ETS n'est
+jouée et Coverages Part 1 n'est pas une norme publiée. Preuve fonctionnelle : `tests/test_raster_ogc_maps_coverages.py`.
+La frontière « pas de WCS » (§ 4) est inchangée.

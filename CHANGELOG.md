@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OGC API Maps and Coverages subset on rasters (I02)**: with `CORE_RASTER_ENABLED`, `GET /v1/raster/{item_id}/map`
+  renders a hosted COG over a CRS84 `bbox` (`width`/`height`, `f=png|jpeg`, `Content-Crs`/`Content-Bbox` headers)
+  and `GET /v1/raster/{item_id}/coverage` returns raw values as GeoTIFF in the native CRS (`bbox`, `width`+`height`,
+  native read capped at 4096 px). Same guards as raster tiles; no conformance class announced (ADR 0032 amended).
 - **OGC API Processes (I01)**: with `CORE_ETL_ENABLED`, every readable pipeline is an asynchronous process
   (`GET /v1/processes`, `GET /v1/processes/{process_id}`, `POST /v1/processes/{process_id}/execution` → 201 +
   `Location: /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}/results`); run parameters are the

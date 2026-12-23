@@ -45,6 +45,8 @@ GET /v1/public/submit/{token}/challenge
 GET /v1/public/submit/{token}/kit
 GET /v1/raster/{item_id}
 GET /v1/raster/{item_id}/cog
+GET /v1/raster/{item_id}/coverage
+GET /v1/raster/{item_id}/map
 GET /v1/raster/{item_id}/point
 GET /v1/raster/{item_id}/tiles/{z}/{x}/{y}
 GET /v1/records

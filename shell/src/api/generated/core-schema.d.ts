@@ -3383,6 +3383,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/raster/{item_id}/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Raster Coverage
+         * @description OGC API Coverages (core, bbox, scaling) : valeurs brutes en GeoTIFF, CRS natif du
+         *     raster. Sans width/height, lecture native plafonnée à 4096 px de côté (max_size).
+         */
+        get: operations["read_raster_coverage_v1_raster__item_id__coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/{item_id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Raster Map
+         * @description OGC API Maps Part 1 (core) : image du raster sur une emprise CRS84, rendue en CRS84.
+         */
+        get: operations["read_raster_map_v1_raster__item_id__map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/raster/{item_id}/point": {
         parameters: {
             query?: never;
@@ -22690,6 +22731,123 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    read_raster_coverage_v1_raster__item_id__coverage_get: {
+        parameters: {
+            query?: {
+                bbox?: string | null;
+                "bbox-crs"?: string | null;
+                width?: number | null;
+                height?: number | null;
+                f?: string;
+            };
+            header?: {
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    read_raster_map_v1_raster__item_id__map_get: {
+        parameters: {
+            query?: {
+                bbox?: string | null;
+                "bbox-crs"?: string | null;
+                width?: number | null;
+                height?: number | null;
+                f?: string;
+                rescale?: string | null;
+                colormap_name?: string | null;
+                bidx?: string | null;
+            };
+            header?: {
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Authentication required */
             401: {

@@ -2532,6 +2532,16 @@
     "download_raster_cog"
    ],
    [
+    "/v1/raster/{item_id}/coverage",
+    "GET",
+    "read_raster_coverage"
+   ],
+   [
+    "/v1/raster/{item_id}/map",
+    "GET",
+    "read_raster_map"
+   ],
+   [
     "/v1/raster/{item_id}/point",
     "GET",
     "read_raster_point"
