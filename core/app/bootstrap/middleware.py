@@ -195,18 +195,20 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
             has_share_token="x-share-link-token" in request.headers,
         )
         if group is not None:
-            caller_key_value = caller_key(
+            key_args = (
                 request.headers.get("authorization"),
                 request.client.host if request.client else None,
                 group,
                 request.url.path,
             )
-            # Backend Postgres : I/O bloquante -> thread ; backend mémoire : appel direct
-            # (non thread-safe, et sans I/O).
+            # Backend Postgres : I/O bloquante (registre partagé des jetons, compteur) -> thread ;
+            # backend mémoire : appel direct (non thread-safe, et sans I/O).
             if shared_limiter:
-                allowed = await run_in_threadpool(rate_limiter.allow, caller_key_value, group)
+                allowed = await run_in_threadpool(
+                    lambda: rate_limiter.allow(caller_key(*key_args), group)
+                )
             else:
-                allowed = rate_limiter.allow(caller_key_value, group)
+                allowed = rate_limiter.allow(caller_key(*key_args), group)
             if not allowed:
                 return problem(
                     429,

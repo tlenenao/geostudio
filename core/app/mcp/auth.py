@@ -47,7 +47,10 @@ class KeycloakTokenVerifier(TokenVerifier):
 
         # /mcp ne passe pas par get_current_user : sans cela, tout le loopback du copilote
         # (et les agents MCP derrière un NAT) partagerait un seul seau d'IP (SEC-07).
-        remember_verified_caller(f"Bearer {token}", f"mcp:{claims['sub']}")
+        # Backend Postgres : écriture du registre partagé (REV-404), hors boucle.
+        await anyio.to_thread.run_sync(
+            remember_verified_caller, f"Bearer {token}", f"mcp:{claims['sub']}"
+        )
         return AccessToken(
             token=token,
             client_id=claims.get("azp", "unknown"),

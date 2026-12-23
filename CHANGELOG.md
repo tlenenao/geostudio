@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Rate limit across replicas (O07, REV-404)**: with `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one
+  `core` replica is counted on its user on every replica (registry shared in `rate_limit_counters`), not on the IP.
 - **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
   it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
 - **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
