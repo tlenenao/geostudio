@@ -872,7 +872,7 @@ def test_read_parquet_header_fields(tmp_path):
 
 # --- Suffixe de fichier temporaire : aucune donnée utilisateur ne doit
 # atteindre un chemin du système de fichiers (alerte CodeQL py/path-injection
-# sur app/ingestion/parsers.py, `_temp_file(content, suffix)`).
+# sur app/ingestion/parsers/archive.py, `_temp_file(content, suffix)`).
 
 
 def test_list_layers_never_derives_its_temp_suffix_from_the_filename():
@@ -885,10 +885,10 @@ def test_list_layers_never_derives_its_temp_suffix_from_the_filename():
     rien dans le code ne bornait explicitement. Ce test fixe le contrat :
     le suffixe est choisi parmi deux littéraux, jamais découpé dans
     l'entrée."""
-    from app.ingestion import parsers
+    from app.ingestion.parsers import ogr
 
     seen: list[str] = []
-    real_temp_file = parsers._temp_file
+    real_temp_file = ogr._temp_file
 
     @contextmanager
     def _spy(content: bytes, suffix: str):
@@ -896,7 +896,7 @@ def test_list_layers_never_derives_its_temp_suffix_from_the_filename():
         with real_temp_file(content, suffix) as path:
             yield path
 
-    parsers._temp_file = _spy  # type: ignore[assignment]
+    ogr._temp_file = _spy  # type: ignore[assignment]
     try:
         for filename in (
             "a.kml",
@@ -908,7 +908,7 @@ def test_list_layers_never_derives_its_temp_suffix_from_the_filename():
             with contextlib.suppress(IngestionParseError):
                 list_layers(b"pas un vrai kml", filename)
     finally:
-        parsers._temp_file = real_temp_file  # type: ignore[assignment]
+        ogr._temp_file = real_temp_file  # type: ignore[assignment]
 
     assert seen, "list_layers n'a jamais appelé _temp_file"
     assert set(seen) <= {".kml", ".kmz"}, seen
@@ -1282,3 +1282,18 @@ def _small_zip(data: bytes) -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("a.bin", data)
     return buf.getvalue()
+
+
+def test_parsers_split_by_format_into_small_modules():
+    """Q04 : le module de parseurs (1194 lignes) est un paquet découpé par format ; aucun
+    morceau ne redevient un fourre-tout, et `_BATCH_ROWS` n'est pas réexporté par le paquet
+    (un monkeypatch de `parsers._BATCH_ROWS` serait silencieusement sans effet)."""
+    from pathlib import Path
+
+    from app.ingestion import parsers
+
+    assert Path(parsers.__file__).name == "__init__.py"
+    files = Path(parsers.__file__).parent.glob("*.py")
+    sizes = {f.name: len(f.read_text().splitlines()) for f in files}
+    assert len(sizes) >= 6 and max(sizes.values()) <= 400, sizes
+    assert not hasattr(parsers, "_BATCH_ROWS")
