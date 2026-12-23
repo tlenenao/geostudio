@@ -669,3 +669,35 @@ test("source complète : pas de badge", async () => {
   await screen.findByTestId("echart");
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+test("PropsPanel K02 : opérateurs de série temporelle, absents hors line/area/bar", async () => {
+  const onChange = vi.fn();
+  const Panel = getWidget("chart")!.PropsPanel;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { rerender } = render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={{} as unknown as ItemClient}>
+        <Panel props={{ chartType: "line" }} dataSources={[]} onChange={onChange} />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await userEvent.selectOptions(screen.getByLabelText("Rééchantillonner"), "week");
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tsResample: "week" }));
+  await userEvent.selectOptions(screen.getByLabelText("Agrégat du rééchantillonnage"), "mean");
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tsResampleAgg: "mean" }));
+  await userEvent.type(screen.getByLabelText(/Fenêtre glissante/), "7");
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tsWindow: 7 }));
+  await userEvent.selectOptions(screen.getByLabelText("Agrégat de la fenêtre"), "max");
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tsWindowAgg: "max" }));
+  await userEvent.type(screen.getByLabelText(/Seuil d'anomalie/), "3");
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tsAnomalyZ: 3 }));
+
+  rerender(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={{} as unknown as ItemClient}>
+        <Panel props={{ chartType: "pie" }} dataSources={[]} onChange={onChange} />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByLabelText("Rééchantillonner")).toBeNull();
+});

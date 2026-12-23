@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Time-series chart operators (K02)**: line, area and bar charts can resample their buckets (hour to year, gaps
+  filled), draw a rolling window (mean, sum, min, max) and flag simple anomalies by z-score threshold.
 - **Data notebook (K01)** (`/analytics/notebook`): a sequence of SQL cells run through the SQL Lab sandbox, each
   shown as a table, bar or line chart; kept per account in the browser and purged at logout.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked

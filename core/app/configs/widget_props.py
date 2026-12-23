@@ -10,7 +10,7 @@ dans l'OpenAPI (types TS du shell).
 """
 
 import re
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, create_model
 
@@ -123,6 +123,12 @@ class ChartWidgetProps(WidgetProps):
     compareEnabled: BBool = False
     comparePeriod: BStr | None = None
     encodings: dict[str, Any] | None = None
+    # K02 : opérateurs de séries temporelles (line/area/bar), appliqués par le shell aux buckets.
+    tsResample: Literal["", "hour", "day", "week", "month", "quarter", "year"] | ExprBinding = ""
+    tsResampleAgg: Literal["sum", "mean", "min", "max", "last"] | ExprBinding = "sum"
+    tsWindow: Annotated[int, Field(ge=0)] | ExprBinding = 0
+    tsWindowAgg: Literal["sum", "mean", "min", "max"] | ExprBinding = "mean"
+    tsAnomalyZ: Annotated[float, Field(ge=0)] | ExprBinding = 0
 
 
 class IndicatorWidgetProps(WidgetProps):

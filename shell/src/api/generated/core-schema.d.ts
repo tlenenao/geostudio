@@ -5240,6 +5240,31 @@ export interface components {
              */
             title: string | components["schemas"]["ExprBinding"];
             /**
+             * Tsanomalyz
+             * @default 0
+             */
+            tsAnomalyZ: number | components["schemas"]["ExprBinding"];
+            /**
+             * Tsresample
+             * @default
+             */
+            tsResample: ("" | "hour" | "day" | "week" | "month" | "quarter" | "year") | components["schemas"]["ExprBinding"];
+            /**
+             * Tsresampleagg
+             * @default sum
+             */
+            tsResampleAgg: ("sum" | "mean" | "min" | "max" | "last") | components["schemas"]["ExprBinding"];
+            /**
+             * Tswindow
+             * @default 0
+             */
+            tsWindow: number | components["schemas"]["ExprBinding"];
+            /**
+             * Tswindowagg
+             * @default mean
+             */
+            tsWindowAgg: ("sum" | "mean" | "min" | "max") | components["schemas"]["ExprBinding"];
+            /**
              * Valuefield
              * @default
              */

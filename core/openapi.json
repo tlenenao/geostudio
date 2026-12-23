@@ -2319,6 +2319,90 @@
             "default": "",
             "title": "Title"
           },
+          "tsAnomalyZ": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 0,
+            "title": "Tsanomalyz"
+          },
+          "tsResample": {
+            "anyOf": [
+              {
+                "enum": [
+                  "",
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "quarter",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Tsresample"
+          },
+          "tsResampleAgg": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sum",
+                  "mean",
+                  "min",
+                  "max",
+                  "last"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "sum",
+            "title": "Tsresampleagg"
+          },
+          "tsWindow": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 0,
+            "title": "Tswindow"
+          },
+          "tsWindowAgg": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sum",
+                  "mean",
+                  "min",
+                  "max"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "mean",
+            "title": "Tswindowagg"
+          },
           "valueField": {
             "anyOf": [
               {

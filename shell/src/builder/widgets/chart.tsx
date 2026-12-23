@@ -60,6 +60,24 @@ const AXIS_TYPES: [string, string][] = [
 
 const labelCls = "flex flex-col gap-1";
 
+const TS_CHART_TYPES = new Set(["line", "area", "bar"]);
+const TS_GRAINS: [string, string][] = [
+  ["", t("widgetChart.tsResampleNone")],
+  ["hour", t("dataSourcePanel.bucketHourOption")],
+  ["day", t("dataSourcePanel.bucketDayOption")],
+  ["week", t("dataSourcePanel.bucketWeekOption")],
+  ["month", t("dataSourcePanel.bucketMonthOption")],
+  ["quarter", t("dataSourcePanel.bucketQuarterOption")],
+  ["year", t("dataSourcePanel.bucketYearOption")],
+];
+const TS_AGGS: [string, string][] = [
+  ["sum", t("widgetChart.tsAggSum")],
+  ["mean", t("widgetChart.tsAggMean")],
+  ["min", t("widgetChart.tsAggMin")],
+  ["max", t("widgetChart.tsAggMax")],
+  ["last", t("widgetChart.tsAggLast")],
+];
+
 function toComparePoints(records: DataRecord[] | undefined, timeField: string): ComparePoint[] {
   return (records ?? []).map((r) => ({
     bucket: String(r.properties[timeField] ?? ""),
@@ -87,6 +105,11 @@ export function registerChartWidget(): void {
       advancedOption: "",
       compareEnabled: false,
       comparePeriod: "previous",
+      tsResample: "",
+      tsResampleAgg: "sum",
+      tsWindow: 0,
+      tsWindowAgg: "mean",
+      tsAnomalyZ: 0,
     },
     configSchema: [
       { name: "dataSourceId", type: "dataSource", label: t("widgetChart.dataSource"), default: "" },
@@ -124,6 +147,21 @@ export function registerChartWidget(): void {
         label: t("widgetChart.comparePeriodConfig"),
         default: "previous",
       },
+      { name: "tsResample", type: "string", label: t("widgetChart.tsResampleLabel"), default: "" },
+      {
+        name: "tsResampleAgg",
+        type: "string",
+        label: t("widgetChart.tsResampleAggLabel"),
+        default: "sum",
+      },
+      { name: "tsWindow", type: "number", label: t("widgetChart.tsWindowLabel"), default: 0 },
+      {
+        name: "tsWindowAgg",
+        type: "string",
+        label: t("widgetChart.tsWindowAggLabel"),
+        default: "mean",
+      },
+      { name: "tsAnomalyZ", type: "number", label: t("widgetChart.tsAnomalyLabel"), default: 0 },
     ],
     defaultSize: { w: 6, h: 4 },
     events: ["categorySelected"],
@@ -245,6 +283,72 @@ export function registerChartWidget(): void {
                 </NativeSelect>
               </label>
             </>
+          )}
+          {TS_CHART_TYPES.has(chartType) && (
+            <fieldset className="flex flex-col gap-2 rounded border border-rule p-2">
+              <legend className="px-1 text-xs font-medium">{t("widgetChart.tsSection")}</legend>
+              <label className={labelCls}>
+                {t("widgetChart.tsResampleLabel")}
+                <NativeSelect
+                  value={String(props.tsResample ?? "")}
+                  onChange={(e) => set({ tsResample: e.target.value })}
+                >
+                  {TS_GRAINS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className={labelCls}>
+                {t("widgetChart.tsResampleAggLabel")}
+                <NativeSelect
+                  value={String(props.tsResampleAgg ?? "sum")}
+                  onChange={(e) => set({ tsResampleAgg: e.target.value })}
+                >
+                  {TS_AGGS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className={labelCls}>
+                {t("widgetChart.tsWindowLabel")}
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={String(props.tsWindow ?? 0)}
+                  onChange={(e) =>
+                    set({ tsWindow: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
+                  }
+                />
+              </label>
+              <label className={labelCls}>
+                {t("widgetChart.tsWindowAggLabel")}
+                <NativeSelect
+                  value={String(props.tsWindowAgg ?? "mean")}
+                  onChange={(e) => set({ tsWindowAgg: e.target.value })}
+                >
+                  {TS_AGGS.filter(([v]) => v !== "last").map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className={labelCls}>
+                {t("widgetChart.tsAnomalyLabel")}
+                <Input
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  value={String(props.tsAnomalyZ ?? 0)}
+                  onChange={(e) => set({ tsAnomalyZ: Math.max(0, Number(e.target.value) || 0) })}
+                />
+              </label>
+            </fieldset>
           )}
           <label className={labelCls}>
             {t("widgetChart.xAxisType")}

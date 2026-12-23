@@ -4,6 +4,7 @@ import type { DataRecord } from "../../api/types";
 import { t } from "../../i18n";
 import type { BucketGranularity } from "../../lib/comparisonWindow";
 import { formatNumber, numberFormat } from "../../lib/format";
+import { resample, rolling, zScoreAnomalies, type SeriesAgg } from "../../lib/timeSeries";
 import "../../i18n/domains/widgets";
 
 export type ChartProps = {
@@ -23,7 +24,93 @@ export type ChartProps = {
   // Field-role mapping used only by sankey and treemap/sunburst — every
   // other chart type keeps categoryField/valueField (SP-14f §3).
   encodings?: { source?: string; target?: string; levels?: string[]; value?: string };
+  // K02 : opérateurs de séries temporelles (line/area/bar seulement, sur valueField).
+  tsResample?: string; // "" | hour|day|week|month|quarter|year
+  tsResampleAgg?: string; // sum|mean|min|max|last
+  tsWindow?: number; // taille de la fenêtre glissante en points, < 2 = éteinte
+  tsWindowAgg?: string; // mean|sum|min|max
+  tsAnomalyZ?: number; // seuil |z| des anomalies, <= 0 = éteint
 };
+
+const TS_TYPES = new Set(["line", "area", "bar"]);
+const GRAINS = new Set<string>(["hour", "day", "week", "month", "quarter", "year"]);
+const SERIES_AGGS = ["sum", "mean", "min", "max", "last"];
+
+function seriesAgg<T extends SeriesAgg>(value: unknown, fallback: T, allowLast = true): T {
+  const v = String(value ?? "");
+  return (SERIES_AGGS.includes(v) && (allowLast || v !== "last") ? v : fallback) as T;
+}
+
+function tsActive(props: ChartProps): boolean {
+  return (
+    GRAINS.has(String(props.tsResample ?? "")) ||
+    Number(props.tsWindow ?? 0) >= 2 ||
+    Number(props.tsAnomalyZ ?? 0) > 0
+  );
+}
+
+function nullableNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// K02 : une seule mesure (valueField, sinon la première), rééchantillonnée, puis fenêtre
+// glissante et anomalies calculées sur la série résultante.
+function buildTimeSeriesOption(
+  props: ChartProps,
+  rows: Row[],
+  catKey: string,
+  valueKey: string,
+  base: Record<string, unknown>,
+  xAxis: Record<string, unknown>,
+  yAxis: Record<string, unknown>,
+): EChartsOption {
+  const type = String(props.chartType ?? "line");
+  let points = rows.map((r) => ({ t: String(r[catKey] ?? ""), v: nullableNum(r[valueKey]) }));
+  const grain = String(props.tsResample ?? "");
+  if (GRAINS.has(grain)) {
+    points = resample(
+      points,
+      grain as BucketGranularity,
+      seriesAgg<SeriesAgg>(props.tsResampleAgg, "sum"),
+    );
+  }
+  const values = points.map((p) => p.v);
+  const pairs = (vs: (number | null)[]) => vs.map((v, i) => [points[i].t, v]);
+  const series: Record<string, unknown>[] = [
+    {
+      type: type === "bar" ? "bar" : "line",
+      name: valueKey,
+      data: pairs(values),
+      ...(type === "area" ? { areaStyle: {} } : {}),
+    },
+  ];
+  const size = Math.floor(Number(props.tsWindow ?? 0));
+  if (size >= 2) {
+    const agg = seriesAgg<Exclude<SeriesAgg, "last">>(props.tsWindowAgg, "mean", false);
+    series.push({
+      type: "line",
+      name: t("widgetChart.tsWindowSeries", { n: size }),
+      data: pairs(rolling(values, size, agg)),
+      showSymbol: false,
+      lineStyle: { type: "dashed" },
+    });
+  }
+  const threshold = Number(props.tsAnomalyZ ?? 0);
+  if (threshold > 0) {
+    series.push({
+      type: "scatter",
+      name: t("widgetChart.tsAnomalySeries"),
+      symbol: "diamond",
+      symbolSize: 12,
+      data: zScoreAnomalies(values, threshold).map((i) => [points[i].t, values[i]]),
+    });
+  }
+  const axis =
+    xAxis.type === "category" ? { ...xAxis, data: points.map((p) => p.t) } : { ...xAxis };
+  return finalize(props, { ...base, xAxis: axis, yAxis, series });
+}
 
 type Row = Record<string, unknown>;
 
@@ -266,6 +353,11 @@ export function buildOption(props: ChartProps, records: DataRecord[]): EChartsOp
     const valueKey = props.encodings?.value || seriesKeys.find((k) => !levels.includes(k)) || "";
     const tree = buildHierarchy(rows, levels, valueKey);
     return finalize(props, { ...base, series: [{ type, data: tree }] });
+  }
+
+  if (TS_TYPES.has(type) && tsActive(props)) {
+    const valueKey = props.valueField || seriesKeys[0] || "";
+    return buildTimeSeriesOption(props, rows, catKey, valueKey, base, xAxis, yAxis);
   }
 
   // bar | line | area | scatter — dataset + encode, one series per column.
