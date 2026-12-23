@@ -22,15 +22,18 @@ puis _lock_down — jamais l'inverse) :
 Convention de colonne géométrie : chaque vue de reader matérialisée
 renomme sa colonne géométrie source en "geometry" (quel que soit son nom
 réel dans la collection), pour que le reste de la chaîne (writer.collection
-compris) n'ait jamais à connaître le nom d'origine — cf. Task 8 note."""
+compris) n'ait jamais à connaître le nom d'origine — cf. Task 8 note.
 
-import csv
-import io
+Découpage par famille (Q01) : briques communes dans runtime_common, lecteurs externes
+(connecteurs, fichier, verrouillage) dans runtime_readers, writers dataset/export/fichier
+dans runtime_writers, tous réexportés ici. Restent ici le contrôle d'accès, reader.collection,
+writer.collection, la préparation, la chaîne de transforms et la garde de run : les tests
+remplacent leurs dépendances sur CE module (`monkeypatch.setattr(runtime, …)`), et un nom
+global se résout dans le module où la fonction est définie."""
+
 import json
 import logging
 import os
-import re
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -47,7 +50,6 @@ from app.analytics.duckdb_conn import open_connection, retry_on_vanished_file
 from app.analytics.lake_lag import LakeWaitRefusedError, lake_lag_bytes, wait_for_lake
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
-from app.cell_safety import sanitize_cell
 from app.collections import repository as collections_repo
 from app.collections.domains import with_attribute_rules
 from app.collections.introspection import (
@@ -58,12 +60,9 @@ from app.collections.introspection import (
 )
 from app.collections.introspection_pg import introspect_table
 from app.collections.sensitive import masked_fields_for
-from app.configs import repository as configs_repo
 from app.configs.pipeline_params import PipelineParamError, apply_params, resolve_params
-from app.configs.schemas import BuilderConfig, DatasetPayload, PipelineNode, PipelinePayload
+from app.configs.schemas import PipelineNode, PipelinePayload
 from app.features.repository import delete_all_features
-from app.ingestion.storage import ensure_uploads_bucket
-from app.items import repository as items_repo
 from app.pipelines import compiler, connector_runtime
 from app.pipelines.checkpoints import Checkpoint
 from app.pipelines.collection_writer import write_rows
@@ -72,7 +71,6 @@ from app.pipelines.errors import (  # noqa: F401 (réexportés pour compatibilit
     PipelineRuntimeError,
     PipelineTerminatedError,
 )
-from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ops.contracts import (
     BINARY_OPS,
     OP_PARAMS,
@@ -86,25 +84,38 @@ from app.pipelines.ops.contracts import (
 from app.pipelines.ops.operation_contract import IN_PREVIEW
 from app.pipelines.ops.schemas import (
     ReaderCollectionParams,
-    ReaderConnectorBlobParams,
-    ReaderConnectorMssqlParams,
-    ReaderConnectorOracleParams,
-    ReaderConnectorPostgresParams,
-    ReaderConnectorRestParams,
-    ReaderFileParams,
-    TransformAggregateParams,
-    TransformDeriveParams,
-    TransformFilterParams,
-    TransformH3AggregateParams,
     WriterCollectionParams,
-    WriterDatasetParams,
-    WriterExportParams,
-    WriterFileParams,
 )
 from app.pipelines.ordering import STABLE_SRC, Order, stable_key, stable_order
 from app.pipelines.reader_state import ReaderState, apply_incremental
+from app.pipelines.runtime_common import (  # noqa: F401 (réexportés, Q01)
+    _WRITE_BATCH_SIZE,
+    NodeStat,
+    _checkpoint_save,
+    _node_error,
+    _ql,
+    _validate_node_exprs,
+    _view_row_count,
+)
+from app.pipelines.runtime_readers import (  # noqa: F401 (réexportés : registries, tests)
+    _GEOMETRY_DECODERS,
+    _decode_connector_geometry,
+    _lock_down,
+    _read_connector_blob,
+    _read_connector_mssql,
+    _read_connector_oracle,
+    _read_connector_postgres,
+    _read_connector_rest,
+    _read_file,
+    _refuse_virtual_path,
+)
+from app.pipelines.runtime_writers import (  # noqa: F401 (réexportés : registries, tests)
+    _write_dataset,
+    _write_export,
+    _write_file,
+)
 from app.relations.service import restricting_relation
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing.authorization import can
@@ -117,32 +128,7 @@ from app.users.models import User
 _JOIN_PARAM_MODELS: dict[str, Any] = {op: OP_PARAMS[op] for op in BINARY_OPS}
 
 
-def _ql(value: str) -> str:
-    # Littéral SQL DuckDB (jamais un identifiant, contrairement à _qi
-    # ci-dessus) — ST_Read()/COPY ... TO n'acceptent pas de paramètre lié
-    # pour leur argument chemin, donc tout chemin utilisateur interpolé DOIT
-    # passer par ici. Même patron que app.collections.ddl._quote_literal /
-    # app.analytics.aggregate._quote_literal (duplication déjà acceptée
-    # dans ce dépôt, même raisonnement que _qi lui-même).
-    return "'" + value.replace("'", "''") + "'"
-
-
 logger = logging.getLogger(__name__)
-
-_WRITE_BATCH_SIZE = 2000
-
-
-class NodeStat:
-    def __init__(
-        self, node_id: str, op: str, row_count: int | None = None, extra: dict | None = None
-    ):
-        self.nodeId = node_id
-        self.op = op
-        self.rowCount = row_count
-        self.extra = extra or {}  # F1/F2 : détail d'écriture, rejets, rapport qualité
-
-    def to_dict(self) -> dict:
-        return {"nodeId": self.nodeId, "op": self.op, "rowCount": self.rowCount, **self.extra}
 
 
 def _core_db(
@@ -424,256 +410,6 @@ def _read_collection(
         table_info=table_info,
     )
     return table_info.srid or 4326
-
-
-def _read_connector_rest(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.rest (registre READERS) — même comportement que
-    l'ancienne branche inline de _prepare(). `user`/`base_uri` ignorés
-    (ce reader n'en a pas besoin) : présents uniquement pour que READERS
-    expose un appel uniforme à _prepare() (cf. app.pipelines.registries)."""
-    p = ReaderConnectorRestParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_rest_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_connector_postgres(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.postgres (registre READERS) — pendant de
-    _read_connector_rest ci-dessus, même rationale."""
-    p = ReaderConnectorPostgresParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_postgres_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_connector_mssql(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.mssql (registre READERS) — pendant de
-    _read_connector_postgres, même rationale
-    (Vague 2 §6.1)."""
-    p = ReaderConnectorMssqlParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_mssql_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_connector_oracle(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.oracle (registre READERS) — pendant de
-    _read_connector_mssql, même rationale (Vague 2 §6.1)."""
-    p = ReaderConnectorOracleParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_oracle_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_connector_blob(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.blob (registre READERS) — pendant de
-    _read_connector_oracle/_read_connector_mssql, même rationale (Vague 2 §6.1, Task 15)."""
-    p = ReaderConnectorBlobParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_blob_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_file(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.file (registre READERS, design desktop-etl §3) — matérialise
-    un fichier local via ST_Read() (DuckDB spatial/GDAL), même détection de
-    la colonne géométrie par TYPE (jamais par nom) que
-    _materialize_reader (cf. en-tête du module) ; comme elle, élimine aussi
-    "fid" — colonne d'identifiant de ligne synthétique imposée
-    par la spec OGC GeoPackage sur tout .gpkg — pour la même raison : un
-    writer.collection en aval la rejette comme "unknown property 'fid'".
-    session/tenant_id/node_id/user/base_uri ignorés (même convention que
-    _read_connector_rest) : accès disque local, jamais de collection ni de
-    secret. S'exécute dans la boucle reader de _prepare(), AVANT
-    _lock_down() : aucun besoin d'un répertoire autorisé, contrairement à
-    writer.file."""
-    if not is_pipeline_file_io_enabled():
-        raise PipelineRuntimeError("reader.file requires CORE_PIPELINE_FILE_IO_ENABLED=true")
-    p = ReaderFileParams.model_validate(params)
-    _refuse_virtual_path("reader.file", p.path)
-    probe_cols = conn.execute(f"SELECT * FROM ST_Read({_ql(p.path)}) LIMIT 0").description
-    geom_cols = [d[0] for d in probe_cols if d[1].id == "geometry"]
-    if not geom_cols:
-        raise PipelineRuntimeError(f"reader.file: '{p.path}' has no geometry column")
-    geom_col = geom_cols[0]
-    # "fid"/"OGC_FID" (comparés sans casse, comme _write_file) sont les noms
-    # synthétiques que GeoPackage/GDAL réservent à leur propre identifiant de
-    # ligne — un writer.collection en aval les rejette comme propriété
-    # inconnue s'ils survivent.
-    other_cols = [
-        d[0] for d in probe_cols if d[0] != geom_col and d[0].lower() not in ("fid", "ogc_fid")
-    ]
-    if geom_col.lower() != "geometry" and any(c.lower() == "geometry" for c in other_cols):
-        # Collision de nom : une colonne non-géométrique du fichier s'appelle
-        # déjà "geometry" (ex. properties.geometry dans un GeoJSON) — DuckDB
-        # a alors renommé la VRAIE colonne géométrie (ex. "geom") pour éviter
-        # le doublon. Sans ce garde, l'alias "AS geometry" ci-dessous
-        # écraserait silencieusement la colonne réelle par cet attribut
-        # utilisateur (corruption silencieuse, vérifiée empiriquement). La
-        # comparaison est insensible à la casse : DuckDB résout les
-        # identifiants sans respecter la casse, donc une variante comme
-        # "Geometry" cause la même collision qu'une correspondance exacte.
-        raise PipelineRuntimeError(
-            f"reader.file: '{p.path}' has a non-geometry column named 'geometry', "
-            "which would collide with the geometry column alias"
-        )
-    select_list = ", ".join([_qi(c) for c in other_cols] + [f"{_qi(geom_col)} AS geometry"])
-    conn.execute(
-        f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT {select_list} FROM ST_Read({_ql(p.path)})"
-    )
-    if p.srid is not None:
-        return p.srid
-    row = conn.execute(f"SELECT st_crs(geometry) FROM {_qi(view_name)} LIMIT 1").fetchone()
-    crs = row[0] if row else None
-    if crs and crs.upper().startswith("EPSG:"):
-        return int(crs.split(":", 1)[1])
-    return 4326
-
-
-def _refuse_virtual_path(op: str, path: str) -> None:
-    """AUD-159 : ni chemin virtuel GDAL (/vsicurl/, /vsizip/…) ni URL (http://, s3://) sur un
-    reader/writer.file — l'accès fichier est local, jamais un egress contourné."""
-    if "\x00" in path or path.lower().startswith("/vsi") or "://" in path:
-        raise PipelineRuntimeError(f"{op}: chemin virtuel ou URL refusé")
-
-
-def _lock_down(
-    conn: duckdb.DuckDBPyConnection, *, extra_allowed_dirs: list[str] | None = None
-) -> None:
-    # allowed_directories doit être posé AVANT enable_external_access=false :
-    # c'est la seule échappatoire documentée par DuckDB ("List of
-    # directories/prefixes that are ALWAYS allowed to be queried — even when
-    # enable_external_access is false"). extra_allowed_dirs (design
-    # desktop-etl §3) : répertoires cibles de tout nœud writer.file du
-    # payload, calculés par l'appelant (_prepare()) AVANT ce verrouillage —
-    # sans quoi une écriture writer.file après verrouillage lèverait une
-    # PermissionException réelle (chemin arbitraire choisi par l'auteur du
-    # pipeline, jamais accessible sans figurer dans cette liste).
-    allowed_dirs = [*(extra_allowed_dirs or [])]
-    quoted = ", ".join(_ql(d) for d in allowed_dirs)
-    conn.execute(f"SET allowed_directories = [{quoted}]")
-    conn.execute("SET enable_external_access = false")
-    conn.execute("SET lock_configuration = true")
-
-
-def _validate_node_exprs(conn: duckdb.DuckDBPyConnection, node: PipelineNode) -> None:
-    if node.op == "transform.filter":
-        validate_bounded_expr(conn, TransformFilterParams.model_validate(node.params).expr)
-    elif node.op == "transform.derive":
-        validate_bounded_expr(conn, TransformDeriveParams.model_validate(node.params).expr)
-    elif node.op == "transform.aggregate":
-        agg = TransformAggregateParams.model_validate(node.params)
-        for metric_expr in agg.metrics.values():
-            validate_bounded_expr(conn, metric_expr)
-    elif node.op == "transform.h3Aggregate":
-        h3 = TransformH3AggregateParams.model_validate(node.params)
-        for metric_expr in h3.metrics.values():
-            validate_bounded_expr(conn, metric_expr)
 
 
 def _prepare(
@@ -1198,64 +934,6 @@ def _execute_transform_chain(
     return stats
 
 
-def _checkpoint_save(checkpoint, conn, node_id, view_name, srid, cursors) -> None:
-    """Best-effort : un disque plein ou une erreur d'écriture coûte la reprise
-    de ce nœud, jamais le run. Aucun point de reprise après une publication de raster
-    dans ce run (revue finale FME, I2) : l'item est annulé avec la transaction du run en
-    cas d'échec, une reprise rechargerait un `raster_item_id` fantôme."""
-    from app.raster.publish import RUN_PUBLISHED_KEYS
-
-    if RUN_PUBLISHED_KEYS.get():
-        return
-    try:
-        checkpoint.save(conn, node_id, view_name, srid, cursors)
-    except Exception:  # noqa: BLE001
-        logger.warning("point de reprise du nœud %s non écrit", node_id, exc_info=True)
-
-
-def _node_error(node: PipelineNode, exc: Exception) -> PipelineRuntimeError:
-    """j06b-007 : message métier (nœud + cause) au lieu du texte brut DuckDB
-    (SQL interne, noms de vues node_*, LINE 1) ; le détail reste dans les logs."""
-    logger.warning("pipeline node %s (%s) failed: %s", node.id, node.op, exc)
-    cause = re.sub(r"^[\w ]+ Error:\s*", "", str(exc).splitlines()[0] if str(exc) else "")
-    cause = re.sub(r"\bnode_\w+", "l'entrée du nœud", cause)
-    return PipelineRuntimeError(
-        f"nœud '{node.id}' ({node.op}) : {cause or 'échec de l’opération'}", node_id=node.id
-    )
-
-
-def _view_row_count(conn, view_name: str) -> int:
-    return conn.execute(f"SELECT count(*) FROM {_qi(view_name)}").fetchone()[0]
-
-
-_GEOMETRY_DECODERS = {
-    "wkt": "ST_GeomFromText({c})",
-    "wkb_hex": "ST_GeomFromHEXEWKB({c})",
-    "geojson": "ST_GeomFromGeoJSON({c})",
-}
-
-
-def _decode_connector_geometry(conn, view_name: str, params: dict) -> int | None:
-    """AUD-082 : décode `geometryColumn` d'un reader connecteur en colonne `geometry`.
-    Retourne le SRID déclaré, ou None si aucune colonne géométrie n'est configurée."""
-    col = params.get("geometryColumn")
-    if not col:
-        return None
-    cols = [d[0] for d in conn.execute(f"DESCRIBE {_qi(view_name)}").fetchall()]
-    if col not in cols:
-        raise PipelineRuntimeError(f"colonne géométrie {col!r} absente (colonnes : {cols})")
-    expr = _GEOMETRY_DECODERS[params.get("geometryFormat", "wkt")].format(c=_qi(col))
-    raw = f"{view_name}__raw"
-    conn.execute(f"ALTER TABLE {_qi(view_name)} RENAME TO {_qi(raw)}")
-    exclude = f"{_qi(col)}, geometry" if "geometry" in cols and col != "geometry" else _qi(col)
-    conn.execute(
-        f"CREATE TEMP TABLE {_qi(view_name)} AS "
-        f"SELECT * EXCLUDE ({exclude}), {expr} AS geometry FROM {_qi(raw)}"
-    )
-    conn.execute(f"DROP TABLE {_qi(raw)}")
-    return int(params.get("geometrySrid", 4326))
-
-
 def _preview_timeout_s() -> float:
     return get_settings().core_pipelines_preview_timeout_s
 
@@ -1603,241 +1281,6 @@ def _write_collection(
             "quality": res.quality,
         },
     )
-
-
-def _write_dataset(
-    session: Session,
-    conn,
-    *,
-    node: PipelineNode,
-    view_by_node: dict,
-    tenant_id: str,
-    user: User,
-    on_progress: Callable[["NodeStat"], None] | None = None,
-    should_cancel: Callable[[], bool] | None = None,
-    run_id: str | None = None,
-    srid: int = 4326,
-) -> NodeStat:
-    # SP-42, revue de la dernière passe de correctifs (point 1, Critical) :
-    # POST /pipelines/{id}/run (app.pipelines.routes) et le tool MCP
-    # run_pipeline gardent déjà data.manage AVANT de déférer un pipeline
-    # writer.dataset — mais run_pipeline_sweep_task (cron */5,
-    # app.pipelines.jobs) défère run_pipeline_task directement, sans passer
-    # par aucune des deux routes. Ces trois entrées convergent TOUTES ici
-    # (le point d'écriture réel) : la garde vit donc à cet endroit plutôt
-    # que sur une quatrième route, pour ne plus jamais dépendre de la
-    # découverte d'un nouveau point d'entrée.
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
-    p = WriterDatasetParams.model_validate(node.params)
-    # Réutilise _write_collection TEL QUEL (même chemin d'écriture OGC
-    # Features) : writer.dataset n'introduit aucune primitive d'écriture, il
-    # catalogue seulement le résultat comme item "dataset" ensuite (design
-    # §4 point 1). Le node synthétique porte le même id que node.id : c'est
-    # ainsi que _write_collection retrouve la bonne entrée de view_by_node
-    # (posée par l'appelant, run_pipeline, avant le dispatch).
-    collection_node = PipelineNode(
-        id=node.id,
-        kind="writer",
-        op="writer.collection",
-        params={"collectionId": p.collectionId, "mode": p.mode},
-    )
-    write_stat = _write_collection(
-        session,
-        conn,
-        node=collection_node,
-        view_by_node=view_by_node,
-        tenant_id=tenant_id,
-        user=user,
-        on_progress=on_progress,
-        should_cancel=should_cancel,
-        run_id=run_id,
-        srid=srid,
-    )
-
-    if p.datasetId is not None:
-        facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=p.datasetId)
-        if facts is None or not can(session, user_id=user.id, action="write", item=facts):
-            raise PipelineRuntimeError(f"dataset '{p.datasetId}' is not writable")
-        existing = configs_repo.get_config_by_item(session, p.datasetId)
-        if existing is None or existing.config.kind != "dataset":
-            raise PipelineRuntimeError(f"dataset '{p.datasetId}' not found")
-        current = existing.config.dataset
-        assert current is not None
-        # Reconstruit un DatasetPayload frais (pas model_copy sur lui-même) :
-        # source/collectionId changent, tout le reste (columns, timeField,
-        # reactsToExtent, crossFilterLinks, metrics, filters) est copié tel quel, jamais
-        # régénéré par le run (design §4).
-        updated_dataset = DatasetPayload(
-            source="collection",
-            collectionId=p.collectionId,
-            columns=current.columns,
-            timeField=current.timeField,
-            reactsToExtent=current.reactsToExtent,
-            crossFilterLinks=current.crossFilterLinks,
-            metrics=current.metrics,  # REV-119 : jamais perdues par un run
-            filters=current.filters,  # DATA-13 : idem
-            sourcePipelineId=current.sourcePipelineId,
-        )
-        # model_copy (pas de re-validation) est sûr ici : seul le champ
-        # "dataset" change, et il porte déjà un DatasetPayload fraîchement
-        # validé par son propre constructeur ci-dessus ; le reste de
-        # existing.config a déjà été validé lors de sa sauvegarde d'origine.
-        updated_config = existing.config.model_copy(update={"dataset": updated_dataset})
-        configs_repo.update_config(session, existing.id, updated_config, tenant_id=tenant_id)
-        write_audit(
-            session,
-            tenant_id=tenant_id,
-            actor_id=user.id,
-            actor_kind="user",
-            action="config.update",
-            object_type="config",
-            object_id=existing.id,
-            payload={"pipelineNodeId": node.id},
-        )
-    else:
-        assert p.title is not None  # enforced by WriterDatasetParams' model_validator
-        item = items_repo.create_item(
-            session,
-            tenant_id=tenant_id,
-            owner_id=user.id,
-            resource_type="dataset",
-            title=p.title,
-        )
-        new_config = BuilderConfig(
-            kind="dataset",
-            dataset=DatasetPayload(source="collection", collectionId=p.collectionId),
-        )
-        config_result = configs_repo.create_config(
-            session, new_config, item_id=item.id, tenant_id=tenant_id
-        )
-        write_audit(
-            session,
-            tenant_id=tenant_id,
-            actor_id=user.id,
-            actor_kind="user",
-            action="item.create",
-            object_type="item",
-            object_id=item.id,
-            payload={"title": p.title},
-        )
-        write_audit(
-            session,
-            tenant_id=tenant_id,
-            actor_id=user.id,
-            actor_kind="user",
-            action="config.create",
-            object_type="config",
-            object_id=config_result.id,
-            payload={"title": p.title, "kind": "dataset"},
-        )
-    return NodeStat(node.id, node.op, write_stat.rowCount)
-
-
-def _write_export(
-    conn,
-    s3_client,
-    exports_bucket: str,
-    *,
-    node: PipelineNode,
-    view_by_node: dict,
-    tenant_id: str,
-) -> NodeStat:
-    p = WriterExportParams.model_validate(node.params)
-    input_view = view_by_node[node.id]
-    # Même conversion que _write_collection/preview_pipeline : la géométrie
-    # brute (WKB bytes) casse json.dumps (geojson) et n'a aucun sens en
-    # cellule CSV — on la convertit en chaîne GeoJSON ici, au point de
-    # sortie de l'export.
-    input_cols = {
-        d[0] for d in conn.execute(f"SELECT * FROM {_qi(input_view)} LIMIT 0").description
-    }
-    has_geometry = "geometry" in input_cols
-    select_list = (
-        "* EXCLUDE (geometry), ST_AsGeoJSON(geometry) AS geometry" if has_geometry else "*"
-    )
-    cursor = conn.execute(f"SELECT {select_list} FROM {_qi(input_view)}")
-    columns = [d[0] for d in cursor.description]
-    # t03b-008 : sérialisation en flux (fetchmany + fichier temporaire, spoolé
-    # sur disque au-delà de 8 Mo) — mémoire bornée quel que soit le volume,
-    # là où fetchall() + corps en mémoire coûtait ~0,8 Mo par millier de lignes.
-    count = 0
-    with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as body:
-        out = io.TextIOWrapper(body, encoding="utf-8", newline="", write_through=True)
-        if p.format == "csv":
-            # La colonne "geometry" contient désormais une chaîne GeoJSON : une
-            # valeur de cellule CSV utile, pas de traitement supplémentaire requis.
-            writer = csv.writer(out)
-            writer.writerow([sanitize_cell(c) for c in columns])
-        else:
-            out.write('{"type": "FeatureCollection", "features": [')
-        while batch := cursor.fetchmany(_WRITE_BATCH_SIZE):
-            if p.format == "csv":
-                writer.writerows([sanitize_cell(v) for v in r] for r in batch)
-            else:
-                chunks = []
-                for row in batch:
-                    properties = dict(zip(columns, row, strict=True))
-                    # La géométrie ne doit apparaître qu'au niveau "geometry" du
-                    # Feature, jamais dupliquée dans "properties" (même contrat
-                    # que _write_collection).
-                    geometry = None
-                    if has_geometry:
-                        geometry_json = properties.pop("geometry", None)
-                        geometry = json.loads(geometry_json) if geometry_json is not None else None
-                    chunks.append(
-                        json.dumps(
-                            {"type": "Feature", "properties": properties, "geometry": geometry}
-                        )
-                    )
-                out.write(("" if count == 0 else ", ") + ", ".join(chunks))
-            count += len(batch)
-        if p.format != "csv":
-            out.write("]}")
-        out.flush()
-        body.seek(0)
-        # Bucket absent sur un MinIO neuf (j06b-003) ; clé forcée sous le préfixe du
-        # tenant (j06b-004) : un Créateur n'écrase plus renders/… ni l'export d'un autre.
-        # ponytail: préfixe tenant seul, pas par pipeline (run_pipeline ignore l'id du pipeline).
-        ensure_uploads_bucket(s3_client, exports_bucket)
-        s3_client.put_object(Bucket=exports_bucket, Key=f"{tenant_id}/pipelines/{p.key}", Body=body)
-        out.detach()
-    return NodeStat(node.id, node.op, count)
-
-
-def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> NodeStat:
-    """writer.file (registre WRITERS, design desktop-etl §3) — écrit via
-    COPY ... FORMAT GDAL DRIVER ..., pas la sérialisation manuelle de
-    _write_export. Signature sans session/tenant_id/user (même traitement
-    que writer.export, cf. registries.py) : accès disque local, jamais de
-    collection."""
-    if not is_pipeline_file_io_enabled():
-        raise PipelineRuntimeError("writer.file requires CORE_PIPELINE_FILE_IO_ENABLED=true")
-    p = WriterFileParams.model_validate(node.params)
-    _refuse_virtual_path("writer.file", p.path)
-    input_view = view_by_node[node.id]
-    cols = [d[0] for d in conn.execute(f"SELECT * FROM {_qi(input_view)} LIMIT 0").description]
-    # "fid"/"OGC_FID" sont les noms synthétiques que GDAL réserve à son
-    # propre champ d'identifiant de ligne — un writer.file en aval d'un
-    # reader.file qui les a laissés passer fait échouer COPY ... DRIVER
-    # 'GPKG' ("Cannot find OGR field for Arrow array OGC_FID"), vérifié
-    # empiriquement avant d'écrire ce plan.
-    keep = [c for c in cols if c.lower() not in ("fid", "ogc_fid")]
-    select_list = ", ".join(_qi(c) for c in keep)
-    # Le répertoire cible de writer.file peut ne pas exister (contrairement à
-    # un scratch dir toujours pré-créé par l'appelant) : GDAL ne crée
-    # jamais les répertoires intermédiaires manquants et échoue avec
-    # « unable to open database file ».
-    if parent := os.path.dirname(p.path):
-        os.makedirs(parent, exist_ok=True)
-    # SRID 0 (« non défini », voie S FME) : fichier écrit sans système de coordonnées.
-    srs = f", SRS {_ql(f'EPSG:{srid}')}" if srid != 0 else ""
-    # DATA-02 : `input_view` est déjà triée (contrat needs_order) ; COPY conserve l'ordre.
-    conn.execute(
-        f"COPY (SELECT {select_list} FROM {_qi(input_view)}) TO {_ql(p.path)} "
-        f"WITH (FORMAT GDAL, DRIVER {_ql(p.driver)}{srs})"
-    )
-    row_count = conn.execute(f"SELECT count(*) FROM {_qi(input_view)}").fetchone()[0]
-    return NodeStat(node.id, node.op, row_count)
 
 
 # writer.file écrit sans SRS ; writer.ftp refuse toute colonne géométrie.
