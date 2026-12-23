@@ -13,17 +13,20 @@ renvoient lat/lon pour l'EPSG:4326 — vérifier l'aperçu sur un service inconn
 
 import json
 import time
-from typing import Literal
+from typing import Any, Literal
 
 import pandas as pd
 import requests
 import shapely.geometry
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.pipelines.egress import EgressBlockedError, build_guarded_session
 from app.pipelines.errors import PipelineRuntimeError
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
 
 MAX_RESPONSE_BYTES = 100 * 1024 * 1024
 # Budget global de téléchargement : le délai de lecture seul ne borne pas un goutte-à-goutte.
@@ -42,7 +45,7 @@ class ReaderWfsParams(BaseModel):
     srid: int = Field(4326, ge=1)
 
 
-def _download(url: str, query: dict) -> bytes:
+def _download(url: str, query: dict[str, Any]) -> bytes:
     """GET en flux : lecture par blocs, abandon au dépassement de taille ou de temps."""
     deadline = time.monotonic() + DEADLINE_S
     response = None
@@ -72,14 +75,14 @@ def _download(url: str, query: dict) -> bytes:
 
 
 def read_wfs(
-    conn,
+    conn: DuckDBPyConnection,
     *,
-    session,
+    session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
-    user,
+    user: User,
     base_uri: str,
 ) -> int:
     """Signature uniforme des READERS ; session/tenant/user/base_uri ignorés (aucune
@@ -112,7 +115,7 @@ def read_wfs(
             "ou filtrer (bbox)"
         )
 
-    rows: list[dict] = []
+    rows: list[dict[str, Any]] = []
     for f in features:
         props = {
             k: json.dumps(v) if isinstance(v, (dict, list)) else v

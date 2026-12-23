@@ -9,6 +9,8 @@ Phase G (docs/archive/v0/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, T
 mode sans authentification)."""
 
 import hmac
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import Response
@@ -89,7 +91,9 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
     expected_authorization = f"Bearer {token}"
 
     @app.middleware("http")
-    async def _enforce_loopback_auth(request: Request, call_next):
+    async def _enforce_loopback_auth(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         host_header = request.headers.get("host")
         if host_header is None or host_header.rsplit(":", 1)[0] != "127.0.0.1":
             return Response(status_code=400, content="invalid Host header")
@@ -138,11 +142,11 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
         return Response(status_code=204)
 
     @app.get("/pipelines/ops")
-    def get_ops() -> dict:
+    def get_ops() -> dict[str, Any]:
         return {op: contract for op, contract in ops_catalog().items() if op in _SIDECAR_SAFE_OPS}
 
     @app.post("/pipelines/{item_id}/run", status_code=202)
-    def run_pipeline_route(item_id: str) -> dict:
+    def run_pipeline_route(item_id: str) -> dict[str, Any]:
         stored = store.get(item_id)
         if stored is not None:
             _check_pipeline_ops(stored)
@@ -158,14 +162,14 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
         item_id: str,
         limit: int = Query(100, ge=1),
         offset: int = Query(0, ge=0),
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         limit = min(limit, _RUNS_MAX_LIMIT)
         return registry.list(item_id, limit=limit, offset=offset)
 
     @app.post("/pipelines/{item_id}/preview")
     def preview_pipeline_route(
         item_id: str, upTo: str = Query(...), body: _PreviewBody | None = None
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         # AUD-162 : le brouillon envoyé par l'éditeur prime sur la version stockée.
         payload = body.pipeline if body and body.pipeline is not None else store.get(item_id)
         if payload is None:

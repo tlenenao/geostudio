@@ -6,13 +6,16 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 const LIMIT = 600;
+// Q07 : un fichier de test au-delà de ce seuil se scinde par thème.
+const TEST_LIMIT = 1600;
 
-function walk(dir: string, out: string[] = []): string[] {
+function walk(dir: string, tests = false, out: string[] = []): string[] {
   for (const e of readdirSync(dir)) {
     const f = join(dir, e);
     if (statSync(f).isDirectory()) {
-      if (!f.endsWith("generated")) walk(f, out);
-    } else if (/\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)) out.push(f.replaceAll("\\", "/"));
+      if (!f.endsWith("generated")) walk(f, tests, out);
+    } else if (/\.tsx?$/.test(f) && /\.test\.tsx?$/.test(f) === tests)
+      out.push(f.replaceAll("\\", "/"));
   }
   return out;
 }
@@ -39,4 +42,11 @@ test("la baseline suit les découpes (elle ne peut que baisser)", () => {
   const now = large();
   const stale = Object.entries(BASELINE).filter(([f, n]) => (now[f] ?? 0) < n);
   expect(stale).toEqual([]);
+});
+
+test("aucun fichier de test ne dépasse le seuil (Q07 : scinder par thème)", () => {
+  const big = walk("src", true)
+    .map((f) => [f, readFileSync(f, "utf8").split("\n").length] as const)
+    .filter(([, n]) => n > TEST_LIMIT);
+  expect(big).toEqual([]);
 });

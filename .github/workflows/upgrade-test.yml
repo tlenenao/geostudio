@@ -21,7 +21,7 @@ on:
 
 # Deux `edge` rapprochés : seul le dernier est testé (l'image :edge est mouvante).
 concurrency:
-  group: upgrade-${{ github.event_name }}-${{ github.event_name == 'workflow_run' && 'edge' || github.run_id }}
+  group: upgrade-${{ github.event_name }}-${{ inputs.from }}-${{ github.event_name == 'workflow_run' && 'edge' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
 
 # Défaut minimal (#296) : tout job qui a besoin de plus le déclare explicitement.

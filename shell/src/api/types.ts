@@ -1476,7 +1476,22 @@ export interface ItemClient {
   // payload entier est renvoyé, le cœur ne relit jamais l'ancien.
   updateSecret(id: string, payload: SecretPayload): Promise<SecretSummary>;
   deleteSecret(id: string): Promise<void>;
+  // Webhooks sortants (ADR 0027, X04) : journal des livraisons, rejeu, rotation du secret.
+  listWebhooks(): Promise<OutboundWebhook[]>;
+  listWebhookDeliveries(
+    webhookId: string,
+    status?: WebhookDeliveryStatus,
+  ): Promise<WebhookDelivery[]>;
+  replayWebhookDelivery(webhookId: string, deliveryId: string): Promise<void>;
+  rotateWebhookSecret(
+    webhookId: string,
+    input: { secretName: string; graceHours: number },
+  ): Promise<OutboundWebhook>;
 }
+
+export type OutboundWebhook = components["schemas"]["WebhookRead"];
+export type WebhookDelivery = components["schemas"]["DeliveryRead"];
+export type WebhookDeliveryStatus = "pending" | "delivered" | "failed" | "forbidden";
 
 export type SecretSummary = {
   id: string;

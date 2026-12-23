@@ -140,6 +140,67 @@ def test_delivery_is_signed_with_the_vault_secret(db):
     assert json.loads(body)["event"] == "item.created"
 
 
+def test_rotation_signs_with_the_new_and_the_previous_secret_until_the_grace_ends(db):
+    tenant_id, user_id = _seed(db)
+    with db() as s:
+        _secret(s, tenant_id, user_id, "sig2", BearerTokenPayload(token="newsecret"))
+        hook = s.get(OutboundWebhook, "h1")
+        hook.secret_name, hook.previous_secret_name = "sig2", "sig"
+        hook.previous_secret_expires_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(
+            hours=1
+        )
+        s.commit()
+    sent = []
+
+    def post(url, body, headers):
+        sent.append((body, headers))
+
+    def mac(key, msg):
+        return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+    with db() as s:
+        _event(s, tenant_id)
+        assert deliver_due(s, post=post) == 1
+        s.commit()
+    body, headers = sent[-1]
+    ts = headers["X-GeoStudio-Timestamp"].encode()
+    assert headers["X-GeoStudio-Signature"] == "sha256=" + mac(b"newsecret", body)
+    assert headers["X-GeoStudio-Signature-V2"] == "v2=" + mac(b"newsecret", ts + b"." + body)
+    assert headers["X-GeoStudio-Signature-Previous"] == "sha256=" + mac(b"topsecret", body)
+    assert headers["X-GeoStudio-Signature-V2-Previous"] == "v2=" + mac(
+        b"topsecret", ts + b"." + body
+    )
+
+    with db() as s:  # fenêtre de grâce écoulée : plus aucune signature avec l'ancien secret
+        s.get(OutboundWebhook, "h1").previous_secret_expires_at = datetime.now(UTC).replace(
+            tzinfo=None
+        ) - timedelta(seconds=1)
+        s.commit()
+        _event(s, tenant_id)
+        assert deliver_due(s, post=post) == 1
+    body, headers = sent[-1]
+    assert headers["X-GeoStudio-Signature"] == "sha256=" + mac(b"newsecret", body)
+    assert not any(k.endswith("-Previous") for k in headers)
+
+
+def test_an_unusable_previous_secret_does_not_block_the_delivery(db):
+    tenant_id, _ = _seed(db)
+    with db() as s:
+        hook = s.get(OutboundWebhook, "h1")
+        hook.previous_secret_name = "deleted-since"
+        hook.previous_secret_expires_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(
+            hours=1
+        )
+        s.commit()
+    sent = []
+    with db() as s:
+        ev = _event(s, tenant_id)
+        assert deliver_due(s, post=lambda url, body, headers: sent.append(headers)) == 1
+        assert ev.status == "delivered"
+    assert "X-GeoStudio-Signature-V2" in sent[0]
+    assert not any(k.endswith("-Previous") for k in sent[0])
+
+
 def _failing(url, body, headers):
     raise DeliveryError("boom")
 

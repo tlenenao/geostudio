@@ -20,6 +20,7 @@ import { createSavedQueriesMethods } from "./domains/savedQueries";
 import { createStarterMethods } from "./domains/starter";
 import { createQuotaUsageMethods } from "./domains/quotaUsage";
 import { createSecretsMethods } from "./domains/secrets";
+import { createWebhooksMethods } from "./domains/webhooks";
 import { createTiles3dMethods } from "./domains/tiles3d";
 import { createUsageMethods } from "./domains/usage";
 import { createGeocodingMethods } from "./domains/geocoding";
@@ -231,6 +232,7 @@ export function createItemClient(opts: {
     ...createRoutingMethods(base),
     ...createQuotaUsageMethods(base),
     ...createSecretsMethods(base),
+    ...createWebhooksMethods(base),
     getAuthToken: base.getToken,
     getCoreUrl: () => base.coreUrl,
     getShareLinkToken: base.getShareLinkToken,

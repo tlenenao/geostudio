@@ -105,14 +105,16 @@ test.describe("lcp-routes (V9)", () => {
     for (const pk of [mapPk, appPk]) await publish(pk);
   });
 
-  const cases: [label: string, path: () => string, login: boolean][] = [
-    ["/", () => "/", true],
-    ["/public", () => "/public", false],
-    ["/maps/:id (carte publiée)", () => `/public/items/${mapPk}`, false],
-    ["/apps/:id (app publiée)", () => `/apps/${appPk}`, false],
+  // La clé (annotation « perf ») est comparée à la référence perf-baseline.json par
+  // scripts/perf-report.mjs --baseline (Q15 : régression > 10 % bloquante dans la nocturne).
+  const cases: [label: string, key: string, path: () => string, login: boolean][] = [
+    ["/", "lcp:/", () => "/", true],
+    ["/public", "lcp:/public", () => "/public", false],
+    ["/maps/:id (carte publiée)", "lcp:/maps/:id", () => `/public/items/${mapPk}`, false],
+    ["/apps/:id (app publiée)", "lcp:/apps/:id", () => `/apps/${appPk}`, false],
   ];
 
-  for (const [label, path, login] of cases) {
+  for (const [label, key, path, login] of cases) {
     test(`lcp-routes : ${label} LCP p75 < ${LCP_P75_MAX} ms`, async ({ browser }, testInfo) => {
       const runs: number[] = [];
       for (let i = 0; i < RUNS; i++) runs.push(await coldLcp(browser, path(), login));
@@ -129,6 +131,7 @@ test.describe("lcp-routes (V9)", () => {
         type: "mesure",
         description: `${label} LCP p75=${Math.round(v)} ms (runs ${runs.map(Math.round).join("/")})`,
       });
+      testInfo.annotations.push({ type: "perf", description: `${key}=${Math.round(v)}` });
       expect(v).toBeLessThan(LCP_P75_MAX);
     });
   }

@@ -6,7 +6,8 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, text, update
+from sqlalchemy import Connection, select, text, update
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.collections.ddl import compact_tile_versions
 from app.collections.models import Collection, CollectionIndex
@@ -102,23 +103,23 @@ def create_index_sql(
     )
 
 
-def _autocommit(factory):
+def _autocommit(factory: sessionmaker[Session]) -> Connection:
     """Connexion hors transaction : CONCURRENTLY refuse un bloc de transaction."""
     with factory() as s:
-        engine = s.get_bind()
+        engine = s.get_bind().engine
     return engine.connect().execution_options(isolation_level="AUTOCOMMIT")
 
 
-def _drop_index(factory, name: str) -> None:
+def _drop_index(factory: sessionmaker[Session], name: str) -> None:
     with _autocommit(factory) as conn:
         quote = conn.dialect.identifier_preparer.quote
         conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS public.{quote(name)}"))
 
 
-def _build_state(factory, name: str) -> str:
+def _build_state(factory: sessionmaker[Session], name: str) -> str:
     """État réel d'un CREATE INDEX CONCURRENTLY : valid | running | invalid | absent."""
     with factory() as s:
-        engine = s.get_bind()
+        engine = s.get_bind().engine
     with engine.connect() as conn:
         qname = f"public.{conn.dialect.identifier_preparer.quote(name)}"
         row = conn.execute(
@@ -136,7 +137,9 @@ def _build_state(factory, name: str) -> str:
     return "running" if row[1] else "invalid"
 
 
-def _set_status(factory, index_id: str, expected: str, status: str, error: str | None) -> None:
+def _set_status(
+    factory: sessionmaker[Session], index_id: str, expected: str, status: str, error: str | None
+) -> None:
     with request_scoped_session(factory) as session:
         row = session.get(CollectionIndex, index_id)
         if row is not None and row.status == expected:

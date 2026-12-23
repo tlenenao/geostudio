@@ -58,4 +58,13 @@ run scripts/audit/stack-reset.sh reset --auth oidc
 run sh -c "cd shell && AUDIT_AUTH=oidc npx playwright test -c playwright.journeys.config.ts e2e/journeys/_witness/personas.spec.ts --workers=1 --retries=1"
 run scripts/audit/seed-personas.sh --set-roles
 run scripts/audit/stack-reset.sh snapshot
-run scripts/audit/run-suite.sh --lane all --specs-file shell/e2e/journeys/nightly.txt
+rc=0
+run scripts/audit/run-suite.sh --lane all --specs-file shell/e2e/journeys/nightly.txt || rc=$?
+
+# Q15 / V9 : LCP (4 routes) et INP (tableau de bord) comparés à la référence committée ;
+# régression > 10 % (ou référence absente) = nocturne rouge. Référence proposée en artefact.
+out="$(ls -1d .audit-results/*/ 2>/dev/null | sort | tail -1 || true)"
+[ -n "$out" ] || out=".audit-results/absent/"   # rapport introuvable : illisible, donc rouge
+run node shell/scripts/perf-report.mjs --baseline shell/e2e/journeys/t03/perf-baseline.json \
+  --write-baseline "${out}perf-baseline.proposed.json" "${out}"*.json || rc=1
+exit "$rc"

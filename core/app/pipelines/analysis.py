@@ -32,9 +32,10 @@ from app.collections.provisioning import create_empty_collection
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelineEdge, PipelineNode, PipelinePayload
 from app.pipelines import compiler
+from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops import routing as routing_op
 from app.pipelines.ops.routing import CostingName
-from app.pipelines.runtime import PipelineRuntimeError, preview_pipeline, run_pipeline
+from app.pipelines.runtime import preview_pipeline, run_pipeline
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.routing.client import MAX_CONTOUR_MINUTES, MAX_CONTOURS
@@ -446,7 +447,9 @@ def _validate(
     return tool, args
 
 
-def _srids(tool: AnalysisTool, op_params: dict, info: TableInfo, other: TableInfo | None) -> int:
+def _srids(
+    tool: AnalysisTool, op_params: dict[str, Any], info: TableInfo, other: TableInfo | None
+) -> int:
     try:
         return compiler.transform_output_srid(
             tool.op,
@@ -460,7 +463,7 @@ def _srids(tool: AnalysisTool, op_params: dict, info: TableInfo, other: TableInf
 
 def _payload(
     tool: AnalysisTool,
-    op_params: dict,
+    op_params: dict[str, Any],
     req: AnalysisRequest,
     *,
     source_id: str,

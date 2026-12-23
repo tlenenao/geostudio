@@ -443,6 +443,13 @@ jobs:
           # Un SBOM par image publiée (9, cf. matrice de _build-and-push.yml).
           [ "$(find assets -name '*-sbom.cdx.json' | wc -l)" -ge 9 ] || { echo "::error::SBOM manquant (9 attendus)"; exit 1; }
           ls assets/geostudio-*.tgz >/dev/null || { echo "::error::chart Helm absent"; exit 1; }
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - name: Client Python (X02), même version que le cœur
+        # Version vérifiée par check_versions.py dans verify-tag ; roue + sdist jointes à la Release.
+        # Motif et non version du tag : uv_build normalise « 1.0.0-rc1 » en « 1.0.0rc1 » (PEP 440).
+        run: |
+          uv build clients/python --out-dir assets
+          ls assets/geostudio_client-*-py3-none-any.whl >/dev/null
       # M01 (V7) : provenance SLSA de chaque asset (API d'attestations GitHub,
       # `gh attestation verify <fichier> --repo tlenenao/geostudio`)...
       - name: Attest build provenance of the release assets (SLSA)

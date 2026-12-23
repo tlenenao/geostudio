@@ -124,7 +124,8 @@ const RENDERERS: Record<string, Renderer> = {
   },
   indicator: (props, ctx, data) => {
     const root = el("div");
-    const value = aggregate(data, String(props.agg ?? "count"), String(props.field ?? ""));
+    const agg = String(props.agg ?? "count");
+    const value = aggregate(data, agg, String(props.field ?? ""));
     const line = el("div");
     line.append(el("span", formatNumber(value, 6)));
     const critical = String(props.criticalWhen ?? "");
@@ -144,6 +145,10 @@ const RENDERERS: Record<string, Renderer> = {
       line.append(dot);
     }
     root.append(line, el("span", String(props.label ?? "")));
+    // V1 / #275 : comme `SampleBadge` (React) ; ici pas de bascule serveur, l'avis suffit.
+    const { total } = data;
+    if (agg !== "count" && total != null && total > data.records.length)
+      root.append(status(t("widgetData.sampled", { count: data.records.length, total })));
     return root;
   },
   table: (props, ctx, { records }) => {

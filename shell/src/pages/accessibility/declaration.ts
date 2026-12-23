@@ -38,6 +38,7 @@ export const DECLARATION = {
     "/admin/roles",
     "/admin/users",
     "/admin/harvest",
+    "/admin/webhooks",
     "/admin/compliance",
     "/admin/copilot",
     "/collect/:token",

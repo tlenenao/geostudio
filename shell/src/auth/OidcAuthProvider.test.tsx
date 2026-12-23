@@ -31,6 +31,14 @@ let releasePurge = () => {};
 const purgeOfflineOnSignOut = vi.fn(() => new Promise<void>((res) => (releasePurge = res)));
 vi.mock("../offline/useOutbox", () => ({ purgeOfflineOnSignOut }));
 
+const i18n = { has: false, current: "fr", set: vi.fn() };
+vi.mock("../i18n", async (orig) => ({
+  ...(await orig<typeof import("../i18n")>()),
+  hasLocalePreference: () => i18n.has,
+  getLocale: () => i18n.current,
+  setLocalePreference: (l: string) => i18n.set(l),
+}));
+
 const { default: OidcAuthProvider } = await import("./OidcAuthProvider");
 const { useAuth: useAuthHook } = await import("./useAuth");
 
@@ -59,6 +67,9 @@ beforeEach(() => {
   oidc.signinRedirect.mockReset();
   oidc.signoutRedirect.mockReset();
   oidc.signinSilent.mockReset();
+  i18n.has = false;
+  i18n.current = "fr";
+  i18n.set.mockReset();
 });
 
 describe("OidcAuthProvider -> useAuth", () => {
@@ -117,5 +128,29 @@ describe("OidcAuthProvider -> useAuth", () => {
   it("sans signInOnMount, aucune redirection automatique", () => {
     renderAuth(false);
     expect(oidc.signinRedirect).not.toHaveBeenCalled();
+  });
+});
+
+// Q09 : AUD-019, le claim `locale` amorce la langue au 1er login, jamais contre un choix explicite.
+describe("claim OIDC locale", () => {
+  const login = (locale: string) => {
+    oidc.user = { profile: { locale } as never, access_token: "t" };
+  };
+
+  it("adopte une locale supportée différente de l'active", () => {
+    login("en-GB");
+    renderAuth();
+    expect(i18n.set).toHaveBeenCalledWith("en");
+  });
+
+  it.each([
+    ["locale déjà active", "fr", false],
+    ["locale non supportée", "de", false],
+    ["préférence explicite déjà posée", "en", true],
+  ])("%s : rien ne change", (_l, locale, has) => {
+    i18n.has = has;
+    login(locale);
+    renderAuth();
+    expect(i18n.set).not.toHaveBeenCalled();
   });
 });

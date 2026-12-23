@@ -22,6 +22,7 @@ import importlib.util
 from collections.abc import Iterable
 from dataclasses import replace
 from types import ModuleType
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -850,7 +851,7 @@ OP_PARAMS: dict[str, type[BaseModel]] = {op: c.params_schema for op, c in OPERAT
 BINARY_OPS: set[str] = {op for op, c in OPERATIONS.items() if c.accepts_secondary_input}
 
 
-def parse_op_params(op: str, params: dict) -> BaseModel:
+def parse_op_params(op: str, params: dict[str, Any]) -> BaseModel:
     model = OP_PARAMS.get(op)
     if model is None:
         raise ValueError(f"unknown op '{op}'")
@@ -1002,9 +1003,9 @@ def op_limits() -> dict[str, dict[str, float]]:
     return {op: v for op, v in out.items() if op in OPERATIONS}
 
 
-def ops_catalog() -> dict[str, dict]:
+def ops_catalog() -> dict[str, dict[str, Any]]:
     limits = op_limits()
-    catalog: dict[str, dict] = {}
+    catalog: dict[str, dict[str, Any]] = {}
     for op, model in OP_PARAMS.items():
         contract = OPERATIONS[op]
         if contract.enabled_when is not None and not contract.enabled_when():

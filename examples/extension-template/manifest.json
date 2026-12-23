@@ -1,0 +1,19 @@
+{
+  "id": "editeur.mon-widget",
+  "tag": "editeur-mon-widget",
+  "label": "Mon widget (gabarit)",
+  "moduleUrl": "https://widgets.example.com/mon-widget/widget.js",
+  "props": [
+    { "name": "title", "type": "string", "label": "Titre", "default": "Mon widget" },
+    { "name": "dataSourceId", "type": "dataSource", "label": "Source de données", "default": null }
+  ],
+  "events": ["selected"],
+  "actions": ["refresh"],
+  "defaultSize": { "w": 3, "h": 2 },
+  "permissions": { "collections": "all" },
+  "sdkVersion": 1,
+  "isolation": "sandbox",
+  "integrity": "sha384-QAc2QGk/7ItDeVJy/SF/ZZabgfZLUTonR1ynjUbmiURC5zS/UFZh+Z+hMKwGZOF3",
+  "connectHosts": [],
+  "imgHosts": []
+}

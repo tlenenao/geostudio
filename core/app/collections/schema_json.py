@@ -7,12 +7,14 @@ from typing import Any
 from app.collections.introspection import TableInfo
 
 
-def table_info_to_schema(info: TableInfo, attachment_fields: list[dict] | None = None) -> dict:
+def table_info_to_schema(
+    info: TableInfo, attachment_fields: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     fields = []
     for col in info.columns:
         if col.name in (info.pk_column, "tenant_id", info.geometry_column):
             continue
-        entry: dict = {"name": col.name, "type": col.type, "required": col.required}
+        entry: dict[str, Any] = {"name": col.name, "type": col.type, "required": col.required}
         if col.max_length is not None:
             entry["maxLength"] = col.max_length
         if col.enum_values is not None:

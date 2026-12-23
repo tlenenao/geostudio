@@ -30,6 +30,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.adminExtensions": "Extensions",
   "docTitle.adminCollections": "Collections",
   "docTitle.adminHarvest": "Harvesting",
+  "docTitle.adminWebhooks": "Outgoing webhooks",
   "docTitle.adminRoles": "Roles",
   "docTitle.adminUsers": "Users",
   "docTitle.adminCompliance": "Compliance",
@@ -171,6 +172,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "settings.accountKeycloakLink": "Manage my account (password, two-factor authentication) →",
 
   "common.loading": "Loading…",
+  "common.extensionUnavailable": "Extension unavailable",
 
   "common.dataError": "Data error",
   "common.noData": "No data",

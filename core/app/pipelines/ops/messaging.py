@@ -35,6 +35,7 @@ from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlsplit
 
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
@@ -42,10 +43,11 @@ from app.audit.writer import write_audit
 from app.pipelines.errors import PipelineCancelledError, PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 _MAX_MESSAGE_BYTES = 256 * 1024
 
@@ -74,7 +76,9 @@ class _WriterParams(BaseModel):
         return None if self.payloadColumns is None else list(dict.fromkeys(self.needed_columns()))
 
 
-def _secret(session, tenant_id, user, op: str, name: str, kinds: tuple[str, ...]):
+def _secret(
+    session: Session, tenant_id: str, user: User, op: str, name: str, kinds: tuple[str, ...]
+):
     from app.pipelines.connector_runtime import PostgresSecretResolver
 
     try:
@@ -88,7 +92,9 @@ def _secret(session, tenant_id, user, op: str, name: str, kinds: tuple[str, ...]
     return payload
 
 
-def _audit(session, *, tenant_id: str, user, op: str, obj: str, payload: dict) -> None:
+def _audit(
+    session: Session, *, tenant_id: str, user: User, op: str, obj: str, payload: dict[str, Any]
+) -> None:
     """Audit commité AVANT l'effet, dans une session courte séparée (cf. dbio)."""
     with Session(session.get_bind()) as audit_session:
         write_audit(
@@ -105,8 +111,13 @@ def _audit(session, *, tenant_id: str, user, op: str, obj: str, payload: dict) -
 
 
 def _fetch_rows(
-    conn, view: str, limit: int, op: str, needed: list[str], only: list[str] | None = None
-) -> list[dict]:
+    conn: DuckDBPyConnection,
+    view: str,
+    limit: int,
+    op: str,
+    needed: list[str],
+    only: list[str] | None = None,
+) -> list[dict[str, Any]]:
     desc = conn.execute(f"SELECT * FROM {_qi(view)} LIMIT 0").description
     types = {d[0]: d[1] for d in desc}
     if missing := [c for c in needed if c not in types]:
@@ -126,7 +137,7 @@ def _fetch_rows(
     return rows
 
 
-def _row_json(row: dict, columns: list[str] | None = None) -> str:
+def _row_json(row: dict[str, Any], columns: list[str] | None = None) -> str:
     data = {k: row[k] for k in (columns or row)}
     body = json.dumps(data, default=str, ensure_ascii=False, separators=(",", ":"))
     if len(body.encode()) > _MAX_MESSAGE_BYTES:
@@ -134,7 +145,7 @@ def _row_json(row: dict, columns: list[str] | None = None) -> str:
     return body
 
 
-def _text(row: dict, column: str) -> str:
+def _text(row: dict[str, Any], column: str) -> str:
     v = row.get(column)
     if v is None:
         raise PipelineRuntimeError(f"column '{column}' is NULL")
@@ -146,13 +157,13 @@ def _run_writer(
     model: type[_WriterParams],
     kinds: tuple[str, ...],
     open_sender: Callable[[Any, Any], Any],
-    session,
-    conn,
+    session: Session,
+    conn: DuckDBPyConnection,
     *,
     node,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
-    user,
+    user: User,
     should_cancel: Callable[[], bool] | None = None,
     **_extra: Any,
 ):
@@ -198,7 +209,7 @@ def _run_writer(
 
 
 def _register_writer(op: str, model, kinds, open_sender, *, engine: str, license_: str) -> None:
-    def writer(session, conn, **kw):
+    def writer(session: Session, conn: DuckDBPyConnection, **kw):
         return _run_writer(op, model, kinds, open_sender, session, conn, **kw)
 
     WRITERS[op] = writer
@@ -259,11 +270,11 @@ def _open_email(p: WriterEmailParams, payload):
             raise PipelineRuntimeError(f"writer.email: egress blocked: {exc}") from exc
 
     @contextmanager
-    def cm() -> Iterator[Callable]:
+    def cm() -> Iterator[Callable[..., Any]]:
         try:
             with smtp_connection(payload) as smtp:
 
-                def send(row: dict, i: int) -> None:
+                def send(row: dict[str, Any], i: int) -> None:
                     to = _text(row, p.toColumn).strip()
                     if not _EMAIL_RE.match(to):
                         raise PipelineRuntimeError(f"invalid recipient address on row {i + 1}")
@@ -365,13 +376,13 @@ def _open_rabbitmq_writer(p: WriterRabbitMqParams, payload):
     op = "writer.rabbitmq"
 
     @contextmanager
-    def cm() -> Iterator[Callable]:
+    def cm() -> Iterator[Callable[..., Any]]:
         conn = _amqp_connection(op, payload, host=p.host, port=p.port, vhost=p.vhost)
         try:
             ch = conn.channel()
             ch.confirm_delivery()
 
-            def send(row: dict, i: int) -> None:
+            def send(row: dict[str, Any], i: int) -> None:
                 props = pika.BasicProperties(
                     content_type="application/json",
                     delivery_mode=2,

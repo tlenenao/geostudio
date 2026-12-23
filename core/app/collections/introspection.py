@@ -6,7 +6,7 @@ l'introspecteur par dépendance injectable."""
 import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy.orm import Session
 
@@ -23,7 +23,7 @@ class UnsupportedTable(Exception):
     """Table existante mais non enregistrable (PK composite, 2 géométries,
     vue matérialisée…) — reason est montré tel quel dans le 400."""
 
-    def __init__(self, reason: str):
+    def __init__(self, reason: str) -> None:
         self.reason = reason
         super().__init__(reason)
 
@@ -48,9 +48,9 @@ class TableInfo:
     columns: list[ColumnInfo] = field(default_factory=list)
     # ARC-13/14 : règles métier de la collection (jamais issues de l'introspection
     # SQL ; posées par `features.rules.with_attribute_rules`). Vides = comportement inchangé.
-    domains: dict = field(default_factory=dict)
-    subtypes: dict = field(default_factory=dict)
-    rules: list = field(default_factory=list)
+    domains: dict[str, Any] = field(default_factory=dict)
+    subtypes: dict[str, Any] = field(default_factory=dict)
+    rules: list[Any] = field(default_factory=list)
     # L8 : géométrie obligatoire à l'écriture (XLSForm `required` sur geopoint/geotrace/geoshape).
     geometry_required: bool = False
     # ADR 0038 option 5 : faux = le formulaire ne met rien en file locale (`offline: false`).

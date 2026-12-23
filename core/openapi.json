@@ -4346,6 +4346,11 @@
             ],
             "title": "Nextattemptat"
           },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -4354,6 +4359,7 @@
         "required": [
           "id",
           "eventType",
+          "payload",
           "status",
           "attempts",
           "lastError",
@@ -4986,6 +4992,7 @@
           "version_not_found",
           "webhook_disabled_re_enable_it_patch_enabled_true_first",
           "webhook_not_found",
+          "webhook_secret_unchanged",
           "webhook_token_not_found",
           "write_access_required",
           "zonal_stats_busy",
@@ -12510,6 +12517,27 @@
         "title": "SecretCreate",
         "type": "object"
       },
+      "SecretRotation": {
+        "properties": {
+          "graceHours": {
+            "default": 24,
+            "maximum": 168.0,
+            "minimum": 0.0,
+            "title": "Gracehours",
+            "type": "integer"
+          },
+          "secretName": {
+            "minLength": 1,
+            "title": "Secretname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secretName"
+        ],
+        "title": "SecretRotation",
+        "type": "object"
+      },
       "SecretUpdate": {
         "properties": {
           "payload": {
@@ -14558,6 +14586,28 @@
             "title": "Id",
             "type": "string"
           },
+          "previousSecretExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previoussecretexpiresat"
+          },
+          "previousSecretName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previoussecretname"
+          },
           "secretName": {
             "title": "Secretname",
             "type": "string"
@@ -14572,6 +14622,8 @@
           "url",
           "eventTypes",
           "secretName",
+          "previousSecretName",
+          "previousSecretExpiresAt",
           "enabled",
           "consecutiveFailures",
           "disabledReason",
@@ -40557,6 +40609,28 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "delivered",
+                    "failed",
+                    "forbidden"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
           }
         ],
         "responses": {
@@ -40710,6 +40784,94 @@
           }
         ],
         "summary": "Replay Delivery",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "description": "X04 : `secretName` devient la cl\u00e9 de signature ; l'ancienne signe encore les en-t\u00eates\n`X-GeoStudio-Signature*-Previous` pendant `graceHours`, le temps de basculer le r\u00e9cepteur.",
+        "operationId": "rotate_webhook_secret_v1_webhooks__webhook_id__rotate_secret_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretRotation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Rotate Webhook Secret",
         "tags": [
           "webhooks"
         ]

@@ -43,13 +43,14 @@ _write_export, _write_dataset et _write_file existent tous en tant
 qu'attributs du module au moment où ce fichier-ci y accède ci-dessous."""
 
 from collections.abc import Callable
+from typing import Any
 
 from app.pipelines import runtime as _runtime
 from app.pipelines.ops.contracts import LANE_MODULES
 from app.pipelines.ops.raster import read_raster as _read_raster
 from app.pipelines.ops.wfs import read_wfs as _read_wfs
 
-READERS: dict[str, Callable] = {
+READERS: dict[str, Callable[..., Any]] = {
     "reader.collection": _runtime._read_collection,
     "reader.connector.rest": _runtime._read_connector_rest,
     "reader.connector.postgres": _runtime._read_connector_postgres,
@@ -61,7 +62,7 @@ READERS: dict[str, Callable] = {
     "reader.wfs": _read_wfs,  # ARC vague 4, voie M (F7) : défini dans ops/wfs.py
 }
 
-WRITERS: dict[str, Callable] = {
+WRITERS: dict[str, Callable[..., Any]] = {
     "writer.collection": _runtime._write_collection,
     # Signature hétérogène (pas de session/tenant_id/user, contrairement aux
     # deux autres writers) : run_pipeline() le sait et l'appelle différemment

@@ -102,7 +102,7 @@ _FINGERPRINT_SQL = (
 
 
 def introspect_table(session: Session, table_name: str) -> TableInfo:
-    key = (str(session.get_bind().url), table_name)
+    key = (str(session.get_bind().engine.url), table_name)
     fingerprint = session.execute(text(_FINGERPRINT_SQL), {"t": table_name}).scalar()
     if fingerprint is None:  # absente : l'erreur vient du chemin non caché
         with _cache_lock:
@@ -194,10 +194,10 @@ def _introspect_table_uncached(session: Session, table_name: str) -> TableInfo:
     ) in col_rows:
         if name == geometry_column:
             continue
-        enum_values = None
+        enum_values: list[str] | None = None
         list_item_type = None
         if data_type == "USER-DEFINED":
-            enum_values = (
+            enum_values = list(
                 session.execute(
                     text(
                         "SELECT e.enumlabel FROM pg_enum e "

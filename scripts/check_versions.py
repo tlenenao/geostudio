@@ -39,6 +39,9 @@ def collect(root: Path) -> dict[str, str]:
         ),
         "shell/package.json": json.loads((root / "shell/package.json").read_text())["version"],
         "sdk/package.json": json.loads((root / "sdk/package.json").read_text())["version"],
+        "clients/python/pyproject.toml": tomllib.loads(
+            (root / "clients/python/pyproject.toml").read_text()
+        )["project"]["version"],
         "shell/package-lock.json": lock["version"],
         'shell/package-lock.json packages[""]': lock["packages"][""]["version"],
         "desktop-etl/src-tauri/tauri.conf.json": json.loads(

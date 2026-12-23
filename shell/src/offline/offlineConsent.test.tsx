@@ -4,7 +4,9 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { consentFingerprint, useOfflineConsent } from "./offlineConsent";
+import { consentFingerprint, outboxErrorMessage, useOfflineConsent } from "./offlineConsent";
+import { t } from "../i18n";
+import { OutboxLimitError, OutboxStorageError } from "./outbox";
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -21,7 +23,7 @@ test("l'empreinte ne dépend que des noms/types des champs (ordre indifférent) 
 });
 
 let ask: () => Promise<boolean>;
-function Harness({ owner, fp }: { owner: string; fp: string }) {
+function Harness({ owner, fp }: { owner: string | null; fp: string }) {
   const consent = useOfflineConsent(owner, [{ name: fp, type: "string" }], false);
   ask = consent.ask;
   return consent.dialog;
@@ -99,4 +101,20 @@ test("texte : connecté = déconnexion ; lien public = pas de déconnexion ; pur
   expect(dialog).not.toHaveTextContent(/déconnexion/);
   expect(dialog).toHaveTextContent(/Abandonner/);
   expect(dialog).toHaveTextContent(/données de ce site/);
+});
+
+// Q09 : branches restantes (sans propriétaire, messages de refus de mise en file).
+test("sans propriétaire : l'avertissement est demandé à chaque fois, rien n'est mémorisé", async () => {
+  render(<Harness owner={null} fp="f1" />);
+  expect(await askAndAnswer("accept")).toBe(true);
+  expect(await askAndAnswer("cancel")).toBe(false);
+  expect(localStorage.getItem("gs-collect-consent")).toBeNull();
+});
+
+test("outboxErrorMessage : un message par limite, stockage plein sinon", () => {
+  expect(outboxErrorMessage(new OutboxLimitError("entries"))).toBe(t("outbox.limitEntries"));
+  expect(outboxErrorMessage(new OutboxLimitError("bytes"))).toBe(t("outbox.limitBytes"));
+  expect(outboxErrorMessage(new OutboxLimitError("photos"))).toBe(t("outbox.limitPhotos"));
+  expect(outboxErrorMessage(new OutboxStorageError())).toBe(t("outbox.storageError"));
+  expect(outboxErrorMessage(new Error("autre"))).toBe(t("outbox.storageError"));
 });

@@ -1,11 +1,14 @@
 name: Mutation
 
-# QDC-21 : chaque nuit, mutation (mutmut 3.10) des cinq modules de sécurité (autorisation, egress,
-# épinglage réseau, sandbox SQL, quotas) ; le score par module ne peut pas passer sous le plancher de
-# core/scripts/mutation_thresholds.json. Un échec ouvre ou complète l'issue « mutation-nightly ».
+# QDC-21 / Q10 : chaque semaine, mutation (mutmut 3.10) des modules de sécurité du cœur (`can()` et
+# `decide()`, egress, épinglage réseau, sandbox SQL, quotas) et des frontières de confiance de gsllm
+# (sanitize, verify). Rapport = tableau dans le résumé du run + artefact. Un module sous son plancher
+# (core/scripts/mutation_thresholds.json) n'est qu'un avertissement avant `enforce_from` (décision
+# Tanguy 2026-12-22 : non bloquant d'abord, seuil durci après 4 semaines), un échec ensuite.
+# Un échec (y compris crash ou timeout) ouvre ou complète l'issue « mutation-nightly ».
 on:
   schedule:
-    - cron: "17 2 * * *"
+    - cron: "17 2 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -52,9 +55,16 @@ jobs:
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run mutmut run --max-children 2
+      # gsllm n'a pas d'environnement propre : son mutmut tourne avec celui du cœur (config
+      # tools/gsllm/setup.cfg), tests unittest collectés par pytest.
+      - name: Mutation gsllm
+        working-directory: tools/gsllm
+        run: uv run --project ../../core mutmut run --max-children 2
       - name: Résultats par mutant
         if: always()
-        run: uv run mutmut results --all true > results.txt
+        run: |
+          uv run mutmut results --all true > results.txt
+          (cd ../tools/gsllm && uv run --project ../../core mutmut results --all true) >> results.txt
       - name: Score par module contre les planchers
         run: uv run python scripts/mutation_scores.py results.txt scripts/mutation_thresholds.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

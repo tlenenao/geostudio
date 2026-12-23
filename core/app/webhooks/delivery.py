@@ -97,6 +97,24 @@ def _creator_still_reads(session: Session, event: OutboxEvent, hook: OutboundWeb
     return True
 
 
+def _previous_key(session: Session, hook: OutboundWebhook, owner: User) -> str | None:
+    """Ancien secret encore dans sa fenêtre de grâce (X04) ; inutilisable = ignoré (la
+    livraison signée par le secret courant n'est jamais bloquée par lui)."""
+    expires = hook.previous_secret_expires_at
+    if not hook.previous_secret_name or expires is None or expires <= naive_utcnow():
+        return None
+    try:
+        prev = secrets_repo.get_secret_payload(
+            session, tenant_id=hook.tenant_id, name=hook.previous_secret_name, user=owner
+        )
+    except Exception:  # noqa: BLE001 — déchiffrement impossible : traité comme absent
+        prev = None
+    if prev is None or prev.kind != "bearer_token":
+        logger.warning("webhook %s : secret précédent inutilisable, ignoré", hook.id)
+        return None
+    return prev.token
+
+
 def deliver_one(
     session: Session, event: OutboxEvent, hook: OutboundWebhook, *, post: Poster = _http_post
 ) -> bool:
@@ -118,6 +136,7 @@ def deliver_one(
         )
         if secret is None or secret.kind != "bearer_token":
             raise DeliveryError(f"secret de signature '{hook.secret_name}' inutilisable")
+        previous_key = _previous_key(session, hook, owner) if owner is not None else None
         body = json.dumps(event.payload, separators=(",", ":"), sort_keys=True).encode()
         post(
             hook.url,
@@ -126,7 +145,8 @@ def deliver_one(
                 "Content-Type": "application/json",
                 "X-GeoStudio-Event": event.event_type,
                 "X-GeoStudio-Delivery": event.id,
-                **signature_headers(body, secret.token),  # v1 inchangée + v2 horodatée
+                # v1 inchangée + v2 horodatée (+ ancien secret pendant une rotation, X04)
+                **signature_headers(body, secret.token, previous_key=previous_key),
             },
         )
     except Exception as exc:  # noqa: BLE001 — DeliveryError ou imprévu (déchiffrement…) : l'échec reste sur CETTE destination

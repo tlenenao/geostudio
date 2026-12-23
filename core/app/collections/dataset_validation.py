@@ -41,6 +41,7 @@ def _require_readable_collection(session: Session, collection_id: str, user: Use
 def _validate_dataset_payload(session: Session, config: BuilderConfig, user: User) -> None:
     payload = config.dataset
     assert payload is not None  # guaranteed by BuilderConfig._require_kind_payload
+    assert payload.collectionId is not None  # guaranteed by source == "collection"
     _require_readable_collection(session, payload.collectionId, user)
 
 

@@ -12,6 +12,8 @@ aggregate.metrics values) and transform.join.on column existence are only
 checked at execution time (app.pipelines.expr_validation / runtime) — a bad
 expression fails the run clearly, it never blocks saving the pipeline."""
 
+from typing import Any
+
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -128,7 +130,7 @@ def _secret_usable(session: Session, user: User, name: str) -> bool:
 register_secret_usage_checker(_secret_usable)
 
 
-def _validate_node(session: Session, node: PipelineNode, edges: list, user: User) -> None:
+def _validate_node(session: Session, node: PipelineNode, edges: list[Any], user: User) -> None:
     if removed := removed_ops([node.op]):
         raise ApiError(422, ErrorCode.REMOVED_OP, removed_refusal(removed))
     if blocked := blocked_experimental_ops([node.op]):

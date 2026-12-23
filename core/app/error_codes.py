@@ -447,6 +447,7 @@ class ErrorCode(StrEnum):
         "webhook_disabled_re_enable_it_patch_enabled_true_first"
     )
     WEBHOOK_NOT_FOUND = "webhook_not_found"
+    WEBHOOK_SECRET_UNCHANGED = "webhook_secret_unchanged"
     WEBHOOK_TOKEN_NOT_FOUND = "webhook_token_not_found"
     WRITE_ACCESS_REQUIRED = "write_access_required"
     # END CODES

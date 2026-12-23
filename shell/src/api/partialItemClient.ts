@@ -233,6 +233,10 @@ export const ITEM_CLIENT_METHODS = {
   createSecret: "method",
   updateSecret: "method",
   deleteSecret: "method",
+  listWebhooks: "method",
+  listWebhookDeliveries: "method",
+  replayWebhookDelivery: "method",
+  rotateWebhookSecret: "method",
   importSldPaint: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 

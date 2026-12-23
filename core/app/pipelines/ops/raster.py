@@ -11,13 +11,15 @@ overviews du COG) plutôt que de charger tout le raster en mémoire."""
 
 import json
 import math
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import pandas as pd
 import rasterio.transform
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field
 from rasterio.enums import Resampling
+from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import is_raster_enabled
@@ -31,6 +33,10 @@ from app.raster.service import open_asset, refuse_if_raster_geo_limited
 from app.sharing.authorization import can
 from app.sharing.geo_limits import GeoLimitRefused, resolve_geo_limits
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
+
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
 
 MAX_CELLS = 2_000_000
 
@@ -43,7 +49,9 @@ class ReaderRasterParams(BaseModel):
     maxCells: int = Field(1_000_000, ge=1, le=MAX_CELLS)
 
 
-def _authorized_asset(session, tenant_id: str, user, item_id: str, op: str) -> RasterAsset:
+def _authorized_asset(
+    session: Session, tenant_id: str, user: User, item_id: str, op: str
+) -> RasterAsset:
     """Porte commune aux ops raster : `can(read)` sur l'item (absent et interdit
     indistinguables) puis refus fail-closed des limites géographiques (ADR 0024). La capacité
     est revérifiée à l'exécution (comme reader.file) : un pipeline enregistré avant
@@ -73,14 +81,14 @@ def _authorized_asset(session, tenant_id: str, user, item_id: str, op: str) -> R
 
 
 def read_raster(
-    conn,
+    conn: DuckDBPyConnection,
     *,
-    session,
+    session: Session,
     tenant_id: str,
     node_id: str,
-    params: dict,
+    params: dict[str, Any],
     view_name: str,
-    user,
+    user: User,
     base_uri: str,
 ) -> int:
     """Signature uniforme des READERS ; retourne le SRID de la géométrie produite."""
@@ -128,12 +136,12 @@ class TransformZonalStatsParams(BaseModel):
 
 
 def execute_zonal_stats(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
     view_name: str,
-    params: dict,
-    secret_resolver=None,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
     preview: bool = False,
     input_srid: int | None = None,
 ) -> None:

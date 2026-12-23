@@ -25,6 +25,9 @@ import tempfile
 import time
 from typing import Any
 
+from duckdb import DuckDBPyConnection
+
+from app.configs.schemas import PipelinePayload
 from app.settings import get_settings
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -39,7 +42,7 @@ def _retention_s() -> float:
     return get_settings().core_pipeline_checkpoint_retention_hours * 3600
 
 
-def config_fingerprint(payload, access: list | None = None) -> str:
+def config_fingerprint(payload: PipelinePayload, access: list[Any] | None = None) -> str:
     """Empreinte des nœuds+arêtes (params déjà résolus) et des droits de lecture de l'acteur
     (`runtime.access_facts`) : change dès qu'un nœud ou un de ces droits change."""
     raw = json.dumps(
@@ -136,7 +139,7 @@ class Checkpoint:
     def srid(self, node_id: str) -> int:
         return int(self._manifest["nodes"][node_id]["srid"])
 
-    def cursors(self, node_id: str) -> dict:
+    def cursors(self, node_id: str) -> dict[str, Any]:
         return self._manifest["nodes"][node_id].get("cursors") or {}
 
     def _file(self, node_id: str) -> str:
@@ -146,7 +149,14 @@ class Checkpoint:
     def _ql(self, path: str) -> str:
         return "'" + path.replace("'", "''") + "'"
 
-    def save(self, conn, node_id: str, view: str, srid: int, cursors: dict | None = None) -> None:
+    def save(
+        self,
+        conn: DuckDBPyConnection,
+        node_id: str,
+        view: str,
+        srid: int,
+        cursors: dict[str, Any] | None = None,
+    ) -> None:
         tmp = self._file(node_id) + ".tmp"
         conn.execute(f"COPY (SELECT * FROM {_qi(view)}) TO {self._ql(tmp)} (FORMAT PARQUET)")
         os.chmod(tmp, 0o600)
@@ -157,7 +167,7 @@ class Checkpoint:
             json.dump(self._manifest, fh)
         os.replace(mtmp, os.path.join(self.dir, "manifest.json"))
 
-    def load(self, conn, node_id: str, view: str) -> int:
+    def load(self, conn: DuckDBPyConnection, node_id: str, view: str) -> int:
         src = self._ql(self._file(node_id))
         conn.execute(f"CREATE TEMP VIEW {_qi(view)} AS SELECT * FROM read_parquet({src})")
         return self.srid(node_id)

@@ -13,6 +13,7 @@ import math
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from shapely import wkt as shapely_wkt
 from shapely.geometry import shape as shapely_shape
@@ -90,7 +91,8 @@ class _Op:
 def _tokenize(src: str) -> list[_Tok]:
     if len(src) > MAX_FILTER_LEN:
         raise _err("filter too long")
-    toks, pos = [], 0
+    toks: list[_Tok] = []
+    pos = 0
     while True:
         if not src[pos:].strip():
             return toks
@@ -131,12 +133,12 @@ def _json_end(src: str, start: int) -> int:
 
 
 class _Compiler:
-    def __init__(self, session: Session, info: TableInfo, src: str, srid: int):
+    def __init__(self, session: Session, info: TableInfo, src: str, srid: int) -> None:
         self.session, self.info, self.src, self.srid = session, info, src, srid
         self.toks = _tokenize(src)
         self.i = 0
         self.depth = 0
-        self.params: dict = {}
+        self.params: dict[str, Any] = {}
         self.cols = {c.name: c for c in _property_columns(info)}
         self.cols.update({c.name: c for c in info.columns if c.name == info.pk_column})
 
@@ -165,7 +167,7 @@ class _Compiler:
         if t.kind not in ("p", "op") or t.value != value:
             raise _err(f"expected '{value}'")
 
-    def param(self, value) -> str:
+    def param(self, value: object) -> str:
         key = f"__c{len(self.params)}"
         self.params[key] = value
         return f":{key}"
@@ -465,8 +467,20 @@ class _Compiler:
                 raise _err("BBOX expects comma-separated numbers")
         if len(nums) != 4 or not all(math.isfinite(n) for n in nums):
             raise _err("BBOX expects 4 numbers")
-        ps = ", ".join(self.param(n) for n in nums)
-        return f"ST_Transform(ST_MakeEnvelope({ps}, {self.srid}), {target})"
+        x0, y0, x1, y1 = (self.param(n) for n in nums)
+
+        def env(a: str, b: str) -> str:
+            # ST_Envelope : une emprise dégénérée (largeur ou hauteur nulle) devient point
+            # ou ligne ; le polygone plat de ST_MakeEnvelope n'intersecte rien (Q12).
+            return f"ST_Envelope(ST_MakeEnvelope({a}, {y0}, {b}, {y1}, {self.srid}))"
+
+        if self.srid == 4326 and nums[0] > nums[2]:
+            # Q12, même sémantique que `bbox=` (REV-364 a) : ouest > est = rectangle à
+            # cheval sur l'antiméridien, [ouest, 180] ∪ [-180, est] (et non son complément).
+            geom = f"ST_Collect({env(x0, '180')}, {env('-180', x1)})"
+        else:
+            geom = env(x0, x1)
+        return f"ST_Transform({geom}, {target})"
 
     def spatial(self, fn: str) -> str:
         if self.info.geometry_column is None:
@@ -498,7 +512,7 @@ class _Compiler:
         ident = self.render(left, None)
         if name in ("T_DURING", "T_INTERSECTS") and self.kw("INTERVAL"):
             self.expect("(")
-            bounds = []
+            bounds: list[str | None] = []
             for k in range(2):
                 t = self.peek()
                 if t is not None and t.kind == "str" and t.value == "'..'":
@@ -518,7 +532,7 @@ class _Compiler:
 
 def compile_cql2(
     session: Session, info: TableInfo, expression: str, *, srid: int = 4326
-) -> tuple[str, dict]:
+) -> tuple[str, dict[str, Any]]:
     """(fragment SQL, paramètres liés). `srid` = CRS des géométries littérales."""
     if not expression.strip():
         raise _err("empty filter")

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { ExtensionManifest } from "../../api/types";
 import { makeWcHost } from "../wc/WcHost";
 import type { WidgetContext } from "../registry";
+import { t } from "../../i18n";
 import { ensureModuleLoaded, whenElementDefined } from "./moduleCache";
 
 function Placeholder({ text, tone }: { text: string; tone: "loading" | "error" }) {
@@ -40,8 +41,9 @@ export function makeLazyWcHost(manifest: ExtensionManifest) {
       };
     }, []);
 
-    if (status === "loading") return <Placeholder text="Chargement…" tone="loading" />;
-    if (status === "error") return <Placeholder text="Extension indisponible" tone="error" />;
+    if (status === "loading") return <Placeholder text={t("common.loading")} tone="loading" />;
+    if (status === "error")
+      return <Placeholder text={t("common.extensionUnavailable")} tone="error" />;
     return <WcHost {...p} />;
   };
 }

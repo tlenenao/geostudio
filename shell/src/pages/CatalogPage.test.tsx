@@ -18,7 +18,7 @@ vi.mock("../shell/NewItemButton", () => ({
 // CatalogPage monte désormais CatalogSpatialFilter (SP-55, GAP-06), qui
 // instancie une vraie carte MapLibre — jsdom n'a pas de WebGL (piège
 // CLAUDE.md n°10). Même mock que CatalogSpatialFilter.test.tsx/
-// MapView.test.tsx.
+// MapView.*.test.tsx.
 vi.mock("maplibre-gl", async () => {
   const { MockMap } = await import("../test/MockMaplibreMap");
   return { Map: MockMap, setWorkerUrl: () => {} };

@@ -678,3 +678,10 @@ def test_sbom_gate_fails_when_one_image_lacks_its_sbom(monkeypatch, capsys):
     assert "geostudio-shell" in capsys.readouterr().err
     monkeypatch.setattr(cpi, "sbom_verify", lambda image, digest: True)
     assert cpi.main() == 0
+
+
+def test_upgrade_test_concurrency_group_separates_the_matrix_legs():
+    """REV-409 : sous `workflow_call`, les jambes `from` de la matrice de release partagent
+    `github.run_id` ; sans `inputs.from` dans le groupe, elles se sérialisent."""
+    group = _load("upgrade-test.yml")["concurrency"]["group"]
+    assert "inputs.from" in group

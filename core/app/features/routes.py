@@ -5,10 +5,13 @@ un fake et un scope nul ; le vrai chemin est PostGIS-only."""
 
 import functools
 import json
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from types import ModuleType
 from typing import Any
 
+from duckdb import DuckDBPyConnection
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from opentelemetry import metrics
@@ -45,7 +48,13 @@ from app.auth.dependency import get_current_user, get_current_user_optional, rea
 from app.bbox import parse_bbox_floats
 from app.collect import repository as collect_ops
 from app.collections.domains import with_attribute_rules
-from app.collections.introspection import TableNotFound, hide_sensitive_columns
+from app.collections.introspection import (
+    Introspector,
+    TableInfo,
+    TableNotFound,
+    hide_sensitive_columns,
+)
+from app.collections.models import Collection
 from app.collections.repository import get_access_facts, list_visible_collections
 from app.collections.routes import (
     get_collection_for_read,
@@ -66,7 +75,8 @@ from app.errors import ApiError, ValidationHTTPException
 from app.features.conformance import announced
 from app.features.etag import feature_etag, if_match_satisfied
 from app.features.oas30 import derive_oas30
-from app.features.repository import CursorError, FilterError, _property_columns
+from app.features.repository import CursorError, FeaturePage, FilterError, _property_columns
+from app.features.rls import RlsScope
 from app.features.validation import validate_for_write
 from app.filter_values import fold_query_filters
 from app.history import service as history
@@ -76,7 +86,8 @@ from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing.authorization import can
-from app.sharing.geo_limits import refuse_if_geo_limited
+from app.sharing.geo_limits import GeoLimits, refuse_if_geo_limited
+from app.users.models import User
 
 router = APIRouter()
 
@@ -112,7 +123,7 @@ class SqlQueryResponse(BaseModel):
     lagBytes: int | None = None
 
 
-def _instance_lag(session: Session, user) -> int | None:
+def _instance_lag(session: Session, user: User | None) -> int | None:
     # Retard slot-global de l'instance : réservé aux exploitants authentifiés.
     if user is None or not has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
         return None
@@ -141,8 +152,8 @@ MAX_OFFSET = 100_000
 READ_STATEMENT_TIMEOUT_MS = 15_000
 
 
-@router.get("/")
-def landing_page(request: Request):
+@router.get("/", response_model=None)
+def landing_page(request: Request) -> dict[str, Any]:
     # request.base_url ne porte jamais le préfixe du routeur (juste
     # scheme://host/) — ce routeur est nesté sous /v1 (SP-57b) donc les
     # liens vers ses propres routes (self/conformance/data) doivent l'ajouter
@@ -150,7 +161,7 @@ def landing_page(request: Request):
     # posé directement sur `app`, jamais sous un routeur inclus).
     base = str(request.base_url).rstrip("/")
     v1 = f"{base}/v1"
-    body: dict = {
+    body: dict[str, Any] = {
         "title": "GeoStudio OGC API Features",
         "description": "Collections éditables du cœur GeoStudio",
         "links": [
@@ -189,7 +200,7 @@ OAS30_MEDIA_TYPE = "application/vnd.oai.openapi+json;version=3.0"
 
 
 @router.get("/api", response_class=JSONResponse)
-def api_definition(request: Request):
+def api_definition(request: Request) -> JSONResponse:
     """OpenAPI 3.0.3 de l'API Features (sous-ensemble OGC de /openapi.json, ADR 0032)."""
     cache = request.app.state
     if getattr(cache, "oas30_document", None) is None:  # le 3.1 est figé après le démarrage
@@ -199,8 +210,8 @@ def api_definition(request: Request):
     return JSONResponse(body, media_type=OAS30_MEDIA_TYPE)
 
 
-@router.get("/conformance")
-def conformance(request: Request):
+@router.get("/conformance", response_model=None)
+def conformance(request: Request) -> dict[str, Any]:
     """Classes de conformité OGC annoncées, chacune adossée à une preuve exécutée (ADR 0032).
 
     WFS-T (WFS 2.0 transactionnel) est hors périmètre (ADR 0046) : `/v1/ows/wfs` est en lecture
@@ -215,7 +226,7 @@ def conformance(request: Request):
     }
 
 
-def get_features_repo():  # overridable en test
+def get_features_repo() -> ModuleType:  # overridable en test
     from app.features import repository
 
     return repository
@@ -223,8 +234,8 @@ def get_features_repo():  # overridable en test
 
 @contextmanager
 def null_rls_scope(
-    session, tenant_id, *, masked: bool = False, geo_limits=None
-):  # scope nul (tests sans rôles/GUC)
+    session: Session, tenant_id: str, *, masked: bool = False, geo_limits: GeoLimits | None = None
+) -> Iterator[None]:  # scope nul (tests sans rôles/GUC)
     yield
 
 
@@ -233,21 +244,41 @@ class _NoRelationHooks:
     logique à l'écriture, politique de suppression). Câblés dans main.py par
     app.relations (couche au-dessus de features : injection, pas d'import)."""
 
-    def check_write(self, session, user, col, properties, fid, rls) -> None:
+    def check_write(
+        self,
+        session: Session,
+        user: User,
+        col: Collection,
+        properties: dict[str, Any],
+        fid: str | int,
+        rls: RlsScope,
+    ) -> None:
         return None
 
-    def before_update(self, session, user, col, fid, properties, rls) -> None:
+    def before_update(
+        self,
+        session: Session,
+        user: User,
+        col: Collection,
+        fid: str | int,
+        properties: dict[str, Any],
+        rls: RlsScope,
+    ) -> None:
         return None
 
-    def before_delete(self, session, user, col, fid, rls, s3) -> None:
+    def before_delete(
+        self, session: Session, user: User, col: Collection, fid: str | int, rls: RlsScope, s3: Any
+    ) -> None:
         return None
 
 
-def get_relation_hooks():  # overridé dans main.py
+def get_relation_hooks() -> Any:  # overridé dans main.py
     return _NoRelationHooks()
 
 
-def get_rls_scope(geo_limits=Depends(get_request_geo_limits)):  # overridable en test
+def get_rls_scope(
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> RlsScope:  # overridable en test
     """Scope RLS lié aux limites géographiques de la requête (GAP-27) : chaque
     `rls(session, tenant, ...)` des routes (features, tuiles, STAC, DCAT) est
     donc limité sans que le site d'appel ait à y penser (fail-closed)."""
@@ -257,14 +288,14 @@ def get_rls_scope(geo_limits=Depends(get_request_geo_limits)):  # overridable en
 
 
 def get_feature_exists(
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
-):
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
+) -> Callable[[Session, Collection, Any], bool]:
     """Contrôle d'existence d'une ligne pour app.attachments (M1) : même porte que la lecture
     (RLS + limites géographiques) ; ne rend jamais la ligne."""
 
-    def exists(session, col, fid) -> bool:
+    def exists(session: Session, col: Collection, fid: str | int) -> bool:
         info = introspect(session, col.table_name)
         with rls(session, col.tenant_id):
             return repo.get_feature(session, info, fid=str(fid)) is not None
@@ -273,7 +304,7 @@ def get_feature_exists(
 
 
 def get_masked_for_user(
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
 ) -> bool:
     """Verdict de masquage colonne (GAP-22) pour la requête courante — jamais
@@ -300,12 +331,12 @@ _QUERYABLE_TYPES = {
 def get_queryables(
     collection_id: str,
     request: Request,
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    masked=Depends(get_masked_for_user),
-):
+    introspect: Introspector = Depends(get_introspector),
+    masked: bool = Depends(get_masked_for_user),
+) -> JSONResponse:
     """OGC API Features Part 3 (AUD-041) : propriétés filtrables (CQL2 / filtres simples),
     même porte de lecture et même masquage que /items. Les colonnes list/unsupported
     ne sont pas filtrables (_where les refuse) donc absentes."""
@@ -314,11 +345,11 @@ def get_queryables(
     info = introspect(session, col.table_name)
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
-    props: dict[str, dict] = {}
+    props: dict[str, dict[str, Any]] = {}
     for c in _property_columns(info):
         if c.type not in _QUERYABLE_TYPES:
             continue
-        schema = {"title": c.name, **_QUERYABLE_TYPES[c.type]}
+        schema: dict[str, Any] = {"title": c.name, **_QUERYABLE_TYPES[c.type]}
         if c.type == "enum" and c.enum_values:
             schema["enum"] = list(c.enum_values)
         if c.max_length:
@@ -339,11 +370,13 @@ def get_queryables(
     return JSONResponse(content=body, media_type="application/schema+json")
 
 
-def _validation_error(errors: list[dict], status: int = 400):
+def _validation_error(errors: list[dict[str, Any]], status: int = 400) -> ValidationHTTPException:
     return ValidationHTTPException(errors=errors, status_code=status)
 
 
-def parse_bbox(raw: str | None, *, check_bounds: bool = True):
+def parse_bbox(
+    raw: str | None, *, check_bounds: bool = True
+) -> tuple[float, float, float, float] | None:
     """`minx,miny,maxx,maxy` ; fini ; bornes EPSG:4326 sauf `check_bounds=False`
     (bbox-crs projeté). REV-353 : sinon l'erreur SQL de ST_MakeEnvelope = 500."""
     try:
@@ -370,7 +403,9 @@ def parse_crs(raw: str | None, field: str) -> int | None:
         # Part 2 : l'URI EPSG/0/4326 impose l'ordre lat/lon, que nous ne servons
         # pas ; CRS84 (ou le raccourci `EPSG:4326`) donne lon/lat.
         tail = "0"
-    code = 4326 if tail.upper() == "CRS84" else int(tail) if tail.isdigit() else None
+    # Q12 : chiffres ASCII seulement ('²'.isdigit() est vrai mais int('²') lève -> 500).
+    digits = tail.isascii() and tail.isdigit()
+    code = 4326 if tail.upper() == "CRS84" else int(tail) if digits else None
     if code not in SUPPORTED_EPSG:
         raise _validation_error(
             [
@@ -401,7 +436,7 @@ def parse_sortby(raw: str | None) -> list[tuple[str, bool]] | None:
     return out
 
 
-def _parse_geom_intersects(raw: str | None):
+def _parse_geom_intersects(raw: str | None) -> dict[str, Any] | None:
     if raw is None:
         return None
     try:
@@ -449,7 +484,9 @@ def _collect_filters(request: Request) -> dict[str, str]:
     return fold_query_filters(request.query_params.multi_items(), RESERVED_QUERY_PARAMS)
 
 
-def _page_links(request: Request, *, limit: int, offset: int, page, cursor=None) -> list[dict]:
+def _page_links(
+    request: Request, *, limit: int, offset: int, page: FeaturePage, cursor: str | None = None
+) -> list[dict[str, Any]]:
     links = [{"rel": "self", "type": "application/geo+json", "href": str(request.url)}]
     if page.next_cursor:
         # REV-279a : next par curseur keyset, jamais par offset.
@@ -466,7 +503,9 @@ def _page_links(request: Request, *, limit: int, offset: int, page, cursor=None)
     return links
 
 
-@router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
+@router.get(
+    "/collections/{collection_id}/items", response_class=GeoJSONResponse, response_model=None
+)
 def list_features(
     collection_id: str,
     request: Request,
@@ -488,14 +527,14 @@ def list_features(
     filter_lang: str | None = Query(None, alias="filter-lang"),
     filter_crs: str | None = Query(None, alias="filter-crs"),
     response: Response = None,  # type: ignore[assignment]
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
-    masked=Depends(get_masked_for_user),
-):
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
+    masked: bool = Depends(get_masked_for_user),
+) -> dict[str, Any]:
     col = get_collection_for_read(session, user, collection_id, guest=guest)
     masked = unmask_for_owner(masked, user, col)
     info = introspect(session, col.table_name)
@@ -522,7 +561,7 @@ def list_features(
             [{"field": "cursor", "code": "invalid_cursor", "message": "cursor excludes offset"}]
         )
     # ARC-02 : paramètres transmis seulement s'ils sont posés (contrat inchangé sinon)
-    extra: dict = {
+    extra: dict[str, Any] = {
         k: v
         for k, v in {
             "sortby": parse_sortby(sortby),
@@ -571,7 +610,7 @@ def list_features(
         ) from exc
     # Part 2 (/req/crs/ogc-crs-header) : Content-Crs sur toute réponse, CRS84 par défaut.
     response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
-    body: dict = {"type": "FeatureCollection", "features": page.features}
+    body: dict[str, Any] = {"type": "FeatureCollection", "features": page.features}
     if page.number_matched is not None:
         body["numberMatched"] = page.number_matched
     if page.number_matched_lower_bound:
@@ -582,10 +621,10 @@ def list_features(
     return body
 
 
-def get_duckdb_connection_factory():  # overridé en test
+def get_duckdb_connection_factory() -> Callable[[], DuckDBPyConnection]:  # overridé en test
     from app.analytics.duckdb_conn import open_connection
 
-    def factory():
+    def factory() -> DuckDBPyConnection:
         return open_connection(
             endpoint_url=get_settings().required("s3_endpoint_url"),
             access_key=get_settings().required("s3_access_key"),
@@ -595,7 +634,7 @@ def get_duckdb_connection_factory():  # overridé en test
     return factory
 
 
-def get_analytics_base_uri():  # overridé en test (pointe un répertoire tmp_path local)
+def get_analytics_base_uri() -> str:  # overridé en test (pointe un répertoire tmp_path local)
     bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
@@ -605,14 +644,14 @@ def get_analytics_base_uri():  # overridé en test (pointe un répertoire tmp_pa
 def aggregate_features(
     collection_id: str,
     body: AggregateRequestBody,
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    conn_factory=Depends(get_duckdb_connection_factory),
+    introspect: Introspector = Depends(get_introspector),
+    conn_factory: Callable[[], DuckDBPyConnection] = Depends(get_duckdb_connection_factory),
     base_uri: str = Depends(get_analytics_base_uri),
-    geo_limits=Depends(get_request_geo_limits),
-):
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> AggregateResponse:
     col = get_collection_for_read(session, user, collection_id, guest=guest)
     # GAP-27 : le lac DuckDB n'est pas soumis à la RLS — refus fail-closed.
     refuse_if_geo_limited(geo_limits, col.table_name, path="aggregates")
@@ -652,14 +691,14 @@ def aggregate_features(
 @router.get("/collections/{collection_id}/profile", response_model=CollectionProfileResponse)
 def profile_collection(
     collection_id: str,
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    conn_factory=Depends(get_duckdb_connection_factory),
+    introspect: Introspector = Depends(get_introspector),
+    conn_factory: Callable[[], DuckDBPyConnection] = Depends(get_duckdb_connection_factory),
     base_uri: str = Depends(get_analytics_base_uri),
-    geo_limits=Depends(get_request_geo_limits),
-):
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> CollectionProfileResponse:
     """Résumé exploratoire (REV-117) : mêmes droits, même masquage de colonnes
     sensibles et mêmes bornes DuckDB que POST /aggregate."""
     col = get_collection_for_read(session, user, collection_id, guest=guest)
@@ -698,13 +737,13 @@ def export_collection_aggregate(
     collection_id: str,
     body: AggregateRequestBody,
     format: str = Query(...),
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    conn_factory=Depends(get_duckdb_connection_factory),
+    introspect: Introspector = Depends(get_introspector),
+    conn_factory: Callable[[], DuckDBPyConnection] = Depends(get_duckdb_connection_factory),
     base_uri: str = Depends(get_analytics_base_uri),
-    geo_limits=Depends(get_request_geo_limits),
-):
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> Response:
     if format not in EXPORT_FORMATS_AGGREGATE:
         raise _validation_error(
             [
@@ -766,7 +805,9 @@ EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
 EXPORT_ITEMS_CAP = get_settings().core_export_items_max
 
 
-def get_export_job_starter():  # câblé dans main.py (app.dataexport) : pas d'arête vers le haut
+def get_export_job_starter() -> Callable[
+    ..., Any
+]:  # câblé dans main.py (app.dataexport) : pas d'arête vers le haut
     raise RuntimeError("collection export job starter not configured")
 
 
@@ -780,14 +821,14 @@ def export_collection_items(
     format: str = Query(...),
     bbox: str | None = None,
     geom_intersects: str | None = None,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
-    masked=Depends(get_masked_for_user),
-    start_job=Depends(get_export_job_starter),
-):
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
+    masked: bool = Depends(get_masked_for_user),
+    start_job: Callable[..., Any] = Depends(get_export_job_starter),
+) -> Response:
     if format not in EXPORT_FORMATS_ITEMS:
         raise _validation_error(
             [
@@ -809,7 +850,7 @@ def export_collection_items(
     sync_max = export_sync_max()
     job_max = export_job_max(format)
 
-    features: list[dict] = []
+    features: list[dict[str, Any]] = []
     cursor = None
     while True:
         try:
@@ -902,13 +943,13 @@ def export_collection_items(
 )
 def analytics_sql(
     body: SqlQueryBody,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    conn_factory=Depends(get_duckdb_connection_factory),
+    introspect: Introspector = Depends(get_introspector),
+    conn_factory: Callable[[], DuckDBPyConnection] = Depends(get_duckdb_connection_factory),
     base_uri: str = Depends(get_analytics_base_uri),
-    geo_limits=Depends(get_request_geo_limits),
-):
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> SqlQueryResponse:
     sensitive_ok = has_sensitive_privilege(session, user)
     cols = list_visible_collections(
         session,
@@ -916,7 +957,7 @@ def analytics_sql(
         user_id=user.id,
         can_see_all=has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value),
     )
-    allowed: dict = {}
+    allowed: dict[str, Any] = {}
     masked_fields_by_collection: dict[str, frozenset[str]] = {}
     for col in cols:
         # GAP-27 : le lac DuckDB n'applique pas les limites géographiques — une
@@ -983,21 +1024,23 @@ def analytics_sql(
     )
 
 
-@router.get("/collections/{collection_id}/items/{fid}", response_class=GeoJSONResponse)
+@router.get(
+    "/collections/{collection_id}/items/{fid}", response_class=GeoJSONResponse, response_model=None
+)
 def get_single_feature(
     collection_id: str,
     fid: str,
     request: Request,
     response: Response,
     crs: str | None = None,
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
-    masked=Depends(get_masked_for_user),
-):
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
+    masked: bool = Depends(get_masked_for_user),
+) -> dict[str, Any]:
     col = get_collection_for_read(session, user, collection_id, guest=guest)
     masked = unmask_for_owner(masked, user, col)
     info = introspect(session, col.table_name)
@@ -1025,7 +1068,9 @@ def get_single_feature(
     return {**projected, "links": links}
 
 
-def _enforce_if_match(session, repo, view_info, fid, if_match):
+def _enforce_if_match(
+    session: Session, repo: ModuleType, view_info: TableInfo, fid: str | int, if_match: str | None
+) -> None:
     """ARC-04 : `If-Match` optionnel. Verrouille la ligne puis compare l'ETag recalculé
     (même vue que GET) : 404 si absente, 412 si périmé. À appeler dans le scope RLS, avant
     l'écriture ; sans en-tête : aucun effet (rétro-compatible)."""
@@ -1043,7 +1088,9 @@ def _enforce_if_match(session, repo, view_info, fid, if_match):
         )
 
 
-def _set_etag(response, session, repo, view_info, fid):
+def _set_etag(
+    response: Response, session: Session, repo: ModuleType, view_info: TableInfo, fid: str | int
+) -> None:
     feature = repo.get_feature(session, view_info, fid=str(fid))
     if feature is not None:
         response.headers["ETag"] = feature_etag(feature)
@@ -1060,7 +1107,7 @@ def _raise_if_outside_geo_limit(exc: DBAPIError) -> None:
         ) from exc
 
 
-def _get_writable(session, user, collection_id):
+def _get_writable(session: Session, user: User, collection_id: str) -> Collection:
     col = get_readable_collection(session, user, collection_id)
     if not can(
         session,
@@ -1076,7 +1123,9 @@ def _get_writable(session, user, collection_id):
     return col
 
 
-def _snapshot(session, repo, info, fid):
+def _snapshot(
+    session: Session, repo: ModuleType, info: TableInfo, fid: str | int
+) -> dict[str, Any] | None:
     """Instantané du journal ARC-15. À appeler HORS `rls(...)` : rôle propriétaire, donc
     géométrie complète (jamais découpée par `geo_source` sous une limite géographique) ;
     l'appelant n'y lit que la ligne qu'il vient d'écrire (ou va écrire) sous RLS."""
@@ -1084,18 +1133,18 @@ def _snapshot(session, repo, info, fid):
 
 
 def insert_feature_core(
-    session,
-    user,
-    col,
-    payload: dict,
+    session: Session,
+    user: User,
+    col: Collection,
+    payload: dict[str, Any],
     *,
-    introspect,
-    repo,
-    rls,
-    relations,
+    introspect: Introspector,
+    repo: ModuleType,
+    rls: RlsScope,
+    relations: Any,
     response: Response | None = None,
-    audit_extra: dict | None = None,
-):
+    audit_extra: dict[str, Any] | None = None,
+) -> Any:
     """Écriture d'une entité partagée REST <-> MCP (GEO-15) : validation, relations, insertion
     sous RLS, journal ARC-15 (donc webhook `feature.changed`), compteur, audit. L'idempotence
     (L8) et l'en-tête `Location` restent à la route."""
@@ -1156,21 +1205,21 @@ def insert_feature_core(
     return fid
 
 
-@router.post("/collections/{collection_id}/items", status_code=201)
+@router.post("/collections/{collection_id}/items", status_code=201, response_model=None)
 def create_feature(
     collection_id: str,
-    payload: dict,
+    payload: dict[str, Any],
     request: Request,
     response: Response,
     idempotency_key: str | None = Header(default=None),
     x_gs_offline_created_at: str | None = Header(default=None),
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
-    relations=Depends(get_relation_hooks),
-):
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
+    relations: Any = Depends(get_relation_hooks),
+) -> dict[str, Any]:
     col = _get_writable(session, user, collection_id)
     # L8 : rejeu d'une saisie hors-ligne. Réservé AVANT la validation (un rejeu ne doit pas
     # être refusé par un schéma qui a évolué depuis) et dans la même transaction que
@@ -1200,7 +1249,7 @@ def create_feature(
                 request.url_for("get_single_feature", collection_id=col.id, fid=str(fid))
             )
             return {"id": fid}
-    audit_extra: dict = {}
+    audit_extra: dict[str, Any] = {}
     if op_key:
         audit_extra["clientOpId"] = op_key
     if x_gs_offline_created_at:  # informatif, jamais fiable (horodatage client)
@@ -1229,17 +1278,17 @@ def create_feature(
 def put_feature(
     collection_id: str,
     fid: str,
-    payload: dict,
+    payload: dict[str, Any],
     response: Response,
     if_match: str | None = Header(default=None),
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
     masked: bool = Depends(get_masked_for_user),
-    relations=Depends(get_relation_hooks),
-):
+    relations: Any = Depends(get_relation_hooks),
+) -> None:
     col = _get_writable(session, user, collection_id)
     replace_feature_core(
         col,
@@ -1259,20 +1308,20 @@ def put_feature(
 
 
 def replace_feature_core(
-    col,
-    fid,
-    payload,
-    response,
-    if_match,
-    user,
-    session,
-    introspect,
-    repo,
-    rls,
-    masked,
-    op,
-    relations,
-):
+    col: Collection,
+    fid: str,
+    payload: dict[str, Any],
+    response: Response,
+    if_match: str | None,
+    user: User,
+    session: Session,
+    introspect: Introspector,
+    repo: ModuleType,
+    rls: RlsScope,
+    masked: bool,
+    op: str,
+    relations: Any,
+) -> None:
     masked = unmask_for_owner(masked, user, col)
     # GAP-22 : le PUT remplace tout — sans ça, un utilisateur masqué mettrait à
     # NULL les colonnes sensibles qu'il n'a jamais vues. Retirées de `info`,
@@ -1350,15 +1399,15 @@ def restore_feature_version(
     fid: str,
     version_id: int,
     response: Response,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
     masked: bool = Depends(get_masked_for_user),
-    geo_limits=Depends(get_request_geo_limits),
-    relations=Depends(get_relation_hooks),
-):
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+    relations: Any = Depends(get_relation_hooks),
+) -> None:
     """ARC-15 : ré-applique l'état APRÈS d'une version (écriture normale : droit
     d'écriture, validation, RLS ; journalisée `restore`). Une suppression n'est pas
     restaurable (409) : la PK ne peut pas être ré-imposée."""
@@ -1410,15 +1459,15 @@ def remove_feature(
     collection_id: str,
     fid: str,
     if_match: str | None = Header(default=None),
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    repo=Depends(get_features_repo),
-    rls=Depends(get_rls_scope),
-    s3=Depends(get_s3_client),
+    introspect: Introspector = Depends(get_introspector),
+    repo: ModuleType = Depends(get_features_repo),
+    rls: RlsScope = Depends(get_rls_scope),
+    s3: Any = Depends(get_s3_client),
     masked: bool = Depends(get_masked_for_user),
-    relations=Depends(get_relation_hooks),
-):
+    relations: Any = Depends(get_relation_hooks),
+) -> None:
     col = _get_writable(session, user, collection_id)
     masked = unmask_for_owner(masked, user, col)
     info = introspect(session, col.table_name)

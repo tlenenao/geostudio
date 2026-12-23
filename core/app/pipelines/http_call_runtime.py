@@ -15,14 +15,19 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import requests
+from duckdb import DuckDBPyConnection
 
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC
 from app.settings import get_settings
 from app.sql_ident import quote_ident_duckdb as _qi
+
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
 
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 _MAX_RETRY_AFTER_S = 60.0
@@ -108,13 +113,13 @@ def _classify(code: int, body: str, headers, *, follows_redirects: bool) -> _Out
     return _Outcome(code, body)
 
 
-def _delay(p, attempt: int, retry_after: float | None) -> float:
+def _delay(p: Any, attempt: int, retry_after: float | None) -> float:
     if retry_after is not None:
         return min(retry_after, _MAX_RETRY_AFTER_S)
     return p.initialBackoffSeconds * (2**attempt)
 
 
-def _run_with_retry(p, attempt: Callable[[], _Outcome]) -> _Outcome:
+def _run_with_retry(p: Any, attempt: Callable[[], _Outcome]) -> _Outcome:
     """Retry maison (pas urllib3.Retry : backoff urllib3 2.x sans délai avant le 1er retry) ;
     la garde d'egress s'applique ainsi à chaque tentative. Retry sur délai/connexion et sur
     429/5xx ; délai = `Retry-After` (plafonné) sinon `initialBackoffSeconds * 2**n`."""
@@ -146,7 +151,7 @@ def _run_with_retry(p, attempt: Callable[[], _Outcome]) -> _Outcome:
     raise AssertionError("unreachable")  # pragma: no cover
 
 
-def _as_obj(raw, what: str) -> dict:
+def _as_obj(raw, what: str) -> dict[str, Any]:
     if raw is None:
         return {}
     if isinstance(raw, str):
@@ -159,11 +164,11 @@ def _as_obj(raw, what: str) -> dict:
     return raw
 
 
-def _as_bytes(v) -> bytes:
+def _as_bytes(v: Any) -> bytes:
     return bytes(v) if isinstance(v, (bytes, bytearray, memoryview)) else str(v).encode()
 
 
-def _build_request_parts(p, body_raw, mp_vals) -> tuple[dict, dict]:
+def _build_request_parts(p: Any, body_raw, mp_vals) -> tuple[dict[str, Any], dict[str, Any]]:
     """(en-têtes additionnels, kwargs `requests` du corps). Lève `_RowError` si la valeur de
     la ligne ne convient pas au `bodyType`."""
     if p.bodyType == "none":
@@ -183,7 +188,7 @@ def _build_request_parts(p, body_raw, mp_vals) -> tuple[dict, dict]:
         }
     if p.bodyType == "raw":
         return {}, {"data": b"" if body_raw is None else _as_bytes(body_raw)}
-    files: dict[str, tuple] = {}
+    files: dict[str, tuple[Any, ...]] = {}
     for field, val in zip(p.multipartFields, mp_vals, strict=True):
         if val is None:
             continue
@@ -206,7 +211,9 @@ def _max_response_bytes() -> int:
     return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES")
 
 
-def _send_direct(p, url, headers, kwargs, auth, budget, *, follows_redirects: bool) -> _Outcome:
+def _send_direct(
+    p: Any, url, headers, kwargs, auth, budget, *, follows_redirects: bool
+) -> _Outcome:
     from app.pipelines.egress import build_guarded_session
 
     cap = _max_response_bytes()
@@ -233,7 +240,7 @@ def _send_direct(p, url, headers, kwargs, auth, budget, *, follows_redirects: bo
     return _classify(resp.status_code, text, resp.headers, follows_redirects=follows_redirects)
 
 
-def _resume_params(pag, state: dict) -> dict:
+def _resume_params(pag, state: dict[str, Any]) -> dict[str, Any]:
     """REV-330 : paramètres de requête pour reprendre à la page échouée (état du paginateur
     après la dernière page réussie). Vide = rejeu depuis la page 1 (paginateur inconnu)."""
     from dlt.sources.helpers.rest_client.paginators import (
@@ -243,7 +250,7 @@ def _resume_params(pag, state: dict) -> dict:
 
     if not state.get("pages"):
         return {}
-    if isinstance(pag, RangePaginator) and getattr(pag, "param_name", None):
+    if isinstance(pag, RangePaginator) and pag.param_name:
         pag.initial_value = pag.current_value  # `init_request` remet sinon `current_value` à 0
         return {pag.param_name: pag.current_value}
     if isinstance(pag, JSONResponseCursorPaginator) and pag.cursor_param and pag._next_reference:
@@ -254,7 +261,15 @@ def _resume_params(pag, state: dict) -> dict:
 
 
 def _send_paginated(
-    p, url, headers, kwargs, auth, budget, *, follows_redirects: bool, state: dict | None = None
+    p: Any,
+    url,
+    headers,
+    kwargs,
+    auth,
+    budget,
+    *,
+    follows_redirects: bool,
+    state: dict[str, Any] | None = None,
 ) -> _Outcome:
     """Pages agrégées en une liste JSON. `RESTClient(base_url="")` accepte une URL absolue en
     `path` (dlt `join_url`). Une erreur HTTP lève `requests.HTTPError` (traité par
@@ -344,8 +359,13 @@ class _RateLimiter:
 
 
 def _make_row_caller(
-    p, secret_resolver, preview: bool, limiter, budget, deadline: float
-) -> Callable[[tuple], _Outcome]:
+    p: Any,
+    secret_resolver: "SecretResolver | None",
+    preview: bool,
+    limiter,
+    budget,
+    deadline: float,
+) -> Callable[[tuple[Any, ...]], _Outcome]:
     from app.pipelines import connector_runtime as cr
 
     if p.secretName is not None and secret_resolver is None:
@@ -364,7 +384,7 @@ def _make_row_caller(
         )
     follows_redirects = payload is None  # jamais de jeton/clé suivi vers une autre URL
 
-    def call(row: tuple) -> _Outcome:
+    def call(row: tuple[Any, ...]) -> _Outcome:
         rn, url, headers_raw, body_raw, *mp_vals = row
         if preview and (p.method != "GET" or rn >= _PREVIEW_MAX_CALLS):
             return _Outcome(error="non exécuté en aperçu", skipped=True)
@@ -380,7 +400,9 @@ def _make_row_caller(
             if not in_scope:
                 return _Outcome(error="URL hors de la portée du secret")
 
-        page_state: dict = {}  # progression de pagination, partagée entre retries (REV-330)
+        page_state: dict[
+            str, Any
+        ] = {}  # progression de pagination, partagée entre retries (REV-330)
 
         def attempt() -> _Outcome:
             # Une attente par tentative réseau (retries compris) ; jamais pour une ligne ignorée.
@@ -416,7 +438,7 @@ def _make_row_caller(
     return call
 
 
-def _stage(conn, p, input_view: str, stage: str) -> None:
+def _stage(conn: DuckDBPyConnection, p: Any, input_view: str, stage: str) -> None:
     from app.pipelines.expr_validation import validate_bounded_expr
 
     exprs = {
@@ -437,12 +459,12 @@ def _stage(conn, p, input_view: str, stage: str) -> None:
 
 
 def execute_http_call(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
     view_name: str,
-    params: dict,
-    secret_resolver=None,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
     preview: bool = False,
     input_srid: int | None = None,
 ) -> None:
@@ -457,7 +479,14 @@ def execute_http_call(
         conn.execute(f"DROP TABLE IF EXISTS {_qi(stage)}")
 
 
-def _run_staged(conn, p, stage: str, view_name: str, secret_resolver, preview: bool) -> None:
+def _run_staged(
+    conn: DuckDBPyConnection,
+    p: Any,
+    stage: str,
+    view_name: str,
+    secret_resolver: "SecretResolver | None",
+    preview: bool,
+) -> None:
     from app.pipelines import connector_runtime as cr
 
     out_cols = [p.responseColumn, p.statusCodeColumn, p.statusColumn, p.errorColumn]

@@ -19,12 +19,14 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collections.geo_limits_routes import admin_collection
+from app.collections.introspection import Introspector
 from app.collections.models import CollectionIndex
 from app.collections.routes import get_introspector
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.jobs.enqueue import enqueue
+from app.users.models import User
 
 router = APIRouter(tags=["collection-indexes"])
 
@@ -85,9 +87,9 @@ def _read(row: CollectionIndex) -> IndexRead:
 @router.get("/collections/{collection_id}/indexes", response_model=IndexList)
 def list_collection_indexes(
     collection_id: str,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-):
+) -> IndexList:
     col = admin_collection(session, user, collection_id)
     rows = session.scalars(
         select(CollectionIndex)
@@ -101,11 +103,11 @@ def list_collection_indexes(
 def create_collection_index(
     collection_id: str,
     body: IndexCreate,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
+    introspect: Introspector = Depends(get_introspector),
     defer: Callable[[str, str, str], None] = Depends(get_index_task_deferrer),
-):
+) -> IndexRead:
     col = admin_collection(session, user, collection_id)
     info = introspect(session, col.table_name)
     column = next((c for c in info.columns if c.name == body.field), None)
@@ -162,10 +164,10 @@ def create_collection_index(
 def delete_collection_index(
     collection_id: str,
     index_id: str,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     defer: Callable[[str, str, str], None] = Depends(get_index_task_deferrer),
-):
+) -> IndexRead:
     col = admin_collection(session, user, collection_id)
     row = session.scalar(
         select(CollectionIndex).where(

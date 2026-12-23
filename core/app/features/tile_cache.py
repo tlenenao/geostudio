@@ -54,7 +54,7 @@ def enabled() -> bool:
     return _budget() > 0
 
 
-def scope_geo_limits(rls: Any) -> tuple[bool, Mapping[str, list] | None]:
+def scope_geo_limits(rls: Any) -> tuple[bool, Mapping[str, list[Any]] | None]:
     """Limites que le scope RLS de la requête APPLIQUERA (get_rls_scope = functools.partial(
     rls_scope, geo_limits=...)). Lire la même valeur que celle qui filtre garantit que la clé ne
     peut pas diverger de la visibilité réelle. Scope sans ce mot-clé : (False, None)."""
@@ -71,7 +71,7 @@ def tile_cache_key(
     version: int,
     masked: bool,
     info: TableInfo,
-    geo_limits: Mapping[str, list] | None,
+    geo_limits: Mapping[str, list[Any]] | None,
     z: int,
     x: int,
     y: int,

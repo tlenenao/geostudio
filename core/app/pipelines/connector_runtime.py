@@ -9,6 +9,8 @@ ensemble)."""
 
 import os
 
+from duckdb import DuckDBPyConnection
+
 from app.settings import get_settings
 
 # Doit précéder `import dlt` : la télémétrie anonyme de dlt est activée par
@@ -48,6 +50,7 @@ from dlt.sources.helpers.rest_client.paginators import (
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.analytics.duckdb_conn import fetch_row
 from app.analytics.sql_sandbox import SqlSandboxError, parse_ast, validate_external_select
 from app.pipelines.egress import (
     EgressBlockedError,
@@ -181,7 +184,7 @@ class _CappedReader(io.RawIOBase):
     bombe de décompression la contourne). `RawIOBase` + `readinto` : pandas
     contourne un simple objet à `read()` délégué."""
 
-    def __init__(self, raw, state: dict, max_bytes: int):
+    def __init__(self, raw, state: dict[str, Any], max_bytes: int) -> None:
         super().__init__()
         self._raw, self._state, self._max = raw, state, max_bytes
         self._of = raw if hasattr(raw, "__enter__") else None  # OpenFile à refermer
@@ -189,7 +192,7 @@ class _CappedReader(io.RawIOBase):
     def readable(self) -> bool:
         return True
 
-    def readinto(self, b) -> int:
+    def readinto(self, b: Any) -> int:
         n = self._raw.readinto(b) or 0
         self._state["raw_bytes"] += n
         if self._state["raw_bytes"] > self._max:
@@ -271,9 +274,12 @@ def _blob_resource(files, reader, *, seekable: bool = False):
     return resource
 
 
-def _blob_fs_kwargs(payload) -> dict:
+def _blob_fs_kwargs(payload) -> dict[str, Any]:
     """Délais réseau s3fs (P16.03, REV-273b) : `config_kwargs` → botocore Config."""
-    cfg: dict = {"connect_timeout": _connect_timeout_s(), "read_timeout": _query_timeout_s()}
+    cfg: dict[str, Any] = {
+        "connect_timeout": _connect_timeout_s(),
+        "read_timeout": _query_timeout_s(),
+    }
     if payload.endpointUrl:  # cible réseau libre : épingler la résolution (REV-273d)
         from app.pipelines.egress_aio import PinnedAioResolver  # CORE-07 : aiohttp optionnel
 
@@ -291,7 +297,7 @@ def _is_redshift(backend: str, host: str | None) -> bool:
     )
 
 
-def _timeout_connect_args(backend: str, host: str | None = None) -> dict:
+def _timeout_connect_args(backend: str, host: str | None = None) -> dict[str, Any]:
     """Délais de connexion/requête par pilote (P16.03).
     Redshift (REV-110) : pas de paramètre de démarrage `options` (rejeté par
     le serveur) ; le délai passe par `SET statement_timeout` (cf. `_stream_sql`).
@@ -329,7 +335,7 @@ def _stream_sql(dsn: str, query: str, *, expected_backend: str):
     if _is_redshift(backend, host):
         ms = int(_query_timeout_s() * 1000)
 
-        def _set_timeout(dbapi_conn, _rec):
+        def _set_timeout(dbapi_conn, _rec) -> None:
             cur = dbapi_conn.cursor()
             try:
                 cur.execute(f"SET statement_timeout TO {ms}")
@@ -432,7 +438,9 @@ def _url_within_scope(scope: str, url: str) -> bool:
     )
 
 
-def _assert_url_within_secret_scope(payload: SecretPayload | None, params) -> None:
+def _assert_url_within_secret_scope(
+    payload: SecretPayload | None, params: ReaderConnectorRestParams
+) -> None:
     """REV-294 : le secret REST est LIÉ à `payload.baseUrl` (modèle `bucketUrl`,
     REV-197). `params.baseUrl` doit en être un préfixe (frontière de segment :
     `https://a.example/api` ne couvre pas `https://a.example/api-evil`), et
@@ -498,7 +506,7 @@ def _build_auth(payload: SecretPayload | None, op: str = "reader.connector.rest"
     )
 
 
-def _build_paginator(paginator: str, config: dict):
+def _build_paginator(paginator: str, config: dict[str, Any]):
     if paginator == "none":
         # Passer un paginateur explicite plutôt que None : sans lui, dlt
         # retombe sur sa détection automatique à la première page et logge
@@ -553,7 +561,9 @@ def _find_egress_blocked_cause(exc: BaseException) -> EgressBlockedError | None:
     return None
 
 
-def _run_dlt_and_attach(conn, resource, *, node_id: str, view_name: str) -> None:
+def _run_dlt_and_attach(
+    conn: DuckDBPyConnection, resource, *, node_id: str, view_name: str
+) -> None:
     scratch_dir = tempfile.mkdtemp(prefix=f"sp15f-{node_id}-")
     db_path = f"{scratch_dir}/extract.duckdb"
     try:
@@ -615,7 +625,7 @@ def _run_dlt_and_attach(conn, resource, *, node_id: str, view_name: str) -> None
 
 
 def materialize_rest_connector(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     secret_resolver: SecretResolver | None,
     node_id: str,
@@ -655,7 +665,7 @@ def materialize_rest_connector(
 
 
 def materialize_postgres_connector(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     secret_resolver: SecretResolver | None,
     node_id: str,
@@ -686,7 +696,7 @@ def materialize_postgres_connector(
 
 
 def materialize_mssql_connector(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     secret_resolver: SecretResolver | None,
     node_id: str,
@@ -725,7 +735,7 @@ def materialize_mssql_connector(
 
 
 def materialize_oracle_connector(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     secret_resolver: SecretResolver | None,
     node_id: str,
@@ -791,7 +801,7 @@ def _assert_path_within_bucket(payload, path: str) -> None:
 
 
 def materialize_blob_connector(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     secret_resolver: SecretResolver | None,
     node_id: str,
@@ -880,5 +890,5 @@ def materialize_blob_connector(
         if literal_glob and isinstance(exc.__cause__, duckdb.CatalogException):
             raise no_row_error from exc
         raise
-    if literal_glob and conn.execute(f"SELECT count(*) FROM {_qi(view_name)}").fetchone()[0] == 0:
+    if literal_glob and fetch_row(conn, f"SELECT count(*) FROM {_qi(view_name)}")[0] == 0:
         raise no_row_error

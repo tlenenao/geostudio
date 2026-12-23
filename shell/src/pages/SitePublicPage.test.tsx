@@ -139,3 +139,15 @@ test("404: shows a not-found message without leaking whether the slug exists, an
   // directement passait vacuously même sans correctif.
   expectTokenizedClasses(container);
 });
+
+test("REV-467 (d) : le site public porte le lien vers la déclaration d'accessibilité", async () => {
+  renderSite({
+    getItemBySlug: vi.fn().mockResolvedValue(siteItem),
+    getPublicAppConfig: vi.fn().mockResolvedValue(config),
+  });
+  await screen.findByText("Bienvenue sur le portail");
+  expect(screen.getByRole("link", { name: /accessibilit/i })).toHaveAttribute(
+    "href",
+    "/accessibilite",
+  );
+});

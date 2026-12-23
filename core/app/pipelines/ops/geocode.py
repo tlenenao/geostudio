@@ -10,14 +10,19 @@ conservées, géométrie NULL, `geocode_status` ∈ {trouvé, non_trouvé, erreu
 `transform.testFilter`/`filter` sur `geocode_status` les route ensuite."""
 
 import time
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field
 
 from app.geocoding.batch import MAX_BATCH, BatchBusy, BatchRow, geocode_batch
-from app.geocoding.provider import get_geocoder
+from app.geocoding.provider import Geocoder, get_geocoder
 from app.pipelines.errors import PipelineRuntimeError
 from app.sql_ident import quote_ident_duckdb as _qi
+
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
 
 MAX_ADDRESSES = 50_000
 PREVIEW_ADDRESSES = 50
@@ -37,12 +42,14 @@ class TransformGeocodeParams(BaseModel):
     addressColumns: list[str] = Field(..., min_length=1, max_length=10)
 
 
-def _output_srid(params: dict, *, op: str, input_srid: int, join_srid: int | None = None) -> int:
+def _output_srid(
+    params: dict[str, Any], *, op: str, input_srid: int, join_srid: int | None = None
+) -> int:
     # Les coordonnées viennent du géocodeur (WGS84), quel que soit le CRS de l'entrée.
     return 4326
 
 
-def _geocode_chunk(geocoder, chunk: list[str]) -> list[BatchRow]:
+def _geocode_chunk(geocoder: Geocoder, chunk: list[str]) -> list[BatchRow]:
     for _ in range(_BUSY_TRIES):
         try:
             return geocode_batch(geocoder, chunk, per_second=_PER_SECOND)
@@ -52,12 +59,12 @@ def _geocode_chunk(geocoder, chunk: list[str]) -> list[BatchRow]:
 
 
 def execute_geocode(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
     view_name: str,
-    params: dict,
-    secret_resolver=None,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
     preview: bool = False,
     input_srid: int | None = None,
 ) -> None:

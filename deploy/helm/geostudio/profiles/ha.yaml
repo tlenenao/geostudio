@@ -1,0 +1,11 @@
+# Profil « ha » (X06) : se SUPERPOSE à un profil de taille, jamais seul.
+#   helm install gs deploy/helm/geostudio -f .../profiles/standard.yaml -f .../profiles/ha.yaml -f mes-valeurs.yaml
+# PRÉVERSION, HORS SUPPORT 1.0 (CORE-08, ADR 0019) : anti-rejeu de la preuve de travail, baux SSE, points
+# de reprise de pipeline et caches tuiles/WMS restent par processus. Mécanismes ARC-32 requis (défauts
+# du chart) : CORE_RATELIMIT_BACKEND=postgres, CORE_MCP_STATELESS=true, élection du cdc-worker, et
+# CORE_MIGRATION_DATABASE_URL directe derrière PgBouncer. Bornes mesurées :
+# docs/runbooks/2026-10-14-haute-disponibilite-reelle.md.
+core:
+  replicas: 2                       # PodDisruptionBudget minAvailable 1 rendu dès replicas > 1
+cdcWorker:
+  replicas: 2                       # 1 leader élu, l'autre reprend en < 30 s

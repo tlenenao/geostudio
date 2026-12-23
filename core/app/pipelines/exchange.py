@@ -65,7 +65,7 @@ def _coerce_srid(srid: object, *, fn_label: str) -> int:
     conversion de `duckdb.CatalogException` dans `from_arrow_stream`) ;
     laisser fuiter l'exception native ici romprait ce même contrat."""
     try:
-        srid_int = int(srid)  # type: ignore[call-overload]  # coercition volontaire, cf. docstring
+        srid_int: int = int(srid)  # type: ignore[call-overload]  # coercition volontaire, cf. docstring
     except (TypeError, ValueError) as exc:
         raise PipelineRuntimeError(f"{fn_label} : srid invalide ({srid!r})") from exc
     if srid_int <= 0:

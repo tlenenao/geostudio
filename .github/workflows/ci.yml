@@ -198,7 +198,7 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py app/jobs/enqueue.py app/settings.py app/error_codes.py app/clock.py app/items app/sharing
+      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py app/jobs/enqueue.py app/settings.py app/error_codes.py app/clock.py app/items app/sharing app/collections app/features app/pipelines --exclude '^app/pipelines/(collection_writer|connector_runtime|http_call_runtime|runtime|ops/(attrs|cloudfiles|dbio|gdal_readers|geometry|messaging|raster_processing|srid_join_topojson))\.py$'
       # P27.09 : retention.py (rotation des sauvegardes) vit hors de
       # `testpaths = ["tests"]` — sans cette ligne, aucun job ne le garde.
       - run: uv run pytest --no-cov ../deploy/backup/test_retention.py
@@ -346,6 +346,8 @@ jobs:
         working-directory: shell
       # CORE-02 : le contrat committé est celui de l'export (tous flags allumés), types TS compris.
       - run: git diff --exit-code -- core/openapi.json shell/src/api/generated/core-schema.d.ts
+      # X02 : le client Python généré est construit (roue + sdist) à chaque PR, pas seulement au tag.
+      - run: uv build clients/python --out-dir "$RUNNER_TEMP/geostudio-client"
       - name: références générées fraîches (QDC-15)
         run: uv run python scripts/gen_reference_docs.py --check
         working-directory: core
@@ -378,6 +380,8 @@ jobs:
           tar -xzf /tmp/oasdiff.tgz -C /tmp oasdiff
           sudo install /tmp/oasdiff /usr/local/bin/oasdiff
       - run: scripts/check_api_breaking.sh
+      # X07 : journal public des changements d'API à jour des tags publiés.
+      - run: python3 scripts/release/api_changelog.py --check
 
   # M07 (#276) : unitaires et E2E en parallèle (233 s de vitest + 425 s de Playwright en
   # série faisaient de `shell` le 2e chemin critique). `shell` reste le check requis.
@@ -415,7 +419,7 @@ jobs:
       - run: npm run format:check
       # M04 (#276) : fichiers orphelins et dépendances inutilisées (config : knip.jsonc).
       - run: npx --yes knip@6.57.0 --no-progress --include files,dependencies,unlisted
-      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs
+      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs scripts/check-coverage.test.mjs
       - run: npx vitest run --config scripts/vitest.scripts.config.mjs
       - run: node --test ../sdk/build.test.mjs
       - run: npm pack --dry-run

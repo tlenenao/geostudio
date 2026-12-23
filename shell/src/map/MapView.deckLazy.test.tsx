@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SHELL-01 : une carte 2D ne doit jamais évaluer le module deck.gl. Fichier séparé de
-// MapView.test.tsx : le cache de modules est partagé entre les tests d'un même fichier.
+// MapView.*.test.tsx : le cache de modules est partagé entre les tests d'un même fichier.
 import { render, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { MapConfig } from "../api/types";

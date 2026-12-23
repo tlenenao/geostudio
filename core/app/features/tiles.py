@@ -13,8 +13,8 @@ import functools
 import hashlib
 import logging
 import math
-from collections.abc import Callable
-from typing import Literal
+from collections.abc import Callable, Sequence
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
@@ -22,7 +22,13 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
-from app.collections.introspection import TableInfo, TableNotFound, hide_sensitive_columns
+from app.collections.introspection import (
+    Introspector,
+    TableInfo,
+    TableNotFound,
+    hide_sensitive_columns,
+)
+from app.collections.models import Collection
 from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
@@ -30,10 +36,12 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
 from app.features import tile_cache
+from app.features.rls import RlsScope
 from app.features.routes import get_masked_for_user, get_rls_scope
 from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
 from app.sql_ident import quote_ident
+from app.users.models import User
 
 MVT_EXTENT = 4096
 MVT_BUFFER = 64
@@ -149,7 +157,7 @@ def build_mvt_sql(quote: Callable[[str], str], info: TableInfo, src: str | None 
 
 def agg_cell_size(z: int) -> float:
     # ponytail: grille de 16 cellules par tuile ; réglable si le rendu est trop grossier
-    return 40075016.685578488 / (2**z) / 16
+    return 40075016.685578488 / (2.0**z) / 16
 
 
 def tile_agg_max_zoom() -> int:
@@ -242,7 +250,7 @@ _HEX_WKT = (
 
 def bin_cell_size(z: int, bins: int) -> float:
     """Côté (carré) ou rayon (hexagone) de cellule : une tuile fait `bins` cellules de large."""
-    return 40075016.685578488 / (2**z) / bins
+    return 40075016.685578488 / (2.0**z) / bins
 
 
 # Bornes de propriété d'une tuile, semi-ouvertes ; les tuiles de bord du monde
@@ -365,7 +373,12 @@ def _etag_matches(if_none_match: str | None, etag: str) -> bool:
 
 
 def _tile_response(
-    request: Request, col, user, guest, tile: tile_cache.CachedTile, cache: str
+    request: Request,
+    col: Collection,
+    user: User | None,
+    guest: GuestActor | None,
+    tile: tile_cache.CachedTile,
+    cache: str,
 ) -> Response:
     if not tile.content:
         return Response(status_code=204, headers={"X-Tile-Cache": cache})
@@ -401,12 +414,12 @@ def get_collection_tile(
     stat: Literal["count", "sum", "avg"] = "count",
     field: str | None = Query(default=None, max_length=128),
     bins: int = Query(default=16, ge=2, le=64),
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
-    rls=Depends(get_rls_scope),
-    masked=Depends(get_masked_for_user),
+    introspect: Introspector = Depends(get_introspector),
+    rls: RlsScope = Depends(get_rls_scope),
+    masked: bool = Depends(get_masked_for_user),
 ) -> Response:
     # Même porte que GET /items : 404 avant 403, anonyme accepté sur une
     # collection publique — plus désormais un jeton invité scopé (GAP-19).
@@ -492,16 +505,20 @@ def get_collection_tile(
         )
         cell = bin_cell_size(z, bins) if bin is not None else agg_cell_size(z)
         apply_tile_statement_timeout(session)
+        row: Sequence[Any] | None
         # REV-283a : à bas zoom, une sonde bornée décide AVANT toute lecture
         # lourde ; tuile dense => agrégation seule (pas de lecture brute jetée).
         if (
             bin is not None
             or 0 < tile_agg_max_zoom() >= z
             and (
-                session.execute(
-                    text(build_probe_sql(quote, info, src)),
-                    {**params, "max_features": MAX_TILE_FEATURES},
-                ).scalar()
+                cast(
+                    int,
+                    session.execute(
+                        text(build_probe_sql(quote, info, src)),
+                        {**params, "max_features": MAX_TILE_FEATURES},
+                    ).scalar(),
+                )
                 > MAX_TILE_FEATURES
             )
         ):

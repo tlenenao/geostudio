@@ -9,8 +9,9 @@ réexporté ici pour compatibilité avec les appelants existants
 (`from app.collections.ddl import quote_ident`)."""
 
 import re
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.orm import Session
 
 from app.collections.publication import add_table_to_publication
@@ -133,7 +134,7 @@ $fn$
 _GEO_POLICIES = ("geo_limit_select", "geo_limit_insert", "geo_limit_update", "geo_limit_delete")
 
 
-def _geometry_column(session: Session, table_name: str):
+def _geometry_column(session: Session, table_name: str) -> Row[Any] | None:
     return session.execute(
         text(
             "SELECT f_geometry_column, srid FROM geometry_columns "

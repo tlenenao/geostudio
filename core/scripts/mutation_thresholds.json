@@ -1,7 +1,12 @@
 {
-  "app.sharing.authorization": 0.0,
-  "app.egress_guard": 0.5,
-  "app.net_pin": 0.0,
-  "app.analytics.sql_sandbox": 0.0,
-  "app.quotas.service": 0.0
+  "enforce_from": "2027-01-20",
+  "floors": {
+    "app.sharing.authorization": 0.0,
+    "app.egress_guard": 0.5,
+    "app.net_pin": 0.0,
+    "app.analytics.sql_sandbox": 0.0,
+    "app.quotas.service": 0.0,
+    "gsllm.sanitize": 0.8,
+    "gsllm.verify": 0.75
+  }
 }

@@ -2,9 +2,11 @@
 import contextlib
 import dataclasses
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -29,10 +31,12 @@ from app.collections.domains import (
 )
 from app.collections.introspection import (
     Introspector,
+    TableInfo,
     TableNotFound,
     UnsupportedTable,
     hide_sensitive_columns,
 )
+from app.collections.models import Collection
 from app.collections.provisioning import create_empty_collection
 from app.collections.publication import remove_table_from_publication
 from app.collections.schema_json import table_info_to_schema
@@ -40,6 +44,7 @@ from app.collections.schemas import (
     AttachmentFieldSpec,
     CollectionCreate,
     CollectionPatch,
+    CollectionPermissions,
     EmptyCollectionCreate,
 )
 from app.collections.sensitive import has_sensitive_privilege, is_owner, may_read_sensitive
@@ -61,8 +66,9 @@ from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can
-from app.sharing.geo_limits import resolve_geo_limits, set_geo_limits_guc
+from app.sharing.geo_limits import GeoLimits, resolve_geo_limits, set_geo_limits_guc
 from app.sharing.schemas import Sharing
+from app.users.models import User
 
 logger = logging.getLogger(__name__)
 
@@ -218,7 +224,7 @@ def get_table_lister() -> Callable[[Session], list[str]]:  # overridé en test
     return list_public_tables
 
 
-def get_s3_client():  # overridé dans main.py quand S3_* est configuré
+def get_s3_client() -> Any:  # overridé dans main.py quand S3_* est configuré
     # Redéfini localement (comme app.attachments.routes.get_s3_client, cf.
     # commentaire pyproject.toml sur "app.attachments.routes ->
     # app.ingestion.storage") plutôt qu'importé depuis app.attachments —
@@ -237,7 +243,7 @@ def get_attachments_bucket() -> str:
     return get_settings().s3_attachments_bucket
 
 
-def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
+def get_extent_provider(geo_limits: GeoLimits = Depends(get_request_geo_limits)) -> Any:
     """Défaut : emprise réelle sous rls_scope. app.collections ne peut pas
     importer app.features (couche supérieure) — le scope RLS vit donc en
     double minimal ici : les deux SET sont inline (3 lignes), pas d'import.
@@ -247,7 +253,7 @@ def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
     from app.collections.extent import bounded_table_extent, table_extents
 
     @contextlib.contextmanager
-    def scope(session, tenant_id):
+    def scope(session: Session, tenant_id: str) -> Iterator[None]:
         session.execute(_text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": tenant_id})
         set_geo_limits_guc(session, geo_limits)  # GAP-27 : l'emprise est celle du visible
         session.execute(_text("SET LOCAL ROLE gis_rls"))
@@ -265,19 +271,21 @@ def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
                 if getattr(exc.orig, "sqlstate", None) != "25P02":
                     raise
 
-    def provider(session, info, tenant_id):
+    def provider(session: Session, info: TableInfo, tenant_id: str) -> list[float] | None:
         with scope(session, tenant_id):
             return bounded_table_extent(session, info)
 
-    def many(session, cols, tenant_id):
+    def many(
+        session: Session, cols: Sequence[Collection], tenant_id: str
+    ) -> dict[str, list[float]]:
         with scope(session, tenant_id):
             return table_extents(session, cols)
 
-    provider.many = many
+    provider.many = many  # type: ignore[attr-defined]  # attribut lu par _page_extents
     return provider
 
 
-def get_feature_counter():
+def get_feature_counter() -> Callable[[Session, str], int]:
     """Défaut : COUNT(*) réel sur la table backing. Pas de scope RLS ici (contrairement à
     get_extent_provider) : à l'enregistrement, on veut le compte physique
     total de la table, pas une vue filtrée par tenant — RLS ne s'applique
@@ -286,14 +294,14 @@ def get_feature_counter():
 
     from app.sql_ident import quote_ident
 
-    def counter(session, table_name):
+    def counter(session: Session, table_name: str) -> int:
         t = quote_ident(session, table_name)
-        return session.execute(_text(f"SELECT count(*) FROM public.{t}")).scalar_one()
+        return int(session.execute(_text(f"SELECT count(*) FROM public.{t}")).scalar_one())
 
     return counter
 
 
-def _may_see_sensitive(session, user, col=None) -> bool:
+def _may_see_sensitive(session: Session, user: User | None, col: Collection | None = None) -> bool:
     """GAP-22 : qui voit la liste des champs sensibles (fiche, schéma) et peut
     la modifier — data.view_sensitive, admin.collections.manage ou (avec `col`)
     le propriétaire de la collection (REV-276)."""
@@ -305,13 +313,13 @@ def _may_see_sensitive(session, user, col=None) -> bool:
 
 
 def _collection_json(
-    col,
-    permissions,
+    col: Collection,
+    permissions: CollectionPermissions,
     owner: str | None = None,
     *,
     reveal_sensitive: bool = False,
     geo_limited: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     hidden = [] if reveal_sensitive else col.sensitive_fields
     field_domains, subtypes = strip_hidden(col.field_domains, col.subtypes, hidden)
     return {
@@ -352,18 +360,18 @@ def _collection_json(
 
 
 def get_readable_collection(
-    session,
-    user,
-    collection_id,
+    session: Session,
+    user: User | None,
+    collection_id: str,
     *,
     can_manage_collections: bool = False,
-    guest=None,  # GuestActor | None (app.configs.guest_access) — import
+    guest: GuestActor | None = None,  # GuestActor | None (app.configs.guest_access) — import
     # local dans la fonction pour ne pas créer d'import de niveau module
     # (app.collections est déjà AU-DESSUS d'app.configs dans le contrat de
     # couches, donc l'import direct serait légal, mais rester cohérent avec
     # le style déjà utilisé plus haut dans cette même fonction pour
     # get_or_create_default_tenant, importé localement lui aussi).
-):
+) -> Collection:
     """404 avant 403 : une collection illisible est indistinguable d'une absente.
 
     `can_manage_collections` (privilège `admin.collections.manage`, SP-35) élargit
@@ -437,7 +445,9 @@ def get_readable_collection(
     return col
 
 
-def get_collection_for_read(session, user, collection_id, *, guest=None):
+def get_collection_for_read(
+    session: Session, user: User | None, collection_id: str, *, guest: GuestActor | None = None
+) -> Collection:
     """Porte de LECTURE d'une collection (REV-185) : `get_readable_collection`
     avec `can_manage_collections` dérivé du rôle de `user` — un porteur de
     `admin.collections.manage` doit lire individuellement (items, agrégats,
@@ -459,15 +469,16 @@ def get_collection_for_read(session, user, collection_id, *, guest=None):
     "/collections",
     status_code=201,
     dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_COLLECTIONS_MANAGE.value))],
+    response_model=None,
 )
 def register_collection(
     body: CollectionCreate,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     introspect: Introspector = Depends(get_introspector),
-    apply_ddl: Callable = Depends(get_ddl_applier),
-    count_features=Depends(get_feature_counter),
-):
+    apply_ddl: Callable[..., Any] = Depends(get_ddl_applier),
+    count_features: Callable[[Session, str], int] = Depends(get_feature_counter),
+) -> dict[str, Any]:
     if body.isPublic:
         require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
     if body.tableName in _core_tables() or _is_system_table(body.tableName):
@@ -542,14 +553,15 @@ def register_collection(
     "/collections/empty",
     status_code=201,
     dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+    response_model=None,
 )
 def create_empty_collection_route(
     body: EmptyCollectionCreate,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     introspect: Introspector = Depends(get_introspector),
-    apply_ddl: Callable = Depends(get_ddl_applier),
-):
+    apply_ddl: Callable[..., Any] = Depends(get_ddl_applier),
+) -> dict[str, Any]:
     # SP-42, correctif 1 (F-securite-autorisation-01) : cette route exécute du
     # DDL (création de table PostGIS) — réservée à data.manage (Créateur
     # l'a, Lecteur non), même privilège que POST /uploads.
@@ -579,11 +591,11 @@ def create_empty_collection_route(
     return _collection_json(col, permissions, reveal_sensitive=True)
 
 
-def _serves_tiles(col) -> bool:
+def _serves_tiles(col: Collection) -> bool:
     return get_settings().core_ows_enabled and bool(col.ows_enabled)
 
 
-def _ogc_links(base: str, cid: str, tiles: bool = False) -> list[dict]:
+def _ogc_links(base: str, cid: str, tiles: bool = False) -> list[dict[str, Any]]:
     """Liens OGC d'une collection (AUD-044), partagés liste/détail."""
     links = [
         {"rel": "self", "type": "application/json", "href": f"{base}/collections/{cid}"},
@@ -610,17 +622,17 @@ def _ogc_links(base: str, cid: str, tiles: bool = False) -> list[dict]:
     return links
 
 
-@router.get("/collections")
+@router.get("/collections", response_model=None)
 def list_collections(
     request: Request,
     q: str | None = None,
     limit: int = Query(DEFAULT_LIMIT, ge=1),
     offset: int = Query(0, ge=0),
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
-    geo_limits=Depends(get_request_geo_limits),
-    extent_provider=Depends(get_extent_provider),
-):
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+    extent_provider: Any = Depends(get_extent_provider),
+) -> dict[str, Any]:
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.models import User
 
@@ -639,8 +651,13 @@ def list_collections(
         offset=offset,
     )
     owner_ids = {c.owner_id for c in cols_page}
-    owners = (
-        dict(session.execute(select(User.id, User.username).where(User.id.in_(owner_ids))).all())
+    owners: dict[str, str] = (
+        {
+            uid: name
+            for uid, name in session.execute(
+                select(User.id, User.username).where(User.id.in_(owner_ids))
+            ).all()
+        }
         if owner_ids
         else {}
     )
@@ -702,13 +719,14 @@ def list_collections(
 @router.get(
     "/collections/candidates",
     dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_COLLECTIONS_MANAGE.value))],
+    response_model=None,
 )
 def list_candidate_tables(
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     list_tables: Callable[[Session], list[str]] = Depends(get_table_lister),
     introspect: Introspector = Depends(get_introspector),
-):
+) -> dict[str, Any]:
     core = _core_tables()
     candidates = []
     for table_name in list_tables(session):
@@ -742,17 +760,17 @@ def list_candidate_tables(
     return {"candidates": candidates}
 
 
-@router.get("/collections/{collection_id}")
+@router.get("/collections/{collection_id}", response_model=None)
 def get_collection(
     collection_id: str,
     request: Request,
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
     introspect: Introspector = Depends(get_introspector),
-    extent_provider=Depends(get_extent_provider),
-    geo_limits=Depends(get_request_geo_limits),
-):
+    extent_provider: Any = Depends(get_extent_provider),
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> dict[str, Any]:
     can_manage_collections = bool(
         user and has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     )
@@ -782,14 +800,17 @@ def get_collection(
     return body
 
 
-def _page_extents(session, cols, tenant_id, extent_provider) -> dict:
+def _page_extents(
+    session: Session, cols: Sequence[Collection], tenant_id: str, extent_provider: Any
+) -> dict[str, Any]:
     """Emprises de la page en une requête (pas de N+1) ; un provider de test sans `many`
     est appelé collection par collection. Échec SQL : page servie sans emprise (journal)."""
     many = getattr(extent_provider, "many", None)
     try:
         with session.begin_nested():  # un échec n'avorte pas la transaction de la requête
             if many is not None:
-                return many(session, cols, tenant_id)
+                extents: dict[str, Any] = many(session, cols, tenant_id)
+                return extents
             return {
                 c.table_name: extent_provider(session, c, tenant_id)
                 for c in cols
@@ -800,10 +821,12 @@ def _page_extents(session, cols, tenant_id, extent_provider) -> dict:
         return {}
 
 
-def _extent_and_crs(session, col, introspect, extent_provider) -> dict:
+def _extent_and_crs(
+    session: Session, col: Collection, introspect: Introspector, extent_provider: Any
+) -> dict[str, Any]:
     """`extent` + `crs`/`storageCrs` d'une collection : mêmes valeurs dans /collections et
     /collections/{id} (OGC /req/core/sfc-md-items, vérifié par l'ETS Features)."""
-    out: dict = {}
+    out: dict[str, Any] = {}
     try:
         # Emprise et crs du même SRID (`Collection.srid`, comme la liste) : la bbox CRS84 et le
         # storageCrs annoncé ne peuvent pas diverger.
@@ -822,14 +845,14 @@ def _extent_and_crs(session, col, introspect, extent_provider) -> dict:
     return out
 
 
-@router.get("/collections/{collection_id}/schema")
+@router.get("/collections/{collection_id}/schema", response_model=None)
 def get_collection_schema(
     collection_id: str,
-    user=Depends(get_current_user_optional),
+    user: User | None = Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
     session: Session = Depends(get_session, scope="function"),
     introspect: Introspector = Depends(get_introspector),
-):
+) -> dict[str, Any]:
     can_manage_collections = bool(
         user and has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     )
@@ -857,7 +880,7 @@ def get_collection_schema(
 
 def _reject_attachment_field_collisions(
     session: Session,
-    col,
+    col: Collection,
     attachment_fields: list[AttachmentFieldSpec],
     introspect: Introspector,
 ) -> None:
@@ -895,7 +918,7 @@ def _reject_attachment_field_collisions(
 
 def _reject_invalid_sensitive_fields(
     session: Session,
-    col,
+    col: Collection,
     sensitive_fields: list[str],
     introspect: Introspector,
 ) -> None:
@@ -915,7 +938,7 @@ def _reject_invalid_sensitive_fields(
         )
 
 
-def _relations_touching(session: Session, col) -> list:
+def _relations_touching(session: Session, col: Collection) -> list[Any]:
     """Relations (ARC-21) où `col` est parent, enfant ou association — SQL direct : app.relations
     est au-dessus de app.collections (contrat de couches)."""
     return list(
@@ -931,7 +954,9 @@ def _relations_touching(session: Session, col) -> list:
     )
 
 
-def _reject_sensitive_relation_keys(session: Session, col, sensitive_fields: list[str]) -> None:
+def _reject_sensitive_relation_keys(
+    session: Session, col: Collection, sensitive_fields: list[str]
+) -> None:
     """AUD-164 : `create_relation` refuse une clé sensible ; le PATCH des `sensitiveFields` ne
     doit pas la rendre sensible après coup (la relation lirait alors une colonne masquée)."""
     used: dict[str, str] = {}
@@ -953,12 +978,16 @@ def _reject_sensitive_relation_keys(session: Session, col, sensitive_fields: lis
         )
 
 
-def _dump_domain(dom) -> dict:
+def _dump_domain(dom: BaseModel) -> dict[str, Any]:
     return {k: v for k, v in dom.model_dump().items() if v is not None}
 
 
 def _reject_invalid_domains(
-    session: Session, col, field_domains: dict, subtypes: dict, introspect: Introspector
+    session: Session,
+    col: Collection,
+    field_domains: dict[str, Any],
+    subtypes: dict[str, Any],
+    introspect: Introspector,
 ) -> None:
     try:
         info = introspect(session, col.table_name)
@@ -968,7 +997,9 @@ def _reject_invalid_domains(
         raise ApiError(422, ErrorCode.INVALID_FIELD_DOMAINS, "; ".join(problems))
 
 
-def _reject_invalid_rules(session: Session, col, rules: list, introspect: Introspector) -> None:
+def _reject_invalid_rules(
+    session: Session, col: Collection, rules: list[Any], introspect: Introspector
+) -> None:
     try:
         info = introspect(session, col.table_name)
     except (TableNotFound, UnsupportedTable):
@@ -977,14 +1008,14 @@ def _reject_invalid_rules(session: Session, col, rules: list, introspect: Intros
         raise ApiError(422, ErrorCode.INVALID_ATTRIBUTE_RULES, "; ".join(problems))
 
 
-@router.patch("/collections/{collection_id}")
+@router.patch("/collections/{collection_id}", response_model=None)
 def patch_collection(
     collection_id: str,
     body: CollectionPatch,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     introspect: Introspector = Depends(get_introspector),
-):
+) -> dict[str, Any]:
     can_manage_collections = has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
@@ -1145,10 +1176,10 @@ def patch_collection(
 @router.delete("/collections/{collection_id}", status_code=204)
 def unregister_collection(
     collection_id: str,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    s3=Depends(get_s3_client),
-):
+    s3: Any = Depends(get_s3_client),
+) -> None:
     can_manage_collections = has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
@@ -1221,9 +1252,9 @@ def unregister_collection(
 @router.get("/collections/{collection_id}/sharing", response_model=Sharing)
 def get_sharing(
     collection_id: str,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-):
+) -> dict[str, Any]:
     can_manage_collections = has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
@@ -1251,9 +1282,9 @@ def get_sharing(
 def put_sharing(
     collection_id: str,
     body: Sharing,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-):
+) -> dict[str, Any]:
     can_manage_collections = has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections

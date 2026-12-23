@@ -19,7 +19,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import duckdb
 
@@ -66,7 +66,7 @@ def _prefer_oom_kill() -> None:
         pass
 
 
-def _child_main(target: Callable[..., None], args: tuple, memory_mb: int) -> None:
+def _child_main(target: Callable[..., None], args: tuple[Any, ...], memory_mb: int) -> None:
     _die_with_parent()
     _prefer_oom_kill()
     if memory_mb > 0:
@@ -103,7 +103,7 @@ def _safe(probe: Callable[[], bool]) -> bool:
 
 def run_in_subprocess(
     target: Callable[..., None],
-    args: tuple,
+    args: tuple[Any, ...],
     *,
     timeout_s: float,
     memory_mb: int = 0,

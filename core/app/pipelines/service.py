@@ -11,6 +11,7 @@ produit explicite."""
 import hashlib
 import secrets as py_secrets
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -107,7 +108,7 @@ def run_pipeline_service(
     item_id: str,
     defer_task: Callable[[str, str], None],
     actor_kind: str = "user",
-    params: dict | None = None,
+    params: dict[str, Any] | None = None,
     idempotency_key: str | None = None,
 ) -> str:
     """Extrait de app/pipelines/routes.py::run_pipeline_route — même
@@ -314,7 +315,7 @@ def trigger_pipeline_by_webhook_service(
     item_id: str,
     raw_token: str,
     defer_task: Callable[[str, str], None],
-    params: dict | None = None,
+    params: dict[str, Any] | None = None,
     idempotency_key: str | None = None,
 ) -> str:
     """Seul point d'entrée du déclenchement webhook — réutilise

@@ -90,6 +90,28 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     expect(c.querySelector("gs-dom-indicator")!.textContent).toContain("99");
   });
 
+  // V1 / #275 : 0 widget affichant un agrégat partiel sans badge. Le renderer DOM ne lit pas de
+  // données (pas de bascule serveur) : la somme d'une page tronquée porte l'avis d'échantillon.
+  it.each(["sum", "avg", "min", "max"])("indicateur %s sur page tronquée : badge", (agg) => {
+    const c = render(
+      doc({ widget: "indicator", props: { label: "P", agg, field: "pop", dataSourceId: "s" } }),
+      { s: { records, total: 99 } },
+    );
+    const badge = c.querySelector('gs-dom-indicator [role="status"]');
+    expect(badge?.textContent).toBe("Échantillon : 2 sur 99");
+  });
+
+  it("indicateur sans badge si la page est complète ou si l'agrégat est count", () => {
+    const c = render(
+      doc(
+        { widget: "indicator", props: { label: "A", agg: "sum", field: "pop", dataSourceId: "s" } },
+        { widget: "indicator", props: { label: "N", agg: "count", dataSourceId: "t" } },
+      ),
+      { s: { records, total: 2 }, t: { records, total: 99 } },
+    );
+    expect(c.querySelector('[role="status"]')).toBeNull();
+  });
+
   it("table : en-têtes, colonne calculée, première page, texte jamais interprété en HTML", () => {
     const c = render(
       doc({

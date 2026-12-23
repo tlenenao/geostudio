@@ -465,11 +465,15 @@ def test_nightly_must_list_lcp_and_inp(tmp_path):
     touch(tmp_path, G["NIGHTLY_LIST"], text="# x\ne2e/journeys/t03/lcp-routes.spec.ts\n")
     assert G["nightly_specs_gate"](tmp_path).status == "rouge"
     touch(tmp_path, G["NIGHTLY_LIST"], text="\n".join(G["V9_NIGHTLY_SPECS"]) + "\n")
+    # Q15 : sans référence committée, la régression > 10 % n'est pas armée.
+    assert G["nightly_specs_gate"](tmp_path).status == "proprietaire"
+    touch(tmp_path, G["PERF_BASELINE"], text='{"metrics": {"lcp:/": 900}}\n')
     assert G["nightly_specs_gate"](tmp_path).status == "vert"
 
 
 def test_v9_combines_bench_nightly_and_scale(tmp_path):
     touch(tmp_path, G["NIGHTLY_LIST"], text="\n".join(G["V9_NIGHTLY_SPECS"]) + "\n")
+    touch(tmp_path, G["PERF_BASELINE"], text='{"metrics": {"lcp:/": 900}}\n')
     _scale(tmp_path)
     runs = {"tiles-bench.yml": [run_at(4)], "nightly-journeys.yml": [run_at(0.5)]}
     assert G["gate_v9"](ctx_for(tmp_path, gh=fake_gh(runs=runs))).status == "vert"

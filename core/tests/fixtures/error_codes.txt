@@ -341,6 +341,7 @@ validation_failed
 version_not_found
 webhook_disabled_re_enable_it_patch_enabled_true_first
 webhook_not_found
+webhook_secret_unchanged
 webhook_token_not_found
 write_access_required
 zonal_stats_busy

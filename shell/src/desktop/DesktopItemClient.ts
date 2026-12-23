@@ -16,11 +16,11 @@ import type {
 } from "../api/types";
 import { OWNER_PERMISSIONS } from "../auth/permissions";
 import { partialItemClient } from "../api/partialItemClient";
-
-const UNSUPPORTED = "Non disponible en mode desktop.";
+import { t } from "../i18n";
+import "../i18n/domains/misc";
 
 function unsupported<T = never>(): Promise<T> {
-  return Promise.reject(new Error(UNSUPPORTED));
+  return Promise.reject(new Error(t("desktop.unsupported")));
 }
 
 export function createDesktopItemClient(connection: {
@@ -202,6 +202,6 @@ export function createDesktopItemClient(connection: {
       // getShareLinkToken?() est réservé à l'ItemClient de la page /embed —
       // omis pour la même raison.
     },
-    () => UNSUPPORTED,
+    () => t("desktop.unsupported"),
   );
 }
