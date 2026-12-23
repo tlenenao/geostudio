@@ -53,7 +53,7 @@ config:
   CORE_CDC_COMPACTION_MONTHLY: "false"
   CORE_CDC_COMPACTION_RECENT_DAYS: "7"
   CORE_JOBS_RETENTION_DAYS: "30"
-  CORE_CSP_MODE: "report-only"
+  CORE_CSP_MODE: "enforce"   # REV-432 ; "report-only" pour observer une CSP élargie avant de l'imposer
   CORE_DB_API_IDLE_TX_TIMEOUT_MS: "300000"
   CORE_DB_API_STATEMENT_TIMEOUT_MS: "60000"
   CORE_DB_STATEMENT_TIMEOUT_MS: "60000"
@@ -232,11 +232,11 @@ shell:
     VITE_AUTH_MODE: "oidc"
   resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
   podSecurityUid: 101               # nginx
-  # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only tant que
-  # config.CORE_CSP_MODE != "enforce". connect-src reçoit automatiquement les origines de
-  # ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
+  # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only si
+  # config.CORE_CSP_MODE = "report-only" (défaut : enforce, REV-432). connect-src reçoit
+  # automatiquement les origines de ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
   # sinon config.CORE_OIDC_ISSUER) ; ajouter les hôtes de fonds de carte à img-src.
-  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'"
+  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'"
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
   enabled: false

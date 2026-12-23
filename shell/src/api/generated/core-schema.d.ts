@@ -9577,7 +9577,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                gs_admin_session?: string | null;
+                "__Host-gs_admin_session"?: string | null;
             };
         };
         requestBody?: never;

@@ -110,11 +110,20 @@ def test_session_redirects_and_sets_cookie_on_valid_token(env):
     assert response.status_code == 302
     assert response.headers["location"] == "/admin/titiler/"
     set_cookie = response.headers["set-cookie"]
-    assert "gs_admin_session=" in set_cookie
+    # REV-433 (ASVS V3.3.1/V3.3.3) : préfixe __Host- = Secure, sans Domain, Path=/ imposés.
+    assert set_cookie.startswith("__Host-gs_admin_session=")
     assert "HttpOnly" in set_cookie
     assert "Secure" in set_cookie
     assert "samesite=strict" in set_cookie.lower()
-    assert "Path=/admin" in set_cookie
+    assert "Path=/;" in set_cookie or set_cookie.endswith("Path=/")
+    assert "domain=" not in set_cookie.lower()
+
+
+def test_verify_ignores_the_unprefixed_legacy_cookie(env):
+    """Un cookie sans préfixe (posable par un sous-domaine ou en clair) n'ouvre rien."""
+    client, _use_as, admin_id, _member_id, _sf = env
+    client.cookies.set("gs_admin_session", mint_session_token(sub=admin_id))
+    assert client.get("/v1/admin-tools/verify").status_code == 403
 
 
 def test_session_rejects_expired_launch_token(env):
@@ -145,7 +154,7 @@ def test_session_rejects_tool_mismatch(env):
 def test_verify_accepts_valid_session_cookie(env):
     client, _use_as, admin_id, _member_id, _sf = env
     token = mint_session_token(sub=admin_id)
-    client.cookies.set("gs_admin_session", token)
+    client.cookies.set("__Host-gs_admin_session", token)
     response = client.get("/v1/admin-tools/verify")
     assert response.status_code == 200
 
@@ -164,7 +173,7 @@ def test_verify_rejects_expired_session_cookie(env):
         _SECRET,
         algorithm="HS256",
     )
-    client.cookies.set("gs_admin_session", expired)
+    client.cookies.set("__Host-gs_admin_session", expired)
     response = client.get("/v1/admin-tools/verify")
     assert response.status_code == 403
 
@@ -178,7 +187,7 @@ def test_verify_rejects_revoked_privilege(env):
     # Titiler/Grafana jusqu'à expiration du cookie.
     client, _use_as, admin_id, _member_id, session_factory = env
     token = mint_session_token(sub=admin_id)
-    client.cookies.set("gs_admin_session", token)
+    client.cookies.set("__Host-gs_admin_session", token)
     assert client.get("/v1/admin-tools/verify").status_code == 200
 
     with session_factory() as s:

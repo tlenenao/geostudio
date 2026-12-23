@@ -52,7 +52,7 @@ def build_csp_value(allowlist: CspAllowlist, *, frame_ancestors: bool) -> str:
         f"connect-src {connect}; "
         f"img-src {img}; "
         "worker-src 'self' blob:; "
-        "base-uri 'self'; "
+        "base-uri 'none'; "
         "form-action 'self'; "
         + ("frame-ancestors 'self'; " if frame_ancestors else "")
         + "object-src 'none'"
@@ -80,6 +80,16 @@ def _build_sandbox_csp(allowlist: CspAllowlist, shell_origin: str) -> str:
     )
 
 
+_TLS12_AEAD_SUITES = (
+    "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+    "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+    "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+    "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+    "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+)
+
+
 def render_dynamic_conf(allowlist: CspAllowlist, *, mode: str, shell_origin: str) -> str:
     if mode not in _HEADER_NAMES:
         raise ValueError(f"mode CSP inconnu : {mode!r} (attendu enforce|report-only)")
@@ -97,4 +107,8 @@ def render_dynamic_conf(allowlist: CspAllowlist, *, mode: str, shell_origin: str
             "        customResponseHeaders:",
             f"          {header}: {value}",
         ]
+    # REV-434 : options TLS par défaut de toute l'entrée (seul le provider fichier peut les
+    # poser). TLS 1.2 minimum ; en 1.2, ECDHE + AEAD seulement (TLS 1.3 n'a que des AEAD).
+    lines += ["tls:", "  options:", "    default:", "      minVersion: VersionTLS12"]
+    lines += ["      cipherSuites:", *(f"        - {suite}" for suite in _TLS12_AEAD_SUITES)]
     return "\n".join(lines) + "\n"

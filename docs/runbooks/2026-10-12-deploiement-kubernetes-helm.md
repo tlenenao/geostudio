@@ -55,7 +55,9 @@ Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_S
   Traefik, SP-48) et `appexport-runtime` n'existent pas dans le chart : la CSP dynamique et l'export d'app
   autoporté restent propres au compose (la tâche de CSP dynamique ne fait rien sans ce volume).
 - En-têtes de sécurité (AUD-030) : nginx du shell pose HSTS, `X-Frame-Options: DENY` (sauf `/embed/`) et une
-  CSP **statique** `shell.csp`, en `Report-Only` tant que `config.CORE_CSP_MODE` n'est pas `enforce`.
+  CSP **statique** `shell.csp`, imposée par défaut (`config.CORE_CSP_MODE: enforce`, REV-432 ;
+  `report-only` pour observer une CSP élargie avant de l'imposer). Le cœur pose lui-même nosniff,
+  `X-Frame-Options`, HSTS (derrière TLS) et `Cache-Control: no-store` sur les réponses authentifiées.
   `connect-src` reçoit automatiquement les origines de `ingress.apiHost`, de `shell.env.VITE_CORE_URL` et
   de l'autorité OIDC (`shell.env.VITE_OIDC_AUTHORITY`, sinon `config.CORE_OIDC_ISSUER`) ; avant
   d'enforcer, ajouter les hôtes de fonds de carte (`img-src`). `/sandbox/` (frame des extensions

@@ -118,6 +118,8 @@ def test_outermost_middleware_wraps_the_inner_guards(core_db):
     r = client.post("/v1/items", content=b"{}", headers={"Content-Length": str(40 * 1024 * 1024)})
     assert r.status_code == 413
     assert r.headers.get("x-request-id")
+    # REV-432 : en-têtes de sécurité du cœur posés aussi sur les refus des gardes.
+    assert r.headers["x-content-type-options"] == "nosniff"
 
 
 @pytest.mark.postgis

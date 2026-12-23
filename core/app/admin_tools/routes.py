@@ -36,7 +36,9 @@ ToolName = Literal["titiler", "grafana"]
 # Cibles de redirection figées : jamais construites depuis la saisie.
 # Martin retiré (GEO-23).
 _ADMIN_PATHS: dict[str, str] = {t: f"/admin/{t}/" for t in ("titiler", "grafana")}
-_SESSION_COOKIE = "gs_admin_session"
+# REV-433 : préfixe __Host- (ASVS V3.3.1/V3.3.3) — le navigateur n'accepte ce cookie que Secure,
+# sans Domain et en Path=/ : ni un sous-domaine ni une réponse en clair ne peuvent le poser.
+_SESSION_COOKIE = "__Host-gs_admin_session"
 _SESSION_MAX_AGE_SECONDS = 1800
 
 
@@ -83,14 +85,14 @@ def bootstrap_admin_tool_session(tool: ToolName, _at: str) -> Response:
         httponly=True,
         secure=True,
         samesite="strict",
-        path="/admin",
+        path="/",
     )
     return response
 
 
 @router.get("/admin-tools/verify")
 def verify_admin_tool_session(
-    gs_admin_session: str | None = Cookie(default=None),
+    gs_admin_session: str | None = Cookie(default=None, alias=_SESSION_COOKIE),
     session: Session = Depends(get_session, scope="function"),
 ) -> Response:
     if gs_admin_session is None:

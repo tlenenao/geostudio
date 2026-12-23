@@ -71,16 +71,16 @@
 |---|---|---|
 | V3.2.1 | conforme | Pièces jointes servies en Content-Disposition attachment avec nosniff (`core/app/attachments/routes.py:454`, en-tête construit en `core/app/attachments/routes.py:138`) ; vignettes publiques en CSP default-src 'none' et sandbox (`core/app/public/routes.py:263`) ; liens présignés S3 en ResponseContentDisposition attachment (`core/app/ingestion/storage.py:141`) |
 | V3.2.2 | conforme | React échappe par défaut ; les deux seuls dangerouslySetInnerHTML (`shell/src/builder/widgets/richSection.tsx:47`, `shell/src/map/MapPopup.tsx:116`) reçoivent du HTML passé par DOMPurify (`shell/src/builder/widgets/sanitizeMarkdown.ts:20`) |
-| V3.3.1 | partiel | Cookie gs_admin_session en secure (`core/app/admin_tools/routes.py:82`) mais sans préfixe __Host- ni __Secure- (`core/app/admin_tools/routes.py:39`) ; cookies Keycloak non réglés dans le dépôt (REV-433) |
+| V3.3.1 | partiel | Cookie __Host-gs_admin_session Secure, HttpOnly, SameSite=Strict (`core/app/admin_tools/routes.py:41`, `core/app/admin_tools/routes.py:88`) ; cookies Keycloak non réglés dans le dépôt (post-1.0) |
 | V3.3.2 | conforme | SameSite strict sur le seul cookie posé par le cœur (`core/app/admin_tools/routes.py:83`) ; le reste de l'API s'authentifie par Bearer, sans cookie |
-| V3.3.3 | non conforme | Cookie gs_admin_session limité à path /admin (`core/app/admin_tools/routes.py:84`), incompatible avec __Host-, et nom sans aucun préfixe (`core/app/admin_tools/routes.py:39`) (REV-433) |
+| V3.3.3 | conforme | Préfixe __Host- et Path=/ sur le cookie de session admin (`core/app/admin_tools/routes.py:41`, `core/app/admin_tools/routes.py:88`), l'ancien nom sans préfixe est ignoré par verify (REV-433) |
 | V3.3.4 | conforme | httponly (`core/app/admin_tools/routes.py:81`) et jeton de session transmis par Set-Cookie seulement (`core/app/admin_tools/routes.py:77`), distinct du jeton de lancement de 60 s |
-| V3.4.1 | partiel | stsSeconds 31536000 (`docker-compose.prod.yml:169`) sans stsIncludeSubdomains exigé au niveau 2 ; routeur minio-s3 sans middleware (`docker-compose.prod.yml:36`) ; en Helm, HSTS sur le shell seulement (`deploy/helm/geostudio/templates/shell-headers.yaml:20`), jamais sur le cœur (`deploy/helm/geostudio/templates/ingress.yaml:29`) (REV-432) |
+| V3.4.1 | conforme | HSTS un an avec stsIncludeSubdomains (`docker-compose.prod.yml:177`, `docker-compose.prod.yml:317`), routeur minio-s3 sous security-headers (`docker-compose.prod.yml:40`) ; en Helm, nginx du shell (`deploy/helm/geostudio/templates/shell-headers.yaml:23`) et le cœur lui-même derrière TLS (`core/app/bootstrap/security_headers.py:21`) (REV-432) |
 | V3.4.2 | conforme | CORS complet accordé aux seules origines listées (`core/app/bootstrap/middleware.py:99`, `core/app/bootstrap/middleware.py:107`) ; * réservé aux GET et agrégats anonymes de l'export connecté, sans Authorization autorisé (`core/app/bootstrap/middleware.py:222`) ; production sans origine CORS (`docker-compose.prod.yml:140`) ; `core/tests/test_appexport_cors.py`, `core/tests/test_dev_cors.py` |
-| V3.4.3 | partiel | CSP globale avec object-src 'none' et allowlist (`core/app/security/traefik_render.py:47`, `core/app/security/traefik_render.py:56`) mais base-uri 'self' au lieu de 'none' (`core/app/security/traefik_render.py:53`) ; routeur Grafana sans csp-dynamic (`docker-compose.prod.yml:125`) ; CSP Helm sans base-uri (`deploy/helm/geostudio/values.yaml:233`) et en report-only par défaut (`deploy/helm/geostudio/templates/shell-headers.yaml:10`) (REV-432) |
-| V3.4.4 | partiel | contentTypeNosniff sur les routeurs Traefik (`docker-compose.prod.yml:170`) et dans nginx (`shell/nginx-security-headers.conf:1`) ; absent du routeur minio-s3 (`docker-compose.prod.yml:36`) et du cœur exposé directement par l'Ingress Helm (`deploy/helm/geostudio/templates/ingress.yaml:29`) (REV-432) |
+| V3.4.3 | conforme | CSP globale avec object-src 'none', base-uri 'none' et allowlist (`core/app/security/traefik_render.py:55`) ; Grafana pose sa propre CSP (`docker-compose.yml:1101`) ; CSP Helm avec base-uri 'none' (`deploy/helm/geostudio/values.yaml:239`) et imposée par défaut (`deploy/helm/geostudio/templates/shell-headers.yaml:12`) (REV-432) |
+| V3.4.4 | conforme | contentTypeNosniff sur les routeurs Traefik dont minio-s3 (`docker-compose.prod.yml:40`), dans nginx (`shell/nginx-security-headers.conf:1`) et posé par le cœur lui-même pour l'Ingress Helm (`core/app/bootstrap/security_headers.py:16`) (REV-432) |
 | V3.4.5 | conforme | Referrer-Policy strict-origin-when-cross-origin en compose (`docker-compose.prod.yml:172`), nginx (`shell/nginx-security-headers.conf:2`) et Helm (`deploy/helm/geostudio/templates/shell-headers.yaml:20`) |
-| V3.4.6 | partiel | frame-ancestors 'self' dans csp-dynamic (`core/app/security/traefik_render.py:55`) et 'none' en Helm (`deploy/helm/geostudio/templates/shell-headers.yaml:31`), /embed exempté volontairement (`docker-compose.prod.yml:295`) ; absent sur Grafana (`docker-compose.prod.yml:125`), minio-s3 et mcp-discovery (`docker-compose.prod.yml:166`) (REV-432) |
+| V3.4.6 | partiel | frame-ancestors 'self' dans csp-dynamic (`core/app/security/traefik_render.py:57`), aussi sur mcp-discovery (`docker-compose.prod.yml:173`), et 'none' en Helm (`deploy/helm/geostudio/templates/shell-headers.yaml:34`), /embed exempté volontairement ; Grafana et minio-s3 refusent l'encadrement par X-Frame-Options seulement, sans frame-ancestors (post-1.0) |
 | V3.5.1 | conforme | API authentifiée par l'en-tête Authorization (`core/app/auth/dependency.py:239`), non CORS-safelisted : toute requête cross-origin authentifiée passe par un préflight ; le seul cookie est en SameSite strict (`core/app/admin_tools/routes.py:83`) |
 | V3.5.2 | conforme | Sans en-tête Authorization (`core/app/auth/dependency.py:243`), aucune requête simple n'atteint une fonction authentifiée ; le préflight * n'autorise que Content-Type (`core/app/bootstrap/middleware.py:232`) |
 | V3.5.3 | conforme | Écritures en POST, PUT, PATCH ou DELETE ; les GET qui écrivent se limitent à l'audit des lectures (export RGPD, `core/app/compliance/routes.py:299`) sous Bearer ; le GET de bootstrap admin exige un jeton de lancement signé de 60 s (`core/app/admin_tools/routes.py:67`) |
@@ -94,7 +94,7 @@
 | Exigence | Statut | Preuve |
 |---|---|---|
 | V4.1.1 | partiel | Starlette ajoute charset utf-8 aux types text/*, mais les réponses XML partent en application/xml sans charset (`core/app/records/routes.py:195`, `core/app/public/routes.py:151`), de même que le SLD (`core/app/styles/routes.py:37`) (REV-435) |
-| V4.1.2 | non conforme | En mode acme, l'entrée :80 redirige tout vers HTTPS (`deploy/ingress/acme.yml:23`), y compris /api, /mcp et le S3 public : les clients non navigateurs sont redirigés en silence au lieu d'être refusés (REV-434) |
+| V4.1.2 | conforme | En mode acme, :80 ne redirige que le shell (`deploy/ingress/acme.yml:37`) ; /api (dont /mcp), /.well-known et le S3 public n'ont aucun routeur en clair (404), vérifié contre traefik v3.7.13 (REV-434) |
 | V4.1.3 | conforme | Le cœur n'honore X-Forwarded-For que depuis CORE_TRUSTED_PROXIES (`core/app/bootstrap/middleware.py:253`, défaut en `core/app/settings.py:89`) ; en mode proxy, Traefik n'accepte les en-têtes transférés que depuis TRUSTED_PROXY_IPS (`deploy/ingress/proxy.yml:16`) ; en modes acme et tailscale, Traefik remplace les X-Forwarded-* du client |
 | V4.2.1 | partiel | Délimitation des messages HTTP par le comportement natif de Traefik v3 (`docker-compose.yml:1263`), d'uvicorn et de nginx, sans réglage ni test de désynchronisation ; Traefik hors du job de fumée (`docs/securite/modele-de-menace.md:191`) (REV-436) |
 | V4.3.1 | non applicable | Pas de GraphQL dans l'API : toutes les routes sont REST sous /v1 (`core/app/bootstrap/wiring.py:91`) |
@@ -262,8 +262,8 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V12.1.1 | partiel | En mode acme, TLS sur les valeurs par défaut de Traefik v3 (`deploy/ingress/acme.yml:21`) sans tls.options fixant une version minimale ; en modes proxy, tailscale et Helm, TLS délégué hors du dépôt (`deploy/ingress/proxy.yml:16`, `deploy/helm/geostudio/templates/ingress.yaml:16`) (REV-434) |
-| V12.1.2 | partiel | Aucune liste de suites configurée, celles par défaut de Go et Traefik s'appliquent (`deploy/ingress/acme.yml:21`) ; préférence ni explicite ni testée (REV-434) |
+| V12.1.1 | conforme | Options TLS par défaut rendues dans la conf dynamique Traefik : TLS 1.2 minimum (`core/app/security/traefik_render.py:112`) ; en modes proxy, tailscale et Helm, TLS délégué au terminateur de l'opérateur (`deploy/ingress/proxy.yml:16`, `deploy/helm/geostudio/templates/ingress.yaml:16`) (REV-434) |
+| V12.1.2 | conforme | Suites TLS 1.2 limitées à ECDHE + AEAD (`core/app/security/traefik_render.py:83`), CBC refusées à la poignée de main contre traefik v3.7.13 (REV-434) |
 | V12.1.3 | non applicable | Pas d'authentification par certificat client mTLS : OIDC Bearer ou clé d'API seulement (`core/app/bootstrap/openapi.py:63`) |
 | V12.2.1 | conforme | En mode acme, entrée publique :443 en TLS (`deploy/ingress/acme.yml:20`) ; en mode tailscale, TLS terminé au bord du tunnel (`deploy/ingress/tailscale.yml:1`) ; realm en sslRequired external (`deploy/keycloak/geostudio-realm.json:29`) |
 | V12.2.2 | conforme | Certificats Let's Encrypt via ACME (`deploy/ingress/acme.yml:26`, `deploy/ingress/acme.yml:28`), reconnus publiquement ; le mode proxy délègue à l'opérateur (`deploy/ingress/proxy.yml:1`) |
@@ -301,7 +301,7 @@
 | V14.2.3 | conforme | Aucun traceur tiers : le shell ne charge que sa configuration et son module (`shell/index.html:13`) ; connect-src limité à 'self' et à l'allowlist calculée (`core/app/security/traefik_render.py:50`) ; fournisseur LLM choisi par l'opérateur et gardé par l'egress (`core/app/settings.py:152`) |
 | V14.2.4 | partiel | Masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:44`), purge de tenant (`core/app/compliance/purge.py:198`) ; sans exigences documentées par niveau (V14.1.2), leur conformité n'est pas vérifiable (REV-439) |
 | V14.3.1 | partiel | À la déconnexion, seuls les historiques SQL et copilote sont purgés (`shell/src/auth/OidcAuthProvider.tsx:50`), jetons en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) ; purgeKits n'a aucun appelant (`shell/src/offline/outbox.ts:235`), éléments récents conservés (`shell/src/shell/recentItems.ts:30`), pas de Clear-Site-Data (REV-440) |
-| V14.3.2 | partiel | no-store seulement à la création d'une clé d'API (`core/app/apikeys/routes.py:78`) et sur la soumission publique (`core/app/public_submit/routes.py:255`) ; la plupart des réponses JSON authentifiées sans Cache-Control, pièces jointes en private max-age 3600 (`core/app/attachments/routes.py:454`) (REV-441) |
+| V14.3.2 | partiel | Cache-Control: no-store posé par le cœur sur toute réponse authentifiée sans politique explicite (`core/app/bootstrap/security_headers.py:41`) ; routes d'octets en private max-age 3600, pièces jointes comprises (`core/app/attachments/routes.py:454`) (post-1.0) |
 | V14.3.3 | partiel | Jetons OIDC en mémoire (`shell/src/auth/OidcAuthProvider.tsx:132`) ; localStorage garde l'historique SQL et du copilote (`shell/src/lib/sqlLabHistory.ts:30`, `shell/src/lib/copilotHistory.ts:37`), IndexedDB les saisies de terrain et les kits (`shell/src/offline/db.ts:7`) (REV-440) |
 
 ## V15 — Secure Coding and Architecture
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 138 |
-| partiel | 71 |
-| non conforme | 12 |
+| conforme | 145 |
+| partiel | 66 |
+| non conforme | 10 |
 | non applicable | 32 |
 | total | 253 |
