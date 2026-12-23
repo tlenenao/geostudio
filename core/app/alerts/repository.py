@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.alerts.models import AlertEvaluation
+from app.clock import utcnow
 from app.configs import repository as configs_repo
 
 _PENDING_RECLAIM_MINUTES = 60
@@ -45,6 +46,7 @@ def mark_evaluated(
     state: str,
     transitioned: bool,
     error: str | None = None,
+    condition_met: bool | None = None,
 ) -> None:
     evaluation = session.get(AlertEvaluation, evaluation_id)
     if evaluation is None:
@@ -53,7 +55,34 @@ def mark_evaluated(
     evaluation.state = state
     evaluation.transitioned = transitioned
     evaluation.error = error
+    evaluation.condition_met = condition_met
     session.flush()
+
+
+def acknowledge_latest_firing(
+    session: Session, *, tenant_id: str, alert_rule_item_id: str, user_id: str
+) -> AlertEvaluation | None:
+    """K05 : accuse réception de l'épisode en cours — dernière évaluation terminale (les
+    `pending` et les reprises périmées sont sautées), si elle est `firing` et pas déjà
+    accusée ; sinon None."""
+    latest = session.execute(
+        select(AlertEvaluation)
+        .where(
+            AlertEvaluation.tenant_id == tenant_id,
+            AlertEvaluation.alert_rule_item_id == alert_rule_item_id,
+            AlertEvaluation.state != "pending",
+            AlertEvaluation.error.is_distinct_from(STALE_EVALUATION_ERROR),
+        )
+        .order_by(AlertEvaluation.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if latest is None or latest.state != "firing" or latest.acknowledged_at is not None:
+        return None
+    latest.acknowledged_by = user_id
+    latest.acknowledged_at = utcnow()
+    session.flush()
+    return latest
 
 
 def mark_notified(

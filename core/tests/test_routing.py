@@ -376,3 +376,17 @@ def test_egress_refuses_ipv4_mapped_link_local(monkeypatch):
     monkeypatch.setenv("CORE_ROUTING_URL", "http://[::ffff:169.254.169.254]:8002")
     with pytest.raises(rc._EgressBlocked):
         rc.assert_egress_allowed("http://[::ffff:169.254.169.254]:8002/route")
+
+
+def test_every_result_carries_the_odbl_attribution():
+    """K07 (ADR 0025) : données OSM sous ODbL — chaque résultat (REST, MCP, pipeline passent par
+    ce client) porte la mention exigée, que le widget affiche."""
+    v = _valhalla(fake_valhalla([]))
+    results = [
+        v.route([TULLE, BRIVE]),
+        v.isochrone(TULLE, [10]),
+        v.service_area([TULLE, BRIVE], [10]),
+        v.matrix([TULLE], [BRIVE]),
+    ]
+    assert [r["attribution"] for r in results] == [rc.ATTRIBUTION] * 4
+    assert "OpenStreetMap" in rc.ATTRIBUTION

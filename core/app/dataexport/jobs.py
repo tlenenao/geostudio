@@ -136,6 +136,10 @@ def _build_file(factory, job, scratch: Path) -> tuple[Path | bytes, str, str]:
 
 
 def _notify(factory, job, *, title: str, status: str, error: str | None = None) -> None:
+    if (job.query or {}).get("reportItemId"):
+        # K04 : export d'un rapport XLSX, notifié en kind="report" par app.reports.jobs (jumelle
+        # du page_id d'app.export.jobs) — jamais deux notifications pour le même événement.
+        return
     notify_best_effort(
         factory,
         tenant_id=job.tenant_id,

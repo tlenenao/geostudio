@@ -995,3 +995,30 @@ def test_ctx_is_url_quoted_in_target(db_session, monkeypatch):
     export_jobs.render_export_task(job_id=job.id, tenant_id=tenant.id)
     assert seen and "&ctx=abc%26exportToken%3Devil" in seen[0]
     assert seen[0].count("exportToken=") == 0  # AUD-024 : plus jamais dans l'URL
+
+
+def test_report_layout_override_wins_over_the_app_print_layout(db_session, monkeypatch):
+    # K04 : la feuille d'un rapport planifié prime sur la printLayout de l'app (ici absente → A4
+    # portrait) : viewport ET page PDF suivent l'override.
+    session, tenant, user, item = db_session
+    job = export_repo.create_job(
+        session,
+        tenant_id=tenant.id,
+        item_id=item.id,
+        user_id=user.id,
+        format="pdf",
+        layout_override={"pageSize": "a4", "orientation": "landscape"},
+    )
+    session.commit()
+    seen = {}
+    page = _FakePage()
+    monkeypatch.setattr(
+        export_jobs,
+        "_launch_and_navigate",
+        lambda url, viewport=None, **kw: seen.update(viewport=viewport) or page,
+    )
+    monkeypatch.setattr(export_jobs, "s3_client_from_env", lambda: _FakeUploadS3Client())
+    export_jobs.render_export_task(job_id=job.id, tenant_id=tenant.id)
+    assert seen["viewport"] == (1123, 794)
+    assert page.pdf_kwargs["landscape"] is True
+    assert page.pdf_kwargs["format"] == "A4"

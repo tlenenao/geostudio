@@ -37,7 +37,7 @@ def test_returns_label_lon_lat(app_client, monkeypatch):
     _use(monkeypatch, stub)
     with app_client:
         result = call_tool(app_client, "geocode", {"query": "tulle", "limit": 3})
-    assert result == {"results": [{"label": "Tulle", "lon": 1.77, "lat": 45.26}]}
+    assert result == {"results": [{"label": "Tulle", "lon": 1.77, "lat": 45.26, "score": None}]}
     assert stub.calls == [("tulle", 3)]
 
 

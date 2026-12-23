@@ -74,6 +74,7 @@ class ErrorCode(StrEnum):
     INVALID_XLSFORM = "invalid_xlsform"
     # BEGIN CODES (zone réécrite par le codemod de migration, triée)
     ADMIN_SESSION_REVOKED = "admin_session_revoked"
+    ALERT_NOT_FIRING = "alert_not_firing"
     ALERT_RULE_NOT_FOUND = "alert_rule_not_found"
     API_KEY_NOT_FOUND = "api_key_not_found"
     APP_EXPORT_JOB_NOT_FOUND = "app_export_job_not_found"
@@ -189,6 +190,8 @@ class ErrorCode(StrEnum):
     )
     FUSEAU_HORAIRE_INCONNU = "fuseau_horaire_inconnu"
     GARDE_D_EGRESS_LLM_CIBLE_BLOQU_E = "garde_d_egress_llm_cible_bloqu_e"
+    GEOCODE_JOB_NOT_FINISHED = "geocode_job_not_finished"
+    GEOCODE_RESULT_NOT_FOUND = "geocode_result_not_found"
     GEO_LIMITS_REQUIRE_A_GEOMETRY_COLUMN_ON_POSTGIS = (
         "geo_limits_require_a_geometry_column_on_postgis"
     )
@@ -204,6 +207,7 @@ class ErrorCode(StrEnum):
     HARVEST_SOURCE_ALREADY_EXISTS = "harvest_source_already_exists"
     HARVEST_SOURCE_IS_ALREADY_RUNNING = "harvest_source_is_already_running"
     HARVEST_SOURCE_NOT_FOUND = "harvest_source_not_found"
+    HEIGHT_FIELD_MUST_BE_NUMERIC = "height_field_must_be_numeric"
     ICON_FILE_NOT_FOUND = "icon_file_not_found"
     ICON_NOT_FOUND = "icon_not_found"
     ICON_TOO_LARGE_LIMITE_OCTETS = "icon_too_large_limite_octets"
@@ -232,7 +236,9 @@ class ErrorCode(StrEnum):
     JOB_ALREADY_FINISHED_CANNOT_BE_CANCELLED = "job_already_finished_cannot_be_cancelled"
     JOB_DE_G_OCODAGE_INTROUVABLE = "job_de_g_ocodage_introuvable"
     JOB_IS_CANNOT_BE_CANCELLED = "job_is_cannot_be_cancelled"
+    JOB_FAILED = "job_failed"
     JOB_NOT_FOUND = "job_not_found"
+    JOB_RESULT_NOT_READY = "job_result_not_ready"
     LA_VERSION_N_EST_PLUS_VALIDE_ET_NE_PEUT_PAS_TRE_RESTAUR_E = (
         "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e"
     )

@@ -3845,7 +3845,7 @@ test("createAlertRuleItem posts a kind=alert config and returns the item", async
   const alert = {
     datasetItemId: "ds-1",
     query: { agg: "count" },
-    condition: { expr: "value > 100" },
+    condition: { expr: "value > 100", forEvaluations: 1 },
     refreshPolicy: { enabled: true, cron: "*/5 * * * *" },
     channels: [{ kind: "webhook" as const, url: "https://example.test/hook" }],
     messageTemplate: "Alert {ruleName}: value={value} ({state})",
@@ -3868,7 +3868,7 @@ test("getAlertRuleConfig reads the alert payload from the by-item config", async
   const alert = {
     datasetItemId: "ds-1",
     query: { agg: "count" },
-    condition: { expr: "value > 100" },
+    condition: { expr: "value > 100", forEvaluations: 1 },
     refreshPolicy: { enabled: true, cron: "*/5 * * * *" },
     channels: [{ kind: "webhook" as const, url: "https://example.test/hook" }],
     messageTemplate: "Alert {ruleName}: value={value} ({state})",
@@ -3909,7 +3909,7 @@ test("saveAlertRuleConfig PUTs the alert payload wrapped in a kind=alert envelop
   const alert = {
     datasetItemId: "ds-1",
     query: { agg: "count" },
-    condition: { expr: "value > 100" },
+    condition: { expr: "value > 100", forEvaluations: 1 },
     refreshPolicy: { enabled: true, cron: "*/5 * * * *" },
     channels: [{ kind: "webhook" as const, url: "https://example.test/hook" }],
     messageTemplate: "Alert {ruleName}: value={value} ({state})",
@@ -3973,6 +3973,16 @@ test("evaluateAlertRule calls POST /alerts/{id}/evaluate", async () => {
   const result = await makeClient().evaluateAlertRule("a-1");
   expect(method).toBe("POST");
   expect(result).toEqual({ evaluationId: "e1" });
+});
+
+test("acknowledgeAlertRule calls POST /alerts/{id}/acknowledge (K05)", async () => {
+  server.use(
+    http.post("https://core.test/v1/alerts/a-1/acknowledge", () =>
+      HttpResponse.json({ id: "e1", state: "firing", acknowledgedBy: "u" }),
+    ),
+  );
+  const result = await makeClient().acknowledgeAlertRule("a-1");
+  expect(result).toMatchObject({ id: "e1", acknowledgedBy: "u" });
 });
 
 test("getReportRuns calls GET /reports/{id}/runs", async () => {
@@ -5036,7 +5046,7 @@ test("REV-271 : getAlertRuleConfig expose la version, saveAlertRuleConfig l'envo
   const alert = {
     datasetItemId: "ds-1",
     query: { agg: "count" },
-    condition: { expr: "value > 100" },
+    condition: { expr: "value > 100", forEvaluations: 1 },
     refreshPolicy: { enabled: true, cron: "*/5 * * * *" },
     channels: [{ kind: "webhook" as const, url: "https://example.test/hook" }],
     messageTemplate: "Alert {ruleName}",

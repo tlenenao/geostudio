@@ -52,6 +52,11 @@
     "put_tenant_limits"
    ],
    [
+    "/v1/alerts/{item_id}/acknowledge",
+    "POST",
+    "acknowledge_alert"
+   ],
+   [
     "/v1/alerts/{item_id}/evaluate",
     "POST",
     "evaluate_alert_now"
@@ -337,6 +342,11 @@
     "get_quality_check"
    ],
    [
+    "/v1/collections/{collection_id}/quality-score",
+    "GET",
+    "get_quality_score"
+   ],
+   [
     "/v1/collections/{collection_id}/queryables",
     "GET",
     "get_queryables"
@@ -617,6 +627,11 @@
     "get_geocode_job"
    ],
    [
+    "/v1/geocode/jobs/{job_id}/results/{index}",
+    "PATCH",
+    "correct_geocode_result"
+   ],
+   [
     "/v1/geocode/reverse",
     "GET",
     "reverse_geocode"
@@ -775,6 +790,11 @@
     "/v1/items/{item_id}/lineage",
     "GET",
     "item_lineage"
+   ],
+   [
+    "/v1/items/{item_id}/metadata",
+    "GET",
+    "get_item_iso_metadata"
    ],
    [
     "/v1/items/{item_id}/share-links",
@@ -1397,6 +1417,11 @@
     "put_tenant_limits"
    ],
    [
+    "/v1/alerts/{item_id}/acknowledge",
+    "POST",
+    "acknowledge_alert"
+   ],
+   [
     "/v1/alerts/{item_id}/evaluate",
     "POST",
     "evaluate_alert_now"
@@ -1690,6 +1715,11 @@
     "/v1/collections/{collection_id}/quality-checks/{report_id}",
     "GET",
     "get_quality_check"
+   ],
+   [
+    "/v1/collections/{collection_id}/quality-score",
+    "GET",
+    "get_quality_score"
    ],
    [
     "/v1/collections/{collection_id}/queryables",
@@ -1997,6 +2027,11 @@
     "get_geocode_job"
    ],
    [
+    "/v1/geocode/jobs/{job_id}/results/{index}",
+    "PATCH",
+    "correct_geocode_result"
+   ],
+   [
     "/v1/geocode/reverse",
     "GET",
     "reverse_geocode"
@@ -2157,6 +2192,11 @@
     "item_lineage"
    ],
    [
+    "/v1/items/{item_id}/metadata",
+    "GET",
+    "get_item_iso_metadata"
+   ],
+   [
     "/v1/items/{item_id}/share-links",
     "GET",
     "list_share_links_route"
@@ -2190,6 +2230,16 @@
     "/v1/items/{item_id}/thumbnail",
     "POST",
     "upload_thumbnail"
+   ],
+   [
+    "/v1/jobs/{job_id}",
+    "GET",
+    "get_job_status"
+   ],
+   [
+    "/v1/jobs/{job_id}/results",
+    "GET",
+    "get_job_results"
    ],
    [
     "/v1/map-icons",
@@ -2367,6 +2417,21 @@
     "delete_webhook_token_route"
    ],
    [
+    "/v1/processes",
+    "GET",
+    "list_processes"
+   ],
+   [
+    "/v1/processes/{process_id}",
+    "GET",
+    "describe_process"
+   ],
+   [
+    "/v1/processes/{process_id}/execution",
+    "POST",
+    "execute_process"
+   ],
+   [
     "/v1/public/configs/by-item/{item_id}",
     "GET",
     "get_public_config_by_item"
@@ -2475,6 +2540,16 @@
     "/v1/raster/{item_id}/cog",
     "GET",
     "download_raster_cog"
+   ],
+   [
+    "/v1/raster/{item_id}/coverage",
+    "GET",
+    "read_raster_coverage"
+   ],
+   [
+    "/v1/raster/{item_id}/map",
+    "GET",
+    "read_raster_map"
    ],
    [
     "/v1/raster/{item_id}/point",
@@ -2730,6 +2805,11 @@
     "/v1/tileMatrixSets/{tms_id}",
     "GET",
     "get_tile_matrix_set"
+   ],
+   [
+    "/v1/tileset3d/from-collection",
+    "POST",
+    "create_tileset3d_from_collection"
    ],
    [
     "/v1/tileset3d/uploads",

@@ -92,3 +92,10 @@ def test_evaluate_condition_bounds_a_compute_bound_table_function(conn, monkeypa
     validate_condition_expr(conn, expr)  # must NOT raise -- confirms the bypass is real
     with pytest.raises(SqlSandboxError):
         evaluate_condition(conn, expr, 0.0)
+
+
+def test_evaluate_condition_binds_every_measure_label(conn):
+    # K05 : seuil composé sur plusieurs mesures ; un libellé avec guillemet reste lié.
+    values = {"total": 12.0, 'a"b': 3.0}
+    assert evaluate_condition(conn, 'value > 10 AND total > 10 AND "a""b" < 5', 12.0, values)
+    assert not evaluate_condition(conn, 'total > 10 AND "a""b" > 5', 12.0, values)

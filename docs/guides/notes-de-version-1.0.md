@@ -23,7 +23,7 @@ avec ce qu'il faut faire. Une ligne par rupture du CHANGELOG (vérifié par
 - **Connecteurs à pilote optionnel** (SQL Server, Oracle, MongoDB, RabbitMQ) : absents des images publiées ;
   les utiliser demande une image construite avec `--build-arg CORE_EXTRAS=connectors`.
 - **Standards** : seules les classes listées par `/conformance` sont garanties (ADR « périmètre OGC 1.0 ») ;
-  pas de FeatureServer ArcGIS, de WFS-T ni de WCS.
+  pas de FeatureServer ArcGIS, de WFS-T (ADR 0046) ni de WCS.
 - **Hors 1.0** (feuille de route § 4) : notebooks, hors-ligne avancé (Background Sync), langues à écriture de
   droite à gauche, certification OGC payante, connecteurs SaaS supplémentaires.
 

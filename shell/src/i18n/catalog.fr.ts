@@ -35,6 +35,7 @@ export const fr = {
   "docTitle.reportNew": "Nouveau rapport",
   "docTitle.reportEdit": "Édition du rapport",
   "docTitle.sqlLab": "SQL Lab",
+  "docTitle.notebook": "Carnet de données",
   "docTitle.adminExtensions": "Extensions",
   "docTitle.adminCollections": "Collections",
   "docTitle.adminHarvest": "Moissonnage",

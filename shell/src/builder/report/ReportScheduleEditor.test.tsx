@@ -28,6 +28,10 @@ function renderEditor(
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const client: Partial<ItemClient> = {
     getPipelineNextRun: vi.fn().mockResolvedValue({ nextRun: "2026-08-07T02:00:00.000Z" }),
+    // K04 : sélecteur de collection d'un rapport XLSX (GET /collections).
+    listCollections: vi
+      .fn()
+      .mockResolvedValue([{ id: "parcels", title: "Parcelles", permissions: ["read"] }]),
   };
   const wrap = (element: ReactElement) => (
     <QueryClientProvider client={qc}>
@@ -113,5 +117,72 @@ describe("ReportScheduleEditor", () => {
     expect(onChange.mock.calls.at(-1)![0]).toMatchObject({
       refreshPolicy: { enabled: false, cron: "0 8 * * MON" },
     });
+  });
+
+  // --- K04 : format, mise en page, destinataires multiples ---------------------------------
+
+  test("K04 : passer en XLSX remplace la vue par une collection et retire la mise en page", async () => {
+    const onChange = vi.fn();
+    const pdf: ReportSchedulePayload = {
+      ...BASE,
+      layout: { pageSize: "a3", orientation: "landscape" },
+    };
+    const { rerenderEditor } = renderEditor(pdf, onChange, "v");
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "xlsx");
+    const xlsx = onChange.mock.calls.at(-1)![0] as ReportSchedulePayload;
+    expect(xlsx).toMatchObject({ format: "xlsx" });
+    expect(xlsx.bookmarkItemId).toBeUndefined();
+    expect(xlsx.layout).toBeUndefined();
+
+    rerenderEditor(xlsx);
+    expect(screen.queryByLabelText("Vue ciblée")).toBeNull();
+    expect(screen.queryByLabelText("Mise en page")).toBeNull();
+    const collection = screen.getByLabelText("Collection exportée");
+    await screen.findByRole("option", { name: "Parcelles" });
+    await userEvent.selectOptions(collection, "parcels");
+    expect(onChange.mock.calls.at(-1)![0]).toMatchObject({
+      format: "xlsx",
+      collectionId: "parcels",
+    });
+  });
+
+  test("K04 : la mise en page choisie remonte en format de page + orientation", async () => {
+    const onChange = vi.fn();
+    const { rerenderEditor } = renderEditor(BASE, onChange, "v");
+    const sheet = screen.getByLabelText("Mise en page");
+    expect(sheet).toHaveValue("");
+    await userEvent.selectOptions(sheet, "a3-landscape");
+    const next = onChange.mock.calls.at(-1)![0] as ReportSchedulePayload;
+    expect(next.layout).toEqual({ pageSize: "a3", orientation: "landscape" });
+
+    rerenderEditor(next);
+    await userEvent.selectOptions(screen.getByLabelText("Mise en page"), "");
+    expect((onChange.mock.calls.at(-1)![0] as ReportSchedulePayload).layout).toBeUndefined();
+  });
+
+  test("K04 : plusieurs destinataires s'ajoutent et se retirent", async () => {
+    const onChange = vi.fn();
+    const { rerenderEditor } = renderEditor(BASE, onChange, "v");
+    expect(screen.queryByRole("button", { name: "Retirer ce destinataire" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Ajouter un destinataire" }));
+    const two = onChange.mock.calls.at(-1)![0] as ReportSchedulePayload;
+    expect(two.channels).toEqual([
+      { kind: "webhook", url: "" },
+      { kind: "email", to: "", smtpSecretName: "" },
+    ]);
+
+    rerenderEditor(two);
+    await userEvent.type(screen.getByLabelText("Destinataire"), "b");
+    expect((onChange.mock.calls.at(-1)![0] as ReportSchedulePayload).channels).toEqual([
+      { kind: "webhook", url: "" },
+      { kind: "email", to: "b", smtpSecretName: "" },
+    ]);
+    const remove = screen.getAllByRole("button", { name: "Retirer ce destinataire" });
+    expect(remove).toHaveLength(2);
+    // Retire le destinataire visé (le second), pas le premier venu.
+    await userEvent.click(remove[1]!);
+    expect((onChange.mock.calls.at(-1)![0] as ReportSchedulePayload).channels).toEqual([
+      { kind: "webhook", url: "" },
+    ]);
   });
 });

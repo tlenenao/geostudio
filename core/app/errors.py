@@ -44,11 +44,14 @@ class ApiError(HTTPException):
         code: ErrorCode,
         detail: str,
         headers: Mapping[str, str] | None = None,
+        type_: str | None = None,
     ) -> None:
         super().__init__(
             status_code=status_code, detail=detail, headers=dict(headers) if headers else None
         )
         self.code = code
+        # I01 : URI de type RFC 7807 imposée par un standard (exceptions OGC API Processes).
+        self.type_ = type_
 
 
 _STATUS_CODES: dict[int, ErrorCode] = {

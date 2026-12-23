@@ -219,7 +219,7 @@ def find_referencing_config_kinds(
     """SP-42/F-coeur-contenu-04 : les kinds de config du même tenant qui
     référencent encore `item_id` (via alert.datasetItemId /
     report.bookmarkItemId / dataset.sourcePipelineId) ou `collection_id`
-    (via dataset.collectionId) — pour refuser une suppression qui
+    (via dataset.collectionId, report.collectionId) — pour refuser une suppression qui
     orphelinerait silencieusement une AlertRule/un ReportSchedule/un autre
     Dataset. Même patron que GET /datasets/{item_id}/alerts
     (app/alerts/routes.py) : un scan approximatif par kind, pas une vraie FK
@@ -238,6 +238,14 @@ def find_referencing_config_kinds(
             session, kind="report", tenant_id=tenant_id
         ):
             if config.report is not None and config.report.bookmarkItemId == item_id:
+                found.append("report")
+                break
+    if collection_id is not None and "report" not in found:
+        # K04 : rapport XLSX, export sec d'une collection.
+        for _report_item_id, config in list_configs_by_kind_and_tenant(
+            session, kind="report", tenant_id=tenant_id
+        ):
+            if config.report is not None and config.report.collectionId == collection_id:
                 found.append("report")
                 break
     dataset_referenced = False

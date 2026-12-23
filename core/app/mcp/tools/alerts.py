@@ -20,7 +20,7 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
 from app.alerts import repository as alerts_repo
-from app.alerts.service import evaluate_alert_now_service
+from app.alerts.service import acknowledge_alert_service, evaluate_alert_now_service
 from app.audit.writer import write_audit
 from app.auth.dependency import is_read_only_mode
 from app.configs import repository as configs_repo
@@ -50,10 +50,15 @@ def register(server: FastMCP, session_factory) -> None:
         refreshPolicy: dict,
         channels: list[dict],
         messageTemplate: str = "Alert {ruleName}: value={value} ({state})",
+        window: dict | None = None,
+        silencedUntil: str | None = None,
     ) -> ItemRead:
         """Create an AlertRule — mirrors POST /configs with kind="alert".
-        Registered unconditionally (alerts are not gated by
-        CORE_ETL_ENABLED, unlike pipelines). SP-53."""
+        K05 : up to 5 `query.measures`, each bound by its label in `condition.expr`
+        (composite threshold); `condition.forEvaluations` consecutive breaches before
+        firing; `window` = {field, minutes} sliding window on a date/datetime field;
+        `silencedUntil` (ISO 8601 with offset) mutes notifications. Registered
+        unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         access_token = get_access_token()
@@ -66,6 +71,8 @@ def register(server: FastMCP, session_factory) -> None:
                 refreshPolicy=refreshPolicy,
                 channels=channels,
                 messageTemplate=messageTemplate,
+                window=window,
+                silencedUntil=silencedUntil,
             )
             config = BuilderConfig(kind="alert", alert=payload)
             try:
@@ -124,6 +131,26 @@ def register(server: FastMCP, session_factory) -> None:
             return {"evaluationId": evaluation_id, "created": created}
 
     @server.tool()
+    @write_tool
+    async def acknowledge_alert(ctx: Context, alertRuleId: str) -> dict:
+        """Acknowledge the current firing episode of an AlertRule — stops notification
+        retries and the delivery deferred by a silence until the rule recovers. Same
+        service as POST /alerts/{item_id}/acknowledge ("write" access; refused if the
+        rule is not firing or already acknowledged). K05."""
+        if is_read_only_mode():
+            raise ValueError("Mode démo : lecture seule, écritures désactivées.")
+        access_token = get_access_token()
+        with request_scoped_session(session_factory) as session:
+            user = resolve_actor(session, access_token)
+            try:
+                evaluation = acknowledge_alert_service(
+                    session, user=user, item_id=alertRuleId, actor_kind="agent"
+                )
+            except HTTPException as exc:
+                raise http_exception_to_value_error(exc) from exc
+            return {"evaluationId": evaluation.id, "acknowledgedBy": evaluation.acknowledged_by}
+
+    @server.tool()
     async def explain_alert_rule(ctx: Context, alertRuleId: str) -> dict:
         """Describe an AlertRule (dataset, condition, schedule, current
         state) without evaluating it — mirrors explain_pipeline's shape.
@@ -153,6 +180,11 @@ def register(server: FastMCP, session_factory) -> None:
                 "title": item.title,
                 "datasetItemId": payload.datasetItemId,
                 "condition": payload.condition.expr,
+                "forEvaluations": payload.condition.forEvaluations,
+                "window": payload.window.model_dump() if payload.window else None,
+                "silencedUntil": (
+                    payload.silencedUntil.isoformat() if payload.silencedUntil else None
+                ),
                 "refreshPolicy": payload.refreshPolicy.model_dump(),
                 "channels": [c.kind for c in payload.channels],
                 "currentState": latest.state if latest else "pending",

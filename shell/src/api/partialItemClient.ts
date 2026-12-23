@@ -144,6 +144,7 @@ export const ITEM_CLIENT_METHODS = {
   listAlertRulesForDataset: "method",
   getAlertEvaluations: "method",
   evaluateAlertRule: "method",
+  acknowledgeAlertRule: "method",
   createReportScheduleItem: "method",
   getReportScheduleConfig: "method",
   saveReportScheduleConfig: "method",

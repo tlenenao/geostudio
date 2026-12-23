@@ -19,6 +19,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ASVS documents (D04)**: authentication and sessions, authorization matrix (with `docs/reference/privileges-par-route.md`
   generated from the OpenAPI), input limits and validation, uploads guide, and vulnerability remediation delays in
   `SECURITY.md`; quoted values are checked against the code by `core/tests/test_asvs_documents.py`.
+- **JSON Forms translator for ephemeral UI (I08)**: `compose_ui` accepts `format: "jsonforms"` with a JSON Forms
+  `{uischema}` object; layouts, `Group`, `Label` and `Categorization` become native text, section and tab widgets,
+  while `Control`, `rule`, inline `data` and unknown elements are refused (closed by default, same bounds as OpenUI
+  and A2UI).
+- **ISO 19115/19139 record for every catalog item, XSD-validated (I07)**: `GET /v1/items/{itemId}/metadata` returns a
+  `gmd:MD_Metadata` record for a map, app, dashboard, site or dataset item (same visibility as its OGC API Records
+  record, which now links to it with `rel=describedby`). Collection records (`/v1/collections/{id}/metadata`) gain the
+  character set, metadata standard, edition, maintenance frequency and temporal extent. Both are checked against the
+  ISO 19139 XSD in tests.
+- **Server-side 3D Tiles from a building collection (I06)**: with `CORE_TILESET3D_ENABLED`,
+  `POST /v1/tileset3d/from-collection` (`collectionId`, `title`, optional numeric `heightField`, `defaultHeight`)
+  extrudes the collection's footprints into a 3D Tiles 1.0 tileset (quadtree of b3dm/glTF tiles in a local ENU
+  frame) in a worker job, under the requester's read rights; the result becomes a `tileset3d` item through the same
+  finalisation and proxy as uploaded tilesets. Follow the job with `GET /v1/tileset3d/uploads/{jobId}`. New error code
+  `height_field_must_be_numeric`.
+- **OGC API Records `datasets` collection aligned with STAC and DCAT-AP (I03)**: `GET /v1/records/collections`
+  now lists `catalog` (items) and `datasets` (data collections). Each `datasets` record is built from the same
+  collection metadata as `/v1/stac/collections/{id}` and `/v1/dcat/datasets/{id}` (title, description, keywords,
+  STAC-style SPDX license, INSPIRE theme, contact, temporal interval, extent), behind the same read gate, and links
+  to them (`alternate`), to the ISO 19139 record (`describedby`) and to the Features items (`items`); `q`, `bbox`
+  (antimeridian-aware), `type`, `limit`/`page` filters. No new conformance class.
+- **OGC API Maps and Coverages subset on rasters (I02)**: with `CORE_RASTER_ENABLED`, `GET /v1/raster/{item_id}/map`
+  renders a hosted COG over a CRS84 `bbox` (`width`/`height`, `f=png|jpeg`, `Content-Crs`/`Content-Bbox` headers)
+  and `GET /v1/raster/{item_id}/coverage` returns raw values as GeoTIFF in the native CRS (`bbox`, `width`+`height`,
+  native read capped at 4096 px). Same guards as raster tiles; no conformance class announced (ADR 0032 amended).
+- **OGC API Processes (I01)**: with `CORE_ETL_ENABLED`, every readable pipeline is an asynchronous process
+  (`GET /v1/processes`, `GET /v1/processes/{process_id}`, `POST /v1/processes/{process_id}/execution` → 201 +
+  `Location: /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}/results`); run parameters are the
+  inputs, the job is a pipeline run (same guards as `POST /v1/pipelines/{item_id}/run`). `/conformance` announces
+  Processes `core`, `ogc-process-description` and `json` (pytest evidence, ADR 0032); new error codes
+  `job_failed`, `job_result_not_ready`; `ApiError` may carry an RFC 7807 `type` (OGC exception URIs).
+- **Data quality score and trend (K08)**: a finished quality report carries `score` (% of features that break
+  no `constraint`/`batch` rule) and `GET /v1/collections/{collection_id}/quality-score` returns the latest score,
+  the previous one, the trend (`up`/`down`/`stable`) and the chronological history, never mixing masked and
+  unmasked reports (migration 0323, `quality_reports.score`).
+- **Routing data attribution (K07, ADR 0025 amended)**: every routing result (REST `/v1/routing/*`, MCP tools)
+  carries `attribution` (OpenStreetMap, ODbL) and the Directions widget shows it; the ADR records the Valhalla
+  dependency (optional `routing` profile, off by default), why OSRM was set aside and where free OSM extracts come from.
+- **Batch geocoding quality (K06)**: each row carries the provider match score (`score`, BAN only), a finished
+  job exposes a `quality` report (reliable >= 0.8, to check, doubtful < 0.5, unscored, corrected, indexes to
+  review) and a row can be corrected by hand (`PATCH /v1/geocode/jobs/{job_id}/results/{index}`, `corrected: true`,
+  audited `geocode.correct`; new error codes `geocode_job_not_finished`, `geocode_result_not_found`).
+- **Alerts (K05)**: composite thresholds (up to 5 measures bound by label in the condition), consecutive-breach
+  persistence (`condition.forEvaluations`), a sliding time window on a date/time field, silences (`silencedUntil`:
+  still evaluated, notified once the silence ends if still firing) and acknowledgement of the current firing
+  episode (`POST /v1/alerts/{item_id}/acknowledge`, MCP tool `acknowledge_alert`, new error code
+  `alert_not_firing`), which stops notification retries.
+- **Scheduled reports (K04)**: an XLSX format (dry export of a collection, sensitive columns always masked, link
+  given only to readers of the collection), a per-report page layout (A4/A3, portrait/landscape) overriding the
+  app's, and several recipients per report (up to 20 channels).
+- **Guided spatial analysis (K03)**: the Analysis widget gains a spatial join that brings the other dataset's
+  fields (intersects, within, contains or within N metres; first, largest overlap or all matches) and isochrones
+  (reachable area in N minutes, shown only when routing is configured), as a preview or a new collection.
+- **Time-series chart operators (K02)**: line, area and bar charts can resample their buckets (hour to year, gaps
+  filled), draw a rolling window (mean, sum, min, max) and flag simple anomalies by z-score threshold.
+- **Data notebook (K01)** (`/analytics/notebook`): a sequence of SQL cells run through the SQL Lab sandbox, each
+  shown as a table, bar or line chart; kept per account in the browser and purged at logout.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
@@ -36,6 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **WFS-T out of scope (I05, ADR 0046)**: `/v1/ows/wfs` stays read-only (`ImplementsTransactionalWFS` = FALSE);
+  writes go through OGC API Features Part 4. The OpenAPI description of `GET /v1/conformance` says so.
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.

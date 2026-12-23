@@ -23,6 +23,7 @@ const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/reports/new", "docTitle.reportNew"],
   ["/reports/:pk/edit", "docTitle.reportEdit"],
   ["/analytics/sql", "docTitle.sqlLab"],
+  ["/analytics/notebook", "docTitle.notebook"],
   ["/admin/extensions", "docTitle.adminExtensions"],
   ["/admin/collections", "docTitle.adminCollections"],
   ["/admin/harvest", "docTitle.adminHarvest"],

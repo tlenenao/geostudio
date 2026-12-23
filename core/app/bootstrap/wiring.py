@@ -52,6 +52,7 @@ from app.ows import routes as ows_routes
 from app.ows import wms_routes
 from app.pipelines import analysis_routes as analysis_routes
 from app.pipelines import config_validation as pipelines_config_validation  # noqa: F401
+from app.pipelines import processes as processes_routes
 from app.pipelines import routes as pipelines_routes
 from app.public import routes as public_routes
 from app.public_submit import routes as public_submit_routes
@@ -135,8 +136,10 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(referentiels_routes.router)
     v1_router.include_router(experimental(routing_routes.router))
     v1_router.include_router(styles_routes.router)
+    app.state.ogc_processes_enabled = is_etl_enabled()  # I01 : /conformance, page d'accueil
     if is_etl_enabled():
         v1_router.include_router(pipelines_routes.router)
+        v1_router.include_router(processes_routes.router)  # I01 : OGC API Processes
     if is_export_enabled():
         v1_router.include_router(experimental(export_routes.router))
     if is_appexport_enabled():

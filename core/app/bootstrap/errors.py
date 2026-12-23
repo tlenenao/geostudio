@@ -84,6 +84,8 @@ def register_exception_handlers(app: FastAPI) -> Callable[..., Any]:
             title=translate_title(exc.status_code, HTTPStatus(exc.status_code).phrase, locale),
             # AUD-084 : les en-têtes de l'exception (Retry-After, WWW-Authenticate…) survivent.
             headers=getattr(exc, "headers", None),
+            # I01 : type imposé par un standard (OGC API Processes), about:blank sinon.
+            **({"type_": exc.type_} if isinstance(exc, ApiError) and exc.type_ else {}),
         )
 
     @app.exception_handler(sqlalchemy.exc.DataError)

@@ -131,6 +131,7 @@ function DirectionsPanel({ onRoute }: { onRoute: (route: RouteResult) => void })
                 <li key={i}>{m.instruction}</li>
               ))}
           </ol>
+          {route.attribution && <p className="text-xs text-ink-3">{route.attribution}</p>}
         </div>
       )}
     </form>

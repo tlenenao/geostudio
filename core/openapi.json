@@ -425,6 +425,13 @@
           "expr": {
             "title": "Expr",
             "type": "string"
+          },
+          "forEvaluations": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Forevaluations",
+            "type": "integer"
           }
         },
         "required": [
@@ -433,7 +440,7 @@
         "title": "AlertCondition",
         "type": "object"
       },
-      "AlertRulePayload": {
+      "AlertRulePayload-Input": {
         "properties": {
           "channels": {
             "items": {
@@ -473,6 +480,100 @@
           },
           "refreshPolicy": {
             "$ref": "#/components/schemas/PipelineRefreshPolicy"
+          },
+          "silencedUntil": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silenceduntil"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "query",
+          "condition",
+          "refreshPolicy"
+        ],
+        "title": "AlertRulePayload",
+        "type": "object"
+      },
+      "AlertRulePayload-Output": {
+        "properties": {
+          "channels": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "email": "#/components/schemas/AlertChannelEmail",
+                  "webhook": "#/components/schemas/AlertChannelWebhook"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AlertChannelWebhook"
+                },
+                {
+                  "$ref": "#/components/schemas/AlertChannelEmail"
+                }
+              ]
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/AlertCondition"
+          },
+          "datasetItemId": {
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "messageTemplate": {
+            "default": "Alert {ruleName}: value={value} ({state})",
+            "title": "Messagetemplate",
+            "type": "string"
+          },
+          "query": {
+            "$ref": "#/components/schemas/AggregateRequestBody"
+          },
+          "refreshPolicy": {
+            "$ref": "#/components/schemas/PipelineRefreshPolicy"
+          },
+          "silencedUntil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silenceduntil"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -500,6 +601,28 @@
           "title"
         ],
         "title": "AlertRuleSummary",
+        "type": "object"
+      },
+      "AlertWindow": {
+        "description": "K05 : fen\u00eatre glissante \u2014 seules les lignes dont `field` (date/heure) tombe dans les\n`minutes` pr\u00e9c\u00e9dant l'\u00e9valuation sont agr\u00e9g\u00e9es. Type du champ v\u00e9rifi\u00e9 \u00e0 l'\u00e9valuation.",
+        "properties": {
+          "field": {
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 525600.0,
+            "minimum": 1.0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "minutes"
+        ],
+        "title": "AlertWindow",
         "type": "object"
       },
       "AnalysisRequest": {
@@ -1484,6 +1607,11 @@
             "title": "Address",
             "type": "string"
           },
+          "corrected": {
+            "default": false,
+            "title": "Corrected",
+            "type": "boolean"
+          },
           "label": {
             "anyOf": [
               {
@@ -1516,6 +1644,17 @@
               }
             ],
             "title": "Lon"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "status": {
             "enum": [
@@ -1873,7 +2012,7 @@
           "alert": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AlertRulePayload"
+                "$ref": "#/components/schemas/AlertRulePayload-Input"
               },
               {
                 "type": "null"
@@ -2318,6 +2457,90 @@
             ],
             "default": "",
             "title": "Title"
+          },
+          "tsAnomalyZ": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 0,
+            "title": "Tsanomalyz"
+          },
+          "tsResample": {
+            "anyOf": [
+              {
+                "enum": [
+                  "",
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "quarter",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Tsresample"
+          },
+          "tsResampleAgg": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sum",
+                  "mean",
+                  "min",
+                  "max",
+                  "last"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "sum",
+            "title": "Tsresampleagg"
+          },
+          "tsWindow": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 0,
+            "title": "Tswindow"
+          },
+          "tsWindowAgg": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sum",
+                  "mean",
+                  "min",
+                  "max"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "mean",
+            "title": "Tswindowagg"
           },
           "valueField": {
             "anyOf": [
@@ -4428,6 +4651,7 @@
           "a_role_holding_admin_collections_manage_is_never_geo_limited_adm",
           "a_saved_query_has_this_name",
           "admin_session_revoked",
+          "alert_not_firing",
           "alert_rule_not_found",
           "anonymization_lockout",
           "api_key_not_found",
@@ -4526,12 +4750,15 @@
           "geo_limit_straddling",
           "geo_limit_unsupported",
           "geo_limits_require_a_geometry_column_on_postgis",
+          "geocode_job_not_finished",
+          "geocode_result_not_found",
           "gone",
           "group_not_found",
           "group_or_user_not_found",
           "harvest_source_already_exists",
           "harvest_source_is_already_running",
           "harvest_source_not_found",
+          "height_field_must_be_numeric",
           "http_error",
           "icon_file_not_found",
           "icon_not_found",
@@ -4575,8 +4802,10 @@
           "jeton_mcp_invalide",
           "job_already_finished_cannot_be_cancelled",
           "job_de_g_ocodage_introuvable",
+          "job_failed",
           "job_is_cannot_be_cancelled",
           "job_not_found",
+          "job_result_not_ready",
           "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e",
           "le_copilote_a_mis_trop_de_temps_r_pondre",
           "le_fournisseur_llm_a_r_pondu_une_erreur_http",
@@ -4785,6 +5014,39 @@
       },
       "EvaluationStatus": {
         "properties": {
+          "acknowledgedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgedat"
+          },
+          "acknowledgedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgedby"
+          },
+          "conditionMet": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditionmet"
+          },
           "createdAt": {
             "title": "Createdat",
             "type": "string"
@@ -4855,6 +5117,18 @@
           "createdAt"
         ],
         "title": "EvaluationStatus",
+        "type": "object"
+      },
+      "ExecuteRequest": {
+        "additionalProperties": true,
+        "properties": {
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          }
+        },
+        "title": "ExecuteRequest",
         "type": "object"
       },
       "ExportJobStatus": {
@@ -6092,6 +6366,41 @@
         "title": "GeoLimitRead",
         "type": "object"
       },
+      "GeocodeCorrection": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lon",
+          "lat"
+        ],
+        "title": "GeocodeCorrection",
+        "type": "object"
+      },
       "GeocodeJobOut": {
         "properties": {
           "error": {
@@ -6124,6 +6433,16 @@
           "processed": {
             "title": "Processed",
             "type": "integer"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "results": {
             "anyOf": [
@@ -6207,6 +6526,17 @@
           "lon": {
             "title": "Lon",
             "type": "number"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           }
         },
         "required": [
@@ -10406,6 +10736,48 @@
         "title": "PurgeTriggeredResponse",
         "type": "object"
       },
+      "QualityReport": {
+        "description": "Rapport de qualit\u00e9 d'un lot termin\u00e9 : lignes trouv\u00e9es par bande de score, lignes\ncorrig\u00e9es \u00e0 la main, et index des lignes \u00e0 revoir (non trouv\u00e9es, en erreur, ou de score\n< RELIABLE_SCORE).",
+        "properties": {
+          "corrected": {
+            "title": "Corrected",
+            "type": "integer"
+          },
+          "doubtful": {
+            "title": "Doubtful",
+            "type": "integer"
+          },
+          "reliable": {
+            "title": "Reliable",
+            "type": "integer"
+          },
+          "review": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Review",
+            "type": "array"
+          },
+          "to_check": {
+            "title": "To Check",
+            "type": "integer"
+          },
+          "unscored": {
+            "title": "Unscored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reliable",
+          "to_check",
+          "doubtful",
+          "unscored",
+          "corrected",
+          "review"
+        ],
+        "title": "QualityReport",
+        "type": "object"
+      },
       "QualityReportOut": {
         "properties": {
           "checked": {
@@ -10446,6 +10818,17 @@
             "title": "Id",
             "type": "string"
           },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -10480,6 +10863,7 @@
           "collectionId",
           "status",
           "checked",
+          "score",
           "summary",
           "violations",
           "error",
@@ -10487,6 +10871,86 @@
           "finishedAt"
         ],
         "title": "QualityReportOut",
+        "type": "object"
+      },
+      "QualityScoreOut": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/QualityScorePoint"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "previousScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousscore"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          }
+        },
+        "required": [
+          "score",
+          "previousScore",
+          "trend",
+          "history"
+        ],
+        "title": "QualityScoreOut",
+        "type": "object"
+      },
+      "QualityScorePoint": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "reportId": {
+            "title": "Reportid",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reportId",
+          "createdAt",
+          "score",
+          "checked"
+        ],
+        "title": "QualityScorePoint",
         "type": "object"
       },
       "RasterBand": {
@@ -11151,6 +11615,31 @@
         "title": "Rendering",
         "type": "object"
       },
+      "ReportPageLayout": {
+        "description": "K04 : feuille du rendu planifi\u00e9, prioritaire sur la `printLayout` de l'app vis\u00e9e. Seuls\nles r\u00e9glages appliqu\u00e9s par le worker (viewport + page PDF) ; titre, l\u00e9gende et cartouche\nrestent ceux de l'app (rendus par le shell).",
+        "properties": {
+          "orientation": {
+            "default": "portrait",
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "pageSize": {
+            "default": "a4",
+            "enum": [
+              "a4",
+              "a3"
+            ],
+            "title": "Pagesize",
+            "type": "string"
+          }
+        },
+        "title": "ReportPageLayout",
+        "type": "object"
+      },
       "ReportRetry": {
         "description": "AUD-058 : un rendu en erreur est rejou\u00e9 (nouveau run) avant le prochain cron, puis\nla panne est notifi\u00e9e une seule fois, apr\u00e8s le dernier essai.",
         "properties": {
@@ -11234,8 +11723,15 @@
       "ReportSchedulePayload": {
         "properties": {
           "bookmarkItemId": {
-            "title": "Bookmarkitemid",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bookmarkitemid"
           },
           "channels": {
             "items": {
@@ -11255,17 +11751,40 @@
                 }
               ]
             },
+            "maxItems": 20,
             "title": "Channels",
             "type": "array"
+          },
+          "collectionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collectionid"
           },
           "format": {
             "default": "pdf",
             "enum": [
               "pdf",
-              "png"
+              "png",
+              "xlsx"
             ],
             "title": "Format",
             "type": "string"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportPageLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "refreshPolicy": {
             "$ref": "#/components/schemas/PipelineRefreshPolicy"
@@ -11282,7 +11801,6 @@
           }
         },
         "required": [
-          "bookmarkItemId",
           "refreshPolicy"
         ],
         "title": "ReportSchedulePayload",
@@ -13091,6 +13609,49 @@
           "parts"
         ],
         "title": "Tileset3DCompleteRequest",
+        "type": "object"
+      },
+      "Tileset3DFromCollectionCreate": {
+        "description": "I06 : tuilage serveur d'une collection de b\u00e2timents (emprises extrud\u00e9es).",
+        "properties": {
+          "collectionId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "defaultHeight": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Defaultheight",
+            "type": "number"
+          },
+          "heightField": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heightfield"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collectionId",
+          "title"
+        ],
+        "title": "Tileset3DFromCollectionCreate",
         "type": "object"
       },
       "Tileset3DJobStatus": {
@@ -15225,6 +15786,84 @@
           "admin"
         ],
         "x-required-privilege": "admin.quotas.manage"
+      }
+    },
+    "/v1/alerts/{item_id}/acknowledge": {
+      "post": {
+        "description": "K05 : accus\u00e9 de r\u00e9ception de l'\u00e9pisode `firing` en cours \u2014 arr\u00eate les relances de\nnotification et la livraison diff\u00e9r\u00e9e d'un silence. M\u00eame service que l'outil MCP\nacknowledge_alert ; m\u00eame garde que /evaluate (\"write\").",
+        "operationId": "acknowledge_alert_v1_alerts__item_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Acknowledge Alert",
+        "tags": [
+          "alerts"
+        ]
       }
     },
     "/v1/alerts/{item_id}/evaluate": {
@@ -20790,6 +21429,112 @@
         ]
       }
     },
+    "/v1/collections/{collection_id}/quality-score": {
+      "get": {
+        "description": "K08 : score du dernier rapport termin\u00e9 et tendance. L'historique ne m\u00eale jamais vue\nmasqu\u00e9e et non masqu\u00e9e (r\u00e8gles sensibles retir\u00e9es = autre d\u00e9nominateur de r\u00e8gles).",
+        "operationId": "get_quality_score_v1_collections__collection_id__quality_score_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 2,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Quality Score",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
     "/v1/collections/{collection_id}/queryables": {
       "get": {
         "description": "OGC API Features Part 3 (AUD-041) : propri\u00e9t\u00e9s filtrables (CQL2 / filtres simples),\nm\u00eame porte de lecture et m\u00eame masquage que /items. Les colonnes list/unsupported\nne sont pas filtrables (_where les refuse) donc absentes.",
@@ -23763,6 +24508,7 @@
     },
     "/v1/conformance": {
       "get": {
+        "description": "Classes de conformit\u00e9 OGC annonc\u00e9es, chacune adoss\u00e9e \u00e0 une preuve ex\u00e9cut\u00e9e (ADR 0032).\n\nWFS-T (WFS 2.0 transactionnel) est hors p\u00e9rim\u00e8tre (ADR 0046) : `/v1/ows/wfs` est en lecture\nseule (`ImplementsTransactionalWFS` = FALSE). L'\u00e9criture passe par OGC API Features Part 4,\n`http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete`.",
         "operationId": "conformance_v1_conformance_get",
         "responses": {
           "200": {
@@ -25944,6 +26690,104 @@
         "tags": [
           "geocoding"
         ]
+      }
+    },
+    "/v1/geocode/jobs/{job_id}/results/{index}": {
+      "patch": {
+        "description": "K06 : correction manuelle d'une ligne d'un lot termin\u00e9 (point pos\u00e9 \u00e0 la main ;\nsans libell\u00e9, l'adresse saisie sert de libell\u00e9). La ligne passe `trouv\u00e9`, `corrected`.",
+        "operationId": "correct_geocode_result_v1_geocode_jobs__job_id__results__index__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocodeCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocodeJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Correct Geocode Result",
+        "tags": [
+          "geocoding"
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/geocode/reverse": {
@@ -28649,6 +29493,73 @@
         ]
       }
     },
+    "/v1/items/{item_id}/metadata": {
+      "get": {
+        "description": "I07 : fiche ISO 19115/19139 des m\u00e9tadonn\u00e9es d'un item (valid\u00e9e XSD en CI).",
+        "operationId": "get_item_iso_metadata_v1_items__item_id__metadata_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Get Item Iso Metadata",
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/v1/items/{item_id}/share-links": {
       "get": {
         "operationId": "list_share_links_route_v1_items__item_id__share_links_get",
@@ -29199,6 +30110,160 @@
         "summary": "Upload Thumbnail",
         "tags": [
           "items"
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_status_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Job Status V1 Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Job Status",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}/results": {
+      "get": {
+        "operationId": "get_job_results_v1_jobs__job_id__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Job Results",
+        "tags": [
+          "ogc-processes"
         ]
       }
     },
@@ -32035,6 +33100,275 @@
         ]
       }
     },
+    "/v1/processes": {
+      "get": {
+        "operationId": "list_processes_v1_processes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Processes V1 Processes Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Processes",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/processes/{process_id}": {
+      "get": {
+        "operationId": "describe_process_v1_processes__process_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "process_id",
+            "required": true,
+            "schema": {
+              "title": "Process Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Describe Process V1 Processes  Process Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Describe Process",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/processes/{process_id}/execution": {
+      "post": {
+        "operationId": "execute_process_v1_processes__process_id__execution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "process_id",
+            "required": true,
+            "schema": {
+              "title": "Process Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prefer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ExecuteRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Execute Process",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
     "/v1/public/configs/by-item/{item_id}": {
       "get": {
         "operationId": "get_public_config_by_item_v1_public_configs_by_item__item_id__get",
@@ -33152,6 +34486,378 @@
         "x-stability-level": "alpha"
       }
     },
+    "/v1/raster/{item_id}/coverage": {
+      "get": {
+        "description": "OGC API Coverages (core, bbox, scaling) : valeurs brutes en GeoTIFF, CRS natif du\nraster. Sans width/height, lecture native plafonn\u00e9e \u00e0 4096 px de c\u00f4t\u00e9 (max_size).",
+        "operationId": "read_raster_coverage_v1_raster__item_id__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox-crs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox-Crs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Width"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Height"
+            }
+          },
+          {
+            "in": "query",
+            "name": "f",
+            "required": false,
+            "schema": {
+              "default": "geotiff",
+              "title": "F",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
+          },
+          {}
+        ],
+        "summary": "Read Raster Coverage",
+        "tags": [
+          "raster"
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
+      }
+    },
+    "/v1/raster/{item_id}/map": {
+      "get": {
+        "description": "OGC API Maps Part 1 (core) : image du raster sur une emprise CRS84, rendue en CRS84.",
+        "operationId": "read_raster_map_v1_raster__item_id__map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox-crs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox-Crs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Width"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Height"
+            }
+          },
+          {
+            "in": "query",
+            "name": "f",
+            "required": false,
+            "schema": {
+              "default": "png",
+              "title": "F",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rescale",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rescale"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colormap_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Colormap Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bidx",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bidx"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
+          },
+          {}
+        ],
+        "summary": "Read Raster Map",
+        "tags": [
+          "raster"
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
+      }
+    },
     "/v1/raster/{item_id}/point": {
       "get": {
         "description": "AUD-142 : identify \u2014 valeur des bandes au point (lon, lat) en WGS84. M\u00eames gardes que\nles tuiles (lecture de l'item, limites g\u00e9ographiques) ; l'URL source reste celle du serveur.",
@@ -33725,6 +35431,22 @@
               "title": "Page",
               "type": "integer"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
           }
         ],
         "responses": {
@@ -33770,6 +35492,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
           },
           {}
         ],
@@ -33800,6 +35525,22 @@
               "title": "Record Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
           }
         ],
         "responses": {
@@ -33845,6 +35586,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
           },
           {}
         ],
@@ -37045,6 +38789,86 @@
         "tags": [
           "tileMatrixSets"
         ]
+      }
+    },
+    "/v1/tileset3d/from-collection": {
+      "post": {
+        "description": "I06 : tuilage serveur d'une collection de b\u00e2timents en 3D Tiles. M\u00eame privil\u00e8ge\nque le t\u00e9l\u00e9versement (l'item cr\u00e9\u00e9 est un tileset3d), lecture de la collection exig\u00e9e ;\nle job se suit par GET /tileset3d/uploads/{jobId}.",
+        "operationId": "create_tileset3d_from_collection_v1_tileset3d_from_collection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Tileset3DFromCollectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tileset3DUploadCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Tileset3D From Collection",
+        "tags": [
+          "tileset3d"
+        ],
+        "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/uploads": {

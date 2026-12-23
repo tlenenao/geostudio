@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from "react";
 import {
+  useAcknowledgeAlertRule,
   useAlertEvaluations,
   useAlertRulesForDataset,
   useCreateAlertRule,
@@ -31,6 +32,14 @@ import { Input } from "../ui/kit/Input";
 // d'offset).
 const EVALUATIONS_PAGE_SIZE = 100;
 
+// K05 : <input type="datetime-local"> parle en heure locale sans fuseau ; le cœur exige un
+// instant avec fuseau (ISO 8601).
+function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 function AlertRuleRow({
   rule,
   onEdit,
@@ -41,8 +50,12 @@ function AlertRuleRow({
   const [limit, setLimit] = useState(EVALUATIONS_PAGE_SIZE);
   const evaluationsQuery = useAlertEvaluations(rule.itemId, { limit });
   const evaluateNow = useEvaluateAlertRule();
+  const acknowledge = useAcknowledgeAlertRule();
   const evaluations = evaluationsQuery.data ?? [];
   const latest = evaluations[0];
+  // K05 : l'accusé porte sur la dernière évaluation terminale (une `pending` peut la précéder).
+  const lastDone = evaluations.find((e) => e.state !== "pending");
+  const canAcknowledge = lastDone?.state === "firing" && !lastDone.acknowledgedAt;
   return (
     <div className="flex flex-col gap-1 border-t border-rule py-1 text-xs">
       <div className="flex items-center justify-between gap-2">
@@ -67,6 +80,17 @@ function AlertRuleRow({
           >
             {t("alertRule.evaluateNowButton")}
           </Button>
+          {canAcknowledge && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={acknowledge.isPending}
+              onClick={() => acknowledge.mutate(rule.itemId)}
+            >
+              {t("alertRule.acknowledgeButton")}
+            </Button>
+          )}
         </div>
       </div>
       {latest && (
@@ -78,6 +102,19 @@ function AlertRuleRow({
       {latest?.error && (
         <p className="text-danger" data-testid="alert-latest-error">
           {latest.error}
+        </p>
+      )}
+      {lastDone?.state === "firing" && lastDone.acknowledgedAt && (
+        <p className="text-ink-2">
+          {t("alertRule.acknowledged", { at: formatDateTime(lastDone.acknowledgedAt) })}
+        </p>
+      )}
+      {latest?.notifyStatus === "silenced" && (
+        <p className="text-ink-2">{t("alertRule.notifySilenced")}</p>
+      )}
+      {acknowledge.isError && (
+        <p role="alert" className="text-danger">
+          {apiErrorMessage(acknowledge.error, t("alertRule.acknowledgeError"))}
         </p>
       )}
       {latest?.notifyStatus === "failed" && (
@@ -126,6 +163,11 @@ export function AlertRuleEditor({
   const [field, setField] = useState("");
   const [p, setP] = useState(DEFAULT_PERCENTILE);
   const [refreshPolicy, setRefreshPolicy] = useState<PipelineRefreshPolicy | null>(null);
+  // K05 : persistance, fenêtre glissante, silence.
+  const [forEvaluations, setForEvaluations] = useState(1);
+  const [windowField, setWindowField] = useState("");
+  const [windowMinutes, setWindowMinutes] = useState(60);
+  const [silencedUntil, setSilencedUntil] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
 
   const client = useItemClient();
@@ -144,6 +186,10 @@ export function AlertRuleEditor({
     setField("");
     setP(DEFAULT_PERCENTILE);
     setRefreshPolicy(null);
+    setForEvaluations(1);
+    setWindowField("");
+    setWindowMinutes(60);
+    setSilencedUntil("");
     setEditing(null);
     setConflict(false);
   }
@@ -159,11 +205,30 @@ export function AlertRuleEditor({
       setField(typeof payload.query.field === "string" ? payload.query.field : "");
       setP(typeof payload.query.p === "number" ? payload.query.p : DEFAULT_PERCENTILE);
       setRefreshPolicy(payload.refreshPolicy);
+      setForEvaluations(payload.condition.forEvaluations ?? 1);
+      setWindowField(payload.window?.field ?? "");
+      setWindowMinutes(payload.window?.minutes ?? 60);
+      setSilencedUntil(isoToLocalInput(payload.silencedUntil));
       setEditing({ itemId, payload });
       setConflict(false);
     } catch {
       setCreateError(t("alertRule.loadError"));
     }
+  }
+
+  // K05 : un seuil composé (plusieurs `measures`, posé par l'API ou le MCP) n'est pas
+  // éditable ici : sa requête est conservée telle quelle.
+  const compositeQuery = Array.isArray(editing?.payload.query.measures);
+
+  function buildRuleFields() {
+    return {
+      // Champ vidé pendant la saisie = 0 : borné à 1 à l'envoi (le cœur borne le maximum).
+      condition: { expr, forEvaluations: Math.max(1, Math.floor(forEvaluations) || 1) },
+      window: windowField
+        ? { field: windowField, minutes: Math.max(1, Math.floor(windowMinutes) || 1) }
+        : null,
+      silencedUntil: silencedUntil ? new Date(silencedUntil).toISOString() : null,
+    };
   }
 
   function buildQuery(): Record<string, unknown> {
@@ -182,8 +247,8 @@ export function AlertRuleEditor({
         datasetItemId,
         payload: {
           ...editing.payload, // conserve messageTemplate, canaux au-delà du premier, baseVersion
-          query: buildQuery(),
-          condition: { expr },
+          query: compositeQuery ? editing.payload.query : buildQuery(),
+          ...buildRuleFields(),
           refreshPolicy: refreshPolicy ?? editing.payload.refreshPolicy,
           channels: [channel, ...editing.payload.channels.slice(1)],
         },
@@ -207,7 +272,7 @@ export function AlertRuleEditor({
         alert: {
           datasetItemId,
           query: buildQuery(),
-          condition: { expr },
+          ...buildRuleFields(),
           refreshPolicy: refreshPolicy ?? { enabled: true, cron: "*/15 * * * *" },
           channels: [channel],
           messageTemplate: "Alert {ruleName}: value={value} ({state})",
@@ -313,6 +378,40 @@ export function AlertRuleEditor({
             />
           </>
         )}
+        <label className="flex flex-col gap-1">
+          {t("alertRule.forEvaluationsLabel")}
+          <Input
+            type="number"
+            min={1}
+            max={100}
+            value={forEvaluations}
+            onChange={(e) => setForEvaluations(Number(e.target.value))}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          {t("alertRule.windowFieldLabel")}
+          <Input value={windowField} onChange={(e) => setWindowField(e.target.value)} />
+        </label>
+        {windowField && (
+          <label className="flex flex-col gap-1">
+            {t("alertRule.windowMinutesLabel")}
+            <Input
+              type="number"
+              min={1}
+              value={windowMinutes}
+              onChange={(e) => setWindowMinutes(Number(e.target.value))}
+            />
+          </label>
+        )}
+        <label className="flex flex-col gap-1">
+          {t("alertRule.silencedUntilLabel")}
+          <Input
+            type="datetime-local"
+            value={silencedUntil}
+            onChange={(e) => setSilencedUntil(e.target.value)}
+          />
+        </label>
+        {compositeQuery && <p className="text-ink-2">{t("alertRule.compositeQueryHint")}</p>}
         <label className="flex flex-col gap-1">
           {t("alertRule.aggregateLabel")}
           <NativeSelect className="w-auto" value={agg} onChange={(e) => setAgg(e.target.value)}>

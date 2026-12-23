@@ -443,6 +443,21 @@ export const automation = {
   "reportSchedule.webhookUrlLabel": "URL du webhook",
   "reportSchedule.recipientLabel": "Destinataire",
   "reportSchedule.smtpSecretLabel": "Secret SMTP",
+  // K04 : format, mise en page, destinataires multiples
+  "reportSchedule.formatLabel": "Format",
+  "reportSchedule.formatPdf": "PDF (rendu de la vue)",
+  "reportSchedule.formatPng": "PNG (image de la vue)",
+  "reportSchedule.formatXlsx": "XLSX (données de la collection)",
+  "reportSchedule.collectionLabel": "Collection exportée",
+  "reportSchedule.sheetLabel": "Mise en page",
+  "reportSchedule.sheetApp": "Celle de l'application",
+  "reportSchedule.sheetA4Portrait": "A4 portrait",
+  "reportSchedule.sheetA4Landscape": "A4 paysage",
+  "reportSchedule.sheetA3Portrait": "A3 portrait",
+  "reportSchedule.sheetA3Landscape": "A3 paysage",
+  "reportSchedule.addRecipient": "Ajouter un destinataire",
+  "reportSchedule.removeRecipient": "Retirer ce destinataire",
+  "reportEdit.collectionRequired": "Choisissez une collection pour pouvoir enregistrer.",
 
   // QueryFilterBuilder (builder/visualQuery)
   "queryFilterBuilder.operatorEq": "égal à",
@@ -517,6 +532,16 @@ export const automation = {
   "alertRule.value": "valeur {value}",
   "alertRule.notifyFailed": "Notification non livrée : {reason}",
   "alertRule.signingSecretLabel": "Secret de signature (optionnel)",
+  "alertRule.forEvaluationsLabel": "Évaluations consécutives avant déclenchement",
+  "alertRule.windowFieldLabel": "Fenêtre : champ date/heure (optionnel)",
+  "alertRule.windowMinutesLabel": "Fenêtre : durée en minutes",
+  "alertRule.silencedUntilLabel": "Silence jusqu'au (optionnel)",
+  "alertRule.compositeQueryHint":
+    "Seuil composé : ses mesures se modifient par l'API ou le MCP ; elles sont conservées.",
+  "alertRule.acknowledgeButton": "Accuser réception",
+  "alertRule.acknowledgeError": "Impossible d'accuser réception de l'alerte.",
+  "alertRule.acknowledged": "Accusée le {at}",
+  "alertRule.notifySilenced": "Notification suspendue (silence en cours)",
   "pipelineInspector.keyAria": "{name} clé {n}",
   "pipelineValidation.fieldRequired": "{field} est requis.",
   "pipelineValidation.multiplePrimary":

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
@@ -123,6 +124,41 @@ class GeocodeJobRequest(BaseModel):
     addresses: list[str] = Field(min_length=1, max_length=geocode_jobs.MAX_JOB_ADDRESSES)
 
 
+# K06 : bandes de confiance du score fournisseur (BAN : >= 0,8 fiable, < 0,5 douteux).
+RELIABLE_SCORE = 0.8
+DOUBTFUL_SCORE = 0.5
+
+
+class QualityReport(BaseModel):
+    """Rapport de qualité d'un lot terminé : lignes trouvées par bande de score, lignes
+    corrigées à la main, et index des lignes à revoir (non trouvées, en erreur, ou de score
+    < RELIABLE_SCORE)."""
+
+    reliable: int
+    to_check: int
+    doubtful: int
+    unscored: int
+    corrected: int
+    review: list[int]
+
+
+def _quality(rows: list[BatchRow]) -> QualityReport:
+    found = [r for r in rows if r.status == "trouvé" and not r.corrected]
+    scored = [r.score for r in found if r.score is not None]
+    return QualityReport(
+        reliable=sum(s >= RELIABLE_SCORE for s in scored),
+        to_check=sum(DOUBTFUL_SCORE <= s < RELIABLE_SCORE for s in scored),
+        doubtful=sum(s < DOUBTFUL_SCORE for s in scored),
+        unscored=len(found) - len(scored),
+        corrected=sum(r.corrected for r in rows),
+        review=[  # une ligne corrigée est `trouvé` sans score : jamais à revoir
+            i
+            for i, r in enumerate(rows)
+            if r.status != "trouvé" or (r.score is not None and r.score < RELIABLE_SCORE)
+        ],
+    )
+
+
 class GeocodeJobOut(BaseModel):
     id: str
     status: str
@@ -133,6 +169,7 @@ class GeocodeJobOut(BaseModel):
     errors: int
     error: str | None = None
     results: list[BatchRow] | None = None  # présents seulement une fois le job terminé
+    quality: QualityReport | None = None  # K06 : idem
 
 
 def _job_out(job) -> GeocodeJobOut:
@@ -148,6 +185,7 @@ def _job_out(job) -> GeocodeJobOut:
         errors=sum(r.status == "erreur" for r in rows),
         error=job.error,
         results=rows if done else None,
+        quality=_quality(rows) if done else None,
     )
 
 
@@ -195,6 +233,65 @@ def get_geocode_job(
     job = geocode_jobs.get_job(session, job_id, user.tenant_id)
     if job is None or job.created_by != user.id:
         raise ApiError(404, ErrorCode.JOB_DE_G_OCODAGE_INTROUVABLE, "Job de géocodage introuvable.")
+    return _job_out(job)
+
+
+class GeocodeCorrection(BaseModel):
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-90, le=90)
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+@router.patch(
+    "/jobs/{job_id}/results/{index}",
+    response_model=GeocodeJobOut,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
+def correct_geocode_result(
+    job_id: str,
+    index: int,
+    body: GeocodeCorrection,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+) -> GeocodeJobOut:
+    """K06 : correction manuelle d'une ligne d'un lot terminé (point posé à la main ;
+    sans libellé, l'adresse saisie sert de libellé). La ligne passe `trouvé`, `corrected`."""
+    job = geocode_jobs.get_job(session, job_id, user.tenant_id)
+    if job is None or job.created_by != user.id:
+        raise ApiError(404, ErrorCode.JOB_DE_G_OCODAGE_INTROUVABLE, "Job de géocodage introuvable.")
+    if job.status != "succeeded":
+        raise ApiError(
+            409,
+            ErrorCode.GEOCODE_JOB_NOT_FINISHED,
+            "Le lot de géocodage n'est pas terminé : correction impossible.",
+        )
+    if not 0 <= index < len(job.results):
+        raise ApiError(
+            404, ErrorCode.GEOCODE_RESULT_NOT_FOUND, "Ligne de géocodage introuvable dans ce lot."
+        )
+    address = job.results[index]["address"]
+    row = BatchRow(
+        address=address,
+        status="trouvé",
+        label=body.label or address,
+        lon=body.lon,
+        lat=body.lat,
+        corrected=True,
+    )
+    if not geocode_jobs.set_result(session, job_id, index, row.model_dump()):
+        raise ApiError(404, ErrorCode.JOB_DE_G_OCODAGE_INTROUVABLE, "Job de géocodage introuvable.")
+    write_audit(  # jamais l'adresse dans le journal (donnée personnelle potentielle, AUD-156)
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="geocode.correct",
+        object_type="geocode_job",
+        object_id=job_id,
+        payload={"index": index},
+    )
+    session.commit()
+    session.refresh(job)
     return _job_out(job)
 
 

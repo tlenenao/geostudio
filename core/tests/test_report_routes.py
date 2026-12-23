@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -168,3 +169,84 @@ def test_get_report_runs_reports_failed_trigger_run_as_error(core_db):
     assert len(failed) == 1
     assert failed[0]["status"] == "error"
     assert failed[0]["error"] == "déclenchement échoué (voir le journal d'audit)"
+
+
+def _seed_xlsx_run(session, *, status: str, is_public: bool = False):
+    """K04 : run d'un rapport XLSX adossé à un export de collection appartenant à bob."""
+    from app.collections import repository as collections_repo
+    from app.dataexport import repository as dataexport_repo
+
+    tenant, alice, report_id, _run_id = _seed(session)
+    bob = get_or_create_user(
+        session,
+        tenant_id=tenant.id,
+        oidc_sub="b",
+        username="bob",
+        email=None,
+        first_name="",
+        last_name="",
+    )
+    col = collections_repo.create_collection(
+        session,
+        tenant_id=tenant.id,
+        owner_id=bob.id,
+        table_name="k04_private",
+        title="Privée",
+        description="",
+        is_public=is_public,
+        pk_column="id",
+        geometry_column=None,
+        geometry_type=None,
+        srid=None,
+    )
+    job = dataexport_repo.create_job(
+        session,
+        tenant_id=tenant.id,
+        collection_id=col.id,
+        requested_by=bob.id,
+        fmt="xlsx",
+        masked=True,
+    )
+    dataexport_repo.mark_running(session, job.id)
+    if status == "done":
+        dataexport_repo.mark_done(session, job.id, result_key="k.xlsx", filename="Privée.xlsx")
+    else:
+        dataexport_repo.mark_failed(session, job.id, "boom")
+    reports_repo.create_run(
+        session,
+        tenant_id=tenant.id,
+        report_item_id=report_id,
+        export_job_id=None,
+        data_export_job_id=job.id,
+    )
+    session.commit()
+    return alice, bob, report_id
+
+
+@pytest.mark.parametrize("is_public", [False, True])
+def test_xlsx_run_link_is_only_given_to_readers_of_the_collection(core_db, is_public):
+    app, Session = _make_app_and_session(core_db)
+    with Session() as s:
+        alice, bob, report_id = _seed_xlsx_run(s, status="done", is_public=is_public)
+    client = TestClient(app)
+
+    app.dependency_overrides[get_current_user] = lambda: bob
+    # bob ne lit pas le rapport (item privé d'alice) : 404 inchangé.
+    assert client.get(f"/reports/{report_id}/runs").status_code == 404
+
+    app.dependency_overrides[get_current_user] = lambda: alice
+    runs = client.get(f"/reports/{report_id}/runs").json()
+    assert sorted(r["status"] for r in runs) == ["done", "done"]
+    links = [r["resultUrl"] for r in runs]
+    # Collection de bob illisible par alice : pas de lien vers les données brutes du classeur.
+    assert links.count(None) == (0 if is_public else 1)
+
+
+def test_failed_xlsx_run_is_reported_as_error(core_db):
+    app, Session = _make_app_and_session(core_db)
+    with Session() as s:
+        alice, _bob, report_id = _seed_xlsx_run(s, status="failed")
+    app.dependency_overrides[get_current_user] = lambda: alice
+    runs = TestClient(app).get(f"/reports/{report_id}/runs").json()
+    assert sorted(r["status"] for r in runs) == ["done", "error"]
+    assert next(r for r in runs if r["status"] == "error")["error"] == "boom"

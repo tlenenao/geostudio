@@ -533,7 +533,7 @@ def test_evaluate_alert_task_writes_audit_log_on_unexpected_error(env, monkeypat
     app, Session, tenant, alert_item_id = env
     monkeypatch.setattr(
         alert_jobs,
-        "_measure_value",
+        "_measure_values",
         lambda session, *, user, payload: (_ for _ in ()).throw(RuntimeError("boom")),
     )
 
@@ -629,8 +629,12 @@ def test_evaluate_alert_task_recovers_from_a_poisoned_session_on_success_path(en
     # crash"). A session.rollback() before the fallback's writes is the fix
     # (same pattern already used by app.reports.jobs._record_trigger_failure).
     app, Session, tenant, alert_item_id = env
-    monkeypatch.setattr(alert_jobs, "_measure_value", lambda session, *, user, payload: 5.0)
-    monkeypatch.setattr(alert_jobs, "evaluate_condition", lambda conn, expr, value: value > 2)
+    monkeypatch.setattr(
+        alert_jobs, "_measure_values", lambda session, *, user, payload: {"value": 5.0}
+    )
+    monkeypatch.setattr(
+        alert_jobs, "evaluate_condition", lambda conn, expr, value, values: value > 2
+    )
 
     original_write_audit = alert_jobs.write_audit
     call_count = {"n": 0}
@@ -1125,3 +1129,208 @@ def test_alert_on_filtered_dataset_counts_only_filtered_rows(env, monkeypatch):
     evaluation = _run_eval(env)
     assert evaluation.value == 2.0
     assert evaluation.state == "ok"  # 2 > 2 faux
+
+
+# --- K05 : seuils composés, fenêtres, silences, accusé de réception ---------------------
+
+
+def _patch_alert(env_tuple, **changes):
+    _, Session, tenant, alert_item_id = env_tuple
+    with Session() as s:
+        cfg = configs_repo.get_config_by_item(s, alert_item_id)
+        body = cfg.config.model_dump(mode="json")
+        body["alert"].update(changes)
+        configs_repo.update_config(
+            s, cfg.id, BuilderConfig.model_validate(body), tenant_id=tenant.id
+        )
+        s.commit()
+
+
+def test_composite_threshold_binds_every_measure(env, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
+    )
+    _patch_alert(
+        env,
+        query={
+            "measures": [
+                {"agg": "count", "label": "n"},
+                {"agg": "countDistinct", "field": "category", "label": "cats"},
+            ]
+        },
+        condition={"expr": "n > 2 AND cats >= 3"},
+    )
+    ev = _run_eval(env)
+    assert ev.state == "firing" and ev.value == 3.0  # value = première mesure
+    assert sent[0]["values"] == {"n": 3.0, "cats": 3.0}
+    _patch_alert(env, condition={"expr": "n > 2 AND cats > 3"})
+    assert _run_eval(env).state == "ok"
+
+
+def test_condition_on_an_unknown_measure_is_an_explicit_error(env, monkeypatch):
+    monkeypatch.setattr(alert_jobs, "send_webhook", lambda *a, **k: None)
+    _patch_alert(env, condition={"expr": "absente > 1"})
+    ev = _run_eval(env)
+    assert ev.state == "error"
+    assert ev.error != INTERNAL_ERROR_MESSAGE and "absente" in ev.error
+
+
+def test_for_evaluations_requires_consecutive_breaches_before_firing(env, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
+    )
+    _patch_alert(env, condition={"expr": "value > 2", "forEvaluations": 2})
+    first = _run_eval(env)
+    assert first.state == "ok" and first.condition_met is True and sent == []
+    second = _run_eval(env)
+    assert second.state == "firing" and second.transitioned is True
+    assert len(sent) == 1
+    # Une évaluation sous le seuil remet le compteur à zéro.
+    _patch_alert(env, condition={"expr": "value > 100", "forEvaluations": 2})
+    assert _run_eval(env).state == "ok"
+    _patch_alert(env, condition={"expr": "value > 2", "forEvaluations": 2})
+    assert _run_eval(env).state == "ok"
+
+
+def test_transient_error_does_not_end_a_persistent_firing_episode(env, monkeypatch):
+    """Revue K05 : firing -> error -> condition toujours vraie ne doit pas repasser par
+    un faux « retour à la normale » quand forEvaluations > 1."""
+    sent = []
+    monkeypatch.setattr(
+        alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
+    )
+    ok_expr = {"expr": "value > 2", "forEvaluations": 2}
+    _patch_alert(env, condition=ok_expr)
+    assert _run_eval(env).state == "ok"
+    # Une erreur entre deux dépassements n'interrompt pas la série.
+    _patch_alert(env, condition={"expr": "absente > 1", "forEvaluations": 2})
+    assert _run_eval(env).state == "error"
+    _patch_alert(env, condition=ok_expr)
+    assert _run_eval(env).state == "firing"
+    _patch_alert(env, condition={"expr": "absente > 1", "forEvaluations": 2})
+    assert _run_eval(env).state == "error"
+    # Seuil de persistance relevé pendant l'épisode : il reste `firing` malgré l'erreur.
+    _patch_alert(env, condition={"expr": "value > 2", "forEvaluations": 10})
+    assert _run_eval(env).state == "firing"
+    assert "ok" not in [p["state"] for p in sent]
+
+
+def test_window_counts_only_recent_rows(env, monkeypatch, tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    _, Session, tenant, _alert_item_id = env
+    monkeypatch.setattr(alert_jobs, "send_webhook", lambda *a, **k: None)
+    with Session() as s:
+        s.execute(text("ALTER TABLE incidents ADD COLUMN reported_at TIMESTAMPTZ"))
+        s.commit()
+    now = datetime.now(UTC)
+    ages = [timedelta(minutes=5), timedelta(minutes=30), timedelta(hours=5)]
+    _write_partition(
+        tmp_path,
+        tenant_id=tenant.id,
+        collection_id="incidents",
+        rows=[
+            {
+                "id": i,
+                "category": "a",
+                "reported_at": (now - age).isoformat(),
+                "_op": "insert",
+                "_lsn": i,
+                "_ts": 1.0,
+                "geometry": Point(1.0, 45.0),
+            }
+            for i, age in enumerate(ages, start=1)
+        ],
+    )
+    _patch_alert(env, window={"field": "reported_at", "minutes": 60})
+    ev = _run_eval(env)
+    assert ev.value == 2.0 and ev.state == "ok"  # 2 > 2 faux
+    _patch_alert(env, window={"field": "category", "minutes": 60})
+    ev = _run_eval(env)
+    assert ev.state == "error" and "category" in ev.error
+
+    # Revue K05 : la fenêtre n'élargit jamais une borne basse plus stricte du dataset.
+    _patch_alert(env, window={"field": "reported_at", "minutes": 600})
+    with Session() as s:
+        alert = configs_repo.get_config_by_item(s, _alert_item_id).config.alert
+        dcfg = configs_repo.get_config_by_item(s, alert.datasetItemId)
+        dbody = dcfg.config.model_dump()
+        since = (now - timedelta(minutes=10)).isoformat()
+        dbody["dataset"]["filters"] = {"reported_at__gte": since}
+        configs_repo.update_config(
+            s, dcfg.id, BuilderConfig.model_validate(dbody), tenant_id=tenant.id
+        )
+        s.commit()
+    assert _run_eval(env).value == 1.0
+    # ... et une fenêtre plus stricte que le filtre du dataset s'applique toujours.
+    _patch_alert(env, window={"field": "reported_at", "minutes": 1})
+    assert _run_eval(env).value == 0.0
+
+
+def test_silence_suppresses_notifications_then_delivers_once_it_ends(env, monkeypatch):
+    from app.notifications.models import Notification
+
+    _, Session, _tenant, _alert_item_id = env
+    sent = []
+    monkeypatch.setattr(
+        alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
+    )
+    _patch_alert(env, silencedUntil="2999-01-01T00:00:00Z")
+    first = _run_eval(env)
+    assert first.state == "firing" and first.notify_status == "silenced"
+    second = _run_eval(env)
+    assert second.notify_status == "silenced"
+    assert sent == []
+    with Session() as s:
+        assert s.scalars(select(Notification).where(Notification.kind == "alert")).all() == []
+    _patch_alert(env, silencedUntil=None)
+    third = _run_eval(env)
+    assert third.notify_status == "delivered" and len(sent) == 1
+    assert _run_eval(env).notify_status is None  # épisode notifié : plus de renvoi
+    assert len(sent) == 1
+    with Session() as s:
+        assert len(s.scalars(select(Notification).where(Notification.kind == "alert")).all()) == 1
+
+
+def test_silenced_recovery_is_not_replayed_after_the_silence(env, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
+    )
+    _patch_alert(env, silencedUntil="2999-01-01T00:00:00Z")
+    _run_eval(env)  # firing, silencée
+    _patch_alert(env, condition={"expr": "value > 100"})
+    assert _run_eval(env).notify_status == "silenced"  # retour à ok, silencé
+    _patch_alert(env, silencedUntil=None)
+    assert _run_eval(env).notify_status is None
+    assert sent == []
+
+
+def test_acknowledged_episode_stops_notification_retries(env, monkeypatch):
+    _, Session, tenant, alert_item_id = env
+    calls = []
+
+    def always_fail(channel, payload, **_kw):
+        calls.append(1)
+        raise alert_jobs.NotifyError("down")
+
+    monkeypatch.setattr(alert_jobs, "send_webhook", always_fail)
+    first = _run_eval(env)
+    assert first.notify_status == "failed"
+    with Session() as s:
+        acked = alerts_repo.acknowledge_latest_firing(
+            s, tenant_id=tenant.id, alert_rule_item_id=alert_item_id, user_id="u-1"
+        )
+        s.commit()
+    assert acked is not None and acked.id == first.id
+    second = _run_eval(env)
+    assert second.state == "firing" and second.notify_status is None
+    assert len(calls) == 1
+    # Nouvel épisode : l'accusé ne survit pas au retour à ok.
+    _patch_alert(env, condition={"expr": "value > 100"})
+    _run_eval(env)
+    _patch_alert(env, condition={"expr": "value > 2"})
+    assert _run_eval(env).transitioned is True
+    assert len(calls) == 3  # retour à ok notifié (échec) + nouveau déclenchement

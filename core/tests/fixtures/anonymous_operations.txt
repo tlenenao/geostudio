@@ -24,6 +24,7 @@ GET /v1/dcat/catalog
 GET /v1/dcat/datasets/{collection_id}
 GET /v1/extensions
 GET /v1/instance
+GET /v1/items/{item_id}/metadata
 GET /v1/map-icons/{icon_id}/file
 GET /v1/ows/wfs
 GET /v1/ows/wms
@@ -45,6 +46,8 @@ GET /v1/public/submit/{token}/challenge
 GET /v1/public/submit/{token}/kit
 GET /v1/raster/{item_id}
 GET /v1/raster/{item_id}/cog
+GET /v1/raster/{item_id}/coverage
+GET /v1/raster/{item_id}/map
 GET /v1/raster/{item_id}/point
 GET /v1/raster/{item_id}/tiles/{z}/{x}/{y}
 GET /v1/records

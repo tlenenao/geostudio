@@ -8,6 +8,7 @@
 import type { components } from "./generated/core-schema";
 import type {
   AlertCondition,
+  ReportPageLayout,
   AppExportJobStatus,
   CopilotMessage,
   AlertRuleSummary,
@@ -177,3 +178,4 @@ export type _LayerFilterClauseSent = Sent<LayerFilterClause, G["LayerFilterClaus
 export type _BaseMapSent = Sent<BaseMap, G["BaseMap"]>;
 export type _AppExportJobStatus = Received<AppExportJobStatus, G["AppExportJobStatus"]>;
 export type _CopilotMessageSent = Sent<CopilotMessage, G["CopilotMessage"]>;
+export type _ReportPageLayoutSent = Sent<ReportPageLayout, G["ReportPageLayout"]>;

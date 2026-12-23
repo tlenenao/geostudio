@@ -11,7 +11,11 @@ export function userKey(base: string, ...extra: string[]): string {
   return [base, userId, ...extra].filter(Boolean).join(".");
 }
 
-const HISTORY_PREFIXES = ["geostudio.sqlLab.history", "geostudio.copilot.history"];
+const HISTORY_PREFIXES = [
+  "geostudio.sqlLab.history",
+  "geostudio.copilot.history",
+  "geostudio.notebook",
+];
 
 /** Purge tous les historiques locaux (déconnexion), y compris l'ancienne clé non scopée. */
 export function purgeLocalHistories(): void {

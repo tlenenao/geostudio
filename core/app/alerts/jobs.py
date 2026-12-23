@@ -10,11 +10,14 @@ Constraints)."""
 
 import hashlib
 import logging
-from datetime import UTC, datetime
+from collections.abc import Iterable, Iterator
+from datetime import UTC, datetime, timedelta
 
+import duckdb
 from sqlalchemy import select
 
 from app.alerts import repository as alerts_repo
+from app.alerts.models import AlertEvaluation
 from app.alerts.notify import NotifyError, send_email, send_webhook
 from app.analytics.aggregate import (
     UnknownAggregateField,
@@ -24,6 +27,7 @@ from app.analytics.aggregate import (
     run_collection_aggregate,
 )
 from app.analytics.duckdb_conn import open_connection
+from app.analytics.sql_sandbox import SqlSandboxError
 from app.audit.writer import write_audit
 from app.auth.dependency import is_read_only_mode
 from app.collections import repository as collections_repo
@@ -100,6 +104,61 @@ def _previous_terminal_state(evaluations, *, current_evaluation_id: str) -> str 
     return previous.state if previous is not None else None
 
 
+def _earlier_terminal(
+    evaluations: Iterable[AlertEvaluation], *, current_evaluation_id: str
+) -> Iterator[AlertEvaluation]:
+    """Évaluations terminales réelles antérieures à la courante, plus récente d'abord (mêmes
+    exclusions que _previous_terminal_evaluation)."""
+    for evaluation in evaluations:
+        if (
+            evaluation.id != current_evaluation_id
+            and evaluation.state in _TERMINAL_STATES
+            and evaluation.error != alerts_repo.STALE_EVALUATION_ERROR
+        ):
+            yield evaluation
+
+
+def _consecutive_breaches(
+    evaluations: Iterable[AlertEvaluation], *, current_evaluation_id: str
+) -> int:
+    """K05 : nombre d'évaluations antérieures consécutives où la condition tenait. Une
+    évaluation en `error` (condition inconnue) est ignorée : elle n'interrompt pas la série."""
+    count = 0
+    for evaluation in _earlier_terminal(evaluations, current_evaluation_id=current_evaluation_id):
+        if evaluation.state == "error":
+            continue
+        if evaluation.condition_met is not True:
+            break
+        count += 1
+    return count
+
+
+def _last_decided_state(
+    evaluations: Iterable[AlertEvaluation], *, current_evaluation_id: str
+) -> str | None:
+    """K05 : dernier état `ok`/`firing` (une erreur transitoire ne clôt pas un épisode)."""
+    return next(
+        (
+            e.state
+            for e in _earlier_terminal(evaluations, current_evaluation_id=current_evaluation_id)
+            if e.state != "error"
+        ),
+        None,
+    )
+
+
+def _episode_acknowledged(
+    evaluations: Iterable[AlertEvaluation], *, current_evaluation_id: str
+) -> bool:
+    """K05 : l'épisode `firing` en cours (lignes `firing` consécutives) a-t-il été accusé."""
+    for evaluation in _earlier_terminal(evaluations, current_evaluation_id=current_evaluation_id):
+        if evaluation.state != "firing":
+            return False
+        if evaluation.acknowledged_at is not None:
+            return True
+    return False
+
+
 # P20.03 : une livraison échouée est retentée à l'évaluation suivante (même
 # état), au plus _MAX_NOTIFY_RETRIES fois d'affilée — vers les seuls canaux
 # non livrés (REV-277d, notify_channels).
@@ -163,7 +222,9 @@ def _owner_user(session, *, tenant_id: str, item_id: str) -> User:
 _ZERO_ON_EMPTY_AGGS = frozenset({"count", "countDistinct", "sum"})
 
 
-def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
+def _measure_values(session, *, user: User, payload: AlertRulePayload) -> dict[str, float]:
+    """Valeur de chaque mesure de la règle, par libellé, dans l'ordre déclaré (la première
+    est la `value` historique)."""
     dataset_config = configs_repo.get_config_by_item(session, payload.datasetItemId)
     if dataset_config is None or dataset_config.config.kind != "dataset":
         raise AlertEvaluationError(f"dataset '{payload.datasetItemId}' not found")
@@ -199,6 +260,26 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
     if col.table_name in resolve_geo_limits(session, tenant_id=user.tenant_id, user_id=user.id):
         raise AlertEvaluationError("collection soumise à une limite géographique : alerte refusée")
     table_info = introspect_table(session, col.table_name)
+    if payload.window is not None:
+        # K05 : fenêtre glissante = borne basse typée sur un champ date/heure.
+        window_field = payload.window.field
+        col_type = next((c.type for c in table_info.columns if c.name == window_field), None)
+        if col_type not in ("date", "datetime"):
+            raise AlertEvaluationError(
+                f"fenêtre : le champ « {window_field} » n'est pas une date ou une date-heure"
+            )
+        since = datetime.now(UTC) - timedelta(minutes=payload.window.minutes)
+        key = f"{window_field}__gte"
+        # DATA-13 : le filtre du dataset prime — la fenêtre ne peut que resserrer sa borne basse.
+        existing = query.filters.get(key)
+        if existing is not None:
+            try:
+                bound = datetime.fromisoformat(existing)
+            except ValueError as exc:
+                raise AlertEvaluationError(f"fenêtre : borne « {key} » illisible") from exc
+            # Le lac compare en TIMESTAMPTZ sous TimeZone=UTC : une borne naïve est en UTC.
+            since = max(since, bound if bound.tzinfo else bound.replace(tzinfo=UTC))
+        query = query.model_copy(update={"filters": {**query.filters, key: since.isoformat()}})
 
     # GAP-22 (Finding I1, revue finale de branche) : ce 4e site réel
     # d'appel à run_collection_aggregate avait été manqué par l'inventaire
@@ -252,27 +333,33 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
     # here) is what keeps the two in agreement regardless of which
     # schema-legal query shape (top-level agg/field vs. a one-element
     # measures list, labelled or not) was used.
-    label = _measure_label(_measures_for(query)[0])
     row = rows[0]
-    if label not in row:
-        raise AlertEvaluationError(f"expected measure '{label}' not present in aggregate result")
-    if row[label] is None and _measures_for(query)[0].agg in _ZERO_ON_EMPTY_AGGS:
-        # P25 : sans groupBy l'agrégat rend toujours UNE ligne, lac vide compris
-        # (REV-277c) ; somme d'un ensemble vide = NULL -> 0.
-        return 0.0
-    if row[label] is None:
-        # Depuis SP-23, median/percentile/stddev n'ont pas de COALESCE (design
-        # §3.1) : « indéfini n'est pas zéro ». float(None) lèverait un
-        # TypeError, avalé par le filet large de evaluate_alert_task en un
-        # « erreur interne : float() argument must be… » que l'utilisateur ne
-        # peut pas interpréter. Message explicite, conformément à la règle
-        # SP-16b « échouer proprement plutôt que mal-évaluer en silence ».
-        raise AlertEvaluationError(
-            f"l'agrégat « {label} » n'a pas de valeur définie sur cette fenêtre "
-            "(médiane, centile ou écart-type sur un ensemble vide, non numérique "
-            "ou d'une seule ligne)"
-        )
-    return float(row[label])
+    values: dict[str, float] = {}
+    for measure in _measures_for(query):
+        label = _measure_label(measure)
+        if label not in row:
+            raise AlertEvaluationError(
+                f"expected measure '{label}' not present in aggregate result"
+            )
+        if row[label] is None and measure.agg in _ZERO_ON_EMPTY_AGGS:
+            # P25 : sans groupBy l'agrégat rend toujours UNE ligne, lac vide compris
+            # (REV-277c) ; somme d'un ensemble vide = NULL -> 0.
+            values[label] = 0.0
+            continue
+        if row[label] is None:
+            # Depuis SP-23, median/percentile/stddev n'ont pas de COALESCE (design
+            # §3.1) : « indéfini n'est pas zéro ». float(None) lèverait un
+            # TypeError, avalé par le filet large de evaluate_alert_task en un
+            # « erreur interne : float() argument must be… » que l'utilisateur ne
+            # peut pas interpréter. Message explicite, conformément à la règle
+            # SP-16b « échouer proprement plutôt que mal-évaluer en silence ».
+            raise AlertEvaluationError(
+                f"l'agrégat « {label} » n'a pas de valeur définie sur cette fenêtre "
+                "(médiane, centile ou écart-type sur un ensemble vide, non numérique "
+                "ou d'une seule ligne)"
+            )
+        values[label] = float(row[label])
+    return values
 
 
 def _render_message(payload: AlertRulePayload, *, rule_name: str, value: float, state: str) -> str:
@@ -303,6 +390,7 @@ def _notify(
     rule_name: str,
     value: float,
     state: str,
+    values: dict[str, float] | None = None,
     actor_id: str | None = None,
     skip: frozenset[str] = frozenset(),
 ) -> tuple[str, str | None, dict[str, str]]:
@@ -331,6 +419,8 @@ def _notify(
                         "ruleName": rule_name,
                         "state": state,
                         "value": value,
+                        # K05 : chaque mesure d'un seuil composé, par libellé.
+                        "values": values if values is not None else {"value": value},
                         "message": message,
                     },
                 )
@@ -405,7 +495,8 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
         try:
             payload = _get_alert_payload(session, item_id=item_id)
             user = _owner_user(session, tenant_id=tenant_id, item_id=item_id)
-            value = _measure_value(session, user=user, payload=payload)
+            values = _measure_values(session, user=user, payload=payload)
+            value = next(iter(values.values()))
 
             conn = open_connection(
                 endpoint_url=get_settings().required("s3_endpoint_url"),
@@ -413,10 +504,13 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                 secret_key=get_settings().required("s3_secret_key"),
             )
             try:
-                condition_holds = evaluate_condition(conn, payload.condition.expr, value)
+                condition_holds = evaluate_condition(conn, payload.condition.expr, value, values)
+            except (duckdb.Error, SqlSandboxError) as exc:
+                # K05 : une condition qui cite une mesure absente (seuil composé) est une
+                # erreur de la règle, affichée telle quelle à son auteur.
+                raise AlertEvaluationError(f"condition invalide : {exc}") from exc
             finally:
                 conn.close()
-            new_state = "firing" if condition_holds else "ok"
 
             # NOT get_latest_evaluation(...): by construction, THIS evaluation
             # (still "pending" in the DB at this point, see get_evaluation
@@ -433,21 +527,57 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                 session, tenant_id=tenant_id, alert_rule_item_id=item_id
             )
             previous_state = _previous_terminal_state(history, current_evaluation_id=evaluation_id)
+            # K05 : `forEvaluations` dépassements consécutifs avant de déclencher ; une règle
+            # déjà `firing` le reste tant que la condition tient.
+            breaches = (
+                1 + _consecutive_breaches(history, current_evaluation_id=evaluation_id)
+                if condition_holds
+                else 0
+            )
+            new_state = (
+                "firing"
+                if condition_holds
+                and (
+                    _last_decided_state(history, current_evaluation_id=evaluation_id) == "firing"
+                    or breaches >= payload.condition.forEvaluations
+                )
+                else "ok"
+            )
             # P20.05 : la première observation à « ok » est silencieuse ; la première
             # à « firing » notifie, comme tout changement d'état ensuite.
             transitioned = (
                 new_state == "firing" if previous_state is None else previous_state != new_state
             )
+            # K05 : épisode accusé = plus de relance ; épisode `firing` dont la notification a
+            # été réduite au silence = livré une fois le silence levé (`carry`).
+            acknowledged = (
+                not transitioned
+                and new_state == "firing"
+                and _episode_acknowledged(history, current_evaluation_id=evaluation_id)
+            )
+            previous = _previous_terminal_evaluation(history, current_evaluation_id=evaluation_id)
+            carry = (
+                not transitioned
+                and not acknowledged
+                and new_state == "firing"
+                and previous is not None
+                and previous.notify_status == "silenced"
+            )
             # P20.03 : même état que l'évaluation précédente dont la livraison a échoué.
-            retry = not transitioned and _should_retry_notification(
-                history, current_evaluation_id=evaluation_id, new_state=new_state
+            retry = (
+                not transitioned
+                and not acknowledged
+                and not carry
+                and _should_retry_notification(
+                    history, current_evaluation_id=evaluation_id, new_state=new_state
+                )
+            )
+            silenced = payload.silencedUntil is not None and datetime.now(UTC) < (
+                payload.silencedUntil
             )
             # REV-277d : canaux déjà livrés pendant cet épisode, à ne pas renvoyer.
             delivered: frozenset[str] = frozenset()
             if retry:
-                previous = _previous_terminal_evaluation(
-                    history, current_evaluation_id=evaluation_id
-                )
                 done = (previous.notify_channels if previous is not None else None) or {}
                 delivered = frozenset(k for k, s in done.items() if s == "delivered")
 
@@ -457,6 +587,7 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                 value=value,
                 state=new_state,
                 transitioned=transitioned,
+                condition_met=condition_holds,
             )
             if transitioned and new_state == "firing":
                 # GEO-22 / P5 : sans `value` ; livré aux seuls créateurs pouvant lire la règle.
@@ -476,7 +607,12 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                 action="alert.evaluate",
                 object_type="item",
                 object_id=item_id,
-                payload={"value": value, "state": new_state, "transitioned": transitioned},
+                payload={
+                    "value": value,
+                    "state": new_state,
+                    "transitioned": transitioned,
+                    "conditionMet": condition_holds,
+                },
             )
         except AlertEvaluationError as exc:
             alerts_repo.mark_evaluated(
@@ -555,7 +691,9 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
         # NEXT tick see "error" as the previous state, re-derive
         # transitioned=True, and re-notify every channel indefinitely,
         # including ones that already succeeded.
-        if transitioned or retry:
+        if (transitioned or retry or carry) and silenced:
+            alerts_repo.mark_notified(session, evaluation_id=evaluation_id, status="silenced")
+        elif transitioned or retry or carry:
             item = items_repo.get_item(session, tenant_id=tenant_id, item_id=item_id)
             rule_name = item.title if item else item_id
             notify_status: str | None
@@ -569,6 +707,7 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                     payload=payload,
                     rule_name=rule_name,
                     value=value,
+                    values=values,
                     state=new_state,
                     actor_id=owner_id,
                     skip=delivered,

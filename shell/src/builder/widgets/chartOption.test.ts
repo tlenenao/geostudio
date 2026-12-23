@@ -369,3 +369,83 @@ test("resolveClickFilter: sankey resolves source or target depending on the clic
   ).toEqual({ field: "destination", value: "Lyon" });
   expect(resolveClickFilter("sankey", props, { dataType: "edge", name: "Paris" })).toBeNull();
 });
+
+// K02 : opérateurs de séries temporelles (line/area/bar).
+const daily: DataRecord[] = [
+  { id: "1", properties: { day: "2026-01-01 00:00:00", count: 10 } },
+  { id: "2", properties: { day: "2026-01-02 00:00:00", count: 10 } },
+  { id: "3", properties: { day: "2026-01-04 00:00:00", count: 10 } },
+  { id: "4", properties: { day: "2026-01-05 00:00:00", count: 10 } },
+  { id: "5", properties: { day: "2026-01-06 00:00:00", count: 10 } },
+  { id: "6", properties: { day: "2026-01-07 00:00:00", count: 10 } },
+  { id: "7", properties: { day: "2026-01-08 00:00:00", count: 10 } },
+  { id: "8", properties: { day: "2026-01-09 00:00:00", count: 10 } },
+  { id: "9", properties: { day: "2026-01-10 00:00:00", count: 90 } },
+];
+
+test("sans opérateur, une série line reste inchangée (dataset + encode)", () => {
+  const opt = buildOption({ chartType: "line", categoryField: "day" }, daily);
+  expect(series(opt)).toHaveLength(1);
+  expect(series(opt)[0].encode).toEqual({ x: "day", y: "count" });
+});
+
+test("rééchantillonnage : buckets comblés sur l'axe et dans la série", () => {
+  const opt = buildOption(
+    { chartType: "line", categoryField: "day", tsResample: "day", tsResampleAgg: "sum" },
+    daily,
+  );
+  const xAxis = (opt as { xAxis: { data: string[] } }).xAxis;
+  expect(xAxis.data).toHaveLength(10);
+  expect(xAxis.data[2]).toBe("2026-01-03");
+  expect(series(opt)[0].data[2]).toEqual(["2026-01-03", 0]);
+});
+
+test("fenêtre glissante : série supplémentaire en pointillés", () => {
+  const opt = buildOption(
+    { chartType: "line", categoryField: "day", tsWindow: 2, tsWindowAgg: "mean" },
+    daily,
+  );
+  expect(series(opt)).toHaveLength(2);
+  expect(series(opt)[1].data[0]).toEqual(["2026-01-01 00:00:00", null]);
+  expect(series(opt)[1].data[8]).toEqual(["2026-01-10 00:00:00", 50]);
+  expect(series(opt)[1].lineStyle).toEqual({ type: "dashed" });
+});
+
+test("anomalies : nuage des points dont |z| atteint le seuil", () => {
+  const opt = buildOption({ chartType: "bar", categoryField: "day", tsAnomalyZ: 2 }, daily);
+  const anomalies = series(opt).find((s) => s.type === "scatter");
+  expect(anomalies.data).toEqual([["2026-01-10 00:00:00", 90]]);
+  expect(series(opt)[0].type).toBe("bar");
+});
+
+test("les opérateurs ne s'appliquent pas aux types non temporels", () => {
+  const opt = buildOption({ chartType: "pie", categoryField: "day", tsWindow: 2 }, daily);
+  expect(series(opt)).toHaveLength(1);
+  expect(series(opt)[0].type).toBe("pie");
+});
+
+test("agrégat inconnu (valeur liée hors vocabulaire) : repli sur le défaut, jamais undefined", () => {
+  const opt = buildOption(
+    { chartType: "line", categoryField: "day", tsResample: "day", tsResampleAgg: "median" },
+    daily,
+  );
+  expect(series(opt)[0].data[2]).toEqual(["2026-01-03", 0]);
+});
+
+test("resolveClickFilter: no cross-filter while a resample grain is active (bucket label ≠ raw value)", () => {
+  const props = { categoryField: "ts", tsResample: "week" };
+  expect(resolveClickFilter("line", props, { name: "2026-01-05" })).toBeNull();
+  expect(
+    resolveClickFilter("bar", { ...props, tsResample: "hour" }, { name: "2026-01-01T10:00" }),
+  ).toBeNull();
+  // window / anomalies alone keep raw x labels → the filter still resolves
+  expect(resolveClickFilter("line", { categoryField: "ts", tsWindow: 3 }, { name: "d1" })).toEqual({
+    field: "ts",
+    value: "d1",
+  });
+  // pie ignores ts operators → unchanged
+  expect(resolveClickFilter("pie", props, { name: "Nord" })).toEqual({
+    field: "ts",
+    value: "Nord",
+  });
+});

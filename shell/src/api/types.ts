@@ -446,6 +446,8 @@ export type RouteResult = {
     duration_s: number;
     maneuvers: { instruction: string; distance_km: number; duration_s: number }[];
   }[];
+  // K07 : mention ODbL des données OpenStreetMap, à afficher avec le résultat.
+  attribution?: string;
 };
 
 // ARC-25 : widget « Analyse » — outils d'analyse spatiale (GET /v1/analysis/tools).
@@ -1190,6 +1192,7 @@ export interface ItemClient {
   listAlertRulesForDataset(datasetItemId: string): Promise<AlertRuleSummary[]>;
   getAlertEvaluations(alertItemId: string, params?: PageParams): Promise<AlertEvaluation[]>;
   evaluateAlertRule(itemId: string): Promise<{ evaluationId: string; created: boolean }>;
+  acknowledgeAlertRule(itemId: string): Promise<AlertEvaluation>;
   createReportScheduleItem(input: {
     title: string;
     owner: string;
@@ -1950,6 +1953,14 @@ export type PipelinePayload = {
 
 export interface AlertCondition {
   expr: string;
+  // K05 : évaluations consécutives où `expr` tient avant de déclencher (1 par défaut côté cœur).
+  forEvaluations: number;
+}
+
+// K05 : fenêtre glissante sur un champ date/heure du dataset.
+export interface AlertWindow {
+  field: string;
+  minutes: number;
 }
 
 export type AlertChannel =
@@ -1966,6 +1977,8 @@ export interface AlertRulePayload {
   refreshPolicy: PipelineRefreshPolicy; // reused verbatim, same shape as pipeline scheduling
   channels: AlertChannel[];
   messageTemplate: string;
+  window?: AlertWindow | null;
+  silencedUntil?: string | null; // K05 : ISO 8601 avec fuseau ; aucune notification avant
   baseVersion?: number; // version serveur lue (REV-271), jamais persistée
 }
 
@@ -1981,13 +1994,26 @@ export interface AlertEvaluation {
   transitioned: boolean;
   error: string | null;
   // P20.01 : livraison de la notification (null = aucune tentative)
-  notifyStatus?: "delivered" | "failed" | null;
+  notifyStatus?: "delivered" | "failed" | "silenced" | null;
   notifyError?: string | null;
+  conditionMet?: boolean | null; // K05
+  acknowledgedBy?: string | null; // K05 : accusé de réception de l'épisode
+  acknowledgedAt?: string | null;
   createdAt: string;
 }
 
+// K04 : feuille d'un rapport rendu, prioritaire sur la printLayout de l'app visée.
+export interface ReportPageLayout {
+  pageSize: "a4" | "a3";
+  orientation: "portrait" | "landscape";
+}
+
 export interface ReportSchedulePayload {
-  bookmarkItemId: string;
+  // pdf/png : rendu de la vue (bookmark) ; xlsx (K04) : export sec de la collection.
+  format?: "pdf" | "png" | "xlsx";
+  bookmarkItemId?: string | null;
+  collectionId?: string | null;
+  layout?: ReportPageLayout | null;
   refreshPolicy: PipelineRefreshPolicy; // réutilisé tel quel, même forme que la planification pipeline/alerte
   channels: AlertChannel[]; // réutilisé tel quel depuis AlertRule (SP-16b)
   baseVersion?: number; // version serveur lue (REV-271), jamais persistée

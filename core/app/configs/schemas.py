@@ -5,22 +5,26 @@ import json
 import re
 import string
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel as _PydanticBaseModel
 from pydantic import (
+    AwareDatetime,
     ConfigDict,
     Field,
     ValidationInfo,
     WithJsonSchema,
+    field_serializer,
     field_validator,
     model_validator,
 )
+from pydantic import BaseModel as _PydanticBaseModel
 
 from app.analytics.aggregate import (
     METRIC_AGGS,
     AggregateRequestBody,
     UnknownAggregateField,
+    _measure_label,
     _validate_p,
 )
 from app.configs.alert_condition import validate_condition_expr
@@ -602,6 +606,9 @@ class AlertCondition(BaseModel):
     # server-side, only client-side cel-js for visibleWhen/computed
     # columns).
     expr: str
+    # K05 : nombre d'évaluations consécutives où `expr` tient avant de déclencher
+    # (fenêtre de persistance, `for` de Prometheus). 1 = comportement historique.
+    forEvaluations: int = Field(default=1, ge=1, le=100)
 
     @model_validator(mode="after")
     def _require_valid_expr(self) -> "AlertCondition":
@@ -659,6 +666,18 @@ def render_message_template(template: str, values: Mapping[str, object]) -> str:
     return "".join(parts)
 
 
+# K05 : seuil composé — au plus 5 mesures, chacune liée par son libellé dans la condition.
+ALERT_MAX_MEASURES = 5
+
+
+class AlertWindow(BaseModel):
+    """K05 : fenêtre glissante — seules les lignes dont `field` (date/heure) tombe dans les
+    `minutes` précédant l'évaluation sont agrégées. Type du champ vérifié à l'évaluation."""
+
+    field: str = Field(min_length=1)
+    minutes: int = Field(ge=1, le=525_600)  # un an
+
+
 class AlertRulePayload(BaseModel):
     datasetItemId: str
     query: AggregateRequestBody
@@ -666,6 +685,14 @@ class AlertRulePayload(BaseModel):
     refreshPolicy: PipelineRefreshPolicy
     channels: list[AlertChannel] = Field(default_factory=list)
     messageTemplate: str = "Alert {ruleName}: value={value} ({state})"
+    window: AlertWindow | None = None
+    # K05 : silence — la règle reste évaluée, aucune notification avant cet instant.
+    silencedUntil: AwareDatetime | None = None
+
+    @field_serializer("silencedUntil")
+    def _silence_as_iso(self, value: datetime | None) -> str | None:
+        # Les configs sont stockées par model_dump() (mode python) dans une colonne JSON.
+        return value.isoformat() if value is not None else None
 
     @model_validator(mode="after")
     def _require_at_least_one_channel(self) -> "AlertRulePayload":
@@ -700,10 +727,13 @@ class AlertRulePayload(BaseModel):
             raise ValueError(
                 "alert query must not use bucket/bins (v1 supports a single scalar per rule)"
             )
-        if self.query.measures is not None and len(self.query.measures) > 1:
-            raise ValueError(
-                "alert query must have at most one measure (v1 supports a single scalar per rule)"
-            )
+        measures = self.query.measures or []
+        if len(measures) > ALERT_MAX_MEASURES:
+            raise ValueError(f"alert query must have at most {ALERT_MAX_MEASURES} measures")
+        # Libellé de liaison dans la condition (métrique nommée : sa clé, cf. resolve_metrics).
+        labels = [m.label or m.metric or _measure_label(m) for m in measures]
+        if len(labels) != len(set(labels)):
+            raise ValueError("alert query measures must have distinct labels")
         # `p` (le centile) fait partie de la validité d'une requête d'agrégat,
         # mais _validate_p n'est appelé qu'à l'exécution (par
         # _validate_fields, qui a besoin du schéma de la collection). Le
@@ -728,22 +758,44 @@ class ReportRetry(BaseModel):
     delayMinutes: int = Field(default=15, ge=1, le=1440)
 
 
+class ReportPageLayout(BaseModel):
+    """K04 : feuille du rendu planifié, prioritaire sur la `printLayout` de l'app visée. Seuls
+    les réglages appliqués par le worker (viewport + page PDF) ; titre, légende et cartouche
+    restent ceux de l'app (rendus par le shell)."""
+
+    pageSize: Literal["a4", "a3"] = "a4"
+    orientation: Literal["portrait", "landscape"] = "portrait"
+
+
 class ReportSchedulePayload(BaseModel):
-    bookmarkItemId: str
+    # pdf/png : rendu d'une vue (bookmark) ; xlsx (K04) : export sec d'une collection (A30).
+    bookmarkItemId: str | None = None
+    collectionId: str | None = None
     # AUD-058 : le rapport n'était que PDF.
-    format: Literal["pdf", "png"] = "pdf"
+    format: Literal["pdf", "png", "xlsx"] = "pdf"
+    layout: ReportPageLayout | None = None
     retry: ReportRetry | None = None
     refreshPolicy: (
         PipelineRefreshPolicy  # réutilisé tel quel, même forme que la planification pipeline/alerte
     )
-    channels: list[AlertChannel] = Field(
-        default_factory=list
-    )  # réutilisé tel quel depuis AlertRule (SP-16b)
+    # Réutilisé tel quel depuis AlertRule (SP-16b) ; un canal par destinataire, borné (anti-spam).
+    channels: list[AlertChannel] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _require_at_least_one_channel(self) -> "ReportSchedulePayload":
         if not self.channels:
             raise ValueError("report schedule requires at least one channel")
+        return self
+
+    @model_validator(mode="after")
+    def _require_source_for_format(self) -> "ReportSchedulePayload":
+        if self.format == "xlsx":
+            if not self.collectionId:
+                raise ValueError("xlsx report requires collectionId")
+            if self.layout is not None:
+                raise ValueError("layout applies to pdf/png reports only")
+        elif not self.bookmarkItemId:
+            raise ValueError(f"{self.format} report requires bookmarkItemId")
         return self
 
 

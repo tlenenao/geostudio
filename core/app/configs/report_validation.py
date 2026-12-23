@@ -5,6 +5,8 @@ toujours un item de resourceType "bookmark", et app.configs importe déjà
 app.items, donc aucune dépendance croisée interdite entre modules à
 contourner (design SP-17b §Modèle de données)."""
 
+from collections.abc import Callable
+
 from sqlalchemy.orm import Session
 
 from app.configs import repository as configs_repo
@@ -14,6 +16,16 @@ from app.errors import ApiError
 from app.items import repository as items_repo
 from app.sharing.authorization import can
 from app.users.models import User
+
+# K04 : lecture d'une collection par l'éditeur, enregistrée par app.collections (au-dessus
+# d'app.configs dans le contrat de couches) — même indirection que dataset_validation.
+CollectionReadCheck = Callable[[Session, str, User], None]
+_collection_read_check: CollectionReadCheck | None = None
+
+
+def register_collection_read_check(check: CollectionReadCheck) -> None:
+    global _collection_read_check
+    _collection_read_check = check
 
 
 def validate_report_payload(session: Session, config: BuilderConfig, *, user: User) -> None:
@@ -31,6 +43,13 @@ def validate_report_payload(session: Session, config: BuilderConfig, *, user: Us
             f"cron must have exactly 5 fields: {payload.refreshPolicy.cron!r}",
         )
 
+    if payload.format == "xlsx":
+        assert payload.collectionId is not None  # garanti par le schéma
+        assert _collection_read_check is not None, "no collection read check registered"
+        _collection_read_check(session, payload.collectionId, user)
+        return
+
+    assert payload.bookmarkItemId is not None  # garanti par le schéma (pdf/png)
     facts = items_repo.get_access_facts(
         session, tenant_id=user.tenant_id, item_id=payload.bookmarkItemId
     )

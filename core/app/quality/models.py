@@ -4,7 +4,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.clock import utcnow
@@ -35,6 +35,8 @@ class QualityReport(Base):
     summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Échantillon plafonné [{fid, ruleId, field, message}] : jamais de valeur d'attribut.
     violations: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # K08 : % d'entités sans aucune violation (None : rapport ancien ou collection vide).
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
     error: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

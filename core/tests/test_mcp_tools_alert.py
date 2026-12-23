@@ -261,3 +261,18 @@ def test_run_alert_rule_404s_for_a_read_only_user(app_client):
             client, "run_alert_rule", {"alertRuleId": alert_item_id}
         )
     assert "alert rule not found" in error_text
+
+
+def test_acknowledge_alert_acknowledges_the_firing_episode_once(app_client):
+    # K05 : même service que POST /alerts/{id}/acknowledge.
+    client, Session, tenant_id, user_id = app_client
+    alert_item_id, _dataset_item_id = _seed_alert_rule(
+        Session, tenant_id=tenant_id, owner_id=user_id
+    )
+    with client:
+        result = call_tool(client, "acknowledge_alert", {"alertRuleId": alert_item_id})
+        again = call_tool_expecting_error(
+            client, "acknowledge_alert", {"alertRuleId": alert_item_id}
+        )
+    assert result["acknowledgedBy"] == user_id
+    assert "already acknowledged" in again

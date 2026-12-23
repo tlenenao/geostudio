@@ -174,6 +174,14 @@ def landing_page(request: Request):
                 "href": f"{v1}/tileMatrixSets",
             }
         )
+    if getattr(request.app.state, "ogc_processes_enabled", False):  # I01
+        body["links"].append(
+            {
+                "rel": "http://www.opengis.net/def/rel/ogc/1.0/processes",
+                "type": "application/json",
+                "href": f"{v1}/processes",
+            }
+        )
     return body
 
 
@@ -193,8 +201,18 @@ def api_definition(request: Request):
 
 @router.get("/conformance")
 def conformance(request: Request):
+    """Classes de conformité OGC annoncées, chacune adossée à une preuve exécutée (ADR 0032).
+
+    WFS-T (WFS 2.0 transactionnel) est hors périmètre (ADR 0046) : `/v1/ows/wfs` est en lecture
+    seule (`ImplementsTransactionalWFS` = FALSE). L'écriture passe par OGC API Features Part 4,
+    `http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete`."""
     tiles = getattr(request.app.state, "ogc_tiles_enabled", False)
-    return {"conformsTo": announced("features") + (announced("tiles") if tiles else [])}
+    processes = getattr(request.app.state, "ogc_processes_enabled", False)
+    return {
+        "conformsTo": announced("features")
+        + (announced("tiles") if tiles else [])
+        + (announced("processes") if processes else [])
+    }
 
 
 def get_features_repo():  # overridable en test
