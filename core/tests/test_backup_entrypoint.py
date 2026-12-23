@@ -49,3 +49,62 @@ def test_no_webhook_configured_sends_nothing(tmp_path):
     r, calls = _run(tmp_path, None)
     assert "abandon" in r.stderr
     assert calls == ""
+
+
+# O02 (#273, V5) : sauvegarde active dès l'installation — une instance sans aucune
+# sauvegarde réussie (.last_success absent) en fait une au démarrage, sans attendre
+# BACKUP_HOUR (jusqu'à 24 h sans sauvegarde, et un échec découvert le lendemain).
+def _run_off_hour(tmp_path, *, rc, last_success, webhook=None, offset=12):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in {"sleep": "exit 1", "curl": f'echo "$@" >> "{tmp_path}/curl.log"'}.items():
+        (bindir / name).write_text(f"#!/bin/sh\n{body}\n")
+        (bindir / name).chmod(0o755)
+    script = tmp_path / "backup.sh"
+    script.write_text(f'#!/bin/sh\necho run >> "{tmp_path}/runs.log"\nexit {rc}\n')
+    script.chmod(0o755)
+    archives = tmp_path / "archives"
+    archives.mkdir()
+    if last_success:
+        (archives / ".last_success").touch()
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "BACKUP_HOUR": str((int(datetime.now(UTC).strftime("%H")) + offset) % 24),
+        "BACKUP_MAX_ATTEMPTS": "1",
+        "BACKUP_SCRIPT": str(script),
+        "BACKUP_ARCHIVES_DIR": str(archives),
+    }
+    if webhook:
+        env["BACKUP_ALERT_WEBHOOK_URL"] = webhook
+    r = subprocess.run(["bash", str(ENTRYPOINT)], env=env, capture_output=True, text=True)
+    runs = tmp_path / "runs.log"
+    calls = tmp_path / "curl.log"
+    return (
+        r,
+        runs.read_text().count("run") if runs.exists() else 0,
+        calls.read_text() if calls.exists() else "",
+    )
+
+
+def test_fresh_install_backs_up_at_startup_outside_backup_hour(tmp_path):
+    _, runs, _ = _run_off_hour(tmp_path, rc=0, last_success=False)
+    assert runs == 1
+
+
+def test_existing_backup_waits_for_backup_hour(tmp_path):
+    _, runs, _ = _run_off_hour(tmp_path, rc=0, last_success=True)
+    assert runs == 0
+
+
+def test_failed_first_backup_alerts_immediately(tmp_path):
+    r, runs, calls = _run_off_hour(
+        tmp_path, rc=1, last_success=False, webhook="https://hooks.example.test/backup"
+    )
+    assert runs == 1
+    assert "sauvegarde abandonnée" in calls
+
+
+def test_fresh_install_during_backup_hour_runs_once(tmp_path):
+    _, runs, _ = _run_off_hour(tmp_path, rc=0, last_success=False, offset=0)
+    assert runs == 1

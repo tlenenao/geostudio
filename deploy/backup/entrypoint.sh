@@ -37,6 +37,21 @@ alert_abandon() {
 }
 
 LAST_RUN_DATE=""
+# O02 (#273, V5) : sauvegarde active dès l'installation. Sans aucun succès antérieur
+# (.last_success absent = instance neuve ou jamais sauvegardée), un premier cycle tourne
+# tout de suite au lieu d'attendre BACKUP_HOUR : un échec (clé, cible S3) se voit et
+# alerte le jour de l'installation, pas 24 h plus tard. Un redémarrage ne re-dumpe pas.
+if [ ! -e "${BACKUP_ARCHIVES_DIR:-/backup/archives}/.last_success" ]; then
+  echo "[backup] aucune sauvegarde réussie : premier cycle immédiat"
+  now_date="$(date -u +%Y-%m-%d)"
+  run_day || {
+    echo "[backup] ERREUR: abandon de la première sauvegarde après ${MAX_ATTEMPTS} tentatives" >&2
+    alert_abandon "$now_date"
+  }
+  # Seulement pendant l'heure planifiée : ailleurs, le cycle du jour tourne quand même
+  # (sinon jusqu'à 26 h d'écart avec la suivante, au-delà du seuil du healthcheck).
+  if [ "$(date -u +%H)" = "$HOUR" ]; then LAST_RUN_DATE="$now_date"; fi
+fi
 while true; do
   now_date="$(date -u +%Y-%m-%d)"
   now_hour="$(date -u +%H)"
