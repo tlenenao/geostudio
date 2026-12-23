@@ -123,6 +123,8 @@ export type LakeFreshness = { asOf: string | null; pending: boolean };
 export type DataSourceState = {
   loading: boolean;
   error: boolean;
+  /** UX-08 : statut HTTP de l'échec (403/404 = données non partagées au lecteur). */
+  errorStatus?: number;
   records: DataRecord[];
   // Total réel côté cœur (numberMatched), null/absent si inconnu.
   total?: number | null;

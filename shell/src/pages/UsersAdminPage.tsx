@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   useDisableUser,
   useEnableUser,
@@ -46,7 +47,9 @@ function accountErrorMessage(error: unknown): string {
 }
 
 export function UsersAdminPage() {
-  const [q, setQ] = useState("");
+  // F02 : la recherche globale de la palette ouvre /admin/users?q=<nom>.
+  const [searchParams] = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q") ?? "");
   const [page, setPage] = useState(1);
   const [rowError, setRowError] = useState<{ userId: string; message: string } | null>(null);
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);

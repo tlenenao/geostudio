@@ -18,12 +18,13 @@ DEPS (v0.6-M) : les références vérifiables (clé de `DANGLING_KEYS`, consomma
 d'accès dans `Graph.flags`, pour `app.lineage.dependencies`."""
 
 import re
+import threading
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, text
 from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
@@ -134,7 +135,47 @@ def extract_refs(node: Any, out: set[str] | None = None) -> set[str]:
     return out
 
 
+# REV-501 : le graphe d'un tenant est recalculé seulement si items, collections ou configs ont
+# changé. L'empreinte (nombre de lignes + somme des hachages id/xmin, la colonne système qu'écrit
+# toute insertion ou mise à jour, SQL brut compris) ne lit aucun JSON : elle reste un parcours
+# étroit, là où build_graph désérialise et parcourt toutes les configs. Valable entre process
+# (aucune invalidation à propager) ; une révision de config est immuable, `configs` suffit.
+_FINGERPRINT = text(
+    """
+    SELECT (SELECT count(*) || ':' || coalesce(sum(hashtextextended(id || ':' || xmin::text, 0)), 0)
+              FROM items WHERE tenant_id = :t)
+        || '|' || (SELECT count(*) || ':'
+              || coalesce(sum(hashtextextended(id || ':' || xmin::text, 0)), 0)
+              FROM collections WHERE tenant_id = :t)
+        || '|' || (SELECT count(*) || ':'
+              || coalesce(sum(hashtextextended(id || ':' || xmin::text, 0)), 0)
+              FROM configs WHERE tenant_id = :t)
+    """
+)
+_CACHE_MAX_TENANTS = 32
+_cache: dict[str, tuple[str, "Graph"]] = {}
+_cache_lock = threading.Lock()
+
+
 def build_graph(session: Session, *, tenant_id: str) -> Graph:
+    """Graphe du tenant, servi depuis le cache tant que son empreinte n'a pas bougé (le `Graph`
+    rendu est partagé : ne jamais le muter)."""
+    fingerprint = session.execute(_FINGERPRINT, {"t": tenant_id}).scalar_one()
+    with _cache_lock:
+        hit = _cache.get(tenant_id)
+    if hit is not None and hit[0] == fingerprint:
+        return hit[1]
+    graph = _build_graph(session, tenant_id=tenant_id)
+    with _cache_lock:
+        _cache.pop(tenant_id, None)
+        # ponytail: éviction du plus ancien inséré (pas un vrai LRU), suffit à borner la mémoire.
+        while len(_cache) >= _CACHE_MAX_TENANTS:
+            _cache.pop(next(iter(_cache)))
+        _cache[tenant_id] = (fingerprint, graph)
+    return graph
+
+
+def _build_graph(session: Session, *, tenant_id: str) -> Graph:
     titles: dict[NodeKey, str] = {}
     kinds: dict[NodeKey, str] = {}
     flags: dict[NodeKey, tuple[str, bool, bool]] = {}

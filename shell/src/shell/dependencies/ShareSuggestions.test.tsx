@@ -64,6 +64,7 @@ const rep = (issues: DependencyIssue[]): DependencyReport => ({
   edges: [],
   hiddenCount: 0,
   sharingChecked: true,
+  renderedDependencies: [],
   truncated: false,
   issues,
 });

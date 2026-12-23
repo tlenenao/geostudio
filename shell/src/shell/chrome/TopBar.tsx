@@ -22,8 +22,7 @@ import { AccountMenu } from "./AccountMenu";
 import { SyncStatusPill } from "../../offline/SyncStatusPill";
 import { Kbd } from "../../ui/kit/Kbd";
 import { t } from "../../i18n";
-
-const HELP_URL = "https://github.com/tlenenao/geostudio/tree/main/docs/guides";
+import { HELP_URL } from "../docsIndex";
 
 export function TopBar({
   tileset3dEnabled,

@@ -153,7 +153,14 @@ PARITY: dict[str, tuple[str, object]] = {
     "configs": (MCP, ["get_app_config", "save_app_config", "create_item"]),
     "collections": (
         MCP,
-        ["search_collections", "query_features", "create_feature", "update_feature"],
+        [
+            "search_collections",
+            "query_features",
+            "create_feature",
+            "update_feature",
+            "delete_feature",
+            "get_export",
+        ],
     ),
     "datasets": (
         MCP,

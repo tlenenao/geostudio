@@ -185,7 +185,7 @@ export interface ItemClient extends IdentityClient {
   /** AUD-086 : sources (amont) et consommateurs (aval) visibles d'un item. */
   getLineage(itemId: string): Promise<Lineage>;
   /** DEPS : lignage, incohérences et correctifs proposés (GET /v1/items/{id}/dependencies). */
-  getDependencies(itemId: string): Promise<DependencyReport>;
+  getDependencies(itemId: string, opts?: { audience?: "anonymous" }): Promise<DependencyReport>;
   /** DEPS : applique des correctifs encore proposés, sous les droits de l'utilisateur. */
   applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult>;
   listHarvestSources(): Promise<HarvestSource[]>;

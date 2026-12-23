@@ -22,6 +22,7 @@ import {
 import { ExplorerMenu } from "./ExplorerMenu";
 import type { DataRecord, DataSource, DatasetConfig } from "../../api/types";
 import { SourceMissing } from "./SourceMissing";
+import { DataError, errorStatusOf } from "./DataError";
 import { t } from "../../i18n";
 import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
@@ -506,7 +507,7 @@ export function registerChartWidget(): void {
       if (compareActive) {
         if (currentQuery.isLoading || referenceQuery.isLoading) return <LoadingState />;
         if (currentQuery.isError || referenceQuery.isError)
-          return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+          return <DataError status={errorStatusOf(currentQuery.error ?? referenceQuery.error)} />;
         const timeField = (dataset as DatasetConfig).timeField as string;
         const option = buildCompareOption(
           props as unknown as ChartProps,
@@ -535,7 +536,7 @@ export function registerChartWidget(): void {
 
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+      if (data.error) return <DataError status={data.errorStatus} />;
       if (data.records.length === 0)
         return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
       const option = buildOption(props as unknown as ChartProps, data.records);

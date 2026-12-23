@@ -182,6 +182,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sign-out revokes issued tokens; ID token checks (S06, REV-422/423)**: signing out of the shell calls the new `POST /v1/me/sign-out`, after which the core refuses (401) every OIDC access token issued before, on the REST API and `/mcp` (migration `0321`, `users.tokens_valid_after`); the shell sends a fresh `nonce` on every sign-in redirect and rejects an ID token whose `iss` is not the configured authority or whose `aud` does not include its client.
 - **Second factor beyond administrators (S05, REV-419)**: OTP is required from any holder of the new `geostudio-mfa-required` realm role (included in `geostudio-admin`, assignable to any role or group); the core refuses an administrator, or any custom role holding an administration privilege, whose token does not carry `amr: otp` (`403 second_factor_required`, REST and `/mcp`), and the shell then forces a full sign-in; OTP look-ahead window set to 0.
 - **Keycloak hardening (S02, REV-414/418/425)**: the master-realm `admin` account gets OTP imposed (scripts, backups and CI now use the `geostudio-automation` service client, new `KC_AUTOMATION_CLIENT_SECRET`); password policy follows ASVS V6.2 (15 to 128 characters, no composition rules, blacklist of common and breached passwords mounted in Keycloak); realm signing key is RSA 4096 (existing instances get a higher-priority key).
+- **Unified global search (F02)**: the command palette (Ctrl+K) searches items, collections, users (with
+  `admin.users.manage`, opens the filtered users page) and the user guides, grouped by type, with a type filter.
+- **MCP tools `delete_feature` and `get_export`, implicit pages in `get_app_config` (REV-544, REV-545, REV-488)**:
+  `delete_feature` deletes in two steps (a first call returns a signed 10-minute confirmation token, nothing is
+  deleted); `get_export` returns an export's status and a CSV/GeoJSON file up to 256 KiB inline, never a
+  presigned link; `get_app_config` lists `effectivePages`, including the implicit `page-1`.
+- **Sharing dialog shows each used item's state (UX-08)**: before saving, the maps, datasets and collections an item
+  uses are listed with "sharing up to date" or "not visible to <audience>"; a dashboard widget whose data is not
+  shared with the reader (403/404) says so and who can grant access instead of a bare "Data error".
+- **Extension DOM contract v2 (ADR 0042 § 8)**: an extension registered with `sdkVersion: 2` declares
+  `capabilities` (`selection`, typed `eventPayloads`/`actionPayloads`) and gets the cross-filter
+  (`crossFilter`, `setSelection`, `clearSelection`) in-DOM and in the sandbox (postMessage protocol v2);
+  the frozen v1 contract and protocol are served unchanged.
+- **DOM renderer for embeds and reports (ADR 0042 § 8)**: `/embed/:token` and the report/export render
+  (`?exportRender=1`) draw a document of the DOM subset without React; any other document keeps `AppRenderer`.
+  Reports keep the app's 12-column grid (widget position and width); embeds stack widgets in one column.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights
@@ -271,6 +287,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
   administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
   of private items), and the write is audited as `item.unpublish` with `moderation: true`.
+- **Third-party components in copilot answers (ADR 0043 § 2/§ 4)**: the admin extensions page manages the
+  `compose_ui` allowlist ("Copilot" column, empty by default); a composed extension that contacts hosts or declares
+  effects shows them separately and is mounted in the sandbox only after a signed confirmation.
 
 ### Changed
 
@@ -283,6 +302,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
 - **Backup from installation (O02, #273)**: a fresh instance (no successful backup yet) runs its first
   backup at startup instead of waiting for `BACKUP_HOUR`; a failed first backup alerts the webhook the same day.
+- **Dependency engine (REV-501, REV-502, REV-504)**: the tenant dependency graph is cached until an item,
+  collection or config changes (20 000 configs: 0.66 s → 0.01 s); a group grant applied to a dependency expires
+  with the root item's share to that group; applying fixes refreshes item lists, impact and publish checks.
+- **Publish check (REV-500, REV-508)**: `GET /v1/items/{id}/dependencies?audience=anonymous` simulates the
+  anonymous audience before publishing; the publish dialog lists the other dependencies (datasets, transitive)
+  an anonymous visitor could not read. Re-saving an item's or a collection's sharing keeps each share's expiry.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
 ### Fixed
@@ -309,6 +334,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
 - **Anonymous dynamic client registration closed by default (S04, REV-415)**: MCP clients can no longer self-register on Keycloak unless the operator lists redirect hosts in `KEYCLOAK_MCP_DCR_TRUSTED_HOSTS`; `install.sh`/`upgrade.sh` realign the policy on existing instances. Register MCP clients manually or with an initial access token (`deploy/keycloak/README.md`).
 - **Keycloak clients and tokens (S03, REV-421)**: exact redirect URIs (`https://HOST/`, no wildcard), password grant off on the application realm's `admin-cli`, refresh tokens rotated and single-use (a replayed one revokes the client session), offline sessions capped at 60 days, no full-scope clients, unused optional scopes removed from `geostudio-shell`; `install.sh`/`upgrade.sh` apply it to existing instances.
+- Copilot per-surface authorization table (ADR 0043 § 2 bis) now carries the server tools of each surface and
+  is replayed by an exhaustive abuse matrix in CI; the LLM can no longer relay the core-only `confirmWrite`
+  and `openCreatedItem` operations to the shell.
 
 ### Breaking
 

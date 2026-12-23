@@ -179,7 +179,7 @@ export type GeoLimit = components["schemas"]["GeoLimitRead"];
 
 export type Sharing = {
   public: boolean;
-  groups: { groupId: string; role: ShareRole; name?: string | null }[];
+  groups: { groupId: string; role: ShareRole; name?: string | null; expiresAt?: string | null }[];
 };
 
 export type SecretSummary = components["schemas"]["ConnectorSecretOut"];
@@ -253,6 +253,8 @@ export type ExtensionManifest = {
   imgHosts?: string[];
   /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
   isolation?: "sandbox" | "trusted";
+  /** P08 : capacités du contrat DOM v2 (`sdkVersion: 2` seulement). */
+  capabilities?: components["schemas"]["ExtensionCapabilities"] | null;
 };
 
 /** Manifeste complet accepté par `POST /extensions` (validé côté cœur, `ExtensionCreate`). */
@@ -272,9 +274,14 @@ export type ExtensionCreateInput = {
   imgHosts?: string[];
   /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
   isolation?: "sandbox" | "trusted";
+  /** P08 : capacités du contrat DOM v2 (`sdkVersion: 2` seulement). */
+  capabilities?: components["schemas"]["ExtensionCapabilities"] | null;
 };
 
 /** `PATCH /extensions/{id}` : tout champ du manifeste sauf l'identifiant. */
-export type ExtensionPatchInput = Partial<Omit<ExtensionCreateInput, "id">>;
+// `composable` : liste blanche `compose_ui` du tenant (ADR 0043 § 2), modifiable seulement.
+export type ExtensionPatchInput = Partial<Omit<ExtensionCreateInput, "id">> & {
+  composable?: boolean;
+};
 
-export type AdminExtension = ExtensionManifest & { enabled: boolean };
+export type AdminExtension = ExtensionManifest & { enabled: boolean; composable: boolean };

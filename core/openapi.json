@@ -4575,6 +4575,13 @@
             "title": "Nodes",
             "type": "array"
           },
+          "renderedDependencies": {
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            },
+            "title": "Rendereddependencies",
+            "type": "array"
+          },
           "sharingChecked": {
             "title": "Sharingchecked",
             "type": "boolean"
@@ -4593,6 +4600,7 @@
           "edges",
           "hiddenCount",
           "sharingChecked",
+          "renderedDependencies",
           "truncated",
           "issues"
         ],
@@ -5388,6 +5396,40 @@
         "title": "ExprBinding",
         "type": "object"
       },
+      "ExtensionCapabilities": {
+        "additionalProperties": false,
+        "description": "P08 : capacit\u00e9s du contrat DOM v2 (ADR 0042 \u00a7 8), absentes du contrat v1 gel\u00e9.",
+        "properties": {
+          "actionPayloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Actionpayloads",
+            "type": "object"
+          },
+          "eventPayloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Eventpayloads",
+            "type": "object"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionCapability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ExtensionCapabilities",
+        "type": "object"
+      },
       "ExtensionCreate": {
         "properties": {
           "actions": {
@@ -5403,6 +5445,16 @@
               }
             ],
             "title": "Actions"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "connectHosts": {
             "items": {
@@ -5488,8 +5540,11 @@
             "type": "array"
           },
           "sdkVersion": {
-            "const": 1,
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Sdkversion",
             "type": "integer"
           },
@@ -5526,6 +5581,16 @@
               }
             ],
             "title": "Actions"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "composable": {
             "anyOf": [
@@ -5687,7 +5752,10 @@
           "sdkVersion": {
             "anyOf": [
               {
-                "const": 1,
+                "enum": [
+                  1,
+                  2
+                ],
                 "type": "integer"
               },
               {
@@ -14863,7 +14931,10 @@
             "type": "array"
           },
           "domContract": {
-            "const": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Domcontract",
             "type": "integer"
           },
@@ -29600,6 +29671,25 @@
             "schema": {
               "title": "Item Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "REV-500 : simule la seule audience anonyme (\u00ab et si je publiais ? \u00bb), sans rien \u00e9crire ; les correctifs restent ceux de l'\u00e9tat r\u00e9el.",
+            "in": "query",
+            "name": "audience",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "anonymous",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "REV-500 : simule la seule audience anonyme (\u00ab et si je publiais ? \u00bb), sans rien \u00e9crire ; les correctifs restent ceux de l'\u00e9tat r\u00e9el.",
+              "title": "Audience"
             }
           }
         ],

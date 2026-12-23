@@ -5,6 +5,7 @@ import { useSetCrossFilter } from "../AnalyticsContext";
 import { buildPivotGrid } from "./pivotTable";
 import { ExplorerMenu } from "./ExplorerMenu";
 import { SourceMissing } from "./SourceMissing";
+import { DataError } from "./DataError";
 import { t } from "../../i18n";
 import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
@@ -82,7 +83,7 @@ export function registerPivotWidget(): void {
 
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+      if (data.error) return <DataError status={data.errorStatus} />;
       if (data.records.length === 0)
         return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
 

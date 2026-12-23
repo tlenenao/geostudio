@@ -82,6 +82,8 @@ test("listAllExtensions requests all=true and keeps the enabled flag", async () 
       defaultSize: { w: 2, h: 2 },
       permissions: { collections: "all" },
       enabled: false,
+      // ADR 0043 § 2 : absent = hors liste blanche compose_ui (fermé par défaut).
+      composable: false,
     },
   ]);
 });

@@ -93,7 +93,8 @@ comportement du widget.
   d'une config (une config qui route une prop `dataSource` de votre widget
   vers une collection hors de cette liste est rejetée, HTTP 400). Ce n'est
   **pas** une sandbox, voir « Le contrat de confiance ».
-- `sdkVersion` : version du contrat DOM (défaut et seule valeur acceptée : `1`).
+- `sdkVersion` : version du contrat DOM (`1` par défaut, gelé ; `2` ouvre le contrat v2, voir
+  « Contrat DOM v2 : sélection et payloads typés »).
 - `integrity` (**obligatoire** depuis la v0.4, SEC-09) : condensat SRI de votre module
   (`sha256-`, `sha384-` ou `sha512-` + base64 ; le condensat décodé doit faire 32, 48 ou
   64 octets selon l'algorithme, sinon l'enregistrement est refusé). Une extension
@@ -163,6 +164,43 @@ reset() {
   this._render();
 }
 ```
+
+## Contrat DOM v2 : sélection et payloads typés
+
+Préversion (P08, ADR 0042 § 8). Le contrat v1 reste gelé et servi tel quel ; un manifeste
+`"sdkVersion": 2` reçoit le contrat v2, qui ajoute à v1 (types : `GeoStudioWidgetElementV2` de
+`examples/external-widget/sdk.d.ts`) :
+
+- `crossFilter` : le filtrage croisé courant de l'app, `{ jeuDeDonnées: { émetteur: { field, value,
+  originSourceId } } }` (`{}` si le widget ne le consomme pas) ;
+- `setSelection(datasetId, field, value)` : pose la sélection de **votre** widget sur un jeu de
+  données (`value` = chaîne, liste de chaînes ou `{ from, to }`) ; `clearSelection(datasetId)` la retire.
+  Inertes en mode `edit` ; une valeur d'une autre forme est ignorée.
+
+Ces capacités se déclarent dans `capabilities` (refusé avec `sdkVersion: 1`, HTTP 422) :
+
+```json
+"sdkVersion": 2,
+"capabilities": {
+  "selection": { "emits": true, "consumes": true },
+  "eventPayloads": {
+    "changed": {
+      "type": "object",
+      "properties": { "count": { "type": "integer" } },
+      "required": ["count"],
+      "additionalProperties": false
+    }
+  },
+  "actionPayloads": {}
+}
+```
+
+- `selection` absente = `{ "emits": false, "consumes": false }` (fermé par défaut).
+- `eventPayloads`/`actionPayloads` : schéma du payload d'un événement ou d'une action **déclarés**
+  (sous-ensemble plat : objet, propriétés `string`/`number`/`integer`/`boolean`,
+  `additionalProperties: false`). L'hôte ignore un payload non conforme ; un nom sans schéma reste libre.
+- En sandbox, le pont négocie le protocole `postMessage` v2 (enveloppe `gs: 2`) ; rien à faire de votre
+  côté.
 
 ## Le thème
 

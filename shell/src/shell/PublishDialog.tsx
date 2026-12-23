@@ -84,6 +84,28 @@ export function PublishDialog({
       };
     },
   });
+  // REV-500 : l'analyse DEPS en audience anonyme simulée couvre ce que les contrôles ci-dessus
+  // ignorent (datasets, dépendances transitives) ; seules les dépendances non déjà listées
+  // sont ajoutées, en avertissement (les correctifs DEPS supposent l'item déjà publié).
+  const deps = useQuery({
+    queryKey: qk.dependencies(item.pk, "anonymous"),
+    enabled: open,
+    retry: false,
+    queryFn: () => client.getDependencies(item.pk, { audience: "anonymous" }),
+  });
+  const covered = new Set([
+    ...ids.map((id) => `collection:${id}`),
+    ...mapIds.map((pk) => `item:${pk}`),
+  ]);
+  const others = [
+    ...new Map(
+      (deps.data?.issues ?? []).flatMap((i) =>
+        i.code === "missing_access" && i.dependency
+          ? [[`${i.dependency.type}:${i.dependency.id}`, i.dependency.title] as const]
+          : [],
+      ),
+    ),
+  ].filter(([key]) => !covered.has(key));
   const privates = check.data?.privates ?? [];
   const privateMaps = mapCheck.data?.publishable ?? [];
   const blocked = [...(mapCheck.data?.blocked ?? []), ...(check.data?.unreadable ?? [])];
@@ -117,7 +139,7 @@ export function PublishDialog({
       title={t("publish.title")}
       returnFocusRef={returnFocusRef}
     >
-      {(check.isLoading || mapCheck.isLoading) && <LoadingState />}
+      {(check.isLoading || mapCheck.isLoading || deps.isLoading) && <LoadingState />}
       {privateMaps.length > 0 && (
         <div className="mb-4 text-sm text-ink-2">
           <p>{t("publish.privateMaps")}</p>
@@ -148,6 +170,16 @@ export function PublishDialog({
           </ul>
         </div>
       )}
+      {others.length > 0 && (
+        <div className="mb-4 text-sm text-ink-2">
+          <p>{t("publish.otherDependencies")}</p>
+          <ul aria-label={t("publish.otherDependencies")} className="list-disc pl-5">
+            {others.map(([key, title]) => (
+              <li key={key}>{title}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {failures && (
         <p role="alert" className="mb-2 text-sm text-danger">
           {t("publish.dependenciesFailed", { names: failures.join(", ") })}
@@ -161,7 +193,7 @@ export function PublishDialog({
           type="button"
           variant={hasDependencies ? "outline" : "default"}
           size="sm"
-          disabled={pending || check.isLoading || mapCheck.isLoading}
+          disabled={pending || check.isLoading || mapCheck.isLoading || deps.isLoading}
           onClick={onPublish}
         >
           {hasDependencies ? t("publish.itemOnly") : t("actions.publish")}

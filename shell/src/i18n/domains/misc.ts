@@ -191,6 +191,8 @@ export const misc = {
   "publish.withDependencies": "Publier aussi les dépendances",
   "publish.blockedDependencies":
     "Dépendances que vous ne pouvez pas publier (à faire publier par leur propriétaire) :",
+  "publish.otherDependencies":
+    "Autres dépendances qu'un visiteur anonyme ne lirait pas (à publier depuis leur page ou par leur propriétaire) :",
   "publish.dependenciesFailed":
     "L'élément n'a pas été publié : échec de la publication de {names}.",
 

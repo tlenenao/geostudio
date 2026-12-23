@@ -86,6 +86,7 @@ plus.
 | [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
 | [0045](0045-analyse-antivirus-clamav-optionnelle.md) | Analyse antivirus des téléversements : ClamAV optionnel en service séparé | acceptée | REV-451 |
 | [0046](0046-wfs-t-hors-perimetre.md) | WFS transactionnel (WFS-T) hors périmètre : une seule voie d'écriture, OGC API Features Part 4 | acceptée | plan post-nuit, I05 |
+| [0047](0047-registre-local-et-signature-des-extensions.md) | Registre local d'extensions et signature des manifestes tiers (étude) | proposée | ADR 0042 § 8, P09 |
 
 Le numéro 0023 est réservé (ARC-31 hors ligne, cf. ADR 0028 ; 0026 = ARC-35, temps réel), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.

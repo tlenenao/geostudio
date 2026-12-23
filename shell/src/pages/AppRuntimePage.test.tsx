@@ -14,6 +14,7 @@ import { EXTENT_DEBOUNCE_MS, useAnalyticsContext } from "../builder/AnalyticsCon
 import { decodeAnalyticsContext, encodeAnalyticsContext } from "../lib/analyticsContextUrl";
 import { getWidget, registerWidget } from "../builder/registry";
 import { expectTokenizedClasses } from "../ui/kit/testUtils";
+import { EXPORT_SETTLE_MS } from "../shell/exportReady";
 
 const authState: AuthState = {
   isLoading: false,
@@ -818,4 +819,81 @@ test("rendu d'export : pas d'en-tête, h1 sr-only conservé", async () => {
   const h1 = await screen.findByRole("heading", { level: 1, name: "Chantiers" });
   expect(h1).toHaveClass("sr-only");
   expect(screen.queryByRole("button", { name: "Retour" })).toBeNull();
+});
+
+// P07 (ADR 0042 § 8) : le rendu de rapport (export, rapports planifiés) d'un document du
+// sous-ensemble passe par le renderer DOM ; le signal « prêt » attend la fin de ce rendu.
+const domConfig: AppConfig = {
+  ...config,
+  layout: {
+    type: "grid",
+    breakpoints: {},
+    items: [{ id: "t1", widget: "text", x: 0, y: 0, w: 4, h: 1, props: { text: "Rapport DOM" } }],
+  },
+  pages: [
+    {
+      id: "page-1",
+      name: "Accueil",
+      layout: {
+        type: "grid",
+        breakpoints: {},
+        items: [
+          { id: "t1", widget: "text", x: 0, y: 0, w: 4, h: 1, props: { text: "Rapport DOM" } },
+        ],
+      },
+    },
+  ],
+};
+
+test("exportRender=1 d'un document du sous-ensemble : renderer DOM, puis signal prêt (P07)", async () => {
+  const { container } = renderRuntime(
+    {
+      getItem: vi.fn().mockResolvedValue(okItem),
+      getAppConfig: vi.fn().mockResolvedValue(domConfig),
+    },
+    ["/apps/9/page-1?exportRender=1"],
+  );
+  await waitFor(() => expect(document.body.getAttribute("data-export-ready")).toBe("true"));
+  const host = container.querySelector<HTMLElement>('[data-renderer="dom"]');
+  expect(host?.querySelector("gs-dom-text")?.textContent).toContain("Rapport DOM");
+  // Rapport : la grille de l'app (x/w) est rendue, pas une pile d'une colonne rognée.
+  expect(host?.style.display).toBe("grid");
+  expect(host?.className).not.toMatch(/overflow-auto|flex-col/);
+  expect(host?.querySelector<HTMLElement>("gs-dom-text")?.style.gridColumn).toBe("1 / span 4");
+});
+
+test("hors rendu d'export ou avec ?ctx=, le même document reste rendu par AppRenderer (P07)", async () => {
+  const client = {
+    getItem: vi.fn().mockResolvedValue(okItem),
+    getAppConfig: vi.fn().mockResolvedValue(domConfig),
+  };
+  const first = renderRuntime(client);
+  expect(await screen.findByText("Rapport DOM")).toBeInTheDocument();
+  expect(first.container.querySelector('[data-renderer="dom"]')).toBeNull();
+  first.unmount();
+  const second = renderRuntime(client, ["/apps/9/page-1?exportRender=1&ctx=abc"]);
+  expect(await screen.findByText("Rapport DOM")).toBeInTheDocument();
+  expect(second.container.querySelector('[data-renderer="dom"]')).toBeNull();
+});
+
+test("exportRender=1 en DOM : le signal prêt attend la lecture des sources (P07)", async () => {
+  let resolve: (page: { records: unknown[]; total: number }) => void = () => {};
+  const withSource: AppConfig = {
+    ...domConfig,
+    dataSources: [{ id: "s", type: "static", service: "core", layer: "", query: {} }],
+  };
+  renderRuntime(
+    {
+      getItem: vi.fn().mockResolvedValue(okItem),
+      getAppConfig: vi.fn().mockResolvedValue(withSource),
+      queryDataSourcePage: vi.fn(() => new Promise((r) => (resolve = r))),
+    } as Partial<ItemClient>,
+    ["/apps/9/page-1?exportRender=1"],
+  );
+  await waitFor(() => expect(document.querySelector('[data-renderer="dom"]')).not.toBeNull());
+  await new Promise((r) => setTimeout(r, EXPORT_SETTLE_MS * 2));
+  expect(document.body.getAttribute("data-export-ready")).toBeNull();
+  resolve({ records: [], total: 0 });
+  await waitFor(() => expect(document.body.getAttribute("data-export-ready")).toBe("true"));
+  expect(document.querySelector('[data-renderer="dom"] gs-dom-text')).not.toBeNull();
 });

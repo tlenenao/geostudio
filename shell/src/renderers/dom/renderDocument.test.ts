@@ -1,9 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import "../../i18n/domains/widgets";
 import { renderDocument, type DomDocument, type DomManifest } from "./renderDocument";
+
+// Tracés chargés à la demande (canvas/WebGL absents de jsdom) : on observe les appels.
+const charts = vi.hoisted(() => [] as { el: Element; option: Record<string, unknown> }[]);
+vi.mock("../../builder/echartsSetup", () => ({
+  echarts: {
+    init: (el: Element) => ({
+      setOption: (option: Record<string, unknown>) => charts.push({ el, option }),
+      resize: () => {},
+      dispose: () => {},
+    }),
+  },
+}));
+const maps = vi.hoisted(
+  () => [] as { el: Element; props: Record<string, unknown>; records: unknown[] }[],
+);
+vi.mock("./mapSurface", () => ({
+  mountMap: (el: Element, props: Record<string, unknown>, records: unknown[]) =>
+    maps.push({ el, props, records }),
+}));
 
 // Manifestes natifs réels (ADR 0042 § 4) : capacités lues dans le fichier de données du cœur.
 const CAPS = JSON.parse(
@@ -174,7 +194,7 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     renderDocument(
       container,
       doc(
-        { widget: "map", props: {} },
+        { widget: "gallery", props: {} },
         { widget: "acme.x", props: {} },
         { widget: "text", props: { text: "x" } },
       ),
@@ -182,7 +202,7 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     );
     const notes = [...container.querySelectorAll('[role="note"]')].map((n) => n.textContent);
     expect(notes).toEqual([
-      "Composant non disponible : Map",
+      "Composant non disponible : Gallery",
       "Composant non disponible : acme.x",
       "Composant non disponible : Text",
     ]);
@@ -195,5 +215,294 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     renderDocument(container, d, { manifests, data: {}, locale: "fr" });
     renderDocument(container, d, { manifests, data: {}, locale: "fr" });
     expect(container.querySelectorAll("gs-dom-text")).toHaveLength(1);
+  });
+});
+
+// P05 (ADR 0042 § 8) : widgets à effet, rendus seulement si l'hôte fournit chaque effet déclaré.
+describe("renderDocument, grille (rendu de rapport)", () => {
+  const twoSideBySide: DomDocument = {
+    layout: {
+      items: [
+        { id: "b", widget: "text", x: 6, y: 0, w: 6, h: 2, props: { text: "B" } },
+        { id: "a", widget: "text", x: 0, y: 0, w: 6, h: 3, props: { text: "A" } },
+      ],
+    },
+  };
+
+  it("grid : 12 colonnes, x/w/y/h de chaque widget respectés, ordre de lecture y puis x", () => {
+    const c = document.createElement("div");
+    renderDocument(c, twoSideBySide, { manifests, data: {}, locale: "fr", grid: true });
+    expect(c.style.display).toBe("grid");
+    expect(c.style.gridTemplateColumns).toBe("repeat(12, 1fr)");
+    const [a, b] = [...c.children] as HTMLElement[];
+    expect(a.textContent).toBe("A");
+    expect(a.style.gridColumn).toBe("1 / span 6");
+    expect(a.style.gridRow).toBe("1 / span 3");
+    expect(b.style.gridColumn).toBe("7 / span 6");
+    expect(b.style.gridRow).toBe("1 / span 2");
+  });
+
+  it("sans grid (export statique, intégration) : pile d'une colonne, aucun placement", () => {
+    const c = render(twoSideBySide);
+    expect(c.style.display).toBe("");
+    expect((c.children[0] as HTMLElement).style.gridColumn).toBe("");
+  });
+});
+
+describe("renderDocument, widgets à effet", () => {
+  const FIELDS = [
+    { name: "nom", type: "string", label: "Nom", order: 0, hidden: false, required: true },
+    {
+      name: "pop",
+      type: "integer",
+      label: "Pop",
+      order: 1,
+      hidden: false,
+      required: false,
+      min: 0,
+    },
+    { name: "ok", type: "boolean", label: "Vérifié", order: 2, hidden: false, required: false },
+    {
+      name: "motif",
+      type: "string",
+      label: "Motif",
+      order: 3,
+      hidden: false,
+      required: false,
+      visibleWhen: "ok == true",
+    },
+    { name: "secret", type: "string", label: "Caché", order: 4, hidden: true, required: false },
+  ];
+  const form = {
+    widget: "form",
+    props: { dataSourceId: "s", fields: FIELDS, submitLabel: "Créer" },
+  };
+
+  function mount(d: DomDocument, effects: Record<string, unknown>) {
+    const container = document.createElement("div");
+    document.body.replaceChildren(container);
+    renderDocument(container, d, { manifests, data: {}, locale: "fr", effects });
+    return container;
+  }
+
+  it("sans l'effet déclaré fourni par l'hôte : emplacement étiqueté (échec fermé)", () => {
+    const c = mount(doc(form, { widget: "button", props: { label: "Go" } }), {
+      openUrl: vi.fn(),
+    });
+    const notes = [...c.querySelectorAll('[role="note"]')].map((n) => n.textContent);
+    expect(notes).toEqual(["Composant non disponible : Formulaire"]);
+    expect(c.querySelector("gs-dom-button button")?.textContent).toBe("Go");
+  });
+
+  it("formulaire hors sous-ensemble DOM (géométrie, pièce jointe, mobile) : emplacement étiqueté", () => {
+    const writeFeatures = vi.fn();
+    const c = mount(
+      doc(
+        { widget: "form", props: { dataSourceId: "s", fields: FIELDS, geometryType: "Point" } },
+        {
+          widget: "form",
+          props: {
+            dataSourceId: "s",
+            fields: [{ name: "f", type: "attachment", label: "F", order: 0, hidden: false }],
+          },
+        },
+        { widget: "form", props: { dataSourceId: "s", fields: FIELDS, mobile: true } },
+        { widget: "form", props: { fields: FIELDS } },
+      ),
+      { writeFeatures },
+    );
+    expect(c.querySelectorAll('[role="note"]')).toHaveLength(4);
+    expect(c.querySelector("form")).toBeNull();
+  });
+
+  it("bouton : ouvre seulement une URL sûre, par l'effet de l'hôte", async () => {
+    const openUrl = vi.fn();
+    const c = mount(
+      doc(
+        { widget: "button", props: { label: "Site", href: "https://ex.org" } },
+        { widget: "button", props: { label: "Piège", href: "javascript:alert(1)" } },
+      ),
+      { openUrl },
+    );
+    const [ok, bad] = [...c.querySelectorAll("button")];
+    expect(ok.getAttribute("aria-label")).toBe("Site");
+    const user = userEvent.setup();
+    await user.click(ok);
+    await user.click(bad);
+    expect(openUrl.mock.calls).toEqual([["https://ex.org"]]);
+  });
+
+  it("un effet fourni par l'hôte mais non déclaré par le manifeste n'est jamais servi", async () => {
+    const openUrl = vi.fn();
+    const container = document.createElement("div");
+    document.body.replaceChildren(container);
+    const undeclared = {
+      ...manifests,
+      button: {
+        ...manifests.button,
+        capabilities: { ...manifests.button.capabilities, effects: [] },
+      },
+    };
+    renderDocument(
+      container,
+      doc({ widget: "button", props: { label: "Site", href: "https://ex.org" } }),
+      {
+        manifests: undeclared,
+        data: {},
+        locale: "fr",
+        effects: { openUrl },
+      },
+    );
+    await userEvent.setup().click(container.querySelector("button")!);
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
+  it("formulaire : champs, pertinence, validation, envoi par l'effet puis remise à zéro", async () => {
+    const writeFeatures = vi.fn().mockResolvedValue(undefined);
+    const c = mount(doc(form), { writeFeatures });
+    const f = c.querySelector("gs-dom-form form")!;
+    expect(f.getAttribute("role")).toBe("form");
+    expect(f.getAttribute("aria-label")).toBe("Formulaire");
+    expect(c.querySelector("#field-secret")).toBeNull();
+    const motif = c.querySelector("#field-motif")!.closest("label")!;
+    expect(motif.hidden).toBe(true);
+    const user = userEvent.setup();
+
+    await user.click(c.querySelector('button[type="submit"]')!);
+    expect(writeFeatures).not.toHaveBeenCalled();
+    const alert = c.querySelector('[role="alert"]')!;
+    expect(alert.getAttribute("aria-label")).toBe("1 champ à corriger");
+    expect(document.activeElement?.id).toBe("field-nom");
+    expect(c.querySelector("#field-nom")!.getAttribute("aria-invalid")).toBe("true");
+
+    await user.type(c.querySelector("#field-nom")!, "Lyon");
+    await user.type(c.querySelector("#field-pop")!, "12");
+    await user.click(c.querySelector("#field-ok")!);
+    expect(motif.hidden).toBe(false);
+    await user.click(c.querySelector('button[type="submit"]')!);
+    expect(writeFeatures).toHaveBeenCalledTimes(1);
+    const [input] = writeFeatures.mock.calls[0] as [Record<string, unknown>];
+    expect(input).toMatchObject({
+      dataSourceId: "s",
+      feature: { type: "Feature", properties: { nom: "Lyon", pop: 12, ok: true }, geometry: null },
+    });
+    expect(typeof input.idempotencyKey).toBe("string");
+    await vi.waitFor(() =>
+      expect((c.querySelector("#field-nom") as HTMLInputElement).value).toBe(""),
+    );
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("formulaire : erreurs serveur par champ, sinon message générique ; clé conservée", async () => {
+    const writeFeatures = vi
+      .fn()
+      .mockRejectedValueOnce({ errors: [{ field: "nom", message: "déjà pris" }] })
+      .mockRejectedValueOnce(new Error("boom"));
+    const c = mount(doc(form), { writeFeatures });
+    const user = userEvent.setup();
+    await user.type(c.querySelector("#field-nom")!, "Lyon");
+    await user.click(c.querySelector('button[type="submit"]')!);
+    await vi.waitFor(() => expect(c.textContent).toContain("déjà pris"));
+    expect(document.activeElement?.id).toBe("field-nom");
+    await user.click(c.querySelector('button[type="submit"]')!);
+    await vi.waitFor(() => expect(c.textContent).toContain("Échec de l'enregistrement."));
+    const keys = writeFeatures.mock.calls.map(
+      (call) => (call[0] as { idempotencyKey: string }).idempotencyKey,
+    );
+    expect(keys[0]).toBe(keys[1]);
+  });
+});
+
+// P06 (ADR 0042 § 8) : graphique et carte, sans React.
+describe("renderDocument, graphique et carte", () => {
+  it("graphique : surface nommée, tracé ECharts de l'option du widget, tableau à la demande", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    charts.length = 0;
+    const container = render(
+      doc({
+        widget: "chart",
+        props: { dataSourceId: "s", title: "Pop", categoryField: "nom", valueField: "pop" },
+      }),
+      { s: { records } },
+    );
+    const root = container.querySelector("gs-dom-chart")!.firstElementChild!;
+    expect(root.getAttribute("role")).toBe("region");
+    expect(root.getAttribute("aria-label")).toBe("Pop");
+    const surface = root.querySelector('[role="img"]')!;
+    expect(surface.getAttribute("aria-label")).toBe("Graphique de type bar, 1 séries");
+    await vi.waitFor(() => expect(charts).toHaveLength(1));
+    expect(charts[0].el).toBe(surface);
+    expect(charts[0].option.aria).toEqual({ enabled: true, decal: { show: true } });
+    const toggle = root.querySelector("button")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const panel = container.querySelector(`#${toggle.getAttribute("aria-controls")}`)!;
+    expect(panel.hasAttribute("hidden")).toBe(true);
+    await userEvent.setup().click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toBe("Masquer le tableau");
+    const cells = [...panel.querySelectorAll("th, td")].map((c) => c.textContent);
+    expect(cells).toContain("Lyon");
+    expect(cells).toContain("30");
+    // Le libellé HTML d'une catégorie reste du texte.
+    expect(panel.querySelector("b")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("graphique : états de source et comparaison de périodes hors sous-ensemble", () => {
+    const container = render(
+      doc(
+        { widget: "chart", props: { dataSourceId: "v" } },
+        { widget: "chart", props: { dataSourceId: "e" } },
+        { widget: "chart", props: { dataSourceId: "s", chartType: "line", compareEnabled: true } },
+      ),
+      { v: { records: [] }, e: { records: [], error: true }, s: { records } },
+    );
+    expect([...container.children].map((c) => c.textContent)).toEqual([
+      "Aucune donnée",
+      "Erreur de données",
+      "Composant non disponible : Graphique",
+    ]);
+  });
+
+  it("carte : surface montée avec les enregistrements de l'hôte, légende, avis d'échantillon", async () => {
+    maps.length = 0;
+    const geo = [
+      { id: 1, properties: { nom: "Lyon" }, geometry: { type: "Point", coordinates: [4.8, 45.7] } },
+    ];
+    const container = render(doc({ widget: "map", props: { dataSourceId: "s", zoom: 7 } }), {
+      s: { records: geo, total: 40 },
+    });
+    const root = container.querySelector("gs-dom-map")!.firstElementChild!;
+    expect(root.getAttribute("role")).toBe("region");
+    expect(root.getAttribute("aria-label")).toBe("Carte");
+    expect([...root.querySelectorAll("li")].map((l) => l.textContent)).toEqual(["Données"]);
+    expect(root.querySelector('[role="status"]')!.textContent).toBe("Échantillon : 1 sur 40");
+    await vi.waitFor(() => expect(maps).toHaveLength(1));
+    expect(maps[0].el.parentElement).toBe(root);
+    expect(maps[0].records).toEqual(geo);
+    expect(maps[0].props.zoom).toBe(7);
+  });
+
+  it("carte : erreur de source, et carte référencée, couches, symbologie ou popup hors sous-ensemble", () => {
+    const container = render(
+      doc(
+        { widget: "map", props: { dataSourceId: "e" } },
+        { widget: "map", props: { mapItemId: "m1" } },
+        { widget: "map", props: { layers: [{ id: "l" }] } },
+        { widget: "map", props: { symbology: { color: {} } } },
+        { widget: "map", props: { popup: { fields: [] } } },
+        { widget: "map", props: { terrain: { exaggeration: 1 } } },
+      ),
+      { e: { records: [], error: true } },
+    );
+    const texts = [...container.children].map((c) => c.textContent);
+    expect(texts[0]).toBe("Erreur de données");
+    expect(texts.slice(1)).toEqual(Array(5).fill("Composant non disponible : Carte"));
   });
 });

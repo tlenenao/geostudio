@@ -208,8 +208,8 @@ export function WidgetHost(props: {
   useLayoutEffect(() => {
     if (!bus || !manifest?.capabilities) return;
     const { events, actions } = manifest.capabilities;
-    // Extensions : contrat v1, payload typé non servi en C0 (ADR 0042 § 5).
-    const v1 = manifest.runtime?.kind === "webComponent";
+    // Extensions au contrat v1 : payload typé non servi (ADR 0042 § 5) ; v2 le sert (P08).
+    const v1 = manifest.runtime?.kind === "webComponent" && manifest.runtime.domContract !== 2;
     const strip = (l: typeof events) => (v1 ? l.map(({ name }) => ({ name })) : l);
     return bus.declare(widgetId, { events: strip(events), actions: strip(actions) });
   }, [bus, manifest, widgetId]);

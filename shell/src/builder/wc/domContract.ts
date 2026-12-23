@@ -18,3 +18,16 @@ export const DOM_CONTRACT_V1 = {
   ] as const,
   events: ["gs:ready"] as const,
 };
+
+/** Contrat DOM v2 (P08, ADR 0042 § 8), servi à une extension `sdkVersion: 2` en parallèle du v1
+ *  gelé : v1 + sélection (lecture du filtrage croisé, écriture de la sélection du widget). Les
+ *  payloads typés n'ajoutent rien au DOM : ils sont validés par le bus contre le manifeste. */
+export const DOM_CONTRACT_V2 = {
+  properties: [
+    ...DOM_CONTRACT_V1.properties,
+    "crossFilter",
+    "setSelection",
+    "clearSelection",
+  ] as const,
+  events: DOM_CONTRACT_V1.events,
+};

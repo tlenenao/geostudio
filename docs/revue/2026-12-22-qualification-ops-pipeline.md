@@ -73,3 +73,28 @@ Total : 16 Q, 16 R, 0 E.
 
 Aucun test réel n'a été exécuté pour ce document ; l'état vert de `connectors-real` est inconnu.
 La couverture « nettoyage des ressources » n'a pas été lue test par test.
+
+## Suivi P21 (2026-12-23) : état des écarts, revérifié dans le code
+
+1. **Fermé.** `connectors-real` a déjà tourné sur runner (le constat « jamais joué » ci-dessus était
+   périmé) : vert sur les 5 familles les 2026-12-22 (run 51016728153) et 2026-12-23 (run 51275716955,
+   déclenchement `pull_request`). Le cron hebdomadaire n'a encore produit aucun run planifié.
+2. **Fermé.** Un test réel dédié par op : `test_route_against_valhalla` / `test_isochrone_against_valhalla`,
+   `test_wms_returns_a_raster` / `test_wcs_returns_a_raster`, `test_image_fetch_publishes_a_raster_item` /
+   `test_web_map_tiler_cuts_png_tiles`, `test_ftps_writer_uploads_and_replaces` (vérifié par FTPS direct) /
+   `test_ftps_reader_reads_a_seeded_file` (fichier déposé par FTPS direct), et
+   `test_wfs_reads_states_through_the_pipeline_graph` (`preview_pipeline`, reader → `transform.filter`).
+   Gardé par `core/tests/test_pipeline_ops_qualification.py` : chaque op est liée à **son** test (un test
+   ne peut qualifier deux op) et l'appel de son exécuteur doit figurer dans ce test ou un de ses helpers.
+3. **Fermé dans le code** : `ReaderConnectorBlobParams` refuse tout chemin hors `s3://` (« Azure Blob et
+   GCS retirés, DATA-08 »), et `docs/guides/deploiement.md` le dit. Restent les types de secret
+   `azure_blob_credentials`/`gcs_credentials` (utilisés par d'autres surfaces que cette op).
+4. **Acté.** Les ressources créées vivent dans les conteneurs jetables de `real-services.sh` (`down`, ou
+   runner éphémère en CI) ; aucun service externe ni compte payant. Les tests ne dépendent plus de leur
+   ordre (le refus non-SELECT SQL recrée sa table) et le test FTPS supprime ses fichiers.
+5. Inchangé (ADR 0039 : mécanisme conservé).
+
+Rejeu local du 2026-12-23 (même script que la CI, `scripts/ci/real-services.sh up|env|down`) : voir le
+ledger de la tâche P21. Hors #279 : `reader.connector.rest`, `transform.httpCall`,
+`reader.connector.postgres`, `reader.landsat8`/`reader.sentinel2` parlent aussi à des services tiers sans
+figurer dans `tests/realservice/` ; les intégrer à la règle de l'ADR 0039 est à arbitrer.

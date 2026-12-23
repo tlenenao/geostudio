@@ -37,12 +37,12 @@ const item = (id: string, widget: string): WidgetItem => ({
 
 function manifest(
   selection: { emits: boolean; consumes: boolean },
-  extra: Partial<{ events: unknown[]; actions: unknown[]; kind: string }> = {},
+  extra: Partial<{ events: unknown[]; actions: unknown[]; kind: string; domContract: number }> = {},
 ): ComponentManifest {
   return {
     id: "probe",
     props: { type: "object", properties: {} },
-    runtime: { kind: extra.kind ?? "builtin" },
+    runtime: { kind: extra.kind ?? "builtin", domContract: extra.domContract },
     capabilities: {
       selection,
       events: extra.events ?? [],
@@ -186,6 +186,29 @@ test("an extension's adapted manifest is not served a typed payload", () => {
   );
   bus.emit("src", "e", { a: "not typed" });
   expect(received).toEqual([{ a: "not typed" }]);
+});
+
+test("P08 : une extension au contrat DOM v2 est servie son payload typé", () => {
+  received = [];
+  registerActor();
+  const bus = new ActionBus();
+  bus.configure([{ id: "m", from: "src", event: "e", to: "w1", action: "go" }]);
+  const typed = {
+    type: "object",
+    properties: { id: { type: "integer" } },
+    required: ["id"],
+    additionalProperties: false,
+  };
+  renderWith(
+    manifest(
+      { emits: false, consumes: false },
+      { kind: "webComponent", domContract: 2, actions: [{ name: "go", payload: typed }] },
+    ),
+    bus,
+  );
+  bus.emit("src", "e", { a: "not typed" });
+  bus.emit("src", "e", { id: 7 });
+  expect(received).toEqual([{ id: 7 }]);
 });
 
 test("manifests arriving after the first render do not remount the widget", () => {

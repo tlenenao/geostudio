@@ -8,7 +8,8 @@ export const qk = {
   collectionSchema: (id: string | undefined) => ["collection-schema", id] as const,
   collectionSharing: (...a: [] | [string | undefined]) => ["collection-sharing", ...a] as const,
   dataset: (id: string | undefined) => ["dataset", id] as const,
-  dependencies: (...a: [] | [string | undefined]) => ["dependencies", ...a] as const,
+  dependencies: (...a: [] | [string | undefined] | [string, "anonymous"]) =>
+    ["dependencies", ...a] as const,
   map: (pk: string | undefined) => ["map", pk] as const,
   notifications: (...a: unknown[]) => ["notifications", ...a] as const,
   widgetManifests: () => ["widget-manifests"] as const,

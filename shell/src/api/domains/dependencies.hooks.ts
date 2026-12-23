@@ -31,6 +31,11 @@ export function useApplyDependencyFixes(itemId: string) {
         "map",
         "pipeline",
         "dataset",
+        // REV-504 : listes d'items, vue d'impact et vérifications de publication encore montées.
+        "items",
+        "impact",
+        "publish-check",
+        "publish-check-maps",
       ])
         void queryClient.invalidateQueries({ queryKey: [key] });
     },

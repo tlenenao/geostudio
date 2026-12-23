@@ -7,6 +7,7 @@ import type { DataSource, ItemClient } from "../api/types";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { DataProvider, useDataStates, useSetFilter } from "./DataContext";
 import { AnalyticsContextProvider, useSetTimeRange } from "./AnalyticsContext";
+import { ApiError } from "../api/ApiError";
 
 const sources: DataSource[] = [
   { id: "ds1", type: "features", service: "featureserv", layer: "parcs", query: {} },
@@ -570,4 +571,26 @@ test("deux sources de même id sur des couches différentes ne partagent pas le 
   unmount();
   render(app("routes"));
   expect(screen.getByText("loading")).toBeInTheDocument();
+});
+
+test("exposes the HTTP status of a failed source (UX-08)", async () => {
+  const client = {
+    queryDataSource: vi.fn().mockRejectedValue(new ApiError(403)),
+    featuresUrl: vi.fn().mockReturnValue("https://fs/parcs/items.json"),
+  } as unknown as ItemClient;
+  function StatusProbe() {
+    const s = useDataStates()["ds1"];
+    return <p>{s?.error ? `status:${s.errorStatus}` : "pending"}</p>;
+  }
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <DataProvider sources={sources}>
+          <StatusProbe />
+        </DataProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("status:403")).toBeInTheDocument();
 });

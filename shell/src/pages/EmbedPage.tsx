@@ -6,6 +6,7 @@ import { loadRuntimeConfig } from "../config";
 import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { AppRenderer } from "../builder/AppRenderer";
+import { LiveDomDocument } from "../renderers/LiveDomDocument";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExampleWidgets } from "../builder/examples";
@@ -68,7 +69,11 @@ function EmbedAppRenderer({ itemId, title }: { itemId: string; title: string }) 
     <main className="h-screen w-screen">
       {/* REV-284(b) : titre résolu par le lien de partage (AppConfig n'en porte pas). */}
       <h1 className="sr-only">{title}</h1>
-      <AppRenderer config={query.data} mode="runtime" />
+      {/* P07 : document du sous-ensemble -> renderer DOM, sinon AppRenderer inchangé. */}
+      <LiveDomDocument
+        config={query.data}
+        fallback={<AppRenderer config={query.data} mode="runtime" />}
+      />
     </main>
   );
 }

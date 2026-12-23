@@ -195,6 +195,15 @@ export const automation = {
   "copilot.confirmWriteYes": "Confirmer",
   "copilot.confirmWriteNo": "Annuler",
   "copilot.confirmWriteMessage": "Confirmation de l'action proposée.",
+  "copilot.mountExtensionPrompt":
+    "Composant tiers « {name} » : il n'est monté qu'après votre confirmation.",
+  "copilot.mountExtensionHosts": "Contacte : {hosts}",
+  "copilot.mountExtensionEffects": "Peut : {effects}",
+  "copilot.mountExtensionButton": "Monter le composant tiers",
+  "copilot.effectWriteFeatures": "écrire des entités",
+  "copilot.effectRunJob": "lancer un traitement",
+  "copilot.effectCreateItem": "créer un élément",
+  "copilot.effectOpenUrl": "ouvrir un lien",
   "copilot.messageAria": "Message au copilote",
   "copilot.send": "Envoyer",
   "copilot.pastExchanges": "Échanges précédents ({count})",
@@ -635,6 +644,15 @@ export const automation = {
     "{n} élément utilisé n'est pas partageable par vous : voir le panneau Dépendances de cet élément.",
   "deps.suggestHiddenMany":
     "{n} éléments utilisés ne sont pas partageables par vous : voir le panneau Dépendances de cet élément.",
+  "deps.shareStatusTitle": "Éléments utilisés",
+  "deps.shareStatusOk": "Partage à jour",
+  "deps.shareStatusMissing": "Non visible pour {audience}",
+  "deps.shareStatusUnavailableOne":
+    "{n} référence est indisponible : voir le panneau Dépendances de cet élément.",
+  "deps.shareStatusUnavailableMany":
+    "{n} références sont indisponibles : voir le panneau Dépendances de cet élément.",
+  "deps.shareStatusHint":
+    "État pour le partage enregistré : après l'enregistrement, les partages manquants vous seront proposés.",
 } as const;
 
 registerMessages(automation);

@@ -61,6 +61,8 @@ export type DependencyIssue = components["schemas"]["IssueRead"];
 
 export type DependencyReport = Lineage & {
   sharingChecked: boolean;
+  /** Dépendances de rendu atteintes : les seules dont l'audience est contrôlée par le cœur. */
+  renderedDependencies: ImpactTarget[];
   /** Analyse arrêtée à la profondeur 5 : à ne jamais confondre avec une référence indisponible. */
   truncated: boolean;
   issues: DependencyIssue[];

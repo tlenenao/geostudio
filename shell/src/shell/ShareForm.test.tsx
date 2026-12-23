@@ -34,6 +34,7 @@ const depsReport = (issues: unknown[] = []) => ({
   edges: [],
   hiddenCount: 0,
   sharingChecked: true,
+  renderedDependencies: [],
   truncated: false,
   issues,
 });
@@ -478,4 +479,76 @@ test("DEPS : après Enregistrer, propose de partager une dépendance illisible p
   await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
   expect(await screen.findByRole("checkbox", { name: /Partager « Carte »/ })).toBeChecked();
   expect(onDone).not.toHaveBeenCalled();
+});
+
+test("shows the per-dependency sharing state before saving (UX-08, REV-474)", async () => {
+  server.use(
+    http.get(depsUrl, () =>
+      HttpResponse.json({
+        ...depsReport([
+          {
+            id: "i1",
+            code: "missing_access",
+            consumer: { type: "item", id: "7" },
+            dependency: { type: "item", id: "d1", title: "Ventes", resourceType: "dataset" },
+            ref: null,
+            audience: { type: "group", id: "10", name: "Équipe B" },
+            ownerName: "bob",
+            fix: null,
+          },
+          {
+            id: "i2",
+            code: "unavailable_reference",
+            consumer: { type: "item", id: "7" },
+            dependency: null,
+            ref: "x",
+            audience: null,
+            ownerName: null,
+            fix: null,
+          },
+        ]),
+        nodes: [
+          {
+            type: "item",
+            id: "d1",
+            title: "Ventes",
+            resourceType: "dataset",
+            direction: "upstream",
+          },
+          { type: "item", id: "m1", title: "Carte", resourceType: "map", direction: "upstream" },
+          // Amont non rendu (pipeline qui alimente le dataset) : audience jamais contrôlée.
+          {
+            type: "item",
+            id: "p1",
+            title: "Pipeline",
+            resourceType: "pipeline",
+            direction: "upstream",
+          },
+          {
+            type: "item",
+            id: "r1",
+            title: "Rapport",
+            resourceType: "report",
+            direction: "downstream",
+          },
+        ],
+        renderedDependencies: [
+          { type: "item", id: "d1" },
+          { type: "item", id: "m1" },
+        ],
+      }),
+    ),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  const section = await screen.findByRole("region", { name: "Éléments utilisés" });
+  const rows = within(section).getAllByRole("listitem");
+  expect(rows.map((r) => r.textContent)).toEqual([
+    "VentesNon visible pour le groupe « Équipe B »",
+    "CartePartage à jour",
+  ]);
+  expect(within(section).getByText(/1 référence est indisponible/)).toBeInTheDocument();
 });

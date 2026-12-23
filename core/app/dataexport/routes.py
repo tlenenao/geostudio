@@ -91,6 +91,16 @@ def _may_see(session: Session, user: User, job) -> bool:
     )
 
 
+def job_for_read(session: Session, user: User, collection_id: str, job_id: str):
+    """Job lisible par `user` (route de statut et outil MCP `get_export`), sinon 404."""
+    job = repo.get_job(session, job_id, user.tenant_id)
+    if job is None or job.collection_id != collection_id or not _may_see(session, user, job):
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
+    # Lecture de la collection revérifiée (404 si le droit a été retiré depuis).
+    get_collection_for_read(session, user, collection_id)
+    return job
+
+
 class CollectionExportJobStatus(BaseModel):
     id: str
     status: str
@@ -160,11 +170,7 @@ def get_collection_export_job(
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_exports_bucket),
 ) -> CollectionExportJobStatus:
-    job = repo.get_job(session, job_id, user.tenant_id)
-    if job is None or job.collection_id != collection_id or not _may_see(session, user, job):
-        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
-    # Lecture de la collection revérifiée (404 si le droit a été retiré depuis).
-    get_collection_for_read(session, user, collection_id)
+    job = job_for_read(session, user, collection_id, job_id)
     url = None
     if job.status == "done" and job.result_key:
         url = generate_presigned_get_url(

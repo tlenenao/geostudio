@@ -833,6 +833,8 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     });
     await page.goto("/embed/e2e-audit-embed-token");
     await expect(page.locator("body")).not.toContainText("Chargement");
+    // P07 : l'audit porte sur le renderer DOM (document du sous-ensemble), pas sur AppRenderer.
+    await expect(page.locator('[data-renderer="dom"] gs-dom-table')).toBeVisible();
     await runAxeAudit(page, "EmbedRoute");
   });
 

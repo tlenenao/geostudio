@@ -118,6 +118,12 @@ Chaque traducteur a son fichier `core/tests/test_genui_<format>.py`, sur le mod�
 - une **falsification** avant le commit : retirez un contrôle (orphelins, borne de profondeur,
   refus de liaison) et vérifiez qu'un test rougit.
 
+Le format doit aussi entrer dans le **corpus de conformité** `core/tests/fixtures/genui_conformance.json`,
+rejoué par `test_genui_conformance.py` contre le vrai validateur `ephemeral_ui_errors` : au moins un
+cas par nœud de la table du spike (porte de complétude), chaque motif de refus du traducteur
+atteint, une paire `equivalences` par structure partagée avec les autres formats (même UI, même
+document), et toute source du corpus donnée sous un autre format doit être refusée.
+
 Portes : `uv run ruff check . && uv run ruff format --check .`, `uv run mypy --strict app/genui`
 et `uv run lint-imports` (`app.genui` est un module feuille : il n'importe aucun paquet de
 domaine).

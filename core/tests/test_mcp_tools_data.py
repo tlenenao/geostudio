@@ -187,3 +187,67 @@ def test_search_stac_includes_the_raster_collection_when_enabled(app_client, mon
     with app_client:
         res = call_tool(app_client, "search_stac", {"limit": 5})
     assert res["type"] == "FeatureCollection" and calls == [None]
+
+
+# --- REV-545 : get_export — statut + contenu borné inline, jamais d'URL présignée ---
+
+
+class _FakeS3:
+    def __init__(self, body: bytes):
+        self.body = body
+
+    def head_object(self, Bucket, Key):  # noqa: N803
+        return {"ContentLength": len(self.body)}
+
+    def get_object(self, Bucket, Key):  # noqa: N803
+        import io
+
+        return {"Body": io.BytesIO(self.body)}
+
+
+def _finished_export(app_client, monkeypatch, fmt="geojson", cid=None):  # noqa: F811
+    from app.dataexport.models import CollectionExportJob
+
+    _no_defer(monkeypatch)
+    cid = cid or _register_incidents_collection(app_client)
+    res = call_tool(app_client, "export_collection", {"collectionId": cid, "format": fmt})
+    with app_client.session_factory() as s:
+        job = s.get(CollectionExportJob, res["jobId"])
+        job.status, job.result_key, job.filename = "done", "k/x", f"x.{fmt}"
+        s.commit()
+    return cid, res["jobId"]
+
+
+def test_get_export_returns_bounded_inline_content(app_client, monkeypatch):  # noqa: F811
+    from app.mcp.tools import data_tools
+
+    monkeypatch.setattr(data_tools, "s3_client_from_env", lambda: _FakeS3(b'{"a": 1}'))
+    with app_client:
+        cid, job_id = _finished_export(app_client, monkeypatch)
+        res = call_tool(app_client, "get_export", {"collectionId": cid, "jobId": job_id})
+    assert res["status"] == "done" and res["content"] == '{"a": 1}'
+    assert "resultUrl" not in res and "http" not in str(res)
+
+
+def test_get_export_does_not_inline_a_large_or_binary_file(app_client, monkeypatch):  # noqa: F811
+    from app.mcp.tools import data_tools
+
+    monkeypatch.setattr(data_tools, "s3_client_from_env", lambda: _FakeS3(b"x" * 10))
+    monkeypatch.setattr(data_tools, "EXPORT_INLINE_MAX_BYTES", 5)
+    with app_client:
+        cid, job_id = _finished_export(app_client, monkeypatch)
+        big = call_tool(app_client, "get_export", {"collectionId": cid, "jobId": job_id})
+        monkeypatch.setattr(data_tools, "EXPORT_INLINE_MAX_BYTES", 1000)
+        _, job2 = _finished_export(app_client, monkeypatch, fmt="gpkg", cid=cid)
+        binary = call_tool(app_client, "get_export", {"collectionId": cid, "jobId": job2})
+    assert big["content"] is None and "statusPath" in big["note"]
+    assert binary["content"] is None and "binary" in binary["note"]
+
+
+def test_get_export_unknown_job_is_not_found(app_client):  # noqa: F811
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        err = call_tool_expecting_error(
+            app_client, "get_export", {"collectionId": cid, "jobId": "nope"}
+        )
+    assert "not found" in err

@@ -15,6 +15,7 @@ import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
 import { qk } from "../api/queryKeys";
 import { keepStreaming } from "../api/sse";
+import { errorStatusOf } from "./widgets/DataError";
 
 type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
 
@@ -169,6 +170,7 @@ export function DataProvider({
       loading: r.isLoading,
       stale: r.isPlaceholderData,
       error: r.isError,
+      errorStatus: errorStatusOf(r.error),
       records: r.data?.records ?? EMPTY_RECORDS,
       total: r.data?.total ?? null,
       ...(r.data?.lake ? { lake: r.data.lake } : {}),

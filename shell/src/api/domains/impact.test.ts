@@ -14,6 +14,7 @@ test("DEPS : getDependencies lit GET /v1/items/{id}/dependencies", async () => {
         edges: [],
         hiddenCount: 0,
         sharingChecked: true,
+        renderedDependencies: [],
         truncated: false,
         issues: [],
       }),

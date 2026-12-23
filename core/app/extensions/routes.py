@@ -11,6 +11,7 @@ from app.extensions import repository as repo
 from app.extensions.schemas import (
     ExtensionCreate,
     ExtensionPatch,
+    capability_errors,
     effective_isolation,
     is_valid_integrity,
     module_origin,
@@ -51,6 +52,7 @@ def _extension_json(ext) -> dict:
         "isolation": effective_isolation(ext),
         "enabled": ext.enabled,
         "composable": ext.composable,
+        "capabilities": ext.capabilities,
     }
 
 
@@ -85,6 +87,7 @@ def register_extension(
         connect_hosts=body.connectHosts,
         img_hosts=body.imgHosts,
         isolation=body.isolation,
+        capabilities=body.capabilities.model_dump() if body.capabilities else None,
     )
     write_audit(
         session,
@@ -136,6 +139,23 @@ def patch_extension(
     )
     if nulls := [k for k in required if k in fields and fields[k] is None]:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
+    if body.capabilities is not None:
+        # Forme complète en base (exclude_unset tronquerait les valeurs par défaut imbriquées).
+        fields["capabilities"] = body.capabilities.model_dump()
+    # P08 : capacités v2 cohérentes avec l'état FINAL (contrat, noms déclarés), comme à la création.
+    final = {
+        "sdkVersion": ext.sdk_version,
+        "events": ext.events,
+        "actions": ext.actions,
+        "capabilities": ext.capabilities,
+    }
+    final.update({k: fields[k] for k in final if k in fields})
+    if final["sdkVersion"] is None:
+        final["sdkVersion"] = 1
+    if error := capability_errors(
+        final["sdkVersion"], final["events"], final["actions"], final["capabilities"]
+    ):
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, error)
     # D6 : trusted (demandé ou conservé) exige l'origine du module (nouvelle ou actuelle) dans
     # l'allowlist opérateur ; déplacer un module trusted hors de l'allowlist est aussi refusé.
     # Une édition qui ne touche ni l'un ni l'autre reste permise même si l'opérateur a retiré sa

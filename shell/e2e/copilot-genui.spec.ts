@@ -3,9 +3,18 @@
 // shell (le cœur est mocké : il émet l'opération réservée `renderEphemeralUi` qu'il aurait
 // produite après validation de `compose_ui`), puis l'alternance copilote -> édition visuelle ->
 // copilote sans perte. Le rendu de la carte passe par AppRenderer en mode preview (§ 3).
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 import { mockCopilotTurn, mockCore } from "./mocks";
 import { fulfillTyped } from "./typedRoute";
+
+const PROBE_URL = "http://localhost:4174/sandbox-probe.js";
+const PROBE_JS = readFileSync(
+  fileURLToPath(new URL("./fixtures/sandbox-probe-widget.js", import.meta.url)),
+);
+const PROBE_SRI = "sha384-" + createHash("sha384").update(PROBE_JS).digest("base64");
 
 type Doc = Record<string, unknown>;
 
@@ -254,6 +263,90 @@ test.describe("UI générative du copilote (#281, ADR 0043)", () => {
     await expect(page).toHaveURL(/\/apps\/9\/edit$/);
     // Le jeton signé et le document exact repartent tels quels (confirmWrite, § 5).
     expect(confirmBodies).toEqual([saveAs]);
+  });
+
+  test("extension tierce à connectHosts : emplacement, puis sandbox montée après confirmation (§ 4)", async ({
+    page,
+  }) => {
+    await enableCopilot(page);
+    // Confiance de l'opérateur (`trusted`) ignorée : une surface éphémère impose la sandbox (§ 3).
+    await page.route(PROBE_URL, (route) =>
+      route.fulfill({
+        body: PROBE_JS,
+        contentType: "application/javascript",
+        headers: { "Access-Control-Allow-Origin": "*" },
+      }),
+    );
+    await page.route("https://core.test/v1/extensions*", (route) =>
+      fulfillTyped(route, "/v1/extensions", "get", {
+        extensions: [
+          {
+            id: "acme.gauge",
+            tag: "sandbox-probe-widget",
+            label: "Jauge",
+            moduleUrl: PROBE_URL,
+            props: [{ name: "initial", type: "number", label: "Valeur", default: 0 }],
+            events: [],
+            actions: [],
+            defaultSize: { w: 2, h: 2 },
+            permissions: { collections: "all" },
+            sdkVersion: 1,
+            integrity: PROBE_SRI,
+            connectHosts: ["https://api.example.com"],
+            imgHosts: [],
+            isolation: "trusted",
+          },
+        ],
+      }),
+    );
+    const mount = {
+      extensionId: "acme.gauge",
+      connectHosts: ["https://api.example.com"],
+      effects: ["openUrl"],
+      mountToken: "signed-mount",
+    };
+    await mockCopilotTurn(page, () =>
+      ephemeralTurn(
+        "Voici la jauge.",
+        dashboard([
+          { id: "g1", widget: "acme.gauge", x: 0, y: 0, w: 4, h: 4, props: { initial: 3 } },
+        ]),
+        { extensionIds: ["acme.gauge"], mounts: [mount] },
+      ),
+    );
+    const confirmBodies: unknown[] = [];
+    await page.route("https://core.test/v1/copilot/turn", async (route) => {
+      confirmBodies.push(
+        (route.request().postDataJSON() as { confirmWrite?: unknown }).confirmWrite,
+      );
+      await fulfillTyped(route, "/v1/copilot/turn", "post", {
+        reply: "",
+        clientOps: [{ op: "mountExtension", args: { extensionId: "acme.gauge", uiSha256: "sha" } }],
+      });
+    });
+
+    await page.goto("/apps/1");
+    await page.getByRole("button", { name: "Poser une question" }).click();
+    await ask(page, "Montre la jauge");
+    const card = page.getByRole("region", { name: "Voici la jauge." });
+    const mountButton = card.getByRole("button", { name: "Monter le composant tiers" });
+    await expect(mountButton).toBeVisible();
+    await expect(card.getByText("Contacte : https://api.example.com")).toBeVisible();
+    await expect(card.getByText("Peut : ouvrir un lien")).toBeVisible();
+    // Rien du tiers n'est monté avant le clic.
+    await expect(card.locator("iframe")).toHaveCount(0);
+
+    await mountButton.click();
+    await expect(card.locator('iframe[sandbox][src*="/sandbox/frame.html"]')).toHaveCount(1);
+    await expect(mountButton).toBeHidden();
+    // Le jeton signé repart tel quel, lié à l'extension et au document rendu.
+    expect(confirmBodies).toEqual([
+      {
+        name: "mountExtension",
+        arguments: { extensionId: "acme.gauge", uiSha256: "sha" },
+        confirmToken: "signed-mount",
+      },
+    ]);
   });
 
   test("alternance copilote -> édition visuelle -> copilote, sans perte", async ({ page }) => {

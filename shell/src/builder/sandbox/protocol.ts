@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Protocole postMessage v1 entre le shell et la sandbox d'une extension (D6, ADR 0031).
 // Gelé avec le contrat DOM v1 : tout ajout est additif, tout retrait passe par une v2.
+// P08 : protocole v2 (contrat DOM v2, `sdkVersion: 2`), servi en parallèle. Négocié par l'enveloppe
+// de l'init (`gs: 2`) ; le salut du pont, émis avant l'init, reste en enveloppe 1. v2 = v1 +
+// `crossFilter` dans l'état + messages `setSelection`/`clearSelection` de la frame.
 import type { ExtensionManifest } from "../../api/types";
+import { isCrossFilterValue, type CrossFilterValue } from "../AnalyticsContext";
 
 export const SANDBOX_PROTOCOL = 1;
+export const SANDBOX_PROTOCOL_V2 = 2;
+export type SandboxProtocol = typeof SANDBOX_PROTOCOL | typeof SANDBOX_PROTOCOL_V2;
+
+/** Protocole d'une extension : celui de son contrat DOM (absent ou inconnu = v1 gelé). */
+export function sandboxProtocol(m: { sdkVersion?: number }): SandboxProtocol {
+  return m.sdkVersion === SANDBOX_PROTOCOL_V2 ? SANDBOX_PROTOCOL_V2 : SANDBOX_PROTOCOL;
+}
 export const SANDBOX_FRAME_PATH = "sandbox/frame.html";
 
 export type FrameManifest = {
@@ -24,21 +35,31 @@ export type FrameState = {
   theme?: unknown;
   mode: "edit" | "preview" | "runtime";
   breakpoint?: string;
+  /** v2 seulement : filtrage croisé courant, déjà soumis à `selection.consumes`. */
+  crossFilter?: unknown;
 };
 
 export type ParentMessage =
-  | { gs: 1; type: "init"; manifest: FrameManifest; state: FrameState }
-  | { gs: 1; type: "state"; state: FrameState }
-  | { gs: 1; type: "action"; name: string; payload?: unknown };
+  | { gs: SandboxProtocol; type: "init"; manifest: FrameManifest; state: FrameState }
+  | { gs: SandboxProtocol; type: "state"; state: FrameState }
+  | { gs: SandboxProtocol; type: "action"; name: string; payload?: unknown };
 
 export type FrameMessage =
   | { gs: 1; type: "hello" }
-  | { gs: 1; type: "mounted" }
-  | { gs: 1; type: "error"; message: string }
-  | { gs: 1; type: "event"; name: string; detail?: unknown }
-  | { gs: 1; type: "setVariable"; name: string; value: unknown }
-  | { gs: 1; type: "setFilter"; sourceId: string; query: Record<string, unknown> }
-  | { gs: 1; type: "navigate"; pageId: string };
+  | { gs: SandboxProtocol; type: "mounted" }
+  | { gs: SandboxProtocol; type: "error"; message: string }
+  | { gs: SandboxProtocol; type: "event"; name: string; detail?: unknown }
+  | { gs: SandboxProtocol; type: "setVariable"; name: string; value: unknown }
+  | { gs: SandboxProtocol; type: "setFilter"; sourceId: string; query: Record<string, unknown> }
+  | { gs: SandboxProtocol; type: "navigate"; pageId: string }
+  | {
+      gs: 2;
+      type: "setSelection";
+      datasetId: string;
+      field: string;
+      value: CrossFilterValue;
+    }
+  | { gs: 2; type: "clearSelection"; datasetId: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -46,32 +67,46 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 export function parseFrameMessage(
   data: unknown,
   manifest: { events?: readonly string[] },
+  protocol: SandboxProtocol = SANDBOX_PROTOCOL,
 ): FrameMessage | null {
-  if (!isRecord(data) || data.gs !== SANDBOX_PROTOCOL) return null;
+  if (!isRecord(data)) return null;
+  if (data.type === "hello") return data.gs === SANDBOX_PROTOCOL ? { gs: 1, type: "hello" } : null;
+  if (data.gs !== protocol) return null;
+  const gs = protocol;
   switch (data.type) {
-    case "hello":
     case "mounted":
-      return { gs: 1, type: data.type };
+      return { gs, type: "mounted" };
     case "error":
-      return typeof data.message === "string"
-        ? { gs: 1, type: "error", message: data.message }
-        : null;
+      return typeof data.message === "string" ? { gs, type: "error", message: data.message } : null;
     case "event":
       return typeof data.name === "string" && (manifest.events ?? []).includes(data.name)
-        ? { gs: 1, type: "event", name: data.name, detail: data.detail }
+        ? { gs, type: "event", name: data.name, detail: data.detail }
         : null;
     case "setVariable":
       return typeof data.name === "string"
-        ? { gs: 1, type: "setVariable", name: data.name, value: data.value }
+        ? { gs, type: "setVariable", name: data.name, value: data.value }
         : null;
     case "setFilter":
       return typeof data.sourceId === "string" && isRecord(data.query)
-        ? { gs: 1, type: "setFilter", sourceId: data.sourceId, query: data.query }
+        ? { gs, type: "setFilter", sourceId: data.sourceId, query: data.query }
         : null;
     case "navigate":
-      return typeof data.pageId === "string"
-        ? { gs: 1, type: "navigate", pageId: data.pageId }
+      return typeof data.pageId === "string" ? { gs, type: "navigate", pageId: data.pageId } : null;
+  }
+  if (gs !== SANDBOX_PROTOCOL_V2 || typeof data.datasetId !== "string") return null;
+  switch (data.type) {
+    case "setSelection":
+      return typeof data.field === "string" && isCrossFilterValue(data.value)
+        ? {
+            gs,
+            type: "setSelection",
+            datasetId: data.datasetId,
+            field: data.field,
+            value: data.value,
+          }
         : null;
+    case "clearSelection":
+      return { gs, type: "clearSelection", datasetId: data.datasetId };
     default:
       return null;
   }

@@ -334,6 +334,68 @@ test("dépendances non publiables listées à part, échec nommé, app non publi
   expect(patched).toEqual(["m-1"]);
 });
 
+// REV-500 : le contrôle avant publication consomme l'analyse DEPS en audience anonyme simulée —
+// une dépendance que les contrôles locaux ignorent (dataset) est signalée, sans doublon.
+test("publier signale les autres dépendances illisibles en anonyme (DEPS simulé)", async () => {
+  let audience: string | null = null;
+  const issue = (type: string, id: string, title: string) => ({
+    id: `missing_access:${type}:${id}:anonymous`,
+    code: "missing_access",
+    consumer: { type: "item", id: "7" },
+    dependency: { type, id, title, resourceType: type === "item" ? "dataset" : "collection" },
+    ref: null,
+    audience: { type: "anonymous", id: null, name: null },
+    ownerName: "alice",
+    fix: null,
+  });
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/7", () =>
+      HttpResponse.json({
+        version: 1,
+        config: {
+          kind: "app",
+          layout: { type: "grid", items: [] },
+          dataSources: [
+            { id: "ds", type: "features", layer: "coll-1" },
+            { id: "ds2", type: "features", datasetId: "ds-1" },
+          ],
+        },
+      }),
+    ),
+    http.get("https://core.test/v1/collections/coll-1/sharing", () =>
+      HttpResponse.json({ public: false, groups: [] }),
+    ),
+    http.get("https://core.test/v1/items/7/dependencies", ({ request }) => {
+      audience = new URL(request.url).searchParams.get("audience");
+      return HttpResponse.json({
+        target: { type: "item", id: "7", title: "Old", resourceType: "app" },
+        nodes: [],
+        edges: [],
+        hiddenCount: 0,
+        sharingChecked: true,
+        renderedDependencies: [],
+        truncated: false,
+        issues: [
+          issue("collection", "coll-1", "Collection 1"),
+          issue("item", "ds-1", "Mon dataset"),
+        ],
+      });
+    }),
+  );
+  render(
+    <Harness>
+      <ItemActions item={item} />
+    </Harness>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /actions/i }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Publier" }));
+  const dialog = await screen.findByRole("dialog");
+  const others = await within(dialog).findByRole("list", { name: /visiteur anonyme/i });
+  expect(within(others).getByText("Mon dataset")).toBeInTheDocument();
+  expect(within(others).queryByText("Collection 1")).toBeNull();
+  expect(audience).toBe("anonymous");
+});
+
 // Re-revue Minor 1 : une carte publique (non publiée) est déjà lisible en anonyme.
 test("une carte publique non publiée n'est ni proposée ni bloquée", async () => {
   server.use(

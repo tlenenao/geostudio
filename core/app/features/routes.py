@@ -1476,12 +1476,27 @@ def remove_feature(
     relations: Any = Depends(get_relation_hooks),
 ) -> None:
     col = _get_writable(session, user, collection_id)
+    delete_feature_core(
+        session, user, col, fid, if_match, introspect, repo, rls, masked, relations, s3
+    )
+
+
+def delete_feature_core(
+    session, user, col, fid, if_match, introspect, repo, rls, masked, relations, s3, *, check=False
+):
+    """DELETE /collections/{id}/items/{fid}, partagé avec l'outil MCP `delete_feature`.
+    `check=True` : vérifie seulement (404/412 sous RLS), sans cascade ni suppression."""
     masked = unmask_for_owner(masked, user, col)
     info = introspect(session, col.table_name)
     view_info = hide_sensitive_columns(info, col.sensitive_fields) if masked else info
-    relations.before_delete(session, user, col, fid, rls, s3)  # ARC-21 : restrict / cascade
+    if not check:
+        relations.before_delete(session, user, col, fid, rls, s3)  # ARC-21 : restrict / cascade
     with rls(session, col.tenant_id):
         _enforce_if_match(session, repo, view_info, fid, if_match)
+        if check and repo.get_feature(session, view_info, fid=fid) is None:
+            raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
+    if check:
+        return
     before = _snapshot(session, repo, info, fid)
     with rls(session, col.tenant_id):
         ok = repo.delete_feature(session, info, fid=fid)
