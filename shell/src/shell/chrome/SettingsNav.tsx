@@ -43,6 +43,7 @@ export const SETTINGS_LINKS: readonly {
     privilege: "admin.collections.manage",
   },
   { to: "/admin/harvest", labelKey: "extensions.linkHarvest", privilege: "admin.harvest.manage" },
+  { to: "/admin/webhooks", labelKey: "extensions.linkWebhooks", privilege: "automation.manage" },
   {
     to: "/admin/compliance",
     labelKey: "extensions.linkCompliance",

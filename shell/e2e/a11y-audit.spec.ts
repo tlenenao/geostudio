@@ -560,6 +560,18 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "HarvestSourcesAdminPage");
   });
 
+  test("AdminWebhooksPage (famille Administration — webhooks sortants)", async ({ page }) => {
+    await mockCore(page);
+    await mockMe(page, ADMIN_ME);
+    await page.route("https://core.test/v1/webhooks", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await route.fulfill({ json: [] });
+    });
+    await page.goto("/admin/webhooks");
+    await expect(page.getByRole("heading", { name: "Webhooks sortants" })).toBeVisible();
+    await runAxeAudit(page, "AdminWebhooksPage");
+  });
+
   // --- Tâche 7/SP-C2 (D43) : routes jusqu'ici non auditées, fixture triviale
   // (déjà mockée ailleurs par mockCore()/mocks.ts, ou réutilisant une
   // fixture d'une autre spec E2E telle quelle). -----------------------------

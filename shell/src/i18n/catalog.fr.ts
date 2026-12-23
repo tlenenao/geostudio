@@ -38,6 +38,7 @@ export const fr = {
   "docTitle.adminExtensions": "Extensions",
   "docTitle.adminCollections": "Collections",
   "docTitle.adminHarvest": "Moissonnage",
+  "docTitle.adminWebhooks": "Webhooks sortants",
   "docTitle.adminRoles": "Rôles",
   "docTitle.adminUsers": "Utilisateurs",
   "docTitle.adminCompliance": "Conformité",

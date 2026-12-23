@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Outgoing webhooks v2 (X04)**: signing secret rotation (`POST /v1/webhooks/{id}/rotate-secret`, migration 0321;
+  the previous secret also signs `X-GeoStudio-Signature-Previous`/`-V2-Previous` during a grace period), delivery log
+  filterable by status with the sent body, and an `/admin/webhooks` page (log, replay, rotation).
 - **`gs` CLI** (console script of `geostudio-client`): `health`, `import`, `export` through the core API
   (token from `GS_TOKEN` only), `backup` and `restore` through the production `backup` service (restore needs `--yes`).
 - **Python client** (`clients/python`, `geostudio-client`): generated from `core/openapi.json` (one method per

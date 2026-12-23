@@ -3,10 +3,13 @@
 création, jamais de secret dans la réponse, rejeu."""
 
 import socket
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app import db
+from app.audit.models import AuditLog
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.main import create_app
@@ -14,8 +17,9 @@ from app.outbox.models import OutboundWebhook, OutboxEvent
 from app.roles.repository import ensure_built_in_roles
 from app.secrets import crypto as secrets_crypto
 from app.secrets import repository as secrets_repo
-from app.secrets.schemas import SECRET_PAYLOAD_ADAPTER, BearerTokenPayload
+from app.secrets.schemas import SECRET_PAYLOAD_ADAPTER, BearerTokenPayload, S3CredentialsPayload
 from app.tenants.repository import get_or_create_default_tenant
+from app.users.models import User
 from app.users.repository import get_or_create_user, set_user_role
 
 KEY_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
@@ -156,3 +160,88 @@ def test_crud_and_replay_never_expose_the_secret(core_db, monkeypatch):
     assert client.post(f"/v1/webhooks/{hook['id']}/deliveries/e1/replay").status_code == 409
     assert client.delete(f"/v1/webhooks/{hook['id']}").status_code == 204
     assert client.get("/v1/webhooks").json() == []
+
+
+def _add_secret(client, name, payload):
+    with client.session_factory() as s:
+        owner = s.scalars(select(User).where(User.username == "alice")).one()
+        ct, nonce = secrets_crypto.encrypt(SECRET_PAYLOAD_ADAPTER.dump_python(payload))
+        secrets_repo.create_secret(
+            s,
+            tenant_id=owner.tenant_id,
+            created_by=owner.id,
+            name=name,
+            kind=payload.kind,
+            ciphertext=ct,
+            nonce=nonce,
+        )
+        s.commit()
+
+
+def test_rotate_secret_keeps_the_previous_one_for_a_grace_window(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=True)
+    hook = client.post("/v1/webhooks", json=_BODY).json()
+    assert hook["previousSecretName"] is None and hook["previousSecretExpiresAt"] is None
+    _add_secret(client, "sig2", BearerTokenPayload(token="newsecret"))
+    url = f"/v1/webhooks/{hook['id']}/rotate-secret"
+
+    assert client.post(url, json={"secretName": "nope"}).status_code == 422
+    assert client.post(url, json={"secretName": "sig", "graceHours": 0}).status_code == 422
+    assert client.post(url, json={"secretName": "sig2", "graceHours": 169}).status_code == 422
+
+    before = datetime.now(UTC)
+    r = client.post(url, json={"secretName": "sig2", "graceHours": 2})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "newsecret" not in r.text and "topsecret" not in r.text
+    assert (body["secretName"], body["previousSecretName"]) == ("sig2", "sig")
+    expires = datetime.fromisoformat(body["previousSecretExpiresAt"])
+    assert timedelta(hours=2) <= expires - before < timedelta(hours=2, minutes=1)
+    with client.session_factory() as s:
+        audit = s.scalars(select(AuditLog).where(AuditLog.action == "webhook.rotate_secret")).one()
+        assert audit.object_id == hook["id"]
+        assert audit.payload == {"secretName": "sig2", "previousSecretName": "sig", "graceHours": 2}
+
+    # graceHours=0 : coupure immédiate (fuite suspectée), aucune signature précédente
+    r = client.post(url, json={"secretName": "sig", "graceHours": 0})
+    assert r.status_code == 200
+    assert (r.json()["secretName"], r.json()["previousSecretName"]) == ("sig", None)
+
+
+def test_rotate_requires_a_bearer_token(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=True)
+    hook = client.post("/v1/webhooks", json=_BODY).json()
+    _add_secret(client, "s3", S3CredentialsPayload(awsAccessKeyId="a", awsSecretAccessKey="b"))
+    r = client.post(f"/v1/webhooks/{hook['id']}/rotate-secret", json={"secretName": "s3"})
+    assert r.status_code == 422
+
+
+def test_rotate_requires_the_automation_privilege(core_db, monkeypatch):
+    reader = _client(core_db, monkeypatch, admin=False)
+    assert (
+        reader.post("/v1/webhooks/x/rotate-secret", json={"secretName": "sig"}).status_code == 403
+    )
+
+
+def test_delivery_journal_filters_by_status_and_shows_the_payload(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=True)
+    hook = client.post("/v1/webhooks", json=_BODY).json()
+    with client.session_factory() as s:
+        tenant_id = s.get(OutboundWebhook, hook["id"]).tenant_id
+        for i, status in enumerate(("delivered", "failed", "pending")):
+            s.add(
+                OutboxEvent(
+                    id=f"e{i}",
+                    tenant_id=tenant_id,
+                    webhook_id=hook["id"],
+                    event_type="item.created",
+                    payload={"event": "item.created", "itemId": f"i{i}"},
+                    status=status,
+                )
+            )
+        s.commit()
+    base = f"/v1/webhooks/{hook['id']}/deliveries"
+    assert len(client.get(base).json()) == 3
+    failed = client.get(base, params={"status": "failed"}).json()
+    assert [(d["id"], d["payload"]["itemId"]) for d in failed] == [("e1", "i1")]
+    assert client.get(base, params={"status": "bogus"}).status_code == 422

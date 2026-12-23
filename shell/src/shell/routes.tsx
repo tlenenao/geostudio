@@ -100,6 +100,9 @@ const CollectionsAdminPage = lazy(() =>
 const HarvestSourcesAdminPage = lazy(() =>
   import("../pages/HarvestSourcesAdminPage").then((m) => ({ default: m.HarvestSourcesAdminPage })),
 );
+const AdminWebhooksPage = lazy(() =>
+  import("../pages/AdminWebhooksPage").then((m) => ({ default: m.AdminWebhooksPage })),
+);
 const RolesAdminPage = lazy(() =>
   import("../pages/RolesAdminPage").then((m) => ({ default: m.RolesAdminPage })),
 );
@@ -380,6 +383,14 @@ function routeElements() {
               deniedMessage={t("routes.adminOnly")}
             >
               <HarvestSourcesAdminPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/admin/webhooks"
+          element={
+            <RequirePrivilege privilege="automation.manage" deniedMessage={t("routes.adminOnly")}>
+              <AdminWebhooksPage />
             </RequirePrivilege>
           }
         />
