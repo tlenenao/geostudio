@@ -87,6 +87,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "toast.reportScheduleCreated": "Scheduled report created",
   "toast.reportScheduleSaved": "Scheduled report saved",
 
+  "account.installApp": "Install the app",
   "account.menu": "Account",
   "account.roleAdmin": "Administrator",
   "account.roleAnalyst": "Analyst",

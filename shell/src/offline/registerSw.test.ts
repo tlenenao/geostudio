@@ -61,3 +61,23 @@ test("mise à jour en attente : annoncée ; apply() demande SKIP_WAITING et rech
   swListeners.controllerchange();
   expect(reload).toHaveBeenCalled();
 });
+
+test("F08 : un onglet resté ouvert revérifie la version quand il redevient visible", async () => {
+  const { reg } = fakeSw({ controller: true });
+  const update = vi.fn().mockResolvedValue(undefined);
+  Object.assign(reg, { update });
+  vi.stubEnv("PROD", true);
+  const docListeners: Record<string, () => void> = {};
+  vi.stubGlobal("document", {
+    readyState: "complete",
+    visibilityState: "hidden",
+    addEventListener: (n: string, h: () => void) => void (docListeners[n] = h),
+  });
+  registerServiceWorker(vi.fn());
+  await flush();
+  docListeners.visibilitychange();
+  expect(update).not.toHaveBeenCalled(); // caché : rien
+  (document as { visibilityState: string }).visibilityState = "visible";
+  docListeners.visibilitychange();
+  expect(update).toHaveBeenCalledTimes(1);
+});

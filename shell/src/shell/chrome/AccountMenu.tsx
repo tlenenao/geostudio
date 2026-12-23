@@ -6,6 +6,7 @@ import { Avatar } from "../../ui/kit/Avatar";
 import { Popover } from "../../ui/kit/Popover";
 import { Badge } from "../../ui/kit/Badge";
 import { t } from "../../i18n";
+import { useInstallPrompt } from "../../offline/installPrompt";
 
 function initials(username: string): string {
   return username.slice(0, 2).toUpperCase();
@@ -15,6 +16,7 @@ export function AccountMenu() {
   const { username, signOut } = useAuth();
   const meQuery = useMe();
   const label = username ?? "";
+  const install = useInstallPrompt();
 
   return (
     <Popover
@@ -34,6 +36,11 @@ export function AccountMenu() {
           <span className="font-medium text-ink">{label}</span>
           <Badge>{roleLabel(meQuery.data)}</Badge>
         </div>
+        {install && (
+          <button className="text-left text-sm text-ink-2 hover:text-ink" onClick={install}>
+            {t("account.installApp")}
+          </button>
+        )}
         <button className="text-left text-sm text-ink-2 hover:text-ink" onClick={signOut}>
           {t("account.signOut")}
         </button>

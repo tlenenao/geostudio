@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -125,6 +125,27 @@ test(
     renderMenu();
     await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
     expect(await screen.findByText("Cartographe")).toBeInTheDocument();
+  },
+  OPEN_TIMEOUT,
+);
+
+test(
+  "F08 : « Installer l'application » proposé seulement après beforeinstallprompt, ouvre la boîte native une fois",
+  async () => {
+    server.use(http.get("https://core.test/v1/me", () => meResponse()));
+    renderMenu();
+    await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
+    await screen.findByText("alice");
+    expect(screen.queryByRole("button", { name: "Installer l'application" })).toBeNull();
+
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
+    act(() => void window.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true); // pas de mini-barre imposée par le navigateur
+
+    await userEvent.click(await screen.findByRole("button", { name: "Installer l'application" }));
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Installer l'application" })).toBeNull();
   },
   OPEN_TIMEOUT,
 );
