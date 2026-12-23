@@ -455,7 +455,7 @@ def test_helm_chart_is_pushed_to_ghcr_as_oci_with_the_tag_version():
 def test_release_runs_the_upgrade_test_from_v0_2_and_from_the_previous_release():
     jobs = _load("release.yml")["jobs"]
     prev = " ".join(s.get("run", "") for s in jobs["prev-tags"]["steps"])
-    assert "v0.2.0" in prev and "--sort=-v:refname" in prev
+    assert "v0.2.0" in prev and "scripts/ci/install-tag.sh" in prev
     up = jobs["upgrade-test"]
     assert up["uses"] == "./.github/workflows/upgrade-test.yml"
     assert up["strategy"]["matrix"]["from"] == "${{ fromJSON(needs.prev-tags.outputs.froms) }}"
@@ -685,3 +685,45 @@ def test_upgrade_test_concurrency_group_separates_the_matrix_legs():
     `github.run_id` ; sans `inputs.from` dans le groupe, elles se sérialisent."""
     group = _load("upgrade-test.yml")["concurrency"]["group"]
     assert "inputs.from" in group
+
+
+def _prev_tags(tmp_path, tags, published, ref):
+    """R02 : exécute l'étape `prev-tags` de release.yml dans un dépôt jetable, registre simulé."""
+    repo = tmp_path / "repo"
+    (repo / "scripts/ci").mkdir(parents=True)
+    shutil.copy(REPO / "scripts/ci/install-tag.sh", repo / "scripts/ci/install-tag.sh")
+    git = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    for t in tags:
+        subprocess.run([*git, "tag", t], check=True)
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    ok = " ".join(f"ghcr.io/tlenenao/geostudio-core:{t}" for t in published)
+    fake = f'#!/bin/sh\nfor i in {ok}; do [ "$3" = "$i" ] && exit 0; done\nexit 1\n'
+    (bin_ / "docker").write_text(fake)
+    (bin_ / "docker").chmod(0o755)
+    out = tmp_path / "out"
+    env = {
+        "PATH": f"{bin_}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "GITHUB_REF_NAME": ref,
+        "GITHUB_OUTPUT": str(out),
+    }
+    run = _load("release.yml")["jobs"]["prev-tags"]["steps"][-1]["run"]
+    subprocess.run(["bash", "-e", "-c", run], cwd=repo, env=env, check=True, capture_output=True)
+    return out.read_text().strip()
+
+
+def test_prev_tags_skips_a_previous_release_without_published_images(tmp_path):
+    # R02 (V5) : v0.6.0 tagué sans images (porte de release rouge) ne doit pas devenir le N-1
+    # de v0.7.0 : la montée échouerait au premier `docker run` (exit 125, cf. #273).
+    tags = ["v0.2.0", "v0.5.0", "v0.6.0", "v0.7.0"]
+    out = _prev_tags(tmp_path, tags, ["v0.2.0", "v0.5.0"], "v0.7.0")
+    assert out == 'froms=["v0.2.0", "v0.5.0"]'
+
+
+def test_prev_tags_never_picks_the_tag_being_released_even_if_its_images_exist(tmp_path):
+    # Un retag après publication partielle : les images de v0.6.0 existent déjà.
+    out = _prev_tags(tmp_path, ["v0.2.0", "v0.6.0"], ["v0.2.0", "v0.6.0"], "v0.6.0")
+    assert out == 'froms=["v0.2.0"]'

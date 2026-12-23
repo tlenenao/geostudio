@@ -15,7 +15,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from scripts.check_published_images import (  # noqa: E402
     _fetch_token,
     check_all,
+    check_platforms,
+    platforms_of_index,
     release_images,
+    release_platforms,
 )
 
 
@@ -100,3 +103,34 @@ def test_fetch_token_stays_anonymous_when_github_token_is_unset(monkeypatch):
 
     assert token == "fake-token"
     assert "Authorization" not in captured["headers"]
+
+
+def test_release_platforms_reads_the_matrix_platforms():
+    # R02 (V5) : chaque image de la matrice est déclarée amd64 + arm64.
+    platforms = release_platforms()
+    assert set(platforms) == set(release_images())
+    assert all(p == {"linux/amd64", "linux/arm64"} for p in platforms.values())
+
+
+def test_check_platforms_reports_an_image_published_without_arm64():
+    # R02 (V5) : un tag publié amd64 seul passait la porte (HEAD sur l'index = existe).
+    expected = {
+        "geostudio-core": {"linux/amd64", "linux/arm64"},
+        "geostudio-shell": {"linux/amd64", "linux/arm64"},
+    }
+    published = {"geostudio-core": expected["geostudio-core"], "geostudio-shell": {"linux/amd64"}}
+    bad = check_platforms(expected, "v0.6.0", fetcher=lambda image, tag: published[image])
+    assert bad == ["geostudio-shell (linux/arm64)"]
+
+
+def test_platforms_of_index_ignores_attestation_manifests():
+    # buildx attache des manifestes d'attestation en `unknown/unknown` à l'index.
+    index = {
+        "manifests": [
+            {"platform": {"os": "linux", "architecture": "amd64"}},
+            {"platform": {"os": "linux", "architecture": "arm64", "variant": "v8"}},
+            {"platform": {"os": "unknown", "architecture": "unknown"}},
+        ]
+    }
+    assert platforms_of_index(index) == {"linux/amd64", "linux/arm64"}
+    assert platforms_of_index({"config": {}}) == set()  # manifeste mono-arch, pas un index

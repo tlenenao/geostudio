@@ -49,6 +49,15 @@ test("installation à froid : connexion OIDC réelle puis création d'une carte"
   await page.fill("#totp", totp(secret));
   if (await page.locator("#userLabel").count()) await page.fill("#userLabel", "cold-install");
   await page.click('input[type="submit"], button[type="submit"]');
+  // R07 (premier rejeu réel) : le compte de l'installeur n'a ni prénom ni nom, Keycloak
+  // (VERIFY_PROFILE) les exige ensuite. Un humain remplit ce formulaire : la porte aussi.
+  const firstName = page.locator("#firstName");
+  await Promise.race([bearer, firstName.waitFor({ timeout: 60_000 })]);
+  if (await firstName.isVisible()) {
+    await firstName.fill("Cold");
+    await page.fill("#lastName", "Install");
+    await page.click('input[type="submit"], button[type="submit"]');
+  }
   const authorization = (await bearer).headers().authorization;
   await me;
 

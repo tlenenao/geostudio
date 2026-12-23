@@ -94,6 +94,7 @@ def _repair_geometry(geom: BaseGeometry, where: str) -> BaseGeometry:
     par make_valid au lieu de faire échouer tout le fichier. make_valid peut renvoyer une
     GeometryCollection mêlant dimensions : on ne garde que les parties de la dimension
     d'origine. Résultat vide/dégénéré -> rejet explicite (pas de perte silencieuse)."""
+    _require_finite(geom, where)
     if geom.is_valid:
         return geom
     dim = _DIM.get(geom.geom_type, 0)
@@ -106,10 +107,21 @@ def _repair_geometry(geom: BaseGeometry, where: str) -> BaseGeometry:
     return fixed
 
 
+def _require_finite(geom: BaseGeometry, where: str) -> None:
+    """T03 (fuzzing) : NaN/Infinity (littéraux JSON, `1e999`, WKT `nan`, GPX `lat="nan"`)
+    font lever make_valid (GEOSException, hors d'IngestionParseError) ou, en WKT, entreraient
+    tels quels en base. Refus explicite avant toute opération GEOS."""
+    if not np.isfinite(shapely.get_coordinates(geom)).all():  # Z abandonné (force_2d)
+        raise IngestionParseError(f"{where} : coordonnées non finies (NaN ou infini)")
+
+
 _LAT_NAMES = {"lat", "latitude", "y"}
 _LON_NAMES = {"lon", "lng", "longitude", "x"}
 _WGS84 = pyproj.CRS.from_epsg(4326)
-_OGR_ERRORS = (DataSourceError, DataLayerError)
+# T03 (fuzzing) : pyogrio décode les noms de champs/couches selon le .cpg du Shapefile ;
+# un octet hors de cet encodage lève UnicodeDecodeError, pas une erreur OGR. Un .prj non
+# UTF-8 fait lever UnboundLocalError à pyogrio 0.13 (_io.pyx, lecture du WKT du CRS).
+_OGR_ERRORS = (DataSourceError, DataLayerError, UnicodeDecodeError, UnboundLocalError)
 # Message GDAL brut volontairement écarté (chemin temporaire serveur, jargon).
 _UNREADABLE = (
     "fichier illisible ou format non reconnu — vérifiez que le fichier n'est pas vide ni corrompu"
@@ -214,14 +226,17 @@ def extract_geometry(row: dict, mode: GeometryMode) -> tuple[BaseGeometry | None
     if raw_wkt is None or (isinstance(raw_wkt, str) and raw_wkt.strip() == ""):
         raise IngestionParseError(f"WKT invalide ('{raw_wkt}') : valeur manquante")
     try:
-        geom = shapely.from_wkt(raw_wkt)
+        with np.errstate(over="ignore", invalid="ignore"):  # nan/1e999 : _require_finite
+            geom = shapely.from_wkt(raw_wkt)
     except (ShapelyError, TypeError) as exc:
         raise IngestionParseError(f"WKT invalide ('{raw_wkt}') : {exc}") from exc
+    _require_finite(geom, f"WKT invalide ('{raw_wkt}')")
     rest = {k: v for k, v in row.items() if k != mode.wkt_field}
     return geom, rest
 
 
 _JSON_WS = json.decoder.WHITESPACE  # type: ignore[attr-defined]
+_JSON_TOO_DEEP = "JSON trop profondément imbriqué"
 
 
 def _iter_geojson_features(text: str) -> Iterator[object]:
@@ -297,8 +312,9 @@ def _geojson_feature(i: int, feature: object) -> tuple[BaseGeometry, dict]:
     if geometry is None:
         raise IngestionParseError(f"feature {i} : géométrie manquante")
     try:
-        geom = shape(geometry)
-    except (ValueError, AttributeError, KeyError, TypeError, ShapelyError) as exc:
+        with np.errstate(over="ignore", invalid="ignore"):  # NaN/inf : _require_finite
+            geom = shape(geometry)
+    except (ValueError, AttributeError, KeyError, IndexError, TypeError, ShapelyError) as exc:
         raise IngestionParseError(f"feature {i} : géométrie invalide ({exc})") from exc
     geom = _repair_geometry(geom, f"feature {i}")
     properties = feature.get("properties")
@@ -323,6 +339,8 @@ def parse_geojson(content: Source) -> Iterator[tuple[BaseGeometry, dict]]:
             yield _geojson_feature(i, feature)
     except json.JSONDecodeError as exc:
         raise IngestionParseError(f"JSON invalide : {exc}") from exc
+    except RecursionError as exc:  # T03 : le décodeur JSON et shape() sont récursifs
+        raise IngestionParseError(_JSON_TOO_DEEP) from exc
 
 
 def parse_csv_latlon(
@@ -884,6 +902,8 @@ def _parse_jsonlines_rows(
             row = json.loads(line)
         except json.JSONDecodeError as exc:
             raise IngestionParseError(f"ligne {i} : JSON invalide ({exc})") from exc
+        except RecursionError as exc:
+            raise IngestionParseError(f"ligne {i} : {_JSON_TOO_DEEP}") from exc
         if not isinstance(row, dict):
             raise IngestionParseError(f"ligne {i} : chaque ligne doit être un objet JSON")
         row = {
@@ -926,6 +946,8 @@ def read_jsonlines_header_fields(content: bytes, sample_lines: int = 20) -> list
             row = json.loads(line)
         except json.JSONDecodeError as exc:
             raise IngestionParseError(f"JSON invalide dans l'échantillon : {exc}") from exc
+        except RecursionError as exc:
+            raise IngestionParseError(_JSON_TOO_DEEP) from exc
         if isinstance(row, dict):
             row = _rename_reserved_property_keys(row, "jsonl")
             for key in row:

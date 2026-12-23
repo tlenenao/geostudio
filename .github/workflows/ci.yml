@@ -305,8 +305,9 @@ jobs:
       # Risques acceptés (décision du propriétaire, 2026-12-22), sans correctif publié.
       # Chaque --ignore-vuln est justifié ici et expire : test_supply_chain_guards.py échoue
       # passé PIP_AUDIT_EXPIRES. Retirer dès qu'un correctif existe.
-      # - orjson 3.13.0 (dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt
-      #   (connecteurs de pipelines), jamais importé par app/ ; aucun correctif amont.
+      # - orjson (<= 3.13.0, dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt,
+      #   qui l'importe en dur ; app/pipelines force DLT_USE_JSON=simplejson (R09), les données
+      #   des connecteurs n'y passent jamais. Aucun correctif amont (docs/supply-chain.md).
       # - pillow CVE-2026-137940 : ImageMath uniquement ; app/ows/render.py n'utilise que
       #   Image et ImageDraw (inatteignable).
       # PIP_AUDIT_EXPIRES: 2027-03-01
@@ -419,7 +420,7 @@ jobs:
       - run: npm run format:check
       # M04 (#276) : fichiers orphelins et dépendances inutilisées (config : knip.jsonc).
       - run: npx --yes knip@6.57.0 --no-progress --include files,dependencies,unlisted
-      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs scripts/check-coverage.test.mjs scripts/strip-openapi-extensions.test.mjs
+      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs scripts/check-coverage.test.mjs scripts/strip-openapi-extensions.test.mjs scripts/check-visual-image.test.mjs
       - run: npx vitest run --config scripts/vitest.scripts.config.mjs
       - run: node --test ../sdk/build.test.mjs
       - run: npm pack --dry-run
@@ -453,6 +454,34 @@ jobs:
       - run: npm run build:export-runtime
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+
+  # T01 : régression visuelle, hors de `npm run e2e` — les références PNG ne valent que
+  # dans l'image où elles ont été générées (polices de repli, anticrénelage). Image épinglée
+  # sur la version @playwright/test du lockfile (garde : scripts/check-visual-image.test.mjs) ;
+  # régénération locale : shell/scripts/e2e-visual-docker.sh --update-snapshots.
+  shell-visual:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run e2e:visual
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shell-visual-diff
+          path: shell/test-results/
 
   shell-e2e-oidc:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

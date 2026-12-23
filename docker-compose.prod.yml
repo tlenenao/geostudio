@@ -390,8 +390,9 @@ services:
       - backup-work:/backup/work
     # P27.08 : fraîcheur — `.last_success` est touché par backup.sh après un
     # succès COMPLET (envoi hors-site compris s'il est configuré). Plus vieux
-    # que 26 h (1560 min) = unhealthy. start_period couvre le premier cycle
-    # (planifié une fois par jour, BACKUP_HOUR). Pas de règle Grafana : le
+    # que 26 h (1560 min) = unhealthy. Une instance neuve sauvegarde dès le
+    # démarrage (O02, entrypoint) ; start_period couvre un premier cycle en
+    # échec qui n'a encore rien écrit. Pas de règle Grafana : le
     # profil observability ne scrape pas l'état Docker — l'alerte part de
     # l'entrypoint (BACKUP_ALERT_WEBHOOK_URL) quand un jour est abandonné.
     healthcheck:

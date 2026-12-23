@@ -112,3 +112,16 @@ async def test_verified_mcp_token_gets_its_own_limiter_key(monkeypatch, rsa_keyp
     assert caller_key(f"Bearer {forged}", "127.0.0.1") == "anon:127.0.0.1"
     assert await mcp_auth.KeycloakTokenVerifier().verify_token(token) is not None
     assert caller_key(f"Bearer {token}", "127.0.0.1") == "user:mcp:sub-123"
+
+
+@pytest.mark.anyio
+async def test_keycloak_verifier_rejects_a_token_without_sub(monkeypatch, rsa_keypair):
+    # REV-457 : un client Keycloak sans le scope `basic` émet des jetons signés sans `sub`.
+    private_key, public_key = rsa_keypair
+    monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")
+    monkeypatch.setenv("CORE_MCP_AUDIENCE", "geostudio-mcp")
+    monkeypatch.setattr(mcp_auth, "_jwks_client", lambda: _FakeJWKSClient(public_key))
+    payload = {"aud": "geostudio-mcp", "iss": "https://keycloak.example/realms/geostudio"}
+    token = jwt.encode(payload, private_key, algorithm="RS256")
+
+    assert await mcp_auth.KeycloakTokenVerifier().verify_token(token) is None

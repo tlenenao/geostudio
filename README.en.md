@@ -72,7 +72,7 @@ writes; see the variable in `.env.example`.
 
 ## Try it in five minutes
 
-Prerequisites: Docker 24+. To contribute: Node 26 and [uv](https://docs.astral.sh/uv/) (see `CONTRIBUTING.md`).
+Prerequisites: Docker 24+ and openssl. To contribute: Node 26 and [uv](https://docs.astral.sh/uv/) (see `CONTRIBUTING.md`).
 
 ```bash
 ./scripts/bootstrap-env.sh

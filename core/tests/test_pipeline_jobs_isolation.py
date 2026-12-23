@@ -275,7 +275,10 @@ def test_cancel_of_a_blocked_run_kills_it_after_grace(real_env, monkeypatch):
 def test_killed_run_with_checkpoints_is_resumable_and_never_auto_retried(real_env, monkeypatch):
     app, Session, tenant = real_env
     _set_retry(Session, tenant, max_retries=2)
-    monkeypatch.setenv("CORE_PIPELINES_RUN_TIMEOUT_S", "2")
+    # R01 : l'enfant doit avoir écrit son point de reprise avant d'être tué ; sous la
+    # charge du test-gate (suite complète en un process), ses seuls imports ont pris
+    # ~2 s, et 2 s de délai le tuaient avant le manifest (resumable False).
+    monkeypatch.setenv("CORE_PIPELINES_RUN_TIMEOUT_S", "10")
     _setenv(monkeypatch, "CORE_ETL_KILL_GRACE_S", "1")
     monkeypatch.setattr(pipeline_jobs, "_run_pipeline_child", targets.checkpoint_then_block)
     run_id = _new_run(Session, tenant)

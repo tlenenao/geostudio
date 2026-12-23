@@ -81,4 +81,5 @@ nav:
       - Authentification et sessions: securite/authentification-et-sessions.md
       - Matrice d'autorisation: securite/matrice-autorisation.md
       - Inventaire cryptographique: securite/inventaire-cryptographique.md
+      - Flux, données et budgets: securite/flux-et-donnees.md
   - Processus de développement: PROCESSUS.md

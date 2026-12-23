@@ -15,7 +15,7 @@ export default defineConfig({
   // `page.route` des mocks ; seul `collect-offline.spec.ts` le réautorise.
   use: { baseURL: `http://localhost:${PORT}`, locale: "fr-FR", serviceWorkers: "block" },
   retries: 0, // QDC-07 : jamais de réessai ; instable = quarantaine datée
-  grepInvert: quarantineGrepInvert(),
+  grepInvert: quarantineGrepInvert("e2e"),
   // Tâche 36 (SP-C6, D16) : la suite existante n'avait aucun tableau
   // `projects` (un seul projet implicite, chromium desktop). On l'explicite
   // ici pour ajouter un second projet mobile tactile SANS dupliquer
@@ -26,11 +26,14 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      // visual-regression : références liées à l'image Playwright épinglée
+      // (polices de repli, anticrénelage) -> `npm run e2e:visual`, jamais ici.
       testIgnore: [
         /map-touch\.spec\.ts/,
         /touch-map\.spec\.ts/,
         /mobile-shared-dashboard\.spec\.ts/,
         /e2e\/journeys\//,
+        /visual-regression\.spec\.ts/,
       ],
     },
     {

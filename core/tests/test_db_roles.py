@@ -16,6 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
 from alembic import command
+from app.collections.ddl import _GEO_LIMIT_FUNCTION_SQL
 from scripts import db_roles
 from scripts.db_roles import RoleNames
 from scripts.ensure_procrastinate_schema import ensure_schema
@@ -228,6 +229,8 @@ def legacy_v02_instance(role_sandbox, monkeypatch):
         )
         conn.execute(sa.text("INSERT INTO user_entity VALUES ('k1', 'r1')"))
         conn.execute(sa.text("CREATE TABLE databasechangelog (id varchar(255))"))
+        # v0.2 : le runtime (superutilisateur) créait la fonction à la 1re collection géo.
+        conn.execute(sa.text(_GEO_LIMIT_FUNCTION_SQL))
     eng.dispose()
     return role_sandbox
 
@@ -292,6 +295,9 @@ def test_runtime_can_write_platform_tables_after_transfer(legacy_v02_instance):
             "INSERT INTO procrastinate_jobs (queue_name, task_name) VALUES ('etl', 'sec.test')"
         )
         assert conn.execute("SELECT count(*) FROM legacy_coll").fetchone()[0] == 0
+        # R02 (V5) : montée réelle v0.2.0 -> edge, 1er import GeoJSON en échec « must be owner
+        # of function app_geo_limit » (ensure_geo_limit_policy la recrée au runtime).
+        conn.execute(_GEO_LIMIT_FUNCTION_SQL)
 
 
 def test_transfer_is_idempotent(legacy_v02_instance):

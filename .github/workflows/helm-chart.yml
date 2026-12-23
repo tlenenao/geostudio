@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   lint-and-render:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,6 +54,7 @@ jobs:
         run: uv run pytest tests/test_helm_chart.py -q --no-cov
 
   kind-smoke:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     needs: lint-and-render
     runs-on: ubuntu-latest
     timeout-minutes: 35

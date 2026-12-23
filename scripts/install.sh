@@ -996,7 +996,7 @@ print_summary() {
     proxy) echo "  - Proxy amont : https://${PUBLIC_HOST} → http://$(env_value GEOSTUDIO_HTTP_BIND) en transmettant Host, X-Forwarded-For et X-Forwarded-Proto: https." ;;
   esac
   echo "  - Se connecter avec le compte admin (mot de passe temporaire affiché ci-dessus, à changer)."
-  echo "  - Sauvegarde quotidienne à $(env_value BACKUP_HOUR)h UTC (RPO 24 h) ; PITR en option : docs/runbooks/2026-12-06-pitr-archivage-wal.md."
+  echo "  - Première sauvegarde lancée dès maintenant (docker compose logs backup), puis quotidienne à $(env_value BACKUP_HOUR)h UTC (RPO 24 h) ; PITR en option : docs/runbooks/2026-12-06-pitr-archivage-wal.md."
   echo "  - Conserver une copie de .env en lieu sûr, hors de cette machine."
 }
 

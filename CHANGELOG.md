@@ -167,8 +167,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   metrics, null on a zero denominator, also as an inline `{agg: "ratio"}` aggregate measure), named `dimensions`
   (field + optional time bucket, queried with `dimensions: [key]`), and app export of statistics sources using
   named metrics or dimensions (resolved into explicit measures at freeze time); ArcGIS datasets stay non-exportable.
+- **Network flows, data classification and cost budgets (O09, REV-439, REV-427)** (`docs/securite/flux-et-donnees.md`):
+  inbound/internal/outbound flows, four sensitivity levels with their protection requirements, and every costly
+  function with its rate-limit group, server bound and client timeout; completeness enforced by CI.
+- **PITR restore drill (O04)** (`scripts/replay/pitr-drill.sh`, job `pitr` of `restore-drill.yml`): weekly
+  point-in-time restore on the real WAL-archiving overlay, from the encrypted archive only; fails if a row written
+  after the target survives.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
+- **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights
+  series (gates V10/V13), night by night with missed nights flagged, in its run summary; a red night still opens the issue.
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
 - **Security self-assessment** (`docs/securite/auto-evaluation-1.0.md`) and the persona evaluation protocol
   (`docs/revue/personas-1.0/`).
@@ -203,6 +211,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bulk writes notify webhooks (GEO-22, REV-550)**: an append import or a `writer.collection` run now emits one
   aggregated `feature.changed` (`op: "bulk"`, `fid: null`, `source`, `inserted`/`updated`/`deleted`, `runId`),
   same creator read filter as per-feature events; nothing when no row changed.
+
+### Fixed
+
+- **Import parsers fuzzed (T03)** (`core/tests/test_ingestion_fuzz.py`): deeply nested JSON, NaN/infinite
+  coordinates (GeoJSON, WKT, GPX/KML) and Shapefile field names outside their `.cpg` encoding now fail the
+  import with an explicit message instead of the generic internal error.
+- **Helm HA replay on Kubernetes (O08)**: `core` and `shell` pods get a 5 s `preStop` drain (a `rollout
+  restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
+  `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
+  `scripts/replay/ha-k8s.sh`.
+- **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
+  it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
+- **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
+  goes through orjson (GHSA-x24x-6cph-g679, critical, no upstream fix); unfixable alerts are dismissed in writing
+  in `docs/supply-chain.md`.
+- **OIDC token without `sub` (R06, REV-457)**: a correctly signed token lacking `sub` now gets 401 on the REST API
+  and `/mcp` instead of a 500. The nightly real-stack run also attacks token validation (`scripts/ci/dast-oidc.sh`).
+- **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
+  current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
+  owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.
 
 ### Changed
 
@@ -244,6 +272,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
+- **Backup from installation (O02, #273)**: a fresh instance (no successful backup yet) runs its first
+  backup at startup instead of waiting for `BACKUP_HOUR`; a failed first backup alerts the webhook the same day.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
 ### Fixed

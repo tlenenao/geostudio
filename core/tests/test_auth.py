@@ -132,6 +132,29 @@ def test_oidc_mode_rejects_wrong_audience(monkeypatch, session):
     assert exc_info.value.status_code == 401
 
 
+def test_oidc_mode_rejects_a_signed_token_without_sub(monkeypatch, session):
+    # REV-457 (DAST OIDC) : un client Keycloak sans le scope `basic` émet un jeton signé,
+    # audience et émetteur justes, mais sans `sub` : KeyError, donc 500 au lieu de 401.
+    monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
+    monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")
+    monkeypatch.setenv("CORE_OIDC_AUDIENCE", "geostudio-core")
+    from fastapi import HTTPException
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(
+        {"aud": "geostudio-core", "iss": "https://keycloak.example/realms/geostudio"},
+        private_key,
+        algorithm="RS256",
+    )
+    monkeypatch.setattr(
+        dependency, "_jwks_client", lambda: _FakeJWKSClient(private_key.public_key())
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    assert exc_info.value.status_code == 401
+
+
 def test_oidc_mode_rejects_wrong_issuer(monkeypatch, session):
     monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
     monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")

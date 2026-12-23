@@ -244,6 +244,18 @@ def transfer_ownership(conn: psycopg.Connection, names: RoleNames) -> list[str]:
             cur.execute(
                 sql.SQL("ALTER FUNCTION " + signature + " OWNER TO {}").format(_id(names.migrator))
             )
+        # R02 : `app_geo_limit` est (re)créée au runtime (CREATE OR REPLACE, collections/ddl.py) ;
+        # créée par le superutilisateur en v0.2, le runtime n'en était pas propriétaire.
+        cur.execute(
+            "SELECT p.oid::regprocedure::text FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' "
+            "AND p.proname = 'app_geo_limit' AND pg_get_userbyid(p.proowner) <> %s",
+            (names.app,),
+        )
+        for (signature,) in cur.fetchall():
+            cur.execute(
+                sql.SQL("ALTER FUNCTION " + signature + " OWNER TO {}").format(_id(names.app))
+            )
         cur.execute(
             "SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
             "LEFT JOIN pg_class c ON c.oid = t.typrelid WHERE n.nspname = 'public' "

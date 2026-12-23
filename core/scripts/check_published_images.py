@@ -36,6 +36,13 @@ def release_images() -> list[str]:
     return [entry["image"] for entry in matrix]
 
 
+def release_platforms() -> dict[str, set[str]]:
+    """Plateformes déclarées par image dans la matrice (R02 : arm64 vérifié, pas supposé)."""
+    doc = yaml.safe_load(BUILD_AND_PUSH.read_text())
+    matrix = doc["jobs"]["build-and-push"]["strategy"]["matrix"]["include"]
+    return {entry["image"]: set(entry["platforms"].split(",")) for entry in matrix}
+
+
 def _fetch_token(image: str) -> str:
     url = f"https://ghcr.io/token?service=ghcr.io&scope=repository:{OWNER}/{image}:pull"
     request = urllib.request.Request(url)  # noqa: S310
@@ -158,6 +165,44 @@ def check_signatures(
     return bad
 
 
+def platforms_of_index(index: dict) -> set[str]:
+    """`os/arch` d'un index multi-arch, sans les attestations buildx (`unknown/unknown`)."""
+    return {
+        f"{m['platform']['os']}/{m['platform']['architecture']}"
+        for m in index.get("manifests", [])
+        if m.get("platform", {}).get("os", "unknown") != "unknown"
+    }
+
+
+def published_platforms(image: str, tag: str) -> set[str]:
+    try:
+        token = _fetch_token(image)
+        request = urllib.request.Request(  # noqa: S310
+            f"https://ghcr.io/v2/{OWNER}/{image}/manifests/{tag}",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.oci.image.index.v1+json, "
+                "application/vnd.docker.distribution.manifest.list.v2+json",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=10) as resp:  # noqa: S310
+            return platforms_of_index(json.load(resp))
+    except (urllib.error.URLError, KeyError, json.JSONDecodeError):
+        return set()
+
+
+def check_platforms(
+    expected: dict[str, set[str]], tag: str, *, fetcher=published_platforms
+) -> list[str]:
+    """Images publiées sans toutes leurs plateformes déclarées, avec celles qui manquent."""
+    bad = []
+    for image, want in expected.items():
+        missing = want - fetcher(image, tag)
+        if missing:
+            bad.append(f"{image} ({', '.join(sorted(missing))})")
+    return bad
+
+
 def check_all(images: list[str], tag: str, *, checker=image_exists) -> list[str]:
     return [image for image in images if not checker(image, tag)]
 
@@ -194,6 +239,16 @@ def main() -> int:
         return 1
 
     print(f"✓ Les {len(images)} images existent sous le tag '{args.tag}'.")
+
+    incomplete = check_platforms(release_platforms(), args.tag)
+    if incomplete:
+        print(
+            f"✗ {len(incomplete)}/{len(images)} image(s) sans toutes les plateformes "
+            f"déclarées sous le tag '{args.tag}' : {'; '.join(incomplete)}",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"✓ Les {len(images)} images portent toutes leurs plateformes déclarées.")
 
     if args.verify_signatures:
         unsigned = check_signatures(images, args.tag)

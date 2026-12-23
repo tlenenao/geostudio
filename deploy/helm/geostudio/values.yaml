@@ -1,6 +1,7 @@
 # Valeurs du chart GeoStudio (ARC-29). Toute valeur sensible vit dans un Secret EXISTANT
 # (secrets.existingSecret) : le chart ne rend jamais un secret depuis values.
-# Postgres (PostGIS + pgvector, wal_level=logical pour le cdc-worker), S3 compatible, Keycloak et
+# Postgres (PostGIS + pgvector, wal_level=logical et output_plugin_libraries=wal2json,pgoutput,test_decoding
+# pour le cdc-worker : sans ce dernier, geostudio_cdc ne crée pas son slot, O08), S3 compatible, Keycloak et
 # titiler sont EXTERNES au chart : on leur pointe via config.* et le Secret.
 
 image:

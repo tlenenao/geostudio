@@ -1705,6 +1705,28 @@ def test_bootstrap_env_generates_a_well_formed_core_secrets_master_key(tmp_path)
     )
 
 
+def test_bootstrap_env_without_openssl_fails_before_writing_env(tmp_path):
+    """O01 (#272) : openssl manquant faisait échouer le script après `cp .env.example .env` ;
+    le .env laissé avec les mots de passe d'exemple rendait le second lancement muet
+    (« .env existe déjà »). Prérequis vérifié d'abord, aucun .env écrit."""
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(BOOTSTRAP_ENV_SH, tmp_path / "scripts" / "bootstrap-env.sh")
+    shutil.copy(ENV_EXAMPLE, tmp_path / ".env.example")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for tool in ("cp", "sed", "tr", "head", "rm", "dirname"):
+        (bin_ / tool).symlink_to(shutil.which(tool))
+    r = subprocess.run(
+        [shutil.which("bash"), "scripts/bootstrap-env.sh"],
+        cwd=tmp_path,
+        env={"PATH": str(bin_)},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode != 0 and "openssl" in r.stderr, r
+    assert not (tmp_path / ".env").exists()
+
+
 def test_keycloak_router_carries_security_and_rate_limit_middlewares():
     """SP-42/F-infra-ci-02 (critical) : le routeur `keycloak` en production
     ne portait aucun middleware — ni `security-headers@docker` (en-têtes de
@@ -2752,6 +2774,24 @@ def test_every_alert_rule_links_to_its_runbook_section():
             continue
         assert rule["annotations"].get("runbook_url") == prefix + uid, uid
         assert uid in sections, f"section « ## {uid} » absente du runbook"
+
+
+ALERT_DRILL_SH = REPO / "scripts/replay/alert-drill.sh"
+
+
+def test_alert_drill_replays_the_real_alerting_provisioning():
+    """O10 : le runbook d'astreinte proposait un POST sur l'Alertmanager de Grafana, refusé par
+    Grafana 13 (400, R07) : la vérification de bout en bout ne marchait pas. Le drill passe par une
+    règle sonde (label slo → politique → contact point) avec le provisioning réel du compose."""
+    script = ALERT_DRILL_SH.read_text()
+    compose = yaml.safe_load(BASE.read_text())
+    mounts = [v for v in compose["services"]["otel-lgtm"]["volumes"] if "/alerting" in v]
+    assert mounts and all(f'"$PWD/{m.removeprefix("./")}"' in script for m in mounts)
+    assert "rule-groups/probe" in script and '\\"slo\\":\\"probe\\"' in script
+    assert "ALERT_DRILL_FALSIFY" in script and "delay_s" in script
+    runbook = ASTREINTE_RUNBOOK.read_text()
+    assert "api/v2/alerts" not in runbook
+    assert "scripts/replay/alert-drill.sh" in runbook
 
 
 def test_publish_edge_triggers_only_on_merge_to_main():
@@ -3998,6 +4038,49 @@ def test_restore_drill_runs_on_published_images_by_default():
     wf = (REPO / ".github/workflows/restore-drill.yml").read_text()
     assert "DRILL_BUILD" not in wf
     assert "DRILL_IMAGE_TAG: edge" in wf
+
+
+PITR_DRILL_SH = REPO / "scripts" / "replay" / "pitr-drill.sh"
+
+
+def test_pitr_drill_refuses_the_reference_project_before_touching_docker(tmp_path):
+    """O04 : le drill PITR détruit son projet ; jamais celui de la stack de référence."""
+    log = tmp_path / "docker.log"
+    _fake(tmp_path / "bin", "docker", f'echo "$*" >>{log}\n')
+    r = subprocess.run(
+        ["bash", str(PITR_DRILL_SH)],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "PITR_DRILL_PROJECT": "geostudio"},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 2 and "refus" in r.stderr
+    assert not log.exists()
+
+
+def test_pitr_drill_replays_the_runbook_on_the_real_overlay_weekly():
+    """O04 : le drill suit le runbook (sauvegarde de base réelle, déchiffrement age, recovery.signal,
+    cible temporelle) sur la vraie surcouche ; une rangée écrite après T doit être absente, et le
+    drill lui-même est falsifiable. Il tourne chaque semaine avec le drill quotidien."""
+    text = PITR_DRILL_SH.read_text()
+    for needle in (
+        "docker-compose.yml:deploy/pitr/docker-compose.pitr.yml",
+        "deploy/pitr/base-backup.sh",
+        "pg-wal-ship once",
+        "age -d -i /key",
+        "recovery.signal",
+        "recovery_target_time",
+        "recovery_target_action = '\\''promote'\\''",
+        "PITR_DRILL_FALSIFY",
+        "down -v",
+    ):
+        assert needle in text, needle
+    runbook = (REPO / "docs/runbooks/2026-12-06-pitr-archivage-wal.md").read_text()
+    assert "scripts/replay/pitr-drill.sh" in runbook
+    assert "non couverte par le drill hebdomadaire" not in runbook
+    wf = yaml.safe_load((REPO / ".github/workflows/restore-drill.yml").read_text())
+    steps = wf["jobs"]["pitr"]["steps"]
+    assert any(s.get("run", "").startswith("scripts/replay/pitr-drill.sh") for s in steps)
+    assert any("notify-drill-failure.sh" in s.get("run", "") and s.get("if") == "failure()" for s in steps)
 
 
 # ─── SEC-02 : moindre privilège en base (v0.4, couloir D) ───────────────────────

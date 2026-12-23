@@ -393,3 +393,14 @@ def test_0047_adds_notify_channels_on_a_non_empty_table_both_ways(throwaway_data
         )
         == 0
     )
+
+
+def test_alembic_current_works_on_a_migrated_base(throwaway_database_url):
+    # R02 (V5) : `alembic current` (upgrade.sh, fin de montée) lit env.py sans révision
+    # cible ; la garde de downgrade AUD-192 levait KeyError('destination_rev') -> montée
+    # réelle v0.2.0 -> edge déclarée en échec « migrations pas à la tête ».
+    command.upgrade(_cfg(), "0008")
+    cfg = _cfg()
+    cfg.stdout = io.StringIO()
+    command.current(cfg)
+    assert "0008" in cfg.stdout.getvalue()

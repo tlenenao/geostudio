@@ -95,10 +95,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # O01 : pull anonyme comme une machine vierge (aucun compte Docker Hub), miroir public.
       - uses: ./.github/actions/docker-mirror
-        with:
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Essayer en cinq minutes
         env:
           IN_TAG: ${{ inputs.tag || github.event.release.tag_name }}
@@ -112,8 +110,6 @@ jobs:
           else
             echo "Release ${tag} antérieure à OPS-04 (compose de base compilé) : rien à mesurer."
           fi
-      - uses: ./.github/actions/docker-mirror/logout
-        if: always()
       - name: Signaler l'échec (issue cold-install)
         if: failure()
         env:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Feuille de route 1.0 § 2 : les 12 portes vérifiées sur preuves réelles (gh simulé ici)."""
+"""Feuille de route 1.0 § 2 : les 13 portes vérifiées sur preuves réelles (gh simulé ici)."""
 
 import datetime as dt
 import json
@@ -186,13 +186,13 @@ def test_unwired_gates_are_red_and_main_is_no_go(tmp_path):
     )
     assert code == 1
     report = json.loads(js.read_text())
-    assert [g["id"] for g in report["gates"]] == [f"V{i}" for i in range(1, 13)]
+    assert [g["id"] for g in report["gates"]] == [f"V{i}" for i in range(1, 14)]
     assert all(g["status"] == "rouge" for g in report["gates"])
     assert "NO-GO" in out.read_text()
 
 
 def test_main_is_go_when_every_requested_gate_is_green(tmp_path):
-    green = {f"V{i}": (lambda ctx, i=i: G["Gate"](f"V{i}", "vert", ["ok"])) for i in range(1, 13)}
+    green = {f"V{i}": (lambda ctx, i=i: G["Gate"](f"V{i}", "vert", ["ok"])) for i in range(1, 14)}
     args = ["--tag", "v1.0.0", "--sha", "c" * 40, "--root", str(tmp_path)]
     assert G["main"](args, gh=fake_gh(), now=NOW, gates=green) == 0
     assert G["main"](args + ["--only", "V5,V10"], gh=fake_gh(), now=NOW, gates={}) == 1
@@ -626,3 +626,58 @@ def test_v11_combines_specs_ci_and_personas(tmp_path):
 
 def test_every_gate_is_wired():
     assert set(G["GATES"]) == set(G["GATE_IDS"])
+
+
+PERSONA_IDS = (
+    "decideur",
+    "analyste-sig",
+    "data-engineer",
+    "admin-systeme",
+    "dev-tiers",
+    "auditeur-securite",
+)
+
+
+def _persona_files(root, *, unlisted=(), missing=()):
+    personas = {
+        p: {"promise": f"promesse {p}", "journeys": [f"e2e/journeys/{p}/a.spec.ts"]}
+        for p in PERSONA_IDS
+    }
+    touch(root, G["PERSONAS_JSON"], text=json.dumps(personas))
+    nightly = [f"e2e/journeys/{p}/a.spec.ts" for p in PERSONA_IDS if p not in unlisted]
+    touch(root, G["NIGHTLY_LIST"], text="# commentaire\n" + "\n".join(nightly) + "\n")
+    touch(root, *(f"shell/e2e/journeys/{p}/a.spec.ts" for p in PERSONA_IDS if p not in missing))
+
+
+def test_persona_journeys_gate_mirrors_check_persona_gates(tmp_path):
+    _persona_files(tmp_path)
+    assert G["persona_journeys_gate"](tmp_path).status == "vert"
+    _persona_files(tmp_path, unlisted=("dev-tiers",))
+    gate = G["persona_journeys_gate"](tmp_path)
+    assert gate.status == "rouge" and any("dev-tiers" in e for e in gate.evidence)
+    _persona_files(tmp_path / "m", missing=("auditeur-securite",))
+    gate = G["persona_journeys_gate"](tmp_path / "m")
+    assert gate.status == "rouge" and any("introuvable" in e for e in gate.evidence)
+    touch(tmp_path, G["PERSONAS_JSON"], text=json.dumps({"decideur": {"promise": "x"}}))
+    assert G["persona_journeys_gate"](tmp_path).status == "rouge"
+    touch(tmp_path, G["PERSONAS_JSON"], text="{cassé")
+    assert G["persona_journeys_gate"](tmp_path).status == "rouge"
+
+
+def test_persona_journeys_gate_accepts_the_real_repository():
+    gate = G["persona_journeys_gate"](REPO)
+    assert gate.status == "vert", gate.evidence
+
+
+def test_v13_combines_persona_journeys_nights_and_ratings(tmp_path):
+    _persona_files(tmp_path)
+    scenarios = _copy_scenarios(tmp_path)
+    _results(tmp_path, scenarios, 8)
+    nights = [run_at(0.5 + d) for d in range(7)]
+    ctx = ctx_for(tmp_path, gh=fake_gh(runs={"nightly-journeys.yml": nights}))
+    gate = G["gate_v13"](ctx)
+    assert gate.id == "V13" and gate.status == "vert", gate.evidence
+    short = ctx_for(tmp_path, gh=fake_gh(runs={"nightly-journeys.yml": nights[:3]}))
+    assert G["gate_v13"](short).status == "attente"
+    _results(tmp_path, scenarios, 6)
+    assert G["gate_v13"](ctx).status == "rouge"

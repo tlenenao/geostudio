@@ -7,6 +7,13 @@ if [ -f .env ]; then
   exit 0
 fi
 
+# Vérifié avant d'écrire .env : un échec après la copie laissait les mots de passe
+# d'exemple, et le relancement sortait sur « .env existe déjà » (O01).
+command -v openssl >/dev/null 2>&1 || {
+  echo "openssl est requis pour générer les secrets (paquet openssl), puis relancez ce script." >&2
+  exit 1
+}
+
 cp .env.example .env
 
 gen() {

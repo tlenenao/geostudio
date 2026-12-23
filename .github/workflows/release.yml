@@ -376,9 +376,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # R02 : N-1 = dernière stable AVEC images publiées (install-tag.sh, pull anonyme), jamais le
+      # tag en cours (retiré du clone jetable) ; un tag dont la release a échoué n'a aucune image.
       - id: t
         run: |
-          prev="$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | grep -vx "$GITHUB_REF_NAME" | head -n 1)"
+          git tag -d "$GITHUB_REF_NAME" >/dev/null
+          prev="$(scripts/ci/install-tag.sh)"
           froms="$(printf '%s\n' v0.2.0 "$prev" | sort -u | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
           echo "froms=$froms" >> "$GITHUB_OUTPUT"
 

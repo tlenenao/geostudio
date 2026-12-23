@@ -60,3 +60,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: scripts/ci/notify-drill-failure.sh
+
+  # O04 : restauration à un instant donné (surcouche PITR), runbook 2026-12-06 §2.
+  pitr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker-mirror
+      - name: Drill PITR (base -> écritures -> restauration à T)
+        env:
+          DRILL_IMAGE_TAG: edge
+        run: scripts/replay/pitr-drill.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pitr-drill-result
+          path: .replay-results/pitr-drill/result.json
+          if-no-files-found: warn
+      - name: Signaler l'échec (issue restore-drill)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTIFY_TITLE: Drill PITR en échec
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/ci/notify-drill-failure.sh

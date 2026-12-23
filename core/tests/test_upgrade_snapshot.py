@@ -281,3 +281,16 @@ def test_keycloak_runtime_tables_are_excluded_but_business_tables_never_are():
     assert us.KEYCLOAK_RUNTIME <= us.EXCLUDED
     assert not (us.EXCLUDED & us.NEVER_VOLATILE)
     assert not (us.KEYCLOAK_RUNTIME & set(COMPARED_TABLES))
+
+
+def test_keycloak_runtime_tables_left_in_the_app_base_by_v02_are_excluded(pg_engine, schema):
+    # R02 (V5) : montée réelle v0.2.0 -> edge, keycloak-move-db.sh démarre Keycloak sur
+    # l'ancienne base pour l'export : jgroups_ping et les sessions persistées y changent.
+    with pg_engine.begin() as conn:
+        for t in ("jgroups_ping", "offline_user_session", "offline_client_session"):
+            conn.execute(text(f"CREATE TABLE {schema}.{t} (id int)"))
+    before = _snap(pg_engine, schema)
+    assert not {"jgroups_ping", "offline_user_session", "offline_client_session"} & set(before)
+    with pg_engine.begin() as conn:
+        conn.execute(text(f"INSERT INTO {schema}.offline_user_session VALUES (1)"))
+    assert _verify(pg_engine, schema, before) == []

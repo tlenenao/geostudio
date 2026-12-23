@@ -319,6 +319,8 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
             algorithms=["RS256"],
             audience=get_settings().required("core_oidc_audience"),
             issuer=get_settings().required("core_oidc_issuer"),
+            # REV-457 : jeton signé sans `sub` (client sans scope `basic`) = 401, pas KeyError.
+            options={"require": ["sub"]},
         )
     except jwt.PyJWKClientConnectionError as exc:
         raise ApiError(

@@ -41,6 +41,11 @@ spec:
           command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8200"]
           ports:
             - {name: http, containerPort: 8200}
+          # O08 : laisse kube-proxy retirer le pod des endpoints avant le SIGTERM (sinon erreurs au
+          # rollout, mesurées sur kind). exec plutôt que preStop.sleep : toutes versions de Kubernetes.
+          lifecycle:
+            preStop:
+              exec: {command: ["sleep", "5"]}
           envFrom:
             - configMapRef: {name: {{ $fn }}-config}
           env:

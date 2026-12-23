@@ -40,6 +40,8 @@ class KeycloakTokenVerifier(TokenVerifier):
                 algorithms=["RS256"],
                 audience=audience,
                 issuer=issuer,
+                # REV-457 : jeton signé sans `sub` (client sans scope `basic`) = 401, pas KeyError.
+                options={"require": ["sub"]},
             )
         except jwt.PyJWTError:
             return None
