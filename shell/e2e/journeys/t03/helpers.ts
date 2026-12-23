@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -93,6 +93,21 @@ export async function createMap(
   const r = await api.send("POST", "/v1/configs", { title, config: cfg });
   if (r.status !== 201) throw new Error(`map ${r.status} ${JSON.stringify(r.body)}`);
   return r.body.itemId as string;
+}
+
+// #275b / V9 : viewport explicite (et non le défaut implicite de Playwright) pour que la condition
+// publiée avec chaque mesure soit celle réellement appliquée.
+export const VIEWPORT = { width: 1280, height: 720 };
+
+// Conditions brutes publiées à côté des mesures (scripts/perf-report.mjs les rend dans le résumé CI).
+export function conditions(
+  browser: Browser,
+  d: { cpu: number; network: string; runs: number; data: string },
+): { type: string; description: string } {
+  return {
+    type: "conditions",
+    description: `chromium ${browser.version()}, viewport ${VIEWPORT.width}x${VIEWPORT.height}, CPU ×${d.cpu}, réseau ${d.network}, ${d.runs} répétitions, données ${d.data}`,
+  };
 }
 
 export interface Vitals {

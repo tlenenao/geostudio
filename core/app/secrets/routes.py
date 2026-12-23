@@ -12,7 +12,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.roles.guards import require_any_privilege
+from app.roles.guards import RequireAnyPrivilege
 from app.roles.privileges import Privilege
 from app.secrets import crypto
 from app.secrets import repository as repo
@@ -41,17 +41,22 @@ def _to_response(secret: ConnectorSecret) -> ConnectorSecretOut:
     )
 
 
-@router.post("/secrets", status_code=201)
+@router.post(
+    "/secrets",
+    status_code=201,
+    dependencies=[
+        Depends(
+            RequireAnyPrivilege(
+                Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value
+            )
+        )
+    ],
+)
 def create_secret_route(
     body: SecretCreate,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> ConnectorSecretOut:
-    require_any_privilege(
-        session,
-        user,
-        [Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value],
-    )
     if body.payload.kind in RETIRED_SECRET_KINDS:
         raise ApiError(
             422,
@@ -101,32 +106,41 @@ def create_secret_route(
     return _to_response(secret)
 
 
-@router.get("/secrets")
+@router.get(
+    "/secrets",
+    dependencies=[
+        Depends(
+            RequireAnyPrivilege(
+                Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value
+            )
+        )
+    ],
+)
 def list_secrets_route(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> list[ConnectorSecretOut]:
-    require_any_privilege(
-        session,
-        user,
-        [Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value],
-    )
     return [
         _to_response(s) for s in repo.list_secrets(session, tenant_id=user.tenant_id, user=user)
     ]
 
 
-@router.delete("/secrets/{secret_id}", status_code=204)
+@router.delete(
+    "/secrets/{secret_id}",
+    status_code=204,
+    dependencies=[
+        Depends(
+            RequireAnyPrivilege(
+                Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value
+            )
+        )
+    ],
+)
 def delete_secret_route(
     secret_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> None:
-    require_any_privilege(
-        session,
-        user,
-        [Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value],
-    )
     secret = repo.get_visible_secret(
         session, tenant_id=user.tenant_id, secret_id=secret_id, user=user
     )
@@ -149,7 +163,16 @@ def delete_secret_route(
     )
 
 
-@router.put("/secrets/{secret_id}")
+@router.put(
+    "/secrets/{secret_id}",
+    dependencies=[
+        Depends(
+            RequireAnyPrivilege(
+                Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value
+            )
+        )
+    ],
+)
 def update_secret_route(
     secret_id: str,
     body: SecretUpdate,
@@ -158,11 +181,6 @@ def update_secret_route(
 ) -> ConnectorSecretOut:
     """Remplace la valeur en place (P16.05) : nom et kind inchangés, donc
     les configs qui citent le secret par son nom continuent de marcher."""
-    require_any_privilege(
-        session,
-        user,
-        [Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value],
-    )
     secret = repo.get_visible_secret(
         session, tenant_id=user.tenant_id, secret_id=secret_id, user=user
     )

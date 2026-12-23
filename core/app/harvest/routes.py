@@ -37,7 +37,7 @@ from app.harvest.jobs import run_harvest_task
 from app.harvest.schemas import HarvestSourceCreate, HarvestSourcePatch
 from app.items import repository as items_repo
 from app.jobs.enqueue import enqueue
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import can, decide
 from app.sharing.repository import roles_for_items
@@ -166,13 +166,16 @@ def get_task_deferrer():  # overridé en test
     return deferrer
 
 
-@router.post("/harvest/sources", status_code=201)
+@router.post(
+    "/harvest/sources",
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def create_source(
     body: HarvestSourceCreate,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     _check_copy_support(body.type, body.mode)
     _reject_duplicate(session, user, body.type, body.url)
     try:
@@ -204,12 +207,14 @@ def create_source(
     return _source_json(source)
 
 
-@router.get("/harvest/sources")
+@router.get(
+    "/harvest/sources",
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def list_sources(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     sources = repo.list_sources(session, tenant_id=user.tenant_id)
     counts = _counts_for(session, user, [s.id for s in sources])
     return {"sources": [_source_json(s, counts.get(s.id)) for s in sources]}
@@ -291,20 +296,25 @@ def list_feature_layers(
     return {"layers": layers}
 
 
-@router.get("/harvest/sources/{source_id}")
+@router.get(
+    "/harvest/sources/{source_id}",
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def get_source(
     source_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
         raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     return _source_json(source, _counts_for(session, user, [source.id]).get(source.id))
 
 
-@router.get("/harvest/sources/{source_id}/records")
+@router.get(
+    "/harvest/sources/{source_id}/records",
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def list_source_records(
     source_id: str,
     limit: int = Query(100, ge=1),
@@ -312,7 +322,6 @@ def list_source_records(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
         raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
@@ -342,14 +351,16 @@ def list_source_records(
     }
 
 
-@router.patch("/harvest/sources/{source_id}")
+@router.patch(
+    "/harvest/sources/{source_id}",
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def patch_source(
     source_id: str,
     body: HarvestSourcePatch,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
         raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
@@ -383,13 +394,16 @@ def patch_source(
     return _source_json(source, _counts_for(session, user, [source.id]).get(source.id))
 
 
-@router.delete("/harvest/sources/{source_id}", status_code=204)
+@router.delete(
+    "/harvest/sources/{source_id}",
+    status_code=204,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def delete_source(
     source_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
         raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
@@ -406,14 +420,17 @@ def delete_source(
     )
 
 
-@router.post("/harvest/sources/{source_id}/run", status_code=202)
+@router.post(
+    "/harvest/sources/{source_id}/run",
+    status_code=202,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_HARVEST_MANAGE.value))],
+)
 def run_source(
     source_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     defer_task=Depends(get_task_deferrer),
 ):
-    require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
         raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")

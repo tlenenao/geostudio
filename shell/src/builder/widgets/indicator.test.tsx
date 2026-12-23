@@ -376,7 +376,7 @@ test("shows a critical pastille when criticalWhen evaluates truthy against the d
       }),
     },
   );
-  expect(await screen.findByLabelText("Seuil critique atteint")).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: "Seuil critique atteint" })).toBeInTheDocument();
   expectTokenizedClasses(container);
 });
 
@@ -397,7 +397,7 @@ test("shows a warning pastille when only warningWhen evaluates truthy", async ()
       }),
     },
   );
-  expect(await screen.findByLabelText("Seuil d'alerte atteint")).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: "Seuil d'alerte atteint" })).toBeInTheDocument();
   expect(screen.queryByLabelText("Seuil critique atteint")).not.toBeInTheDocument();
   expectTokenizedClasses(container);
 });

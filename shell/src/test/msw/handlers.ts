@@ -62,6 +62,7 @@ export const handlers = [
     }),
   ),
   http.get(`${CORE}/instance`, () => HttpResponse.json({ readOnly: false })),
+  http.get(`${CORE}/schemas/widgets`, () => HttpResponse.json({ widgets: {}, manifests: {} })),
   http.get(`${CORE}/metadata-catalog`, () =>
     HttpResponse.json({
       licenses: [

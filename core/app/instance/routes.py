@@ -22,7 +22,7 @@ from app.auth.dependency import (
     is_tileset3d_enabled,
 )
 from app.db import get_session
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.users.models import User
@@ -68,7 +68,10 @@ def _probe(session: Session, fn) -> dict:
         return {"ok": False, "error": type(exc).__name__}
 
 
-@router.get("/instance/status")
+@router.get(
+    "/instance/status",
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def get_instance_status(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
@@ -76,7 +79,6 @@ def get_instance_status(
 ) -> dict:
     """Vue d'état d'instance (P17.07, j09-009) : Postgres, S3, CDC, files
     procrastinate. Réservée à `settings.instance.manage`."""
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
 
     def postgres() -> dict:
         session.execute(text("SELECT 1"))

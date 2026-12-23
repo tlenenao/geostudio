@@ -276,7 +276,7 @@ def bump_tile_version(session: Session, table_name: str, *, tenant_id: str) -> N
 
 def ensure_tile_version_trigger(session: Session, table_name: str, *, tenant_id: str) -> None:
     """GEO-06 : pose le trigger statement-level qui journalise les écritures de la table.
-    La fonction `app_bump_tile_version()` vient de la migration 0280 (seule source, propriété du
+    La fonction `app_bump_tile_version()` vient de la migration 0311 (seule source, propriété du
     migrateur) : le runtime n'en est pas propriétaire et ne la recrée jamais. Trigger existant :
     rien à faire (pas de DROP, qui prendrait ACCESS EXCLUSIVE sur la table)."""
     # Avant le trigger : sa fonction lit le tenant de la dernière ligne quand le GUC est absent.

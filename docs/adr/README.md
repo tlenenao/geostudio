@@ -71,7 +71,7 @@ plus.
 | [0028](0028-fermeture-fme-statuts-terminaux.md) | Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués | acceptée | Fermeture FME |
 | [0029](0029-collecte-terrain-hors-ligne.md) | Collecte de terrain hors-ligne : file locale idempotente et PWA en liste blanche | acceptée | L8 (AUD-004/070/071) |
 | [0030](0030-stabilite-et-depreciation-du-contrat.md) | Stabilité et dépréciation du contrat public (REST, MCP, documents, webhooks, env) | acceptée | CORE-16, GEO-03 |
-| [0031](0031-sdk-ouvert-sandbox-iframe.md) | SDK d'extensions ouvert aux tiers : sandbox iframe, mode de confiance réservé à l'opérateur | acceptée | D6, GEO-20, SEC-09 |
+| [0031](0031-sdk-ouvert-sandbox-iframe.md) | SDK d'extensions ouvert aux tiers : sandbox iframe, mode de confiance réservé à l'opérateur | acceptée (remplacée en partie par 0042) | D6, GEO-20, SEC-09 |
 | [0032](0032-perimetre-ogc-1-0.md) | Périmètre OGC 1.0 : on n'annonce que ce qui est vérifié | acceptée | couloir v0.6-I |
 | [0033](0033-standards-ogc-en-lecture-par-defaut.md) | Standards OGC en lecture actifs par défaut | acceptée | GEO-11 |
 | [0036](0036-rebasage-alembic-sur-v0-2-0.md) | Rebasage Alembic sur le schéma de v0.2.0 (`0163`) : instantané prouvé en 1.0, révision de base reportée | proposée | CORE-24, D-L1 ; REV-532 |
@@ -79,10 +79,10 @@ plus.
 | [0038](0038-menace-donnees-collecte-hors-ligne.md) | Menace sur les données de collecte hors ligne | acceptée | issue #278, ADR 0029 |
 | [0039](0039-politique-qualification-ops-pipeline.md) | Politique de qualification des opérations de pipeline | acceptée | issue #279, DATA-08 |
 | [0040](0040-ui-generative-et-plateforme-de-composants.md) | UI générative et plateforme de composants : cadrage | acceptée | issues #281, #283 |
-| [0041](0041-pile-llm-gsllm.md) | Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée | proposée | plan gsllm |
-| [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | proposée | ADR 0040, issue #283 |
-| [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | proposée | ADR 0040, issue #281 |
-| [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | proposée | issues #312, #310 |
+| [0041](0041-pile-llm-gsllm.md) | Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée | acceptée | plan gsllm |
+| [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | acceptée | ADR 0040, issue #283 |
+| [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | acceptée | ADR 0040, issue #281 |
+| [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
 
 Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.

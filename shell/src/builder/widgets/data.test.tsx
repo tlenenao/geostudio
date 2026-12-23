@@ -181,6 +181,31 @@ test("table sorts rows when a column header is clicked", async () => {
   expect(header).toHaveAttribute("aria-sort", "descending");
 });
 
+// #275a : le tri client (tableau complet, ≤ une page du cœur) range les valeurs comme le
+// tri serveur PostgreSQL (nombres numériquement, ASC NULLS LAST / DESC NULLS FIRST) —
+// sinon le même tableau change d'ordre en franchissant le seuil de pagination serveur.
+test("client-side table sort orders numbers numerically and nulls like the server", async () => {
+  const Table = getWidget("table")!.Component;
+  const records = [10, null, 9, 100].map((v, i) => ({ id: i + 1, properties: { n: v } }));
+  const ctx = { mode: "runtime", data: state({ records }) } as WidgetContext;
+  renderWithItemClient(<Table props={{ dataSourceId: "d", columns: ["n"] }} ctx={ctx} />);
+  const header = screen.getByRole("columnheader", { name: /^n/ });
+  const texts = () => screen.getAllByRole("cell").map((c) => c.textContent);
+  await userEvent.click(header);
+  expect(texts()).toEqual(["9", "10", "100", ""]);
+  await userEvent.click(header);
+  expect(texts()).toEqual(["", "100", "10", "9"]);
+});
+
+test("client-side table sort keeps nulls last ascending for text columns", async () => {
+  const Table = getWidget("table")!.Component;
+  const records = ["b", null, "a"].map((v, i) => ({ id: i + 1, properties: { nom: v } }));
+  const ctx = { mode: "runtime", data: state({ records }) } as WidgetContext;
+  renderWithItemClient(<Table props={{ dataSourceId: "d", columns: ["nom"] }} ctx={ctx} />);
+  await userEvent.click(screen.getByRole("columnheader", { name: /nom/ }));
+  expect(screen.getAllByRole("cell").map((c) => c.textContent)).toEqual(["a", "b", ""]);
+});
+
 test("table paginates with a configured page size", async () => {
   const Table = getWidget("table")!.Component;
   const records = [1, 2, 3].map((n) => ({ id: n, properties: { nom: `N${n}` } }));

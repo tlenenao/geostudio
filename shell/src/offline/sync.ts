@@ -39,6 +39,8 @@ export type SyncSummary = {
   retryAt: number | null;
   /** Un autre onglet synchronise déjà : rien n'a été fait ici. */
   skipped?: boolean;
+  /** Saisies supprimées localement par expiration (TTL ADR 0038) pendant ce passage. */
+  purged: number;
 };
 
 export type SyncEnv = {
@@ -154,21 +156,44 @@ export function createSyncEngine(opts: {
   }
 
   async function pass(): Promise<SyncSummary> {
-    const summary: SyncSummary = { sent: 0, conflicts: 0, remaining: 0, paused, retryAt: null };
+    const summary: SyncSummary = {
+      sent: 0,
+      conflicts: 0,
+      remaining: 0,
+      paused,
+      retryAt: null,
+      purged: 0,
+    };
     if (!paused) {
-      await purgeExpired(ownerKey, now());
+      // Envoyer AVANT d'expirer : une saisie de plus de 30 j encore envoyable part au lieu
+      // d'être perdue. La purge n'a lieu qu'après un passage complet (ni pause ni réessai),
+      // jamais pendant qu'un réseau coupé empêche d'envoyer — ni tant qu'une saisie attend son
+      // réessai : sautée ici, elle serait purgée sans avoir été retentée.
+      let completed = true;
       for (const entry of await listEntries(ownerKey)) {
-        if (!ACTIVE.has(entry.state) || entry.nextTryAt > now()) continue;
+        if (!ACTIVE.has(entry.state)) continue;
+        if (entry.nextTryAt > now()) {
+          completed = false;
+          continue;
+        }
         const out = await sendOne(entry);
         if (out === "sent") summary.sent++;
-        else if (out === "conflict") summary.conflicts++;
-        else if (out === "pause") {
+        else if (out === "conflict") {
+          // Refusée à l'instant : l'utilisateur doit la voir (et la corriger) avant toute purge.
+          summary.conflicts++;
+          completed = false;
+        } else if (out === "pause") {
           paused = "auth";
           summary.paused = "auth";
           onAuthRequired?.();
+          completed = false;
           break;
-        } else break; // réessai programmé : on s'arrête (réseau coupé ou serveur à ménager)
+        } else {
+          completed = false;
+          break; // réessai programmé : on s'arrête (réseau coupé ou serveur à ménager)
+        }
       }
+      if (completed) summary.purged = await purgeExpired(ownerKey, now());
     }
     const left = (await listEntries(ownerKey)).filter((e) => e.state !== "sent");
     summary.remaining = left.length;
@@ -204,7 +229,15 @@ export function createSyncEngine(opts: {
           });
           summary =
             skipped || !out
-              ? { sent: 0, conflicts: 0, remaining: 0, paused, retryAt: null, skipped: true }
+              ? {
+                  sent: 0,
+                  conflicts: 0,
+                  remaining: 0,
+                  paused,
+                  retryAt: null,
+                  skipped: true,
+                  purged: 0,
+                }
               : out;
         } else {
           summary = await pass();

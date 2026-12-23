@@ -7,6 +7,7 @@
 | Outil | Accès | Description |
 |---|---|---|
 | `add_group_member` | écriture | Add a member to a sharing group — mirrors POST /groups/{id}/members. Only the group's creator may add a member (repository-enforced) — raises rather than silently no-op-ing on… |
+| `compose_ui` | lecture | Validate an ephemeral UI answer (a restricted dashboard AppConfig) shown in the chat. Rules: kind "dashboard", schemaVersion of `schema://config/dashboard`, one `layout` (no… |
 | `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53. |
 | `create_bookmark` | écriture | Save a named analytics view (time range/extent/cross-filter) on an app page — mirrors POST /configs with kind="bookmark". SP-14m. |
 | `create_collection` | écriture | Create an empty collection (PostGIS table) — mirrors POST /collections/empty. columns: [{"name", "sqlType"}] with sqlType one of text, integer, bigint, double precision,… |

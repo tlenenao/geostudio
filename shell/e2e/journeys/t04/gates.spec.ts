@@ -2,15 +2,13 @@ import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readLines, rel, sourceFiles } from "./helpers";
 
-// Les trois garde-fous de tokens/i18n du dépôt passent bien : preuve que le « vert » de
-// `npm run lint` est réel avant de chercher ce qu'ils ne voient pas.
+// Les deux scripts de garde de tokens du dépôt passent bien : preuve que le « vert » de
+// `npm run lint` est réel avant de chercher ce qu'ils ne voient pas. Le garde i18n n'est
+// plus un script CLI (C09) : c'est la règle ESLint geostudio/no-hardcoded-french, jouée
+// par `npm run lint` lui-même.
 test.describe("garde-fous de tokens et d'i18n (sources)", () => {
-  test("les trois scripts de garde sortent en succès et aucune couleur arbitraire ne subsiste hors kit/map", () => {
-    for (const script of [
-      "check-raw-colors.mjs",
-      "check-arbitrary-text-size.mjs",
-      "check-i18n-coverage.mjs",
-    ]) {
+  test("les deux scripts de garde sortent en succès et aucune couleur arbitraire ne subsiste hors kit/map", () => {
+    for (const script of ["check-raw-colors.mjs", "check-arbitrary-text-size.mjs"]) {
       const out = execFileSync("node", [`scripts/${script}`], { cwd: process.cwd() }).toString();
       expect(out, script).toMatch(/^OK/);
     }
@@ -27,8 +25,10 @@ test.describe("garde-fous de tokens et d'i18n (sources)", () => {
     expect(bad).toEqual([]);
   });
 
-  // Finding t04-018 : check-i18n-coverage.mjs ne lit que les .tsx et ne reconnaît pas les
-  // gabarits (backticks) : du français d'interface vit hors catalogue sans alerter la CI.
+  // Finding t04-018 : l'ancien script check-i18n-coverage.mjs ne lisait que les .tsx et ne
+  // reconnaissait pas les gabarits (backticks) : du français d'interface vivait hors catalogue
+  // sans alerter la CI. Depuis C09, son détecteur est joué par la règle ESLint
+  // geostudio/no-hardcoded-french sur tout src/ ; ce balayage plus large reste le filet.
   test("t04-018 : aucun libellé français d'interface hors du catalogue i18n", () => {
     const accent = /[àâäéèêëïîôöùûüçÀÂÉÈÊÎÔÙÛÇ]/;
     const skip = /console\.|throw new Error|^\s*(\/\/|\*|\/\*)|localStorage|description:/;
@@ -38,7 +38,7 @@ test.describe("garde-fous de tokens et d'i18n (sources)", () => {
       // TriptychLayout (prose de commentaire JSX) et SqlLabPage (console.warn multiligne) : faux positifs.
       if (/src\/(builder\/copilot|test|i18n)\/|TriptychLayout|SqlLabPage/.test(f)) continue;
       const lines = readLines(f);
-      // Exemptions justifiées du détecteur (`i18n-ok-file` / `i18n-ok`), comme check-i18n-coverage.mjs.
+      // Exemptions justifiées du détecteur (`i18n-ok-file` / `i18n-ok`), comme geostudio/no-hardcoded-french.
       if (lines.some((x) => x.includes("i18n-ok-file"))) continue;
       lines.forEach((l, i) => {
         if (

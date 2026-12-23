@@ -71,6 +71,9 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "auth.connectionFailed": "Sign-in failed: {error}",
   "common.loadError": "Loading error.",
   "common.accessDenied": "Access denied.",
+  "common.errorTitle": "Something went wrong.",
+  "common.errorHint": "Reload the page; if the problem persists, contact your administrator.",
+  "common.reload": "Reload",
 
   "toast.close": "Close notification",
   "toast.providerMissing": "useToast must be used within ToastProvider",

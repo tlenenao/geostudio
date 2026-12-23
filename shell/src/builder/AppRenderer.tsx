@@ -14,6 +14,7 @@ import {
 import { getPages, getPageLayout, setPageLayout } from "./pages";
 import { pruneMessagesForIds } from "./actionMessages";
 import { DataProvider } from "./DataContext";
+import { WidgetManifestsProvider } from "./WidgetManifestsContext";
 import { ActionBus } from "./ActionBus";
 import { ActionBusProvider, useBusAction } from "./ActionBusContext";
 import { VariablesProvider, useSetVariable, useVariables } from "./VariablesContext";
@@ -239,30 +240,32 @@ export function AppRenderer({
                 {(config.variables ?? []).map((v) => (
                   <VariableBusBridge key={v.id} variable={v} bus={bus} />
                 ))}
-                <DataProvider sources={config.dataSources}>
-                  {analyticsUiEnabled && <AnalyticsContextIndicator />}
-                  <GridCanvas
-                    items={activeLayout.items}
-                    breakpoint={bp}
-                    editable={editable}
-                    selectedId={selectedId}
-                    onSelect={(id) => onSelect?.(id)}
-                    onMoveItem={handleMove}
-                    onRemoveItem={handleRemove}
-                    onResizeItem={handleResize}
-                    onDuplicateItem={handleDuplicate}
-                    renderItem={(item) => (
-                      <WidgetHost
-                        item={item}
-                        mode={mode}
-                        pages={pages}
-                        navigate={handleNavigate}
-                        breakpoint={bp}
-                        theme={config.theme}
-                      />
-                    )}
-                  />
-                </DataProvider>
+                <WidgetManifestsProvider>
+                  <DataProvider sources={config.dataSources}>
+                    {analyticsUiEnabled && <AnalyticsContextIndicator />}
+                    <GridCanvas
+                      items={activeLayout.items}
+                      breakpoint={bp}
+                      editable={editable}
+                      selectedId={selectedId}
+                      onSelect={(id) => onSelect?.(id)}
+                      onMoveItem={handleMove}
+                      onRemoveItem={handleRemove}
+                      onResizeItem={handleResize}
+                      onDuplicateItem={handleDuplicate}
+                      renderItem={(item) => (
+                        <WidgetHost
+                          item={item}
+                          mode={mode}
+                          pages={pages}
+                          navigate={handleNavigate}
+                          breakpoint={bp}
+                          theme={config.theme}
+                        />
+                      )}
+                    />
+                  </DataProvider>
+                </WidgetManifestsProvider>
               </AnalyticsContextProvider>
             </ExplorerProvider>
           </VariablesProvider>

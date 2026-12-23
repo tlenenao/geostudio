@@ -1,6 +1,6 @@
 # ADR 0031 : SDK d'extensions ouvert aux tiers, sandbox iframe
 
-- Statut : acceptée (v0.6) — remplace la « frontière documentée » d'AUD-108 ; complète l'ADR 0013
+- Statut : acceptée (v0.6), **remplacée en partie par l'ADR 0042** (2026-12-22) : le contrat DOM v1 et le protocole v1 restent gelés et servis jusqu'en 2.0, le manifeste de composant v2 coexiste — remplace la « frontière documentée » d'AUD-108 ; complète l'ADR 0013
 - Décision produit : D6 (feuille de route 1.0, § 6) ; constats GEO-20, SEC-09, SHELL-10
 
 ## Contexte

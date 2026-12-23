@@ -9012,3 +9012,42 @@ rédigées contre `main`, 754 commits derrière `dev` : une partie était périm
   `agent/repo-reviewer-mvp`, workflows reviewer cassés sur `main`/`dev`).
 - Non vérifié : images `export-worker`/`appexport-standalone` non construites ; suite pytest complète non rejouée ;
   2 échecs locaux `test_martin_is_gone` = dossier root-owned `martin-config.yaml` (artefact Docker, non suivi).
+
+## 2026-12-22 — Couloir A de nuit : release, CI, ops, API/sécurité (ADR 0044) — clôture (A25)
+
+Branche `night/A` (worktree éphémère), 23 commits de tâche + la clôture, aucun push. Ledger
+`.superpowers/sdd/night-A-progress.md` (une ligne par tâche, détail des preuves et falsifications).
+
+- **Livré** : A01 isolation de la suite (le banc agentique laissait ses tables) ; A02 e2e collecte hors ligne
+  (cause racine : coupure réseau avant chargement du formulaire) ; A03/A06 installation à froid et montée N-1 sur
+  la dernière release *publiée* (`scripts/ci/install-tag.sh`) ; A04 `mc` construit ; A05 guide d'installation
+  (webhook d'alerte, clé age) ; A07 relevé des workflows jamais qualifiés sur runner ; A08 `docker logout` avant
+  tout code tiers ; A09 garde de versions étendue (uv.lock, Node 26) ; A10 actionlint + zizmor en CI ;
+  A11–A16 ADR 0044 phases 1 à 6 ; A17 `search_path` du DEFINER `app_bump_tile_version` (migration 0311) + matrice
+  de privilèges Postgres ; A18 une instance = un tenant gardé ; A19/A20/A22 collecte hors ligne (inventaire,
+  expiration 30 j et purge à la déconnexion, `offline: false` par collection, migration 0312) ; A23 classement
+  des 32 opérations de pipeline expérimentales gardé par test.
+- **Bloquée** : A21 (consentement avant stockage hors ligne) — exige des clés i18n (zone C) ; clés demandées
+  dans le ledger.
+- **Revue finale de branche** — défaut de croisement trouvé et corrigé : A15 publie `x-required-privilege`
+  sous forme `{"allOf": [...]}`/`{"anyOf": [...]}`, qu'openapi-typescript 7 prend pour un schéma
+  (`scanDiscriminators`) : `npm run gen:api-types` plantait, donc le job CI `api-types-drift` aurait été rouge
+  (A22 l'avait contourné à la main). Corrigé sans toucher au format imposé par l'ADR :
+  `shell/scripts/strip-openapi-extensions.mjs` retire l'extension du flux avant génération (test falsifié ;
+  sortie identique à la d.ts committée). Second défaut de croisement : le cliquet de taille des fichiers du
+  shell (`largeFileGuard.test.ts`) était rouge — A22 (+2 lignes `types.ts`) et A16 (+1 `SecretParamSelect.tsx`)
+  dépassaient leur baseline, A16 avait réduit `base.ts`/`ImportFileButton.tsx` sans abaisser la leur ; corrigé
+  (fichiers ramenés sous la baseline, baseline abaissée). Suites complètes : cœur 8291 passed / 74 skipped /
+  1 failed (`test_killed_run_with_checkpoints…`, minuterie de 2 s sous charge, vert 2/2 en isolation, déjà noté
+  en A15) ; shell 3774/3774 ; couvertures au-dessus des seuils ; bilan régénéré (355 fonctionnalités, santé
+  médiane 98,7, plancher 96). Vérifiés à la clôture : export OpenAPI + `gen:api-types` à diff vide,
+  `check_api_breaking.sh` (oasdiff 1.42) exit 0, `gen_reference_docs --check`, une seule tête Alembic (0312).
+- **Écarts au backlog, assumés** : A22 implémente l'option 5 *réelle* de l'ADR 0038 (drapeau `offline: false`),
+  pas le « journal d'audit » du libellé ; A15 en un seul commit (règle du backlog) au lieu d'un par module ;
+  A01 sans découpage en shards de `release.yml` (ne garantit pas l'isolation, à trancher).
+- **Reste ouvert** : 9 contrôles de privilège impératifs + gardes via helpers non migrés (A15, `--report`) ;
+  404/409/412/413/429 par route non documentés (A12) ; 4 regex sur `detail` restantes côté shell (A16) ;
+  interface d'administration de `offlineEnabled`, bouton « effacer les données locales », affichage de
+  `purged` (zone C, i18n) ; inventaire l. 202/297 « RLS multi-tenant » à renommer (zone C) ; `app.audit_maintenance`
+  levable par le runtime (A17, décision d'archi) ; aucun run vert de cold-install/upgrade-test tant que les images
+  v0.6.0 ne sont pas publiées ; workflows modifiés non rejoués sur runner (pas de push ni de dispatch).

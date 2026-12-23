@@ -6,7 +6,6 @@ import {
   useListSecrets,
   useUpdateSecret,
 } from "../../api/domains/secrets.hooks";
-import { ApiError } from "../../api/ApiError";
 import type { SecretPayload, SecretSummary } from "../../api/types";
 import { t } from "../../i18n";
 import { Button } from "../../ui/kit/Button";
@@ -18,6 +17,7 @@ import { NativeSelect } from "../../ui/kit/NativeSelect";
 import { Input } from "../../ui/kit/Input";
 import { Textarea } from "../../ui/kit/Textarea";
 import { Checkbox } from "../../ui/kit/Checkbox";
+import { apiErrorMessage } from "../../api/apiErrorMessage";
 
 // Filtre d'affichage : ne montre jamais le payload déchiffré (le cœur ne le
 // retourne de toute façon jamais, ConnectorSecretOut = {id,name,kind,
@@ -324,11 +324,10 @@ function SecretCreateForm({
       onCreated(created.name);
     } catch (err) {
       // Le cœur motive ses refus (ex. 422 SMTP useTls=false vers un hôte distant) : on l'affiche.
-      setError(
-        err instanceof ApiError && err.detail
-          ? err.detail
-          : t(editing ? "secretParamSelect.updateFailed" : "secretParamSelect.createFailed"),
-      );
+      const fallback = editing
+        ? "secretParamSelect.updateFailed"
+        : "secretParamSelect.createFailed";
+      setError(apiErrorMessage(err, t(fallback)));
     }
   }
 

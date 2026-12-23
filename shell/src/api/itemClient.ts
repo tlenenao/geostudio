@@ -52,6 +52,7 @@ export function createItemClient(opts: {
       "listPublicItems",
       "getMetadataCatalog",
       "getInstanceInfo",
+      "getWidgetManifests",
       "createConfigItem",
       "updateItem",
       "uploadThumbnail",

@@ -48,7 +48,7 @@ from app.ingestion.tasks import run_ingestion_task
 from app.items.models import Item
 from app.jobs.enqueue import enqueue
 from app.quotas.service import check_quota_or_raise, enforce_storage_quota
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing.authorization import can
@@ -83,7 +83,11 @@ def _check_upload_key(user: User, key: str) -> None:
         raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
 
 
-@router.post("/uploads/presign", response_model=PresignResponse)
+@router.post(
+    "/uploads/presign",
+    response_model=PresignResponse,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def presign_upload(
     body: PresignRequest,
     user: User = Depends(get_current_user),
@@ -91,7 +95,6 @@ def presign_upload(
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_uploads_bucket),
 ) -> PresignResponse:
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     ensure_uploads_bucket(s3, bucket, expire_days=7)
     if body.size > max_upload_bytes():
         raise ApiError(413, ErrorCode.FILE_TOO_LARGE, "file too large")
@@ -102,7 +105,11 @@ def presign_upload(
     return PresignResponse(uploadUrl=url, key=key)
 
 
-@router.post("/uploads/inspect", response_model=InspectResponse)
+@router.post(
+    "/uploads/inspect",
+    response_model=InspectResponse,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def inspect_upload(
     body: InspectRequest,
     user: User = Depends(get_current_user),
@@ -110,7 +117,6 @@ def inspect_upload(
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_uploads_bucket),
 ) -> InspectResponse:
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     _check_upload_key(user, body.key)
     # Suivi revue t3 : copie sur disque comme l'import (jamais 512 Mo en mémoire) ; le
     # répertoire disparaît à la sortie du bloc, erreur comprise.
@@ -192,7 +198,12 @@ def _inspect(body: InspectRequest, content: Path) -> InspectResponse:
     )
 
 
-@router.post("/uploads", response_model=IngestionJobCreated, status_code=201)
+@router.post(
+    "/uploads",
+    response_model=IngestionJobCreated,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def create_upload_job(
     body: IngestionJobCreate,
     session: Session = Depends(get_session, scope="function"),
@@ -204,7 +215,6 @@ def create_upload_job(
     # SP-42, correctif 1 (F-securite-autorisation-01) : ce job exécute du DDL
     # (création de table PostGIS) au worker — réservé à data.manage, comme
     # POST /collections/empty (Créateur l'a, Lecteur non).
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     # SP-42, revue de la dernière passe de correctifs (point 5, Important) :
     # app.ingestion.importer::import_job crée AUSSI un
     # Item(resource_type="map") + Config(kind="map") pour afficher le

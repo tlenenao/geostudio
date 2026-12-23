@@ -226,7 +226,7 @@ def _is_read(request: Request | None) -> bool:
     return request.method == "POST" and bool(getattr(endpoint, _READ_POST_MARK, False))
 
 
-def forbid_api_key(authorization: str = Header(default="")) -> None:
+def forbid_api_key(authorization: str = Header(default="", include_in_schema=False)) -> None:
     """Route réservée à une session interactive : une clé ne gère ni clés (elle
     survivrait à sa propre révocation), ni effacement, liens de partage, jetons
     webhook ou rôles (AUD-094)."""
@@ -236,7 +236,7 @@ def forbid_api_key(authorization: str = Header(default="")) -> None:
 
 def get_current_user(
     request: Request = None,  # type: ignore[assignment]  # injecté par FastAPI
-    authorization: str = Header(default=""),
+    authorization: str = Header(default="", include_in_schema=False),
     session: Session = Depends(get_session, scope="function"),
 ) -> User:
     # Appel direct sans requête (tests) = lecture ; FastAPI injecte toujours la requête.
@@ -342,7 +342,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
 
 def get_current_user_optional(
     request: Request = None,  # type: ignore[assignment]  # injecté par FastAPI
-    authorization: str = Header(default=""),
+    authorization: str = Header(default="", include_in_schema=False),
     session: Session = Depends(get_session, scope="function"),
 ) -> User | None:
     """Comme get_current_user, mais renvoie None sans header (accès anonyme

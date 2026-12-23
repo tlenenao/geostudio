@@ -48,7 +48,6 @@ jobs:
       image_tag: edge
       also_tag_latest: false
       run_scans: false
-    secrets: inherit
 
   verify-published:
     needs: build-and-push

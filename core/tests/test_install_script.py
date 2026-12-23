@@ -1676,3 +1676,21 @@ def test_install_warns_when_llm_settings_come_without_a_provider(install_workdir
     assert result.returncode == 0, result.stderr
     assert "INSTALL_LLM_PROVIDER n'est pas défini" in result.stderr
     assert "CORE_LLM_PROVIDER=openai" not in (install_workdir / ".env").read_text()
+
+
+@pytest.mark.parametrize("guide", ["docs/guides/deploiement.md", "docs/guides/deploiement.en.md"])
+def test_every_installer_env_knob_is_documented_in_the_deployment_guide(guide):
+    """#272 : guide et installeur racontent la même chose. Une variable lue par l'installeur
+    (ex. INSTALL_ALERT_WEBHOOK_URL, rendue obligatoire en non interactif par OPS-10) et absente
+    du guide = une installation automatisée qui échoue sans que la doc l'annonce."""
+    sources = [INSTALL_SH, *sorted((REPO / "scripts/lib").glob("*.sh"))]
+    knobs = {k for p in sources for k in re.findall(r"\$\{(INSTALL_[A-Z_]+)", p.read_text())}
+    assert "INSTALL_ALERT_WEBHOOK_URL" in knobs  # le motif suit toujours le script
+    text = (REPO / guide).read_text(encoding="utf-8")
+    assert sorted(k for k in knobs if k not in text) == []
+
+
+@pytest.mark.parametrize("guide", ["docs/guides/deploiement.md", "docs/guides/deploiement.en.md"])
+def test_deployment_guide_warns_the_backup_private_key_is_shown_once(guide):
+    """OPS-02 : la clé privée age n'est stockée nulle part ; le guide doit le dire avant l'install."""
+    assert "AGE-SECRET-KEY-" in (REPO / guide).read_text(encoding="utf-8")

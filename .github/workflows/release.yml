@@ -136,6 +136,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          # #276 (zizmor cache-poisoning) : pas de cache partagé sur un chemin de release.
+          package-manager-cache: false
 
       - name: Shell tests
         working-directory: shell
@@ -248,7 +250,6 @@ jobs:
       image_tag: ${{ github.ref_name }}
       also_tag_latest: true
       run_scans: true
-    secrets: inherit
 
   verify-published:
     needs: build-and-push
@@ -377,7 +378,6 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/upgrade-test.yml
-    secrets: inherit
     with:
       from: ${{ matrix.from }}
       to: ${{ github.sha }}

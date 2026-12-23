@@ -23,7 +23,7 @@ import { Button } from "../ui/kit/Button";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/widgets";
 import "../i18n/domains/misc";
-import { OutboxLimitError } from "../offline/outbox";
+import { outboxErrorMessage, useOfflineConsent } from "../offline/offlineConsent";
 import { OutboxList } from "../offline/OutboxList";
 import { publicTransport } from "../offline/transport";
 import { useOutboxEngine, type OutboxApi } from "../offline/useOutbox";
@@ -69,7 +69,7 @@ function sendErrorMessage(err: unknown): string {
     if (err.status === 410) return t("collect.expired");
     if (err.status === 403) return t("collect.powRejected");
     if (err.status === 429)
-      return /quota/i.test(err.detail ?? "")
+      return err.code === "submission_quota_exhausted"
         ? t("collect.quotaExhausted")
         : t("collect.rateLimited");
   }
@@ -138,6 +138,7 @@ function CollectForm({
   const [failure, setFailure] = useState<string | null>(null);
   // Un seul identifiant par saisie : un renvoi après coupure ne la compte pas deux fois.
   const opId = useRef(crypto.randomUUID());
+  const consent = useOfflineConsent(outbox?.ownerKey, baseFields, kit.schema.geometry != null);
 
   const fields = applyDomains(baseFields, kit.schema as never, values);
   const geometryType = kit.schema.geometry?.type ?? null;
@@ -200,8 +201,14 @@ function CollectForm({
     const chosenFiles = Object.entries(files).filter((e): e is [string, File] => e[1] !== null);
     // L8 : hors réseau, ou cœur injoignable en cours d'envoi, la saisie part dans la file locale
     // (même opId : un envoi dont la réponse s'est perdue n'est jamais compté deux fois).
-    async function queue() {
-      if (!outbox) return false;
+    // `afterFailure` : l'envoi direct a échoué ; un refus de l'avertissement affiche alors l'échec.
+    async function queue(afterFailure = false) {
+      // ADR 0038 option 5 : collection interdite hors ligne, aucune saisie sur l'appareil.
+      if (!outbox || kit.schema.offline === false) return false;
+      if (!(await consent.ask())) {
+        if (afterFailure) setFailure(t("collect.sendError")); // rien d'écrit, saisie ouverte
+        return true;
+      }
       try {
         await outbox.enqueue({
           opId: opId.current,
@@ -216,15 +223,7 @@ function CollectForm({
         void navigator.storage?.persist?.();
         setDone("queued");
       } catch (err) {
-        setFailure(
-          err instanceof OutboxLimitError
-            ? err.code === "entries"
-              ? t("outbox.limitEntries")
-              : err.code === "bytes"
-                ? t("outbox.limitBytes")
-                : t("outbox.limitPhotos")
-            : t("outbox.storageError"),
-        );
+        setFailure(outboxErrorMessage(err));
       }
       return true;
     }
@@ -239,7 +238,7 @@ function CollectForm({
       });
       setDone("sent");
     } catch (err) {
-      if (err instanceof CoreUnreachableError && (await queue())) return;
+      if (err instanceof CoreUnreachableError && (await queue(true))) return;
       setFailure(sendErrorMessage(err));
     } finally {
       setSending(false);
@@ -277,6 +276,7 @@ function CollectForm({
   return (
     <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-3">
       <p className="text-xs text-ink-2">{t("collect.requiredNote")}</p>
+      {consent.dialog}
       {fields.map((f) => {
         const err = errorFor(f);
         if (f.type === "attachment") {

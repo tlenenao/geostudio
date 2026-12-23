@@ -101,7 +101,12 @@ EOF
   wait_for "MongoDB" 90 docker exec "$PREFIX-nosql-mq-mongo" mongosh --quiet --tls \
     --tlsCAFile /certs/ca.pem --host localhost -u gs -p gs --authenticationDatabase admin \
     --eval "db.runCommand({ping:1})"
-  wait_for "RabbitMQ" 120 docker exec "$PREFIX-nosql-mq-rabbit" rabbitmq-diagnostics -q check_port_connectivity
+  # `--user rabbitmq` est la cause racine du « eacces » intermittent : un `docker exec` est root
+  # par défaut, et `rabbitmq-diagnostics` lancé avant que le serveur ait créé son cookie écrit un
+  # `/var/lib/rabbitmq/.erlang.cookie` appartenant à root, que le serveur (uid rabbitmq) ne peut
+  # plus lire — le conteneur sort alors en 1. Course gagnée ou perdue selon la vitesse du runner.
+  wait_for "RabbitMQ" 120 docker exec --user rabbitmq "$PREFIX-nosql-mq-rabbit" \
+    rabbitmq-diagnostics -q check_port_connectivity
 }
 # shellcheck disable=SC2329
 up_mail_ftp() {

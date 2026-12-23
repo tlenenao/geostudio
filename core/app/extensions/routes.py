@@ -16,7 +16,7 @@ from app.extensions.schemas import (
     module_origin,
     trusted_extension_origins,
 )
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.tenants.repository import get_or_create_default_tenant
 
@@ -50,16 +50,20 @@ def _extension_json(ext) -> dict:
         "imgHosts": ext.img_hosts,
         "isolation": effective_isolation(ext),
         "enabled": ext.enabled,
+        "composable": ext.composable,
     }
 
 
-@router.post("/extensions", status_code=201)
+@router.post(
+    "/extensions",
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_EXTENSIONS_MANAGE.value))],
+)
 def register_extension(
     body: ExtensionCreate,
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     if repo.get_extension(session, tenant_id=user.tenant_id, extension_id=body.id):
         raise ApiError(409, ErrorCode.EXTENSION_ALREADY_REGISTERED, "extension already registered")
     _require_trust(body.isolation, body.moduleUrl)
@@ -95,14 +99,16 @@ def register_extension(
     return _extension_json(ext)
 
 
-@router.patch("/extensions/{extension_id}")
+@router.patch(
+    "/extensions/{extension_id}",
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_EXTENSIONS_MANAGE.value))],
+)
 def patch_extension(
     extension_id: str,
     body: ExtensionPatch,
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
         raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
@@ -126,6 +132,7 @@ def patch_extension(
         "permissions",
         "enabled",
         "isolation",
+        "composable",
     )
     if nulls := [k for k in required if k in fields and fields[k] is None]:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
@@ -165,13 +172,16 @@ def patch_extension(
     return _extension_json(ext)
 
 
-@router.delete("/extensions/{extension_id}", status_code=204)
+@router.delete(
+    "/extensions/{extension_id}",
+    status_code=204,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_EXTENSIONS_MANAGE.value))],
+)
 def delete_extension(
     extension_id: str,
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> None:
-    require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
         raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")

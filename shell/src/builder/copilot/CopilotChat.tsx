@@ -3,12 +3,13 @@
 // CopilotPanel.tsx (SP-20), neutre vis-à-vis du type de contexte
 // (AppConfig, SQL brut, état de requête visuelle...). Chaque appelant
 // fournit son propre contextPayload/clientTools/onClientOps.
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { ApiError } from "../../api/ApiError";
 import { useMe } from "../../api/hooks";
 import { useItemClient } from "../../api/ItemClientProvider";
 import type {
+  AppConfig,
   CopilotClientOp,
   CopilotMessage,
   CopilotSurface,
@@ -20,12 +21,50 @@ import { useMcpToken } from "./useMcpToken";
 import "../../i18n/domains/automation";
 import { qk } from "../../api/queryKeys";
 import { Textarea } from "../../ui/kit/Textarea";
+import { AppRenderer } from "../AppRenderer";
+import { EphemeralSurfaceContext } from "../extensions/ephemeralSurface";
+import { useRegisterExtensions } from "../extensions/useRegisterExtensions";
+import "../../i18n/domains/misc";
+import {
+  ephemeralUiDocument,
+  ephemeralUiMounts,
+  ephemeralUiSaveAs,
+  type EphemeralMount,
+  type EphemeralSave,
+} from "./ephemeralUi";
 
 // Bornes du cœur (core/app/copilot/routes.py : MAX_MESSAGE_CHARS,
 // MAX_HISTORY_MESSAGES, MAX_HISTORY_MESSAGE_CHARS) — au-delà, 422 (P07.04).
 export const MAX_MESSAGE_CHARS = 4_000;
 export const MAX_HISTORY_MESSAGES = 40;
 const MAX_HISTORY_MESSAGE_CHARS = 8_000;
+
+/** ADR 0043 § 2 : opération réservée émise par le cœur seul (document `compose_ui` validé).
+ * Jamais remise à `onClientOps` : ce n'est pas une édition de la surface. */
+export const RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi";
+/** ADR 0043 § 4 : réponse du cœur à un montage d'extension confirmé (jeton vérifié). */
+export const MOUNT_EXTENSION_OP = "mountExtension";
+
+type Ephemeral = {
+  doc: AppConfig;
+  replyIndex: number;
+  uiSha256: string;
+  mounts: EphemeralMount[];
+  confirmed: ReadonlySet<string>;
+  saveAs: EphemeralSave | null;
+};
+
+/** Carte éphémère : extensions du tenant enregistrées (lecteur compris), puis rendu `preview`
+ * sous la surface éphémère (sandbox imposée, montage soumis à `gate`). */
+function EphemeralCard({ doc, gate }: { doc: AppConfig; gate: (type: string) => ReactNode }) {
+  const ready = useRegisterExtensions();
+  if (!ready) return null;
+  return (
+    <EphemeralSurfaceContext.Provider value={{ gate }}>
+      <AppRenderer config={doc} mode="preview" />
+    </EphemeralSurfaceContext.Provider>
+  );
+}
 
 /** Écriture proposée : le jeton lie la confirmation à ces arguments exacts (AUD-102). */
 export type PendingWrite = {
@@ -93,6 +132,7 @@ export function CopilotChat({
   opLabels,
   onClientOps,
   onExchange,
+  onInsertEphemeral,
   disabled = false,
 }: {
   disabled?: boolean;
@@ -111,6 +151,9 @@ export function CopilotChat({
   // Callback optionnel (D56, historique persistant) : un appelant qui ne
   // le passe pas garde son comportement actuel inchangé.
   onExchange?: (entry: { message: string; opsCount: number; status: "ok" | "error" }) => void;
+  // ADR 0043 § 5 : fourni par le builder, « Insérer dans l'app » (setDraft annulable) remplace
+  // « Enregistrer comme application » (create_item confirmé). `false` = insertion refusée.
+  onInsertEphemeral?: (doc: AppConfig) => boolean;
 }) {
   const client = useItemClient();
   const getMcpToken = useMcpToken();
@@ -132,6 +175,67 @@ export function CopilotChat({
   const [lastOpsSummary, setLastOpsSummary] = useState<string[]>([]);
   // j11-012 : écriture proposée par le copilote, en attente d'un clic humain.
   const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
+  // ADR 0043 § 3/§ 8 : dernière surface éphémère, en mémoire seulement (ni cœur ni historique
+  // local) ; perdue au démontage du panneau. `replyIndex` : message de l'assistant qui la nomme.
+  const [ephemeral, setEphemeral] = useState<Ephemeral | null>(null);
+  const replyIdPrefix = useId();
+
+  /** § 4 : le clic renvoie le jeton signé au cœur, qui le vérifie et l'audite ; l'extension n'est
+   * montée que sur sa réponse `mountExtension` pour ce même document. */
+  async function confirmMount(mount: EphemeralMount, uiSha256: string) {
+    setError(null);
+    try {
+      const result = await client.copilotTurn(itemId, {
+        message: t("copilot.confirmWriteMessage"),
+        history: [],
+        mcpToken: await getMcpToken(),
+        currentConfig: contextPayloadRef.current,
+        clientTools: [],
+        surface,
+        confirmWrite: {
+          name: MOUNT_EXTENSION_OP,
+          arguments: { extensionId: mount.extensionId, uiSha256 },
+          confirmToken: mount.mountToken,
+        },
+      });
+      const ok = result.clientOps.some(
+        (o) =>
+          o.op === MOUNT_EXTENSION_OP &&
+          o.args.extensionId === mount.extensionId &&
+          o.args.uiSha256 === uiSha256,
+      );
+      if (!ok) throw new Error("mount not confirmed");
+      setEphemeral((e) =>
+        e && e.uiSha256 === uiSha256
+          ? { ...e, confirmed: new Set([...e.confirmed, mount.extensionId]) }
+          : e,
+      );
+    } catch {
+      setError(t("copilot.requestFailed"));
+    }
+  }
+
+  function gate(type: string): ReactNode {
+    const mount = ephemeral?.mounts.find((m) => m.extensionId === type);
+    if (!ephemeral || !mount || ephemeral.confirmed.has(type)) return null;
+    const { uiSha256 } = ephemeral;
+    const promptId = `${replyIdPrefix}-mount-${type}`;
+    return (
+      <div className="flex flex-col gap-1 p-2 text-xs">
+        <p id={promptId}>{t("copilot.confirmWritePrompt", { name: type })}</p>
+        <p className="break-all text-ink-2">
+          {[...mount.connectHosts, ...mount.effects].join(", ")}
+        </p>
+        <Button
+          size="sm"
+          aria-describedby={promptId}
+          onClick={() => void confirmMount(mount, uiSha256)}
+        >
+          {t("copilot.confirmWriteYes")}
+        </Button>
+      </div>
+    );
+  }
 
   async function confirmWrite(write: PendingWrite) {
     setPendingWrite(null);
@@ -200,25 +304,44 @@ export function CopilotChat({
       );
       if (ac.signal.aborted) return;
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
+      const uiOp = result.clientOps.find((o) => o.op === RENDER_EPHEMERAL_UI_OP);
+      const uiDoc = uiOp ? ephemeralUiDocument(uiOp.args) : null;
+      setEphemeral(
+        uiOp && uiDoc
+          ? {
+              doc: uiDoc,
+              replyIndex: nextHistory.length,
+              uiSha256: String(uiOp.args.uiSha256 ?? ""),
+              mounts: ephemeralUiMounts(uiOp.args) ?? [],
+              confirmed: new Set(),
+              saveAs: ephemeralUiSaveAs(uiOp.args),
+            }
+          : null,
+      );
+      const uiDropped =
+        uiOp && !uiDoc ? [t("copilot.opDropped", { op: RENDER_EPHEMERAL_UI_OP })] : [];
       const writeOp = result.clientOps.find((o) => o.op === "confirmWrite");
       if (writeOp) setPendingWrite(writeOp.args as PendingWrite);
-      result.clientOps = result.clientOps.filter((o) => o.op !== "confirmWrite");
+      result.clientOps = result.clientOps.filter(
+        (o) => o.op !== "confirmWrite" && o.op !== RENDER_EPHEMERAL_UI_OP,
+      );
       if (result.clientOps.length > 0) {
         // Appliquer D'ABORD, étiqueter ENSUITE (M1) : l'ordre inverse
         // annonçait « Brouillon SQL inséré. » pour une op que l'applier
         // venait d'abandonner silencieusement (SQL vide, filtres tous
         // invalides, métrique non conforme au schéma).
         const applied = onClientOps(result.clientOps);
-        setLastOpsSummary(
-          result.clientOps.map((o, i) => {
+        setLastOpsSummary([
+          ...uiDropped,
+          ...result.clientOps.map((o, i) => {
             const outcome = Array.isArray(applied) ? applied[i] : true;
             if (typeof outcome === "string") return outcome;
             if (outcome !== true) return t("copilot.opDropped", { op: o.op });
             return opLabels[o.op] ?? t("copilot.opUnknownIgnored", { op: o.op });
           }),
-        );
+        ]);
       } else {
-        setLastOpsSummary([]);
+        setLastOpsSummary(uiDropped);
       }
       onExchange?.({ message, opsCount: result.clientOps.length, status: "ok" });
     } catch (e) {
@@ -240,11 +363,57 @@ export function CopilotChat({
       {queryClient && <ProviderNotice />}
       <div className="flex max-h-64 flex-col gap-2 overflow-auto">
         {history.map((m, i) => (
-          <p key={i} className={m.role === "user" ? "font-medium" : "text-ink-2"}>
+          <p
+            key={i}
+            id={`${replyIdPrefix}-${i}`}
+            className={m.role === "user" ? "font-medium" : "text-ink-2"}
+          >
             {m.content}
           </p>
         ))}
       </div>
+      {ephemeral && queryClient && (
+        // Carte bornée, nommée par la réponse qui l'introduit ; atteignable au clavier (§ 9).
+        // `preview` : ni éditable ni enregistrée (§ 3).
+        <section
+          aria-labelledby={`${replyIdPrefix}-${ephemeral.replyIndex}`}
+          // Région défilante : focalisable pour défiler au clavier (axe scrollable-region-focusable).
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          className="max-h-96 overflow-auto rounded-md border border-rule"
+        >
+          <EphemeralCard doc={ephemeral.doc} gate={gate} />
+        </section>
+      )}
+      {ephemeral && queryClient && onInsertEphemeral && (
+        // TODO(i18n, zone C) : clé dédiée « Insérer dans l'app » ; libellé provisoire.
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() =>
+            setLastOpsSummary([
+              onInsertEphemeral(ephemeral.doc)
+                ? t("copilot.opWidgetAdded")
+                : t("copilot.opDropped", { op: RENDER_EPHEMERAL_UI_OP }),
+            ])
+          }
+        >
+          {t("dataPage.import")}
+        </Button>
+      )}
+      {ephemeral && queryClient && !onInsertEphemeral && ephemeral.saveAs && (
+        // Confirmation humaine du chemin confirmWrite existant, jeton signé par le cœur (§ 5).
+        // TODO(i18n, zone C) : clé dédiée « Enregistrer comme application » ; libellé provisoire.
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={sending}
+          onClick={() => setPendingWrite(ephemeral.saveAs)}
+        >
+          {t("common.save")}
+        </Button>
+      )}
       <div className="flex flex-col gap-1">
         <Textarea
           aria-label={t("copilot.messageAria")}

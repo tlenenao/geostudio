@@ -14,6 +14,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
 - **Security self-assessment** (`docs/securite/auto-evaluation-1.0.md`) and the persona evaluation protocol
   (`docs/revue/personas-1.0/`).
+- **Declarative privileges (ADR 0044)**: routes declare their privilege with `RequirePrivilege`/`RequireAnyPrivilege`
+  (62 operations migrated by codemod, parity frozen in `core/tests/fixtures/route_privileges.txt`); the OpenAPI
+  contract publishes it as `x-required-privilege`.
+- **Offline collection off switch (#278, ADR 0038)**: `offlineEnabled` on collections (migration 0312); a
+  collection with `offline: false` is never queued nor kept on the device.
+- **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
+  local owner key are purged at sign-out when nothing is waiting.
+
+### Changed
+
+- **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
+  `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
+- **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
+- **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
+
+### Security
+
+- `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
+  0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
+- One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
+
+### Breaking
+
+- **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
+  route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
+  longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,
+  `adminSession` and `pipelineTriggerToken`; the free `authorization` header parameter is no longer published.
+  Runtime behaviour is unchanged.
+- **API contract, documentation only (#310, ADR 0044)**: errors are documented as the RFC 7807 bodies the core
+  actually serves. New `ProblemDetails` component (`application/problem+json`, `detail` string, `code` from
+  `ErrorCode`, optional `errors[] {field, code, message}`); every 422 and the 3 OGC 400 responses use it, and
+  `HTTPValidationError`/`ValidationError` are gone. Every operation gains a `default` error response, 401 when
+  it accepts a token and 403 when it requires one. Runtime behaviour is unchanged.
 
 ## [0.6.0] - 2026-12-08
 

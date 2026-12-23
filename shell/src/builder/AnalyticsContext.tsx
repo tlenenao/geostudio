@@ -198,3 +198,39 @@ export function useSetCrossFilter(): SetCrossFilter {
 export function useClearCrossFilter(): ClearCrossFilter {
   return useContext(AnalyticsSettersContext).clearCrossFilter;
 }
+
+const NO_CROSS_FILTER = {};
+const noop = () => {};
+
+/**
+ * B07 (spec C0 § 6) : capacité `selection` d'un manifeste, branchée sur ce contexte (aucun canal
+ * nouveau). `emits: false` : la sélection du widget n'atteint pas le filtrage croisé ;
+ * `consumes: false` : le widget ne reçoit pas le filtrage croisé.
+ */
+export function AnalyticsSelectionScope({
+  emits,
+  consumes,
+  children,
+}: {
+  emits: boolean;
+  consumes: boolean;
+  children: ReactNode;
+}) {
+  const state = useContext(AnalyticsStateContext);
+  const setters = useContext(AnalyticsSettersContext);
+  const scopedState = useMemo(
+    () => (consumes ? state : { ...state, crossFilter: NO_CROSS_FILTER }),
+    [consumes, state],
+  );
+  const scopedSetters = useMemo(
+    () => (emits ? setters : { ...setters, setCrossFilter: noop, clearCrossFilter: noop }),
+    [emits, setters],
+  );
+  return (
+    <AnalyticsSettersContext.Provider value={scopedSetters}>
+      <AnalyticsStateContext.Provider value={scopedState}>
+        {children}
+      </AnalyticsStateContext.Provider>
+    </AnalyticsSettersContext.Provider>
+  );
+}

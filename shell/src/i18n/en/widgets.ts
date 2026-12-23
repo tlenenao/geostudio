@@ -795,4 +795,6 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "collect.offlineKit": "Offline mode: form loaded from this device.",
   "collect.kitExpired":
     "This form has not been updated for over 14 days: reconnect to get the latest version.",
+
+  "domRenderer.unavailable": "Component not available: {label}",
 };

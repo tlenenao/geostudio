@@ -229,6 +229,28 @@ def test_0162_geometry_required_defaults_false_on_existing_rows_and_round_trips(
     command.upgrade(cfg, "head")
 
 
+def test_0312_offline_enabled_defaults_true_on_existing_rows_and_round_trips(migrate):
+    cfg, engine = migrate
+    command.upgrade(cfg, "0123")
+    with engine.begin() as conn:
+        _base(conn)
+    command.upgrade(cfg, "0312")
+    with engine.begin() as conn:
+        assert conn.scalar(sa.text("SELECT offline_enabled FROM collections")) is True
+        conn.execute(sa.text("UPDATE collections SET offline_enabled = false"))
+    command.downgrade(cfg, "0311")
+    with engine.begin() as conn:
+        cols = conn.scalar(
+            sa.text(
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_name = 'collections' AND column_name = 'offline_enabled'"
+            )
+        )
+        assert cols == 0
+        assert conn.scalar(sa.text("SELECT count(*) FROM collections")) == 1
+    command.upgrade(cfg, "head")
+
+
 def test_0163_keeps_pending_submissions_and_enforces_client_op_uniqueness(migrate, monkeypatch):
     cfg, engine = migrate
     command.upgrade(cfg, "0162")

@@ -1,16 +1,12 @@
-#!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 //
 // Détecteur de couverture i18n (GAP-14, SP-57a) : signale les chaînes
-// littérales françaises codées en dur dans pages/shell/builder/map, hors
-// t(). Heuristique documentée (spec SP-57a §2.2) : faux positifs (identifiant
+// littérales françaises codées en dur, hors t(). Consommé par la règle ESLint
+// geostudio/no-hardcoded-french (eslint-rules/, C09), qui l'applique à tout src/. Heuristique documentée (spec SP-57a §2.2) : faux positifs (identifiant
 // contenant un mot de la liste, message console non-UI) et faux négatifs
 // (texte français sans accent ni mot de la liste) possibles — chaque
-// violation reportée doit être inspectée avant d'être corrigée ou exclue via
-// l'allowlist, jamais corrigée aveuglément.
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { join, extname, relative, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+// violation reportée doit être inspectée avant d'être corrigée ou exemptée
+// (`i18n-ok: raison`), jamais corrigée aveuglément.
 
 // Mots français fréquents sans accent, liste curatée courte. « fermer » a été
 // ajouté à la liste du texte de la spec (SP-57a §2.2) : le fixture de test du
@@ -147,86 +143,4 @@ export function detectViolations(fileContent) {
 
   violations.sort((a, b) => a.line - b.line);
   return violations;
-}
-
-function walk(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      walk(full, out);
-    } else if (
-      (extname(full) === ".tsx" || extname(full) === ".ts") &&
-      !/\.test\.tsx?$/.test(entry) &&
-      !entry.endsWith(".d.ts")
-    ) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
-function loadAllowlist(path) {
-  if (!path || !existsSync(path)) return new Set();
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf-8"));
-    return new Set(raw);
-  } catch {
-    return new Set();
-  }
-}
-
-/**
- * CLI : parcourt `targetDirs`, rapporte chaque violation ; sort en erreur
- * (exit 1) si une violation existe hors de `allowlistPath`.
- */
-export function main(targetDirs, allowlistPath) {
-  const allowlist = loadAllowlist(allowlistPath);
-  let files = [];
-  for (const dir of targetDirs) files = files.concat(walk(dir));
-  files.sort();
-
-  let failing = false;
-  let violationCount = 0;
-  for (const file of files) {
-    const content = readFileSync(file, "utf-8");
-    const violations = detectViolations(content);
-    if (violations.length === 0) continue;
-    const excluded = allowlist.has(file);
-    for (const v of violations) {
-      const prefix = excluded ? "(allowlist) " : "";
-      console.log(`${prefix}${file}:${v.line}: ${v.snippet}`);
-    }
-    violationCount += violations.length;
-    if (!excluded) failing = true;
-  }
-
-  if (failing) {
-    console.error(
-      `\nÉCHEC : chaînes françaises codées en dur hors allowlist (${violationCount} occurrence(s) au total, voir ci-dessus).`,
-    );
-    process.exit(1);
-  }
-  console.log(
-    `OK : aucune chaîne française codée en dur hors allowlist (${violationCount} en allowlist).`,
-  );
-}
-
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  const scriptDir = dirname(fileURLToPath(import.meta.url));
-  const defaultAllowlist = join(scriptDir, "i18n-coverage-allowlist.json");
-  const args = process.argv.slice(2);
-  const allowlistIdx = args.indexOf("--allowlist");
-  let allowlistPath = defaultAllowlist;
-  let dirs = args;
-  if (allowlistIdx !== -1) {
-    allowlistPath = args[allowlistIdx + 1];
-    dirs = [...args.slice(0, allowlistIdx), ...args.slice(allowlistIdx + 2)];
-  }
-  // Chemins relatifs à la racine shell/, indépendamment du cwd d'où le
-  // script est appelé — cohérent avec les entrées de l'allowlist
-  // (`src/pages/Foo.tsx`).
-  dirs = dirs.map((d) => relative(process.cwd(), join(process.cwd(), d)));
-  main(dirs, allowlistPath);
 }

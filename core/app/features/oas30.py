@@ -166,8 +166,22 @@ def derive_oas30(doc31: dict[str, Any]) -> dict[str, Any]:
     info = {k: v for k, v in doc31.get("info", {}).items() if k in ("title", "version")}
     info["title"] = "GeoStudio OGC API Features"
     out: dict[str, Any] = {"openapi": "3.0.3", "info": info, "paths": paths}
+    # ADR 0044 : `security` par opération ; le document 3.0 doit définir les schémas cités.
+    used = {
+        name
+        for ops in paths.values()
+        for op in ops.values()
+        for req in op.get("security", [])
+        for name in req
+    }
+    all_sec = doc31.get("components", {}).get("securitySchemes", {})
+    components: dict[str, Any] = {}
     if keep:
-        out["components"] = {
-            "schemas": {n: _schema(all_schemas[n]) for n in sorted(keep) if n in all_schemas}
+        components["schemas"] = {
+            n: _schema(all_schemas[n]) for n in sorted(keep) if n in all_schemas
         }
+    if used & all_sec.keys():
+        components["securitySchemes"] = {n: all_sec[n] for n in sorted(used) if n in all_sec}
+    if components:
+        out["components"] = components
     return out

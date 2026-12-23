@@ -277,6 +277,7 @@ jobs:
         with:
           name: conformance-results
           path: .conformance-results/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
       - name: Logs de core en cas d'échec
@@ -672,6 +673,23 @@ jobs:
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/release/check_freeze.py "${PR_HEAD_SHA:-HEAD}"
+
+  # #276 : actionlint n'était qu'un hook pre-commit (contournable) ; même image ici. zizmor
+  # (offline, sans jeton) audite la sécurité des workflows ; exceptions dans .github/zizmor.yml
+  # ou en commentaire `zizmor: ignore[...]` justifié. Montée en exigence : --min-severity low.
+  workflow-audit:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Miroir anonyme (pas de jeton) : seul pull Docker Hub du job.
+      - uses: ./.github/actions/docker-mirror
+      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uvx zizmor==1.33.1 --offline --min-severity medium .github/
 
   claude-md-size:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

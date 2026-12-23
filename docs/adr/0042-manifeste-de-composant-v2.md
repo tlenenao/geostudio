@@ -1,6 +1,6 @@
 # ADR 0042 — Manifeste de composant v2 (plateforme universelle de composants, voie C0)
 
-- Statut : **proposée** (2026-12-22). À l'acceptation, remplace **partiellement** l'ADR 0031 : son point 5
+- Statut : **acceptée** (2026-12-22, Tanguy). Remplace **partiellement** l'ADR 0031 : son point 5
   (« Gel ») est réécrit ci-dessous ; ses points 1 à 4 (sandbox, réseau, mode de confiance, intégrité) restent en
   vigueur et s'appliquent tels quels aux composants tiers v2.
 - Source : ADR 0040 (option C acceptée le 2026-12-22) ; `docs/revue/2026-12-22-brainstorm-reorg-depot.md`
@@ -50,7 +50,7 @@ contrat v1 gelé, et l'adaptateur qui y fait entrer l'existant **sans réécrire
   supprime des entités (`widgets/form/FormComponent.tsx:155-183`), et `analysis` lance un traitement
   (`widgets/analysis.tsx:79`). Les autres widgets lisent seulement. L'ADR 0043 a besoin de cette distinction.
 
-## Décision proposée
+## Décision
 
 ### 1. Le manifeste v2 (document déclaratif, validé par le cœur)
 
@@ -115,68 +115,136 @@ il lit le manifeste v2 (natif ou adapté) au lieu de deux chemins. Le catalogue 
 - Le cœur produit les 30 manifestes natifs depuis `WIDGET_PROPS` et un fichier
   `builtin_widget_capabilities.json` (événements, actions, effets, rôle a11y). Ce fichier remplace
   `builtin_widget_types.json`, dont la liste des clés devient la source.
-- Côté shell, `WidgetDefinition` ne change pas. Un test de parité (sur le modèle de `builtinWidgetTypes.test.ts`)
-  vérifie que `events`/`actions` du registre React égalent ceux du manifeste. Un widget n'est jamais réécrit
-  pour C0.
+- Côté shell, `WidgetDefinition` garde ses champs React (`PropsPanel`, `Component`). Il gagne une référence au
+  manifeste, servi par le cœur. Un test de parité (modèle : `builtinWidgetTypes.test.ts`) vérifie que
+  `events`/`actions` du registre React égalent ceux du manifeste. Un widget n'est jamais réécrit pour C0.
 
-### 5. Preuve « second renderer » la moins chère
+### 5. Runtime des capacités dans le shell (un seul moteur)
 
-Aucun second renderer n'existe (constat ci-dessus). La règle 3 de `CLAUDE.md` interdit un second moteur
-d'**application** ; un adaptateur de **widget** ne la contredit pas, mais il n'a pas de client réel en C0. Proposé
-(QCM 3) : en C0, la preuve d'indépendance est que **le cœur valide, décrit et documente tout composant à partir
-de son seul manifeste**, sans exécuter de React. Le vrai second renderer (Web Component d'un natif, ou rendu HTML
-statique pour les rapports) est renvoyé à C3, quand un besoin réel le demande (garde-fou de #283).
+Le runtime vient **après** le schéma, l'adaptateur et les 30 manifestes natifs (publiés `x-experimental`). Il vit
+**derrière `AppRenderer`**, sans second moteur d'application (règle 3) : `WidgetHost` lit les capacités du manifeste
+au lieu des champs codés dans le registre.
 
-### 6. Obligations a11y et i18n
+- **Données** : `capabilities.data` décrit les sources admises ; `DataProvider` reste le seul chemin vers `ItemClient`.
+- **Liaisons CEL** : toute prop scalaire liable (`x-bindable`, vrai par défaut) est évaluée par `exprBindings.ts`,
+  comme aujourd'hui. Le manifeste ne fait que déclarer ce qui est liable.
+- **Sélection** : `selection.emits`/`consumes` branchent le widget sur le filtrage croisé existant
+  (`AnalyticsContext`), sans canal nouveau.
+- **Événements et actions** : le bus (`ActionBus`) n'accepte que les noms déclarés par le manifeste. Un payload
+  déclaré est validé contre son JSON Schema avant livraison ; un payload invalide est ignoré et journalisé en dev.
+- **Extensions** : elles passent par le même manifeste, adapté depuis v1 ; leur contrat DOM et leur protocole
+  restent **v1, inchangés**. Les capacités que v1 ne porte pas (sélection, payload typé) ne leur sont pas servies en C0.
+
+**Porte de chaque commit du lot runtime** : suite E2E complète verte, vitest et couverture au seuil, et test de
+parité du contrat DOM v1 (`domContract.test.tsx`) inchangé et vert. Un commit qui touche `DOM_CONTRACT_V1`,
+`protocol.ts` ou `bridge.js` est refusé.
+
+### 6. Second renderer : DOM sans framework, pour le sous-ensemble sans effet
+
+Un vrai second renderer est livré en C0. Il satisfait le critère « second renderer concret » de #283 et prouve que
+le manifeste se suffit.
+
+- **Emplacement** : `shell/src/renderers/dom/`, un dossier ordinaire du paquet `shell`. Ce n'est **pas** un paquet
+  npm workspace : le piège 13 de `CLAUDE.md` documente sept classes de défauts nées d'un découpage en workspaces.
+  Il est compilé par le même `tsconfig.json` et testé par le même vitest.
+- **Frontière outillée** : aucune règle de couches n'existe dans le shell aujourd'hui (`shell/eslint.config.js` n'a
+  ni `no-restricted-imports` ni plugin de frontières). Un bloc ESLint dédié à `src/renderers/dom/**` interdit
+  `react`, `react-dom`, `@tanstack/*`, `src/builder/widgets/**` et `src/builder/AppRenderer*`, ainsi qu'`innerHTML`
+  et `outerHTML` (le texte passe par `textContent`). Imports permis : le type du manifeste, `builder/expr.ts`
+  (CEL, sans React), `builder/widgets/sanitizeMarkdown.ts` et `i18n/`. La règle `no-restricted-globals` sur
+  `fetch` s'y applique déjà : le renderer **ne lit aucune donnée lui-même**.
+- **Forme** : `renderDocument(container, doc, { manifests, data, locale })` rend un document du sous-ensemble
+  `EphemeralUi` (ADR 0043) en DOM natif. `data` est un état de sources déjà résolu, fourni par l'hôte. Chaque
+  widget est un custom element `gs-dom-<type>` sans Shadow DOM (thème par les variables CSS du shell). Un type hors
+  sous-ensemble rend un emplacement « composant non disponible » étiqueté.
+- **Sous-ensemble initial** : `text`, `indicator`, `table` et `list` (natifs à `effects: []`, sans carte ni
+  graphique), puis l'élargissement au fil de l'eau sous la même porte.
+- **Preuve** : un test de parité rend le même document par `AppRenderer` (mode `preview`) et par `renderDocument`,
+  puis compare l'arbre d'accessibilité (rôles, noms, textes). Une E2E l'exécute dans le navigateur.
+- **Consommateurs** : (1) la page de développement de la parité (`/internal/` en build de dev seulement, comme la
+  galerie du kit) ; (2) **en production, dès C0 (amendement du 2026-12-22)** : l'export statique
+  (`shell/src/staticExport/entry.tsx`). Un document dont tous les widgets sont dans le sous-ensemble est rendu par
+  `renderDocument` (sans React) ; tout autre document garde `AppRenderer`, inchangé. La bascule est décidée par une
+  fonction pure testée, jamais par un repli silencieux. L'E2E de parité (ci-dessus) s'exécute sur ce consommateur,
+  donc sur le build de production, sans route de développement.
+
+### 7. Obligations a11y et i18n
 
 - Natifs : `label.fr` et `label.en` obligatoires (refus 422 sinon). `a11y.role` est obligatoire. Chaque natif reste
-  couvert par `a11y-audit.spec.ts`.
+  couvert par `a11y-audit.spec.ts`. Le renderer DOM reprend le rôle et le nom déclarés et passe le même audit axe.
 - Tiers : les mêmes champs sont obligatoires mais **déclaratifs**. Le shell affiche « accessibilité non
   vérifiée » pour un composant tiers ; la sandbox ne permet pas d'auditer le DOM de la frame depuis le parent.
 
-### 7. Hors C0 (explicitement)
+### 8. Hors C0 (explicitement, renvoyé à C3 ou plus tard)
 
-Contrat DOM v2 et protocole v2. Payloads d'événements typés côté sandbox. Capacité `selection` servie aux
-extensions. Second renderer. Place de marché ou registre public de composants. Signature des manifestes tiers.
-Quotas CPU/mémoire (déjà hors périmètre dans l'ADR 0031). Migration en base des lignes `extensions`. Tout
-changement visible du builder.
+Contrat DOM v2 et protocole v2. Capacité `selection` et payloads typés servis aux extensions sandboxées. Widgets
+à effet, carte et graphiques dans le renderer DOM. Consommateurs en production autres que l'export statique (intégration légère, rapports). Place de marché ou
+registre public de composants. Signature des manifestes tiers. Quotas CPU/mémoire (hors périmètre dans
+l'ADR 0031). Migration en base des lignes `extensions`.
 
 ## Conséquences
 
-- Une seule description lisible par machine de chaque composant. Le copilote, le MCP et l'ADR 0043 (choix des
-  widgets sans effet) la consomment au lieu de `configSchema` et de listes écrites à la main.
-- `WidgetPropDescriptor` et `WcWidgetManifest.props` deviennent des vues dérivées. Leur suppression est un suivi
-  C1, pas C0.
+- Une seule description lisible par machine de chaque composant. Le copilote, le MCP, le runtime du shell, le
+  renderer DOM et l'ADR 0043 la consomment au lieu de `configSchema` et de listes écrites à la main.
+- `WidgetPropDescriptor` et `WcWidgetManifest.props` deviennent des vues dérivées. Leur suppression est un suivi.
 - Contrat : ajout de champs seulement. La porte `api-breaking` reste verte, et v2 est en `alpha`.
-- Risque : le fichier de capacités des natifs peut diverger du code (un widget qui se met à écrire sans
-  déclarer d'effet). Le filet proposé est un test qui cherche les appels d'écriture d'`ItemClient` dans les
-  widgets et exige un effet déclaré. C'est une heuristique (piège 11 : un grep ne prouve pas l'absence), à
-  compléter en revue.
+- Deux renderers de widget à tenir en parité : le test d'arbre d'accessibilité en est le filet, sur le seul
+  sous-ensemble déclaré.
+- Risque : le fichier de capacités des natifs peut diverger du code (un widget qui se met à écrire sans déclarer
+  d'effet). Le filet proposé est un test qui cherche les appels d'écriture d'`ItemClient` dans les widgets et exige
+  un effet déclaré. C'est une heuristique (piège 11 : un grep ne prouve pas l'absence), à compléter en revue.
 
-## Questions à trancher (QCM)
+## Décisions du 2026-12-22 (Tanguy)
 
-1. **Périmètre de C0.** (a) Papier seul : cet ADR suffit. (b) ★ Schéma Pydantic, adaptateur v1→v2 et manifestes
-   natifs générés dans le cœur, publiés `x-experimental`, sans changement du shell hors test de parité.
-   (c) (b) plus le registre shell réécrit derrière le manifeste.
-   *(b) : on éprouve le schéma sur 30 widgets réels et sur les extensions v1, ce que le papier ne fait pas, sans
-   toucher au rendu ni aux portes.*
-2. **Durée de vie du contrat DOM v1.** (a) ★ Gelé et servi jusqu'en 2.0. (b) Déprécié à la 1.1, retiré 6 mois
-   plus tard (ADR 0030). (c) Inchangé, sans échéance.
-   *(a) : aucun auteur tiers n'est cassé, et l'adaptateur rend le coût du maintien presque nul.*
-3. **Preuve « second renderer » en C0.** (a) ★ Aucune : le cœur valide et décrit tout depuis le manifeste seul.
-   (b) Web Component Lit d'un natif (`indicator`) hors React. (c) Rendu HTML statique de `text` et `indicator`.
-   (d) L'export d'app (déjà React, ce ne serait pas une preuve).
-   *(a) : sans client réel, un second renderer est l'abstraction théorique que #283 interdit ; c'est C3.*
-4. **Forme de `props`.** (a) ★ JSON Schema 2020-12, généré depuis Pydantic pour les natifs. (b) Liste de
-   descripteurs scalaires étendue (forme v1). (c) Les deux.
-   *(a) : les props natives (colonnes, onglets, champs de formulaire) ne sont pas scalaires ; le JSON Schema existe
-   déjà (`widget_json_schemas`).*
-5. **Libellés.** (a) ★ Objet `{fr, en}` dans le manifeste. (b) Clé i18n du shell. (c) Chaîne unique.
-   *(a) : un manifeste tiers n'a pas accès au catalogue i18n du shell ; une clé ne serait lisible que pour les natifs.*
-6. **Capacités des natifs.** (a) ★ Fichier de données dans le cœur et test de parité avec le registre. (b) Champ
-   ajouté à chaque `registerWidget` côté shell, exporté au build. (c) Déduites par analyse statique.
-   *(a) : le cœur valide ; une source shell exigerait un export au build, que la CI ne régénère pas aujourd'hui.*
-7. **Effets d'un composant tiers.** (a) ★ Déclaratifs ; un tiers n'a pas d'API, donc `effects` ne sert qu'à
-   l'affichage et à l'ADR 0043. (b) Un tiers est exclu de toute UI générée, quoi qu'il déclare.
-   (c) Vérifiés par revue humaine avant activation.
-   *(a) : la sandbox est la vraie frontière ; (b) reste possible dans l'ADR 0043 (son QCM 2).*
+- **Périmètre de C0 : (c).** Schéma, adaptateur v1→v2 et 30 manifestes natifs (`x-experimental`) d'abord, puis le
+  runtime des capacités dans le shell derrière `AppRenderer` (§ 5), sous la porte E2E complète, sans toucher au
+  contrat DOM v1.
+- **Second renderer : réel, maintenant.** Renderer DOM sans framework pour le sous-ensemble sans effet (§ 6).
+- **Consommateur en production en C0 (amendement)** : l'export statique, avec bascule pure vers `AppRenderer` hors sous-ensemble (§ 6).
+- **Contrat DOM v1** gelé et servi jusqu'en 2.0 (§ 2).
+- **`props`** en JSON Schema 2020-12, généré depuis Pydantic pour les natifs (§ 1).
+- **Libellés** en objet `{fr, en}` dans le manifeste (§ 1).
+- **Capacités des natifs** dans un fichier de données du cœur, avec test de parité (§ 4).
+- **Effets d'un tiers** déclaratifs ; la sandbox reste la frontière et l'ADR 0043 borne l'usage par le LLM.
+
+
+## Plan d'implémentation par couloirs
+
+Trois couloirs en parallèle, communs aux ADR 0042, 0043 et 0044. Un fichier n'a qu'un couloir propriétaire ; un
+autre couloir peut l'**importer**, jamais l'éditer.
+
+- **A — release, CI, ops, API, sécurité (dont l'ADR 0044).** Possède `core/app/bootstrap/`,
+  `core/app/api_contract.py`, `core/app/auth/`, `core/app/admin_tools/`, `core/app/pipelines/routes.py`
+  (en-tête du déclencheur), `core/tests/test_openapi_contract.py`, `core/tests/fixtures/anonymous_operations.txt`,
+  `core/api-breaking-accepted.txt`, `core/app/roles/guards.py` (`RequirePrivilege`), `core/tests/fixtures/route_privileges.txt`,
+  `shell/src/api/ApiError.ts`, `shell/src/api/apiErrorMessage.ts` (parseur RFC 7807 typé), `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
+  et `shell/src/api/generated/core-schema.d.ts` : un autre couloir qui change une route ou un modèle le signale à A.
+- **B — manifeste v2, runtime des capacités, `compose_ui`, rendu éphémère.** Possède `core/app/extensions/`,
+  `core/app/configs/` (`widget_registry.py`, `widget_props.py`, `builtin_widget_*.json`), `core/app/schemas_routes.py`,
+  `core/app/copilot/`, `core/app/mcp/tools/` (dont `ui.py` de `compose_ui` et l'enregistrement dans `__init__.py`),
+  `shell/src/builder/**` (registre, `AppRenderer`, `wc/`, `sandbox/`, `copilot/`), `shell/src/api/` hors `generated/`,
+  et les tests vitest et pytest de ces zones.
+- **C — interopérabilité, second renderer DOM, a11y, i18n, E2E et docs.** Possède `core/app/genui/` (traducteurs
+  OpenUI et A2UI, interface d'adaptation, tests fuzz), `shell/src/renderers/dom/`, le bloc ESLint qui garde ce
+  dossier dans `shell/eslint.config.js`, `shell/e2e/**` (dont `a11y-audit.spec.ts` et `mocks.ts`), `shell/src/i18n/**`,
+  `shell/src/shell/routes.tsx` (route de dev de la parité), `docs/guides/`,
+  `docs/revue/inventaire-fonctionnalites.jsonl` et le bilan régénéré.
+
+Dépendances d'ordre :
+
+1. B commite le schéma `ComponentManifest` et les 30 manifestes natifs ; C démarre alors le renderer DOM contre ce
+   schéma.
+2. B commite le validateur `EphemeralUi` ; C écrit ses traducteurs contre lui (la sortie est validée par B, jamais
+   dupliquée).
+3. C commite `core/app/genui/` ; B branche alors `compose_ui(format=…)` sur les traducteurs.
+4. B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.
+5. A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.
+
+**Exception assumée, la seule** : la migration `RequirePrivilege` (ADR 0044, phase 3) et le branchement du parseur
+d'erreurs (phase 4) éditent des `routes.py` et des points d'affichage d'erreur détenus par B ou C. A les traite **par
+lots d'un module**, chaque lot dans un commit isolé, après avoir vérifié que le couloir propriétaire n'a pas de
+changement en cours sur ce fichier (`git log`/`git status` du lot) ; en cas de conflit, le propriétaire passe en
+premier et A rejoue son codemod, qui est mécanique.
+
+Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
+`CHANGELOG.md` n'a qu'une entrée par couloir, à la clôture, écrite par A.

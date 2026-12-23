@@ -42,6 +42,11 @@ class Collection(Base):
     is_public: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, server_default=sa.false()
     )
+    # ADR 0038 option 5 : faux = collection sensible, aucune saisie mise en file hors ligne
+    # (schéma et kits portent `offline: false`).
+    offline_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False, server_default=sa.true()
+    )
     # ARC-11 / ADR 0018 : exposition WFS 2.0 + OGC API Tiles, désactivée par défaut
     # (comme Esri : « à activer explicitement ») ; sans effet si CORE_OWS_ENABLED=false.
     ows_enabled: Mapped[bool] = mapped_column(
