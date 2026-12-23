@@ -18,6 +18,17 @@ import json
 
 from app.security.service import CspAllowlist
 
+# REV-434 : TLS 1.2 minimum, suites ECDHE + AEAD seulement (TLS 1.3 : suites fixées par Go).
+# `default` s'applique à tout routeur TLS ; sans effet hors mode ACME (aucun routeur TLS).
+_TLS_CIPHER_SUITES = (
+    "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+    "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+    "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+    "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+    "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+)
+
 _HEADER_NAMES = {
     "enforce": "Content-Security-Policy",
     "report-only": "Content-Security-Policy-Report-Only",
@@ -52,7 +63,7 @@ def build_csp_value(allowlist: CspAllowlist, *, frame_ancestors: bool) -> str:
         f"connect-src {connect}; "
         f"img-src {img}; "
         "worker-src 'self' blob:; "
-        "base-uri 'self'; "
+        "base-uri 'none'; "
         "form-action 'self'; "
         + ("frame-ancestors 'self'; " if frame_ancestors else "")
         + "object-src 'none'"
@@ -97,4 +108,6 @@ def render_dynamic_conf(allowlist: CspAllowlist, *, mode: str, shell_origin: str
             "        customResponseHeaders:",
             f"          {header}: {value}",
         ]
+    lines += ["tls:", "  options:", "    default:", '      minVersion: "VersionTLS12"']
+    lines += ["      cipherSuites:", *(f"        - {c}" for c in _TLS_CIPHER_SUITES)]
     return "\n".join(lines) + "\n"

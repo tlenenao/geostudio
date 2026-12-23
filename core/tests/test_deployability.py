@@ -1733,7 +1733,9 @@ def test_prod_minio_is_routable_on_a_dedicated_s3_hostname():
     labels = _traefik_labels(services(PROD)["minio"])
     assert "S3_PUBLIC_HOST" in labels["traefik.http.routers.minio-s3.rule"]
     assert labels["traefik.http.services.minio-s3.loadbalancer.server.port"] == "9000"
-    assert "traefik.http.routers.minio-s3.middlewares" not in labels
+    # REV-432 : en-têtes de sécurité aussi sur S3 (nosniff, frame-deny, HSTS) ; pas de
+    # rate-limit (envois multipart présignés en rafale).
+    assert _router_middlewares(labels, "minio-s3") == ["security-headers@docker"]
     assert "S3_PUBLIC_HOST" in documented_env_vars(include_commented=True)
 
 
@@ -1766,6 +1768,23 @@ def test_security_headers_middleware_defines_the_expected_directives():
     assert (
         "traefik.http.middlewares.security-headers.headers.referrerPolicy" in labels
     )
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_hsts_covers_subdomains(compose):
+    """REV-432 (ASVS V3.4.1) : HSTS sur les sous-domaines (S3_PUBLIC_HOST compris)."""
+    labels = _traefik_labels(services(compose)["core"])
+    assert labels["traefik.http.middlewares.security-headers.headers.stsIncludeSubdomains"] == "true"
+    shell = _traefik_labels(services(compose)["shell"])
+    embed = shell.get("traefik.http.middlewares.security-headers-embed.headers.stsIncludeSubdomains")
+    assert embed == "true"
+
+
+def test_prod_grafana_serves_its_own_csp():
+    """REV-432 (ASVS V3.4.3) : Grafana n'est pas sous csp-dynamic (sa CSP casserait son UI) ;
+    il pose la sienne (gabarit par défaut, nonce par requête)."""
+    env = services(PROD)["otel-lgtm"]["environment"]
+    assert env["GF_SECURITY_CONTENT_SECURITY_POLICY"] == "true"
 
 
 def test_rate_limit_middleware_defines_average_and_burst():
@@ -3517,18 +3536,29 @@ def test_ingress_traefik_command_keeps_every_prod_flag(mode):
 
 def test_acme_overlay_terminates_tls_on_the_web_entrypoint():
     """OPS-01/SEC-23 : tous les routeurs de l'overlay prod sont sur `web` ; en ACME, `web`
-    écoute :443 avec le résolveur Let's Encrypt par défaut et :80 redirige vers HTTPS."""
+    écoute :443 avec le résolveur Let's Encrypt par défaut et :80 ne redirige que le shell."""
     traefik = services(INGRESS["acme"])["traefik"]
     cmd = traefik["command"]
     for flag in (
         "--entrypoints.web.address=:443",
         "--entrypoints.web.http.tls.certresolver=letsencrypt",
         "--entrypoints.http.address=:80",
-        "--entrypoints.http.http.redirections.entrypoint.to=web",
-        "--entrypoints.http.http.redirections.entrypoint.scheme=https",
         "--certificatesresolvers.letsencrypt.acme.tlschallenge=true",
     ):
         assert flag in cmd, flag
+    # REV-434 : plus de redirection globale du port 80 ; seul le shell est redirigé, l'API
+    # (/api, /mcp, découverte OAuth) et S3 (autre hôte) n'ont aucun routeur en clair (404).
+    assert not any("redirections" in f for f in cmd)
+    labels = _traefik_labels(traefik)
+    assert labels["traefik.enable"] == "true"
+    router = "traefik.http.routers.http-to-https"
+    assert labels[f"{router}.entrypoints"] == "http"
+    rule = labels[f"{router}.rule"]
+    assert rule.startswith("Host(`${GEOSTUDIO_PUBLIC_HOST}`)")
+    assert "!PathPrefix(`/api`)" in rule and "!PathPrefix(`/.well-known`)" in rule
+    assert labels[f"{router}.service"] == "noop@internal"
+    assert labels[f"{router}.middlewares"] == "http-to-https@docker"
+    assert labels["traefik.http.middlewares.http-to-https.redirectscheme.scheme"] == "https"
     assert any(f.startswith("--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?") for f in cmd)
     assert traefik["ports"] == ["80:80", "443:443"]
     assert "traefik-certs:/certs" in traefik["volumes"]

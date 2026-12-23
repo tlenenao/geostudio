@@ -3,7 +3,7 @@ import { test, expect, request, type APIRequestContext } from "@playwright/test"
 import { apiFor, type Api } from "./helpers";
 
 // Passerelle /admin/grafana EN FONCTIONNEMENT (Grafana du profil observability, derrière Traefik
-// https://localhost avec le cookie gs_admin_session). Complète j08b (simple 200 sur la racine).
+// https://localhost avec le cookie __Host-gs_admin_session). Complète j08b (simple 200 sur la racine).
 test.setTimeout(120_000);
 
 let admin: Api;
@@ -16,7 +16,8 @@ async function launch(): Promise<{ url: string; cookie: string }> {
   const l = await admin.send("POST", "/v1/admin-tools/launch/grafana");
   expect(l.status).toBe(200);
   const r = await fetch(l.body.url, { redirect: "manual" });
-  const cookie = /gs_admin_session=([^;]+)/.exec(r.headers.get("set-cookie") ?? "")?.[1] ?? "";
+  const cookie =
+    /__Host-gs_admin_session=([^;]+)/.exec(r.headers.get("set-cookie") ?? "")?.[1] ?? "";
   return { url: l.body.url, cookie };
 }
 
@@ -24,7 +25,7 @@ async function gw(cookie?: string): Promise<APIRequestContext> {
   return request.newContext({
     baseURL: "https://localhost",
     ignoreHTTPSErrors: true,
-    extraHTTPHeaders: cookie ? { cookie: `gs_admin_session=${cookie}` } : {},
+    extraHTTPHeaders: cookie ? { cookie: `__Host-gs_admin_session=${cookie}` } : {},
   });
 }
 
@@ -79,10 +80,9 @@ test("Grafana dans un navigateur : le dashboard GeoStudio Cœur s'affiche sous l
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   await context.addCookies([
     {
-      name: "gs_admin_session",
+      name: "__Host-gs_admin_session",
       value: cookie,
-      domain: "localhost",
-      path: "/admin",
+      url: "https://localhost/",
       secure: true,
       httpOnly: true,
       sameSite: "Strict",
@@ -109,10 +109,9 @@ test("j09b-008 : Grafana se charge sans violation de la CSP posée par la passer
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   await context.addCookies([
     {
-      name: "gs_admin_session",
+      name: "__Host-gs_admin_session",
       value: cookie,
-      domain: "localhost",
-      path: "/admin",
+      url: "https://localhost/",
       secure: true,
       httpOnly: true,
       sameSite: "Strict",

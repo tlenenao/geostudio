@@ -18,7 +18,7 @@ passer config.CORE_CSP_MODE à "enforce".
 {{- end -}}
 {{- $csp := replace "connect-src 'self'" (join " " (prepend (uniq $origins) "connect-src 'self'")) .Values.shell.csp -}}
 {{- $shellOrigin := printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tlsSecretName))) (.Values.ingress.host | default "localhost") -}}
-{{- $common := printf "add_header X-Content-Type-Options nosniff always;\nadd_header Referrer-Policy strict-origin-when-cross-origin always;\nadd_header Permissions-Policy \"camera=(), microphone=(), payment=(), usb=()\" always;\nadd_header Strict-Transport-Security \"max-age=31536000\" always;\n" -}}
+{{- $common := printf "add_header X-Content-Type-Options nosniff always;\nadd_header Referrer-Policy strict-origin-when-cross-origin always;\nadd_header Permissions-Policy \"camera=(), microphone=(), payment=(), usb=()\" always;\nadd_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;\n" -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -143,9 +143,21 @@ def test_rendered_conf_is_valid_yaml_with_two_middlewares_and_directives():
     mws = doc["http"]["middlewares"]
     assert set(mws) == {"csp-dynamic", "csp-dynamic-sandbox"}
     main = mws["csp-dynamic"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    for directive in ("base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"):
+    # REV-432 : `base-uri 'none'` (aucun `<base>` dans le shell, ASVS V3.4.3).
+    for directive in ("base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'"):
         assert directive in main
     assert any(tok == "https://t.example" for tok in main.replace(";", " ").split())
+
+
+def test_rendered_conf_pins_tls_12_minimum_and_aead_suites():
+    """REV-434 : les options TLS ne se posent qu'en configuration dynamique ; `default`
+    s'applique à tout routeur TLS (mode ACME), sans effet dans les modes sans TLS."""
+    doc = yaml.safe_load(render_dynamic_conf(CspAllowlist(), mode="enforce", shell_origin=SHELL))
+    default = doc["tls"]["options"]["default"]
+    assert default["minVersion"] == "VersionTLS12"
+    assert default["cipherSuites"]
+    assert all("GCM" in c or "CHACHA20_POLY1305" in c for c in default["cipherSuites"])
+    assert all(c.startswith("TLS_ECDHE_") for c in default["cipherSuites"])
 
 
 def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):

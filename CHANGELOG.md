@@ -34,9 +34,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
+- Security headers and TLS (REV-432 to REV-434, REV-441): HSTS with `includeSubDomains`, CSP `base-uri 'none'`,
+  security headers on the S3 router, Grafana's own CSP, baseline headers set by the core itself (Helm),
+  TLS 1.2 minimum with AEAD suites, admin gateway cookie renamed `__Host-gs_admin_session` (`Path=/`), and
+  `Cache-Control: no-store` by default on authenticated `/v1` responses.
 
 ### Breaking
 
+- **ACME ingress (REV-434)**: port 80 now redirects the shell only; plain-HTTP calls to `/api` (including `/mcp`),
+  `/.well-known` and the S3 host get a 404 instead of a silent redirect to HTTPS.
 - **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
   route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
   longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,

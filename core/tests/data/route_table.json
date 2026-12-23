@@ -1305,6 +1305,7 @@
   "middleware": [
    "RequestIdMiddleware",
    "ProxyHeadersMiddleware",
+   "SecurityHeadersMiddleware",
    "BaseHTTPMiddleware:rate_limit_guard",
    "BaseHTTPMiddleware:body_limit",
    "BaseHTTPMiddleware:read_only_guard"
@@ -2846,6 +2847,7 @@
    "_ListedOriginsCORS",
    "RequestIdMiddleware",
    "ProxyHeadersMiddleware",
+   "SecurityHeadersMiddleware",
    "BaseHTTPMiddleware:appexport_cors",
    "BaseHTTPMiddleware:rate_limit_guard",
    "BaseHTTPMiddleware:body_limit",

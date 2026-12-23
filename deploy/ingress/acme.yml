@@ -2,7 +2,8 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml
 # Tous les routeurs de l'overlay prod sont sur l'entrypoint `web` : ici `web` écoute :443 avec
 # le résolveur Let's Encrypt par défaut (un certificat par Host() de routeur, S3 public compris),
-# et :80 redirige vers HTTPS. Pré-requis : enregistrement DNS vers cet hôte, ports 80/443 ouverts.
+# et :80 redirige le seul shell vers HTTPS (REV-434). Pré-requis : enregistrement DNS vers cet
+# hôte, ports 80/443 ouverts.
 # `command:` est remplacé en entier par la fusion : il recopie celui de l'overlay prod
 # (test_ingress_traefik_command_keeps_every_prod_flag).
 volumes:
@@ -20,8 +21,6 @@ services:
       - --entrypoints.web.address=:443
       - --entrypoints.web.http.tls.certresolver=letsencrypt
       - --entrypoints.http.address=:80
-      - --entrypoints.http.http.redirections.entrypoint.to=web
-      - --entrypoints.http.http.redirections.entrypoint.scheme=https
       - --entrypoints.traefik.address=127.0.0.1:8080
       - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?ACME_EMAIL requis en mode acme}
       - --certificatesresolvers.letsencrypt.acme.storage=/certs/acme.json
@@ -32,6 +31,18 @@ services:
     volumes: !override
       - csp-dynamic-conf:/csp-dynamic
       - traefik-certs:/certs
+    # REV-434 : :80 ne redirige que le shell. L'API (/api dont /mcp, découverte OAuth) et S3
+    # (autre hôte) n'ont aucun routeur en clair : 404, jamais une redirection silencieuse
+    # qui masquerait un client envoyant son jeton en clair. TLS 1.2 minimum + suites AEAD :
+    # options `default` du provider fichier (app/security/traefik_render.py).
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.http-to-https.entrypoints=http
+      - traefik.http.routers.http-to-https.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && !PathPrefix(`/api`) && !PathPrefix(`/.well-known`)
+      - traefik.http.routers.http-to-https.service=noop@internal
+      - traefik.http.routers.http-to-https.middlewares=http-to-https@docker
+      - traefik.http.middlewares.http-to-https.redirectscheme.scheme=https
+      - traefik.http.middlewares.http-to-https.redirectscheme.permanent=true
 
   # Sans S3_PUBLIC_HOST, la base route Host(`s3.invalid`) et Traefik tenterait en boucle d'obtenir
   # un certificat pour ce nom : règle vide = routeur ignoré, aucune demande de certificat.
