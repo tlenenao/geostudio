@@ -686,3 +686,75 @@ test("ne bloque pas la navigation juste après une sauvegarde réussie (SP-B6c)"
   await userEvent.click(screen.getByRole("link", { name: "Retour au catalogue" }));
   expect(await screen.findByText("Catalogue")).toBeInTheDocument();
 });
+
+// F03 : annuler/rétablir dans l'éditeur de cartes (même pile bornée que le builder).
+test("F03 : Annuler restaure une couche retirée, Rétablir la retire de nouveau", async () => {
+  const saveMapConfig = vi.fn().mockResolvedValue(undefined);
+  renderEditor({
+    getMapConfig: vi.fn().mockResolvedValue(config),
+    saveMapConfig,
+    listLayerSources: vi.fn().mockResolvedValue([]),
+  });
+  await screen.findAllByText("Couche A");
+  const undo = screen.getByRole("button", { name: t("mapEditor.undo") });
+  const redo = screen.getByRole("button", { name: t("mapEditor.redo") });
+  expect(undo).toBeDisabled();
+  expect(redo).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Retirer Couche A" }));
+  await userEvent.click(undo);
+  expect(screen.getByRole("button", { name: "Retirer Couche A" })).toBeInTheDocument();
+  await userEvent.click(redo);
+  expect(screen.queryByRole("button", { name: "Retirer Couche A" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(saveMapConfig).toHaveBeenCalled());
+  expect(saveMapConfig.mock.calls[0][1].layers).toEqual([]);
+});
+
+test("F03 : Ctrl+Z / Ctrl+Maj+Z annulent et rétablissent hors champ de saisie", async () => {
+  renderEditor({
+    getMapConfig: vi.fn().mockResolvedValue(config),
+    listLayerSources: vi.fn().mockResolvedValue([]),
+  });
+  await screen.findAllByText("Couche A");
+  await userEvent.click(screen.getByRole("button", { name: "Retirer Couche A" }));
+  (document.activeElement as HTMLElement | null)?.blur();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(screen.getByRole("button", { name: "Retirer Couche A" })).toBeInTheDocument();
+  await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+  expect(screen.queryByRole("button", { name: "Retirer Couche A" })).toBeNull();
+});
+
+test("F03 : un déplacement de caméra n'ouvre pas d'étape d'annulation et survit à Annuler", async () => {
+  const saveMapConfig = vi.fn().mockResolvedValue(undefined);
+  renderEditor({
+    getMapConfig: vi.fn().mockResolvedValue(config),
+    saveMapConfig,
+    listLayerSources: vi.fn().mockResolvedValue([]),
+  });
+  await screen.findAllByText("Couche A");
+  await waitFor(() => expect(mapInstances[0]).toBeDefined());
+  mapInstances[0].opts.center = [3, 44];
+  act(() => mapInstances[0].fire("moveend"));
+  expect(screen.getByRole("button", { name: t("mapEditor.undo") })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Retirer Couche A" }));
+  mapInstances[0].opts.center = [5, 45];
+  act(() => mapInstances[0].fire("moveend"));
+  await userEvent.click(screen.getByRole("button", { name: t("mapEditor.undo") }));
+  expect(screen.getByRole("button", { name: t("mapEditor.undo") })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(saveMapConfig).toHaveBeenCalled());
+  const saved = saveMapConfig.mock.calls[0][1];
+  expect(saved.layers).toHaveLength(1);
+  expect(saved.view.center).toEqual([5, 45]);
+});
+
+test("F03 : Ctrl+Z sans rien à défaire n'arme pas la garde de navigation", async () => {
+  renderEditorWithNavigation({
+    getMapConfig: vi.fn().mockResolvedValue(config),
+    listLayerSources: vi.fn().mockResolvedValue([]),
+  });
+  await screen.findAllByText("Couche A");
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await userEvent.click(screen.getByRole("link", { name: "Retour au catalogue" }));
+  expect(await screen.findByText("Catalogue")).toBeInTheDocument();
+});

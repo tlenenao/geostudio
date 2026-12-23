@@ -88,3 +88,23 @@ def test_live_mode_needs_the_private_endpoint_opt_in(core_db, fake_llm, monkeypa
     assert result.ok, result.detail
     assert result.turns == 2 and result.prompt_tokens == 14
     assert set(_FakeOpenAI.seen_auth) == {"Bearer k-secret"}
+
+
+def test_live_factory_uses_the_native_protocol_of_bench_llm_provider(monkeypatch):
+    """P19 : le banc joue le protocole natif du fournisseur (REV-542), pas seulement OpenAI."""
+    from app.copilot.llm_provider import (
+        AnthropicLLMProvider,
+        OllamaLLMProvider,
+        OpenAICompatibleLLMProvider,
+    )
+
+    monkeypatch.setenv("BENCH_LLM_API_URL", "http://127.0.0.1:11434/api/chat")
+    monkeypatch.setenv("BENCH_LLM_MODEL", "m")
+    monkeypatch.delenv("BENCH_LLM_PROVIDER", raising=False)
+    assert type(bench._live_factory()({}, {})) is OpenAICompatibleLLMProvider
+    for kind, cls in (("ollama", OllamaLLMProvider), ("anthropic", AnthropicLLMProvider)):
+        monkeypatch.setenv("BENCH_LLM_PROVIDER", kind)
+        assert type(bench._live_factory()({}, {})) is cls
+    monkeypatch.setenv("BENCH_LLM_PROVIDER", "inconnu")
+    with pytest.raises(SystemExit):
+        bench._live_factory()

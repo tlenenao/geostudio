@@ -209,6 +209,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Shared vector tile cache** (O06, REV-494): second level shared by every `core` process and replica
   (UNLOGGED table `tile_cache_entries`, migration 0321), bounded by `CORE_TILE_CACHE_SHARED_BYTES`
   (default 256 MiB, 0 = per-process memory only); oldest entries evicted; purged with the tenant.
+- **Compare a past version of a map or app (F04)**: the History panel of the five config editors gets a
+  Compare button listing every changed path between that version and the current one (read-only,
+  `GET /v1/configs/{config_id}/revisions/{version}`); restore is unchanged.
+- **Undo/redo in the map editor (F03)**: Undo/Redo buttons and Ctrl+Z / Ctrl+Shift+Z, same bounded history
+  (50 steps) as the app builder; camera moves are not history steps and survive undo. In both editors the
+  Undo button is now enabled right after an edit (it used to stay greyed out for 400 ms).
+- **QGIS project import (REV-541)**: `POST /v1/styles/qgs/import` reads a `.qgs` (pure function, defusedxml):
+  remote XYZ/WMS backgrounds become raster layers, vector layers keep their symbology (single, categorized,
+  graduated) and are attached in the layers panel to the published collection of the same table or title;
+  local sources, paths and credentials never leave the project file.
+- **Native LLM clients (REV-542)**: `CORE_LLM_PROVIDER` accepts `anthropic` (Messages API), `mistral` and
+  `ollama` (`/api/chat`) besides `openai`, with streaming and tool calls; no new dependency (raw HTTP on the
+  egress-guarded client).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights
@@ -267,6 +280,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
   current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
   owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.
+- **Copilot word-by-word replies (REV-543)**: `POST /v1/copilot/turn/stream` emits `token` events while the
+  model answers (provider called with `stream: true`, partial `tool_calls` reassembled); the shell shows the reply
+  as it arrives. An LLM call cut by an SSE disconnect or the turn deadline now records an estimated usage
+  (~4 characters per token) instead of none (REV-548).
 
 ### Changed
 

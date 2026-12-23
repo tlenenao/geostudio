@@ -305,6 +305,24 @@ def list_revisions(
     return repo.list_revisions(session, config_id)
 
 
+@router.get("/configs/{config_id}/revisions/{version}", response_model=ConfigRead)
+def get_revision(
+    config_id: str,
+    version: int,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+) -> ConfigRead:
+    """F04 : contenu d'une version passée, pour la comparer à la courante. Lecture seule."""
+    existing = repo.get_config(session, config_id)
+    if existing is None or existing.itemId is None:
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
+    _require_access(session, user=user, item_id=existing.itemId, action="read")
+    config = repo.get_revision_config(session, config_id, version)
+    if config is None:
+        raise ApiError(404, ErrorCode.CONFIG_OR_VERSION_NOT_FOUND, "config or version not found")
+    return existing.model_copy(update={"version": version, "config": config, "warnings": []})
+
+
 @router.post("/configs/{config_id}/rollback", response_model=ConfigRead)
 def rollback_config(
     config_id: str,

@@ -102,7 +102,7 @@ config:
   CORE_LLM_ALLOW_PRIVATE_ENDPOINT: "false"
   CORE_LLM_DAILY_TOKENS: ""
   CORE_LLM_MODEL: "gpt-4o-mini"
-  CORE_LLM_PROVIDER: ""
+  CORE_LLM_PROVIDER: ""  # "", openai, anthropic, mistral, ollama (REV-542)
   CORE_MCP_AUDIENCE: "geostudio-mcp"
   CORE_MINIO_CONSOLE_PUBLISHED: "true"
   CORE_OIDC_AUDIENCE: "geostudio-core"

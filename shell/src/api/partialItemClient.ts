@@ -122,6 +122,7 @@ export const ITEM_CLIENT_METHODS = {
   saveMapConfig: "method",
   listConfigRevisions: "method",
   rollbackConfig: "method",
+  getConfigRevision: "optional",
   createDatasetItem: "method",
   createBookmarkItem: "method",
   getBookmarkConfig: "method",
@@ -240,6 +241,7 @@ export const ITEM_CLIENT_METHODS = {
   rotateWebhookSecret: "method",
   importSldPaint: "optional",
   exportMapGpkg: "optional",
+  importQgisProject: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

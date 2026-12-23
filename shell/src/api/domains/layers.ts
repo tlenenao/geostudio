@@ -10,6 +10,7 @@ import type {
   MapIconOut,
   MapTimePlayerConfig,
   PrintLayoutConfig,
+  QgisProjectImport,
   TenantBasemapOut,
 } from "../types";
 import type { ItemClientBase, RawMapLayer } from "../base";
@@ -34,6 +35,7 @@ type LayersMethods = Pick<
   | "fetchMapIconBlob"
   | "importSldPaint"
   | "exportMapGpkg"
+  | "importQgisProject"
 >;
 
 export function createLayersMethods(base: ItemClientBase): LayersMethods {
@@ -239,6 +241,8 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
         undefined,
         base.renewToken,
       ),
+    importQgisProject: (qgs: string) =>
+      request<QgisProjectImport>("POST", "/styles/qgs/import", { qgs }),
     async fetchMapIconBlob(iconId: string) {
       // `request()` fait toujours res.json() : cette route renvoie des
       // octets, donc fetch direct, avec le même en-tête d'autorisation.

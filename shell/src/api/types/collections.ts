@@ -5,6 +5,8 @@ import type { components } from "../generated/core-schema";
 
 // GEO-08 : dérivés du schéma généré (IndexRead : kind/status sont des Literal côté cœur).
 export type CollectionIndex = components["schemas"]["IndexRead"];
+export type QgisProjectImport = components["schemas"]["QgsImportResult"];
+export type SldImport = components["schemas"]["SldImportResult"];
 
 export type CollectionIndexKind = CollectionIndex["kind"];
 

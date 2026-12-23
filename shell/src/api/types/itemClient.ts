@@ -47,8 +47,10 @@ import type {
   HarvestSourcePatchInput,
   HarvestSourceRecordsPage,
   MyEntry,
+  QgisProjectImport,
   RelatedRecords,
   Submission,
+  SldImport,
   SubmissionTokenInfo,
   XlsFormImportResult,
 } from "./collections";
@@ -135,6 +137,7 @@ export interface ItemClient extends IdentityClient {
     /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
     onStep?: (tool: string) => void,
     signal?: AbortSignal,
+    onToken?: (text: string) => void, // REV-543 : fragments de la réponse (flux seulement)
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;
@@ -150,8 +153,7 @@ export interface ItemClient extends IdentityClient {
   deleteItem(pk: string): Promise<void>;
   listLayerSources(params?: { q?: string }): Promise<LayerSource[]>;
   sampleCollectionField(collectionId: string, field: string, limit: number): Promise<number[]>;
-  // Un SEUL appel : le cœur reçoit les octets (D7). Pas de presign, donc pas
-  // de séquence presign → PUT → POST à orchestrer côté client.
+  // Un SEUL appel : le cœur reçoit les octets (D7), sans presign → PUT → POST.
   uploadMapIcon(file: File, title: string, category: string): Promise<MapIconOut>;
   listMapIcons(): Promise<MapIconOut[]>;
   /** Optionnel : absent des clients sans cœur (export statique, desktop). */
@@ -161,10 +163,8 @@ export interface ItemClient extends IdentityClient {
   // <img> ne porterait pas. Le jeton ne sort jamais d'itemClient.ts.
   fetchMapIconBlob(iconId: string): Promise<Blob>;
   /** UX-24 : SLD 1.0/1.1 -> paint MapLibre (sous-ensemble ; `skipped` liste les règles ignorées). */
-  importSldPaint?(
-    sld: string,
-    geometryKind: "point" | "line" | "polygon",
-  ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
+  importSldPaint?(sld: string, geometryKind: "point" | "line" | "polygon"): Promise<SldImport>;
+  importQgisProject?(qgs: string): Promise<QgisProjectImport>; // REV-541
   /** E07 : la carte enregistrée en GeoPackage (une table par couche de collection + styles). */
   exportMapGpkg?(itemId: string): Promise<ExportedFile>;
   listActiveExtensions(): Promise<ExtensionManifest[]>;
@@ -219,10 +219,10 @@ export interface ItemClient extends IdentityClient {
   createMapItem(input: { title: string; owner: string }): Promise<Item>;
   getMapConfig(pk: string): Promise<MapConfig>;
   saveMapConfig(pk: string, config: MapConfig): Promise<number | undefined>;
-  // Historique de versions (SP-23, chantier 4.18). Clés par `pk` d'item et
-  // non par `configId` : aucun éditeur du shell ne connaît son configId.
+  // Historique (SP-23 ; F04 comparaison, optionnelle hors cœur). Clés par `pk`, pas par configId.
   listConfigRevisions(pk: string): Promise<ConfigRevisionInfo[]>;
   rollbackConfig(pk: string, version: number): Promise<void>;
+  getConfigRevision?(pk: string, version: number): Promise<unknown>;
   createDatasetItem(input: CreateDatasetInput): Promise<Item>;
   createBookmarkItem(input: CreateBookmarkInput): Promise<Item>;
   getBookmarkConfig(pk: string): Promise<BookmarkPayload>;

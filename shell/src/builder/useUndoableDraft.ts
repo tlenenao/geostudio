@@ -36,7 +36,12 @@ const COALESCE_WINDOW_MS = 400;
 
 export type UndoableDraft<T> = {
   draft: T | null;
-  setDraft: (update: T | null | ((prev: T | null) => T | null)) => void;
+  // `record: false` : écriture hors historique (F03 : la caméra de l'éditeur
+  // de cartes, réécrite à chaque déplacement, n'est pas une modification).
+  setDraft: (
+    update: T | null | ((prev: T | null) => T | null),
+    opts?: { record?: boolean },
+  ) => void;
   seedDraft: (value: T) => void;
   resetDraft: (value: T) => void;
   undo: () => void;
@@ -45,7 +50,13 @@ export type UndoableDraft<T> = {
   canRedo: boolean;
 };
 
-export function useUndoableDraft<T>(): UndoableDraft<T> {
+// `carry(restored, current)` ajuste la valeur restaurée par undo/redo (F03 :
+// garder la caméra courante, que l'historique ne porte pas).
+export function useUndoableDraft<T>(options?: {
+  carry?: (restored: T, current: T) => T;
+}): UndoableDraft<T> {
+  const carryRef = useRef(options?.carry);
+  carryRef.current = options?.carry;
   const [draft, setDraftState] = useState<T | null>(null);
   const draftRef = useRef<T | null>(null);
   const stackRef = useRef<UndoStack<T>>(createUndoStack());
@@ -78,14 +89,19 @@ export function useUndoableDraft<T>(): UndoableDraft<T> {
   );
 
   const setDraft = useCallback<UndoableDraft<T>["setDraft"]>(
-    (update) => {
+    (update, opts) => {
       const prev = draftRef.current;
       const next =
         typeof update === "function" ? (update as (p: T | null) => T | null)(prev) : update;
-      if (next !== prev && prev !== null) {
+      if (opts?.record !== false && next !== prev && prev !== null) {
         if (pendingBaselineRef.current === null) pendingBaselineRef.current = prev;
         if (timerRef.current !== null) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(flush, COALESCE_WINDOW_MS);
+        // F03 : une rafale en attente est déjà annulable (undo() la vide
+        // d'abord) — sans ça, le bouton Annuler restait grisé 400 ms après
+        // chaque modification, et un clic immédiat était perdu.
+        setCanUndo(true);
+        setCanRedo(false);
       }
       draftRef.current = next;
       setDraftState(next);
@@ -131,11 +147,12 @@ export function useUndoableDraft<T>(): UndoableDraft<T> {
     if (prev === null) return;
     const result = applyUndo(stackRef.current, prev);
     if (result === null) return;
+    const value = carryRef.current ? carryRef.current(result.value, prev) : result.value;
     stackRef.current = result.stack;
-    draftRef.current = result.value;
+    draftRef.current = value;
     setCanUndo(result.stack.past.length > 0);
     setCanRedo(true);
-    setDraftState(result.value);
+    setDraftState(value);
   }, [flush]);
 
   const redo = useCallback(() => {
@@ -144,11 +161,12 @@ export function useUndoableDraft<T>(): UndoableDraft<T> {
     if (prev === null) return;
     const result = applyRedo(stackRef.current, prev);
     if (result === null) return;
+    const value = carryRef.current ? carryRef.current(result.value, prev) : result.value;
     stackRef.current = result.stack;
-    draftRef.current = result.value;
+    draftRef.current = value;
     setCanUndo(true);
     setCanRedo(result.stack.future.length > 0);
-    setDraftState(result.value);
+    setDraftState(value);
   }, [flush]);
 
   return { draft, setDraft, seedDraft, resetDraft, undo, redo, canUndo, canRedo };

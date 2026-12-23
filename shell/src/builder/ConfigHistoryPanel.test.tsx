@@ -184,3 +184,42 @@ test("relit les versions quand la config de l'item est rafraîchie après une sa
   await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
   expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Version 2");
 });
+
+test("F04 : comparer une version passée à la courante liste les différences, sans rien écrire", async () => {
+  const rollbackConfig = vi.fn();
+  const getConfigRevision = vi.fn(async (_pk: string, version: number) =>
+    version === 1
+      ? { kind: "app", title: "Ancien titre" }
+      : { kind: "app", title: "Nouveau titre" },
+  );
+  renderPanel({
+    listConfigRevisions: vi.fn().mockResolvedValue([
+      { version: 1, createdAt: "2026-08-01T10:00:00" },
+      { version: 2, createdAt: "2026-08-02T11:00:00" },
+    ]),
+    getConfigRevision,
+    rollbackConfig,
+  });
+
+  await userEvent.click(await screen.findByRole("button", { name: /comparer/i }));
+
+  const region = await screen.findByRole("region", { name: /version 1/i });
+  expect(getConfigRevision).toHaveBeenCalledWith("app-1", 1);
+  expect(getConfigRevision).toHaveBeenCalledWith("app-1", 2);
+  expect(region).toHaveTextContent("title");
+  expect(region).toHaveTextContent('"Ancien titre"');
+  expect(region).toHaveTextContent('"Nouveau titre"');
+  expect(region).not.toHaveTextContent("kind");
+  expect(rollbackConfig).not.toHaveBeenCalled();
+});
+
+test("F04 : sans getConfigRevision (client partiel), aucun bouton Comparer", async () => {
+  renderPanel({
+    listConfigRevisions: vi.fn().mockResolvedValue([
+      { version: 1, createdAt: "2026-08-01T10:00:00" },
+      { version: 2, createdAt: "2026-08-02T11:00:00" },
+    ]),
+  });
+  await screen.findAllByRole("listitem");
+  expect(screen.queryByRole("button", { name: /comparer/i })).toBeNull();
+});

@@ -11081,6 +11081,130 @@
         "title": "PurgeTriggeredResponse",
         "type": "object"
       },
+      "QgsImportBody": {
+        "properties": {
+          "qgs": {
+            "maxLength": 10000000,
+            "minLength": 1,
+            "title": "Qgs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qgs"
+        ],
+        "title": "QgsImportBody",
+        "type": "object"
+      },
+      "QgsImportResult": {
+        "properties": {
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/QgsLayer"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layers",
+          "skipped"
+        ],
+        "title": "QgsImportResult",
+        "type": "object"
+      },
+      "QgsLayer": {
+        "properties": {
+          "geometryKind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "point",
+                  "line",
+                  "polygon"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometrykind"
+          },
+          "kind": {
+            "enum": [
+              "raster",
+              "vector"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paint": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paint"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "sourceName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcename"
+          },
+          "tilesUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilesurl"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "visible",
+          "kind"
+        ],
+        "title": "QgsLayer",
+        "type": "object"
+      },
       "QualityReport": {
         "description": "Rapport de qualit\u00e9 d'un lot termin\u00e9 : lignes trouv\u00e9es par bande de score, lignes\ncorrig\u00e9es \u00e0 la main, et index des lignes \u00e0 revoir (non trouv\u00e9es, en erreur, ou de score\n< RELIABLE_SCORE).",
         "properties": {
@@ -24973,6 +25097,93 @@
         ]
       }
     },
+    "/v1/configs/{config_id}/revisions/{version}": {
+      "get": {
+        "description": "F04 : contenu d'une version pass\u00e9e, pour la comparer \u00e0 la courante. Lecture seule.",
+        "operationId": "get_revision_v1_configs__config_id__revisions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "title": "Config Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Revision",
+        "tags": [
+          "configs"
+        ]
+      }
+    },
     "/v1/configs/{config_id}/rollback": {
       "post": {
         "operationId": "rollback_config_v1_configs__config_id__rollback_post",
@@ -25371,7 +25582,7 @@
     },
     "/v1/copilot/turn/stream": {
       "post": {
-        "description": "GEO-19 : m\u00eames gardes que /copilot/turn (via `_execute_turn`, m\u00eames bornes de dur\u00e9e et\nd'it\u00e9rations) ; chaque appel d'outil est annonc\u00e9 avant ex\u00e9cution (`step`), puis le r\u00e9sultat\n(`result`) ou l'erreur (`error`). D\u00e9connexion du client : tour annul\u00e9, quota et audit \u00e9crits.",
+        "description": "GEO-19 : m\u00eames gardes que /copilot/turn (via `_execute_turn`, m\u00eames bornes de dur\u00e9e et\nd'it\u00e9rations) ; chaque appel d'outil est annonc\u00e9 avant ex\u00e9cution (`step`), le texte du mod\u00e8le\narrive mot \u00e0 mot (`token`, REV-543), puis le r\u00e9sultat (`result`) ou l'erreur (`error`).\nD\u00e9connexion du client : tour annul\u00e9, quota (appel coup\u00e9 estim\u00e9, REV-548) et audit \u00e9crits.",
         "operationId": "copilot_turn_stream_v1_copilot_turn_stream_post",
         "requestBody": {
           "content": {
@@ -39039,6 +39250,83 @@
         "summary": "Search Post",
         "tags": [
           "stac"
+        ]
+      }
+    },
+    "/v1/styles/qgs/import": {
+      "post": {
+        "description": "REV-541 : projet QGIS -> couches transportables (fonction pure, aucune \u00e9criture).",
+        "operationId": "import_qgs_v1_styles_qgs_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QgsImportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QgsImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Import Qgs",
+        "tags": [
+          "styles"
         ]
       }
     },

@@ -6,6 +6,8 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapFeatureList.empty": "No feature visible in the view.",
   "mapFeatureList.unnamed": "Unnamed feature",
   "mapEditor.notFound": "Map not found.",
+  "mapEditor.undo": "Undo",
+  "mapEditor.redo": "Redo",
   "mapEditor.layersLabel": "Layers",
   "mapEditor.mapLabel": "Map",
   "mapCopilot.label": "Map copilot",
@@ -182,6 +184,11 @@ export const mapEn: Record<keyof typeof map, string> = {
   "styleTransfer.import": "Import a MapLibre style",
   "styleTransfer.importResult": "{imported} layer(s) imported, {skipped} skipped.",
   "styleTransfer.invalid": "Style file is unreadable or too large.",
+  "qgisImport.label": "Import a QGIS project (.qgs)",
+  "qgisImport.unmatched":
+    "{name}: no published collection with this name (publish the data, then re-import)",
+  "qgisImport.invalid": "QGIS project is unreadable, too large or in .qgz format (save as .qgs).",
+  "qgisImport.failed": "Could not import the QGIS project.",
 
   "mapMeasure.addCenterPointButton": "Add a point at the map center (Enter)",
   "mapMeasure.shapeFreehandSingular": "freehand drawing",

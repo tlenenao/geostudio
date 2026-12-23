@@ -55,3 +55,14 @@ def test_docs_state_one_instance_one_tenant():
         phrase = "une instance = un tenant" if rel in fr else "one instance = one tenant"
         assert phrase in text.lower(), rel
         assert not re.search(r"RLS multi-tenant|multi-tenant RLS", text), rel
+
+
+def test_feature_inventory_states_single_tenant_as_assumed():
+    inventory = (REPO / "docs/revue/inventaire-fonctionnalites.jsonl").read_text(encoding="utf-8")
+    line = next(x for x in inventory.splitlines() if '"id": "tenants-provisionnement-' in x)
+    assert "tenant unique, assumé (ADR 0037)" in line
+    assert "non exposé" not in line
+    adr = (REPO / "docs/adr/0037-perimetre-multi-tenant-une-instance-un-tenant.md").read_text(
+        encoding="utf-8"
+    )
+    assert "(proposition)" not in adr.splitlines()[0]

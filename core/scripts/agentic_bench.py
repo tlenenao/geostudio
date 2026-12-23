@@ -7,6 +7,7 @@ droits d'un utilisateur, puis l'état de la base est vérifié.
   # mode réel, sur une base préparée par `alembic upgrade head` :
   BENCH_DATABASE_URL=postgresql+psycopg://… BENCH_LLM_API_URL=http://…/v1/chat/completions \\
   BENCH_LLM_MODEL=… [BENCH_LLM_API_KEY=…] [BENCH_LLM_ALLOW_PRIVATE=1 : vLLM privé] \\
+  [BENCH_LLM_PROVIDER=openai|anthropic|mistral|ollama : protocole, défaut openai] \\
   PYTHONPATH=. uv run python scripts/agentic_bench.py \\
       --label vllm-qwen --json $SCRATCH/bench-vllm.json --floor 0.85
   # comparaison de deux runs (porte « ≥ 85 % sur 2 fournisseurs ») :
@@ -32,7 +33,7 @@ from mcp.types import TextContent
 from sqlalchemy import select, text
 
 from app.copilot.egress import build_guarded_async_client
-from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider, ToolCall
+from app.copilot.llm_provider import _NATIVE, LLMProvider, LLMTurn, ToolCall
 from app.copilot.mcp_loopback import McpLoopbackSession, ToolCallResult
 from scripts import agentic_checks
 
@@ -427,7 +428,11 @@ def live_env() -> dict[str, str]:
 
 def _live_factory() -> Callable[[dict, dict], LLMProvider]:
     timeout = float(os.environ.get("BENCH_LLM_TIMEOUT", "180"))
-    provider = OpenAICompatibleLLMProvider(
+    # P19 : protocole natif (REV-542) comme CORE_LLM_PROVIDER ; défaut compatible OpenAI.
+    kind = os.environ.get("BENCH_LLM_PROVIDER") or "openai"
+    if kind not in _NATIVE:
+        raise SystemExit(f"BENCH_LLM_PROVIDER inconnu : {kind!r} (attendu : {sorted(_NATIVE)})")
+    provider = _NATIVE[kind](
         api_url=os.environ["BENCH_LLM_API_URL"],
         api_key=os.environ.get("BENCH_LLM_API_KEY", ""),
         model=os.environ["BENCH_LLM_MODEL"],

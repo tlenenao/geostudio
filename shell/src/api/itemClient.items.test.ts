@@ -623,6 +623,19 @@ test("rollbackConfig propage l'erreur quand le serveur refuse la version", async
   await expect(client.rollbackConfig("app-1", 1)).rejects.toThrow();
 });
 
+test("F04 : getConfigRevision lit le contenu d'une version de la config résolue", async () => {
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/app-1", () =>
+      HttpResponse.json({ id: "cfg-1", itemId: "app-1", kind: "app", config: { kind: "app" } }),
+    ),
+    http.get("https://core.test/v1/configs/cfg-1/revisions/2", () =>
+      HttpResponse.json({ id: "cfg-1", version: 2, config: { kind: "app", title: "v2" } }),
+    ),
+  );
+  const client = makeClient();
+  expect(await client.getConfigRevision?.("app-1", 2)).toEqual({ kind: "app", title: "v2" });
+});
+
 test("getAuthToken exposes the client's current token", () => {
   const client = makeClient("secret-token");
   expect(client.getAuthToken?.()).toBe("secret-token");

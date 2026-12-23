@@ -9,6 +9,8 @@ export const map = {
   "mapFeatureList.empty": "Aucune entité visible dans la vue.",
   "mapFeatureList.unnamed": "Entité sans nom",
   "mapEditor.notFound": "Carte introuvable.",
+  "mapEditor.undo": "Annuler",
+  "mapEditor.redo": "Rétablir",
   "mapEditor.layersLabel": "Couches",
   "mapEditor.mapLabel": "Carte",
   "mapCopilot.label": "Copilote de la carte",
@@ -211,6 +213,12 @@ export const map = {
   "styleTransfer.import": "Importer un style MapLibre",
   "styleTransfer.importResult": "{imported} couche(s) importée(s), {skipped} ignorée(s).",
   "styleTransfer.invalid": "Fichier de style illisible ou trop volumineux.",
+  "qgisImport.label": "Importer un projet QGIS (.qgs)",
+  "qgisImport.unmatched":
+    "{name} : aucune collection publiée de ce nom (publier la donnée, puis réimporter)",
+  "qgisImport.invalid":
+    "Projet QGIS illisible, trop volumineux ou au format .qgz (enregistrer en .qgs).",
+  "qgisImport.failed": "Import du projet QGIS impossible.",
 
   // MapMeasureSketchToolbar (map)
   "mapMeasure.addCenterPointButton": "Ajouter un point au centre de la carte (Entrée)",

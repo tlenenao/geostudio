@@ -507,6 +507,11 @@
     "list_revisions"
    ],
    [
+    "/v1/configs/{config_id}/revisions/{version}",
+    "GET",
+    "get_revision"
+   ],
+   [
     "/v1/configs/{config_id}/rollback",
     "POST",
     "rollback_config"
@@ -1217,6 +1222,11 @@
     "search_post"
    ],
    [
+    "/v1/styles/qgs/import",
+    "POST",
+    "import_qgs"
+   ],
+   [
     "/v1/styles/sld",
     "POST",
     "export_sld"
@@ -1886,6 +1896,11 @@
     "/v1/configs/{config_id}/revisions",
     "GET",
     "list_revisions"
+   ],
+   [
+    "/v1/configs/{config_id}/revisions/{version}",
+    "GET",
+    "get_revision"
    ],
    [
     "/v1/configs/{config_id}/rollback",
@@ -2771,6 +2786,11 @@
     "/v1/stac/search",
     "POST",
     "search_post"
+   ],
+   [
+    "/v1/styles/qgs/import",
+    "POST",
+    "import_qgs"
    ],
    [
     "/v1/styles/sld",

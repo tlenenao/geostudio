@@ -80,9 +80,10 @@ def harness(core_db, monkeypatch):
             ).all()
         return [r[0] for r in rows]
 
-    def usage_tokens() -> list[int]:
+    def usage_tokens() -> list[tuple[int, int]]:
         with engine.connect() as conn:
-            return [r[0] for r in conn.execute(text("SELECT prompt_tokens FROM llm_usage")).all()]
+            sql = "SELECT prompt_tokens, completion_tokens FROM llm_usage ORDER BY created_at"
+            return [(r[0], r[1]) for r in conn.execute(text(sql)).all()]
 
     with TestClient(app) as client:
         client.headers["Authorization"] = "Bearer mock:alice"
@@ -206,6 +207,31 @@ def test_stream_is_under_the_llm_rate_limit_group():
     assert route_group(STREAM, "POST", re.compile(r"^$")) == "llm"
 
 
+def test_stream_emits_tokens_before_the_result(harness):
+    """REV-543 : le texte de la réponse arrive mot à mot (événements `token`)."""
+    client, _, script_llm, _, _ = harness
+    script_llm(FakeLLMProvider([LLMTurn(text="Voici tes items.")]))
+    events = _events(client.post(STREAM, json=_body("x")).text)
+    assert events == [
+        ("token", {"text": "Voici tes items."}),
+        ("result", {"reply": "Voici tes items.", "clientOps": []}),
+    ]
+
+
+def test_unstreamed_route_never_asks_for_tokens(harness):
+    client, _, script_llm, _, _ = harness
+    seen: list[object] = []
+
+    class _Records:
+        async def chat(self, messages, tools, on_token=None) -> LLMTurn:
+            seen.append(on_token)
+            return LLMTurn(text="ok")
+
+    script_llm(_Records())
+    assert client.post("/v1/copilot/turn", json=_body("x")).json()["reply"] == "ok"
+    assert seen == [None]
+
+
 class _HangsAfterFirstTurn:
     """Premier tour : un appel d'outil (jetons comptés) ; second : bloque jusqu'à annulation."""
 
@@ -213,7 +239,7 @@ class _HangsAfterFirstTurn:
         self.cancelled = False
         self.calls = 0
 
-    async def chat(self, messages, tools) -> LLMTurn:
+    async def chat(self, messages, tools, on_token=None) -> LLMTurn:
         self.calls += 1
         if self.calls == 1:
             return LLMTurn(
@@ -222,6 +248,8 @@ class _HangsAfterFirstTurn:
                 prompt_tokens=7,
                 model="m",
             )
+        assert on_token is not None
+        await on_token("Je cherche")  # REV-548 : jetons reçus avant la coupure
         try:
             await asyncio.sleep(60)
         except asyncio.CancelledError:
@@ -297,9 +325,15 @@ def test_disconnect_cancels_the_turn_but_keeps_quota_and_audit(harness, monkeypa
         return chunks
 
     chunks = client.portal.call(drive)
-    assert _events(b"".join(chunks).decode()) == [("step", {"tool": "list_items"})]
+    events = _events(b"".join(chunks).decode())
+    assert events[0] == ("step", {"tool": "list_items"})
+    assert all(e == ("token", {"text": "Je cherche"}) for e in events[1:])
     assert provider.cancelled
-    assert usage_tokens() == [7]
+    # REV-548 : l'appel interrompu n'a pas rapporté d'usage ; il est estimé (prompt envoyé,
+    # jetons déjà reçus) plutôt que perdu.
+    prompt, completion = zip(*usage_tokens(), strict=True)
+    assert prompt[0] == 7 and completion[0] == 0
+    assert prompt[1] > 0 and completion[1] > 0
     assert [p["outcome"] for p in audit_payloads()] == ["cancelled"]
 
 

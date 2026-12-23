@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { MapLayer } from "../api/types";
+import { ItemClientProvider } from "../api/ItemClientProvider";
+import type { ItemClient, MapLayer } from "../api/types";
 import { t } from "../i18n";
 import { MapStyleTransfer } from "./MapStyleTransfer";
 import { exportMapLibreStyle } from "./mapLibreStyle";
@@ -38,4 +39,18 @@ it("refuse un fichier illisible sans rien modifier", async () => {
   pick(new File(["pas du json"], "s.json"));
   expect(await screen.findByRole("status")).toHaveTextContent(t("styleTransfer.invalid"));
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it("propose l'import QGIS seulement avec un client qui le sait faire (REV-541)", async () => {
+  const client = { importQgisProject: vi.fn() } as unknown as ItemClient;
+  const { unmount } = render(
+    <ItemClientProvider client={client}>
+      <MapStyleTransfer layers={[]} onChange={vi.fn()} />
+    </ItemClientProvider>,
+  );
+  expect(await screen.findByTestId("qgis-import-input")).toBeInTheDocument();
+  unmount();
+  render(<MapStyleTransfer layers={[]} onChange={vi.fn()} />);
+  await screen.findByText(t("styleTransfer.heading"));
+  expect(screen.queryByTestId("qgis-import-input")).toBeNull();
 });

@@ -79,6 +79,7 @@ export function createItemClient(opts: {
       "revokeShareLink",
       "listConfigRevisions",
       "rollbackConfig",
+      "getConfigRevision",
       "createBookmarkItem",
       "getBookmarkConfig",
     ]),
@@ -139,6 +140,7 @@ export function createItemClient(opts: {
       "fetchMapIconBlob",
       "importSldPaint",
       "exportMapGpkg",
+      "importQgisProject",
     ]),
     ...createDatasetsMethods(base),
     ...lazyDomain(base, () => import("./domains/pipelines").then((m) => m.createPipelinesMethods), [
