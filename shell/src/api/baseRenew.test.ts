@@ -124,3 +124,25 @@ it("REV-290 : fetchUrl authenticated vers un hôte tiers est refusé (jamais de 
   ).rejects.toThrow(/not served by the core/);
   expect(fetchSpy).not.toHaveBeenCalled();
 });
+
+it("S05 : un 403 second_factor_required déclenche la reconnexion, l'erreur remonte", async () => {
+  const problem = JSON.stringify({ status: 403, code: "second_factor_required", detail: "otp" });
+  const forbidden = (code: string) =>
+    new Response(problem.replace("second_factor_required", code), {
+      status: 403,
+      headers: { "Content-Type": "application/problem+json" },
+    });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(forbidden("second_factor_required"))
+      .mockResolvedValueOnce(forbidden("forbidden")),
+  );
+  const onSecondFactorRequired = vi.fn();
+  const base = createBase({ coreUrl: "http://c", getToken: () => "t", onSecondFactorRequired });
+  await expect(base.request("GET", "/me")).rejects.toMatchObject({ status: 403 });
+  expect(onSecondFactorRequired).toHaveBeenCalledTimes(1);
+  await expect(base.request("GET", "/x")).rejects.toMatchObject({ status: 403 });
+  expect(onSecondFactorRequired).toHaveBeenCalledTimes(1);
+});

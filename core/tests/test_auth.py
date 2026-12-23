@@ -231,3 +231,65 @@ def test_analyst_subs_empty_when_unset(monkeypatch):
 
     monkeypatch.delenv("CORE_ANALYST_SUBS", raising=False)
     assert analyst_subs() == set()
+
+
+def _admin_token(monkeypatch, sub, **claims):
+    """S05/REV-419 : jeton OIDC d'un compte promu admin (CORE_ADMIN_SUBS)."""
+    monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
+    monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")
+    monkeypatch.setenv("CORE_OIDC_AUDIENCE", "geostudio-core")
+    monkeypatch.setenv("CORE_ADMIN_SUBS", sub)
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        dependency, "_jwks_client", lambda: _FakeJWKSClient(private_key.public_key())
+    )
+    payload = {
+        "sub": sub,
+        "aud": "geostudio-core",
+        "iss": "https://keycloak.example/realms/geostudio",
+    }
+    return jwt.encode({**payload, **claims}, private_key, algorithm="RS256")
+
+
+@pytest.mark.parametrize(
+    "claims", [{}, {"amr": ["pwd"]}, {"amr": "otp"}, {"amr": [{"x": 1}]}, {"acr": "1"}]
+)
+def test_an_admin_without_a_second_factor_is_refused(monkeypatch, session, claims):
+    from fastapi import HTTPException
+
+    token = _admin_token(monkeypatch, "sub-admin", **claims)
+    with pytest.raises(HTTPException) as exc_info:
+        dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.code == "second_factor_required"
+    from app.i18n_core import translate_detail
+
+    assert translate_detail(exc_info.value.detail, "fr").startswith("Second facteur requis")
+
+
+def test_an_admin_with_an_otp_amr_is_accepted(monkeypatch, session):
+    token = _admin_token(monkeypatch, "sub-admin", amr=["otp"])
+    user = dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    assert user.is_admin
+
+
+def test_a_non_admin_needs_no_second_factor(monkeypatch, session):
+    token = _admin_token(monkeypatch, "sub-admin")
+    monkeypatch.setenv("CORE_ADMIN_SUBS", "someone-else")
+    user = dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    assert not user.is_admin
+
+
+def test_the_mcp_actor_of_an_admin_needs_a_second_factor(monkeypatch, session):
+    """Jumelle MCP (piège 14) : même porte que le chemin REST."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from app.mcp.tools.identity import resolve_actor
+
+    monkeypatch.setenv("CORE_ADMIN_SUBS", "sub-admin")
+    with pytest.raises(HTTPException) as exc_info:
+        resolve_actor(session, SimpleNamespace(subject="sub-admin", claims={"amr": ["pwd"]}))
+    assert exc_info.value.status_code == 403
+    assert resolve_actor(session, SimpleNamespace(subject="sub-admin", claims={"amr": ["otp"]}))

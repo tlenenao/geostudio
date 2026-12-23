@@ -110,10 +110,12 @@ if [ "$1" = "compose" ]; then
               fi
             elif [ "$resource" = "client-scopes" ]; then
               if [ "${FAKE_KC_MCP_WRITE_EXISTS:-0}" = "1" ]; then
-                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
+                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"},{"id":"acr-scope-id","name":"acr"}]'
               else
-                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
+                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"},{"id":"acr-scope-id","name":"acr"}]'
               fi
+            elif printf '%s' "$resource" | grep -q "protocol-mappers/models$"; then
+              echo '[{"protocolMapper":"oidc-acr-mapper"}]'
             elif [ "$resource" = "authentication/flows" ]; then
               if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
                 echo '[{"alias":"geostudio browser"}]'
@@ -121,10 +123,11 @@ if [ "$1" = "compose" ]; then
                 echo '[{"alias":"browser"}]'
               fi
             elif printf '%s' "$resource" | grep -q "^authentication/flows/.*/executions$"; then
-              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+              # S05 : les sous-flux OTP (« … OTP/executions ») ont leurs exécutions, créées ou non.
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ] || printf '%s' "$resource" | grep -q "OTP/executions$"; then
                 cfg='"authenticationConfig":"cfg-id"'
                 [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
-                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]"
+                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"id\":\"cond-exec-id\",\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"id\":\"otp-exec-id\",\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\",\"authenticationConfig\":null}]"
                 exit 0
               fi
               echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
@@ -247,6 +250,13 @@ elif filt == '{requiredActions: ((.requiredActions // []) + ["CONFIGURE_TOTP"] |
 elif filt == '.[] | select(.name | IN("address", "phone", "offline_access", "microprofile-jwt")) | .id':
     out = {"address", "phone", "offline_access", "microprofile-jwt"}
     print("\\n".join(s["id"] for s in data if s.get("name") in out))
+elif filt == '.[] | select(.displayName == $n) | .authenticationConfig // empty':
+    n = args[args.index("--arg") + 2]
+    print("\\n".join(e.get("authenticationConfig") or "" for e in data if e["displayName"] == n))
+elif filt == '.[] | select(.name == "acr") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "acr"))
+elif filt == '[.[].protocolMapper] | index("oidc-amr-mapper") != null':
+    print("true" if any(m.get("protocolMapper") == "oidc-amr-mapper" for m in data) else "false")
 elif filt == ".[] | select(.displayName == $n) | .id":
     n = args[args.index("--arg") + 2]
     print("\\n".join(e["id"] for e in data if e["displayName"] == n))
@@ -870,7 +880,7 @@ def test_install_reuses_an_existing_mcp_write_scope(install_workdir, fake_bin_pa
         install_workdir, fake_bin_path, extra_env={"FAKE_KC_MCP_WRITE_EXISTS": "1"}
     )
     assert result.returncode == 0, result.stderr
-    assert "create client-scopes" not in log
+    assert "create client-scopes -r" not in log  # S05 : seul le mappeur amr s'ajoute à `acr`
     assert "optional-client-scopes/existing-mcp-write-id -r geostudio" in log
 
 
@@ -1669,6 +1679,24 @@ def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path)
     _, log2 = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_FLOW_EXISTS": "1"})
     assert "flows/browser/copy" not in log2
     assert "-s browserFlow=geostudio browser" in log2
+
+
+def test_install_requires_otp_by_role_and_puts_amr_in_tokens(install_workdir, fake_bin_path):
+    """S05/REV-419 : OTP imposé au rôle geostudio-mfa-required (inclus dans geostudio-admin),
+    référence `otp` sur le formulaire OTP, mappeur `amr` sur la portée `acr`, sans anticipation."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "-s otpPolicyLookAheadWindow=0" in log
+    assert "create roles -r geostudio -s name=geostudio-mfa-required" in log
+    assert "--rname geostudio-admin --rolename geostudio-mfa-required" in log
+    assert "update authentication/config/cfg-id -r geostudio -f -" in log
+    assert '"condUserRole":"geostudio-mfa-required","negate":"false"' in log
+    assert '"condUserRole":"geostudio-mfa-required","negate":"true"' in log
+    assert "create authentication/executions/otp-exec-id/config -r geostudio -f -" in log
+    assert '{"alias":"geostudio-admin-otp-amr","config":{"default.reference.value":"otp"}}' in log
+    assert "create client-scopes/acr-scope-id/protocol-mappers/models" in log
+    assert "-s protocolMapper=oidc-amr-mapper" in log
+    assert log.index("oidc-amr-mapper") < log.index("-s browserFlow=geostudio browser")
 
 
 def test_install_refuses_a_half_created_admin_otp_flow(install_workdir, fake_bin_path):

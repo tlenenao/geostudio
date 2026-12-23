@@ -196,6 +196,28 @@ def analyst_subs() -> set[str]:
     return {s.strip() for s in raw.split(",") if s.strip()}
 
 
+# S05/REV-419 : valeurs RFC 8176 d'un second facteur. Keycloak ne remplit `acr` que par des
+# niveaux (LoA) de montée en force ; hors LoA il vaut 1, ou 0 sur reprise de session SSO, quel
+# que soit l'OTP (vérifié sur 26.8.2). `amr` (mappeur du scope `acr`, référence posée sur les
+# formulaires OTP du realm) nomme lui l'OTP saisi, et survit au renouvellement.
+_SECOND_FACTOR_AMR = frozenset({"otp", "mfa"})
+
+
+def require_second_factor_for_admin(user: User, claims: dict[str, Any]) -> None:
+    """Un administrateur n'agit que par un jeton qui prouve un second facteur (ASVS V6.3.3)."""
+    amr = claims.get("amr")
+    proven = isinstance(amr, list) and any(
+        isinstance(m, str) and m in _SECOND_FACTOR_AMR for m in amr
+    )
+    if user.is_admin and not proven:
+        raise ApiError(
+            403,
+            ErrorCode.SECOND_FACTOR_REQUIRED,
+            "second factor required for administrators: set up a one-time code in your account,"
+            " then sign in again",
+        )
+
+
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
     s = get_settings()
@@ -335,6 +357,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         bootstrap_analyst=oidc_claims["sub"] in analyst_subs(),
         locale=oidc_claims.get("locale"),
     )
+    require_second_factor_for_admin(user, oidc_claims)
     # ARC-24 (ADR 0022) : appartenances alimentées par les claims, additif, jamais bloquant.
     apply_from_token_claims(session, tenant_id=tenant.id, user_id=user.id, claims=oidc_claims)
     return user

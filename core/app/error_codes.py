@@ -70,6 +70,7 @@ class ErrorCode(StrEnum):
     ROUTING_UNAVAILABLE = "routing_unavailable"
     ROUTING_FAILED = "routing_failed"
     SECRET_IN_USE = "secret_in_use"
+    SECOND_FACTOR_REQUIRED = "second_factor_required"
     INVALID_TRIGGER_CONFIG = "invalid_trigger_config"
     INVALID_XLSFORM = "invalid_xlsform"
     # BEGIN CODES (zone réécrite par le codemod de migration, triée)

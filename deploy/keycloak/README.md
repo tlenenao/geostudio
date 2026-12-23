@@ -62,6 +62,27 @@ l'e2e-oidc ni de `scripts/replay/` (ils utilisent le compose de base).
   `GEOSTUDIO_PUBLIC_HOST` (`.env`) ; absent, les redirections ne sont pas resserrées (avertissement)
   et il faut relancer `scripts/install.sh`.
 
+## Second facteur (S05, REV-419)
+
+- **Par rôle** : l'OTP est exigé de tout porteur du rôle realm `geostudio-mfa-required`,
+  attribué directement, par un groupe ou inclus dans un rôle composite (vérifié sur 26.8.2) ;
+  `geostudio-admin` l'inclut. Pour l'imposer à tous : l'ajouter aux composites de
+  `default-roles-geostudio`. Les autres comptes peuvent configurer l'OTP eux-mêmes (console de
+  compte, *Signing in*) : il leur est alors demandé à chaque connexion.
+- **Lu par le cœur** : le formulaire OTP porte la référence `otp`, que le mappeur `amr` du scope
+  `acr` met dans chaque jeton (reprise de session SSO et refresh compris). Le cœur refuse tout
+  administrateur (y compris promu par l'API, sans le rôle Keycloak) dont le jeton ne la porte pas :
+  `403 second_factor_required`, sur l'API et sur `/mcp`. `acr` n'est pas utilisé : sans niveaux
+  LoA, Keycloak le fixe à 1 (0 sur reprise SSO) quelle que soit la méthode.
+- **Enrôlement** : le jeton de la connexion où l'OTP est configuré ne le prouve pas encore ; le
+  shell force alors une connexion complète (mot de passe puis code), au plus une fois par
+  5 minutes. Un administrateur sans OTP configuré le configure dans sa console de compte.
+- **Fenêtre** : `otpPolicyLookAheadWindow: 0`, seul le code de la fenêtre courante est accepté.
+- **Fédération** : un administrateur connecté par un fournisseur externe n'a pas d'`amr` `otp` ;
+  lui imposer l'OTP Keycloak par le flux *post broker login*.
+- **Instance existante** : `install.sh` et `upgrade.sh` créent le rôle, basculent les deux
+  conditions de rôle dessus, posent la référence et le mappeur (`ensure_mfa_role_and_amr`).
+
 ## `bruteForceProtected` ne se propage pas à une instance déjà déployée
 
 `--import-realm` **n'importe le realm que s'il est absent** — c'est un

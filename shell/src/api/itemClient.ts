@@ -33,6 +33,7 @@ export function createItemClient(opts: {
   getToken: () => string | undefined;
   getShareLinkToken?: () => string | undefined;
   onUnauthorized?: () => Promise<string | undefined>;
+  onSecondFactorRequired?: () => void;
 }): ItemClient {
   const base = createBase(opts);
 

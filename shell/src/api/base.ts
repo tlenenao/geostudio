@@ -347,6 +347,9 @@ export function createBase(opts: {
   // frais (renouvellement silencieux) ; undefined = session perdue (l'appelant
   // a alors déjà déclenché la reconnexion). La requête n'est rejouée qu'une fois.
   onUnauthorized?: () => Promise<string | undefined>;
+  // S05 : le cœur refuse un administrateur dont le jeton ne prouve pas l'OTP (enrôlement à la
+  // connexion même, ou OTP jamais configuré) ; l'appelant force une connexion complète.
+  onSecondFactorRequired?: () => void;
 }): ItemClientBase {
   // SP-57b : point unique de redéfinition — l'API du cœur est versionnée
   // sous /v1 (health/mcp exceptés, jamais atteints par ce client). Tous les
@@ -422,7 +425,9 @@ export function createBase(opts: {
       if (fresh) res = await send(fresh);
     }
     if (!res.ok) {
-      throw await parseErrorResponse(res);
+      const error = await parseErrorResponse(res);
+      if (error.code === "second_factor_required") opts.onSecondFactorRequired?.();
+      throw error;
     }
     if (res.status === 204) return undefined as T;
     return readBody(() => res.json() as Promise<T>);

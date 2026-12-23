@@ -12,6 +12,8 @@ export type AuthState = {
   // Renouvellement silencieux du jeton REST (P07.06) : renvoie le nouveau
   // jeton, ou undefined si la session ne peut plus être renouvelée.
   renewToken?: () => Promise<string | undefined>;
+  // S05 : connexion complète (mot de passe et OTP) quand le cœur exige un second facteur.
+  reauthenticate?: () => void;
 };
 
 // Fourni par AuthProvider (état anonyme) ou OidcAuthProvider (chargé à la demande).

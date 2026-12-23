@@ -14,6 +14,11 @@ import { AuthContext, type AuthState } from "./useAuth";
 
 type ReturnState = { returnTo?: unknown } | undefined;
 
+// S05 : une reconnexion forcée par 5 minutes au plus — sans OTP configuré, le cœur refuserait
+// encore le jeton et la redirection bouclerait ; l'erreur traduite reste alors affichée.
+const REAUTH_KEY = "gs.second-factor-reauth";
+const REAUTH_MIN_INTERVAL_MS = 5 * 60_000;
+
 // P07.07/08 : publie l'id du compte AVANT le rendu des enfants (un
 // useEffect arriverait après les initialiseurs d'état qui lisent
 // localStorage). Écriture idempotente d'un module-level, sans effet visible.
@@ -50,6 +55,15 @@ function OidcBridge({
     signOut: () => {
       purgeLocalHistories();
       void purgeOfflineOnSignOut().finally(() => void oidc.signoutRedirect());
+    },
+    reauthenticate: () => {
+      const last = Number(window.sessionStorage.getItem(REAUTH_KEY) ?? 0);
+      if (Date.now() - last < REAUTH_MIN_INTERVAL_MS) return;
+      window.sessionStorage.setItem(REAUTH_KEY, String(Date.now()));
+      void oidc.signinRedirect({
+        prompt: "login",
+        state: { returnTo: currentReturnTo(window.location) },
+      });
     },
     renewToken: async () => {
       try {

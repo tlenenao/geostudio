@@ -139,7 +139,7 @@
 | V6.2.12 | partiel | Hors ligne : les 10 898 mots de passe divulgués de 15 caractères ou plus de la liste xato-net d'un million (SecLists) dans `deploy/keycloak/password-blacklists/geostudio-passwords.txt` ; pas de fournisseur HIBP (aucune sortie réseau, gratuit et fermé par défaut) (REV-418, S02) |
 | V6.3.1 | conforme | bruteForceProtected avec failureFactor 30 et attente croissante jusqu'à 900 s (`deploy/keycloak/geostudio-realm.json:38`) ; limiteur Traefik sur la route Keycloak (`docker-compose.prod.yml:89`, `docker-compose.prod.yml:186`) |
 | V6.3.2 | conforme | Le realm geostudio ne contient aucun compte par défaut ; alice et bob ne vivent que dans `deploy/keycloak/geostudio-users-0.json:5`, monté en développement seulement (`deploy/keycloak/README.md`) ; l'admin du realm master reçoit l'action requise CONFIGURE_TOTP (`scripts/lib/common.sh` ensure_master_admin_otp), les scripts passant par le client de service geostudio-automation (S02, REV-414) |
-| V6.3.3 | non conforme | OTP obligatoire seulement pour le rôle geostudio-admin (`deploy/keycloak/geostudio-realm.json:2285`, `scripts/lib/common.sh:238`) ; les autres comptes se connectent par mot de passe seul (REV-419) |
+| V6.3.3 | partiel | OTP proposé à tous et imposé à tout porteur du rôle geostudio-mfa-required, direct, par groupe ou par rôle composite (`deploy/keycloak/geostudio-realm.json:101`, `deploy/keycloak/geostudio-realm.json:2337`), inclus dans geostudio-admin ; les autres comptes restent au mot de passe seul tant que l'exploitant n'attribue pas ce rôle (REV-419) |
 | V6.3.4 | conforme | Aucun client du realm geostudio n'accepte le ROPC, admin-cli compris (`deploy/keycloak/geostudio-realm.json:600`) ; le flux navigateur (OTP admin, PKCE) est la seule voie, réimposée aux instances existantes (`scripts/lib/common.sh:272`) ; `core/tests/test_deployability.py` (REV-421 fermé) |
 | V6.4.1 | partiel | Mot de passe de l'admin Keycloak généré par CSPRNG (`scripts/lib/common.sh:141`, openssl rand) ; les jetons d'action émis par un admin vivent 12 h (`deploy/keycloak/geostudio-realm.json:24`) et rien n'impose un mot de passe initial temporaire (REV-420) |
 | V6.4.2 | conforme | Ni indice ni question secrète : aucune action requise ni authentificateur de ce type (`deploy/keycloak/geostudio-realm.json:2327`), Keycloak 26 n'en propose pas en natif |
@@ -149,14 +149,14 @@
 | V6.5.2 | non applicable | Aucun code de secours (lookup secret) proposé : seul le TOTP existe (`deploy/keycloak/geostudio-realm.json:2327`, aucune action requise de codes de récupération) |
 | V6.5.3 | conforme | Graines TOTP générées par Keycloak avec un CSPRNG (comportement natif de Keycloak 26), politique totp configurée en `deploy/keycloak/geostudio-realm.json:427` |
 | V6.5.4 | non applicable | Ni code de secours ni code hors bande : aucun OTP par SMS ou courriel dans les flux (`deploy/keycloak/geostudio-realm.json:2269`) |
-| V6.5.5 | partiel | Période TOTP de 30 s (`deploy/keycloak/geostudio-realm.json:432`), mais otpPolicyLookAheadWindow 1 (`deploy/keycloak/geostudio-realm.json:431`) accepte les fenêtres voisines (REV-419) |
+| V6.5.5 | conforme | Période TOTP de 30 s (`deploy/keycloak/geostudio-realm.json:444`), sans fenêtre d'anticipation : otpPolicyLookAheadWindow 0 (`deploy/keycloak/geostudio-realm.json:443`, réappliqué par `scripts/lib/common.sh:270`) |
 | V6.6.1 | non applicable | Pas d'OTP par SMS ni par téléphone : seul auth-otp-form (TOTP) figure dans les flux (`deploy/keycloak/geostudio-realm.json:2285`) |
 | V6.6.2 | non applicable | Aucun mécanisme d'authentification hors bande, seul le TOTP est utilisé (`deploy/keycloak/geostudio-realm.json:427`) |
 | V6.6.3 | non applicable | Aucun code hors bande, seul le TOTP est utilisé (`deploy/keycloak/geostudio-realm.json:427`) |
 | V6.8.1 | non applicable | Un seul fournisseur d'identité sans courtage : identityProviders vide (`deploy/keycloak/geostudio-realm.json:1470`) et un seul émetteur accepté (`core/app/auth/dependency.py:315`) |
 | V6.8.2 | conforme | Jeton OIDC rejeté si signature absente ou invalide : clé JWKS puis jwt.decode RS256 (`core/app/auth/dependency.py:305`, `core/app/auth/dependency.py:310`) ; même contrôle pour MCP (`core/app/mcp/auth.py:36`) ; `core/tests/test_mcp_auth.py` |
 | V6.8.3 | non applicable | Pas de SAML : OIDC seulement, aucun fournisseur SAML (`deploy/keycloak/geostudio-realm.json:1470`) |
-| V6.8.4 | partiel | OTP admin imposé par le flux Keycloak (`deploy/keycloak/geostudio-realm.json:2269`) ; le cœur ne vérifie ni acr, ni amr, ni auth_time avant d'accorder les privilèges admin (`core/app/auth/dependency.py:310`) (REV-419) |
+| V6.8.4 | conforme | Le cœur refuse un administrateur dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:206`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
 
 ## V7 — Session Management
 
@@ -216,7 +216,7 @@
 | V10.3.1 | conforme | Le cœur vérifie l'audience du jeton d'accès (`core/app/auth/dependency.py:314`, `core/app/mcp/auth.py:40`) |
 | V10.3.2 | conforme | Scope délégué mcp:write exigé pour chaque outil d'écriture MCP (`core/app/mcp/tools/harness.py:71`) ; décisions REST fondées sur sub résolu vers le rôle en base (`core/app/auth/dependency.py:326`) |
 | V10.3.3 | conforme | Utilisateur identifié par sub (`core/app/auth/dependency.py:329`) sous un émetteur unique vérifié (`core/app/auth/dependency.py:315`), recherché par couple tenant et oidc_sub (`core/app/users/repository.py:55`) |
-| V10.3.4 | partiel | OTP admin exigé indirectement par le flux Keycloak, sans vérification de acr, amr ni auth_time dans le jeton (`core/app/auth/dependency.py:310`) (REV-419) |
+| V10.3.4 | conforme | Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur (`core/app/auth/dependency.py:206`) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA |
 | V10.4.1 | conforme | URI de redirection et de déconnexion exactes, sans joker (`deploy/keycloak/geostudio-realm.json:709`, `deploy/keycloak/geostudio-realm.json:728`) ; https://HOST/ en production (`scripts/lib/common.sh:294`) ; vérifié sur Keycloak 26.8.2 jetable : toute autre redirect_uri est refusée (400) (REV-421 fermé) |
 | V10.4.2 | partiel | Keycloak n'accepte un code d'autorisation qu'une fois (comportement natif) mais ne révoque pas les jetons déjà émis quand un code est rejoué ; aucun réglage dans `deploy/keycloak/geostudio-realm.json:21` (post-1.0) |
 | V10.4.3 | conforme | Code d'autorisation valable 60 s : accessCodeLifespan 60 (`deploy/keycloak/geostudio-realm.json:21`) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 122 |
-| partiel | 84 |
-| non conforme | 15 |
+| conforme | 125 |
+| partiel | 82 |
+| non conforme | 14 |
 | non applicable | 32 |
 | total | 253 |

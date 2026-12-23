@@ -107,6 +107,16 @@ describe("OidcAuthProvider -> useAuth", () => {
     expect(await result.current.renewToken?.()).toBeUndefined();
   });
 
+  it("reauthenticate force une connexion complète, au plus une fois par 5 minutes (S05)", () => {
+    sessionStorage.clear();
+    const { result } = renderAuth();
+    result.current.reauthenticate?.();
+    expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);
+    expect(oidc.signinRedirect.mock.calls[0][0]).toMatchObject({ prompt: "login" });
+    result.current.reauthenticate?.();
+    expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);
+  });
+
   it("signInOnMount enchaîne sur la redirection une seule fois (connexion demandée depuis /public)", () => {
     const { rerender } = renderAuth(true);
     expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);

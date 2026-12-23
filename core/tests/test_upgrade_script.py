@@ -55,12 +55,13 @@ case "$*" in
       *"get users/master-admin-id/credentials"*) echo '[{"type":"password"}]' ;;
       *"get users/master-admin-id"*) echo '{"id":"master-admin-id"}' ;;
       *"get users -r master"*) echo '[{"id":"master-admin-id"}]' ;;
-      *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
+      *"protocol-mappers/models"*) echo '[{"protocolMapper":"oidc-acr-mapper"}]' ;;
+      *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"},{"id":"acr-scope-id","name":"acr"}]' ;;
       *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
       *"/executions -r"*)
         cfg='"authenticationConfig":"cfg-id"'
         [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
-        echo "[{\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]" ;;
+        echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"id\":\"cond-exec-id\",\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"id\":\"otp-exec-id\",\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\",\"authenticationConfig\":null}]" ;;
       *"get authentication/flows"*) echo '[{"alias":"geostudio browser"}]' ;;
     esac
     exit "${FAKE_KC_RC:-0}" ;;
@@ -505,6 +506,22 @@ def test_upgrade_hardens_the_realm_after_the_stack_is_up(upgrade_workdir):
     ):
         assert step in log, step
     assert log.index("alembic current") < log.index("sslRequired=external")
+
+
+def test_upgrade_requires_otp_by_role_and_puts_amr_in_tokens(upgrade_workdir):
+    """S05/REV-419 : une instance existante reçoit le rôle geostudio-mfa-required, la condition
+    OTP basculée dessus, la référence `otp` et le mappeur `amr` lus par le cœur."""
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    for step in (
+        "-s otpPolicyLookAheadWindow=0",
+        "create roles -r geostudio -s name=geostudio-mfa-required",
+        "add-roles -r geostudio --rname geostudio-admin --rolename geostudio-mfa-required",
+        "update authentication/config/cfg-id -r geostudio -f -",
+        "create authentication/executions/otp-exec-id/config -r geostudio -f -",
+        "create client-scopes/acr-scope-id/protocol-mappers/models -r geostudio -s name=amr",
+    ):
+        assert step in log, step
 
 
 def test_upgrade_hardens_realm_clients_and_tokens(upgrade_workdir):

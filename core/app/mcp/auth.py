@@ -76,6 +76,7 @@ class MockTokenVerifier(TokenVerifier):
                 "preferred_username": "mockuser",
                 "given_name": "Mock",
                 "family_name": "User",
+                "amr": ["otp"],  # mock-sub est admin : même second facteur qu'un vrai jeton (S05)
             },
         )
 

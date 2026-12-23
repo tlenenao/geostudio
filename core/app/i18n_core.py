@@ -100,6 +100,9 @@ _DETAILS_FR = {
     "not allowed to share this item": "Partage de cet élément non autorisé",
     "not allowed to modify this item": "Modification de cet élément non autorisée",
     "missing bearer token": "Jeton d'authentification manquant",
+    "second factor required for administrators: set up a one-time code in your account, then "
+    "sign in again": "Second facteur requis pour les administrateurs : configurez un code à "
+    "usage unique dans votre compte, puis reconnectez-vous",
     "invalid or expired share link": "Lien de partage invalide ou expiré",
     "invalid upload key": "Clé de téléversement invalide",
     "upload key already used": "Clé de téléversement déjà utilisée",

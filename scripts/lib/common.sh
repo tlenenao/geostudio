@@ -267,7 +267,7 @@ sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm exi
   # à 60 jours (V7.3.2, V10.4.8).
   $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s sslRequired=external \
     -s "passwordPolicy=${REALM_PASSWORD_POLICY}" \
-    -s revokeRefreshToken=true -s refreshTokenMaxReuse=0 \
+    -s revokeRefreshToken=true -s refreshTokenMaxReuse=0 -s otpPolicyLookAheadWindow=0 \
     -s offlineSessionMaxLifespanEnabled=true -s offlineSessionMaxLifespan=5184000 >/dev/null
   # REV-421 (V6.3.4, V10.4.4) : client intégré admin-cli du realm applicatif sans ROPC (aucun
   # script ne s'en sert : l'administration passe par le realm master).
@@ -446,7 +446,59 @@ ensure_admin_mfa_flow() { # SEC-08 : OTP obligatoire pour geostudio-admin (même
     echo "  de « ${user_otp} » (console Keycloak, Authentication > geostudio browser), puis relancer." >&2
     return 1
   fi
+  ensure_mfa_role_and_amr "$kc" || return 1
   $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s "browserFlow=geostudio browser" >/dev/null
+}
+
+kc_execution_config() { # kc_execution_config <kc> <flux> <nom affiché> -> id de configuration ou vide
+  $COMPOSE exec -T keycloak "$1" get "authentication/flows/$(kc_flow_path "$2")/executions" \
+    -r geostudio | jq -r --arg n "$3" '.[] | select(.displayName == $n) | .authenticationConfig // empty'
+}
+
+ensure_mfa_role_and_amr() { # S05/REV-419 : OTP imposé par rôle, et `amr` lu par le cœur.
+  # L'OTP est exigé de tout porteur de geostudio-mfa-required, direct, par groupe ou par rôle
+  # composite (vérifié sur 26.8.2) ; geostudio-admin l'inclut. Le formulaire OTP porte la
+  # référence `otp` que le mappeur `amr` (scope `acr`, par défaut sur tous les clients) met dans
+  # le jeton : le cœur refuse un administrateur sans elle.
+  local kc="$1" out flow alias negate amr cfg exec scope has
+  out="$($COMPOSE exec -T keycloak "$kc" create roles -r geostudio -s name=geostudio-mfa-required \
+    -s "description=Second facteur (OTP) obligatoire" 2>&1)" || {
+    case "$out" in
+      *"already exists"*) ;;
+      *) echo "$out" >&2; return 1 ;;
+    esac
+  }
+  # add-roles sur un rôle composite : idempotent (code 0 si déjà inclus, vérifié sur 26.8.2).
+  $COMPOSE exec -T keycloak "$kc" add-roles -r geostudio --rname geostudio-admin \
+    --rolename geostudio-mfa-required >/dev/null || return 1
+  for flow in "geostudio admin OTP" "geostudio browser Browser - Conditional OTP"; do
+    case "$flow" in
+      "geostudio admin OTP") alias=geostudio-admin-role negate=false amr=geostudio-admin-otp-amr ;;
+      *) alias=geostudio-not-admin-role negate=true amr=geostudio-user-otp-amr ;;
+    esac
+    cfg="$(kc_execution_config "$kc" "$flow" "Condition - user role")"
+    [ -n "$cfg" ] || { echo "✗ Condition de rôle sans configuration dans « ${flow} »." >&2; return 1; }
+    printf '{"id":"%s","alias":"%s","config":{"condUserRole":"geostudio-mfa-required","negate":"%s"}}' \
+      "$cfg" "$alias" "$negate" \
+      | $COMPOSE exec -T keycloak "$kc" update "authentication/config/${cfg}" -r geostudio -f - >/dev/null \
+      || return 1
+    if [ -z "$(kc_execution_config "$kc" "$flow" "OTP Form")" ]; then
+      exec="$(kc_execution_id "$kc" "$flow" "OTP Form")"
+      printf '{"alias":"%s","config":{"default.reference.value":"otp"}}' "$amr" \
+        | $COMPOSE exec -T keycloak "$kc" create "authentication/executions/${exec}/config" -r geostudio -f - \
+        >/dev/null || return 1
+    fi
+  done
+  scope="$($COMPOSE exec -T keycloak "$kc" get client-scopes -r geostudio --fields id,name \
+    | jq -r '.[] | select(.name == "acr") | .id')"
+  [ -n "$scope" ] || { echo "✗ Portée « acr » introuvable dans le realm geostudio." >&2; return 1; }
+  has="$($COMPOSE exec -T keycloak "$kc" get "client-scopes/${scope}/protocol-mappers/models" -r geostudio \
+    | jq -r '[.[].protocolMapper] | index("oidc-amr-mapper") != null')"
+  [ "$has" = "true" ] && return 0
+  $COMPOSE exec -T keycloak "$kc" create "client-scopes/${scope}/protocol-mappers/models" -r geostudio \
+    -s name=amr -s protocol=openid-connect -s protocolMapper=oidc-amr-mapper \
+    -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=true' \
+    -s 'config."introspection.token.claim"=true' >/dev/null
 }
 
 ensure_identity_sync_client() { # SEC-05 : lecture de l'état des comptes par le cœur (view-users seul).

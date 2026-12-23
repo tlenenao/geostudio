@@ -88,6 +88,18 @@
       {
         "name": "geostudio-admin",
         "description": "Administrateur GeoStudio : second facteur (OTP) obligatoire",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "geostudio-mfa-required"
+          ]
+        },
+        "clientRole": false,
+        "attributes": {}
+      },
+      {
+        "name": "geostudio-mfa-required",
+        "description": "Second facteur (OTP) obligatoire : à attribuer à un compte, un groupe ou à inclure dans un rôle composite (S05)",
         "composite": false,
         "clientRole": false,
         "attributes": {}
@@ -428,7 +440,7 @@
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyInitialCounter": 0,
   "otpPolicyDigits": 6,
-  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyLookAheadWindow": 0,
   "otpPolicyPeriod": 30,
   "otpPolicyCodeReusable": false,
   "otpSupportedApplications": [
@@ -876,6 +888,17 @@
           "name": "acr loa level",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-acr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
           "consentRequired": false,
           "config": {
             "id.token.claim": "true",
@@ -2158,7 +2181,7 @@
     },
     {
       "alias": "geostudio browser",
-      "description": "Navigateur GeoStudio : OTP obligatoire pour geostudio-admin (SEC-08)",
+      "description": "Navigateur GeoStudio : OTP obligatoire pour geostudio-mfa-required, inclus dans geostudio-admin (SEC-08, S05)",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
@@ -2260,7 +2283,8 @@
           "requirement": "REQUIRED",
           "priority": 20,
           "autheticatorFlow": false,
-          "userSetupAllowed": false
+          "userSetupAllowed": false,
+          "authenticatorConfig": "geostudio-user-otp-amr"
         }
       ]
     },
@@ -2286,7 +2310,8 @@
           "requirement": "REQUIRED",
           "priority": 20,
           "autheticatorFlow": false,
-          "userSetupAllowed": false
+          "userSetupAllowed": false,
+          "authenticatorConfig": "geostudio-admin-otp-amr"
         }
       ]
     }
@@ -2309,15 +2334,27 @@
     {
       "alias": "geostudio-admin-role",
       "config": {
-        "condUserRole": "geostudio-admin",
+        "condUserRole": "geostudio-mfa-required",
         "negate": "false"
       }
     },
     {
       "alias": "geostudio-not-admin-role",
       "config": {
-        "condUserRole": "geostudio-admin",
+        "condUserRole": "geostudio-mfa-required",
         "negate": "true"
+      }
+    },
+    {
+      "alias": "geostudio-user-otp-amr",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    },
+    {
+      "alias": "geostudio-admin-otp-amr",
+      "config": {
+        "default.reference.value": "otp"
       }
     }
   ],

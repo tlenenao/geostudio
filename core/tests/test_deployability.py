@@ -4220,6 +4220,28 @@ def test_realm_clients_and_tokens_are_hardened():
     assert all(name in common for name in REV421_SHELL_SCOPES_OUT)
 
 
+def test_shipped_realm_requires_otp_by_role_and_maps_amr():
+    """S05/REV-419 (ASVS V6.3.3, V6.5.5, V10.3.4) : OTP exigé de geostudio-mfa-required (inclus
+    dans geostudio-admin, attribuable à tout rôle ou groupe), référence `otp` sur les deux
+    formulaires OTP, `amr` dans le jeton (lu par le cœur), aucune fenêtre d'anticipation."""
+    realm = _realm()
+    assert realm["otpPolicyLookAheadWindow"] == 0
+    roles = {r["name"]: r for r in realm["roles"]["realm"]}
+    assert "geostudio-mfa-required" in roles
+    assert roles["geostudio-admin"]["composites"]["realm"] == ["geostudio-mfa-required"]
+    configs = {c["alias"]: c["config"] for c in realm["authenticatorConfig"]}
+    flows = {f["alias"]: f for f in realm["authenticationFlows"]}
+    for flow in ("geostudio admin OTP", "geostudio browser Browser - Conditional OTP"):
+        execs = {e.get("authenticator"): e for e in flows[flow]["authenticationExecutions"]}
+        role = configs[execs["conditional-user-role"]["authenticatorConfig"]]
+        assert role["condUserRole"] == "geostudio-mfa-required", flow
+        otp = configs[execs["auth-otp-form"]["authenticatorConfig"]]
+        assert otp["default.reference.value"] == "otp", flow
+    acr = next(s for s in realm["clientScopes"] if s["name"] == "acr")
+    assert "oidc-amr-mapper" in {m["protocolMapper"] for m in acr["protocolMappers"]}
+    assert "acr" in realm["defaultDefaultClientScopes"]
+
+
 def test_backup_exports_the_realm_with_the_automation_client():
     """REV-414 : l'OTP imposé au compte `admin` du realm master coupe le grant mot de passe ;
     la sauvegarde passe par le client de service, secret hors de la ligne de commande."""
@@ -4244,7 +4266,7 @@ def test_admins_must_pass_an_otp():
     assert by_auth["auth-otp-form"]["requirement"] == "REQUIRED"
     configs = {c["alias"]: c["config"] for c in realm["authenticatorConfig"]}
     assert configs[by_auth["conditional-user-role"]["authenticatorConfig"]] == {
-        "condUserRole": "geostudio-admin",
+        "condUserRole": "geostudio-mfa-required",  # S05 : composite de geostudio-admin
         "negate": "false",
     }
     reachable = {

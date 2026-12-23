@@ -246,6 +246,7 @@ run_is_cannot_be_cancelled
 run_is_only_a_failed_run_can_be_retried
 run_not_found
 saved_query_not_found
+second_factor_required
 secret_in_use
 secret_introuvable
 secret_is_not_usable_by_the_current_user
