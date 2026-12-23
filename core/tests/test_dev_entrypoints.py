@@ -53,8 +53,10 @@ def test_devcontainer_runs_make_dev_and_pins_image():
     cfg = json.loads((REPO / ".devcontainer/devcontainer.json").read_text())
     assert "make dev" in cfg["postCreateCommand"]
     assert "@sha256:" in cfg["image"]
-    # shell (traefik), cœur, Keycloak, base de test
-    assert {80, 8200, 8180, 5433} <= set(cfg["forwardPorts"])
+    # shell (publié "8300:8300" ; traefik ne sert que websecure + Host(DOMAIN)), cœur,
+    # Keycloak, base de test
+    assert {8300, 8200, 8180, 5433} <= set(cfg["forwardPorts"])
+    assert 80 not in cfg["forwardPorts"]
 
 
 def test_make_dev_is_one_command_for_deps_test_db_and_healthy_stack():
@@ -65,6 +67,7 @@ def test_make_dev_is_one_command_for_deps_test_db_and_healthy_stack():
     assert -1 not in positions, out
     assert positions == sorted(positions), out
     assert "--wait-timeout" in out  # sinon --wait attend sans fin un service jamais sain
+    assert "Shell : http://localhost:8300" in out  # port publié du shell, pas traefik:80
 
 
 def test_stack_bootstraps_env_instead_of_failing_without_it():

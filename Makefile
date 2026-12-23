@@ -14,7 +14,7 @@ help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
 dev: setup test-db stack ## Une commande (M06) : dépendances, base de test, stack saine
-	@echo "Prêt. Shell : http://localhost — cœur : http://localhost:8200/docs"
+	@echo "Prêt. Shell : http://localhost:8300 — cœur : http://localhost:8200/docs"
 	@echo "Tests d'un module : make test-core MOD=items ; modifiés : make test"
 
 setup: ## Dépendances cœur + shell, hooks pre-commit
