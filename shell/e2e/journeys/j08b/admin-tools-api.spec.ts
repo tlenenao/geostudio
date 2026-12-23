@@ -11,11 +11,16 @@ test.beforeAll(async () => {
   admin = await apiFor("admin");
 });
 
+// REV-442 : le jeton de lancement est POSTé en formulaire, jamais dans l'URL.
+function postToken(url: string, token: string): Promise<Response> {
+  return fetch(url, { method: "POST", body: new URLSearchParams({ token }), redirect: "manual" });
+}
+
 async function session(tool: string): Promise<{ cookie: string; setCookie: string; loc: string }> {
   const launch = await admin.send("POST", `/v1/admin-tools/launch/${tool}`);
   expect(launch.status).toBe(200);
-  const r = await fetch(launch.body.url, { redirect: "manual" });
-  expect(r.status).toBe(302);
+  const r = await postToken(launch.body.url, launch.body.token);
+  expect(r.status).toBe(303);
   const setCookie = r.headers.get("set-cookie") ?? "";
   const cookie = /gs_admin_session=([^;]+)/.exec(setCookie)?.[1] ?? "";
   return { cookie, setCookie, loc: r.headers.get("location") ?? "" };
@@ -37,7 +42,8 @@ test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateu
   for (const tool of ["titiler", "grafana"]) {
     const r = await admin.send("POST", `/v1/admin-tools/launch/${tool}`);
     expect(r.status).toBe(200);
-    expect(r.body.url).toContain(`/v1/admin-tools/session/${tool}?_at=`);
+    expect(r.body.url).toMatch(new RegExp(`/v1/admin-tools/session/${tool}$`));
+    expect(r.body.token).toBeTruthy();
   }
   for (const persona of ["reader", "creator", "analyst"] as const) {
     const api = await apiFor(persona);
@@ -57,8 +63,8 @@ test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min
   expect(s.setCookie).toMatch(/Max-Age=1800/);
   const launch = await admin.send("POST", "/v1/admin-tools/launch/titiler");
   const wrongTool = (launch.body.url as string).replace("/session/titiler", "/session/grafana");
-  expect((await fetch(wrongTool, { redirect: "manual" })).status).toBe(401);
-  expect((await fetch(`${CORE_URL}/v1/admin-tools/session/titiler?_at=x`)).status).toBe(401);
+  expect((await postToken(wrongTool, launch.body.token)).status).toBe(401);
+  expect((await postToken(`${CORE_URL}/v1/admin-tools/session/titiler`, "x")).status).toBe(401);
   expect((await fetch(`${CORE_URL}/v1/admin-tools/verify`)).status).toBe(403);
   expect(
     (

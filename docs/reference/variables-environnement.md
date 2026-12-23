@@ -33,6 +33,8 @@ Source : `core/app/settings.py` (types, défauts) et `.env.example` (description
 | `CORE_DUCKDB_MEMORY_LIMIT` | `str` | `512MB` | Par connexion DuckDB (une par requête analytique) : nettement sous CORE_MEM_LIMIT. |
 | `CORE_DUCKDB_STATEMENT_TIMEOUT_S` | `float` | `30` | (non documentée) |
 | `CORE_DUCKDB_THREADS` | `int` | `4` | Threads DuckDB et délai max d'une requête analytique (s) (P25). |
+| `CORE_EGRESS_ALLOWED_PORTS` | `str` | `80,443` | REV-437 : communs à toutes les gardes d'egress SSRF (LLM, embeddings, géocodage, pipelines, moissonnage, alertes, export). Ports de destination autorisés, séparés par des virgules (80,443 par défaut ; le point d'accès LLM privé D7b garde son port). |
+| `CORE_EGRESS_ALLOWLIST` | `str` | `` | Allowlist d'hôtes d'instance, appliquée EN PLUS de l'allowlist de chaque domaine ; vide (défaut) = aucune restriction d'hôte au-delà des plages internes bloquées. Une instance fermée y liste tous les hôtes externes attendus (y compris data.geopf.fr). |
 | `CORE_EMBEDDING_API_KEY` | `str \| None` | `(secret, jamais documenté)` | (non documentée) |
 | `CORE_EMBEDDING_API_URL` | `str \| None` | `` | Requis seulement si CORE_EMBEDDING_PROVIDER=openai — endpoint HTTP compatible OpenAI (POST {input, model} -> {data:[{embedding}]}), ex. https://api.openai.com/v1/embeddings ou un endpoint Voyage compatible. |
 | `CORE_EMBEDDING_EGRESS_ALLOWLIST` | `str` | `` | Garde d'egress SSRF (REV-042) — liste blanche d'hôtes séparés par des virgules ; vide = seules les plages réseau internes/privées sont bloquées. |

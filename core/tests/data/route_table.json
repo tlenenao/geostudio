@@ -1393,7 +1393,7 @@
    ],
    [
     "/v1/admin-tools/session/{tool}",
-    "GET",
+    "POST",
     "bootstrap_admin_tool_session"
    ],
    [

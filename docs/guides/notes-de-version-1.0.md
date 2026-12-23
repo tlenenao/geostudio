@@ -35,7 +35,7 @@ Hors du contrat de stabilité 1.0 (ADR 0030) : peut changer ou disparaître sans
   (`core/app/pipelines/sidecar/`) : gelés, sans publication ni support.
 - Routes REST marquées `x-experimental` dans `core/openapi.json` :
   - `POST /v1/admin-tools/launch/{tool}`
-  - `GET /v1/admin-tools/session/{tool}`
+  - `POST /v1/admin-tools/session/{tool}`
   - `GET /v1/admin-tools/verify`
   - `POST /v1/app-exports`
   - `GET /v1/app-exports/jobs/{job_id}`

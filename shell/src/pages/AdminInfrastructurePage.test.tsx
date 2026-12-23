@@ -187,26 +187,46 @@ test("plafond par tenant désactivé : la colonne l'indique (Z06)", async () => 
   expect(screen.getByText(/Plafond par tenant désactivé/)).toBeInTheDocument();
 });
 
-test("cliquer sur Titiler appelle launch et ouvre l'URL retournée dans un nouvel onglet", async () => {
+test("cliquer sur Titiler POSTe le jeton de lancement dans un nouvel onglet, hors URL (REV-442)", async () => {
   const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+  const submitted: { action: string; target: string; rel: string; method: string; body: string }[] =
+    [];
+  const submitSpy = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (
+    this: HTMLFormElement,
+  ) {
+    submitted.push({
+      action: this.action,
+      target: this.target,
+      rel: this.rel,
+      method: this.method,
+      body: new URLSearchParams([...new FormData(this)].map(([k, v]) => [k, String(v)])).toString(),
+    });
+  });
   server.use(
     http.get("https://core.test/v1/instance", () =>
       HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
     ),
     http.post("https://core.test/v1/admin-tools/launch/titiler", () =>
-      HttpResponse.json({ url: "https://core.test/admin-tools/session/titiler?_at=abc" }),
+      HttpResponse.json({ url: "https://core.test/v1/admin-tools/session/titiler", token: "abc" }),
     ),
   );
   render(<Harness />);
   const button = await screen.findByRole("button", { name: "Titiler" });
   await userEvent.click(button);
   await waitFor(() =>
-    expect(openSpy).toHaveBeenCalledWith(
-      "https://core.test/admin-tools/session/titiler?_at=abc",
-      "_blank",
-      "noopener",
-    ),
+    expect(submitted).toEqual([
+      {
+        action: "https://core.test/v1/admin-tools/session/titiler",
+        target: "_blank",
+        rel: "noopener",
+        method: "post",
+        body: "token=abc",
+      },
+    ]),
   );
+  expect(openSpy).not.toHaveBeenCalled();
+  expect(document.querySelector("form[target=_blank]")).toBeNull();
+  submitSpy.mockRestore();
 });
 
 test("masque le lien MinIO quand le port n'est pas publié", async () => {

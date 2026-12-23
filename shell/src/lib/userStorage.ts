@@ -15,6 +15,8 @@ const HISTORY_PREFIXES = [
   "geostudio.sqlLab.history",
   "geostudio.copilot.history",
   "geostudio.notebook",
+  // REV-440 : les éléments récents portent des titres d'items, purgés aussi.
+  "geostudio.recentItems",
 ];
 
 /** Purge tous les historiques locaux (déconnexion), y compris l'ancienne clé non scopée. */

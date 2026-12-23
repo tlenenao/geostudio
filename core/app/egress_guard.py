@@ -87,7 +87,13 @@ def check_url(
             continue
         if is_internal(ip):
             raise error(f"cible réseau interne bloquée : {host!r}")
-    allowed = allowlist(allowlist_env)
-    if allowed and host not in allowed:
-        raise error(f"hôte hors allowlist d'egress : {host!r}")
+    # REV-437 : ports filtrés (80/443 par défaut) sauf couple (hôte, port) nommé par
+    # l'opérateur ; allowlist d'instance appliquée en plus de celle du domaine.
+    if (host, port) not in allow_internal_endpoints and str(port) not in allowlist(
+        "core_egress_allowed_ports"
+    ):
+        raise error(f"port d'egress interdit : {port}")
+    for allowed in (allowlist(allowlist_env), allowlist("core_egress_allowlist")):
+        if allowed and host not in allowed:
+            raise error(f"hôte hors allowlist d'egress : {host!r}")
     return ValidatedIp(str(addresses[0]), [str(a) for a in addresses])  # REV-273d

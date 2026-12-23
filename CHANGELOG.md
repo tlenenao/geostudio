@@ -247,6 +247,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Capability tokens and sign-out (REV-440, REV-442)**: the admin-tools launch token is POSTed as a form field (`POST /v1/admin-tools/session/{tool}`, 303) instead of riding in the URL; collection (public submit) tokens now expire after at most 90 days (was 365); signing out also forgets the recent-items list.
+
+- **Outbound ports filtered (REV-437)**: every SSRF egress guard now only reaches ports 80 and 443
+  (`CORE_EGRESS_ALLOWED_PORTS`; the D7b private LLM endpoint keeps its explicit port), and an instance-wide
+  host allowlist (`CORE_EGRESS_ALLOWLIST`, empty by default) applies on top of each domain's own allowlist.
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).

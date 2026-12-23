@@ -148,7 +148,7 @@ export function SubmissionsPanel({
           <Input
             type="number"
             min={1}
-            max={365}
+            max={90}
             className="w-24"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}

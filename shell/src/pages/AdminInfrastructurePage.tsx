@@ -43,6 +43,23 @@ function Probe({
   );
 }
 
+// REV-442 : le jeton de lancement part dans le corps d'un POST, jamais dans l'URL.
+function openWithPostedToken(url: string, token: string): void {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = url;
+  form.target = "_blank";
+  form.rel = "noopener";
+  const field = document.createElement("input");
+  field.type = "hidden";
+  field.name = "token";
+  field.value = token;
+  form.appendChild(field);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
+}
+
 function minioUrl(): string {
   return `${window.location.protocol}//${window.location.hostname}:9001`;
 }
@@ -89,9 +106,7 @@ export function AdminInfrastructurePage() {
                         title={t("infrastructure.newTab")}
                         onClick={() => {
                           launch.mutateAsync(tool).then(
-                            ({ url }) => {
-                              window.open(url, "_blank", "noopener");
-                            },
+                            ({ url, token }) => openWithPostedToken(url, token),
                             () => {},
                           );
                         }}

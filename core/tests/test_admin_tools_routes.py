@@ -99,15 +99,28 @@ def test_launch_returns_session_url_for_admin(env):
     use_as(admin_id)
     response = client.post("/v1/admin-tools/launch/titiler")
     assert response.status_code == 200
-    url = response.json()["url"]
-    assert url.startswith("http://localhost:8200/v1/admin-tools/session/titiler?_at=")
+    body = response.json()
+    # REV-442 : le jeton de lancement voyage dans le corps d'un POST, jamais dans l'URL.
+    assert body["url"] == "http://localhost:8200/v1/admin-tools/session/titiler"
+    assert body["token"]
+
+
+def test_session_refuses_token_in_query_string(env):
+    """REV-442 : l'ancien GET ?_at= (jeton dans l'URL, journaux, historique) n'existe plus."""
+    client, _use_as, admin_id, _member_id, _sf = env
+    token = mint_launch_token(sub=admin_id, tool="titiler")
+    response = client.get(f"/v1/admin-tools/session/titiler?_at={token}", follow_redirects=False)
+    assert response.status_code in (404, 405)
+    assert "set-cookie" not in response.headers
 
 
 def test_session_redirects_and_sets_cookie_on_valid_token(env):
     client, _use_as, admin_id, _member_id, _sf = env
     token = mint_launch_token(sub=admin_id, tool="titiler")
-    response = client.get(f"/v1/admin-tools/session/titiler?_at={token}", follow_redirects=False)
-    assert response.status_code == 302
+    response = client.post(
+        "/v1/admin-tools/session/titiler", data={"token": token}, follow_redirects=False
+    )
+    assert response.status_code == 303
     assert response.headers["location"] == "/admin/titiler/"
     set_cookie = response.headers["set-cookie"]
     assert "gs_admin_session=" in set_cookie
@@ -131,14 +144,18 @@ def test_session_rejects_expired_launch_token(env):
         _SECRET,
         algorithm="HS256",
     )
-    response = client.get(f"/v1/admin-tools/session/titiler?_at={expired}", follow_redirects=False)
+    response = client.post(
+        "/v1/admin-tools/session/titiler", data={"token": expired}, follow_redirects=False
+    )
     assert response.status_code == 401
 
 
 def test_session_rejects_tool_mismatch(env):
     client, _use_as, admin_id, _member_id, _sf = env
     token = mint_launch_token(sub=admin_id, tool="grafana")
-    response = client.get(f"/v1/admin-tools/session/titiler?_at={token}", follow_redirects=False)
+    response = client.post(
+        "/v1/admin-tools/session/titiler", data={"token": token}, follow_redirects=False
+    )
     assert response.status_code == 401
 
 
@@ -263,7 +280,9 @@ def test_session_redirects_to_gateway_origin_when_configured(env, monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_GATEWAY_URL", "https://gis.example.org/")
     client, _use_as, admin_id, _member_id, _sf = env
     token = mint_launch_token(sub=admin_id, tool="grafana")
-    response = client.get(f"/v1/admin-tools/session/grafana?_at={token}", follow_redirects=False)
+    response = client.post(
+        "/v1/admin-tools/session/grafana", data={"token": token}, follow_redirects=False
+    )
     assert response.headers["location"] == "https://gis.example.org/admin/grafana/"
 
 
@@ -295,4 +314,4 @@ def test_launch_martin_is_rejected_since_geo23(env):
     client, use_as, _admin_id, _member_id, _sf = env
     use_as(_admin_id)
     assert client.post("/v1/admin-tools/launch/martin").status_code == 422
-    assert client.get("/v1/admin-tools/session/martin?_at=x").status_code == 422
+    assert client.post("/v1/admin-tools/session/martin", data={"token": "x"}).status_code == 422

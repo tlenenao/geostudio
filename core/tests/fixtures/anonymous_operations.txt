@@ -1,6 +1,5 @@
 GET /health
 GET /v1/
-GET /v1/admin-tools/session/{tool}
 GET /v1/api
 GET /v1/collections
 GET /v1/collections/{collection_id}
@@ -72,6 +71,7 @@ GET /v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png
 GET /v1/tileMatrixSets
 GET /v1/tileMatrixSets/{tms_id}
 GET /v1/tileset3d/{item_id}/{path}
+POST /v1/admin-tools/session/{tool}
 POST /v1/collections/{collection_id}/aggregate
 POST /v1/public/submit/{token}
 POST /v1/stac/search

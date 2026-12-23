@@ -52,7 +52,9 @@ test.describe("j09 instance et passerelle /admin-tools", () => {
     );
     for (const tool of ["titiler", "grafana"]) {
       expect((await admin.send("POST", `/v1/admin-tools/launch/${tool}`)).status).toBe(404);
-      const session = await fetch(`${CORE_URL}/v1/admin-tools/session/${tool}?_at=x`, {
+      const session = await fetch(`${CORE_URL}/v1/admin-tools/session/${tool}`, {
+        method: "POST",
+        body: new URLSearchParams({ token: "x" }),
         redirect: "manual",
       });
       expect(session.status).toBe(404);
