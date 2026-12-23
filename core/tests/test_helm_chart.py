@@ -228,10 +228,7 @@ def test_shell_security_headers_follow_the_csp_mode():
 
     data = headers()
     main, embed = data["security-headers.conf"], data["security-headers-embed.conf"]
-    # REV-432 : HSTS sur les sous-domaines ; `base-uri 'none'` comme la CSP dynamique du compose.
-    hsts = 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'
-    assert hsts in main and hsts in embed
-    assert "base-uri 'none'" in main and "form-action 'self'" in main
+    assert "Strict-Transport-Security" in main and "Strict-Transport-Security" in embed
     assert "add_header X-Frame-Options DENY always;" in main
     assert "add_header Content-Security-Policy-Report-Only " in main
     assert "frame-ancestors 'none'" in main

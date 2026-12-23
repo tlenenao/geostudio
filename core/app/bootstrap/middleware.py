@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app import observability
@@ -115,45 +115,6 @@ class _ListedOriginsCORS:
         )
         target = self.cors if origin in self.origins else self.app
         await target(scope, receive, send)
-
-
-_BASELINE_HEADERS = (
-    (b"x-content-type-options", b"nosniff"),
-    (b"x-frame-options", b"DENY"),
-    (b"referrer-policy", b"strict-origin-when-cross-origin"),
-)
-_HSTS = (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
-_CREDENTIAL_HEADERS = (b"authorization", b"x-share-link-token")
-
-
-class SecurityHeadersMiddleware:
-    """REV-432 : en-têtes de base posés par le cœur lui-même (en Helm, rien ne les pose devant
-    le cœur ; en compose, Traefik `security-headers` pose les mêmes). HSTS seulement en HTTPS
-    (schéma vu après ProxyHeaders). REV-441 : réponse /v1 portant un identifiant et sans
-    `Cache-Control` explicite -> `no-store` (ASVS V14.3.2). Un en-tête posé par la route gagne."""
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            return await self.app(scope, receive, send)
-        defaults = list(_BASELINE_HEADERS)
-        if scope.get("scheme") == "https":
-            defaults.append(_HSTS)
-        request_headers = {k for k, _ in scope.get("headers") or []}
-        if scope["path"].startswith("/v1/") and request_headers & set(_CREDENTIAL_HEADERS):
-            defaults.append((b"cache-control", b"no-store"))
-
-        async def send_with_defaults(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                headers = list(message.get("headers", []))
-                present = {k.lower() for k, _ in headers}
-                headers += [(k, v) for k, v in defaults if k not in present]
-                message = {**message, "headers": headers}
-            await send(message)
-
-        await self.app(scope, receive, send_with_defaults)
 
 
 DEFAULT_MAX_BODY_BYTES = 32 * 1024 * 1024  # CORE-10 : toute écriture /v1, sauf règle dédiée
@@ -289,8 +250,6 @@ def register_outer_middlewares(app: FastAPI) -> None:
     # défaut : loopback + RFC 1918, soit le sous-réseau Docker de Traefik) —
     # « * » le laissait forger par tout pair atteignant core:8200, donc
     # contourner les budgets par IP (/share-links, /embed, anonymes).
-    # REV-432/REV-441 : ajouté avant ProxyHeaders, donc à l'intérieur : voit le schéma https.
-    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=trusted_proxy_hosts())
     # Ajouté en dernier = le plus externe : les 403/411/413/429 des middlewares
     # ci-dessus portent aussi X-Request-ID (AUD-040).

@@ -234,7 +234,7 @@ shell:
   # config.CORE_CSP_MODE != "enforce". connect-src reçoit automatiquement les origines de
   # ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
   # sinon config.CORE_OIDC_ISSUER) ; ajouter les hôtes de fonds de carte à img-src.
-  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'"
+  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'"
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
   enabled: false

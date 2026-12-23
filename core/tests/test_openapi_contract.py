@@ -149,11 +149,7 @@ def test_security_is_derived_per_operation(core_db):
         "in": "header",
         "name": "X-Share-Link-Token",
     }
-    assert schemes["adminSession"] == {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "__Host-gs_admin_session",
-    }
+    assert schemes["adminSession"] == {"type": "apiKey", "in": "cookie", "name": "gs_admin_session"}
     assert (schemes["pipelineTriggerToken"]["type"], schemes["pipelineTriggerToken"]["scheme"]) == (
         "http",
         "bearer",

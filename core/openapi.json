@@ -14859,7 +14859,7 @@
     "securitySchemes": {
       "adminSession": {
         "in": "cookie",
-        "name": "__Host-gs_admin_session",
+        "name": "gs_admin_session",
         "type": "apiKey"
       },
       "bearerAuth": {
@@ -15106,7 +15106,7 @@
         "parameters": [
           {
             "in": "cookie",
-            "name": "__Host-gs_admin_session",
+            "name": "gs_admin_session",
             "required": false,
             "schema": {
               "anyOf": [
@@ -15117,7 +15117,7 @@
                   "type": "null"
                 }
               ],
-              "title": "  Host-Gs Admin Session"
+              "title": "Gs Admin Session"
             }
           }
         ],

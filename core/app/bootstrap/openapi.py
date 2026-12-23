@@ -55,7 +55,7 @@ SECURITY_SCHEMES: dict[str, dict[str, str]] = {
         "bearerFormat": "JWT OIDC ou clé d'API gsk_",
     },
     "shareLinkToken": {"type": "apiKey", "in": "header", "name": "X-Share-Link-Token"},
-    "adminSession": {"type": "apiKey", "in": "cookie", "name": "__Host-gs_admin_session"},
+    "adminSession": {"type": "apiKey", "in": "cookie", "name": "gs_admin_session"},
     "pipelineTriggerToken": {
         "type": "http",
         "scheme": "bearer",

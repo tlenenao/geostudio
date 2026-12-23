@@ -526,7 +526,6 @@ services:
       - traefik.http.services.core.loadbalancer.server.port=8200
       - traefik.http.middlewares.strip-api.stripprefix.prefixes=/api
       - traefik.http.middlewares.security-headers.headers.stsSeconds=31536000
-      - traefik.http.middlewares.security-headers.headers.stsIncludeSubdomains=true
       - traefik.http.middlewares.security-headers.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers.headers.frameDeny=true
       - traefik.http.middlewares.security-headers.headers.referrerPolicy=strict-origin-when-cross-origin
@@ -1281,7 +1280,6 @@ services:
       - traefik.http.routers.shell-embed.service=shell
       - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
-      - traefik.http.middlewares.security-headers-embed.headers.stsIncludeSubdomains=true
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin
       # D6 : /sandbox/ (frame des extensions isolées) est cadré par le shell ET par /embed/ chez
