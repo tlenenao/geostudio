@@ -3,7 +3,8 @@
 
 Contenu : profil, groupes, items et collections possédés (métadonnées, pas les données
 métier des collections), clés d'API (métadonnées, jamais le secret), notifications,
-lignes d'audit dont il est l'acteur, journal d'entité (modifications de fiches). Chaque
+lignes d'audit dont il est l'acteur, journal d'entité (modifications de fiches), et sous
+`records` toute autre ligne qui le référence (`app.compliance.user_data`, Z01). Chaque
 liste est plafonnée à `MAX_PER_SECTION` (signalé par `truncated`)."""
 
 from datetime import UTC, datetime
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.apikeys.models import ApiKey
 from app.audit.models import AuditLog
 from app.collections.models import Collection
+from app.compliance.user_data import export_user_records
 from app.history.models import EntityHistory
 from app.items.models import Item
 from app.notifications.models import Notification
@@ -41,6 +43,10 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
     if user is None or user.tenant_id != tenant_id:
         raise LookupError(f"user '{user_id}' not found in tenant '{tenant_id}'")
     truncated: list[str] = []
+    records, records_truncated = export_user_records(
+        session, tenant_id=tenant_id, user_id=user_id, limit=MAX_PER_SECTION
+    )
+    truncated.extend(records_truncated)
     return {
         "generatedAt": _iso(datetime.now(UTC)),
         "profile": {
@@ -52,6 +58,8 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             "roleId": user.role_id,
             "createdAt": _iso(user.created_at),
             "erasedAt": _iso(user.erased_at),
+            "locale": user.locale,
+            "timezone": user.timezone,
         },
         "groups": _section(
             session,
@@ -157,5 +165,6 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             truncated,
             "entityHistory",
         ),
+        "records": records,
         "truncated": truncated,
     }

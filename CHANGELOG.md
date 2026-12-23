@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **GDPR erasure and access completeness (REV-272)**: every column referencing a user is inventoried with its
+  erasure decision (`core/app/compliance/user_data.py`, guarded by a test); the user export adds a `records`
+  section and locale/timezone, erasure also clears locale/timezone and notification preferences.
 
 ### Changed
 
