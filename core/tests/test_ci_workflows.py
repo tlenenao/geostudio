@@ -228,6 +228,15 @@ def test_contributor_cold_start_pulls_through_the_mirror_without_token():
     assert not (steps[mirror].get("with") or {}).get("dockerhub-token")
 
 
+def test_try_five_minutes_pulls_like_a_blank_machine():
+    """O01 (#272) : une machine vierge n'a pas de compte Docker Hub ; « Essayer » mesuré avec
+    un login authentifié cacherait un quota anonyme insuffisant. Miroir public seul."""
+    steps = _load("cold-install.yml")["jobs"]["try-five-minutes"]["steps"]
+    mirror = next(s for s in steps if s.get("uses") == "./.github/actions/docker-mirror")
+    assert not (mirror.get("with") or {}).get("dockerhub-token")
+    assert "secrets." not in str(steps)
+
+
 def test_release_freeze_job_checks_the_floor_range():
     job = _load("ci.yml")["jobs"]["release-freeze"]
     steps = job["steps"]

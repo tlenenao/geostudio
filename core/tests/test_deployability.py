@@ -1705,6 +1705,28 @@ def test_bootstrap_env_generates_a_well_formed_core_secrets_master_key(tmp_path)
     )
 
 
+def test_bootstrap_env_without_openssl_fails_before_writing_env(tmp_path):
+    """O01 (#272) : openssl manquant faisait échouer le script après `cp .env.example .env` ;
+    le .env laissé avec les mots de passe d'exemple rendait le second lancement muet
+    (« .env existe déjà »). Prérequis vérifié d'abord, aucun .env écrit."""
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(BOOTSTRAP_ENV_SH, tmp_path / "scripts" / "bootstrap-env.sh")
+    shutil.copy(ENV_EXAMPLE, tmp_path / ".env.example")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for tool in ("cp", "sed", "tr", "head", "rm", "dirname"):
+        (bin_ / tool).symlink_to(shutil.which(tool))
+    r = subprocess.run(
+        [shutil.which("bash"), "scripts/bootstrap-env.sh"],
+        cwd=tmp_path,
+        env={"PATH": str(bin_)},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode != 0 and "openssl" in r.stderr, r
+    assert not (tmp_path / ".env").exists()
+
+
 def test_keycloak_router_carries_security_and_rate_limit_middlewares():
     """SP-42/F-infra-ci-02 (critical) : le routeur `keycloak` en production
     ne portait aucun middleware — ni `security-headers@docker` (en-têtes de

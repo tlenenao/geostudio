@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
+  it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
 - **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
   goes through orjson (GHSA-x24x-6cph-g679, critical, no upstream fix); unfixable alerts are dismissed in writing
   in `docs/supply-chain.md`.

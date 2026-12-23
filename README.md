@@ -75,7 +75,7 @@ d'écriture ; voir la variable dans `.env.example`.
 
 ## Essayer en cinq minutes
 
-Prérequis : Docker 24+. Pour contribuer : Node 26 et [uv](https://docs.astral.sh/uv/) (voir `CONTRIBUTING.md`).
+Prérequis : Docker 24+ et openssl. Pour contribuer : Node 26 et [uv](https://docs.astral.sh/uv/) (voir `CONTRIBUTING.md`).
 
 ```bash
 ./scripts/bootstrap-env.sh   # génère .env avec des secrets forts (no-op si .env existe déjà)
