@@ -950,7 +950,7 @@ PIDS_DEFAULTS = {"postgis": "1024", "core": "1024", "worker": "1024", "etl-worke
 
 
 @pytest.mark.parametrize("service", sorted(MEM_LIMITS))
-def test_long_running_services_have_resolved_cpu_and_pids_limits(service):
+def test_long_running_services_have_documented_cpu_and_pids_limits(service):
     """REV-385 (AUD-184) : mémoire seule ne borne ni un fork bomb ni la saturation CPU.
     `cpus` et `pids_limit` à valeur RÉSOLUE sans `.env` + noms documentés (piège n°2)."""
     svc = services(BASE)[service]
