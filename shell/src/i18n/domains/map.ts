@@ -211,6 +211,12 @@ export const map = {
   "styleTransfer.import": "Importer un style MapLibre",
   "styleTransfer.importResult": "{imported} couche(s) importée(s), {skipped} ignorée(s).",
   "styleTransfer.invalid": "Fichier de style illisible ou trop volumineux.",
+  "qgisImport.label": "Importer un projet QGIS (.qgs)",
+  "qgisImport.unmatched":
+    "{name} : aucune collection publiée de ce nom (publier la donnée, puis réimporter)",
+  "qgisImport.invalid":
+    "Projet QGIS illisible, trop volumineux ou au format .qgz (enregistrer en .qgs).",
+  "qgisImport.failed": "Import du projet QGIS impossible.",
 
   // MapMeasureSketchToolbar (map)
   "mapMeasure.addCenterPointButton": "Ajouter un point au centre de la carte (Entrée)",

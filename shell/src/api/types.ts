@@ -556,6 +556,8 @@ export type GeoLimit = {
 };
 // GEO-08 : dérivés du schéma généré (IndexRead : kind/status sont des Literal côté cœur).
 export type CollectionIndex = components["schemas"]["IndexRead"];
+export type QgisProjectImport = components["schemas"]["QgsImportResult"];
+export type SldImport = components["schemas"]["SldImportResult"];
 export type CollectionIndexKind = CollectionIndex["kind"];
 export type Sharing = {
   public: boolean;
@@ -1029,8 +1031,7 @@ export interface ItemClient {
     /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
     onStep?: (tool: string) => void,
     signal?: AbortSignal,
-    /** REV-543 : fragments du texte de la réponse, mot à mot (flux seulement). */
-    onToken?: (text: string) => void,
+    onToken?: (text: string) => void, // REV-543 : fragments de la réponse (flux seulement)
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;
@@ -1075,8 +1076,7 @@ export interface ItemClient {
   revokeShareLink(itemId: string, linkId: string): Promise<void>;
   listLayerSources(params?: { q?: string }): Promise<LayerSource[]>;
   sampleCollectionField(collectionId: string, field: string, limit: number): Promise<number[]>;
-  // Un SEUL appel : le cœur reçoit les octets (D7). Pas de presign, donc pas
-  // de séquence presign → PUT → POST à orchestrer côté client.
+  // Un SEUL appel : le cœur reçoit les octets (D7), sans presign → PUT → POST.
   uploadMapIcon(file: File, title: string, category: string): Promise<MapIconOut>;
   listMapIcons(): Promise<MapIconOut[]>;
   /** Optionnel : absent des clients sans cœur (export statique, desktop). */
@@ -1086,10 +1086,8 @@ export interface ItemClient {
   // <img> ne porterait pas. Le jeton ne sort jamais d'itemClient.ts.
   fetchMapIconBlob(iconId: string): Promise<Blob>;
   /** UX-24 : SLD 1.0/1.1 -> paint MapLibre (sous-ensemble ; `skipped` liste les règles ignorées). */
-  importSldPaint?(
-    sld: string,
-    geometryKind: "point" | "line" | "polygon",
-  ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
+  importSldPaint?(sld: string, geometryKind: "point" | "line" | "polygon"): Promise<SldImport>;
+  importQgisProject?(qgs: string): Promise<QgisProjectImport>; // REV-541
   listActiveExtensions(): Promise<ExtensionManifest[]>;
   listAllExtensions(): Promise<AdminExtension[]>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;

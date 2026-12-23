@@ -233,6 +233,7 @@ export const ITEM_CLIENT_METHODS = {
   updateSecret: "method",
   deleteSecret: "method",
   importSldPaint: "optional",
+  importQgisProject: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

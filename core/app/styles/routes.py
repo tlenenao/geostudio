@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.auth.dependency import get_current_user
 from app.errors import ApiError, code_for_status
 from app.styles.model import style_from_symbology
+from app.styles.qgs_import import MAX_QGS_CHARS, QgsImportError, qgs_to_layers
 from app.styles.sld import style_to_sld
 from app.styles.sld_import import MAX_SLD_CHARS, SldImportError, sld_to_paint
 from app.users.models import User
@@ -59,3 +60,33 @@ def import_sld(body: SldImportBody, _user: User = Depends(get_current_user)) -> 
     except SldImportError as exc:
         raise ApiError(422, code_for_status(422), str(exc)) from exc
     return SldImportResult(paint=paint, skipped=skipped)
+
+
+class QgsImportBody(BaseModel):
+    qgs: str = Field(min_length=1, max_length=MAX_QGS_CHARS)
+
+
+class QgsLayer(BaseModel):
+    name: str
+    visible: bool
+    kind: Literal["raster", "vector"]
+    tilesUrl: str | None = None
+    geometryKind: Literal["point", "line", "polygon"] | None = None
+    paint: dict | None = None
+    sourceName: str | None = None
+    skipped: list[str] = []
+
+
+class QgsImportResult(BaseModel):
+    layers: list[QgsLayer]
+    skipped: list[str]
+
+
+@router.post("/qgs/import", response_model=QgsImportResult)
+def import_qgs(body: QgsImportBody, _user: User = Depends(get_current_user)) -> QgsImportResult:
+    """REV-541 : projet QGIS -> couches transportables (fonction pure, aucune écriture)."""
+    try:
+        layers, skipped = qgs_to_layers(body.qgs)
+    except QgsImportError as exc:
+        raise ApiError(422, code_for_status(422), str(exc)) from exc
+    return QgsImportResult(layers=[QgsLayer(**lyr) for lyr in layers], skipped=skipped)

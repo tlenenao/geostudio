@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **QGIS project import (REV-541)**: `POST /v1/styles/qgs/import` reads a `.qgs` (pure function, defusedxml):
+  remote XYZ/WMS backgrounds become raster layers, vector layers keep their symbology (single, categorized,
+  graduated) and are attached in the layers panel to the published collection of the same table or title;
+  local sources, paths and credentials never leave the project file.
 - **Native LLM clients (REV-542)**: `CORE_LLM_PROVIDER` accepts `anthropic` (Messages API), `mistral` and
   `ollama` (`/api/chat`) besides `openai`, with streaming and tool calls; no new dependency (raw HTTP on the
   egress-guarded client).

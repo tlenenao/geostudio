@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // ARC-28 : export / import d'un style MapLibre depuis le panneau des couches.
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import type { MapLayer } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
@@ -9,6 +9,8 @@ import { exportMapLibreStyle, importMapLibreStyle } from "./mapLibreStyle";
 import { FileInput } from "../ui/kit/FileInput";
 
 const MAX_STYLE_BYTES = 5 * 1024 * 1024;
+// REV-541 : chargé à part (marge de bundle initiale), rendu seulement avec un cœur.
+const QgisProjectImport = lazy(() => import("./QgisProjectImport"));
 
 const readText = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -82,6 +84,9 @@ export function MapStyleTransfer({
           {message}
         </p>
       )}
+      <Suspense fallback={null}>
+        <QgisProjectImport layers={layers} onChange={onChange} />
+      </Suspense>
     </div>
   );
 }

@@ -1192,6 +1192,11 @@
     "search_post"
    ],
    [
+    "/v1/styles/qgs/import",
+    "POST",
+    "import_qgs"
+   ],
+   [
     "/v1/styles/sld",
     "POST",
     "export_sld"
@@ -2685,6 +2690,11 @@
     "/v1/stac/search",
     "POST",
     "search_post"
+   ],
+   [
+    "/v1/styles/qgs/import",
+    "POST",
+    "import_qgs"
    ],
    [
     "/v1/styles/sld",

@@ -134,6 +134,7 @@ export function createItemClient(opts: {
       "deleteMapIcon",
       "fetchMapIconBlob",
       "importSldPaint",
+      "importQgisProject",
     ]),
     ...createDatasetsMethods(base),
     ...lazyDomain(base, () => import("./domains/pipelines").then((m) => m.createPipelinesMethods), [

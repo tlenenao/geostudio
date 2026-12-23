@@ -1528,8 +1528,9 @@ export interface paths {
         /**
          * Copilot Turn Stream
          * @description GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
-         *     d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
-         *     (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits.
+         *     d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), le texte du modèle
+         *     arrive mot à mot (`token`, REV-543), puis le résultat (`result`) ou l'erreur (`error`).
+         *     Déconnexion du client : tour annulé, quota (appel coupé estimé, REV-548) et audit écrits.
          */
         post: operations["copilot_turn_stream_v1_copilot_turn_stream_post"];
         delete?: never;
@@ -3865,6 +3866,26 @@ export interface paths {
         put?: never;
         /** Search Post */
         post: operations["search_post_v1_stac_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/styles/qgs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Qgs
+         * @description REV-541 : projet QGIS -> couches transportables (fonction pure, aucune écriture).
+         */
+        post: operations["import_qgs_v1_styles_qgs_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8014,6 +8035,45 @@ export interface components {
         PurgeTriggeredResponse: {
             /** Jobid */
             jobId: string;
+        };
+        /** QgsImportBody */
+        QgsImportBody: {
+            /** Qgs */
+            qgs: string;
+        };
+        /** QgsImportResult */
+        QgsImportResult: {
+            /** Layers */
+            layers: components["schemas"]["QgsLayer"][];
+            /** Skipped */
+            skipped: string[];
+        };
+        /** QgsLayer */
+        QgsLayer: {
+            /** Geometrykind */
+            geometryKind?: ("point" | "line" | "polygon") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "raster" | "vector";
+            /** Name */
+            name: string;
+            /** Paint */
+            paint?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped: string[];
+            /** Sourcename */
+            sourceName?: string | null;
+            /** Tilesurl */
+            tilesUrl?: string | null;
+            /** Visible */
+            visible: boolean;
         };
         /** QualityReportOut */
         QualityReportOut: {
@@ -24014,6 +24074,66 @@ export interface operations {
             };
             /** @description Authentication required */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    import_qgs_v1_styles_qgs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QgsImportBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QgsImportResult"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
