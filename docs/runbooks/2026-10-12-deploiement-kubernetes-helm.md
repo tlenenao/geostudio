@@ -8,7 +8,7 @@ amd64 **et** arm64 (release multi-arch). Garde-fou : `core/tests/test_helm_chart
 
 | Déployé | Externe (à fournir, via `config.*` et le Secret) |
 |---|---|
-| `core` (migrations : Job hook `pre-install,pre-upgrade` `<release>-migrations`, AUD-033), `worker`, `cdc-worker`, `shell` | Postgres (PostGIS + pgvector, `wal_level=logical`, `max_slot_wal_keep_size` borné — 10GB recommandé, AUD-012), pgbouncer optionnel |
+| `core` (migrations : Job hook `pre-install,pre-upgrade` `<release>-migrations`, AUD-033), `worker`, `cdc-worker`, `shell` | Postgres (PostGIS + pgvector, `wal_level=logical`, `output_plugin_libraries=wal2json,pgoutput,test_decoding` — sans lui le rôle `geostudio_cdc` ne crée pas son slot et le `cdc-worker` boucle en `CrashLoopBackOff`, O08 —, `max_slot_wal_keep_size` borné — 10GB recommandé, AUD-012), pgbouncer optionnel |
 | `export-worker` (`exportWorker.enabled`) | S3 compatible (MinIO) et ses buckets, Keycloak/OIDC, titiler |
 | `otel-lgtm` (`observability.enabled`) | passerelle `/admin/*` (Traefik compose), `appexport-runtime-builder` |
 | Ingress (`ingress.enabled`, deux hôtes : shell et API) | Dashboards Grafana provisionnés (le chart lance `otel-lgtm` nu) |
@@ -37,13 +37,16 @@ variables d'environnement ; chaque workload ne reçoit que les siennes (`secretK
 Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` ; `CDC_DATABASE_URL`
 (connexion **directe** au primaire) si `cdcWorker.enabled` ; `CORE_EXPORT_TOKEN_SECRET` si l'export est activé.
 
-## Invariants (ADR 0019 inchangé : ceci n'est pas la HA réelle, ARC-32)
+## Invariants (ADR 0019 : `core.replicas: 1` supporté en 1.0, N > 1 = préversion HA, CORE-08)
 
-- `cdc-worker` : un seul réplica, stratégie `Recreate`, non configurable (slot de réplication logique).
-- `core.replicas > 1` : le limiteur de débit reste en mémoire par process (budget effectif `N x budget`) ;
-  les migrations tournent une fois par release dans le Job hook, avant les nouveaux pods (`helm upgrade
+- `cdc-worker` : `cdcWorker.replicas: 2` par défaut, `RollingUpdate maxSurge 0` ; un seul consomme le slot,
+  garanti par l'élection `app.cdc.election` (ARC-32, rejoué sur kind par O08).
+- `core.replicas > 1` : limiteur de débit partagé (`CORE_RATELIMIT_BACKEND=postgres`, un seul budget,
+  rejoué sur kind par O08), `PodDisruptionBudget` `minAvailable: 1` rendu ; les migrations tournent une fois par release dans le Job hook, avant les nouveaux pods (`helm upgrade
   --no-hooks` les saute : à proscrire). Le Job ne lit que le Secret (`DATABASE_URL`,
   `CORE_MIGRATION_DATABASE_URL`) : il passe avant la création du ConfigMap.
+- `core` et `shell` : `preStop` `sleep 5` (O08) — le pod reste servi le temps que kube-proxy le retire
+  des endpoints ; sans lui, `rollout restart` de 2 `core` sous sonde a donné 3 erreurs (mesuré sur kind).
 - Sondes = healthchecks du compose : `core` startup 180 s puis `/health` ; `worker`, `cdc-worker`,
   `export-worker` en `exec` (mêmes commandes) ; `shell` `GET /`.
 - Sécurité : `runAsNonRoot`, uid numériques (core/worker/cdc 1001, shell 101 nginx, export-worker 999),
@@ -82,3 +85,6 @@ Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_S
   (valeurs rendues vs compose, secrets, non-root, sondes, commandes, images/version, `cdc` mono-writer).
 - CI lourd : `helm install --wait` sur kind jetable + `curl /health` (core) et `/` (shell), avec PostGIS et
   MinIO jetables (`deploy/helm/ci/smoke-deps.yaml`), `cdc-worker` désactivé (nécessite publication + slot).
+- Rejeu HA (manuel, O08) : `scripts/replay/ha-k8s.sh` — kind jetable 3 nœuds, `core` x2 + `cdc-worker` x2,
+  limiteur partagé, perte brutale/gracieuse, `rollout restart`, écritures sous perte, reprise du leader CDC ;
+  mesures dans `2026-10-14-haute-disponibilite-reelle.md` § 6. Prérequis : `kind`, `helm`, `kubectl`, Docker.

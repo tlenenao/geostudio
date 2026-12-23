@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Helm HA replay on Kubernetes (O08)**: `core` and `shell` pods get a 5 s `preStop` drain (a `rollout
+  restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
+  `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
+  `scripts/replay/ha-k8s.sh`.
 - **Rate limit across replicas (O07, REV-404)**: with `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one
   `core` replica is counted on its user on every replica (registry shared in `rate_limit_counters`), not on the IP.
 - **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;

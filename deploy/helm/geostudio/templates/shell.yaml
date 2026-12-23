@@ -28,6 +28,11 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - {name: http, containerPort: 8300}
+          # O08 : laisse kube-proxy retirer le pod des endpoints avant le SIGTERM (sinon erreurs au
+          # rollout, mesurées sur kind). exec plutôt que preStop.sleep : toutes versions de Kubernetes.
+          lifecycle:
+            preStop:
+              exec: {command: ["sleep", "5"]}
           env:
             # P10/SEC-17 : nginx lit au cœur (sous-requête auth_request) la politique de cadrage de
             # /embed/:token ; le résolveur local rend le proxy_pass à variable possible. Nom complet :

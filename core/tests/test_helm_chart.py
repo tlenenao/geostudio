@@ -534,3 +534,32 @@ def test_shell_reaches_its_release_core_for_the_embed_frame_policy(docs):
         "http://rel-geostudio-core.default.svc.cluster.local:8200"
     )
     assert plain["NGINX_ENTRYPOINT_LOCAL_RESOLVERS"] == "1"
+
+
+def test_ci_postgres_accepts_the_cdc_output_plugin_like_the_compose():
+    """O08 (rejeu kind) : sans `output_plugin_libraries`, le rôle geostudio_cdc (REPLICATION, non
+    superutilisateur) ne peut pas créer le slot wal2json -> cdc-worker en CrashLoopBackOff. Les
+    dépendances jetables du chart reprennent les réglages CDC du postgis compose."""
+    compose_cmd = " ".join(COMPOSE["postgis"]["command"].split())
+    deps = list(yaml.safe_load_all((REPO / "deploy/helm/ci/smoke-deps.yaml").read_text()))
+    (pg,) = [
+        d for d in deps if d and d["kind"] == "Deployment" and d["metadata"]["name"] == "postgis"
+    ]
+    args = " ".join(pg["spec"]["template"]["spec"]["containers"][0]["args"])
+    for flag in ("wal_level", "output_plugin_libraries"):
+        (want,) = re.findall(rf"-c {flag}=\S+", compose_cmd)
+        assert want in args, (flag, args)
+
+
+@pytest.mark.parametrize("suffix", ["core", "shell"])
+def test_http_pods_drain_before_sigterm(docs, suffix):
+    """O08 (rejeu kind) : sans délai preStop, le SIGTERM arrive avant que kube-proxy retire le pod
+    des endpoints ; `rollout restart` de 2 core sous sonde 50 req/s = 3 erreurs (fenêtre 11 s).
+    `sleep` en preStop (exec : toutes versions de Kubernetes), sous le délai de grâce."""
+    c = _container(docs, suffix)
+    cmd = c["lifecycle"]["preStop"]["exec"]["command"]
+    assert cmd[0] == "sleep" and int(cmd[1]) >= 5, cmd
+    grace = _deployment(docs, suffix)["spec"]["template"]["spec"].get(
+        "terminationGracePeriodSeconds", 30
+    )
+    assert grace > int(cmd[1])
