@@ -8,12 +8,14 @@ on:
     paths:
       - "deploy/helm/**"
       - "core/tests/test_helm_chart.py"
+      - "deploy/sizing/presets.env"
       - ".github/workflows/helm-chart.yml"
   push:
     branches: [dev, main]
     paths:
       - "deploy/helm/**"
       - "core/tests/test_helm_chart.py"
+      - "deploy/sizing/presets.env"
       - ".github/workflows/helm-chart.yml"
 
 permissions:
@@ -32,6 +34,12 @@ jobs:
           helm lint deploy/helm/geostudio \
             --set secrets.existingSecret=s --set exportWorker.enabled=true --set observability.enabled=true \
             --set ingress.enabled=true --set ingress.host=app.example --set ingress.apiHost=api.example
+      - name: helm lint (profils mini, standard, standard + ha)
+        run: |
+          p=deploy/helm/geostudio/profiles
+          helm lint deploy/helm/geostudio --set secrets.existingSecret=s -f "$p/mini.yaml"
+          helm lint deploy/helm/geostudio --set secrets.existingSecret=s -f "$p/standard.yaml"
+          helm lint deploy/helm/geostudio --set secrets.existingSecret=s -f "$p/standard.yaml" -f "$p/ha.yaml"
       - name: helm template (défauts et toutes options)
         run: |
           helm template rel deploy/helm/geostudio --set secrets.existingSecret=s > /dev/null

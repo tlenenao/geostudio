@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Helm deployment profiles (X06)**: `deploy/helm/geostudio/profiles/{mini,standard,ha}.yaml`; `mini` and
+  `standard` render the caps of `deploy/sizing/presets.env` (guarded by `core/tests/test_helm_chart.py`), `ha` overlays a
+  size profile with 2 core replicas, a PodDisruptionBudget and 2 elected cdc-workers (preview, unsupported in 1.0).
 - **Extension template (X05)**: `examples/extension-template/` (manifest, widget, README) and a conformance test
   (`core/tests/test_extension_template_conformance.py`) checking every `examples/*/manifest.json` against the v2
   component manifest (ADR 0042), the SRI of `widget.js` and its declared tag, events and actions.

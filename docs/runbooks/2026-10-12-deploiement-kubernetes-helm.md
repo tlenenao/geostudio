@@ -25,6 +25,26 @@ helm install gs deploy/helm/geostudio --set secrets.existingSecret=gs-secrets \
   -f mes-valeurs.yaml   # config.CORE_OIDC_*, config.S3_ENDPOINT_URL, config.CORE_BASE_URL, ingress.*, shell.env.VITE_CORE_URL
 ```
 
+## Profils de déploiement (X06)
+
+Trois fichiers de valeurs dans `deploy/helm/geostudio/profiles/`, à passer avant vos propres valeurs :
+
+| Profil | Usage | Contenu |
+|---|---|---|
+| `mini.yaml` | petite instance (équivalent VM 8 Go) | plafonds du préréglage compose `mini` |
+| `standard.yaml` | instance de référence (équivalent VM 16 Go, porte V9) | plafonds du préréglage compose `standard` |
+| `ha.yaml` | **superposé** à `mini` ou `standard` | 2 réplicas `core` + PodDisruptionBudget, 2 `cdc-worker` élus ; préversion **hors support 1.0** (CORE-08, ADR 0019) |
+
+```bash
+helm install gs deploy/helm/geostudio --set secrets.existingSecret=gs-secrets \
+  -f deploy/helm/geostudio/profiles/standard.yaml [-f deploy/helm/geostudio/profiles/ha.yaml] -f mes-valeurs.yaml
+```
+
+Source unique des plafonds : `deploy/sizing/presets.env` (celle d'`install.sh`). `test_helm_chart.py` échoue si
+un profil dérive du préréglage ou si une variable de préréglage n'a pas de contrepartie dans le chart.
+Les plafonds de Postgres, Keycloak et MinIO (`PG_*`, `KEYCLOAK_*`, `MINIO_*`) ne s'appliquent pas : ces services
+sont externes au chart. Sans profil, les défauts de `values.yaml` restent proches de `standard` avec 2 `cdc-worker`.
+
 Les valeurs sont documentées commentaire par commentaire dans `deploy/helm/geostudio/values.yaml`.
 `config.*` = mêmes noms et mêmes défauts que le compose (le test échoue sur toute dérive). Écarts
 volontaires : `CORE_AUTH_MODE=oidc` (le cœur refuse `mock` hors `CORE_ENV=development`),
