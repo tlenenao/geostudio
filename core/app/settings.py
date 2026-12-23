@@ -208,6 +208,8 @@ class Settings(BaseSettings):
     # --- raster, terrain, tilesets 3D ---
     core_raster_max_upload_bytes: PositiveInt = 2 * _GIB
     core_raster_conversion_timeout_seconds: PositiveInt = 900
+    # E08 : hôtes HTTPS des COG référencés sans copie. Vide = référencement refusé (fermé).
+    core_raster_reference_allowlist: str = ""
     core_terrain3d_max_upload_bytes: PositiveInt = 2 * _GIB
     core_terrain3d_conversion_timeout_seconds: PositiveInt = 900
     core_tileset3d_max_entries: PositiveInt = 20000

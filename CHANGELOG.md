@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cloud-Optimized GeoTIFF by reference (E08)**: `POST /v1/raster/references` registers a remote HTTPS COG as a
+  raster item without copying it (metadata read with range requests; a TIFF that is not a valid COG is refused).
+  Closed by default: only hosts listed in `CORE_RASTER_REFERENCE_ALLOWLIST` are accepted, and the URL is
+  re-validated on every read (new error code `invalid_raster_reference`). Point clouds (COPC) are not covered.
 - **Multi-layer GeoPackage export of a map (E07)**: « Exporter en GeoPackage » in the map editor downloads the
   saved map as one GeoPackage — a table per collection layer and a QGIS `layer_styles` table carrying each layer's
   style (QML, applied by QGIS on load, plus SLD 1.1); same read rules as a collection export (sensitive fields

@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Couche partagée REST / MCP / pipeline : ouverture d'un COG depuis S3 et lecture des
-polygones d'une requête GeoJSON. Aucune URL fournie par l'appelant n'est jamais ouverte."""
+polygones d'une requête GeoJSON. Aucune URL fournie par l'appelant d'une lecture n'est jamais
+ouverte ; seule l'URL d'un COG référencé (E08), enregistrée par un `catalog.manage` et
+revalidée par la garde d'egress à chaque usage, l'est."""
 
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
+from urllib.parse import urlparse
 
 import rasterio
 from rasterio.session import AWSSession
 from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
+from app.egress_guard import allowlist, check_url
 from app.raster.models import RasterAsset
 from app.settings import get_settings
 from app.sharing.geo_limits import GeoLimitRefused, GeoLimits, refuse_if_geo_limited
@@ -23,9 +27,57 @@ def raster_bucket() -> str:
     return get_settings().s3_raster_bucket
 
 
+# --- COG référencé sans copie (E08) ---------------------------------------------------------
+# Un raster référencé garde son URL HTTPS dans `source_key` (une clé S3 du cœur a la forme
+# `{tenant}/{hex}/cog.tif` et ne contient jamais `://`) : aucune migration, et les chemins S3
+# (orphelins, quota, presign) ne la confondent jamais avec un objet du bucket.
+REFERENCE_ALLOWLIST_ENV = "CORE_RASTER_REFERENCE_ALLOWLIST"
+REFERENCE_GDAL_ENV = {
+    "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.tiff,.TIF,.TIFF",
+    "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+    "GDAL_HTTP_NETRC": "NO",
+    "GDAL_HTTP_TIMEOUT": "20",
+    "GDAL_HTTP_CONNECTTIMEOUT": "10",
+}
+
+
+class RasterReferenceError(ValueError):
+    """URL de COG référencé refusée (forme, allowlist, cible interne)."""
+
+
+def reference_url(asset: RasterAsset) -> str | None:
+    return asset.source_key if "://" in asset.source_key else None
+
+
+def check_reference_url(url: str) -> None:
+    """HTTPS seul, sans identifiants, chemin .tif/.tiff (extensions lues par GDAL/TiTiler), hôte
+    dans une allowlist NON VIDE (fermé par défaut), cible jamais interne. Rejouée à chaque usage :
+    un nom qui se met à résoudre vers le réseau interne est refusé. Limite assumée : GDAL et
+    TiTiler résolvent et suivent les redirections eux-mêmes ; un hôte de l'allowlist reste un
+    hôte de confiance (ADR 0024, amendement E08)."""
+    p = urlparse(url)
+    if p.scheme != "https" or p.username is not None or p.password is not None:
+        raise RasterReferenceError("seule une URL https:// sans identifiants est acceptée")
+    if not p.path.lower().endswith((".tif", ".tiff")):
+        raise RasterReferenceError("l'URL doit désigner un fichier .tif ou .tiff")
+    if not allowlist(REFERENCE_ALLOWLIST_ENV):
+        raise RasterReferenceError(f"référencement désactivé : {REFERENCE_ALLOWLIST_ENV} est vide")
+    check_url(url, allowlist_env=REFERENCE_ALLOWLIST_ENV, error=RasterReferenceError)
+
+
 @contextmanager
 def open_asset(asset: RasterAsset, *, bucket: str | None = None) -> Iterator[Any]:
-    """Ouvre le COG du raster via /vsis3/ (GDAL) avec les identifiants S3 du cœur."""
+    """Ouvre le COG du raster via /vsis3/ (GDAL) avec les identifiants S3 du cœur, ou, pour un
+    COG référencé, via /vsicurl/ après revalidation de son URL (sans identifiants S3)."""
+    url = reference_url(asset)
+    if url is not None:
+        check_reference_url(url)
+        with (
+            rasterio.Env(**REFERENCE_GDAL_ENV),
+            rasterio.open(f"/vsicurl/{url}", driver="GTiff") as ds,
+        ):
+            yield ds
+        return
     endpoint = get_settings().required("s3_endpoint_url")
     # rasterio >= 1.5 refuse AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY en options brutes (EnvError,
     # trouvé par le rejeu MinIO réel, DATA-08) : les identifiants passent par une AWSSession.

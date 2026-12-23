@@ -37,10 +37,11 @@ from app.ingestion.storage import (
     generate_presigned_get_url,
     generate_presigned_put_url,
 )
+from app.items import repository as items_repo
 from app.jobs.enqueue import enqueue
 from app.quotas.service import enforce_storage_quota
+from app.raster import ingest, zonal
 from app.raster import repository as repo
-from app.raster import zonal
 from app.raster.models import RasterAsset
 from app.raster.schemas import (
     RasterInfo,
@@ -48,13 +49,22 @@ from app.raster.schemas import (
     RasterPointValue,
     RasterPresignRequest,
     RasterPresignResponse,
+    RasterReferenceCreate,
+    RasterReferenceCreated,
     RasterUploadCreate,
     RasterUploadCreated,
     ZonalStatsItem,
     ZonalStatsRequest,
     ZonalStatsResponse,
 )
-from app.raster.service import open_asset, polygons_from_geojson, refuse_if_raster_geo_limited
+from app.raster.service import (
+    RasterReferenceError,
+    check_reference_url,
+    open_asset,
+    polygons_from_geojson,
+    reference_url,
+    refuse_if_raster_geo_limited,
+)
 from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -97,6 +107,29 @@ RasterOpener = Callable[[RasterAsset], Any]  # asset -> context manager rasterio
 def get_raster_opener(bucket: str = Depends(get_raster_bucket)) -> RasterOpener:
     """Ouvre le COG via /vsis3/ (GDAL), jamais via une URL fournie par l'appelant."""
     return functools.partial(open_asset, bucket=bucket)
+
+
+def get_reference_reader() -> Callable[[str], ingest.RasterMetadata]:  # overridden in tests
+    """Garde d'egress puis lecture des métadonnées du COG distant."""
+
+    def read(url: str) -> ingest.RasterMetadata:
+        check_reference_url(url)
+        return ingest.read_reference_metadata(url)
+
+    return read
+
+
+def _titiler_source(asset: RasterAsset, bucket: str) -> str:
+    """URL source passée à TiTiler : l'objet S3 du cœur, ou l'URL d'un COG référencé
+    revalidée à chaque appel (jamais une URL fournie par l'appelant de la lecture)."""
+    url = reference_url(asset)
+    if url is None:
+        return f"s3://{bucket}/{asset.source_key}"
+    try:
+        check_reference_url(url)
+    except RasterReferenceError as exc:
+        raise ApiError(502, ErrorCode.INVALID_RASTER_REFERENCE, "raster reference refused") from exc
+    return url
 
 
 # --- ingestion ----------------------------------------------------------------
@@ -188,6 +221,63 @@ def create_raster_upload(
     return RasterUploadCreated(jobId=job.id)
 
 
+@router.post(
+    "/raster/references",
+    response_model=RasterReferenceCreated,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.CATALOG_MANAGE.value))],
+)
+def create_raster_reference(
+    body: RasterReferenceCreate,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+    read_reference: Callable[[str], ingest.RasterMetadata] = Depends(get_reference_reader),
+) -> RasterReferenceCreated:
+    """E08 : enregistre un COG distant par référence, sans copie ni quota de stockage. Synchrone :
+    seuls l'en-tête et le plus petit aperçu sont lus (Range), sous délai GDAL borné."""
+    _check_limit_collection(session, user, body.limitCollectionId)
+    session.commit()  # AUD-056 : pas de connexion tenue pendant l'appel sortant
+    try:
+        meta = read_reference(body.url)
+    except (RasterReferenceError, ingest.RasterIngestError) as exc:
+        raise ApiError(422, ErrorCode.INVALID_RASTER_REFERENCE, str(exc)) from exc
+    item = items_repo.create_item(
+        session,
+        tenant_id=user.tenant_id,
+        owner_id=user.id,
+        resource_type="raster",
+        title=body.title,
+    )
+    session.add(
+        RasterAsset(
+            item_id=item.id,
+            tenant_id=user.tenant_id,
+            source_key=body.url,
+            srid=meta.srid,
+            bounds=meta.bounds,
+            width=meta.width,
+            height=meta.height,
+            dtype=meta.dtype,
+            nodata=meta.nodata,
+            bands=meta.bands,
+            size_bytes=0,  # rien n'est stocké par le cœur
+            limit_collection_id=body.limitCollectionId,
+        )
+    )
+    write_audit(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="item.create",
+        object_type="item",
+        object_id=item.id,
+        payload={"title": body.title, "reference": body.url},
+    )
+    session.commit()
+    return RasterReferenceCreated(itemId=item.id)
+
+
 @router.get("/raster/uploads/{job_id}", response_model=RasterJobStatus)
 def get_raster_upload_job(
     job_id: str,
@@ -255,6 +345,11 @@ def download_raster_cog(
     APRÈS can() et les limites géographiques ; les clients GDAL y font leurs requêtes Range."""
     asset = _readable_asset(session, user, guest, item_id)
     refuse_if_raster_geo_limited(session, asset, limits, "raster download")
+    ref = reference_url(asset)
+    if ref is not None:  # E08 : la source publique elle-même, après autorisation
+        return RedirectResponse(
+            ref, status_code=307, headers={"Cache-Control": "private, no-store"}
+        )
     url = generate_presigned_get_url(
         s3, bucket=bucket, key=asset.source_key, expires_in=900, filename=f"{item_id}.tif"
     )
@@ -281,7 +376,7 @@ def read_raster_tile(
     refuse_if_raster_geo_limited(session, asset, limits, "raster tiles")
     if not (0 <= z <= _MAX_ZOOM and 0 <= x < 2**z and 0 <= y < 2**z):
         raise ApiError(404, ErrorCode.TILE_NOT_FOUND, "tile not found")
-    params: dict[str, str] = {"url": f"s3://{bucket}/{asset.source_key}"}
+    params: dict[str, str] = {"url": _titiler_source(asset, bucket)}
     for name, value in (("rescale", rescale), ("colormap_name", colormap_name), ("bidx", bidx)):
         if value is not None:
             if not _RENDER_PARAMS[name].match(value):
@@ -330,11 +425,12 @@ def read_raster_point(
     les tuiles (lecture de l'item, limites géographiques) ; l'URL source reste celle du serveur."""
     asset = _readable_asset(session, user, guest, item_id)
     refuse_if_raster_geo_limited(session, asset, limits, "raster point")
+    source = _titiler_source(asset, bucket)
     session.commit()  # AUD-056 : on rend la connexion avant l'appel sortant
     try:
         resp = httpx.get(
             f"{titiler_url.rstrip('/')}/cog/point/{lon!r},{lat!r}",
-            params={"url": f"s3://{bucket}/{asset.source_key}"},
+            params={"url": source},
             timeout=10.0,
         )
     except httpx.HTTPError as exc:
@@ -402,6 +498,8 @@ def raster_zonal_stats(
         raise ApiError(503, ErrorCode.ZONAL_STATS_BUSY, str(exc)) from exc
     except zonal.ZonalError as exc:
         raise ApiError(422, ErrorCode.ZONAL_STATS_FAILED, str(exc)) from exc
+    except RasterReferenceError as exc:  # E08 : URL référencée devenue interdite
+        raise ApiError(502, ErrorCode.INVALID_RASTER_REFERENCE, "raster reference refused") from exc
     write_audit(
         session,
         tenant_id=user.tenant_id,

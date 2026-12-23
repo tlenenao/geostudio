@@ -43,6 +43,18 @@ class RasterUploadCreated(BaseModel):
     jobId: str
 
 
+class RasterReferenceCreate(BaseModel):
+    """E08 : COG distant enregistré par référence (aucune copie dans le bucket)."""
+
+    url: str = Field(min_length=1, max_length=2048)
+    title: str = Field(min_length=1, max_length=255)
+    limitCollectionId: str | None = None
+
+
+class RasterReferenceCreated(BaseModel):
+    itemId: str
+
+
 class RasterJobStatus(BaseModel):
     status: str
     errorMessage: str | None

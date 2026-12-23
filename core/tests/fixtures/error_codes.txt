@@ -139,6 +139,7 @@ invalid_or_expired_share_link
 invalid_pagination_token
 invalid_pipeline_node
 invalid_pipeline_params
+invalid_raster_reference
 invalid_raster_request
 invalid_slug
 invalid_status

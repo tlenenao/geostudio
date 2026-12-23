@@ -406,6 +406,8 @@ services:
       CORE_TERRAIN3D_ENABLED: ${CORE_TERRAIN3D_ENABLED:-false}
       # ARC-33 (ADR 0024) : rasters COG + proxy de tuiles TiTiler + zonal-stats.
       CORE_RASTER_ENABLED: ${CORE_RASTER_ENABLED:-false}
+      # E08 : hôtes HTTPS des COG référencés sans copie ; vide = référencement refusé.
+      CORE_RASTER_REFERENCE_ALLOWLIST: ${CORE_RASTER_REFERENCE_ALLOWLIST:-}
       # AUD-122 : false = pas de fond tiers sur les nouvelles cartes ni dans la CSP
       # dynamique ; cartes existantes non réécrites (périmètre complet : .env.example).
       CORE_EXTERNAL_BASEMAPS_ENABLED: ${CORE_EXTERNAL_BASEMAPS_ENABLED:-true}
@@ -720,6 +722,8 @@ services:
       # reader.raster / transform.zonalStats revérifient la capacité à l'exécution (ARC-33) :
       # même valeur que le service `core`, sinon les pipelines raster échouent dans le worker.
       CORE_RASTER_ENABLED: ${CORE_RASTER_ENABLED:-false}
+      # E08 : hôtes HTTPS des COG référencés sans copie ; vide = référencement refusé.
+      CORE_RASTER_REFERENCE_ALLOWLIST: ${CORE_RASTER_REFERENCE_ALLOWLIST:-}
       # AUD-122 : false = pas de fond tiers sur les nouvelles cartes ni dans la CSP
       # dynamique ; cartes existantes non réécrites (périmètre complet : .env.example).
       CORE_EXTERNAL_BASEMAPS_ENABLED: ${CORE_EXTERNAL_BASEMAPS_ENABLED:-true}
