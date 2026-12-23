@@ -5342,3 +5342,14 @@ test.each([
   expect((error as ApiError).code).toBe("quota_exceeded");
   expect((error as ApiError).quota).toEqual({ kind: "storage", current: 2, limit: 1 });
 });
+
+// B06 (plan C0) : le catalogue de manifestes passe par ItemClient (règle 1).
+test("getWidgetManifests() reads the manifests of GET /v1/schemas/widgets", async () => {
+  const manifest = { id: "chart", manifestVersion: 2 };
+  server.use(
+    http.get("https://core.test/v1/schemas/widgets", () =>
+      HttpResponse.json({ widgets: { chart: {} }, manifests: { chart: manifest } }),
+    ),
+  );
+  expect(await makeClient().getWidgetManifests?.()).toEqual({ chart: manifest });
+});

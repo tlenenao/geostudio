@@ -52,6 +52,7 @@ export const ITEM_CLIENT_METHODS = {
   listAnalysisTools: "method",
   runAnalysis: "method",
   getInstanceInfo: "method",
+  getWidgetManifests: "optional",
   getQuotaUsage: "method",
   copilotTurn: "method",
   createConfigItem: "method",

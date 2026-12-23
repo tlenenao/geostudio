@@ -431,6 +431,7 @@ export function registerIndicatorWidget(): void {
             </span>
             {level && (
               <span
+                role="img"
                 aria-label={
                   level === "critical"
                     ? t("widgetIndicator.criticalReached")
