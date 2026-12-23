@@ -376,6 +376,8 @@ def gate_v12(ctx: Context) -> Gate:
 
 PIPELINE_SCALE = "docs/revue/portes-1.0/pipeline-scale.json"
 NIGHTLY_LIST = "shell/e2e/journeys/nightly.txt"
+# Q15 : référence LCP/INP de la nocturne (scripts/perf-report.mjs --baseline, régression > 10 %).
+PERF_BASELINE = "shell/e2e/journeys/t03/perf-baseline.json"
 V9_NIGHTLY_SPECS = ("e2e/journeys/t03/lcp-routes.spec.ts", "e2e/journeys/t03/inp-dashboard.spec.ts")
 _BUG_CALL = re.compile(r"^\s*bug\(", re.M)
 PLAYWRIGHT_CONFIGS = ("playwright.config.ts", "playwright.journeys.config.ts")
@@ -444,7 +446,10 @@ def nightly_specs_gate(root: Path) -> Gate:
     missing = [spec for spec in V9_NIGHTLY_SPECS if spec not in listed]
     if missing:
         return Gate("V9", ROUGE, [f"nocturne sans {spec}" for spec in missing])
-    return Gate("V9", VERT, ["LCP et INP mesurés chaque nuit (nightly.txt)"])
+    if not (root / PERF_BASELINE).exists():
+        msg = f"référence LCP/INP non déposée ({PERF_BASELINE}) : régression > 10 % non armée"
+        return Gate("V9", PROPRIETAIRE, [msg])
+    return Gate("V9", VERT, ["LCP et INP mesurés chaque nuit, régression > 10 % bloquante"])
 
 
 def gate_v9(ctx: Context) -> Gate:
