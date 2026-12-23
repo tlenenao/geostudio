@@ -46,7 +46,10 @@ def test_load_rows_parses_valid_jsonl(tmp_path):
     ]
 
 
-def test_load_rows_rejects_unknown_coverage_status(tmp_path):
+@pytest.mark.parametrize("status", ["not_a_real_status", "planned_duckdb"])
+def test_load_rows_rejects_unknown_coverage_status(tmp_path, status):
+    """E01 : la piste « planned_duckdb » est close (5 lignes reclassées out_of_scope) —
+    ce n'est plus un statut admis."""
     path = tmp_path / "matrice.jsonl"
     _write_jsonl(
         path,
@@ -58,7 +61,7 @@ def test_load_rows_rejects_unknown_coverage_status(tmp_path):
                 "geostudio_equivalent": None,
                 "engine": "n/a",
                 "engine_license": "",
-                "coverage_status": "not_a_real_status",
+                "coverage_status": status,
                 "usage_frequency": "inconnu",
                 "notes": "",
             }
@@ -272,3 +275,15 @@ def test_qgis_reference_lives_outside_the_image():
     core = pathlib.Path(__file__).resolve().parents[1]
     assert not list((core / "app").rglob("qgis_algorithms*"))
     assert len(fme_coverage_cli.QGIS_ALGORITHMS) == 50
+
+
+def test_committed_matrix_has_no_planned_duckdb():
+    """E01 : la matrice committée se charge avec les statuts admis (aucun `planned_duckdb`)."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    assert not [r for r in rows if r.coverage_status == "planned_duckdb"]
+    assert {r.fme_transformer for r in rows if r.coverage_status == "out_of_scope"} >= {
+        "PythonCaller",
+        "HDFSConnector",
+        "TrimbleConnectConnector",
+    }
