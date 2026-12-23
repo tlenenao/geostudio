@@ -7,7 +7,8 @@
 # de l'app, instantané GeoParquet) ne sont JAMAIS dans l'image — montées au
 # runtime via le volume /data (cf. docker-compose.yml généré par
 # build_standalone_bundle_zip, core/app/appexport/bundler.py).
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS shell-runtime
+# --platform=$BUILDPLATFORM : sortie statique, node jamais sous QEMU (cf. shell/Dockerfile).
+FROM --platform=$BUILDPLATFORM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS shell-runtime
 WORKDIR /build
 COPY shell/package.json shell/package-lock.json ./
 RUN npm ci

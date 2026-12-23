@@ -206,6 +206,48 @@ def test_hash_rule_detects_each_defect():
     assert not hash_violations("COPY --from=uv /uv /usr/local/bin/uv")
 
 
+# --- Node jamais exécuté sous émulation QEMU ---------------------------------------------
+# Publish edge 50922979249 / 51316736326 : `RUN npm ci` de la leg linux/arm64 meurt en
+# « qemu: uncaught target signal 4 (Illegal instruction) » (exit 132), avec le même binfmt,
+# le même buildkit et la même image runner que les runs verts : node sous QEMU TCG est
+# instable. Les étapes npm ne produisent que du JS/CSS statique (indépendant de l'arch) :
+# elles tournent sur la plateforme du builder, seule la sortie est copiée dans l'image cible.
+
+
+def npm_stages_under_emulation(text: str) -> list[str]:
+    """Les `FROM` d'étapes qui lancent npm sans `--platform=$BUILDPLATFORM`."""
+    lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
+    out, stage_from, npm = [], None, False
+    for ln in [*lines, "FROM <fin>"]:
+        if re.match(r"\s*FROM\s", ln, re.I):
+            if stage_from and npm and "--platform=$BUILDPLATFORM" not in stage_from:
+                out.append(stage_from.strip())
+            stage_from, npm = ln, False
+        elif re.search(r"\bnpm\s+(ci|install|run)\b", ln):
+            npm = True
+    return out
+
+
+def test_npm_never_runs_under_qemu_emulation():
+    bad = {
+        str(p.relative_to(ROOT)): v
+        for p in DOCKERFILES
+        if (v := npm_stages_under_emulation(p.read_text()))
+    }
+    assert bad == {}, f"étape npm sous émulation QEMU (exit 132 en arm64) : {bad}"
+
+
+def test_npm_emulation_rule_detects_a_target_platform_stage():
+    assert npm_stages_under_emulation("FROM node:26 AS b\nRUN npm ci\nFROM nginx\n")
+    assert npm_stages_under_emulation(
+        "FROM --platform=$BUILDPLATFORM node AS b\nFROM node\nRUN npm run x"
+    )
+    assert not npm_stages_under_emulation(
+        "FROM --platform=$BUILDPLATFORM node AS b\nRUN npm ci\nFROM nginx\nCOPY --from=b /a /a"
+    )
+    assert not npm_stages_under_emulation("FROM python\n# RUN npm ci\nRUN pip install x")
+
+
 # --- #302 : extensions DuckDB natives ----------------------------------------------------
 
 LOCK = ROOT / "core" / "duckdb-extensions.lock.json"

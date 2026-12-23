@@ -1,4 +1,7 @@
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
+# --platform=$BUILDPLATFORM : `dist/` est du JS/CSS statique, indépendant de l'arch. Node ne
+# tourne donc jamais sous QEMU pour la leg arm64, où il meurt par intermittence en SIGILL
+# (exit 132, publish-edge 51316736326) ; garde : core/tests/test_supply_chain_guards.py.
+FROM --platform=$BUILDPLATFORM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
