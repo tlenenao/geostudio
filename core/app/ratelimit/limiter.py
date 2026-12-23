@@ -145,8 +145,9 @@ def ip_bucket(host: str | None) -> str:
 # AVANT l'authentification) ne fait confiance qu'à ce registre : un jeton jamais validé est
 # compté sur l'IP, donc varier le jeton ne donne plus de budget neuf, et tous les jetons
 # rafraîchis d'un même utilisateur partagent un budget. Aucune validation ici (pas de JWKS).
-# ponytail: registre par process ; sur un autre réplica, la 1re requête d'un jeton est
-# comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
+# REV-404 : en backend Postgres, le registre est aussi partagé entre réplicas
+# (`rate_limit_verified_tokens`, SHA-256 du jeton seulement) ; le registre mémoire reste le
+# premier niveau, la base n'est lue qu'à son défaut et écrite à la 1re validation par process.
 _VERIFIED_MAX = 10_000
 _VERIFIED_TTL_S = 300.0
 _verified: OrderedDict[str, tuple[str, float]] = OrderedDict()
@@ -157,22 +158,70 @@ def _token_digest(auth_header: str) -> str:
     return hashlib.sha256(auth_header.encode()).hexdigest()
 
 
-def remember_verified_caller(auth_header: str, subject: str) -> None:
-    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user)."""
-    key = _token_digest(auth_header)
+def _remember_locally(key: str, subject: str, ttl: float) -> None:
     with _verified_lock:
-        _verified[key] = (subject, time.monotonic() + _VERIFIED_TTL_S)
+        _verified[key] = (subject, time.monotonic() + ttl)
         _verified.move_to_end(key)
         while len(_verified) > _VERIFIED_MAX:
             _verified.popitem(last=False)
 
 
-def _verified_subject(auth_header: str) -> str | None:
+def remember_verified_caller(auth_header: str, subject: str) -> None:
+    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user). I/O bloquante
+    en backend Postgres (1re validation du jeton par process) : jamais sur la boucle."""
+    key = _token_digest(auth_header)
     with _verified_lock:
-        entry = _verified.get(_token_digest(auth_header))
-    if entry is None or entry[1] < time.monotonic():
+        entry = _verified.get(key)
+    known = entry is not None and entry[1] >= time.monotonic()
+    _remember_locally(key, subject, _VERIFIED_TTL_S)
+    engine = shared_engine()
+    if known or engine is None:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = 250"))
+            # ponytail: purge des expirés à chaque écriture (une par jeton et par process) ;
+            # index sur expires_at si la table grossit au point de le mesurer.
+            conn.execute(text("DELETE FROM rate_limit_verified_tokens WHERE expires_at < now()"))
+            conn.execute(
+                text(
+                    "INSERT INTO rate_limit_verified_tokens (token_hash, subject, expires_at) "
+                    "VALUES (:k, :s, now() + make_interval(secs => :ttl)) "
+                    "ON CONFLICT (token_hash) DO UPDATE "
+                    "SET subject = EXCLUDED.subject, expires_at = EXCLUDED.expires_at"
+                ),
+                {"k": key, "s": subject, "ttl": _VERIFIED_TTL_S},
+            )
+    except Exception:
+        logger.warning("ratelimit: registre partagé des jetons indisponible", exc_info=True)
+
+
+def _verified_subject(auth_header: str) -> str | None:
+    key = _token_digest(auth_header)
+    with _verified_lock:
+        entry = _verified.get(key)
+    if entry is not None and entry[1] >= time.monotonic():
+        return entry[0]
+    engine = shared_engine()
+    if engine is None:
         return None
-    return entry[0]
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = 250"))
+            row = conn.execute(
+                text(
+                    "SELECT subject, EXTRACT(EPOCH FROM expires_at - now()) "
+                    "FROM rate_limit_verified_tokens WHERE token_hash = :k AND expires_at > now()"
+                ),
+                {"k": key},
+            ).first()
+    except Exception:
+        logger.warning("ratelimit: registre partagé des jetons indisponible", exc_info=True)
+        return None
+    if row is None:
+        return None
+    _remember_locally(key, row[0], float(row[1]))
+    return str(row[0])
 
 
 def caller_key(

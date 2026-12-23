@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Rate limiter: verified-token registry shared between replicas** (O07, REV-404): with
+  `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one `core` replica is counted on its user
+  from its first request on another (UNLOGGED table `rate_limit_verified_tokens`, migration 0322,
+  SHA-256 of the token only, 300 s TTL).
 - **Shared vector tile cache** (O06, REV-494): second level shared by every `core` process and replica
   (UNLOGGED table `tile_cache_entries`, migration 0321), bounded by `CORE_TILE_CACHE_SHARED_BYTES`
   (default 256 MiB, 0 = per-process memory only); oldest entries evicted; purged with the tenant.

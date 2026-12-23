@@ -16,3 +16,13 @@ rate_limit_counters = sa.Table(
     sa.Column("window_start", sa.BigInteger(), primary_key=True),
     sa.Column("hits", sa.Integer(), nullable=False),
 )
+
+# REV-404 : registre des jetons déjà validés, partagé entre réplicas (même exception
+# d'infrastructure qu'au-dessus : SHA-256 du jeton, sujet = User.id interne, TTL 300 s).
+rate_limit_verified_tokens = sa.Table(
+    "rate_limit_verified_tokens",
+    Base.metadata,
+    sa.Column("token_hash", sa.String(64), primary_key=True),
+    sa.Column("subject", sa.String(), nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+)
