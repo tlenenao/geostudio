@@ -81,6 +81,7 @@ services:
     volumes: !override
       - keycloak-data:/opt/keycloak/data
       - ./deploy/keycloak/geostudio-realm.json:/opt/keycloak/data/import-src/geostudio-realm.json:ro
+      - ./deploy/keycloak/password-blacklists/geostudio-passwords.txt:/opt/keycloak/data/password-blacklists/geostudio-passwords.txt:ro
     labels:
       - traefik.enable=true
       - traefik.http.routers.keycloak.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/auth`)
@@ -374,8 +375,9 @@ services:
       S3_ATTACHMENTS_BUCKET: geostudio-attachments
       S3_TERRAIN3D_BUCKET: geostudio-terrain3d
       S3_RASTER_BUCKET: geostudio-raster
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: ${KC_PASSWORD}
+      # S02/REV-414 : `admin` du realm master passe à l'OTP ; export du realm par le client de service.
+      KEYCLOAK_CLIENT_ID: geostudio-automation
+      KEYCLOAK_CLIENT_SECRET: ${KC_AUTOMATION_CLIENT_SECRET}
       BACKUP_HOUR: ${BACKUP_HOUR:-3}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
       BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}

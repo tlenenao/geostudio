@@ -102,3 +102,24 @@ def test_refuses_the_revoked_sec01_recipient_before_dumping(tmp_path):
     assert r.returncode == 1
     assert "révoquée" in r.stderr
     assert "pg_dump" not in log.read_text()
+
+
+def test_exports_the_realm_with_the_automation_client_secret_off_the_command_line(tmp_path):
+    """REV-414 : `admin` du realm master passe à l'OTP ; le client de service le remplace."""
+    curl = (
+        'echo "curl $*" >> "$LOG"; out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; '
+        'shift; done; if [ -n "$out" ]; then echo \'{"realm":"geostudio"}\' > "$out"; '
+        'else cat >> "$LOG"; echo \'{"access_token":"tok"}\'; fi'
+    )
+    r, _, log = _run(
+        tmp_path,
+        stub_curl=curl,
+        KEYCLOAK_CLIENT_ID="geostudio-automation",
+        KEYCLOAK_CLIENT_SECRET="s3cret-marker",
+    )
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text()
+    token_call = next(line for line in calls.splitlines() if "openid-connect/token" in line)
+    assert "grant_type=client_credentials" in token_call
+    assert "client_id=geostudio-automation" in token_call
+    assert "s3cret-marker" not in token_call and "s3cret-marker" in calls

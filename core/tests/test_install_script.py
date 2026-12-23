@@ -66,9 +66,33 @@ if [ "$1" = "compose" ]; then
         # sur stdin par le shell du conteneur, passé par KC_CLI_PASSWORD).
         if [ "$1" = "sh" ]; then
           [ "${FAKE_KC_AUTH_FAILS:-0}" = "1" ] && exit 1
+          # S02 : le client de service n'authentifie qu'une fois créé.
+          case "$*" in *"--client geostudio-automation"*)
+            [ "${FAKE_KC_AUTOMATION_OK:-0}" = "1" ] && exit 0
+            grep -q "kcadm.sh create clients -r master" "$FAKE_BIN_LOG" 2>/dev/null && exit 0
+            exit 1 ;;
+          esac
           exit 0
         fi
         sub="$2"
+        if [ "$sub" = "get" ] && [ "$3" = "components" ]; then
+          [ "${FAKE_KC_RSA4096_EXISTS:-0}" = "1" ] && echo '[{"id":"rsa-4096-id"}]' || echo "[]"
+          exit 0
+        fi
+        if [ "$sub" = "get" ] && printf '%s' "$*" | grep -q -- "-r master"; then
+          case "$3" in
+            clients)
+              { [ "${FAKE_KC_AUTOMATION_OK:-0}" = "1" ] || grep -q "kcadm.sh create clients -r master" "$FAKE_BIN_LOG" 2>/dev/null; } \
+                && echo '[{"id":"automation-client-id"}]' || echo "[]" ;;
+            client-scopes) echo '[{"id":"master-admin-api-id","name":"kc-admin-api"}]' ;;
+            users) echo '[{"id":"master-admin-id"}]' ;;
+            users/master-admin-id/credentials)
+              if [ "${FAKE_KC_MASTER_OTP:-0}" = "1" ]; then echo '[{"type":"password"},{"type":"otp"}]'
+              else echo '[{"type":"password"}]'; fi ;;
+            users/master-admin-id) echo '{"id":"master-admin-id","requiredActions":["UPDATE_PASSWORD"]}' ;;
+          esac
+          exit 0
+        fi
         case "$sub" in
           config)
             [ "${FAKE_KC_AUTH_FAILS:-0}" = "1" ] && exit 1
@@ -77,7 +101,7 @@ if [ "$1" = "compose" ]; then
           get)
             resource="$3"
             if printf '%s' "$*" | grep -q "clientId=geostudio-identity-sync"; then
-              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
+              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients -r geostudio" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
             elif [ "$resource" = "clients" ]; then
               if [ "${FAKE_KC_SHELL_CLIENT_MISSING:-0}" = "1" ]; then
                 echo "[]"
@@ -215,6 +239,11 @@ elif filt == 'any(.[]; .displayName == "Condition - user role" and .requirement 
 elif filt == 'any(.[]; .displayName == "OTP Form" and .requirement == "REQUIRED")':
     ok = any(e.get("displayName") == "OTP Form" and e.get("requirement") == "REQUIRED" for e in data)
     print("true" if ok else "false")
+elif filt == '[.[].type] | index("otp") != null':
+    print("true" if any(c.get("type") == "otp" for c in data) else "false")
+elif filt == '{requiredActions: ((.requiredActions // []) + ["CONFIGURE_TOTP"] | unique)}':
+    actions = sorted(set(data.get("requiredActions") or []) | {"CONFIGURE_TOTP"})
+    print(json.dumps({"requiredActions": actions}))
 elif filt == ".[] | select(.displayName == $n) | .id":
     n = args[args.index("--arg") + 2]
     print("\\n".join(e["id"] for e in data if e["displayName"] == n))
@@ -1559,9 +1588,59 @@ def test_install_resyncs_realm_hardening_every_run(install_workdir, fake_bin_pat
     result, log = _run_install(install_workdir, fake_bin_path)
     assert result.returncode == 0, result.stderr
     assert "update realms/geostudio -s sslRequired=external" in log
-    assert "passwordPolicy=length(12)" in log
+    assert "passwordPolicy=length(15)" in log and "passwordBlacklist(" in log
     assert "create roles -r geostudio -s name=geostudio-admin" in log
     assert "add-roles -r geostudio --uid created-fake-id --rolename geostudio-admin" in log
+
+
+def test_install_rotates_in_a_4096_bit_signing_key_once(install_workdir, fake_bin_path):
+    """REV-425 : une instance existante reçoit une clé RSA 4096 prioritaire ; pas de doublon."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "create components -r geostudio -s name=rsa-4096-generated" in log
+    assert 'config.keySize=["4096"]' in log
+    fake_bin_path[1].write_text("")
+    _, log2 = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_RSA4096_EXISTS": "1"}
+    )
+    assert "create components" not in log2
+
+
+def _env_values(workdir) -> dict[str, str]:
+    lines = (workdir / ".env").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def test_install_bootstraps_the_automation_client_then_imposes_otp_on_master_admin(
+    install_workdir, fake_bin_path
+):
+    """REV-414 : premier passage par le mot de passe admin, qui crée le client de service du
+    realm master ; puis l'action requise CONFIGURE_TOTP est posée sur `admin` (grant mot de
+    passe refusé ensuite : « Account is not fully set up », vérifié sur Keycloak 26.8.2)."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    secret = _env_values(install_workdir)["KC_AUTOMATION_CLIENT_SECRET"]
+    assert len(secret) >= 32
+    assert "create clients -r master -f -" in log
+    assert "--uusername service-account-geostudio-automation --rolename admin" in log
+    assert "update clients/automation-client-id/default-client-scopes/master-admin-api-id" in log
+    assert "update users/master-admin-id -r master -f -" in log
+    assert 'STDIN_BODY: {"requiredActions": ["CONFIGURE_TOTP", "UPDATE_PASSWORD"]}' in log
+    assert not any(secret in line for line in log.splitlines() if line.startswith("docker "))
+
+
+def test_install_uses_the_automation_client_and_keeps_a_configured_otp(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_KC_AUTOMATION_OK": "1", "FAKE_KC_MASTER_OTP": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--user admin" not in log
+    assert "create clients -r master" not in log
+    assert "update users/master-admin-id" not in log
 
 
 def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path):
@@ -1622,9 +1701,7 @@ def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(
 def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, fake_bin_path):
     result, _ = _run_install(install_workdir, fake_bin_path)
     password = result.stdout.split("mot de passe temporaire : ", 1)[1].split()[0]
-    assert len(password) >= 12
-    assert any(c.isupper() for c in password) and any(c.islower() for c in password)
-    assert any(c.isdigit() for c in password)
+    assert 15 <= len(password) <= 128  # REV-418 : length(15) and maxLength(128)
 
 
 def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdir, fake_bin_path):

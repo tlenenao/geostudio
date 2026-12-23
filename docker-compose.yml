@@ -1188,6 +1188,8 @@ services:
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ./deploy/keycloak/geostudio-realm.json:/opt/keycloak/data/import/geostudio-realm.json:ro
+      # REV-418 : liste de mots de passe refusés (passwordBlacklist) ; Keycloak refuse la politique sans elle.
+      - ./deploy/keycloak/password-blacklists/geostudio-passwords.txt:/opt/keycloak/data/password-blacklists/geostudio-passwords.txt:ro
       # Dev seulement (SEC-08) : comptes de démonstration alice/bob (Demo1234!), jamais montés en prod.
       - ./deploy/keycloak/geostudio-users-0.json:/opt/keycloak/data/import/geostudio-users-0.json:ro
     depends_on:

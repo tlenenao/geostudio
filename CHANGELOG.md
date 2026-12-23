@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Keycloak hardening (S02, REV-414/418/425)**: the master-realm `admin` account gets OTP imposed (scripts, backups and CI now use the `geostudio-automation` service client, new `KC_AUTOMATION_CLIENT_SECRET`); password policy follows ASVS V6.2 (15 to 128 characters, no composition rules, blacklist of common and breached passwords mounted in Keycloak); realm signing key is RSA 4096 (existing instances get a higher-priority key).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

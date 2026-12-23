@@ -46,12 +46,13 @@ if [ -n "$unpinned" ]; then
 fi
 
 # Mot de passe admin définitif (l'installeur crée un mot de passe temporaire).
-# Politique du realm : 12 caractères, majuscule, minuscule, chiffre (SEC-08) : suffixe fixe.
-ADMIN_PW="$(openssl rand -hex 16)Aa1"
+# Politique du realm : 15 caractères au moins, hors liste de mots de passe refusés (REV-418).
+ADMIN_PW="$(openssl rand -hex 16)"
+# S02/REV-414 : `admin` du realm master a l'OTP imposé ; client de service de l'installeur.
 # shellcheck disable=SC2016 # variables développées dans le conteneur
-printf '%s\n%s\n' "$(grep '^KC_PASSWORD=' .env | cut -d= -f2-)" "$ADMIN_PW" | docker compose exec -T keycloak sh -c \
-  'IFS= read -r KC_CLI_PASSWORD; IFS= read -r NEW; export KC_CLI_PASSWORD
-   "$0" config credentials --server http://localhost:8080/auth --realm master --user admin --client admin-cli &&
+printf '%s\n%s\n' "$(grep '^KC_AUTOMATION_CLIENT_SECRET=' .env | cut -d= -f2-)" "$ADMIN_PW" | docker compose exec -T keycloak sh -c \
+  'IFS= read -r KC_CLI_CLIENT_SECRET; IFS= read -r NEW; export KC_CLI_CLIENT_SECRET
+   "$0" config credentials --server http://localhost:8080/auth --realm master --client geostudio-automation &&
    "$0" set-password -r geostudio --username "$1" --new-password "$NEW"' \
   /opt/keycloak/bin/kcadm.sh "$ADMIN" >/dev/null
 

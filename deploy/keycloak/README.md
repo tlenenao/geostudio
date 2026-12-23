@@ -8,8 +8,9 @@ démarrage de Keycloak (`kc.sh start --import-realm`,
 
 Le realm livré (prod **et** dev) est le realm durci (SEC-08) : `sslRequired: external`
 (HTTP accepté depuis localhost et les réseaux privés, donc `http://localhost:8180` et
-l'e2e-oidc ne changent pas), politique de mot de passe (12 caractères, majuscule,
-minuscule, chiffre, différent du nom et du courriel, historique de 3), flux
+l'e2e-oidc ne changent pas), politique de mot de passe ASVS V6.2 (15 à 128 caractères,
+sans règle de composition, différent du nom et du courriel, historique de 3, hors liste
+`password-blacklists/geostudio-passwords.txt`), clé de signature RSA 4096, flux
 `direct grant` (ROPC) coupé sur `geostudio-shell`, et flux navigateur
 `geostudio browser` : le sous-flux `geostudio admin OTP` exige l'OTP à tout porteur du
 rôle realm `geostudio-admin`.
@@ -17,9 +18,29 @@ rôle realm `geostudio-admin`.
 Les comptes de démonstration `alice`/`bob` (`Demo1234!`, Créateur, sans
 `geostudio-admin`) vivent dans `geostudio-users-0.json`, rattaché au realm `geostudio`
 par Keycloak à l'import. Leurs mots de passe y sont fournis hachés (pbkdf2-sha256) : un mot de passe en clair de 9
-caractères ferait échouer l'import sous la politique de 12 caractères (vérifié sur 26.8.2). Ce fichier n'est monté que par `docker-compose.yml` (dev) et le
+caractères ferait échouer l'import sous la politique de longueur minimale (vérifié sur 26.8.2). Ce fichier n'est monté que par `docker-compose.yml` (dev) et le
 drill de restauration, jamais par `docker-compose.prod.yml`. Aucune adaptation de
 l'e2e-oidc ni de `scripts/replay/` (ils utilisent le compose de base).
+
+## Durcissement S02 (REV-414, REV-418, REV-425)
+
+- **Liste de mots de passe refusés** : `password-blacklists/geostudio-passwords.txt`, montée
+  dans `/opt/keycloak/data/password-blacklists/` par chaque compose (base, prod, drill) ;
+  Keycloak refuse une politique `passwordBlacklist` dont le fichier manque. Contenu, en
+  minuscules : les 10 000 mots de passe les plus courants et les mots de passe de 15 caractères
+  ou plus de la liste xato-net d'un million (SecLists, licence MIT, Daniel Miessler), plus
+  quelques mots propres à GeoStudio. Les mots de passe existants ne sont pas revérifiés : la
+  politique s'applique au prochain changement.
+- **Compte `admin` du realm master** : l'installeur crée le client de service
+  `geostudio-automation` (rôle `admin` du realm master, secret `KC_AUTOMATION_CLIENT_SECRET`
+  de `.env`) puis impose l'action requise CONFIGURE_TOTP à `admin`. Dès lors, le grant mot de
+  passe d'`admin` est refusé (« Account is not fully set up ») : configurer l'OTP à la
+  prochaine connexion à la console. install.sh, upgrade.sh, la sauvegarde et
+  `scripts/ci/cold-install.sh` passent par le client de service.
+- **Clé de signature RSA 4096** : sur une instance existante, `rsa-4096-generated`
+  (priorité 200) est ajoutée et signe les nouveaux jetons ; l'ancienne `rsa-generated`
+  (2048) continue de vérifier les jetons en cours. Après la durée de vie d'une session
+  (10 h par défaut), la désactiver : console, Realm settings > Keys > Providers.
 
 ## `bruteForceProtected` ne se propage pas à une instance déjà déployée
 

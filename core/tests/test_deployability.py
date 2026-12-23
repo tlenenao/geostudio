@@ -4127,11 +4127,66 @@ def test_shipped_realm_is_hardened():
     realm = _realm()
     assert realm["sslRequired"] == "external"
     policy = realm.get("passwordPolicy", "")
-    for rule in ("length(12)", "notUsername", "notEmail", "passwordHistory"):
+    for rule in ("notUsername", "notEmail", "passwordHistory"):
         assert rule in policy, rule
     assert "users" not in realm, "comptes de démonstration dans le realm livré"
     shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
     assert shell["directAccessGrantsEnabled"] is False
+
+
+PASSWORD_BLACKLIST = REPO / "deploy/keycloak/password-blacklists/geostudio-passwords.txt"
+PASSWORD_BLACKLIST_MOUNT = (
+    "./deploy/keycloak/password-blacklists/geostudio-passwords.txt:"
+    "/opt/keycloak/data/password-blacklists/geostudio-passwords.txt:ro"
+)
+
+
+def test_password_policy_follows_asvs_v6_2():
+    """REV-418 : longueur (15 min., 64 caractères au moins acceptés), ni règle de composition
+    (V6.2.5), mots de passe courants et divulgués refusés (V6.2.4, V6.2.12). Le realm livré et
+    la resynchronisation d'install.sh/upgrade.sh portent la même politique."""
+    policy = _realm()["passwordPolicy"]
+    rules = dict(re.findall(r"(\w+)\(([^)]*)\)", policy))
+    assert int(rules["length"]) >= 15
+    assert int(rules["maxLength"]) >= 64
+    assert not {"upperCase", "lowerCase", "digits", "specialChars"} & rules.keys()
+    assert rules["passwordBlacklist"] == PASSWORD_BLACKLIST.name
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert f'REALM_PASSWORD_POLICY="{policy}"' in common
+
+
+def test_password_blacklist_is_lowercase_and_mounted_wherever_keycloak_runs():
+    """Keycloak compare en minuscules et refuse une politique dont le fichier manque : chaque
+    définition du service le monte (le prod remplace la liste des volumes par `!override`)."""
+    words = PASSWORD_BLACKLIST.read_text().splitlines()
+    assert len(words) > 10_000
+    assert all(w and w == w.lower() and w.strip() == w for w in words)
+    assert {"123456", "password", "1qaz2wsx3edc4rfv"} <= set(words)
+    for path in (BASE, PROD, REPO / "deploy/drill/docker-compose.drill.yml"):
+        assert PASSWORD_BLACKLIST_MOUNT in services(path)["keycloak"]["volumes"], path.name
+
+
+def test_realm_signing_key_is_rsa_4096():
+    """REV-425 : clé de signature RSA 4096 (ASVS V11.2.3) au realm livré ; une instance
+    existante reçoit une nouvelle clé prioritaire du même nom (rotation sans coupure)."""
+    providers = _realm()["components"]["org.keycloak.keys.KeyProvider"]
+    rsa = [p for p in providers if p["providerId"] == "rsa-generated"]
+    assert rsa and all(p["config"].get("keySize") == ["4096"] for p in rsa)
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert f"name={rsa[0]['name']}" in common and """'config.keySize=["4096"]'""" in common
+
+
+def test_backup_exports_the_realm_with_the_automation_client():
+    """REV-414 : l'OTP imposé au compte `admin` du realm master coupe le grant mot de passe ;
+    la sauvegarde passe par le client de service, secret hors de la ligne de commande."""
+    env = services(PROD)["backup"]["environment"]
+    assert env["KEYCLOAK_CLIENT_ID"] == "geostudio-automation"
+    assert env["KEYCLOAK_CLIENT_SECRET"] == "${KC_AUTOMATION_CLIENT_SECRET}"
+    assert "KEYCLOAK_ADMIN_PASSWORD" not in env
+    assert "KC_AUTOMATION_CLIENT_SECRET=" in ENV_EXAMPLE.read_text()
+    text = BACKUP_SH.read_text()
+    assert "grant_type=client_credentials" in text
+    assert "client_secret=${KEYCLOAK_CLIENT_SECRET" not in text
 
 
 def test_admins_must_pass_an_otp():

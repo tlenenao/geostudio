@@ -31,10 +31,16 @@ case "$*" in
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
   *"exec -T keycloak"*)
     cat > /dev/null 2>&1 < /dev/null
+    # Un corps sur stdin (`-f -`) est lu : sinon l'émetteur du tube prend SIGPIPE.
+    case "$*" in *" -f -"*) cat > /dev/null ;; esac
     if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
       case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "${FAKE_KC_FAIL_MSG:-boom}" >&2; exit 1 ;; esac
     fi
     case "$*" in
+      *"get components"*) echo '[]' ;;
+      *"get users/master-admin-id/credentials"*) echo '[{"type":"password"}]' ;;
+      *"get users/master-admin-id"*) echo '{"id":"master-admin-id"}' ;;
+      *"get users -r master"*) echo '[{"id":"master-admin-id"}]' ;;
       *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
       *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
       *"/executions -r"*)

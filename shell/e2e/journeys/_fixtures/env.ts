@@ -6,10 +6,10 @@ export const CORE_URL = process.env.CORE_URL ?? "http://localhost:8200";
 // Personas de rôle : créées par scripts/audit/seed-personas.sh (mode oidc).
 // En mode mock, il n'existe qu'un utilisateur admin implicite (`mockuser`).
 export const PERSONAS = {
-  admin: { username: "audit-admin", password: "Demo1234!Audit" },
-  creator: { username: "audit-creator", password: "Demo1234!Audit" },
-  analyst: { username: "audit-analyst", password: "Demo1234!Audit" },
-  reader: { username: "audit-reader", password: "Demo1234!Audit" },
+  admin: { username: "audit-admin", password: "Demo1234!Audit-15" },
+  creator: { username: "audit-creator", password: "Demo1234!Audit-15" },
+  analyst: { username: "audit-analyst", password: "Demo1234!Audit-15" },
+  reader: { username: "audit-reader", password: "Demo1234!Audit-15" },
 } as const;
 
 export type PersonaName = keyof typeof PERSONAS;

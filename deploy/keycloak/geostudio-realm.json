@@ -1590,12 +1590,15 @@
     "org.keycloak.keys.KeyProvider": [
       {
         "id": "2add8c38-1ad4-4bd4-bd30-27e3186c78d7",
-        "name": "rsa-generated",
+        "name": "rsa-4096-generated",
         "providerId": "rsa-generated",
         "subComponents": {},
         "config": {
           "priority": [
-            "100"
+            "200"
+          ],
+          "keySize": [
+            "4096"
           ]
         }
       },
@@ -2453,5 +2456,5 @@
   "clientPolicies": {
     "policies": []
   },
-  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3)"
+  "passwordPolicy": "length(15) and maxLength(128) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3) and passwordBlacklist(geostudio-passwords.txt)"
 }
