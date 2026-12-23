@@ -10,6 +10,7 @@ import logging
 import tempfile
 from pathlib import Path
 
+from app.antivirus import AntivirusUnavailable, InfectedFile, scan_file
 from app.auth.dependency import is_read_only_mode
 from app.db import request_scoped_session
 from app.ingestion import repository as ingestion_repo
@@ -72,6 +73,15 @@ def _make_s3_client_from_env():
 
 def _uploads_bucket() -> str:
     return get_settings().s3_uploads_bucket
+
+
+_USER_ERRORS = (
+    IngestionParseError,
+    ObjectTooLarge,
+    QuotaExceededError,
+    InfectedFile,
+    AntivirusUnavailable,
+)
 
 
 def _delete_source(s3, key: str) -> None:
@@ -137,6 +147,11 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
             dest=Path(workdir.name) / "source",  # nom fixe : le format vient de `filename`
             max_bytes=max_upload_bytes(),
         )
+        try:  # REV-451 : analyse avant tout parseur ; positif = source supprimée
+            scan_file(content)
+        except InfectedFile:
+            _delete_source(s3, source_key)
+            raise
         with request_scoped_session(factory) as session:
             # D6 : annulation demandée pendant le téléchargement — dernier point
             # d'arrêt avant l'import (transaction non interruptible, collection créée).
@@ -216,13 +231,11 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
             item_resource_type=result.item_resource_type,
             collection_title=collection_title,
         )
-    except (IngestionParseError, ObjectTooLarge, QuotaExceededError) as exc:
+    except _USER_ERRORS as exc:
         # le message utilisateur est volontairement expurgé (P28.03) : le
         # détail GDAL (cause chaînée) reste dans les logs serveur.
         logger.warning("ingestion job %s refusé : %s", job_id, exc, exc_info=True)
-        user_msg = public_error(
-            exc, user_errors=(IngestionParseError, ObjectTooLarge, QuotaExceededError)
-        )
+        user_msg = public_error(exc, user_errors=_USER_ERRORS)
         with request_scoped_session(factory) as session:
             ingestion_repo.mark_error(session, job_id=job_id, error_message=user_msg)
         _notify(

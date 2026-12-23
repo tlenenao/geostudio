@@ -878,3 +878,28 @@ def test_create_upload_job_replays_the_same_job_for_the_same_idempotency_key(env
     assert len(deferred) == 1
     other = client.post("/v1/uploads", json={**body, "collectionTitle": "W"}, headers=h)
     assert other.status_code == 422 and other.json()["code"] == "idempotency_key_reused"
+
+
+def test_inspect_upload_refuses_and_discards_an_infected_file(env, fake_clamd):
+    """REV-451 : le fichier est analysé avant d'être ouvert par un parseur ; positif = supprimé."""
+    from tests.conftest import EICAR
+
+    client, Session, tenant, alice, _deferred, fake_s3 = env
+    key = f"{tenant.id}/k.csv"
+    fake_s3.objects[key] = b"nom,lat,lon\n" + EICAR
+    fake_s3.delete_object = lambda Bucket, Key: fake_s3.objects.pop(Key)  # noqa: N803
+    r = client.post("/v1/uploads/inspect", json={"key": key, "filename": "villes.csv"})
+    assert r.status_code == 422
+    assert r.json()["code"] == "file_infected"
+    assert key not in fake_s3.objects
+
+
+def test_inspect_upload_is_refused_while_the_antivirus_is_unavailable(env, fake_clamd):
+    client, Session, tenant, alice, _deferred, fake_s3 = env
+    fake_s3.objects[f"{tenant.id}/k.csv"] = b"nom,lat,lon\n"
+    fake_clamd.reply = b"stream: ERROR\0"
+    r = client.post(
+        "/v1/uploads/inspect", json={"key": f"{tenant.id}/k.csv", "filename": "villes.csv"}
+    )
+    assert r.status_code == 503
+    assert r.json()["code"] == "antivirus_unavailable"

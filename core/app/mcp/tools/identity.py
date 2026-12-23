@@ -14,7 +14,12 @@ from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
-from app.auth.dependency import admin_subs, analyst_subs
+from app.auth.dependency import (
+    admin_subs,
+    analyst_subs,
+    reject_token_issued_before_sign_out,
+    require_second_factor_for_admin,
+)
 from app.collections import repository as collections_repo
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.sensitive import may_read_sensitive
@@ -82,6 +87,8 @@ def resolve_actor(session, access_token) -> User:
         bootstrap_admin=access_token.subject in admin_subs(),
         bootstrap_analyst=access_token.subject in analyst_subs(),
     )
+    reject_token_issued_before_sign_out(user, claims)
+    require_second_factor_for_admin(session, user, claims)
     # AUD-096 : mêmes groupes OIDC que le chemin REST (ne lève jamais).
     apply_from_token_claims(session, tenant_id=tenant.id, user_id=user.id, claims=claims)
     return user

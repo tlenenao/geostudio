@@ -395,14 +395,45 @@ def test_upload_and_read_thumbnail(client):
 
     upload = client.post(
         f"/v1/items/{item_id}/thumbnail",
-        files={"file": ("thumb.png", io.BytesIO(b"fake-png-bytes"), "image/png")},
+        # Type déclaré faux : c'est le contenu (octets magiques PNG) qui fait foi (REV-443).
+        files={"file": ("thumb.jpg", io.BytesIO(_PNG), "image/jpeg")},
     )
     assert upload.status_code == 204
 
     read = client.get(f"/v1/items/{item_id}/thumbnail")
     assert read.status_code == 200
-    assert read.content == b"fake-png-bytes"
+    assert read.content == _PNG
     assert read.headers["content-type"] == "image/png"
+    assert read.headers["x-content-type-options"] == "nosniff"
+    assert read.headers["content-security-policy"] == "default-src 'none'; sandbox"
+
+
+_PNG = b"\x89PNG\r\n\x1a\n" + bytes(24)
+
+
+@pytest.mark.parametrize(
+    "payload, declared",
+    [
+        (
+            b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+            "image/svg+xml",
+        ),
+        (b"<html><script>alert(1)</script></html>", "image/png"),
+        (b"%PDF-1.7", "image/png"),
+    ],
+    ids=["svg", "html-declared-png", "pdf-declared-png"],
+)
+def test_upload_thumbnail_rejects_content_that_is_not_a_raster_image(client, payload, declared):
+    """REV-443 : liste fermée JPEG/PNG/GIF/WebP reconnue par les octets, jamais par l'en-tête."""
+    item_id = _seed_item(client)
+    store = InMemoryThumbnailStore()
+    client.app.dependency_overrides[items_routes.get_thumbnail_store] = lambda: store
+    response = client.post(
+        f"/v1/items/{item_id}/thumbnail", files={"file": ("t.png", io.BytesIO(payload), declared)}
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "file_must_be_an_image"
+    assert store._objects == {}
 
 
 def test_upload_thumbnail_reads_only_limit_plus_one_byte(monkeypatch):
@@ -683,3 +714,19 @@ def test_patch_item_without_if_match_is_428(client):
     assert client.get(f"/v1/items/{item_id}").json()["title"] != "A"
     ok = client.patch(f"/v1/items/{item_id}", json={"title": "A"}, headers={"If-Match": "*"})
     assert ok.status_code == 200
+
+
+def test_upload_thumbnail_refuses_an_infected_file(client, fake_clamd):
+    """REV-451 : analyse antivirus avant stockage."""
+    from tests.conftest import EICAR
+
+    item_id = _seed_item(client)
+    store = InMemoryThumbnailStore()
+    client.app.dependency_overrides[items_routes.get_thumbnail_store] = lambda: store
+    response = client.post(
+        f"/v1/items/{item_id}/thumbnail",
+        files={"file": ("t.png", io.BytesIO(_PNG + EICAR), "image/png")},
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "file_infected"
+    assert store._objects == {}

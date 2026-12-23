@@ -51,6 +51,8 @@ class User(Base):
     # AUD-115 (migration 0180) : langue (`fr`|`en`) et fuseau IANA ; NULL = défaut d'instance / UTC.
     locale: Mapped[str | None] = mapped_column(String(8), nullable=True)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # REV-423 (migration 0321) : posée par POST /me/sign-out ; un jeton OIDC émis avant est refusé.
+    tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     # AUD-091 : plafond posé par une clé d'API pour la requête en cours ; non
     # persisté (attributs de classe non annotés, ignorés par le mapping), porté

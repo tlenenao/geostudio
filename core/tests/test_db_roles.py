@@ -399,3 +399,23 @@ def test_monitor_reads_the_pitr_ages_through_a_definer_function_only(role_sandbo
     assert ship_age is not None and base_age is not None
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         _scalar(role_sandbox.url_for(role_sandbox.names.app), "SELECT * FROM geostudio_pitr_ages()")
+
+
+def test_each_role_carries_its_own_transaction_bounds(role_sandbox):
+    """REV-405 : bornes posées par rôle (le worker partage le runtime, jobs longs : plafond large ;
+    migrateur et CDC sans statement_timeout : migrations longues, walsender)."""
+    _bootstrap(role_sandbox)
+    n = role_sandbox.names
+    expected = {
+        n.app: ("1h", "15min"),
+        n.migrator: ("0", "15min"),
+        n.cdc: ("0", "15min"),
+        n.monitor: ("30s", "1min"),
+    }
+    for role, bounds in expected.items():
+        with psycopg.connect(_plain(role_sandbox.url_for(role))) as conn:
+            got = conn.execute(
+                "SELECT current_setting('statement_timeout'), "
+                "current_setting('idle_in_transaction_session_timeout')"
+            ).fetchone()
+        assert got == bounds, role

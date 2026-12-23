@@ -27,6 +27,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from app.antivirus import scan_or_reject
 from app.attachments import repository as attachments_repo
 from app.attachments.routes import (
     MAX_ATTACHMENT_BYTES,
@@ -293,6 +294,7 @@ def _store_attachment(
             ErrorCode.FICHIER_TROP_VOLUMINEUX_MO,
             f"fichier trop volumineux (> {max_bytes // (1024 * 1024)} Mo)",
         )
+    scan_or_reject((data,))  # REV-451 : avant tout stockage
     content_type = sniff_content_type(data[:HEAD_BYTES])
     kind = next((f.get("kind") for f in col.attachment_fields if f["key"] == key_name), None)
     if looks_executable(data[:HEAD_BYTES]) or not allowed_for_kind(content_type, kind):

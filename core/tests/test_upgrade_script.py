@@ -17,8 +17,14 @@ REPO = Path(__file__).resolve().parents[2]
 
 _FAKE_DOCKER = r"""#!/bin/sh
 echo "docker $*" >> "$FAKE_BIN_LOG"
+# FAKE_KC_NO_AUTOMATION_CLIENT=1 : Keycloak d'avant S02, le client geostudio-automation n'existe
+# qu'une fois créé (create/update clients sur master) ; la sauvegarde (client_credentials) échoue avant.
+kc_client="$FAKE_BIN_LOG.kc-automation-client"
 case "$*" in
   *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
+    if [ "${FAKE_KC_NO_AUTOMATION_CLIENT:-0}" = "1" ] && [ ! -f "$kc_client" ]; then
+      echo "[backup] ERREUR: impossible d'obtenir un token admin Keycloak" >&2; exit 1
+    fi
     echo "[backup] archive chiffrée: /archives/20261206T100000Z.tar.gz.age"
     exit "${FAKE_BACKUP_RC:-0}" ;;
   *"run --rm keycloak-db-check"*) exit "${FAKE_KC_CHECK_RC:-0}" ;;
@@ -31,16 +37,31 @@ case "$*" in
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
   *"exec -T keycloak"*)
     cat > /dev/null 2>&1 < /dev/null
+    # Un corps sur stdin (`-f -`) est lu : sinon l'émetteur du tube prend SIGPIPE.
+    case "$*" in *" -f -"*) cat > /dev/null ;; esac
+    if [ "${FAKE_KC_NO_AUTOMATION_CLIENT:-0}" = "1" ]; then
+      case "$*" in
+        *"clients"*"-r master -f -"*) touch "$kc_client" ;;
+        *KC_CLI_CLIENT_SECRET*) [ -f "$kc_client" ] || exit 1 ;;
+      esac
+    fi
     if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
       case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "${FAKE_KC_FAIL_MSG:-boom}" >&2; exit 1 ;; esac
     fi
     case "$*" in
-      *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
+      *"get components"*"ClientRegistrationPolicy"*)
+        [ "${FAKE_KC_DCR_POLICY_EXISTS:-0}" = "1" ] && echo '[{"id":"dcr-policy-id"}]' || echo '[]' ;;
+      *"get components"*) echo '[]' ;;
+      *"get users/master-admin-id/credentials"*) echo '[{"type":"password"}]' ;;
+      *"get users/master-admin-id"*) echo '{"id":"master-admin-id"}' ;;
+      *"get users -r master"*) echo '[{"id":"master-admin-id"}]' ;;
+      *"protocol-mappers/models"*) echo '[{"protocolMapper":"oidc-acr-mapper"}]' ;;
+      *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"},{"id":"acr-scope-id","name":"acr"}]' ;;
       *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
       *"/executions -r"*)
         cfg='"authenticationConfig":"cfg-id"'
         [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
-        echo "[{\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]" ;;
+        echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"id\":\"cond-exec-id\",\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"id\":\"otp-exec-id\",\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\",\"authenticationConfig\":null}]" ;;
       *"get authentication/flows"*) echo '[{"alias":"geostudio browser"}]' ;;
     esac
     exit "${FAKE_KC_RC:-0}" ;;
@@ -496,9 +517,100 @@ def test_upgrade_hardens_the_realm_after_the_stack_is_up(upgrade_workdir):
     assert log.index("alembic current") < log.index("sslRequired=external")
 
 
+def test_upgrade_requires_otp_by_role_and_puts_amr_in_tokens(upgrade_workdir):
+    """S05/REV-419 : une instance existante reçoit le rôle geostudio-mfa-required, la condition
+    OTP basculée dessus, la référence `otp` et le mappeur `amr` lus par le cœur."""
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    for step in (
+        "-s otpPolicyLookAheadWindow=0",
+        "create roles -r geostudio -s name=geostudio-mfa-required",
+        "add-roles -r geostudio --rname geostudio-admin --rolename geostudio-mfa-required",
+        "update authentication/config/cfg-id -r geostudio -f -",
+        "create authentication/executions/otp-exec-id/config -r geostudio -f -",
+        "create client-scopes/acr-scope-id/protocol-mappers/models -r geostudio -s name=amr",
+    ):
+        assert step in log, step
+
+
+def test_upgrade_hardens_realm_clients_and_tokens(upgrade_workdir):
+    """REV-421 : une instance existante reçoit rotation des refresh, sessions hors ligne bornées,
+    ROPC coupé sur admin-cli et redirections exactes du shell (hôte lu dans .env)."""
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write("GEOSTUDIO_PUBLIC_HOST=geo.example\n")
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    for step in (
+        "-s revokeRefreshToken=true -s refreshTokenMaxReuse=0",
+        "-s offlineSessionMaxLifespanEnabled=true",
+        "-s eventsEnabled=true -s eventsExpiration=7776000 -s adminEventsEnabled=true",
+        "get clients -r geostudio -q clientId=admin-cli",
+        '-s redirectUris=["https://geo.example/"]',
+        "-s fullScopeAllowed=false",
+    ):
+        assert step in log, step
+    # admin-cli : mise à jour dédiée, distincte de celle du shell (qui touche aussi fullScopeAllowed).
+    assert any(
+        line.endswith("-r geostudio -s directAccessGrantsEnabled=false")
+        for line in log.splitlines()
+    )
+
+
+DCR_CLOSED = (
+    '-s config."host-sending-registration-request-must-match"=["true"] '
+    '-s config."client-uris-must-match"=["true"] -s config."trusted-hosts"=[]'
+)
+
+
+def test_upgrade_closes_anonymous_dcr_by_default(upgrade_workdir):
+    """REV-415 : le DCR anonyme d'une instance existante est fermé (politique Trusted Hosts sans
+    hôte, hôte émetteur exigé), et la politique est recréée si elle a été supprimée."""
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_DCR_POLICY_EXISTS="1")
+    assert result.returncode == 0, result.stderr
+    assert f"update components/dcr-policy-id -r geostudio {DCR_CLOSED}" in log
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert "create components -r geostudio -s name=Trusted Hosts -s providerId=trusted-hosts" in log
+    assert f"-s subType=anonymous {DCR_CLOSED}" in log
+
+
+def test_upgrade_opens_dcr_only_for_the_hosts_the_operator_lists(upgrade_workdir):
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write("KEYCLOAK_MCP_DCR_TRUSTED_HOSTS=claude.ai,localhost\n")
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_DCR_POLICY_EXISTS="1")
+    assert result.returncode == 0, result.stderr
+    assert (
+        "update components/dcr-policy-id -r geostudio "
+        '-s config."host-sending-registration-request-must-match"=["false"] '
+        '-s config."client-uris-must-match"=["true"] '
+        '-s config."trusted-hosts"=["claude.ai","localhost"]'
+    ) in log
+
+
+def test_upgrade_rejects_an_invalid_dcr_host(upgrade_workdir):
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write('KEYCLOAK_MCP_DCR_TRUSTED_HOSTS=claude.ai,"]evil\n')
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_DCR_POLICY_EXISTS="1")
+    assert result.returncode == 1
+    assert "hôte invalide" in result.stderr
+    assert "components/dcr-policy-id" not in log
+
+
+def test_upgrade_without_public_host_keeps_redirects_but_hardens_scopes(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert "redirectUris" not in log
+    assert "-s fullScopeAllowed=false" in log
+    assert "GEOSTUDIO_PUBLIC_HOST" in result.stderr
+
+
 def test_upgrade_fails_and_keeps_the_marker_when_the_realm_hardening_fails(upgrade_workdir):
     work, _ = upgrade_workdir
-    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_RC="1")
+    # Keycloak joignable avant la sauvegarde (kc_login), refus au durcissement du realm geostudio.
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="realms/geostudio")
     assert result.returncode == 1
     assert "Durcissement du realm Keycloak en échec" in result.stderr
     assert (work / ".upgrade-in-progress").exists()
@@ -575,3 +687,21 @@ def test_upgrade_grants_the_admin_otp_role_to_core_admin_subs(upgrade_workdir):
     assert result.returncode == 0, result.stderr
     assert "add-roles -r geostudio --uid sub-a --rolename geostudio-admin" in log
     assert "Rôle geostudio-admin non attribué à sub-b" in result.stderr
+
+
+def test_upgrade_creates_the_automation_client_before_the_backup(upgrade_workdir):
+    """S02 : instance d'avant S02, le client geostudio-automation n'existe pas encore. La sauvegarde
+    passe par lui (client_credentials) : il doit être créé avant elle, sinon toute montée échoue."""
+    work, _ = upgrade_workdir
+    (work.parent / "bin.log.kc-automation-client").unlink(missing_ok=True)
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_NO_AUTOMATION_CLIENT="1")
+    assert result.returncode == 0, result.stderr
+    assert log.index("clients/sync-client-id -r master -f -") < log.index("backup.sh backup")
+
+
+def test_upgrade_stops_before_the_backup_when_keycloak_login_fails(upgrade_workdir):
+    work, _ = upgrade_workdir
+    result, log, env = _run(upgrade_workdir, "v0.4.0", FAKE_KC_RC="1")
+    assert result.returncode == 1 and "Connexion Keycloak" in result.stderr
+    assert "backup.sh" not in log and "GEOSTUDIO_VERSION=v0.2.0" in env
+    assert not (work / ".upgrade-in-progress").exists()

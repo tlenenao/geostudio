@@ -10,7 +10,7 @@ const GATEWAY = process.env.ADMIN_GATEWAY_URL ?? "https://localhost";
 
 test.use({ ignoreHTTPSErrors: true });
 
-test("le navigateur POSTe le jeton de lancement : cookie gs_admin_session durci, TiTiler servi", async ({
+test("le navigateur POSTe le jeton de lancement : cookie __Host-gs_admin_session durci, TiTiler servi", async ({
   browser,
 }) => {
   const admin = await apiFor("admin");
@@ -30,12 +30,12 @@ test("le navigateur POSTe le jeton de lancement : cookie gs_admin_session durci,
   ]);
   await expect(page).toHaveURL(new RegExp(`^${GATEWAY}/admin/titiler/`));
 
-  const cookie = (await context.cookies()).find((c) => c.name === "gs_admin_session");
-  expect(cookie, "cookie gs_admin_session posé").toBeTruthy();
+  const cookie = (await context.cookies()).find((c) => c.name === "__Host-gs_admin_session");
+  expect(cookie, "cookie __Host-gs_admin_session posé").toBeTruthy();
   expect(cookie!.httpOnly).toBe(true);
   expect(cookie!.secure).toBe(true);
   expect(cookie!.sameSite).toBe("Strict");
-  expect(cookie!.path).toBe("/admin");
+  expect(cookie!.path).toBe("/");
 
   const catalog = await context.request.get(`${GATEWAY}/admin/titiler/catalog`);
   expect(catalog.status()).toBe(200);

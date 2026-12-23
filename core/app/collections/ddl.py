@@ -80,6 +80,14 @@ def _quote_literal(value: str) -> str:
 
 _qi = quote_ident
 
+# REV-455 : `app.tenant_id` (rls_scope), à défaut le tenant de l'instance (ADR 0037 : une instance
+# = un tenant) ; même prédicat que la migration 0322 (tables de plateforme).
+# ponytail: repli sur le tenant de l'instance ; le multi-tenant réel retire le coalesce.
+TENANT_PREDICATE = (
+    "tenant_id = coalesce(nullif(current_setting('app.tenant_id', true), ''), "
+    f"'{DEFAULT_TENANT_SLUG}')"
+)
+
 
 def spatial_index_name(table_name: str) -> str:
     """Nom de l'index GiST d'une collection. Partagé avec la migration 0028 —
@@ -358,10 +366,11 @@ def apply_collection_ddl(
         f"ALTER TABLE public.{t} ADD COLUMN IF NOT EXISTS tenant_id text "
         f"NOT NULL DEFAULT {_quote_literal(tenant_id)}",
         f"ALTER TABLE public.{t} ENABLE ROW LEVEL SECURITY",
+        # REV-455 : le runtime propriétaire y est soumis aussi hors rls_scope.
+        f"ALTER TABLE public.{t} FORCE ROW LEVEL SECURITY",
         f"DROP POLICY IF EXISTS tenant_isolation ON public.{t}",
         f"CREATE POLICY tenant_isolation ON public.{t} "
-        "USING (tenant_id = current_setting('app.tenant_id')) "
-        "WITH CHECK (tenant_id = current_setting('app.tenant_id'))",
+        f"USING ({TENANT_PREDICATE}) WITH CHECK ({TENANT_PREDICATE})",
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON public.{t} TO gis_rls",
         # L'index sert toutes les requêtes RLS — current_setting est comparé à
         # chaque ligne sinon ; nom ≤ 63 octets garanti : tableName est borné à

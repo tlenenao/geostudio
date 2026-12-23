@@ -137,7 +137,8 @@ def test_rendered_conf_is_valid_yaml_with_two_middlewares_and_directives():
     mws = doc["http"]["middlewares"]
     assert set(mws) == {"csp-dynamic", "csp-dynamic-sandbox"}
     main = mws["csp-dynamic"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    for directive in ("base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"):
+    # REV-432 : `base-uri 'none'` (le shell ne pose aucun <base>).
+    for directive in ("base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'"):
         assert directive in main
     assert any(tok == "https://t.example" for tok in main.replace(";", " ").split())
 
@@ -252,3 +253,15 @@ def test_boot_refresh_never_fails_the_worker_start(monkeypatch, caplog):
     monkeypatch.setattr(refresh_csp_dynamic_conf, "refresh_csp_dynamic_conf_task", boom)
     assert refresh_csp_dynamic_conf.main() == 0
     assert "base indisponible" in caplog.text
+
+
+def test_rendered_conf_pins_tls_12_minimum_and_aead_suites():
+    """REV-434 : options TLS par défaut de Traefik (provider fichier = seul moyen) — TLS 1.2
+    minimum, suites TLS 1.2 limitées à ECDHE + AEAD (aucune CBC, RC4 ni 3DES)."""
+    doc = yaml.safe_load(render_dynamic_conf(CspAllowlist(), mode="enforce", shell_origin=SHELL))
+    opts = doc["tls"]["options"]["default"]
+    assert opts["minVersion"] == "VersionTLS12"
+    suites = opts["cipherSuites"]
+    assert suites and all(
+        s.startswith("TLS_ECDHE_") and ("_GCM_" in s or "CHACHA20_POLY1305" in s) for s in suites
+    )

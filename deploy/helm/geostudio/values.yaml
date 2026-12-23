@@ -28,7 +28,9 @@ secrets:
   #                                  gis_rls et gis_rls_masked) ;
   #   CORE_MIGRATION_DATABASE_URL -> geostudio_migrator (propriétaire des tables), lu par le Job de
   #                                  migrations ET par le worker (schéma procrastinate) ;
-  #   CDC_DATABASE_URL            -> geostudio_cdc (REPLICATION BYPASSRLS, lecture seule).
+  #   CDC_DATABASE_URL            -> geostudio_cdc (REPLICATION BYPASSRLS, lecture des collections et du
+  #                                  registre `collections` seulement ; la migration 0323 accorde ce
+  #                                  registre au nom `geostudio_cdc`, rejouer bootstrap pour un autre nom).
   # Keycloak, s'il partage le serveur, utilise sa propre base et son propre rôle (keycloak).
   existingSecret: ""
 
@@ -57,7 +59,7 @@ config:
   CORE_RUNS_RETENTION_DAYS: "0"   # 0 = historiques d'exécution conservés sans limite
   CORE_JOB_QUEUE_MAX_TODO: "1000"   # Z05 : 503 job_queue_full au-delà ; 0 = sans limite
   CORE_JOB_QUEUE_LIMITS: ""        # surcharges « file=n,file=n »
-  CORE_CSP_MODE: "report-only"
+  CORE_CSP_MODE: "enforce"   # REV-432 ; "report-only" pour observer une CSP élargie avant de l'imposer
   CORE_DB_API_IDLE_TX_TIMEOUT_MS: "300000"
   CORE_DB_API_STATEMENT_TIMEOUT_MS: "60000"
   CORE_DB_STATEMENT_TIMEOUT_MS: "60000"
@@ -143,6 +145,7 @@ config:
   CORE_RASTER_REFERENCE_ALLOWLIST: ""
   CORE_READ_ONLY_MODE: "false"
   CORE_ROUTING_URL: ""               # vide + valhalla.enabled = service valhalla du release
+  CORE_CLAMAV_ADDRESS: ""            # REV-451 : clamd (hôte:port) fourni par l'opérateur ; vide = pas d'analyse
   CORE_SQL_EXECUTOR_TIMEOUT_S: "60"
   CORE_MCP_STATELESS: "true"           # MCP sans session en mémoire (ARC-32)
   CORE_RATELIMIT_BACKEND: "postgres"   # budget de débit partagé entre réplicas (ARC-32)
@@ -240,11 +243,11 @@ shell:
     VITE_AUTH_MODE: "oidc"
   resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
   podSecurityUid: 101               # nginx
-  # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only tant que
-  # config.CORE_CSP_MODE != "enforce". connect-src reçoit automatiquement les origines de
-  # ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
+  # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only si
+  # config.CORE_CSP_MODE = "report-only" (défaut : enforce, REV-432). connect-src reçoit
+  # automatiquement les origines de ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
   # sinon config.CORE_OIDC_ISSUER) ; ajouter les hôtes de fonds de carte à img-src.
-  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'"
+  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'"
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
   enabled: false

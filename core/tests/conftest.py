@@ -120,6 +120,55 @@ def experimental_ops(monkeypatch):
     monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 
 
+# Fichier de test EICAR, assemblé à l'exécution : jamais contigu dans le dépôt (un antivirus de
+# poste ne met pas ce conftest en quarantaine).
+EICAR = rb"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+
+
+@pytest.fixture
+def fake_clamd(monkeypatch):
+    """REV-451 : faux clamd (protocole INSTREAM) sur 127.0.0.1 ; CORE_CLAMAV_ADDRESS le pointe.
+    Répond FOUND si le flux contient la chaîne EICAR, OK sinon (ou `reply` s'il est posé) ;
+    `streams` garde chaque flux reçu."""
+    import socket
+    import struct
+    import threading
+    from types import SimpleNamespace
+
+    server = socket.create_server(("127.0.0.1", 0))
+    state = SimpleNamespace(streams=[], reply=None)
+
+    def _recv_exact(conn, n):
+        data = b""
+        while len(data) < n and (part := conn.recv(n - len(data))):
+            data += part
+        return data
+
+    def _serve():
+        while True:
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                return
+            with conn:
+                if _recv_exact(conn, 10) != b"zINSTREAM\0":
+                    continue
+                stream = b""
+                while size := struct.unpack("!I", _recv_exact(conn, 4))[0]:
+                    stream += _recv_exact(conn, size)
+                state.streams.append(stream)
+                found = b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE" in stream
+                reply = state.reply or (
+                    b"stream: Eicar-Test-Signature FOUND\0" if found else b"stream: OK\0"
+                )
+                conn.sendall(reply)
+
+    threading.Thread(target=_serve, daemon=True).start()
+    monkeypatch.setenv("CORE_CLAMAV_ADDRESS", f"127.0.0.1:{server.getsockname()[1]}")
+    yield state
+    server.close()
+
+
 _WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")
 
 

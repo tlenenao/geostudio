@@ -12,6 +12,7 @@ from typing import Any
 import requests
 from sqlalchemy.engine import make_url
 
+from app import observability
 from app.egress_guard import check_url
 from app.net_pin import ValidatedIp, pinned_adapter
 from app.settings import get_settings
@@ -40,6 +41,12 @@ def assert_egress_allowed(url: str) -> ValidatedIp:
     return check_url(url, allowlist_env=_ALLOWLIST_ENV, error=EgressBlockedError)
 
 
+def _deny_dsn(reason: str) -> EgressBlockedError:
+    # REV-430 : refus journalisé, comme ceux de check_url.
+    observability.security_event("egress.denied", allowlist=_ALLOWLIST_ENV, reason=reason)
+    return EgressBlockedError(reason)
+
+
 def assert_dsn_egress_allowed(dsn: str) -> None:
     """Même garde pour l'hôte d'un DSN SQLAlchemy (P16.02) — hôte de l'URL
     et paramètres libpq `host`/`hostaddr` (peuvent être multiples)."""
@@ -47,7 +54,7 @@ def assert_dsn_egress_allowed(dsn: str) -> None:
     # Paramètres de pilote qui désignent un hôte hors de l'URL (mssql/oracle) :
     # non analysables de façon fiable (descripteur TNS, chaîne ODBC) → refusés.
     if {"server", "dsn", "odbc_connect", "hostname", "address"} & set(url.query):
-        raise EgressBlockedError("DSN : hôte porté par un paramètre de pilote, refusé")
+        raise _deny_dsn("DSN : hôte porté par un paramètre de pilote, refusé")
     if not url.get_backend_name().startswith("postgresql") and {
         "host",
         "hostaddr",
@@ -57,7 +64,7 @@ def assert_dsn_egress_allowed(dsn: str) -> None:
     } & set(url.query):
         # pymssql/oracledb préfèrent ces paramètres à l'hôte épinglé (rebinding)
         # ou passent par un proxy non vérifié.
-        raise EgressBlockedError("DSN : hôte ou proxy porté par un paramètre de pilote, refusé")
+        raise _deny_dsn("DSN : hôte ou proxy porté par un paramètre de pilote, refusé")
     hosts = [url.host or ""]
     for key in ("host", "hostaddr"):
         val = url.query.get(key, ())

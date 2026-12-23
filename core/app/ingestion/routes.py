@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app import idempotency
+from app.antivirus import file_chunks, scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collections.repository import get_access_facts
@@ -141,11 +142,17 @@ def inspect_upload(
         except ClientError as exc:
             raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
         if body.filename.lower().endswith(".jsonl"):
+            # REV-451 : seule une tête est lue ici ; le fichier entier est analysé par le worker.
             try:
                 fields = read_jsonlines_header_fields(head)
             except IngestionParseError as exc:
                 raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
             return InspectResponse(layers=[], fields=fields)
+        # REV-451 : analysé avant tout parseur ; positif = source supprimée.
+        scan_or_reject(
+            file_chunks(path),
+            discard=lambda: s3.delete_object(Bucket=bucket, Key=body.key),
+        )
         return _inspect(body, path)
 
 

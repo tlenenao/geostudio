@@ -107,11 +107,21 @@ done
 # Préfixe /auth = overlay prod (KC_HTTP_RELATIVE_PATH) ; la stack de rejeu (compose seul) sert Keycloak
 # à la racine : KEYCLOAK_BASE_URL=http://keycloak:8080 (scripts/replay/restore-oidc.sh).
 KC_BASE="${KEYCLOAK_BASE_URL:-http://keycloak:8080/auth}"
-KC_TOKEN="$(curl -sf -X POST \
-  "${KC_BASE}/realms/master/protocol/openid-connect/token" \
-  -d "client_id=admin-cli" -d "username=${KEYCLOAK_ADMIN}" \
-  -d "password=${KEYCLOAK_ADMIN_PASSWORD}" -d "grant_type=password" \
-  | jq -r .access_token)"
+# S02/REV-414 : client de service (secret sur stdin, hors de `ps`) ; le grant mot de passe ne reste
+# que pour une stack sans installeur (drill), où `admin` n'a pas d'OTP imposé.
+if [ -n "${KEYCLOAK_CLIENT_SECRET:-}" ]; then
+  KC_TOKEN="$(printf '%s' "$KEYCLOAK_CLIENT_SECRET" | curl -sf -X POST \
+    "${KC_BASE}/realms/master/protocol/openid-connect/token" \
+    -d "client_id=${KEYCLOAK_CLIENT_ID:-geostudio-automation}" -d "grant_type=client_credentials" \
+    --data-urlencode "client_secret@-" \
+    | jq -r .access_token)"
+else
+  KC_TOKEN="$(curl -sf -X POST \
+    "${KC_BASE}/realms/master/protocol/openid-connect/token" \
+    -d "client_id=admin-cli" -d "username=${KEYCLOAK_ADMIN:-admin}" \
+    -d "password=${KEYCLOAK_ADMIN_PASSWORD:-}" -d "grant_type=password" \
+    | jq -r .access_token)"
+fi
 if [ -z "$KC_TOKEN" ] || [ "$KC_TOKEN" = "null" ]; then
   echo "[backup] ERREUR: impossible d'obtenir un token admin Keycloak" >&2
   exit 1

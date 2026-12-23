@@ -457,6 +457,10 @@ ignore_imports = [
     # ensure_built_in_roles(). Même classe de tension que l'exemption
     # ci-dessus : aucune place linéaire ne satisfait les deux sens à la fois.
     "app.users.repository -> app.roles.repository",
+    # Revue S05 : le second facteur se fonde sur les privilèges `admin.*` du rôle (un rôle
+    # sur mesure administre sans `is_admin`) — même tension, même arête vers get_role.
+    "app.auth.dependency -> app.roles.repository",
+    "app.auth.dependency -> app.roles.privileges",
     # app.attachments est placé entre app.features et app.collections
     # (app.features::remove_feature importe app.attachments normalement
     # pour la cascade de suppression — aucune exemption nécessaire dans ce
@@ -546,6 +550,8 @@ source_modules = [
     "app.ogc_crs",
     "app.api_contract",
     "app.egress_guard",
+    # REV-451 : client clamd ; appelé par les routes de téléversement et le worker d'import.
+    "app.antivirus",
     "app.job_errors",
     "app.jobs.after_commit",
     "app.jobs.engine",

@@ -40,7 +40,7 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { retry:
 const router = createAppRouter();
 
 function AppShell() {
-  const { getAccessToken, renewToken, signIn, username } = useAuth();
+  const { getAccessToken, renewToken, reauthenticate, signIn, username } = useAuth();
   useClearCacheOnUserChange(queryClient, username);
   const client = useMemo(
     () =>
@@ -57,8 +57,9 @@ function AppShell() {
               return fresh;
             }
           : undefined,
+        onSecondFactorRequired: reauthenticate,
       }),
-    [getAccessToken, renewToken, signIn],
+    [getAccessToken, renewToken, reauthenticate, signIn],
   );
   return (
     <ItemClientProvider client={client}>

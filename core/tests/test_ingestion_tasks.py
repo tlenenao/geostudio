@@ -564,3 +564,40 @@ def test_object_growing_past_the_cap_during_the_copy_leaves_no_local_file(
     assert list(tmp_path.glob("ingest-*")) == []
     with Session() as s:
         assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "error"
+
+
+def test_an_infected_source_marks_the_job_error_and_is_deleted(env, monkeypatch, fake_clamd):
+    """REV-451 : le worker analyse la source avant tout parseur ; positif = job en erreur,
+    source supprimée, rien d'importé."""
+    from tests.conftest import EICAR
+
+    app, Session, tenant, user = env
+    objects = {"k9": b'{"type":"FeatureCollection","features":[]}' + EICAR}
+    s3 = _FakeS3Client(objects)
+    s3.delete_object = lambda Bucket, Key: objects.pop(Key)  # noqa: N803
+    monkeypatch.setattr(ingestion_tasks, "_make_s3_client_from_env", lambda: s3)
+    monkeypatch.setattr(
+        ingestion_tasks, "run_import", lambda *a, **k: pytest.fail("import d'un fichier infecté")
+    )
+    with Session() as s:
+        job = ingestion_repo.create_job(
+            s,
+            tenant_id=tenant.id,
+            created_by=user.id,
+            source_key="k9",
+            filename="villes.geojson",
+            collection_title="Villes",
+            lat_field=None,
+            lon_field=None,
+        )
+        s.commit()
+        job_id = job.id
+
+    ingestion_tasks.run_ingestion_task.defer(job_id=job_id, tenant_id=tenant.id)
+    app.run_worker(wait=False, queues=["ingestion"])
+
+    with Session() as s:
+        fetched = ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
+        assert fetched.status == "error"
+        assert "antivirus" in fetched.error_message
+    assert "k9" not in objects

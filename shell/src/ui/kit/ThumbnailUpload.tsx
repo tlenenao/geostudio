@@ -4,6 +4,8 @@ import { t } from "../../i18n";
 import "../../i18n/domains/map";
 
 export const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+// REV-443 : le cœur type la vignette par ses octets et refuse tout le reste (SVG compris).
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
 export function ThumbnailUpload({
   onUpload,
@@ -17,7 +19,7 @@ export function ThumbnailUpload({
   function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!ACCEPTED_TYPES.includes(file.type)) {
       setError(t("thumbnailUpload.notAnImageError"));
       return;
     }
@@ -33,7 +35,12 @@ export function ThumbnailUpload({
     <div className="flex flex-col gap-1 text-sm text-ink">
       <label className="flex flex-col gap-1">
         Miniature
-        <input type="file" accept="image/*" disabled={pending} onChange={onChange} />
+        <input
+          type="file"
+          accept={ACCEPTED_TYPES.join(",")}
+          disabled={pending}
+          onChange={onChange}
+        />
       </label>
       {error && (
         <p role="alert" className="text-sm text-danger">

@@ -5,6 +5,7 @@
 import { AuthProvider as OidcProvider, useAuth as useOidcAuth } from "react-oidc-context";
 import { WebStorageStateStore } from "oidc-client-ts";
 import { useEffect, useRef } from "react";
+import { fetchWithTimeout } from "../api/base";
 import type { AppConfig } from "../config";
 import { getLocale, hasLocalePreference, setLocalePreference } from "../i18n";
 import { purgeLocalHistories, setStorageUser } from "../lib/userStorage";
@@ -13,6 +14,30 @@ import { currentReturnTo, safeReturnTo } from "./returnTo";
 import { AuthContext, type AuthState } from "./useAuth";
 
 type ReturnState = { returnTo?: unknown } | undefined;
+
+// S05 : une reconnexion forcée par 5 minutes au plus — sans OTP configuré, le cœur refuserait
+// encore le jeton et la redirection bouclerait ; l'erreur traduite reste alors affichée.
+const REAUTH_KEY = "gs.second-factor-reauth";
+const REAUTH_MIN_INTERVAL_MS = 5 * 60_000;
+
+// REV-422 : nonce neuf à chaque redirection ; oidc-client-ts le garde dans l'état de connexion et
+// refuse un ID Token qui ne le renvoie pas.
+const newNonce = () => crypto.randomUUID();
+
+// REV-422 : oidc-client-ts ne compare ni `iss` à l'autorité ni `aud` au client. Un profil qui ne
+// vient pas de notre realm, pour notre client, n'authentifie pas (pas de removeUser : la
+// redirection de connexion bouclerait sur une mauvaise configuration ; l'erreur reste affichée).
+function idTokenClaimsError(
+  profile: { iss?: unknown; aud?: unknown },
+  authority: string,
+  clientId: string,
+): string | null {
+  const trim = (u: unknown) => String(u ?? "").replace(/\/+$/, "");
+  if (trim(profile.iss) !== trim(authority)) return "ID token issuer does not match the authority";
+  const aud = Array.isArray(profile.aud) ? profile.aud : [profile.aud];
+  if (!aud.includes(clientId)) return "ID token audience does not include this client";
+  return null;
+}
 
 // P07.07/08 : publie l'id du compte AVANT le rendu des enfants (un
 // useEffect arriverait après les initialiseurs d'état qui lisent
@@ -24,13 +49,19 @@ function StorageUserSync({ children }: { children: React.ReactNode }) {
 
 // Passerelle react-oidc-context -> AuthState consommé par useAuth().
 function OidcBridge({
+  config,
   signInOnMount,
   children,
 }: {
+  config: AppConfig;
   signInOnMount: boolean;
   children: React.ReactNode;
 }) {
   const oidc = useOidcAuth();
+  const claimsError = oidc.user
+    ? idTokenClaimsError(oidc.user.profile, config.oidcAuthority, config.oidcClientId)
+    : null;
+  const user = claimsError ? undefined : oidc.user;
   // AUD-019 : le claim OIDC `locale` amorce la langue au 1er login (jamais contre un choix explicite).
   const claimLocale = String(oidc.user?.profile.locale ?? "").slice(0, 2);
   useEffect(() => {
@@ -39,21 +70,46 @@ function OidcBridge({
   }, [claimLocale]);
   const state: AuthState = {
     isLoading: oidc.isLoading,
-    isAuthenticated: oidc.isAuthenticated,
-    username: (oidc.user?.profile.preferred_username as string) ?? null,
-    error: oidc.error ? oidc.error.message : null,
-    getAccessToken: () => oidc.user?.access_token,
+    isAuthenticated: oidc.isAuthenticated && !claimsError,
+    username: (user?.profile.preferred_username as string) ?? null,
+    error: claimsError ?? (oidc.error ? oidc.error.message : null),
+    getAccessToken: () => user?.access_token,
     // returnTo (P07.02) : la destination demandée survit à l'aller-retour
     // Keycloak (état OIDC conservé en sessionStorage).
     signIn: () =>
-      void oidc.signinRedirect({ state: { returnTo: currentReturnTo(window.location) } }),
+      void oidc.signinRedirect({
+        nonce: newNonce(),
+        state: { returnTo: currentReturnTo(window.location) },
+      }),
     signOut: () => {
       purgeLocalHistories();
-      void purgeOfflineOnSignOut().finally(() => void oidc.signoutRedirect());
+      // REV-423 : le cœur refuse désormais les jetons d'accès émis avant cet instant (ils
+      // resteraient sinon valides jusqu'à leur expiration). Échec réseau : on se déconnecte quand même.
+      const token = user?.access_token;
+      const revoke = token
+        ? fetchWithTimeout(
+            `${config.coreUrl}/v1/me/sign-out`,
+            { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${token}` } },
+            5_000,
+          ).catch(() => undefined)
+        : undefined;
+      void Promise.allSettled([revoke, purgeOfflineOnSignOut()]).finally(
+        () => void oidc.signoutRedirect(),
+      );
+    },
+    reauthenticate: () => {
+      const last = Number(window.sessionStorage.getItem(REAUTH_KEY) ?? 0);
+      if (Date.now() - last < REAUTH_MIN_INTERVAL_MS) return;
+      window.sessionStorage.setItem(REAUTH_KEY, String(Date.now()));
+      void oidc.signinRedirect({
+        prompt: "login",
+        nonce: newNonce(),
+        state: { returnTo: currentReturnTo(window.location) },
+      });
     },
     renewToken: async () => {
       try {
-        return (await oidc.signinSilent())?.access_token ?? undefined;
+        return (await oidc.signinSilent({ nonce: newNonce() }))?.access_token ?? undefined;
       } catch {
         return undefined;
       }
@@ -122,7 +178,9 @@ export default function OidcAuthProvider({
       }}
     >
       <StorageUserSync>
-        <OidcBridge signInOnMount={signInOnMount}>{children}</OidcBridge>
+        <OidcBridge config={config} signInOnMount={signInOnMount}>
+          {children}
+        </OidcBridge>
       </StorageUserSync>
     </OidcProvider>
   );

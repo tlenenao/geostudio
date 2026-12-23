@@ -3,11 +3,13 @@ AUD-030 : sans Traefik, personne ne posait HSTS, X-Frame-Options ni CSP devant
 le shell. Ces snippets remplacent ceux de l'image (montés sur
 /etc/nginx/snippets). CSP statique = la base de la CSP dynamique du compose
 (app/security/traefik_render.py) sans allowlist calculée : étendre
-shell.csp si des fonds de carte ou extensions externes sont utilisés, puis
-passer config.CORE_CSP_MODE à "enforce".
+shell.csp si des fonds de carte ou extensions externes sont utilisés (config.CORE_CSP_MODE
+"report-only" pour observer avant d'imposer ; défaut "enforce", REV-432). Le cœur
+(ingress.apiHost) pose lui-même nosniff, X-Frame-Options et HSTS
+(app/bootstrap/security_headers.py).
 */ -}}
 {{- $fn := include "geostudio.fullname" . -}}
-{{- $mode := .Values.config.CORE_CSP_MODE | default "report-only" -}}
+{{- $mode := .Values.config.CORE_CSP_MODE | default "enforce" -}}
 {{- if not (has $mode (list "enforce" "report-only")) }}{{ fail "config.CORE_CSP_MODE : enforce ou report-only" }}{{ end -}}
 {{- $cspHeader := ternary "Content-Security-Policy" "Content-Security-Policy-Report-Only" (eq $mode "enforce") -}}
 {{- /* Le shell appelle le cœur (apiHost, VITE_CORE_URL) et l'autorité OIDC : origines distinctes de la sienne en Helm, ajoutées à connect-src. */ -}}
@@ -18,7 +20,7 @@ passer config.CORE_CSP_MODE à "enforce".
 {{- end -}}
 {{- $csp := replace "connect-src 'self'" (join " " (prepend (uniq $origins) "connect-src 'self'")) .Values.shell.csp -}}
 {{- $shellOrigin := printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tlsSecretName))) (.Values.ingress.host | default "localhost") -}}
-{{- $common := printf "add_header X-Content-Type-Options nosniff always;\nadd_header Referrer-Policy strict-origin-when-cross-origin always;\nadd_header Permissions-Policy \"camera=(), microphone=(), payment=(), usb=()\" always;\nadd_header Strict-Transport-Security \"max-age=31536000\" always;\n" -}}
+{{- $common := printf "add_header X-Content-Type-Options nosniff always;\nadd_header Referrer-Policy strict-origin-when-cross-origin always;\nadd_header Permissions-Policy \"camera=(), microphone=(), payment=(), usb=()\" always;\nadd_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;\n" -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:

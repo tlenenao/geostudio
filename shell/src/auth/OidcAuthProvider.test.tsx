@@ -8,7 +8,16 @@ const oidc: {
   isLoading: boolean;
   isAuthenticated: boolean;
   user:
-    { profile: { preferred_username?: string; sub?: string }; access_token: string } | undefined;
+    | {
+        profile: {
+          preferred_username?: string;
+          sub?: string;
+          iss?: string;
+          aud?: string | string[];
+        };
+        access_token: string;
+      }
+    | undefined;
   error: Error | undefined;
   signinRedirect: ReturnType<typeof vi.fn>;
   signoutRedirect: ReturnType<typeof vi.fn>;
@@ -44,6 +53,7 @@ const { useAuth: useAuthHook } = await import("./useAuth");
 
 const config = {
   authMode: "oidc",
+  coreUrl: "http://core.test",
   oidcAuthority: "http://kc",
   oidcClientId: "c",
   oidcRedirectUri: "http://localhost/",
@@ -76,7 +86,10 @@ describe("OidcAuthProvider -> useAuth", () => {
   it("reflects the oidc-client loading/authenticated/username/error state", () => {
     oidc.isLoading = true;
     oidc.isAuthenticated = true;
-    oidc.user = { profile: { preferred_username: "alice" }, access_token: "tok-1" };
+    oidc.user = {
+      profile: { preferred_username: "alice", iss: "http://kc", aud: "c" },
+      access_token: "tok-1",
+    };
     oidc.error = new Error("boom");
     const { result } = renderAuth();
     expect(result.current.isLoading).toBe(true);
@@ -99,6 +112,79 @@ describe("OidcAuthProvider -> useAuth", () => {
     expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);
   });
 
+  it("chaque redirection de connexion porte un nonce neuf (REV-422)", () => {
+    sessionStorage.clear();
+    const { result } = renderAuth();
+    result.current.signIn();
+    result.current.reauthenticate?.();
+    const [a, b] = oidc.signinRedirect.mock.calls.map((c) => c[0].nonce);
+    expect(a).toMatch(/^[\w-]{20,}$/);
+    expect(b).toMatch(/^[\w-]{20,}$/);
+    expect(a).not.toBe(b);
+  });
+
+  it("accepte un ID Token dont iss est l'autorité et aud contient le client (REV-422)", () => {
+    oidc.isAuthenticated = true;
+    oidc.user = { profile: { iss: "http://kc/", aud: ["other", "c"] }, access_token: "tok" };
+    const { result } = renderAuth();
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.error).toBeNull();
+  });
+
+  it.each([
+    ["iss", { iss: "http://evil", aud: "c" }],
+    ["aud", { iss: "http://kc", aud: "other" }],
+    ["aud absent", { iss: "http://kc" }],
+  ])("refuse un ID Token au %s inattendu (REV-422)", (_label, profile) => {
+    oidc.isAuthenticated = true;
+    oidc.user = { profile: { preferred_username: "mallory", ...profile }, access_token: "tok" };
+    const { result } = renderAuth();
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(result.current.username).toBeNull();
+    expect(result.current.getAccessToken()).toBeUndefined();
+    expect(result.current.error).toMatch(/id token/i);
+  });
+
+  it("signOut révoque côté cœur les jetons déjà émis avant de rediriger (REV-423)", async () => {
+    oidc.isAuthenticated = true;
+    oidc.user = { profile: { iss: "http://kc", aud: "c" }, access_token: "tok-9" };
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { result } = renderAuth();
+      result.current.signOut();
+      releasePurge();
+      await vi.waitFor(() => expect(oidc.signoutRedirect).toHaveBeenCalledTimes(1));
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://core.test/v1/me/sign-out",
+        expect.objectContaining({
+          method: "POST",
+          keepalive: true,
+          headers: { Authorization: "Bearer tok-9" },
+        }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("signOut redirige même si la révocation côté cœur échoue", async () => {
+    oidc.isAuthenticated = true;
+    oidc.user = { profile: { iss: "http://kc", aud: "c" }, access_token: "tok-9" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("offline"))),
+    );
+    try {
+      const { result } = renderAuth();
+      result.current.signOut();
+      releasePurge();
+      await vi.waitFor(() => expect(oidc.signoutRedirect).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("signOut purge les données de collecte locales puis redirige (ADR 0038 option 3)", async () => {
     const { result } = renderAuth();
     result.current.signOut();
@@ -116,6 +202,16 @@ describe("OidcAuthProvider -> useAuth", () => {
     expect(await result.current.renewToken?.()).toBeUndefined();
     oidc.signinSilent.mockRejectedValueOnce(new Error("iframe timeout"));
     expect(await result.current.renewToken?.()).toBeUndefined();
+  });
+
+  it("reauthenticate force une connexion complète, au plus une fois par 5 minutes (S05)", () => {
+    sessionStorage.clear();
+    const { result } = renderAuth();
+    result.current.reauthenticate?.();
+    expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);
+    expect(oidc.signinRedirect.mock.calls[0][0]).toMatchObject({ prompt: "login" });
+    result.current.reauthenticate?.();
+    expect(oidc.signinRedirect).toHaveBeenCalledTimes(1);
   });
 
   it("signInOnMount enchaîne sur la redirection une seule fois (connexion demandée depuis /public)", () => {

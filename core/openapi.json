@@ -4838,6 +4838,7 @@
           "alert_not_firing",
           "alert_rule_not_found",
           "anonymization_lockout",
+          "antivirus_unavailable",
           "api_key_not_found",
           "app_export_job_not_found",
           "app_not_found",
@@ -4919,6 +4920,7 @@
           "fichier_trop_volumineux_octets",
           "fieldkeys_must_match_the_files_one_to_one",
           "file_de_jobs_indisponible_r_essayez",
+          "file_infected",
           "file_must_be_an_image",
           "file_too_large",
           "file_trigger_not_found",
@@ -5085,6 +5087,7 @@
           "run_is_only_a_failed_run_can_be_retried",
           "run_not_found",
           "saved_query_not_found",
+          "second_factor_required",
           "secret_in_use",
           "secret_introuvable",
           "secret_is_not_usable_by_the_current_user",
@@ -15636,7 +15639,7 @@
     "securitySchemes": {
       "adminSession": {
         "in": "cookie",
-        "name": "gs_admin_session",
+        "name": "__Host-gs_admin_session",
         "type": "apiKey"
       },
       "bearerAuth": {
@@ -15884,7 +15887,7 @@
         "parameters": [
           {
             "in": "cookie",
-            "name": "gs_admin_session",
+            "name": "__Host-gs_admin_session",
             "required": false,
             "schema": {
               "anyOf": [
@@ -15895,7 +15898,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Gs Admin Session"
+              "title": "  Host-Gs Admin Session"
             }
           }
         ],
@@ -31455,6 +31458,66 @@
           }
         ],
         "summary": "Put Preferences",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/sign-out": {
+      "post": {
+        "description": "REV-423 : appel\u00e9e par le shell \u00e0 la d\u00e9connexion ; tout jeton OIDC \u00e9mis avant cet instant\nest d\u00e9sormais refus\u00e9 (REST et /mcp), m\u00eame s'il n'a pas expir\u00e9.",
+        "operationId": "sign_out_v1_me_sign_out_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sign Out",
         "tags": [
           "me"
         ]

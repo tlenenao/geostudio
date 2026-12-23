@@ -16,6 +16,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app import observability
 from app.auth.dependency import is_appexport_enabled, is_read_only_mode
+from app.bootstrap.security_headers import SecurityHeadersMiddleware
 from app.error_codes import ErrorCode
 from app.errors import problem
 from app.public_submit import service as submit_service
@@ -252,6 +253,9 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
 
 
 def register_outer_middlewares(app: FastAPI) -> None:
+    # REV-432/REV-441 : plus interne que ProxyHeaders (voit le schéma https réel), plus externe
+    # que les gardes (leurs 403/413/429 portent aussi les en-têtes).
+    app.add_middleware(SecurityHeadersMiddleware)
     # GAP-61.a : sans cette couche, request.client reflète l'IP du conteneur
     # Traefik, identique pour tous les visiteurs, ce qui viderait caller_key()
     # de son utilité pour les appelants anonymes. REV-299a : X-Forwarded-For

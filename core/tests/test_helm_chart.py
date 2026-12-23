@@ -44,6 +44,7 @@ ALLOWED_DIFF = {
     "CORE_DUCKDB_MEMORY_LIMIT": "chart = préréglage standard (1GB) ; défaut compose = mini (512MB)",
     "CORE_IDENTITY_SYNC_CLIENT_SECRET": "worker seul (synchro Keycloak, file maintenance) ; vidé dans etl-worker",
     "GEOSTUDIO_VERSION": "calculé : tag d'image du release (compose : variable d'opérateur)",
+    "CORE_CSP_MODE": "chart = enforce comme l'overlay prod (REV-432) ; compose de base (dev) = report-only",
 }
 # compose service -> (workload suffixe, valeurs --set pour l'activer)
 WORKLOADS = {
@@ -230,7 +231,10 @@ def test_shell_security_headers_follow_the_csp_mode():
     main, embed = data["security-headers.conf"], data["security-headers-embed.conf"]
     assert "Strict-Transport-Security" in main and "Strict-Transport-Security" in embed
     assert "add_header X-Frame-Options DENY always;" in main
-    assert "add_header Content-Security-Policy-Report-Only " in main
+    # REV-432 : CSP en `enforce` par défaut, HSTS sur les sous-domaines, `base-uri 'none'`.
+    assert "add_header Content-Security-Policy " in main
+    assert "includeSubDomains" in main and "includeSubDomains" in embed
+    assert "base-uri 'none'" in main and "form-action 'self'" in main
     assert "frame-ancestors 'none'" in main
     assert "X-Frame-Options" not in embed and "frame-ancestors" not in embed
     # D6 : /sandbox/ (frame des extensions) encadrable par le shell et par /embed/ chez un
@@ -240,6 +244,10 @@ def test_shell_security_headers_follow_the_csp_mode():
     assert "'self'" not in sandbox
     assert "script-src http://localhost https:;" in sandbox
     assert "sandbox allow-scripts" in sandbox and "default-src 'none'" in sandbox
+    assert (
+        "add_header Content-Security-Policy-Report-Only "
+        in (headers("config.CORE_CSP_MODE=report-only")["security-headers.conf"])
+    )
     enforced_all = headers(
         "config.CORE_CSP_MODE=enforce",
         "ingress.enabled=true",

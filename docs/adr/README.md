@@ -84,6 +84,7 @@ plus.
 | [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | acceptée | ADR 0040, issue #283 |
 | [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | acceptée | ADR 0040, issue #281 |
 | [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
+| [0045](0045-analyse-antivirus-clamav-optionnelle.md) | Analyse antivirus des téléversements : ClamAV optionnel en service séparé | acceptée | REV-451 |
 | [0046](0046-wfs-t-hors-perimetre.md) | WFS transactionnel (WFS-T) hors périmètre : une seule voie d'écriture, OGC API Features Part 4 | acceptée | plan post-nuit, I05 |
 
 Le numéro 0023 est réservé (ARC-31 hors ligne, cf. ADR 0028 ; 0026 = ARC-35, temps réel), 0034 et

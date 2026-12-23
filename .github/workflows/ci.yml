@@ -508,6 +508,10 @@ jobs:
           KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
+          MINIO_APP_PASSWORD=ciminioapppassword
+          MINIO_EXPORT_PASSWORD=ciminioexportpassword
+          MINIO_CDC_PASSWORD=ciminiocdcpassword
+          MINIO_TITILER_PASSWORD=ciminiotitilerpassword
           KC_PASSWORD=ci-keycloak-password
           CORE_AUTH_MODE=oidc
           CORE_SECRETS_MASTER_KEY=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
@@ -590,6 +594,10 @@ jobs:
           KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
+          MINIO_APP_PASSWORD=ciminioapppassword
+          MINIO_EXPORT_PASSWORD=ciminioexportpassword
+          MINIO_CDC_PASSWORD=ciminiocdcpassword
+          MINIO_TITILER_PASSWORD=ciminiotitilerpassword
           KC_PASSWORD=ci-keycloak-password
           CORE_AUTH_MODE=mock
           CORE_ENV=development

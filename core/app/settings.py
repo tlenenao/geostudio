@@ -194,6 +194,8 @@ class Settings(BaseSettings):
     s3_tileset3d_bucket: str = "geostudio-tileset3d"
     s3_uploads_bucket: str = "geostudio-uploads"
     titiler_url: str = "http://titiler:8000"
+    # REV-451 : clamd (profil compose `antivirus`), `hôte:port` ; vide = aucune analyse.
+    core_clamav_address: str = ""
 
     # --- plafonds : import, export, tuiles, audit, quotas ---
     core_upload_max_bytes: PositiveInt = 512 * _MIB

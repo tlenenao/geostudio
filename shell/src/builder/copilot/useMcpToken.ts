@@ -76,7 +76,11 @@ export function useMcpToken(): () => Promise<string> {
     const cached = cachedRef.current;
     if (cached && Date.now() < cached.expiresAt) return cached.accessToken;
 
-    const user = await oidc.signinSilent({ scope: MCP_SCOPE, forceIframeAuth: true });
+    const user = await oidc.signinSilent({
+      scope: MCP_SCOPE,
+      forceIframeAuth: true,
+      nonce: crypto.randomUUID(), // REV-422
+    });
     if (!user?.access_token) {
       throw new Error(t("copilot.mcpTokenError"));
     }

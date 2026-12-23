@@ -1,6 +1,6 @@
 # Auto-évaluation de sécurité GeoStudio 1.0
 
-<!-- asvs: conforme=135 partiel=71 non-conforme=15 non-applicable=32 -->
+<!-- asvs: conforme=176 partiel=42 non-conforme=3 non-applicable=32 -->
 
 ## Déclaration
 
@@ -33,8 +33,8 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
 ## Résultats
 
 - ASVS niveau 2 : 253 exigences évaluées, décompte en commentaire de tête de page (recalculé par
-  `core/tests/test_security_self_assessment.py`) : 135 conformes, 71 partielles,
-  15 non conformes, 32 non applicables.
+  `core/tests/test_security_self_assessment.py`) : 176 conformes, 42 partielles,
+  3 non conformes, 32 non applicables.
 - Alertes CodeQL, Dependabot et secret scanning : la porte V7 exige **0 alerte ouverte** au tag ; une alerte
   rejetée l'est avec une justification écrite dans GitHub. État constaté le 2026-12-08 : voir « Écarts
   connus » (deux alertes ouvertes à traiter avant le tag).
@@ -51,39 +51,25 @@ chaque exigence sont dans la [matrice](asvs-l2.md). « post-1.0 » : écart assu
 
 | Exigences | Suivi |
 |---|---|
-| partiel : V6.3.2 | REV-414 |
 | partiel : V13.4.5 | REV-414, REV-452 |
-| partiel : V10.4.6, V10.4.7, V10.7.1 | REV-415 |
+| partiel : V10.4.6, V10.7.1 | REV-415 |
 | partiel : V16.4.2 | REV-416 |
-| non conforme : V6.1.2, V6.2.4, V6.2.5, V6.2.11, V6.2.12 ; partiel : V6.2.3, V6.2.9 | REV-418 |
-| non conforme : V6.3.3 ; partiel : V6.5.5, V6.8.4, V10.3.4 | REV-419 |
+| partiel : V6.1.2, V6.2.3, V6.2.11, V6.2.12 | REV-418 |
+| partiel : V6.3.3 | REV-419 |
 | partiel : V6.4.1, V7.4.3, V7.5.1, V7.5.2, V7.6.1, V7.6.2 | REV-420 |
-| non conforme : V10.4.5 ; partiel : V6.3.4, V7.3.2, V10.4.1, V10.4.4, V10.4.8, V10.4.11 | REV-421 |
-| partiel : V10.5.1, V10.5.3, V10.5.4 | REV-422 |
-| partiel : V7.2.4, V7.4.1 | REV-423 |
-| partiel : V11.2.3, V11.6.1 | REV-425 |
+| partiel : V7.2.4 | REV-423 |
 | partiel : V15.1.3 | REV-427 |
-| non conforme : V16.1.1 ; partiel : V16.2.2, V16.2.3, V16.2.5 | REV-429 |
-| non conforme : V16.3.1 ; partiel : V16.2.1, V16.3.2, V16.3.3, V16.3.4 | REV-430 |
+| partiel : V16.2.1, V16.3.4 | REV-430 |
 | partiel : V15.3.6 | REV-431 |
-| partiel : V3.4.1, V3.4.3, V3.4.4, V3.4.6 | REV-432 |
-| non conforme : V3.3.3 ; partiel : V3.3.1 | REV-433 |
-| non conforme : V4.1.2 ; partiel : V12.1.1, V12.1.2 | REV-434 |
 | partiel : V4.1.1 | REV-435 |
 | partiel : V4.2.1, V13.4.4 | REV-436 |
 | partiel : V1.3.6, V13.2.4, V13.2.5 | REV-437 |
-| partiel : V13.2.2, V13.3.2 | REV-438 |
-| partiel : V14.3.2 | REV-441 |
-| partiel : V1.3.4, V5.2.2 | REV-443 |
 | partiel : V1.3.7 | REV-444, REV-449 |
 | partiel : V1.3.11 | REV-445 |
-| partiel : V1.5.1 | REV-446 |
 | partiel : V2.3.2 | REV-447 |
 | partiel : V2.2.1 | REV-449 |
-| non conforme : V5.4.3 | REV-451 |
-| partiel : V15.2.3 | REV-452 |
-| partiel : V5.2.1 | REV-453 |
-| non conforme : V12.3.3, V12.3.4, V13.2.1 ; partiel : V1.1.1, V3.5.4, V8.4.1, V10.1.1, V10.4.2, V12.3.1, V13.3.1, V16.4.3 | post-1.0 |
+| partiel : V5.4.3 | REV-451 |
+| non conforme : V12.3.3, V12.3.4, V13.2.1 ; partiel : V1.1.1, V3.3.1, V3.4.6, V3.5.4, V8.4.1, V10.1.1, V10.4.2, V12.3.1, V13.3.1, V14.3.2, V16.4.3 | post-1.0 |
 
 ### Alertes de sécurité ouvertes (constat du 2026-12-08)
 

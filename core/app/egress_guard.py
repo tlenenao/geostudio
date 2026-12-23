@@ -8,6 +8,7 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 
+from app import observability
 from app.net_pin import ValidatedIp
 from app.settings import get_settings
 
@@ -60,21 +61,33 @@ def check_url(
     allow_internal_endpoints: frozenset[tuple[str, int]] = frozenset(),
 ) -> ValidatedIp:
     parsed = urlparse(url)
+
+    def deny(message: str) -> Exception:
+        # REV-430 : refus journalisé ; motif sans sa partie variable (l'URL peut porter des
+        # identifiants), hôte seul.
+        observability.security_event(
+            "egress.denied",
+            host=parsed.hostname,
+            allowlist=allowlist_env,
+            reason=message.split(" : ")[0],
+        )
+        return error(message)
+
     if parsed.scheme.lower() not in {"http", "https"}:
-        raise error(f"schéma d'egress interdit : {parsed.scheme!r}")
+        raise deny(f"schéma d'egress interdit : {parsed.scheme!r}")
     host = parsed.hostname
     if not host:
-        raise error(f"hôte d'egress absent dans l'URL : {url!r}")
+        raise deny(f"hôte d'egress absent dans l'URL : {url!r}")
     try:
         addresses = [ipaddress.ip_address(host)]
     except ValueError:
         try:
             infos = socket.getaddrinfo(host, None)
         except socket.gaierror as exc:
-            raise error(f"hôte non résoluble : {host!r}") from exc
+            raise deny(f"hôte non résoluble : {host!r}") from exc
         addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
     if not addresses:
-        raise error(f"hôte non résoluble : {host!r}")
+        raise deny(f"hôte non résoluble : {host!r}")
     port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
     for ip in addresses:
         # D7b : le couple (hôte, port) nommé explicitement par l'opérateur (fournisseur LLM
@@ -86,14 +99,14 @@ def check_url(
         ):
             continue
         if is_internal(ip):
-            raise error(f"cible réseau interne bloquée : {host!r}")
+            raise deny(f"cible réseau interne bloquée : {host!r}")
     # REV-437 : ports filtrés (80/443 par défaut) sauf couple (hôte, port) nommé par
     # l'opérateur ; allowlist d'instance appliquée en plus de celle du domaine.
     if (host, port) not in allow_internal_endpoints and str(port) not in allowlist(
         "core_egress_allowed_ports"
     ):
-        raise error(f"port d'egress interdit : {port}")
+        raise deny(f"port d'egress interdit : {port}")
     for allowed in (allowlist(allowlist_env), allowlist("core_egress_allowlist")):
         if allowed and host not in allowed:
-            raise error(f"hôte hors allowlist d'egress : {host!r}")
+            raise deny(f"hôte hors allowlist d'egress : {host!r}")
     return ValidatedIp(str(addresses[0]), [str(a) for a in addresses])  # REV-273d
