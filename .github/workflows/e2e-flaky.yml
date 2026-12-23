@@ -1,0 +1,71 @@
+name: E2E flaky
+
+# T05 (V10) : chaque nuit, la suite E2E mock (même config que la CI, retries: 0, quarantaine
+# exclue) est rejouée trois fois par test. Un test qui passe ET échoue sur ces répétitions est
+# instable : scripts/detect-flaky-e2e.mjs l'écrit dans le résumé du run comme entrée de
+# quarantaine PROPOSÉE (owner/ticket vides, à compléter par un humain avant d'éditer
+# e2e/quarantine.json). Un instable ou un rejeu cassé ouvre ou complète l'issue « e2e-flaky ».
+on:
+  schedule:
+    - cron: "47 1 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-flaky
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run build:export-runtime
+      - run: npx playwright install --with-deps chromium
+      # Les rouges sont lus dans le rapport, pas dans le code de sortie : un rouge constant est un
+      # vrai défaut que la CI voit déjà, seul l'instable est proposé en quarantaine.
+      - name: Rejeu de la suite (3 répétitions par test)
+        run: npx playwright test --repeat-each=3 --reporter=json > flaky-report.json || true
+      - name: Instables et quarantaine proposée
+        run: node scripts/detect-flaky-e2e.mjs flaky-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-flaky-report
+          path: shell/flaky-report.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  notify:
+    needs: replay
+    # always() : un timeout ou une annulation du rejeu notifie aussi, failure() ne le voit pas.
+    if: always() && github.event_name == 'schedule' && needs.replay.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Ouvrir ou compléter l'issue e2e-flaky
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NOTIFY_LABEL: e2e-flaky
+          NOTIFY_TITLE: Tests E2E instables au rejeu nocturne
+        run: scripts/ci/notify-drill-failure.sh

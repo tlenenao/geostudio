@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Nightly E2E flaky detection** (`e2e-flaky.yml`, `shell/scripts/detect-flaky-e2e.mjs`): the mock E2E suite is
+  replayed three times per test; tests that both pass and fail are proposed for quarantine (owner and ticket left
+  blank for a human) and open or update the `e2e-flaky` issue.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

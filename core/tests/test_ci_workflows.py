@@ -282,3 +282,20 @@ def test_workflow_audit_job_runs_actionlint_and_zizmor():
     assert f"{image} " in run, "même image actionlint qu'en pre-commit"
     assert re.search(r"uvx zizmor==\d+\.\d+\.\d+ --offline --min-severity medium \.github/", run)
     assert (REPO / ".github/zizmor.yml").is_file()
+
+
+def test_e2e_flaky_replays_nightly_and_proposes_quarantine():
+    # T05 (V10) : rejeu nocturne de l'E2E mock en --repeat-each, instables proposés en
+    # quarantaine (jamais écrits dans e2e/quarantine.json), échec notifié par issue.
+    wf = _load("e2e-flaky.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert wf["permissions"] == {}
+    steps = wf["jobs"]["replay"]["steps"]
+    runs = " ".join(s.get("run", "") for s in steps)
+    assert "--repeat-each=" in runs and "--reporter=json" in runs
+    assert "scripts/detect-flaky-e2e.mjs" in runs
+    assert "${{" not in runs
+    notify = wf["jobs"]["notify"]
+    assert "schedule" in notify["if"] and notify["permissions"]["issues"] == "write"
+    assert "notify-drill-failure.sh" in " ".join(s.get("run", "") for s in notify["steps"])
