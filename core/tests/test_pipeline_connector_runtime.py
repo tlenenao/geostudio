@@ -868,6 +868,7 @@ def test_materialize_blob_connector_builds_aws_credentials_and_splits_path(
     captured: dict = {}
     _patch_blob_internals(monkeypatch, captured)
     monkeypatch.setattr("socket.getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))])
+    monkeypatch.setenv("CORE_EGRESS_ALLOWED_PORTS", "443,9000")  # REV-437 : port MinIO
 
     params = ReaderConnectorBlobParams(
         secretName="s3-secret", path="s3://bucket/prefix/data.csv", format="csv"
@@ -1461,6 +1462,7 @@ def test_materialize_blob_connector_pins_the_s3_endpoint_resolver(
     captured: dict = {}
     _patch_blob_internals(monkeypatch, captured)
     monkeypatch.setattr("socket.getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))])
+    monkeypatch.setenv("CORE_EGRESS_ALLOWED_PORTS", "443,9000")  # REV-437 : port MinIO
     connector_runtime.materialize_blob_connector(
         conn,
         secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
