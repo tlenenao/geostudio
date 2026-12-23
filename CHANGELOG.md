@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Guided first-use tour (F05, V11)**: a « Visite guidée » button on the Get started panel walks new creators
+  through Home, Create, Data and Ctrl+K, and ends on the template gallery (`/create`).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
