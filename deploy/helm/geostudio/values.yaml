@@ -148,8 +148,6 @@ config:
   CORE_TILESET3D_MAX_TOTAL_BYTES: "21474836480"
   CORE_TILE_AGG_MAX_ZOOM: "7"
   CORE_TILE_CACHE_BYTES: "67108864"
-  # REV-494 : cache de tuiles partagé entre réplicas (table UNLOGGED) ; 0 = éteint, à poser si core.replicas > 1.
-  CORE_TILE_CACHE_SHARED_BYTES: "0"
   # AUD-101 : en production, restreindre au sous-réseau du reverse-proxy ; toute machine de cette plage peut forger X-Forwarded-For.
   CORE_TRUSTED_PROXIES: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
   CORE_UPLOAD_MAX_BYTES: ""

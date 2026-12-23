@@ -15,8 +15,9 @@
 # la CRÉATION de la ligne `users` (core/app/auth/dependency.py, bootstrap_admin /
 # bootstrap_analyst) : le reset --auth oidc doit donc précéder la première
 # connexion. Un nouvel utilisateur OIDC reçoit par défaut le rôle `CORE_DEFAULT_ROLE` (`reader`).
-# La course du premier login (500 sur requêtes concurrentes) est corrigée depuis 892625a2f
-# (REV-413, test core/tests/test_users_create_race.py) : aucun réessai nécessaire.
+# Course connue du cœur : la première connexion peut produire un 500 sur une
+# requête (get_or_create_user, UniqueViolation, core/app/users/repository.py:58) ;
+# se reconnecter / réessayer avant de lancer --set-roles.
 # Idempotent : un utilisateur existant est conservé, son mot de passe réaffirmé.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

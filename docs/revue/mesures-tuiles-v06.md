@@ -42,37 +42,3 @@ Sortie du script : `P4 ✗` sur « en cache p95 31 ms ≥ 30 » et « débit 40.
 Commande : `cd core && DATABASE_URL=postgresql+psycopg://gis:gis@localhost:5433/gs_v1_std_live
 CORE_AUTH_MODE=mock CORE_ENV=development CORE_SECRETS_MASTER_KEY=<clé de test>
 uv run python scripts/measure_tiles.py --rows 100000 --seconds 5`.
-
-## Plafond de 5000 entités par tuile, mesuré à 50k et 500k (O06, REV-412)
-
-Rejouable : `core/scripts/measure_tile_cap.py` (gardé par `core/tests/test_measure_tile_cap.py`).
-Semis de `measure_tiles` (points uniformes sur la France, graine fixe) + index GiST ; chaque tuile
-couvrant l'emprise rejoue la décision de la route avec ses propres requêtes SQL (sonde bornée,
-agrégation `point_count`, plafond `MAX_TILE_FEATURES`). Mesure du 2026-12-23 sur PostgreSQL 16
-(conteneur `gs-plan-A-pg`), `CORE_TILE_AGG_MAX_ZOOM=7` (défaut).
-
-| entités | zoom | tuiles | agrégées | tronquées | entités représentées |
-|---|---|---|---|---|---|
-| 50000 | 0 | 1 | 1 | 0 | 50000 (100.0 %) |
-| 50000 | 5 | 4 | 3 | 0 | 50000 (100.0 %) |
-| 50000 | 7 | 30 | 0 | 0 | 50002 (100.0 %) |
-| 50000 | 8 | 100 | 0 | 0 | 50002 (100.0 %) |
-| 50000 | 10 | 1406 | 0 | 0 | 50005 (100.0 %) |
-| 500000 | 0 | 1 | 1 | 0 | 500000 (100.0 %) |
-| 500000 | 5 | 4 | 4 | 0 | 500000 (100.0 %) |
-| 500000 | 7 | 30 | 25 | 0 | 500000 (100.0 %) |
-| 500000 | 8 | 100 | 0 | 68 | 442951 (88.6 %) |
-| 500000 | 10 | 1406 | 0 | 0 | 500031 (100.0 %) |
-
-Lecture :
-
-- Jusqu'à z7 inclus, aucune entité n'est perdue : les tuiles denses sont agrégées et la somme des
-  `point_count` vaut exactement le nombre d'entités ; à z5, 500k se distingue de 50k d'un facteur 10
-  exact côté cœur (le reliquat M1 de REV-412, comptage `queryRenderedFeatures` côté navigateur, ne
-  porte que sur la mesure E2E, pas sur les tuiles).
-- Au premier zoom brut (z8), 500k entités sur la France saturent 68 tuiles sur 100 à 5000 entités :
-  11,4 % des entités ne sont pas dessinées (en-tête `X-Tile-Truncated`, badge « Tuile tronquée »).
-  À z10, plus aucune tuile ne dépasse le plafond. `CORE_TILE_AGG_MAX_ZOOM=8` supprime la troncature
-  à z8 pour ce semis (68 tuiles agrégées, 500 000 entités représentées, z9 sans troncature).
-- Les quelques entités en trop des tuiles brutes (50002, 500031) sont des points posés sur l'arête
-  de deux tuiles, présents dans les deux enveloppes : double comptage de la mesure, pas une perte.

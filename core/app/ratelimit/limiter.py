@@ -145,13 +145,10 @@ def ip_bucket(host: str | None) -> str:
 # AVANT l'authentification) ne fait confiance qu'à ce registre : un jeton jamais validé est
 # compté sur l'IP, donc varier le jeton ne donne plus de budget neuf, et tous les jetons
 # rafraîchis d'un même utilisateur partagent un budget. Aucune validation ici (pas de JWKS).
-# REV-404 : backend Postgres = registre partagé entre réplicas, dans rate_limit_counters
-# (key_hash = SHA-256 de l'en-tête, grp = "verified:<sujet>", window_start = minute
-# d'expiration : la purge à 60 s du limiteur emporte les entrées expirées). Le registre local
-# sert de cache ; base injoignable = repli local (jeton compté sur l'IP ailleurs).
+# ponytail: registre par process ; sur un autre réplica, la 1re requête d'un jeton est
+# comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
 _VERIFIED_MAX = 10_000
 _VERIFIED_TTL_S = 300.0
-_VERIFIED_GRP = "verified:"
 _verified: OrderedDict[str, tuple[str, float]] = OrderedDict()
 _verified_lock = threading.Lock()
 
@@ -160,74 +157,22 @@ def _token_digest(auth_header: str) -> str:
     return hashlib.sha256(auth_header.encode()).hexdigest()
 
 
-def _remember_local(key: str, subject: str, expires: float) -> None:
+def remember_verified_caller(auth_header: str, subject: str) -> None:
+    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user)."""
+    key = _token_digest(auth_header)
     with _verified_lock:
-        _verified[key] = (subject, expires)
+        _verified[key] = (subject, time.monotonic() + _VERIFIED_TTL_S)
         _verified.move_to_end(key)
         while len(_verified) > _VERIFIED_MAX:
             _verified.popitem(last=False)
 
 
-def remember_verified_caller(auth_header: str, subject: str) -> None:
-    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user). Backend
-    Postgres : I/O bloquante, à appeler hors boucle d'événements."""
-    key = _token_digest(auth_header)
-    now = time.monotonic()
-    with _verified_lock:
-        known = _verified.get(key)
-    # Écriture partagée au plus une fois par demi-TTL et par réplica pour un même jeton.
-    if known is not None and known[0] == subject and known[1] - now > _VERIFIED_TTL_S / 2:
-        return
-    _remember_local(key, subject, now + _VERIFIED_TTL_S)
-    engine = shared_engine()
-    if engine is None:
-        return
-    try:
-        with engine.begin() as conn:
-            conn.execute(text("SET LOCAL statement_timeout = 250"))
-            conn.execute(
-                text(
-                    "INSERT INTO rate_limit_counters (key_hash, grp, window_start, hits) "
-                    "VALUES (:k, :g, :w, 1) ON CONFLICT DO NOTHING"
-                ),
-                {
-                    "k": key,
-                    "g": _VERIFIED_GRP + subject,
-                    "w": int((time.time() + _VERIFIED_TTL_S) // _WINDOW_SECONDS),
-                },
-            )
-    except Exception:  # noqa: BLE001 - le registre partagé ne bloque jamais l'authentification
-        logger.warning("ratelimit: registre partagé indisponible", exc_info=True)
-
-
 def _verified_subject(auth_header: str) -> str | None:
-    key = _token_digest(auth_header)
     with _verified_lock:
-        entry = _verified.get(key)
-    if entry is not None and entry[1] >= time.monotonic():
-        return entry[0]
-    engine = shared_engine()
-    if engine is None:
+        entry = _verified.get(_token_digest(auth_header))
+    if entry is None or entry[1] < time.monotonic():
         return None
-    try:
-        with engine.begin() as conn:
-            conn.execute(text("SET LOCAL statement_timeout = 250"))
-            row = conn.execute(
-                text(
-                    "SELECT grp, window_start FROM rate_limit_counters "
-                    "WHERE key_hash = :k AND grp LIKE :g AND window_start > :w "
-                    "ORDER BY window_start DESC LIMIT 1"
-                ),
-                {"k": key, "g": _VERIFIED_GRP + "%", "w": int(time.time() // _WINDOW_SECONDS)},
-            ).first()
-    except Exception:  # noqa: BLE001 - repli sur l'IP
-        logger.warning("ratelimit: registre partagé indisponible", exc_info=True)
-        return None
-    if row is None:
-        return None
-    subject = str(row[0]).removeprefix(_VERIFIED_GRP)
-    _remember_local(key, subject, time.monotonic() + _VERIFIED_TTL_S / 2)
-    return subject
+    return entry[0]
 
 
 def caller_key(
@@ -237,9 +182,9 @@ def caller_key(
     path: str | None = None,
 ) -> str:
     """Clé d'appelant : le sujet d'un jeton déjà validé par l'authentification
-    (SEC-07, partagé entre réplicas en backend Postgres : I/O bloquante), sinon l'IP
-    réelle (/64 en IPv6) — jamais l'en-tête brut, qui donnait un budget neuf à chaque faux
-    jeton. Exceptions : webhook-trigger (IP + chemin), share-link et public-submit (IP seule)."""
+    (SEC-07), sinon l'IP réelle (/64 en IPv6) — jamais l'en-tête brut, qui
+    donnait un budget neuf à chaque faux jeton. Exceptions : webhook-trigger
+    (IP + chemin), share-link et public-submit (IP seule)."""
     bucket = ip_bucket(client_host)
     if group == "public-submit":
         return f"submit:{bucket}"

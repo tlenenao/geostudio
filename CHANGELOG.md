@@ -12,9 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Network flows, data classification and cost budgets (O09, REV-439, REV-427)** (`docs/securite/flux-et-donnees.md`):
   inbound/internal/outbound flows, four sensitivity levels with their protection requirements, and every costly
   function with its rate-limit group, server bound and client timeout; completeness enforced by CI.
-- **Shared tile cache (O06, REV-494)**: optional second level of the MVT tile cache shared between
-  processes and replicas (`CORE_TILE_CACHE_SHARED_BYTES`, UNLOGGED table `tile_cache_entries`, migration
-  0321), off by default; `core/scripts/measure_tile_cap.py` measures the 5000-feature tile cap at 50k/500k.
 - **PITR restore drill (O04)** (`scripts/replay/pitr-drill.sh`, job `pitr` of `restore-drill.yml`): weekly
   point-in-time restore on the real WAL-archiving overlay, from the encrypted archive only; fails if a row written
   after the target survives.
@@ -42,8 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
   `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
   `scripts/replay/ha-k8s.sh`.
-- **Rate limit across replicas (O07, REV-404)**: with `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one
-  `core` replica is counted on its user on every replica (registry shared in `rate_limit_counters`), not on the IP.
 - **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
   it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
 - **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
