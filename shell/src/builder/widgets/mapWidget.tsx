@@ -410,7 +410,7 @@ export function registerMapWidget(): void {
         const view = handle.current;
         if (!view) return;
         lastFittedDataSourceId.current = dataSourceId;
-        view.fitBounds(bbox, { onlyIfUntouched: true });
+        view.fitBounds(bbox);
       }, [url, records, mapReady, dataSourceId, authorSetView]);
 
       if (ctx.data?.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;

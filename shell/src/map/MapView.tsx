@@ -58,14 +58,9 @@ export type MapViewHandle = {
     instant?: boolean,
   ) => void;
   highlight: (geometry: unknown | null) => void;
-  // `onlyIfUntouched` : auto-cadrage — ignoré dès que l'utilisateur a touché la carte.
-  // MapLibre `fitBounds` → `flyTo` → `stop()` annule un glisser en cours SANS émettre
-  // `moveend` (HandlerManager.stop sans allowEndAnimation) : l'emprise du geste était
-  // perdue et la vue partait en vol vers le cadrage (contexte d'emprise, E2E
-  // analytics-context « map extent reactivity » intermittent).
   fitBounds: (
     bbox: [number, number, number, number],
-    opts?: { padding?: number; maxZoom?: number; onlyIfUntouched?: boolean },
+    opts?: { padding?: number; maxZoom?: number },
   ) => void;
 };
 
@@ -204,7 +199,6 @@ export const MapView = forwardRef<
   // alone can fire while a tileset is still missing from the capture.
   const idleRef = useRef(false);
   const readyFiredRef = useRef(false);
-  const userTouchedRef = useRef(false);
   const loadedTilesetsRef = useRef<Set<string>>(new Set());
   // Popup ouvert (état, reprojection, fermeture, pièces jointes, schéma).
   const {
@@ -473,12 +467,6 @@ export const MapView = forwardRef<
       );
     };
     map.on("idle", scheduleLabelRefresh);
-    const markTouched = () => {
-      userTouchedRef.current = true;
-    };
-    map.on("mousedown", markTouched);
-    map.on("touchstart", markTouched);
-    map.on("wheel", markTouched);
     map.on("moveend", () => {
       const bounds = map.getBounds().toArray().flat() as [number, number, number, number];
       publishViewport({ zoom: map.getZoom(), bounds }, map);
@@ -662,8 +650,7 @@ export const MapView = forwardRef<
             : { type: "FeatureCollection", features: [] },
         );
       },
-      fitBounds: (bbox, { onlyIfUntouched, ...opts } = {}) => {
-        if (onlyIfUntouched && userTouchedRef.current) return;
+      fitBounds: (bbox, opts) => {
         mapRef.current?.fitBounds(
           [
             [bbox[0], bbox[1]],

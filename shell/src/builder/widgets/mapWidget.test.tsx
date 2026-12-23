@@ -1192,8 +1192,7 @@ test("ajuste automatiquement la vue à l'emprise des enregistrements chargés (D
   );
   await screen.findByTestId("mapview");
   await waitFor(() => expect(fitBoundsSpy).toHaveBeenCalledTimes(1));
-  // Auto-cadrage : ne doit jamais écraser un geste utilisateur (cf. MapView `onlyIfUntouched`).
-  expect(fitBoundsSpy).toHaveBeenCalledWith([1, 10, 3, 20], { onlyIfUntouched: true });
+  expect(fitBoundsSpy).toHaveBeenCalledWith([1, 10, 3, 20]);
 });
 
 // I1 de la revue finale : SP-A4 (auto-cadrage) et SP-A29 (contexte
