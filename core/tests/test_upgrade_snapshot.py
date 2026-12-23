@@ -273,3 +273,11 @@ def test_cli_exit_codes_and_versioned_exemptions(pg_engine, schema, tmp_path, te
     r = subprocess.run([sys.executable, script, "verify", dsn, str(out)], capture_output=True,
                        text=True, cwd=cwd, env=env)  # fmt: skip
     assert r.returncode == 1 and "zz_vanished : table disparue" in r.stderr
+
+
+def test_keycloak_runtime_tables_are_excluded_but_business_tables_never_are():
+    """Les sessions et la découverte de cluster de Keycloak changent à chaque démarrage ; aucune
+    table métier n'a le droit de se cacher derrière cette exclusion."""
+    assert us.KEYCLOAK_RUNTIME <= us.EXCLUDED
+    assert not (us.EXCLUDED & us.NEVER_VOLATILE)
+    assert not (us.KEYCLOAK_RUNTIME & set(COMPARED_TABLES))

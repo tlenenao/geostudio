@@ -33,7 +33,12 @@ import sys
 
 from sqlalchemy import create_engine, text
 
-EXCLUDED = {"alembic_version", "spatial_ref_sys"}
+# État d'exécution de Keycloak, qui partage la base : découverte de cluster JGroups et sessions
+# hors ligne, réécrits par la simple marche de la stack (la montée N-1 → N rejoue une connexion
+# OIDC). Ce n'est pas une donnée GeoStudio ; les comptes et la configuration de Keycloak, eux,
+# restent comparés (mesuré sur le run « Upgrade test » du 2026-12-23 : seuls ces trois écarts).
+KEYCLOAK_RUNTIME = {"jgroups_ping", "offline_client_session", "offline_user_session"}
+EXCLUDED = {"alembic_version", "spatial_ref_sys"} | KEYCLOAK_RUNTIME
 EXCLUDED_PREFIXES = ("procrastinate_",)  # file de jobs : état de la file, pas de la donnée
 # Tables dont le contenu change légitimement quand la stack tourne : comptage seul (jamais de
 # baisse, sauf PURGED). Chaque entrée est justifiée ; users/tenants/items/collections n'y
