@@ -46,11 +46,13 @@ def test_load_rows_parses_valid_jsonl(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("status", ["not_a_real_status", "planned_otb", "unknown"])
+@pytest.mark.parametrize(
+    "status", ["not_a_real_status", "planned_otb", "unknown", "license_blocked"]
+)
 def test_load_rows_rejects_unknown_coverage_status(tmp_path, status):
     """E02 : la piste Orfeo ToolBox est close (3 lignes reclassées out_of_scope) —
     `planned_otb` n'est plus un statut admis. E03 : les 3 `unknown` sont tranchés,
-    le statut disparaît."""
+    le statut disparaît. E04 : idem pour les 10 `license_blocked`."""
     path = tmp_path / "matrice.jsonl"
     _write_jsonl(
         path,
@@ -298,3 +300,33 @@ def test_committed_matrix_has_no_unknown_and_e03_rows_are_justified():
     for name in ("NLPClassifier", "NLPTrainer", "TrimbleUnityConnector"):
         assert rows[name].coverage_status == "out_of_scope"
         assert "E03" in rows[name].notes
+
+
+E04_ROWS = (
+    "Autodesk AutoCAD DWG",
+    "Esri Geodatabase (ArcSDE, entreprise)",
+    "ER Mapper ECW",
+    "RIEGL Laser Scan Database (RDB)",
+    "Autodesk Revit",
+    "Extensis MrSID",
+    "IBMMQConnector",
+    "ProjectWiseWSGConnector",
+    "CityEngineModelGenerator",
+    "RCaller",
+)
+
+
+def test_committed_matrix_has_no_license_blocked_and_e04_rows_are_justified():
+    """E04 : les 10 `license_blocked` sont réexaminés — aucune alternative sous
+    licence compatible n'existe, retrait définitif (out_of_scope) documenté avec
+    un contournement."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = {
+        r.fme_transformer: r
+        for r in load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    }
+    assert not [r for r in rows.values() if r.coverage_status == "license_blocked"]
+    for name in E04_ROWS:
+        assert rows[name].coverage_status == "out_of_scope"
+        assert "E04" in rows[name].notes
+        assert "Contournement" in rows[name].notes
