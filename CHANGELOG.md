@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Extension template (X05)**: `examples/extension-template/` (manifest, widget, README) and a conformance test
+  (`core/tests/test_extension_template_conformance.py`) checking every `examples/*/manifest.json` against the v2
+  component manifest (ADR 0042), the SRI of `widget.js` and its declared tag, events and actions.
 - **Outgoing webhooks v2 (X04)**: signing secret rotation (`POST /v1/webhooks/{id}/rotate-secret`, migration 0321;
   the previous secret also signs `X-GeoStudio-Signature-Previous`/`-V2-Previous` during a grace period), delivery log
   filterable by status with the sent body, and an `/admin/webhooks` page (log, replay, rotation).

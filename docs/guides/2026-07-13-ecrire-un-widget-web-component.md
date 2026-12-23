@@ -8,6 +8,41 @@ vous voulez, activés par un administrateur de la plateforme depuis
 référence utilisé par les tests de bout en bout du projet — copiez-le comme
 point de départ.
 
+## Partir du gabarit
+
+[`examples/extension-template/`](https://github.com/tlenenao/geostudio/blob/main/examples/extension-template/)
+est un gabarit minimal : une prop texte, une source de données, un événement `selected` et une action
+`refresh`. Copiez-le, renommez l'id et le tag, puis suivez son `README.md`.
+
+Vous écrivez un manifeste **v1** (voir plus bas). Le cœur le lit comme un **manifeste de composant v2**
+(ADR 0042) par une fonction pure, sans migration. Voici ce que v2 en retient :
+
+| v1 | v2 |
+|---|---|
+| `label` | `label.fr` et `label.en` (même texte) |
+| `props` | `props` en JSON Schema (`additionalProperties: false`) |
+| `events`, `actions` | `capabilities.events`/`actions`, sans payload typé |
+| prop `dataSource` | `capabilities.data.sources: "one"` |
+| `tag`, `moduleUrl`, `integrity`, `isolation`, `connectHosts`, `imgHosts`, `permissions` | `runtime` (`kind: "webComponent"`) |
+| `sdkVersion` | `runtime.domContract` |
+
+En v1, un composant tiers ne déclare ni effets, ni sélection, ni accessibilité. Le cœur lui attribue
+donc `capabilities.effects: []`, une sélection désactivée et le rôle a11y `region`.
+
+**Test de conformité.** Placez votre dossier sous `examples/` dans une copie du dépôt, puis lancez
+`cd core && uv run pytest tests/test_extension_template_conformance.py`. Pour chaque
+`examples/*/manifest.json`, le test vérifie six points :
+
+- le manifeste est accepté par `POST /v1/extensions` ;
+- il s'adapte en un manifeste v2 valide (par exemple, un nom d'événement en double est refusé) ;
+- `integrity` est égal au condensat de `widget.js` ;
+- le tag figure dans `customElements.define` ;
+- chaque événement déclaré a un `CustomEvent` ;
+- chaque action déclarée a une méthode.
+
+Les quatre derniers points sont des contrôles textuels. Ils détectent un oubli, mais ne prouvent pas le
+comportement du widget.
+
 ## Le manifeste
 
 ```json
