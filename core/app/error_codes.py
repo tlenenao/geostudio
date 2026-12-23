@@ -12,6 +12,7 @@ from enum import StrEnum
 class ErrorCode(StrEnum):
     # Génériques (repli par statut HTTP et réponses construites par le cœur lui-même).
     BAD_REQUEST = "bad_request"
+    DATABASE_BUSY = "database_busy"
     UNAUTHORIZED = "unauthorized"
     FORBIDDEN = "forbidden"
     NOT_FOUND = "not_found"

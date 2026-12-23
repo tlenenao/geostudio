@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Database busy is a retryable 503 (Z08, REV-405)**: when no pooled connection frees up in time, or a query is
+  cancelled by its bound (`statement_timeout`, `lock_timeout`), the API answers `503 database_busy` with
+  `Retry-After: 5` instead of a 500; other database errors stay 500. New error code `database_busy`.
 - **Live widgets over SSE (Z07, ADR 0026)**: a core collection data source can be set to « En direct »
   (`DataSource.live`); the app opens one read-only SSE stream (`GET /v1/live/collections`) that pushes each
   collection's version, and widgets re-read their usual queries when it changes (60 s polling fallback).

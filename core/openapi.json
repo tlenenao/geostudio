@@ -4494,6 +4494,7 @@
           "cron_must_have_exactly_5_fields",
           "cross_tenant_purge_not_supported",
           "data_view_sensitive_or_admin_collections_manage_required_for_sen",
+          "database_busy",
           "dataset_not_found",
           "datetime_must_be_an_rfc_3339_instant_or_interval",
           "delete_restricted_by_relation_related_records_exist",
