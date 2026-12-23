@@ -293,3 +293,47 @@ def test_the_mcp_actor_of_an_admin_needs_a_second_factor(monkeypatch, session):
         resolve_actor(session, SimpleNamespace(subject="sub-admin", claims={"amr": ["pwd"]}))
     assert exc_info.value.status_code == 403
     assert resolve_actor(session, SimpleNamespace(subject="sub-admin", claims={"amr": ["otp"]}))
+
+
+@pytest.mark.parametrize("privilege", ["admin.users.manage", "compliance.manage"])
+def test_a_custom_role_with_admin_privileges_needs_a_second_factor(monkeypatch, session, privilege):
+    """Revue S05 : un rôle sur mesure porteur de `admin.users.manage` administre sans
+    `is_admin` (set_user_role ne le pose que pour le slug `admin`) : même porte."""
+    from fastapi import HTTPException
+
+    from app.roles.repository import create_role
+    from app.users.repository import set_user_role
+
+    token = _admin_token(monkeypatch, "sub-custom")
+    monkeypatch.setenv("CORE_ADMIN_SUBS", "someone-else")
+    user = dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    role = create_role(
+        session,
+        tenant_id=user.tenant_id,
+        name="Gestion des comptes",
+        privileges=["admin.users.manage"],
+    )
+    set_user_role(
+        session, tenant_id=user.tenant_id, user_id=user.id, role_id=role.id, role_slug=role.slug
+    )
+    assert not user.is_admin
+    with pytest.raises(HTTPException) as exc_info:
+        dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.code == "second_factor_required"
+
+
+def test_a_custom_role_without_admin_privileges_needs_no_second_factor(monkeypatch, session):
+    from app.roles.repository import create_role
+    from app.users.repository import set_user_role
+
+    token = _admin_token(monkeypatch, "sub-custom")
+    monkeypatch.setenv("CORE_ADMIN_SUBS", "someone-else")
+    user = dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    role = create_role(
+        session, tenant_id=user.tenant_id, name="Cartographe", privileges=["maps.manage"]
+    )
+    set_user_role(
+        session, tenant_id=user.tenant_id, user_id=user.id, role_id=role.id, role_slug=role.slug
+    )
+    assert dependency.get_current_user(authorization=f"Bearer {token}", session=session) is not None

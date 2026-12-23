@@ -13,6 +13,8 @@ def test_resolve_actor_applies_oidc_group_claims(monkeypatch):
     )
     monkeypatch.setattr(identity, "get_or_create_user", lambda s, **kw: user)
     monkeypatch.setattr(identity, "apply_from_token_claims", lambda s, **kw: seen.update(kw))
-    token = SimpleNamespace(subject="sub", claims={"groups": ["/sig"], "preferred_username": "u"})
+    # amr otp : la porte du second facteur (S05) n'a alors pas à lire le rôle (session factice).
+    claims = {"groups": ["/sig"], "preferred_username": "u", "amr": ["otp"]}
+    token = SimpleNamespace(subject="sub", claims=claims)
     assert identity.resolve_actor(object(), token) is user
     assert seen == {"tenant_id": "t1", "user_id": "u1", "claims": token.claims}

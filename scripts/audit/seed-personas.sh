@@ -19,6 +19,15 @@
 # requête (get_or_create_user, UniqueViolation, core/app/users/repository.py:58) ;
 # se reconnecter / réessayer avant de lancer --set-roles.
 # Idempotent : un utilisateur existant est conservé, son mot de passe réaffirmé.
+#
+# LIMITE CONNUE (S05/REV-419) : le cœur refuse tout administrateur, ou rôle porteur d'un
+# privilège d'administration, dont le jeton ne porte pas `amr` otp (403 second_factor_required).
+# audit-admin n'a pas d'OTP enrôlé : ses parcours, navigateur (loginOidc) comme API (grant
+# password sur geostudio-e2e, j04/j08/j11), échouent tant que ne sont pas faits (1) un OTP à
+# secret connu enrôlé ici pour audit-admin, (2) une référence `otp` sur l'exécution
+# direct-grant-validate-otp du flux « direct grant », (3) le code TOTP saisi par
+# shell/e2e/journeys/_fixtures/env.ts (formulaire OTP) et passé en `totp` au grant password.
+# Suivi : .superpowers/sdd/plan-B-owner-actions.md (S05).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a; . ./.env; set +a

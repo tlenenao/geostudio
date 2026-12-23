@@ -15,6 +15,8 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.jwks import make_jwks_client
 from app.ratelimit.limiter import remember_verified_caller
+from app.roles.privileges import Privilege
+from app.roles.repository import get_role
 from app.settings import get_settings
 from app.sharing.claim_sync import apply_from_token_claims
 from app.tenants.repository import get_or_create_default_tenant
@@ -203,13 +205,30 @@ def analyst_subs() -> set[str]:
 _SECOND_FACTOR_AMR = frozenset({"otp", "mfa"})
 
 
-def require_second_factor_for_admin(user: User, claims: dict[str, Any]) -> None:
+# Privilèges d'administration hors préfixe `admin.` : réglages d'instance, purge de tenant.
+_ADMIN_TIER_PRIVILEGES = frozenset(
+    {Privilege.SETTINGS_INSTANCE_MANAGE.value, Privilege.COMPLIANCE_MANAGE.value}
+)
+
+
+def _administers(session: Session, user: User) -> bool:
+    """`is_admin` OU un rôle (sur mesure compris) portant un privilège d'administration :
+    set_user_role ne pose `is_admin` que pour le slug `admin` (revue S05)."""
+    if user.is_admin:
+        return True
+    role = get_role(session, tenant_id=user.tenant_id, role_id=user.role_id)
+    return role is not None and any(
+        p.startswith("admin.") or p in _ADMIN_TIER_PRIVILEGES for p in role.privileges
+    )
+
+
+def require_second_factor_for_admin(session: Session, user: User, claims: dict[str, Any]) -> None:
     """Un administrateur n'agit que par un jeton qui prouve un second facteur (ASVS V6.3.3)."""
     amr = claims.get("amr")
     proven = isinstance(amr, list) and any(
         isinstance(m, str) and m in _SECOND_FACTOR_AMR for m in amr
     )
-    if user.is_admin and not proven:
+    if not proven and _administers(session, user):
         raise ApiError(
             403,
             ErrorCode.SECOND_FACTOR_REQUIRED,
@@ -357,7 +376,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         bootstrap_analyst=oidc_claims["sub"] in analyst_subs(),
         locale=oidc_claims.get("locale"),
     )
-    require_second_factor_for_admin(user, oidc_claims)
+    require_second_factor_for_admin(session, user, oidc_claims)
     # ARC-24 (ADR 0022) : appartenances alimentées par les claims, additif, jamais bloquant.
     apply_from_token_claims(session, tenant_id=tenant.id, user_id=user.id, claims=oidc_claims)
     return user

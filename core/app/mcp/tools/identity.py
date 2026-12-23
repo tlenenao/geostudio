@@ -82,7 +82,7 @@ def resolve_actor(session, access_token) -> User:
         bootstrap_admin=access_token.subject in admin_subs(),
         bootstrap_analyst=access_token.subject in analyst_subs(),
     )
-    require_second_factor_for_admin(user, claims)
+    require_second_factor_for_admin(session, user, claims)
     # AUD-096 : mêmes groupes OIDC que le chemin REST (ne lève jamais).
     apply_from_token_claims(session, tenant_id=tenant.id, user_id=user.id, claims=claims)
     return user

@@ -71,7 +71,9 @@ l'e2e-oidc ni de `scripts/replay/` (ils utilisent le compose de base).
   compte, *Signing in*) : il leur est alors demandé à chaque connexion.
 - **Lu par le cœur** : le formulaire OTP porte la référence `otp`, que le mappeur `amr` du scope
   `acr` met dans chaque jeton (reprise de session SSO et refresh compris). Le cœur refuse tout
-  administrateur (y compris promu par l'API, sans le rôle Keycloak) dont le jeton ne la porte pas :
+  administrateur (y compris promu par l'API, sans le rôle Keycloak, et tout rôle sur mesure portant
+  un privilège `admin.*`, `settings.instance.manage` ou `compliance.manage`) dont le jeton ne la
+  porte pas :
   `403 second_factor_required`, sur l'API et sur `/mcp`. `acr` n'est pas utilisé : sans niveaux
   LoA, Keycloak le fixe à 1 (0 sur reprise SSO) quelle que soit la méthode.
 - **Enrôlement** : le jeton de la connexion où l'OTP est configuré ne le prouve pas encore ; le
