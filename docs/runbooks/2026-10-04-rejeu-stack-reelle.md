@@ -28,7 +28,7 @@ Une lettre de REV se ferme dans l'un de ces trois cas, et seulement ceux-là : (
    `run.sh measure-pipeline` : pipeline de 10^6 lignes dans un conteneur `etl-worker` jetable (mêmes bornes mémoire que la prod ; `--preset mini` pour le préréglage mini).
 9. `run.sh rebuild-images` : titiler et otel-lgtm reconstruits.
 10. `run.sh smoke` : `scripts/ci/stack-smoke.sh`, sur une stack remontée en mock.
-11. `run.sh restore-oidc` : **destructif** (`down -v`) : sauvegarde, restauration puis reconnexion OIDC (REV-164). Ne jamais le lancer sur une stack à conserver.
+11. `run.sh restore-oidc` : **destructif** (volumes `pg-data`, `minio-data`, `keycloak-data` seuls, jamais `down -v` ; O03) : sauvegarde, restauration puis reconnexion OIDC (REV-164). Ne jamais le lancer sur une stack à conserver.
 12. `run.sh report` : agrège `.replay-results/<ts>/summary.txt` et les lignes `RESULT` en `report.md`.
 
 ## 4. Table lettres → preuve
@@ -75,4 +75,4 @@ REV-284 (d) et REV-286 (c) : voir `docs/archive/v0/revue/2026-10-04-rejeu-proced
 
 ## 8. Nettoyage
 
-Ne pas laisser la stack tourner : `docker compose down` (jamais `-v` hors `run.sh restore-oidc` voulu), `scripts/audit/stack-reset.sh` pour revenir à l'état de référence, supprimer les bases/conteneurs jetables (`audit-*`).
+Ne pas laisser la stack tourner : `docker compose down` (jamais `-v`), `scripts/audit/stack-reset.sh` pour revenir à l'état de référence, supprimer les bases/conteneurs jetables (`audit-*`).

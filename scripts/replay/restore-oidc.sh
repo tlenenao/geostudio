@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # REV-164 : rejeu scripté de docs/runbooks/2026-07-24-restauration-sauvegardes.md §7 (OIDC réel, jamais mock).
-# DESTRUCTIF : `down -v` détruit les volumes de la stack courante (pg-data, minio-data, keycloak-data…).
-# À lancer uniquement sur la stack de rejeu (DOMAIN=localhost), jamais sur une stack à conserver.
+# DESTRUCTIF : détruit les volumes que la sauvegarde restaure (pg-data, minio-data) et keycloak-data
+# (le realm doit revenir de keycloak.dump) ; jamais `down -v` : les autres volumes (etl-scratch,
+# valhalla-data, otel-lgtm-data…) survivent (O03). Stack de rejeu uniquement (DOMAIN=localhost).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p .replay-results
@@ -52,8 +53,13 @@ bk --user "$(id -u):$(id -g)" -v "$KEY:/key.txt:ro" -v "$RESTORE_ROOT:/out" --en
 TS="$(ls -1 "$RESTORE_ROOT" | sort | tail -n 1)"
 [ -s "$RESTORE_ROOT/$TS/postgres.dump" ] || { echo "archive sans postgres.dump" >&2; exit 1; }
 
-echo "[restore] 4 : destruction complète de la stack (volumes compris)"
-"${BASE[@]}" down -v
+echo "[restore] 4 : sinistre — arrêt de la stack, destruction des seuls volumes restaurés"
+PROJECT="$("${BASE[@]}" config | sed -n 's/^name: //p' | head -n 1)"
+"${BASE[@]}" down
+for v in pg-data minio-data keycloak-data; do
+  docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.volume=$v" | xargs -r docker volume rm
+done
 
 echo "[restore] 5 : runbook §2-5 — postgis/pgbouncer/minio seuls, restore.sh, puis le reste de la stack"
 "${BASE[@]}" up -d postgis pgbouncer minio
