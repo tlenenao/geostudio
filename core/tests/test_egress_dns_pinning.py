@@ -43,6 +43,7 @@ def test_assert_returns_the_validated_address(monkeypatch, modname):
     mod = importlib.import_module(modname)
     fake, _ = _resolver(PUBLIC)
     monkeypatch.setattr(socket, "getaddrinfo", fake)
+    monkeypatch.setenv("CORE_EGRESS_ALLOWED_PORTS", "443,8443")  # REV-437
     assert mod.assert_egress_allowed("https://public.example.com/x") == PUBLIC
     assert mod.assert_egress_allowed("https://93.184.216.34:8443/x") == PUBLIC
 
@@ -100,6 +101,7 @@ def test_sync_httpx_transport_connects_to_validated_ip(monkeypatch, modname):
     mod = importlib.import_module(modname)
     fake, _ = _resolver(PUBLIC)
     monkeypatch.setattr(socket, "getaddrinfo", fake)
+    monkeypatch.setenv("CORE_EGRESS_ALLOWED_PORTS", "443,8443")  # REV-437
     inner = _Recorder()
     client = httpx.Client(transport=mod._GuardedTransport(inner))
     assert client.get("https://api.example.com:8443/v1/x").status_code == 200

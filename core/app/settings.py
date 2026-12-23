@@ -248,6 +248,9 @@ class Settings(BaseSettings):
     core_harvest_egress_allowlist: str = ""
     core_harvest_max_response_bytes: PositiveInt = 10 * _MIB
     core_alerts_egress_allowlist: str = ""
+    # REV-437 : communs à toutes les gardes d'egress (app/egress_guard.py).
+    core_egress_allowed_ports: str = "80,443"
+    core_egress_allowlist: str = ""
 
     @classmethod
     def settings_customise_sources(

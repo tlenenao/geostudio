@@ -379,6 +379,10 @@ services:
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
       CORE_HARVEST_MAX_RESPONSE_BYTES: ${CORE_HARVEST_MAX_RESPONSE_BYTES:-}
       CORE_ALERTS_EGRESS_ALLOWLIST: ${CORE_ALERTS_EGRESS_ALLOWLIST:-}
+      # REV-437 : ports d'egress autorisés (toutes gardes SSRF) et allowlist d'instance
+      # appliquée en plus de celle de chaque domaine (vide = aucune restriction d'hôte).
+      CORE_EGRESS_ALLOWED_PORTS: ${CORE_EGRESS_ALLOWED_PORTS:-80,443}
+      CORE_EGRESS_ALLOWLIST: ${CORE_EGRESS_ALLOWLIST:-}
       CORE_SECRETS_MASTER_KEY: ${CORE_SECRETS_MASTER_KEY}
       CORE_EXPORT_ENABLED: ${CORE_EXPORT_ENABLED:-false}
       CORE_EXPORT_TOKEN_SECRET: ${CORE_EXPORT_TOKEN_SECRET:-}
@@ -740,6 +744,10 @@ services:
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
       CORE_HARVEST_MAX_RESPONSE_BYTES: ${CORE_HARVEST_MAX_RESPONSE_BYTES:-}
       CORE_ALERTS_EGRESS_ALLOWLIST: ${CORE_ALERTS_EGRESS_ALLOWLIST:-}
+      # REV-437 : ports d'egress autorisés (toutes gardes SSRF) et allowlist d'instance
+      # appliquée en plus de celle de chaque domaine (vide = aucune restriction d'hôte).
+      CORE_EGRESS_ALLOWED_PORTS: ${CORE_EGRESS_ALLOWED_PORTS:-80,443}
+      CORE_EGRESS_ALLOWLIST: ${CORE_EGRESS_ALLOWLIST:-}
       # Plafond d'un export asynchrone de collection (REV-283e, app/dataexport/jobs.py).
       CORE_EXPORT_JOB_MAX: ${CORE_EXPORT_JOB_MAX:-}
       CORE_EXPORT_RUNNING_TIMEOUT_MINUTES: ${CORE_EXPORT_RUNNING_TIMEOUT_MINUTES:-60}
@@ -940,6 +948,10 @@ services:
       # séparée par des virgules ; allowlist stricte d'hôtes publics (vide = tous).
       CORE_EXPORT_TRUSTED_ORIGINS: ${CORE_EXPORT_TRUSTED_ORIGINS:-}
       CORE_EXPORT_EGRESS_ALLOWLIST: ${CORE_EXPORT_EGRESS_ALLOWLIST:-}
+      # REV-437 : ports d'egress autorisés (toutes gardes SSRF) et allowlist d'instance
+      # appliquée en plus de celle de chaque domaine (vide = aucune restriction d'hôte).
+      CORE_EGRESS_ALLOWED_PORTS: ${CORE_EGRESS_ALLOWED_PORTS:-80,443}
+      CORE_EGRESS_ALLOWLIST: ${CORE_EGRESS_ALLOWLIST:-}
       # scripts.healthcheck_worker_stalled : filtre sur la seule file que ce
       # service consomme (GAP-76, SP-49) — contrairement à `worker`, ce
       # service n'avait AUCUNE sonde du tout avant ce correctif (pas même

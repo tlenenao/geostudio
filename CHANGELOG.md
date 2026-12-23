@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Outbound ports filtered (REV-437)**: every SSRF egress guard now only reaches ports 80 and 443
+  (`CORE_EGRESS_ALLOWED_PORTS`; the D7b private LLM endpoint keeps its explicit port), and an instance-wide
+  host allowlist (`CORE_EGRESS_ALLOWLIST`, empty by default) applies on top of each domain's own allowlist.
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).

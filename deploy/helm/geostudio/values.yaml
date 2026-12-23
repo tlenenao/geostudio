@@ -60,6 +60,8 @@ config:
   CORE_DUCKDB_MEMORY_LIMIT: "512MB"   # par connexion DuckDB : nettement sous core/worker.resources.limits.memory
   CORE_DUCKDB_STATEMENT_TIMEOUT_S: "30"
   CORE_DUCKDB_THREADS: "4"
+  CORE_EGRESS_ALLOWED_PORTS: "80,443"
+  CORE_EGRESS_ALLOWLIST: ""
   CORE_EMBEDDING_API_URL: ""
   CORE_EMBEDDING_EGRESS_ALLOWLIST: ""
   CORE_EMBEDDING_MODEL: "text-embedding-3-small"
