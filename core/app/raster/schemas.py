@@ -44,7 +44,7 @@ class RasterUploadCreated(BaseModel):
     jobId: str
 
 
-class RasterReferenceCreate(BaseModel):
+class RasterReferenceCreate(InputModel):
     """E08 : COG distant enregistré par référence (aucune copie dans le bucket)."""
 
     url: str = Field(min_length=1, max_length=2048)

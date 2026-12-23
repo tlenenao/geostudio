@@ -198,6 +198,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -417,16 +418,19 @@
         "type": "object"
       },
       "AggregateTerm": {
+        "additionalProperties": false,
         "description": "DATA-13 : terme (num\u00e9rateur/d\u00e9nominateur) d'une mesure `ratio`.",
         "properties": {
           "agg": {
             "default": "count",
+            "maxLength": 4096,
             "title": "Agg",
             "type": "string"
           },
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -5420,12 +5424,51 @@
         "type": "object"
       },
       "ExecuteRequest": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "inputs": {
             "additionalProperties": true,
             "title": "Inputs",
             "type": "object"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "enum": [
+                  "raw",
+                  "document"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          },
+          "subscriber": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscriber"
           }
         },
         "title": "ExecuteRequest",
@@ -6764,6 +6807,7 @@
         "type": "object"
       },
       "GeocodeCorrection": {
+        "additionalProperties": false,
         "properties": {
           "label": {
             "anyOf": [
@@ -11271,6 +11315,7 @@
         "type": "object"
       },
       "QgsImportBody": {
+        "additionalProperties": false,
         "properties": {
           "qgs": {
             "maxLength": 10000000,
@@ -11877,11 +11922,13 @@
         "type": "object"
       },
       "RasterReferenceCreate": {
+        "additionalProperties": false,
         "description": "E08 : COG distant enregistr\u00e9 par r\u00e9f\u00e9rence (aucune copie dans le bucket).",
         "properties": {
           "limitCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -13360,6 +13407,7 @@
         "type": "object"
       },
       "SecretRotation": {
+        "additionalProperties": false,
         "properties": {
           "graceHours": {
             "default": 24,
@@ -13369,6 +13417,7 @@
             "type": "integer"
           },
           "secretName": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Secretname",
             "type": "string"
@@ -14509,6 +14558,7 @@
         "type": "object"
       },
       "Tileset3DFromCollectionCreate": {
+        "additionalProperties": false,
         "description": "I06 : tuilage serveur d'une collection de b\u00e2timents (emprises extrud\u00e9es).",
         "properties": {
           "collectionId": {

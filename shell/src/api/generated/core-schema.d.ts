@@ -6433,8 +6433,16 @@ export interface components {
             inputs?: {
                 [key: string]: unknown;
             };
-        } & {
-            [key: string]: unknown;
+            /** Outputs */
+            outputs?: {
+                [key: string]: unknown;
+            } | null;
+            /** Response */
+            response?: ("raw" | "document") | null;
+            /** Subscriber */
+            subscriber?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ExportJobStatus */
         ExportJobStatus: {

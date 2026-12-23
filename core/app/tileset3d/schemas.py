@@ -32,7 +32,7 @@ class Tileset3DJobStatus(BaseModel):
     itemId: str | None
 
 
-class Tileset3DFromCollectionCreate(BaseModel):
+class Tileset3DFromCollectionCreate(InputModel):
     """I06 : tuilage serveur d'une collection de bâtiments (emprises extrudées)."""
 
     collectionId: str = Field(min_length=1, max_length=255)

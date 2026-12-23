@@ -8,17 +8,18 @@ que POST /pipelines/{id}/run), statut et résultats = lecture de l'item du run. 
 routeur des pipelines (CORE_ETL_ENABLED)."""
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
+from app.input_model import InputModel
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.schemas import ItemRead
@@ -63,10 +64,13 @@ _STATUS = {
 }
 
 
-class ExecuteRequest(BaseModel):
-    # `outputs`, `response`, `subscriber` acceptés et ignorés (une seule sortie, par valeur).
-    model_config = ConfigDict(extra="allow")
+class ExecuteRequest(InputModel):
+    # `outputs`, `response`, `subscriber` (OGC API Processes Part 1) acceptés et ignorés : une seule
+    # sortie, par valeur. Tout autre champ est refusé (REV-449).
     inputs: dict[str, Any] = Field(default_factory=dict)
+    outputs: dict[str, Any] | None = None
+    response: Literal["raw", "document"] | None = None
+    subscriber: dict[str, Any] | None = None
 
 
 def _v1(request: Request) -> str:

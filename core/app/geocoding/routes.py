@@ -237,7 +237,7 @@ def get_geocode_job(
     return _job_out(job)
 
 
-class GeocodeCorrection(BaseModel):
+class GeocodeCorrection(InputModel):
     lon: float = Field(ge=-180, le=180)
     lat: float = Field(ge=-90, le=90)
     label: str | None = Field(default=None, min_length=1, max_length=200)

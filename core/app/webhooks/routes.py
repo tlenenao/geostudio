@@ -66,7 +66,7 @@ class WebhookUpdate(InputModel):
     enabled: bool | None = None  # true = réactivation (remet le compteur d'échecs à zéro)
 
 
-class SecretRotation(BaseModel):
+class SecretRotation(InputModel):
     secretName: str = Field(min_length=1)  # nouveau secret `bearer_token` du coffre
     # Durée pendant laquelle l'ancien secret signe encore (`*-Previous`) ; 0 = coupure
     # immédiate (fuite suspectée). Borne : une semaine.

@@ -63,7 +63,7 @@ def import_sld(body: SldImportBody, _user: User = Depends(get_current_user)) -> 
     return SldImportResult(paint=paint, skipped=skipped)
 
 
-class QgsImportBody(BaseModel):
+class QgsImportBody(InputModel):
     qgs: str = Field(min_length=1, max_length=MAX_QGS_CHARS)
 
 
