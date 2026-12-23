@@ -23,6 +23,7 @@ const ROUTE = {
       maneuvers: [{ instruction: "Tournez à gauche.", distance_km: 1, duration_s: 60 }],
     },
   ],
+  attribution: "© les contributeurs d'OpenStreetMap (ODbL)",
 };
 
 function renderWidget(mode: WidgetContext["mode"], over: Partial<ItemClient> = {}) {
@@ -51,6 +52,7 @@ test("coordonnées + adresse : géocode seulement l'adresse, calcule puis émet 
   fireEvent.click(screen.getByRole("button", { name: "Calculer l'itinéraire" }));
   expect(await screen.findByText("25,4 km, 30 min.")).toBeInTheDocument();
   expect(screen.getByText("Tournez à gauche.")).toBeInTheDocument();
+  expect(screen.getByText("© les contributeurs d'OpenStreetMap (ODbL)")).toBeInTheDocument();
   expect(client.geocode).toHaveBeenCalledTimes(1);
   expect(client.computeRoute).toHaveBeenCalledWith(
     [

@@ -446,6 +446,8 @@ export type RouteResult = {
     duration_s: number;
     maneuvers: { instruction: string; distance_km: number; duration_s: number }[];
   }[];
+  // K07 : mention ODbL des données OpenStreetMap, à afficher avec le résultat.
+  attribution?: string;
 };
 
 // ARC-25 : widget « Analyse » — outils d'analyse spatiale (GET /v1/analysis/tools).

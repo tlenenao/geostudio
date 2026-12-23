@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Routing data attribution (K07, ADR 0025 amended)**: every routing result (REST `/v1/routing/*`, MCP tools)
+  carries `attribution` (OpenStreetMap, ODbL) and the Directions widget shows it; the ADR records the Valhalla
+  dependency (optional `routing` profile, off by default), why OSRM was set aside and where free OSM extracts come from.
 - **Batch geocoding quality (K06)**: each row carries the provider match score (`score`, BAN only), a finished
   job exposes a `quality` report (reliable >= 0.8, to check, doubtful < 0.5, unscored, corrected, indexes to
   review) and a row can be corrected by hand (`PATCH /v1/geocode/jobs/{job_id}/results/{index}`, `corrected: true`,
