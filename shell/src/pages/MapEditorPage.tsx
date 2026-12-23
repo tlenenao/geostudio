@@ -126,7 +126,7 @@ export function MapEditorPage({ pk }: { pk: string }) {
     const view = mapViewRef.current;
     if (!view) return;
     hasAutoFitted.current = true;
-    view.fitBounds(bbox);
+    view.fitBounds(bbox, { onlyIfUntouched: true });
   }, [draft, itemQuery.data?.bbox, mapReady]);
 
   // `draft` lags one render behind a successful load (it is synced in the

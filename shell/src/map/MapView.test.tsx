@@ -707,6 +707,26 @@ test("fitBounds calls the underlying MapLibre fitBounds with the given bbox", ()
   });
 });
 
+// E2E analytics-context « map extent reactivity » (intermittent) : un auto-cadrage
+// arrivé pendant un glisser appelait MapLibre `fitBounds` → `flyTo` → `stop()`, qui
+// annule le geste sans `moveend` — l'emprise choisie par l'utilisateur était perdue.
+test.each(["mousedown", "touchstart", "wheel"])(
+  "fitBounds({ onlyIfUntouched }) is a no-op once the user has touched the map (%s)",
+  (event) => {
+    const ref = createRef<MapViewHandle>();
+    render(<MapView ref={ref} config={config} />);
+    const map = mapInstances[0];
+    ref.current?.fitBounds([1, 10, 3, 20], { onlyIfUntouched: true });
+    expect(map.fitBoundsArgs).toHaveLength(1);
+    map.fire(event, {});
+    ref.current?.fitBounds([1, 10, 3, 20], { onlyIfUntouched: true });
+    expect(map.fitBoundsArgs).toHaveLength(1);
+    // Un cadrage explicite (bouton « Ajuster à l'emprise ») passe toujours.
+    ref.current?.fitBounds([1, 10, 3, 20]);
+    expect(map.fitBoundsArgs).toHaveLength(2);
+  },
+);
+
 test("detaches the old layer's click handler when config.layers replaces it", () => {
   const onFeatureClick = vi.fn();
   const first: MapConfig = {

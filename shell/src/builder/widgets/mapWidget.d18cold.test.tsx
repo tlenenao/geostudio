@@ -77,5 +77,5 @@ test("auto-cadrage D18 : fonctionne quand le chunk lazy de MapView charge APRÈS
   await act(async () => gate.release());
   await screen.findByTestId("mapview");
   await waitFor(() => expect(fitBoundsSpy).toHaveBeenCalledTimes(1));
-  expect(fitBoundsSpy).toHaveBeenCalledWith([1, 10, 3, 20]);
+  expect(fitBoundsSpy).toHaveBeenCalledWith([1, 10, 3, 20], { onlyIfUntouched: true });
 });
