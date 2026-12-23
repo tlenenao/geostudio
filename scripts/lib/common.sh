@@ -48,17 +48,32 @@ fill_missing_preset_keys() {
 }
 
 # M01 : bundle cosign du compose épinglé (release.yml signe chaque asset), vérifié AVANT adoption :
-# un fichier remplacé (digests d'une autre version, rétrogradation) est refusé. Releases antérieures
-# à M01 : pas de bundle, avertissement. Même opt-out que verify_signatures. $1 = URL du compose.
+# un fichier remplacé (digests d'une autre version, rétrogradation) est refusé. Fermé par défaut : un
+# bundle absent (404) n'est toléré que pour les releases <= LAST_UNSIGNED_RELEASE (antérieures à M01)
+# ou sur opt-out explicite GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1 ; une erreur réseau/5xx arrête toujours.
+# Même opt-out global que verify_signatures. $1 = URL du compose, $2 = version visée.
+LAST_UNSIGNED_RELEASE=v0.6.0
 verify_digests_bundle() {
-  local bundle=docker-compose.digests.yml.sigstore.json rc=0
+  local bundle=docker-compose.digests.yml.sigstore.json rc=0 code
   if [ "${GEOSTUDIO_VERIFY_SIGNATURES:-${INSTALL_VERIFY_SIGNATURES:-$(env_value GEOSTUDIO_VERIFY_SIGNATURES)}}" = "0" ]; then
     return 0
   fi
-  if ! curl -fsSL -o "$bundle" "$1.sigstore.json"; then
+  code="$(curl -sSL -o "$bundle" -w '%{http_code}' "$1.sigstore.json")" || code="${code:-000}"
+  if [ "$code" = 404 ]; then
     rm -f "$bundle"
-    echo "⚠ docker-compose.digests.yml non signé (release antérieure à la signature des assets)." >&2
-    return 0
+    if [ "${GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS:-0}" = "1" ] ||
+      [ "$(printf '%s\n' "$2" "$LAST_UNSIGNED_RELEASE" | sort -V | tail -n 1)" = "$LAST_UNSIGNED_RELEASE" ]; then
+      echo "⚠ docker-compose.digests.yml non signé (release antérieure à la signature des assets)." >&2
+      return 0
+    fi
+    echo "✗ docker-compose.digests.yml de ${2} sans bundle de signature (attendu après ${LAST_UNSIGNED_RELEASE}) : arrêt." >&2
+    echo "  Fichier possiblement remplacé (rétrogradation) ; GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1 pour passer outre." >&2
+    return 1
+  fi
+  if [ "$code" != 200 ]; then
+    rm -f "$bundle"
+    echo "✗ Bundle de signature de docker-compose.digests.yml injoignable (HTTP ${code}) : arrêt, relancez plus tard." >&2
+    return 1
   fi
   cosign verify-blob --bundle "$bundle" \
     --certificate-identity-regexp '^https://github\.com/tlenenao/geostudio/\.github/workflows/release\.yml@refs/tags/v.+$' \
@@ -75,7 +90,7 @@ fetch_digests() {
   local url="https://github.com/tlenenao/geostudio/releases/download/${1}/docker-compose.digests.yml"
   command -v curl >/dev/null || { echo "✗ curl introuvable : installez-le (apt install curl) puis relancez." >&2; return 1; }
   if curl -fsSL -o docker-compose.digests.yml.new "$url"; then
-    verify_digests_bundle "$url" || {
+    verify_digests_bundle "$url" "$1" || {
       rm -f docker-compose.digests.yml.new docker-compose.digests.yml docker-compose.pitr-digests.yml
       return 1
     }

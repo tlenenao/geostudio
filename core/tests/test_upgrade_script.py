@@ -62,6 +62,7 @@ v="$(printf '%s' "$url" | sed 's|.*/releases/download/\([^/]*\)/.*|\1|')"
 if [ -n "$out" ]; then
   printf '# geostudio-version: %s\nservices:\n  core:\n    image: ghcr.io/tlenenao/geostudio-core@sha256:%064d\n  backup:\n    image: ghcr.io/tlenenao/geostudio-backup@sha256:%064d\n' "$v" 1 2 > "$out"
 fi
+case "$*" in *http_code*) printf 200 ;; esac  # bundle M01 : curl -w '%{http_code}'
 exit 0
 """
 

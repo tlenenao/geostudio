@@ -36,8 +36,10 @@
 # docker-compose.pitr-digests.yml (pg-wal-ship = image backup, même digest).
 # M01 : le fichier est signé (bundle cosign docker-compose.digests.yml.sigstore.json, identité
 # release.yml sur un tag) et vérifié avant adoption ; sa 1re ligne porte la version, une
-# rétrogradation par un ancien fichier signé est donc refusée. Releases antérieures à M01 : pas
-# de bundle, simple avertissement. La CI signe avec cosign v3 : utiliser cosign v3 pour vérifier.
+# rétrogradation par un ancien fichier signé est donc refusée. Bundle absent : refusé pour toute
+# version > v0.6.0 (dernière release non signée), sauf GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1 ;
+# simple avertissement pour v0.6.0 et avant (sans garantie contre la rétrogradation). Bundle
+# injoignable (réseau, 5xx) : arrêt. La CI signe avec cosign v3 : utiliser cosign v3 pour vérifier.
 ```
 
 Équivalent manuel pour une image :

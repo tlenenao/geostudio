@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SLSA provenance and signed release assets** (M01): every published image gets a SLSA v1 build provenance
   attestation pushed next to its digest (verified by `verify-published` with `gh attestation verify`); the Helm
   chart is cosign-signed by digest in GHCR; every Release asset is attested and ships a `<asset>.sigstore.json`
-  cosign bundle. `install.sh`/`upgrade.sh` verify the bundle of `docker-compose.digests.yml` before adopting it.
+  cosign bundle. `install.sh`/`upgrade.sh` verify the bundle of `docker-compose.digests.yml` before adopting it; a missing bundle is refused for
+  any version after v0.6.0 unless `GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1`, and an unreachable bundle always stops.
 - **Chaos tests** (`scripts/replay/chaos.sh`, weekly `chaos.yml`): the worker, PgBouncer and MinIO are killed in the
   middle of an import on a disposable stack; the interrupted job must end terminal, no procrastinate job may stay
   orphaned, workers must come back on their own and a fresh import must succeed.
