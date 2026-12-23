@@ -95,27 +95,18 @@ ssl_options.fail_if_no_peer_cert = false
 default_user = gs
 default_pass = gs
 EOF
-  # Un démarrage sur deux échoue parfois sur le runner (« eacces » sur .erlang.cookie, conteneur
-  # sorti en 1 dès le lancement) : un seul nouvel essai sur un conteneur recréé suffit.
-  start_rabbit() {
-    docker rm -f "$PREFIX-nosql-mq-rabbit" >/dev/null 2>&1 || true
-    # Cookie fourni : l'entrypoint l'écrit lui-même avec les bons droits au lieu de lire un
-    # fichier hérité du volume (cause probable du « eacces », reproductible seulement en CI).
-    docker run -d --name "$PREFIX-nosql-mq-rabbit" -p 5671:5671 \
-      -e RABBITMQ_ERLANG_COOKIE=gs-real-services-cookie \
-      -v "$DIR:/certs:ro" -v "$DIR/rabbitmq.conf:/etc/rabbitmq/conf.d/90-gs.conf:ro" \
-      rabbitmq:4.1.8 >/dev/null
-  }
-  start_rabbit
+  docker run -d --name "$PREFIX-nosql-mq-rabbit" -p 5671:5671 \
+    -v "$DIR:/certs:ro" -v "$DIR/rabbitmq.conf:/etc/rabbitmq/conf.d/90-gs.conf:ro" \
+    rabbitmq:4.1.8 >/dev/null
   wait_for "MongoDB" 90 docker exec "$PREFIX-nosql-mq-mongo" mongosh --quiet --tls \
     --tlsCAFile /certs/ca.pem --host localhost -u gs -p gs --authenticationDatabase admin \
     --eval "db.runCommand({ping:1})"
-  rabbit_ready() { docker exec "$PREFIX-nosql-mq-rabbit" rabbitmq-diagnostics -q check_port_connectivity; }
-  if ! wait_for "RabbitMQ" 60 rabbit_ready; then
-    echo "RabbitMQ : nouvel essai" >&2
-    start_rabbit
-    wait_for "RabbitMQ" 120 rabbit_ready
-  fi
+  # `--user rabbitmq` est la cause racine du « eacces » intermittent : un `docker exec` est root
+  # par défaut, et `rabbitmq-diagnostics` lancé avant que le serveur ait créé son cookie écrit un
+  # `/var/lib/rabbitmq/.erlang.cookie` appartenant à root, que le serveur (uid rabbitmq) ne peut
+  # plus lire — le conteneur sort alors en 1. Course gagnée ou perdue selon la vitesse du runner.
+  wait_for "RabbitMQ" 120 docker exec --user rabbitmq "$PREFIX-nosql-mq-rabbit" \
+    rabbitmq-diagnostics -q check_port_connectivity
 }
 # shellcheck disable=SC2329
 up_mail_ftp() {
