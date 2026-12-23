@@ -282,3 +282,22 @@ def test_workflow_audit_job_runs_actionlint_and_zizmor():
     assert f"{image} " in run, "même image actionlint qu'en pre-commit"
     assert re.search(r"uvx zizmor==\d+\.\d+\.\d+ --offline --min-severity medium \.github/", run)
     assert (REPO / ".github/zizmor.yml").is_file()
+
+
+def test_main_protection_enforces_admins_and_only_requires_produced_checks():
+    """R03 (REV-406/408) : la protection versionnée de `main` s'applique aussi
+    au propriétaire, exige une PR, accepte le commit de fusion, et chaque
+    check requis est un job de `ci.yml` (un check jamais produit bloquerait
+    toute fusion, administrateur compris)."""
+    import json
+
+    spec = json.loads((REPO / ".github/branch-protection/main.json").read_text())
+    assert spec["enforce_admins"] is True
+    assert spec["required_pull_request_reviews"] is not None
+    assert spec.get("required_linear_history", False) is False
+    assert spec["allow_force_pushes"] is False and spec["allow_deletions"] is False
+    contexts = spec["required_status_checks"]["contexts"]
+    jobs = _load("ci.yml")["jobs"]
+    assert set(contexts) <= set(jobs), set(contexts) - set(jobs)
+    # Jobs lourds sautés sur la PR dev → main : le verdict y passe par ce job.
+    assert "dev-push-verdict" in contexts
