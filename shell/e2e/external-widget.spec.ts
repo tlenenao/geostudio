@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, WIDGET_ORIGIN } from "./mocks";
 
 const EXTERNAL_MANIFEST = {
   id: "example.external-counter",
   tag: "external-example-widget",
   label: "Compteur externe (exemple)",
-  moduleUrl: "http://localhost:4174/widget.js",
+  moduleUrl: `${WIDGET_ORIGIN}/widget.js`,
   // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
   isolation: "trusted",
   props: [{ name: "initial", type: "number", label: "Valeur initiale", default: 0 }],

@@ -10,7 +10,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../examples/external-widget/", import.meta.url));
-const PORT = 4174;
+const PORT = Number(process.env.PW_WIDGET_PORT ?? 4174);
 
 const CONTENT_TYPES = {
   ".js": "application/javascript",

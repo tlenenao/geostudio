@@ -1,11 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
 import { quarantineGrepInvert } from "./e2e/quarantine";
 
+// Ports surchargeables (PW_PORT, PW_WIDGET_PORT) : deux suites lancées en parallèle sur le même
+// poste se disputaient 4173 (reuseExistingServer: false → « webServer was not able to start »).
+// Exporté dans l'environnement pour que les workers et external-widget-server.mjs les relisent.
+const PORT = Number(process.env.PW_PORT ?? 4173);
+const WIDGET_PORT = Number(process.env.PW_WIDGET_PORT ?? PORT + 1);
+process.env.PW_PORT = String(PORT);
+process.env.PW_WIDGET_PORT = String(WIDGET_PORT);
+
 export default defineConfig({
   testDir: "./e2e",
   // L8 : le service worker (build de prod) est bloqué par défaut — il court-circuiterait les
   // `page.route` des mocks ; seul `collect-offline.spec.ts` le réautorise.
-  use: { baseURL: "http://localhost:4173", locale: "fr-FR", serviceWorkers: "block" },
+  use: { baseURL: `http://localhost:${PORT}`, locale: "fr-FR", serviceWorkers: "block" },
   retries: 0, // QDC-07 : jamais de réessai ; instable = quarantaine datée
   grepInvert: quarantineGrepInvert(),
   // Tâche 36 (SP-C6, D16) : la suite existante n'avait aucun tableau
@@ -40,8 +48,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm run build && npm run preview -- --port 4173",
-      url: "http://localhost:4173",
+      command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}`,
       reuseExistingServer: false,
       timeout: 240_000,
       env: {
@@ -51,7 +59,7 @@ export default defineConfig({
     },
     {
       command: "node e2e/external-widget-server.mjs",
-      url: "http://localhost:4174/widget.js",
+      url: `http://localhost:${WIDGET_PORT}/widget.js`,
       reuseExistingServer: false,
       timeout: 240_000,
     },

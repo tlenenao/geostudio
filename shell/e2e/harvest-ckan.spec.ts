@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
 
 const PORTAL = "https://demo.data.gouv.fr";
 
@@ -211,7 +212,7 @@ test("un admin déclare une source CKAN en copie, la moissonne, et la collection
           theme: {},
           dataSources: [],
           map: {
-            basemap: { style: "https://demotiles.maplibre.org/style.json" },
+            basemap: { style: E2E_BASEMAP_STYLE },
             view: { center: [2.3, 48.8], zoom: 10 },
             layers: [
               {

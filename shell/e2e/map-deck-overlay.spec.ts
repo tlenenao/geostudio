@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
 
 // SHELL-01 : deck.gl vit dans le chunk `mapDeckOverlay`, chargé à la demande. Preuve en navigateur
 // qu'une couche deck déclenche bien ce chargement et que l'overlay lit ses données.
@@ -19,7 +20,7 @@ test("une couche deck heatmap charge l'overlay deck et ses données", async ({ p
         config: {
           kind: "map",
           map: {
-            basemap: { style: "https://demotiles.maplibre.org/style.json" },
+            basemap: { style: E2E_BASEMAP_STYLE },
             view: { center: [2, 46], zoom: 5 },
             layers: [
               {

@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Frame, type Page } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, WIDGET_ORIGIN } from "./mocks";
 
 // D6 / SEC-09 : falsification de la sandbox. La même sonde, servie in-DOM (`trusted`), atteint le
 // DOM du shell et le cœur : c'est la preuve que les assertions du mode sandbox mordent.
-const PROBE_URL = "http://localhost:4174/sandbox-probe.js";
+const PROBE_URL = `${WIDGET_ORIGIN}/sandbox-probe.js`;
 const PROBE_JS = readFileSync(
   fileURLToPath(new URL("./fixtures/sandbox-probe-widget.js", import.meta.url)),
 );

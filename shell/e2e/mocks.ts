@@ -1,6 +1,24 @@
-import type { Locator, Page } from "@playwright/test";
+import { test, type Locator, type Page } from "@playwright/test";
 import type { components } from "../src/api/generated/core-schema";
+import { E2E_BASEMAP_STYLE, routeE2eBasemap } from "./fixtures/mapStyle";
 import { fulfillNoContent, fulfillRaw, fulfillTyped } from "./typedRoute";
+
+// Garde d'herméticité : hôtes que le navigateur peut joindre sans mock explicite.
+// - localhost / 127.0.0.1 : serveur de prévisualisation et serveur de widgets (PW_PORT…) ;
+// - core.test : cœur factice, routé par mockCore et les specs (une route manquante y lève
+//   la bannière de connectivité, comportement testé par client-errors) ;
+// Les fonds de carte (basemap.test et les fonds tiers de l'app : IGN, demotiles, CARTO) sont
+// servis localement par fixtures/mapStyle.ts, route posée après la garde.
+// Tout autre hôte (minio.test ou external.test non routés, tuiles d'un service tiers…) est avorté et fait échouer
+// le test en le nommant : une dépendance à Internet ne revient jamais en silence.
+const ALLOWED_HOSTS = new Set(["localhost", "127.0.0.1", "core.test"]);
+let blockedRequests: string[] = [];
+test.afterEach(() => {
+  const blocked = [...new Set(blockedRequests)].slice(0, 10);
+  blockedRequests = [];
+  if (blocked.length)
+    throw new Error(`requêtes vers un hôte non mocké (garde mockCore) :\n${blocked.join("\n")}`);
+});
 
 type Schemas = components["schemas"];
 type ItemRead = Schemas["ItemRead"];
@@ -96,7 +114,7 @@ const ALL = [
 const DEFAULT_MAP_CONFIG: ConfigInput = {
   kind: "map",
   map: {
-    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    basemap: { style: E2E_BASEMAP_STYLE },
     view: { center: [2.4, 46.6], zoom: 5 },
     layers: [],
   },
@@ -108,7 +126,7 @@ const DEFAULT_MAP_CONFIG: ConfigInput = {
 const TILED_MAP_CONFIG: ConfigInput = {
   kind: "map",
   map: {
-    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    basemap: { style: E2E_BASEMAP_STYLE },
     view: { center: [0, 0], zoom: 0 },
     layers: [
       {
@@ -157,7 +175,7 @@ const RED_GEOJSON = {
 const RED_MAP_CONFIG: ConfigInput = {
   kind: "map",
   map: {
-    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    basemap: { style: E2E_BASEMAP_STYLE },
     view: { center: [0, 0], zoom: 1 },
     layers: [
       {
@@ -344,6 +362,9 @@ export function mockCollection(overrides: Partial<CollectionFixture> = {}): Coll
 // différent du défaut ("creator", cf. DEFAULT_ME ci-dessus) passent
 // mockMe(page, ADMIN_ME) / mockMe(page, ANALYST_ME) / mockMe(page, READER_ME)
 // plutôt que de composer leur propre littéral role/privileges.
+// Origine du serveur de widgets externes (cf. playwright.config.ts, PW_WIDGET_PORT).
+export const WIDGET_ORIGIN = `http://localhost:${process.env.PW_WIDGET_PORT ?? 4174}`;
+
 export const ADMIN_ME = {
   role: { id: "role-admin", name: "Administrateur", slug: "admin" },
   privileges: [
@@ -412,6 +433,17 @@ export async function bindTemplateSources(dialog: Locator) {
 }
 
 export async function mockCore(page: Page) {
+  // Enregistrée en premier, donc consultée en dernier : toute route posée ensuite (par un
+  // spec pour minio.test, external.test…) passe avant elle.
+  blockedRequests = [];
+  await page.route(
+    (url) => /^https?:$/.test(url.protocol) && !ALLOWED_HOSTS.has(url.hostname),
+    (route) => {
+      blockedRequests.push(`${route.request().method()} ${route.request().url()}`);
+      return route.abort("blockedbyclient");
+    },
+  );
+  await routeE2eBasemap(page);
   // P22 : une requête cœur non mockée échoue en CoreUnreachableError et lève la
   // bannière de connectivité (suivi par requête, plus levée par le premier
   // succès venu) — le sondage de notifications du chrome est donc mocké ici,
@@ -419,6 +451,17 @@ export async function mockCore(page: Page) {
   // REV-367 i : fonds de carte du tenant (aucun par défaut).
   await page.route("https://core.test/v1/basemaps", (route) =>
     fulfillTyped(route, "/v1/basemaps", "get", []),
+  );
+  // Catalogue de manifestes (B06) chargé par tout AppRenderer, et icônes de carte : non mockés,
+  // leur échec levait la bannière en plein geste (décalage de mise en page de 36 px, le
+  // mouseup tombait hors du canvas — analytics-context « map extent reactivity »).
+  await page.route("https://core.test/v1/schemas/widgets", (route) =>
+    fulfillTyped(route, "/v1/schemas/widgets", "get", { manifests: {}, widgets: {} }),
+  );
+  await page.route("https://core.test/v1/map-icons", (route) =>
+    route.request().method() === "GET"
+      ? fulfillTyped(route, "/v1/map-icons", "get", [])
+      : route.fallback(),
   );
   await page.route("https://core.test/v1/notifications**", (route) => {
     const url = route.request().url();
