@@ -254,3 +254,52 @@ def test_task_applies_the_storage_quota_like_an_upload(env, monkeypatch):
     job, _ = _run(env, [_feature(0, 10)])
     assert job.status == "error" and "quota" in job.error_message
     assert job.item_id is None
+
+
+def test_task_abandons_a_job_reclaimed_while_queued(env):
+    """Revue I06 : un job resté `pending` > RECLAIM_MINUTES en file est passé en erreur par
+    le balayage ; la tâche qui démarre ensuite ne doit ni tuiler, ni déposer de zip
+    orphelin (compté dans le quota), ni créer d'item."""
+    client, Session, tenant, *_, s3 = env
+    job_id = _post(client, heightField="hauteur").json()["jobId"]
+    with Session() as s:
+        reclaimed = t3_repo.reclaim_stuck_jobs(s, older_than_minutes=-1)
+        assert [j.id for j in reclaimed] == [job_id]
+        s.commit()
+    fake = _FakeFeatures([_feature(0, 10)])
+    t3_jobs.features_repo = fake  # type: ignore[assignment]
+    try:
+        t3_jobs.build_tileset3d_from_collection_task(job_id, tenant.id, "batiments", "hauteur", 5.0)
+    finally:
+        from app.features import repository as real
+
+        t3_jobs.features_repo = real  # type: ignore[assignment]
+    assert fake.calls == 0 and s3.objects == {}
+    with Session() as s:
+        job = t3_repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
+    assert job.status == "error" and job.item_id is None
+
+
+def test_task_claims_the_job_before_tiling(env):
+    """Le job passe `finalizing` dès le début : le balayage (seuil sur updated_at) ne le
+    confond plus avec un job jamais pris pendant le tuilage."""
+    _, Session, tenant, *_ = env
+    seen: list[str] = []
+
+    class _Spy(_FakeFeatures):
+        def select_features(self, session, info, **kw):
+            seen.append(session.execute(select(t3_repo.Tileset3DJob.status)).scalar_one())
+            return super().select_features(session, info, **kw)
+
+    client = env[0]
+    job_id = _post(client, heightField="hauteur").json()["jobId"]
+    t3_jobs.features_repo = _Spy([_feature(0, 10)])  # type: ignore[assignment]
+    try:
+        t3_jobs.build_tileset3d_from_collection_task(job_id, tenant.id, "batiments", "hauteur", 5.0)
+    finally:
+        from app.features import repository as real
+
+        t3_jobs.features_repo = real  # type: ignore[assignment]
+    assert seen == ["finalizing"]
+    with Session() as s:
+        assert t3_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "done"

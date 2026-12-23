@@ -83,6 +83,28 @@ def finalize_tileset3d_task(job_id: str, tenant_id: str) -> None:
             logger.info("tileset3d job %s non démarré : plus en file (REV-295)", job_id)
             return
         session.commit()
+    _finalize_claimed(
+        session_factory,
+        job_id=job_id,
+        tenant_id=tenant_id,
+        source_key=source_key,
+        filename=filename,
+        title=title,
+        created_by=created_by,
+    )
+
+
+def _finalize_claimed(
+    session_factory,
+    *,
+    job_id: str,
+    tenant_id: str,
+    source_key: str,
+    filename: str,
+    title: str,
+    created_by: str,
+) -> None:
+    """Validation + item + config d'un job déjà passé `finalizing` par l'appelant."""
 
     def _notify_outcome(status: str, item_id: str | None, error: str | None = None) -> None:
         # P20.12 : fin de job notifiée in-app au créateur (best-effort).
@@ -262,6 +284,13 @@ def build_tileset3d_from_collection_task(
             logger.error("tileset3d job %s introuvable (tenant %s)", job_id, tenant_id)
             return
         session.expunge(job)
+        # Revue I06 : prise conditionnelle `pending -> finalizing` AVANT de tuiler. Un job
+        # réclamé par le balayage (attente en file > RECLAIM_MINUTES) est abandonné ici,
+        # sans zip orphelin dans le bucket ni compté dans le quota (piège n°14).
+        if not tileset3d_repo.mark_finalizing(session, job_id=job_id):
+            logger.info("tileset3d job %s non démarré : plus en file", job_id)
+            return
+        session.commit()
     try:
         features = _read_buildings(factory, job, collection_id)
         content = build_buildings_tileset_zip(
@@ -295,4 +324,14 @@ def build_tileset3d_from_collection_task(
             error=msg,
         )
         return
-    finalize_tileset3d_task(job_id, tenant_id)
+    # ponytail: un tuilage de plus de RECLAIM_MINUTES (60 min) après la prise serait encore
+    # réclamé en cours de route ; borné par CORE_EXPORT_JOB_MAX (~40 s mesurés à 200 000).
+    _finalize_claimed(
+        factory,
+        job_id=job_id,
+        tenant_id=tenant_id,
+        source_key=job.source_key,
+        filename=job.filename,
+        title=job.title,
+        created_by=job.created_by,
+    )
