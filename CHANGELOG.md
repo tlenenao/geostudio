@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Agentic bench on native LLM clients (REV-484)**: `BENCH_LLM_PROVIDER` (`openai`, `anthropic`, `mistral`,
+  `ollama`) selects the client, `BENCH_LLM_API_URL` is optional for hosted APIs; first real local measurement
+  (Ollama, 7-8B open models: 20 % and 12 %, gate red) in `docs/revue/2026-12-23-banc-agentique-mesure-reelle.md`.
 - **Native LLM clients for the copilot (REV-542)**: `CORE_LLM_PROVIDER` now also accepts `anthropic` (Messages
   API, tool use, streaming), `mistral` and `ollama` (native `/api/chat`, NDJSON streaming); hosted APIs default
   their URL, set `CORE_LLM_MODEL` to the provider's model. Per-organization overrides stay OpenAI-compatible.

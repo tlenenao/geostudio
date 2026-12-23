@@ -88,3 +88,36 @@ def test_live_mode_needs_the_private_endpoint_opt_in(core_db, fake_llm, monkeypa
     assert result.ok, result.detail
     assert result.turns == 2 and result.prompt_tokens == 14
     assert set(_FakeOpenAI.seen_auth) == {"Bearer k-secret"}
+
+
+def test_live_factory_picks_the_native_client_and_its_hosted_url(monkeypatch):
+    """P19 : le banc joue les clients natifs (REV-542), pas seulement le compatible OpenAI ;
+    l'URL est facultative pour une API hébergée, et la garde d'egress voit la même URL."""
+    from app.copilot.llm_provider import (
+        AnthropicLLMProvider,
+        OllamaLLMProvider,
+        OpenAICompatibleLLMProvider,
+    )
+
+    monkeypatch.setenv("BENCH_LLM_MODEL", "m")
+    monkeypatch.delenv("BENCH_LLM_API_URL", raising=False)
+    monkeypatch.setenv("BENCH_LLM_PROVIDER", "anthropic")
+    provider = bench._live_factory()({}, {})
+    assert type(provider) is AnthropicLLMProvider
+    assert provider._api_url == "https://api.anthropic.com/v1/messages"
+    assert bench.live_env()["CORE_LLM_API_URL"] == provider._api_url
+
+    monkeypatch.setenv("BENCH_LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("BENCH_LLM_API_URL", "http://127.0.0.1:11434/api/chat")
+    assert type(bench._live_factory()({}, {})) is OllamaLLMProvider
+
+    monkeypatch.delenv("BENCH_LLM_PROVIDER")  # défaut historique : compatible OpenAI
+    assert type(bench._live_factory()({}, {})) is OpenAICompatibleLLMProvider
+
+    monkeypatch.setenv("BENCH_LLM_PROVIDER", "ollama")
+    monkeypatch.delenv("BENCH_LLM_API_URL")  # pas d'URL par défaut hors API hébergée
+    with pytest.raises(SystemExit, match="BENCH_LLM_API_URL"):
+        bench.live_env()
+    monkeypatch.setenv("BENCH_LLM_PROVIDER", "nope")
+    with pytest.raises(SystemExit, match="BENCH_LLM_PROVIDER"):
+        bench._live_factory()
