@@ -17,8 +17,14 @@ REPO = Path(__file__).resolve().parents[2]
 
 _FAKE_DOCKER = r"""#!/bin/sh
 echo "docker $*" >> "$FAKE_BIN_LOG"
+# FAKE_KC_NO_AUTOMATION_CLIENT=1 : Keycloak d'avant S02, le client geostudio-automation n'existe
+# qu'une fois créé (create/update clients sur master) ; la sauvegarde (client_credentials) échoue avant.
+kc_client="$FAKE_BIN_LOG.kc-automation-client"
 case "$*" in
   *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
+    if [ "${FAKE_KC_NO_AUTOMATION_CLIENT:-0}" = "1" ] && [ ! -f "$kc_client" ]; then
+      echo "[backup] ERREUR: impossible d'obtenir un token admin Keycloak" >&2; exit 1
+    fi
     echo "[backup] archive chiffrée: /archives/20261206T100000Z.tar.gz.age"
     exit "${FAKE_BACKUP_RC:-0}" ;;
   *"run --rm keycloak-db-check"*) exit "${FAKE_KC_CHECK_RC:-0}" ;;
@@ -33,6 +39,12 @@ case "$*" in
     cat > /dev/null 2>&1 < /dev/null
     # Un corps sur stdin (`-f -`) est lu : sinon l'émetteur du tube prend SIGPIPE.
     case "$*" in *" -f -"*) cat > /dev/null ;; esac
+    if [ "${FAKE_KC_NO_AUTOMATION_CLIENT:-0}" = "1" ]; then
+      case "$*" in
+        *"clients"*"-r master -f -"*) touch "$kc_client" ;;
+        *KC_CLI_CLIENT_SECRET*) [ -f "$kc_client" ] || exit 1 ;;
+      esac
+    fi
     if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
       case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "${FAKE_KC_FAIL_MSG:-boom}" >&2; exit 1 ;; esac
     fi
@@ -495,7 +507,8 @@ def test_upgrade_hardens_the_realm_after_the_stack_is_up(upgrade_workdir):
 
 def test_upgrade_fails_and_keeps_the_marker_when_the_realm_hardening_fails(upgrade_workdir):
     work, _ = upgrade_workdir
-    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_RC="1")
+    # Keycloak joignable avant la sauvegarde (kc_login), refus au durcissement du realm geostudio.
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="realms/geostudio")
     assert result.returncode == 1
     assert "Durcissement du realm Keycloak en échec" in result.stderr
     assert (work / ".upgrade-in-progress").exists()
@@ -572,3 +585,21 @@ def test_upgrade_grants_the_admin_otp_role_to_core_admin_subs(upgrade_workdir):
     assert result.returncode == 0, result.stderr
     assert "add-roles -r geostudio --uid sub-a --rolename geostudio-admin" in log
     assert "Rôle geostudio-admin non attribué à sub-b" in result.stderr
+
+
+def test_upgrade_creates_the_automation_client_before_the_backup(upgrade_workdir):
+    """S02 : instance d'avant S02, le client geostudio-automation n'existe pas encore. La sauvegarde
+    passe par lui (client_credentials) : il doit être créé avant elle, sinon toute montée échoue."""
+    work, _ = upgrade_workdir
+    (work.parent / "bin.log.kc-automation-client").unlink(missing_ok=True)
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_NO_AUTOMATION_CLIENT="1")
+    assert result.returncode == 0, result.stderr
+    assert log.index("clients/sync-client-id -r master -f -") < log.index("backup.sh backup")
+
+
+def test_upgrade_stops_before_the_backup_when_keycloak_login_fails(upgrade_workdir):
+    work, _ = upgrade_workdir
+    result, log, env = _run(upgrade_workdir, "v0.4.0", FAKE_KC_RC="1")
+    assert result.returncode == 1 and "Connexion Keycloak" in result.stderr
+    assert "backup.sh" not in log and "GEOSTUDIO_VERSION=v0.2.0" in env
+    assert not (work / ".upgrade-in-progress").exists()

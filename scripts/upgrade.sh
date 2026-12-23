@@ -123,6 +123,13 @@ if [ "$RESUME" = 1 ]; then
   echo "── Reprise de la montée ${CURRENT} → ${TARGET} (sauvegarde d'avant montée conservée : ${BACKUP_NAME}) ──"
 else
   echo "── Sauvegarde avant montée ──"
+  # S02 : la sauvegarde exporte le realm via le client `geostudio-automation` (client_credentials) ;
+  # sur une instance d'avant S02 il n'existe pas encore : kc_login le crée (Keycloak en place,
+  # mot de passe admin) avant la sauvegarde, sinon toute montée échouerait ici.
+  if ! kc_login /opt/keycloak/bin/kcadm.sh; then
+    echo "✗ Connexion Keycloak (client geostudio-automation) impossible : montée annulée, rien n'a changé (Keycloak doit tourner)." >&2
+    exit 1
+  fi
   rc=0
   backup_out="$(mktemp)"
   docker compose run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
