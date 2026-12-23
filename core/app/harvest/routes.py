@@ -639,6 +639,10 @@ def export_dataset_arcgis_aggregate(
 
 
 _EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb", "pmtiles"}
+# E06 : aucun job côté ArcGIS, le tuilage PMTiles (~0,8 s / 1 000 entités) se fait dans
+# la requête ; plafond synchrone bas (~4 s) au lieu des 100 000 du plafond général.
+# ponytail: plafond fixe ; passer par un job (comme l'export de collection) si besoin.
+_ARCGIS_PMTILES_SYNC_MAX = 5_000
 
 
 @router.get("/datasets/{item_id}/arcgis/export/items")
@@ -668,6 +672,7 @@ def export_dataset_arcgis_items(
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
     filters = {**filters, **_dataset_filters(session, item_id)}  # DATA-13
 
+    cap = _ARCGIS_PMTILES_SYNC_MAX if format == "pmtiles" else _EXPORT_ITEMS_CAP
     features: list[dict] = []
     offset = 0
     limit = _MAX_LIMIT
@@ -679,7 +684,7 @@ def export_dataset_arcgis_items(
             raw = live_query.fetch_query(client, external_url, params)
             page_features = raw.get("features", []) if isinstance(raw, dict) else []
             features.extend(page_features)
-            if len(features) > _EXPORT_ITEMS_CAP:
+            if len(features) > cap:
                 raise ApiError(
                     413,
                     ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,

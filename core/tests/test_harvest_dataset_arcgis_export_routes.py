@@ -345,6 +345,28 @@ def test_export_items_caps_at_10000_entities(client, monkeypatch):
     assert resp.status_code == 413
 
 
+def test_export_items_pmtiles_has_a_low_dedicated_sync_cap(client):
+    """E06 (revue) : pas de job côté ArcGIS, le tuilage synchrone (~0,8 s / 1 000
+    entités) est borné bien en dessous du plafond général (100 000)."""
+    assert harvest_routes._ARCGIS_PMTILES_SYNC_MAX <= 5_000
+    dataset_item_id = _create_dataset(client, client.layer_item_id)
+    pages = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pages.append(request)
+        point = {"type": "Point", "coordinates": [1.0, 2.0]}
+        feature = {"type": "Feature", "properties": {"nom": "X"}, "geometry": point}
+        return httpx.Response(200, json={"type": "FeatureCollection", "features": [feature] * 1000})
+
+    client.app.dependency_overrides[harvest_routes.get_arcgis_http_client] = lambda: _mock_client(
+        handler
+    )
+    resp = client.get(f"/v1/datasets/{dataset_item_id}/arcgis/export/items?format=pmtiles")
+    assert resp.status_code == 413
+    # Refus dès le dépassement, sans moissonner jusqu'au plafond général.
+    assert len(pages) <= harvest_routes._ARCGIS_PMTILES_SYNC_MAX // 1000 + 1
+
+
 def test_export_items_cap_is_the_shared_core_export_cap():
     # REV-283c : une seule source (CORE_EXPORT_ITEMS_MAX), pas un 10 000 local.
     from app.features.routes import EXPORT_ITEMS_CAP
