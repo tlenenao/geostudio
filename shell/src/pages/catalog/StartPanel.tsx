@@ -83,7 +83,7 @@ export function StartPanel() {
       <FirstUseTour
         open={tourDialogOpen}
         onOpenChange={setTourDialogOpen}
-        canBrowseTemplates={canApp && canData}
+        canBrowseTemplates={canApp}
       />
     </Panel>
   );

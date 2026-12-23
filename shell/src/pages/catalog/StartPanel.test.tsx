@@ -111,3 +111,11 @@ test("F05 : sans apps.manage, la visite se termine sans proposer la galerie", as
   await userEvent.click(screen.getByRole("button", { name: "Terminer" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
+
+test("F05 : apps.manage seul suffit pour proposer la galerie (même garde que le lien du panneau)", async () => {
+  renderPanel(true, ["apps.manage"]);
+  await userEvent.click(await screen.findByRole("button", { name: "Visite guidée" }));
+  for (let i = 0; i < 3; i++)
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+  expect(screen.getByRole("button", { name: "Parcourir les gabarits" })).toBeTruthy();
+});
