@@ -139,3 +139,28 @@ def test_ghcr_visibility_check_is_anonymous():
     how = _owner_rows()["OA-04"][5]
     assert "env -u GITHUB_TOKEN" in how, how
     assert "gh auth token" not in OWNER_ACTIONS.read_text(encoding="utf-8")
+
+
+TRIAGE = REPO / "docs/revue/2026-12-23-triage-issues-pr.md"
+
+
+def test_stale_triage_closes_only_what_it_justifies():
+    """D10 : chaque issue/PR ouverte a une décision motivée ; seules les lignes
+    `fermer` figurent dans les commandes, qui restent une action propriétaire (OA-11)."""
+    import re
+
+    text = TRIAGE.read_text(encoding="utf-8")
+    rows = [
+        [c.strip() for c in ln.strip().strip("|").split("|")]
+        for ln in text.splitlines()
+        if re.match(r"\| #\d+ ", ln)
+    ]
+    assert len(rows) >= 40
+    commands = text.split("## Commandes", 1)[1]
+    closed = {int(n) for blk in re.findall(r"for \w+ in ([\d ]+);", commands) for n in blk.split()}
+    for ref, _obj, decision, motif in rows:
+        n = int(ref[1:])
+        assert decision in {"fermer", "fermer après #317", "garder"}, (ref, decision)
+        assert motif, ref
+        assert (n in closed) == decision.startswith("fermer"), ref
+    assert "2026-12-23-triage-issues-pr.md" in " ".join(_owner_rows()["OA-11"])
