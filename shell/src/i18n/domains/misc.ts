@@ -183,6 +183,11 @@ export const misc = {
   "configHistory.empty": "Aucune version enregistrée.",
   "configHistory.versionLabel": "Version {version} — {date}",
   "configHistory.currentLabel": "(courante)",
+  "configHistory.compareButton": "Comparer",
+  "configHistory.compareHeading": "Version {version} → version courante ({current})",
+  "configHistory.compareEmpty": "Aucune différence avec la version courante.",
+  "configHistory.compareError": "Impossible de comparer cette version.",
+  "configHistory.compareClose": "Fermer la comparaison",
   "configHistory.restoreButton": "Restaurer",
   "configHistory.confirmTitle": "Restaurer cette version ?",
   "configHistory.confirmMessage":

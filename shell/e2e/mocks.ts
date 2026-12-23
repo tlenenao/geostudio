@@ -902,6 +902,23 @@ export async function mockCore(page: Page) {
     ]);
   });
 
+  // F04 : contenu d'une version, pour la comparaison (version 1 / 2 d'item "1").
+  await page.route("https://core.test/**/configs/*/revisions/*", async (route) => {
+    const version = Number(route.request().url().split("/").pop());
+    await fulfillTyped(
+      route,
+      "/v1/configs/{config_id}/revisions/{version}",
+      "get",
+      configRead({
+        id: "cfg-1",
+        itemId: "1",
+        kind: "app",
+        version,
+        config: version === 1 ? APP_CONFIG_V1 : APP_CONFIG_V2,
+      }),
+    );
+  });
+
   await page.route("https://core.test/**/configs/*/rollback", async (route) => {
     const body = await route.request().postDataJSON();
     if (body?.version === 1) rolledBackToVersion1 = true;

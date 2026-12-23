@@ -121,6 +121,7 @@ export const ITEM_CLIENT_METHODS = {
   saveMapConfig: "method",
   listConfigRevisions: "method",
   rollbackConfig: "method",
+  getConfigRevision: "optional",
   createDatasetItem: "method",
   createBookmarkItem: "method",
   getBookmarkConfig: "method",

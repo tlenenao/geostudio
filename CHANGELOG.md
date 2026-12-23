@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Compare a past version of a map or app (F04)**: the History panel of the five config editors gets a
+  Compare button listing every changed path between that version and the current one (read-only,
+  `GET /v1/configs/{config_id}/revisions/{version}`); restore is unchanged.
 - **Undo/redo in the map editor (F03)**: Undo/Redo buttons and Ctrl+Z / Ctrl+Shift+Z, same bounded history
   (50 steps) as the app builder; camera moves are not history steps and survive undo. In both editors the
   Undo button is now enabled right after an edit (it used to stay greyed out for 400 ms).

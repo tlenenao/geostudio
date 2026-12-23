@@ -497,6 +497,11 @@
     "list_revisions"
    ],
    [
+    "/v1/configs/{config_id}/revisions/{version}",
+    "GET",
+    "get_revision"
+   ],
+   [
     "/v1/configs/{config_id}/rollback",
     "POST",
     "rollback_config"
@@ -1855,6 +1860,11 @@
     "/v1/configs/{config_id}/revisions",
     "GET",
     "list_revisions"
+   ],
+   [
+    "/v1/configs/{config_id}/revisions/{version}",
+    "GET",
+    "get_revision"
    ],
    [
     "/v1/configs/{config_id}/rollback",

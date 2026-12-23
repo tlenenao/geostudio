@@ -75,6 +75,7 @@ export function createItemClient(opts: {
       "revokeShareLink",
       "listConfigRevisions",
       "rollbackConfig",
+      "getConfigRevision",
       "createBookmarkItem",
       "getBookmarkConfig",
     ]),
