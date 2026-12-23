@@ -9,6 +9,6 @@ export default defineConfig({
   testDir: "./e2e-oidc",
   use: { baseURL: process.env.OIDC_SHELL_URL ?? "http://localhost:8300", locale: "fr-FR" },
   retries: 0, // QDC-07 : jamais de réessai ; instable = quarantaine datée
-  grepInvert: quarantineGrepInvert(),
+  grepInvert: quarantineGrepInvert("e2e-oidc"),
   timeout: 30_000,
 });

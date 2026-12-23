@@ -21,11 +21,17 @@ export function quarantineViolations(entries, { today, fileText }) {
       out.push(`${id} : champ(s) manquant(s) ${missing.join(", ")}`);
       continue;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.since)) {
+    // Aller-retour ISO : rejette 2026-13-45 (NaN) comme 2026-02-30 (glisserait au 2 mars).
+    const parsed = Date.parse(e.since);
+    if (Number.isNaN(parsed) || new Date(parsed).toISOString().slice(0, 10) !== e.since) {
       out.push(`${id} : since invalide (${e.since})`);
       continue;
     }
-    const age = Math.round((Date.parse(today) - Date.parse(e.since)) / 86_400_000);
+    const age = Math.round((Date.parse(today) - parsed) / 86_400_000);
+    if (age < 0) {
+      out.push(`${id} : since dans le futur (${e.since}) — la quarantaine n'expirerait jamais`);
+      continue;
+    }
     if (age > MAX_QUARANTINE_DAYS) {
       out.push(
         `${id} : en quarantaine depuis ${age} j (> ${MAX_QUARANTINE_DAYS}) — corriger ou supprimer le test (${e.ticket}, ${e.owner})`,
