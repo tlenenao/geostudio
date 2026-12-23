@@ -8,6 +8,7 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 from app.jwks import make_jwks_client
 from app.ratelimit.limiter import remember_verified_caller
 from app.settings import get_settings
+from app.tenants.repository import DEFAULT_TENANT_SLUG
 
 
 @lru_cache(maxsize=1)
@@ -45,7 +46,9 @@ class KeycloakTokenVerifier(TokenVerifier):
 
         # /mcp ne passe pas par get_current_user : sans cela, tout le loopback du copilote
         # (et les agents MCP derrière un NAT) partagerait un seul seau d'IP (SEC-07).
-        remember_verified_caller(f"Bearer {token}", f"mcp:{claims['sub']}")
+        # Z06 : tenant unique de l'instance (get_current_user le résout de même), pour le plafond
+        # agrégé du tenant.
+        remember_verified_caller(f"Bearer {token}", f"mcp:{claims['sub']}", DEFAULT_TENANT_SLUG)
         return AccessToken(
             token=token,
             client_id=claims.get("azp", "unknown"),

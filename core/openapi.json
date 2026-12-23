@@ -10806,6 +10806,68 @@
         "title": "RasterUploadCreated",
         "type": "object"
       },
+      "RateLimitGroup": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "perCaller": {
+            "title": "Percaller",
+            "type": "integer"
+          },
+          "perTenant": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pertenant"
+          }
+        },
+        "required": [
+          "group",
+          "perCaller",
+          "perTenant"
+        ],
+        "title": "RateLimitGroup",
+        "type": "object"
+      },
+      "RateLimits": {
+        "description": "Z06 : budgets de d\u00e9bit en vigueur, par minute. \u00ab Appelant \u00bb = utilisateur v\u00e9rifi\u00e9, cl\u00e9\nd'API (budget propre \u00e0 chaque cl\u00e9) ou IP pour l'anonyme. Configuration seule : jamais de\ncompteur ni de cl\u00e9 d'appelant.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RateLimitGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "tenantMultiplier": {
+            "title": "Tenantmultiplier",
+            "type": "integer"
+          },
+          "windowSeconds": {
+            "title": "Windowseconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windowSeconds",
+          "backend",
+          "tenantMultiplier",
+          "groups"
+        ],
+        "title": "RateLimits",
+        "type": "object"
+      },
       "ReaderStateEntry": {
         "properties": {
           "cursor": {
@@ -13524,6 +13586,9 @@
             ],
             "title": "Maxusers"
           },
+          "rateLimits": {
+            "$ref": "#/components/schemas/RateLimits"
+          },
           "storageBytes": {
             "title": "Storagebytes",
             "type": "integer"
@@ -13542,7 +13607,8 @@
           "maxCollections",
           "maxStorageBytes",
           "maxUsers",
-          "maxActiveRuns"
+          "maxActiveRuns",
+          "rateLimits"
         ],
         "title": "UsageSnapshotResponse",
         "type": "object"

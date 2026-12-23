@@ -165,6 +165,7 @@ def authenticate(session: Session, *, token: str, tenant_id: str) -> User | None
         )
     user.api_key_scopes = frozenset(key.scopes) if key.scopes is not None else None
     user.api_key_read_only = key.read_only
+    user.api_key_id = key.id
     return user
 
 

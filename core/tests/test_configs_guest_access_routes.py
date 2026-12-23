@@ -328,3 +328,20 @@ def test_anonymous_never_reads_a_map_only_public_to_the_tenant(env):
     app.dependency_overrides.pop(get_current_user)
 
     assert client.get(f"/v1/configs/by-item/{item_id}").status_code == 404
+
+
+def test_anonymous_never_reads_a_deprecated_published_map(env):
+    """REV-490 / Z06 : un item déprécié n'est plus servi en anonyme, comme `/public/items`."""
+    from app.items.models import Item
+
+    app, client = env
+    item_id = _create_config(client, "map")
+    with client.session_factory() as s:
+        item = s.get(Item, item_id)
+        item.is_published = True
+        item.content_status = "deprecated"
+        s.commit()
+    app.dependency_overrides.pop(get_current_user)
+
+    assert client.get(f"/v1/configs/by-item/{item_id}").status_code == 404
+    assert client.get(f"/v1/public/configs/by-item/{item_id}").status_code == 404

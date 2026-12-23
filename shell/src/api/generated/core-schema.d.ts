@@ -8132,6 +8132,31 @@ export interface components {
             /** Jobid */
             jobId: string;
         };
+        /** RateLimitGroup */
+        RateLimitGroup: {
+            /** Group */
+            group: string;
+            /** Percaller */
+            perCaller: number;
+            /** Pertenant */
+            perTenant: number | null;
+        };
+        /**
+         * RateLimits
+         * @description Z06 : budgets de débit en vigueur, par minute. « Appelant » = utilisateur vérifié, clé
+         *     d'API (budget propre à chaque clé) ou IP pour l'anonyme. Configuration seule : jamais de
+         *     compteur ni de clé d'appelant.
+         */
+        RateLimits: {
+            /** Backend */
+            backend: string;
+            /** Groups */
+            groups: components["schemas"]["RateLimitGroup"][];
+            /** Tenantmultiplier */
+            tenantMultiplier: number;
+            /** Windowseconds */
+            windowSeconds: number;
+        };
         /** ReaderStateEntry */
         ReaderStateEntry: {
             /** Cursor */
@@ -9085,6 +9110,7 @@ export interface components {
             maxStorageBytes: number | null;
             /** Maxusers */
             maxUsers: number | null;
+            rateLimits: components["schemas"]["RateLimits"];
             /** Storagebytes */
             storageBytes: number;
             /** Usercount */

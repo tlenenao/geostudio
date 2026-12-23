@@ -57,6 +57,8 @@ class User(Base):
     # par l'instance de la session de la requête et lu par has_privilege.
     api_key_scopes = cast("frozenset[str] | None", None)
     api_key_read_only = False
+    # Z06 : id de la clé d'API de la requête (budget de débit propre à la clé).
+    api_key_id = cast("str | None", None)
 
     @property
     def is_active(self) -> bool:

@@ -132,6 +132,8 @@ class Settings(BaseSettings):
     core_share_link_token_secret: str | None = None
     core_ratelimit_backend: str = "memory"
     core_ratelimit_share_link_per_min: PositiveInt = 60
+    # Z06 : plafond agrégé d'un tenant = budget par appelant x ce facteur ; 0 = désactivé.
+    core_ratelimit_tenant_multiplier: NonNegativeInt = 0
     core_public_submit_pow_disabled: bool = False
     core_public_submit_token_hourly_limit: PositiveInt = 1000
 

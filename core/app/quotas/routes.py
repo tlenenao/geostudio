@@ -24,8 +24,10 @@ from app.quotas.service import (
     max_users_per_tenant,
     usage_for_tenant,
 )
+from app.ratelimit.limiter import TENANT_SUFFIX, WINDOW_SECONDS, effective_budgets
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 router = APIRouter()
@@ -33,6 +35,39 @@ router = APIRouter()
 
 def get_s3_client():  # overridé dans main.py quand S3_* est configuré
     raise RuntimeError("S3 client dependency not configured")
+
+
+class RateLimitGroup(BaseModel):
+    group: str
+    perCaller: int
+    # None : plafond agrégé du tenant désactivé (CORE_RATELIMIT_TENANT_MULTIPLIER=0).
+    perTenant: int | None
+
+
+class RateLimits(BaseModel):
+    """Z06 : budgets de débit en vigueur, par minute. « Appelant » = utilisateur vérifié, clé
+    d'API (budget propre à chaque clé) ou IP pour l'anonyme. Configuration seule : jamais de
+    compteur ni de clé d'appelant."""
+
+    windowSeconds: int
+    backend: str
+    tenantMultiplier: int
+    groups: list[RateLimitGroup]
+
+
+def rate_limits() -> RateLimits:
+    budgets = effective_budgets()
+    s = get_settings()
+    return RateLimits(
+        windowSeconds=int(WINDOW_SECONDS),
+        backend=s.core_ratelimit_backend,
+        tenantMultiplier=s.core_ratelimit_tenant_multiplier,
+        groups=[
+            RateLimitGroup(group=g, perCaller=n, perTenant=budgets.get(g + TENANT_SUFFIX))
+            for g, n in sorted(budgets.items())
+            if not g.endswith(TENANT_SUFFIX)
+        ],
+    )
 
 
 class UsageSnapshotResponse(BaseModel):
@@ -45,6 +80,7 @@ class UsageSnapshotResponse(BaseModel):
     maxStorageBytes: int | None
     maxUsers: int | None
     maxActiveRuns: int | None
+    rateLimits: RateLimits
 
 
 @router.get(
@@ -73,6 +109,7 @@ def get_usage(
         maxStorageBytes=max_storage_bytes_per_tenant(session, user.tenant_id),
         maxUsers=max_users_per_tenant(session, user.tenant_id),
         maxActiveRuns=max_active_runs_per_tenant(session, user.tenant_id),
+        rateLimits=rate_limits(),
     )
 
 

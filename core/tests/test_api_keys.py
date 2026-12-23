@@ -450,3 +450,17 @@ def test_export_token_can_post_marked_reads_but_not_write(env, monkeypatch):
     monkeypatch.delenv("CORE_AUTH_MODE")  # la branche jeton d'export suit la branche mock
     token = mint_export_token(tenant_id=tenant_id, user_id=admin_id, job_id="j", item_id="i")
     _assert_read_posts_pass_and_writes_refused(_real_client(Session), token)
+
+
+def test_each_api_key_has_its_own_rate_limit_budget(env):
+    """Z06 : une clé est comptée sur elle-même, pas sur son créateur (un script emballé ne
+    prive pas la session interactive, ni les autres clés)."""
+    from app.ratelimit.limiter import caller_key
+
+    client, Session, (_, admin_id, _) = env
+    k1, t1 = _mint(Session, admin_id)
+    k2, t2 = _mint(Session, admin_id)
+    assert _get(client, t1).status_code == 200
+    assert _get(client, t2).status_code == 200
+    assert caller_key(f"Bearer {t1}", "1.2.3.4") == f"user:apikey:{k1}"
+    assert caller_key(f"Bearer {t2}", "1.2.3.4") == f"user:apikey:{k2}"

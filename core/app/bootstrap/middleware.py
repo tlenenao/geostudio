@@ -19,7 +19,13 @@ from app.auth.dependency import is_appexport_enabled, is_read_only_mode
 from app.error_codes import ErrorCode
 from app.errors import problem
 from app.public_submit import service as submit_service
-from app.ratelimit.limiter import PgRateLimiter, RateLimiter, caller_key, route_group
+from app.ratelimit.limiter import (
+    PgRateLimiter,
+    RateLimiter,
+    caller_key,
+    limit_request,
+    route_group,
+)
 from app.settings import get_settings
 
 MAX_CONFIG_BODY_BYTES = 5 * 1024 * 1024
@@ -195,18 +201,20 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
             has_share_token="x-share-link-token" in request.headers,
         )
         if group is not None:
+            auth_header = request.headers.get("authorization")
             caller_key_value = caller_key(
-                request.headers.get("authorization"),
+                auth_header,
                 request.client.host if request.client else None,
                 group,
                 request.url.path,
             )
             # Backend Postgres : I/O bloquante -> thread ; backend mémoire : appel direct
             # (non thread-safe, et sans I/O).
+            args = (rate_limiter, auth_header, caller_key_value, group)
             if shared_limiter:
-                allowed = await run_in_threadpool(rate_limiter.allow, caller_key_value, group)
+                allowed = await run_in_threadpool(limit_request, *args)
             else:
-                allowed = rate_limiter.allow(caller_key_value, group)
+                allowed = limit_request(*args)
             if not allowed:
                 return problem(
                     429,

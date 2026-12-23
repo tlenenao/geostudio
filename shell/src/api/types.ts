@@ -351,6 +351,13 @@ export type QuotaUsage = {
   maxStorageBytes: number | null;
   maxUsers: number | null;
   maxActiveRuns: number | null;
+  // Z06 : budgets de débit par minute (configuration, jamais de compteur).
+  rateLimits?: {
+    windowSeconds: number;
+    backend: string;
+    tenantMultiplier: number;
+    groups: { group: string; perCaller: number; perTenant: number | null }[];
+  };
 };
 
 export type PrivilegeCatalogEntry = {

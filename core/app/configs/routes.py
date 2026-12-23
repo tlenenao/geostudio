@@ -441,7 +441,11 @@ def _anonymous_can_read_map(session: Session, item_id: str) -> bool:
     facts = items_repo.get_access_facts(
         session, tenant_id=read_tenant_id(session, None, None), item_id=item_id
     )
-    return facts is not None and anonymous_can_read(facts) and facts.resource_type == "map"
+    if facts is None or not anonymous_can_read(facts) or facts.resource_type != "map":
+        return False
+    # REV-490 : un item déprécié n'est plus servi en anonyme, comme `/public/items`.
+    item = items_repo.get_published_item(session, item_id=item_id, tenant_id=facts.tenant_id)
+    return item is not None and item.contentStatus != "deprecated"
 
 
 @router.get("/configs/by-item/{item_id}", response_model=ConfigRead)

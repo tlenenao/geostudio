@@ -133,6 +133,7 @@ config:
   CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT: ""
   CORE_AUDIT_RETENTION_DAYS: "0"   # 0 = audit conservé sans limite ; sinon archivé sur S3 puis purgé
   CORE_RATELIMIT_SHARE_LINK_PER_MIN: "60"
+  CORE_RATELIMIT_TENANT_MULTIPLIER: "0"   # Z06 : plafond agrégé par tenant (x budget par appelant), 0 = désactivé
   CORE_RASTER_CONVERSION_TIMEOUT_SECONDS: "900"
   CORE_RASTER_ENABLED: "false"
   CORE_RASTER_MAX_UPLOAD_BYTES: "2147483648"

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Rate limits per API key and per tenant (Z06, REV-490)**: each API key has its own budget (no longer its
+  creator's); an opt-in tenant-wide cap (`CORE_RATELIMIT_TENANT_MULTIPLIER`, default 0 = off) aggregates all
+  verified callers of a tenant; budgets are listed in Settings > Infrastructure (`rateLimits` in `GET /admin/usage`).
+  Config reads by item (`/configs/by-item`, `/public/configs/by-item`) get their own `config-read` budget
+  (300/min) and no longer serve a deprecated item anonymously.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.

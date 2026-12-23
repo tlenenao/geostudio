@@ -214,6 +214,16 @@ export const admin = {
   "infrastructure.usageStorage": "Stockage : {size}",
   "infrastructure.usageStorageWithLimit": "Stockage : {size} / {limitSize}",
   "infrastructure.usageAlert": "Seuil d'alerte atteint (80 %)",
+  "infrastructure.rateLimitsHeading": "Limites de débit (requêtes par minute)",
+  "infrastructure.rateLimitsGroup": "Groupe",
+  "infrastructure.rateLimitsPerCaller": "Par appelant",
+  "infrastructure.rateLimitsPerTenant": "Par tenant",
+  "infrastructure.rateLimitsNote":
+    "Appelant : utilisateur connecté, clé d'API (chaque clé a son propre budget) ou adresse IP en anonyme.",
+  "infrastructure.rateLimitsTenantOn":
+    "Plafond par tenant : {multiplier} × le budget par appelant, partagé par tous ses utilisateurs et clés.",
+  "infrastructure.rateLimitsTenantOff":
+    "Plafond par tenant désactivé (CORE_RATELIMIT_TENANT_MULTIPLIER=0).",
   "infrastructure.usageNoLimit": "pas de limite configurée",
 
   // CollectionsAdminPage
