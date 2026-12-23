@@ -60,4 +60,5 @@ nav:
       - Auto-évaluation 1.0: securite/auto-evaluation-1.0.md
       - Modèle de menace: securite/modele-de-menace.md
       - Matrice ASVS niveau 2: securite/asvs-l2.md
+      - Flux, données et budgets: securite/flux-et-donnees.md
   - Processus de développement: PROCESSUS.md

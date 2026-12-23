@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Network flows, data classification and cost budgets (O09, REV-439, REV-427)** (`docs/securite/flux-et-donnees.md`):
+  inbound/internal/outbound flows, four sensitivity levels with their protection requirements, and every costly
+  function with its rate-limit group, server bound and client timeout; completeness enforced by CI.
 - **Shared tile cache (O06, REV-494)**: optional second level of the MVT tile cache shared between
   processes and replicas (`CORE_TILE_CACHE_SHARED_BYTES`, UNLOGGED table `tile_cache_entries`, migration
   0321), off by default; `core/scripts/measure_tile_cap.py` measures the 5000-feature tile cap at 50k/500k.

@@ -276,7 +276,7 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V13.1.1 | partiel | Frontières F1 à F9 listées (`docs/securite/modele-de-menace.md:30`), dont l'egress vers connecteurs, LLM et SMTP (`docs/securite/modele-de-menace.md:38`) ; pas d'inventaire complet des flux (géocodage, `core/app/settings.py:163`, ACME, Tailscale, OTel, URL fournies par l'utilisateur) (REV-439) |
+| V13.1.1 | conforme | Inventaire des flux entrants, internes et sortants avec réglages et comportement si indisponible (`docs/securite/flux-et-donnees.md:10`), complétude gardée par `core/tests/test_security_flows_inventory.py:36` |
 | V13.2.1 | non conforme | Services authentifiés par mots de passe statiques : un rôle Postgres par service (`docker-compose.yml:245`, `docker-compose.yml:967`), compte root MinIO partagé par cœur, worker et CDC (`docker-compose.yml:456`) ; ni jetons courts ni certificats (post-1.0) |
 | V13.2.2 | partiel | Rôles Postgres au moindre privilège (`core/scripts/db_roles.py:38`, `core/tests/test_db_roles_runtime.py`), accès Docker via un proxy limité aux conteneurs (`docker-compose.prod.yml:327`) ; cœur et workers sur le compte root MinIO (`docker-compose.yml:456`) (REV-438) |
 | V13.2.3 | conforme | `scripts/bootstrap-env.sh:20` génère tous les mots de passe de service au hasard ; hors développement, démarrage refusé si une valeur d'exemple subsiste (`core/app/settings.py:307`) |
@@ -294,12 +294,12 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V14.1.1 | partiel | Seule classification : champs sensibles par collection (`core/app/collections/models.py:63`, masquage en `core/app/features/rls.py:14`) ; aucun document ne classe toutes les données traitées (jetons, charge des JWT, audit, saisies hors ligne, secrets) (REV-439) |
-| V14.1.2 | non conforme | Aucune exigence de protection documentée par niveau de sensibilité (chiffrement, rétention, journalisation) (REV-439) |
+| V14.1.1 | conforme | Quatre niveaux (Public, Interne, Confidentiel, Secret) couvrant jetons, identité, audit, saisies hors ligne et secrets (`docs/securite/flux-et-donnees.md:55`) ; champs sensibles par collection (`core/app/collections/models.py:76`) |
+| V14.1.2 | conforme | Exigences d'accès, de chiffrement, de rétention et de journalisation par niveau (`docs/securite/flux-et-donnees.md:64`) |
 | V14.2.1 | partiel | Jetons OIDC et clés d'API dans l'en-tête Authorization (`core/app/auth/dependency.py:239`), SSE par fetch avec en-tête (`shell/src/api/domains/notifications.ts:55`) ; jeton de lancement admin dans la query _at (`core/app/admin_tools/routes.py:61`), jetons de partage et de collecte dans le chemin (`core/app/items/routes.py:351`, `core/app/public_submit/routes.py:79`) (REV-442) |
 | V14.2.2 | conforme | Aucun cache dans Traefik ; réponses dépendant de l'identité en private avec Vary Authorization (`core/app/features/tiles.py:481`, `core/app/features/tiles.py:489`) ; WMS authentifié en private, no-cache (`core/app/ows/wms_routes.py:190`) |
 | V14.2.3 | conforme | Aucun traceur tiers : le shell ne charge que sa configuration et son module (`shell/index.html:13`) ; connect-src limité à 'self' et à l'allowlist calculée (`core/app/security/traefik_render.py:50`) ; fournisseur LLM choisi par l'opérateur et gardé par l'egress (`core/app/settings.py:152`) |
-| V14.2.4 | partiel | Masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:44`), purge de tenant (`core/app/compliance/purge.py:198`) ; sans exigences documentées par niveau (V14.1.2), leur conformité n'est pas vérifiable (REV-439) |
+| V14.2.4 | partiel | Exigences par niveau (`docs/securite/flux-et-donnees.md:64`) appliquées : masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:44`), purge de tenant (`core/app/compliance/purge.py:198`), rétention d'audit (`core/app/compliance/jobs.py:141`) ; stockage navigateur des données confidentielles non purgé à la déconnexion (REV-440) |
 | V14.3.1 | partiel | À la déconnexion, seuls les historiques SQL et copilote sont purgés (`shell/src/auth/OidcAuthProvider.tsx:50`), jetons en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) ; purgeKits n'a aucun appelant (`shell/src/offline/outbox.ts:235`), éléments récents conservés (`shell/src/shell/recentItems.ts:30`), pas de Clear-Site-Data (REV-440) |
 | V14.3.2 | partiel | no-store seulement à la création d'une clé d'API (`core/app/apikeys/routes.py:78`) et sur la soumission publique (`core/app/public_submit/routes.py:255`) ; la plupart des réponses JSON authentifiées sans Cache-Control, pièces jointes en private max-age 3600 (`core/app/attachments/routes.py:454`) (REV-441) |
 | V14.3.3 | partiel | Jetons OIDC en mémoire (`shell/src/auth/OidcAuthProvider.tsx:132`) ; localStorage garde l'historique SQL et du copilote (`shell/src/lib/sqlLabHistory.ts:30`, `shell/src/lib/copilotHistory.ts:37`), IndexedDB les saisies de terrain et les kits (`shell/src/offline/db.ts:7`) (REV-440) |
@@ -310,7 +310,7 @@
 |---|---|---|
 | V15.1.1 | non conforme | `SECURITY.md:42` ne promet qu'un correctif « best-effort » sans délai : aucun délai de correction par sévérité pour les composants tiers ni pour les mises à jour (REV-426) |
 | V15.1.2 | conforme | SBOM CycloneDX par image généré et attesté (`.github/workflows/_build-and-push.yml:214`, `.github/workflows/_build-and-push.yml:222`), release en échec s'il en manque un (`.github/workflows/release.yml:388`) ; dépendances figées par uv.lock (`core/Dockerfile:50`) et suivies par Dependabot (`.github/dependabot.yml:16`) |
-| V15.1.3 | partiel | Le modèle de menace liste des DoS par surface (rendu WMS, recherches coûteuses, statement_timeout : `docs/securite/modele-de-menace.md:101`, `docs/securite/modele-de-menace.md:175`) ; aucun inventaire des fonctions coûteuses avec leurs budgets de temps (export, agrégats, SQL Lab, pipelines) (REV-427) |
+| V15.1.3 | partiel | Inventaire des fonctions coûteuses avec groupe du limiteur, borne serveur et délai client (`docs/securite/flux-et-donnees.md:73`), complétude gardée par `core/tests/test_security_flows_inventory.py:47` ; quatre traitements synchrones dont la borne serveur dépasse le délai client de 15 s (REV-427) |
 | V15.2.1 | partiel | pip-audit strict avec exceptions commentées (`.github/workflows/ci.yml:297`), Trivy bloquant sur les CRITICAL corrigeables (`.github/workflows/_build-and-push.yml:182`) ; sans délais documentés (V15.1.1), leur respect n'est pas vérifiable (REV-426) |
 | V15.2.2 | conforme | statement_timeout et délai de transaction inactive de l'API (`core/app/main.py:69`), plafond par requête sous RLS (`core/app/features/rls.py:61`), mémoire et threads DuckDB bornés (`core/app/analytics/duckdb_conn.py:50`), file d'agrégats saturée en 429 (`core/app/bootstrap/errors.py:107`), limiteur par groupe de routes (`core/app/bootstrap/middleware.py:190`) |
 | V15.2.3 | partiel | Tests exclus de l'image (`core/.dockerignore:1`), dépendances sans le groupe dev (`core/Dockerfile:50`), scripts copiés sur liste blanche (`core/Dockerfile:70`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) ; Swagger /docs reste exposé en production (`core/app/main.py:106`) sans décision écrite (REV-452) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 108 |
-| partiel | 92 |
-| non conforme | 21 |
+| conforme | 111 |
+| partiel | 90 |
+| non conforme | 20 |
 | non applicable | 32 |
 | total | 253 |
