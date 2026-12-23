@@ -288,7 +288,7 @@
 | V13.4.2 | conforme | FastAPI sans debug (`core/app/main.py:95`), uvicorn sans reload (`core/Dockerfile:91`), Keycloak en mode start en production (`docker-compose.prod.yml:80`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) |
 | V13.4.3 | conforme | Pas d'autoindex dans nginx, try_files vers index.html ou 404 (`shell/nginx.conf:77`, `shell/nginx.conf:35`) ; StaticFiles du mini-serveur d'export sans listage (`core/app/appexport/miniserver/main.py:195`) |
 | V13.4.4 | partiel | Aucun rejet explicite de TRACE dans Traefik ni nginx (`shell/nginx.conf:74`) ; le cœur répond 405 ou 404 faute de route TRACE ; non testé sur la stack réelle (REV-436) |
-| V13.4.5 | partiel | Grafana derrière la passerelle admin-auth (`docker-compose.prod.yml:125`), API Traefik non activée (`docker-compose.prod.yml:319`), pas de /metrics dans le cœur ; /docs et /openapi.json exposés sans décision écrite (`core/app/main.py:106`) (REV-452) ; console /auth/admin exposée (REV-414) |
+| V13.4.5 | partiel | Grafana derrière la passerelle admin-auth (`docker-compose.prod.yml:125`), API Traefik non activée (`docker-compose.prod.yml:319`), pas de /metrics dans le cœur ; /docs et /openapi.json publics par décision écrite (`SECURITY.md`, REV-452 fermé) ; console /auth/admin exposée (REV-414) |
 
 ## V14 — Data Protection
 
@@ -313,7 +313,7 @@
 | V15.1.3 | partiel | Le modèle de menace liste des DoS par surface (rendu WMS, recherches coûteuses, statement_timeout : `docs/securite/modele-de-menace.md:101`, `docs/securite/modele-de-menace.md:175`) ; aucun inventaire des fonctions coûteuses avec leurs budgets de temps (export, agrégats, SQL Lab, pipelines) (REV-427) |
 | V15.2.1 | conforme | Délais documentés (`SECURITY.md`) et portes de détection : pip-audit strict (`.github/workflows/ci.yml:309`), npm audit (`.github/workflows/ci.yml:560`), Trivy bloquant sur les CRITICAL corrigeables (`.github/workflows/_build-and-push.yml:182`), Dependabot (`.github/dependabot.yml`) |
 | V15.2.2 | conforme | statement_timeout et délai de transaction inactive de l'API (`core/app/main.py:69`), plafond par requête sous RLS (`core/app/features/rls.py:61`), mémoire et threads DuckDB bornés (`core/app/analytics/duckdb_conn.py:50`), file d'agrégats saturée en 429 (`core/app/bootstrap/errors.py:107`), limiteur par groupe de routes (`core/app/bootstrap/middleware.py:190`) |
-| V15.2.3 | partiel | Tests exclus de l'image (`core/.dockerignore:1`), dépendances sans le groupe dev (`core/Dockerfile:50`), scripts copiés sur liste blanche (`core/Dockerfile:70`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) ; Swagger /docs reste exposé en production (`core/app/main.py:106`) sans décision écrite (REV-452) |
+| V15.2.3 | conforme | Tests exclus de l'image (`core/.dockerignore:1`), dépendances sans le groupe dev (`core/Dockerfile:50`), scripts copiés sur liste blanche (`core/Dockerfile:70`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) ; Swagger /docs public en production par décision écrite (`SECURITY.md`, REV-452 fermé) |
 | V15.3.1 | conforme | Réponses construites par des modèles explicites, par exemple ItemRead (`core/app/items/schemas.py:28`) ; colonnes sensibles retirées pour un lecteur masqué (`core/app/features/routes.py:302`) |
 | V15.3.2 | conforme | Redirections désactivées sur les appels sortants : webhooks (`core/app/webhooks/delivery.py:61`), alertes (`core/app/alerts/notify.py:83`), routage (`core/app/routing/client.py:102`) ; suivi seulement à la demande dans httpCall, via une session gardée (`core/app/pipelines/http_call_runtime.py:211`), chaque saut repassant par la garde (`core/app/harvest/egress.py:10`) |
 | V15.3.3 | conforme | Un schéma pydantic par action sans champ propriétaire ni tenant, par exemple ItemUpdatePatch (`core/app/items/schemas.py:81`) ; écritures d'entités validées contre les colonnes introspectées (`core/app/features/routes.py:1234`) ; extra forbid sur les schémas de collection (`core/app/collections/schemas.py:84`) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 124 |
-| partiel | 80 |
+| conforme | 125 |
+| partiel | 79 |
 | non conforme | 17 |
 | non applicable | 32 |
 | total | 253 |

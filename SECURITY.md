@@ -26,7 +26,7 @@ services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 - **Sécurité auto-évaluée** (pas d'audit externe) : modèle de menace
   (`docs/securite/modele-de-menace.md`), DAST bloquant en CI (`scripts/ci/dast.sh`), matrice OWASP
   ASVS niveau 2 (`docs/securite/asvs-l2.md`). Les notes de version reprennent cette mention.
-- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 124 conformes, 80 partielles,
+- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 125 conformes, 79 partielles,
   17 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
 - En base, le cœur tourne sous un rôle sans superutilisateur ni contournement de RLS ; Keycloak a
   sa propre base ; le realm livré impose TLS hors réseau local, une politique de mot de passe et
@@ -148,6 +148,13 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   header of the embed page discloses it to anyone holding the token. Whoever
   holds the token can still read the shared data through the API: revoke the
   link to cut access.
+- **The API description is public in production, by decision (REV-452, 2026-12-23).** `/api/docs`
+  (Swagger UI) and `/api/openapi.json` are served without authentication, with no switch to turn them off.
+  The source code is public, so the schema discloses nothing the repository does not; it carries no data,
+  only operation shapes, and every operation keeps its own authorization (ADR 0044 documents the security
+  of each one). The document is also load-bearing: the OGC API and STAC landing pages link it as
+  `service-desc`, and the blocking DAST reads it. An operator who still wants it hidden can deny those two
+  paths at the reverse proxy, at the cost of OGC/STAC client discovery.
 - **No real screen reader or touch device in the test suite.** Accessibility
   and touch behaviour are verified through automated Playwright specs
   (accessibility tree, emulated touch events); NVDA/JAWS/VoiceOver and real
