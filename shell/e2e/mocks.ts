@@ -423,6 +423,17 @@ export async function mockCore(page: Page) {
   await page.route("https://core.test/v1/basemaps", (route) =>
     fulfillTyped(route, "/v1/basemaps", "get", []),
   );
+  // Catalogue de manifestes (B06) chargé par tout AppRenderer, et icônes de carte : non mockés,
+  // leur échec levait la bannière en plein geste (décalage de mise en page de 36 px, le
+  // mouseup tombait hors du canvas — analytics-context « map extent reactivity »).
+  await page.route("https://core.test/v1/schemas/widgets", (route) =>
+    fulfillTyped(route, "/v1/schemas/widgets", "get", { manifests: {}, widgets: {} }),
+  );
+  await page.route("https://core.test/v1/map-icons", (route) =>
+    route.request().method() === "GET"
+      ? fulfillTyped(route, "/v1/map-icons", "get", [])
+      : route.fallback(),
+  );
   await page.route("https://core.test/v1/notifications**", (route) => {
     const url = route.request().url();
     // Flux SSE indisponible par défaut : le shell retombe sur le sondage.
