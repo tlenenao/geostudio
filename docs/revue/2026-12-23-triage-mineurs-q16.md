@@ -11,8 +11,10 @@ sont triées une à une. Chaque sous-point reçoit un verdict écrit :
 - **rattaché** : couvert par une tâche nommée du plan post-nuit ou une autre entrée REV ;
 - **retenu** : reste à faire, regroupé dans **REV-597** (seule entrée encore ouverte issue de ce triage).
 
-Les onze entrées passent à `fermé (triage Q16)` : leur contenu ne vit plus que dans ce document
-et dans REV-597. « Non revérifié » signale un rejet décidé sur la nature du point, sans relecture
+Un sous-point rattaché n'est pas fait : seule REV-401 (aucun rattaché) passe à `fermé`. Les dix
+autres passent à `partiellement fermé (triage Q16)`, et leur État dans le backlog liste chaque
+rattaché restant avec sa tâche cible (garde : `core/tests/test_backlog_triage_q16.py`) ; elles se
+ferment quand ces tâches ont traité leur sous-point. « Non revérifié » signale un rejet décidé sur la nature du point, sans relecture
 du code.
 
 ## REV-401 — mineurs de l'addendum
@@ -150,5 +152,6 @@ du code.
   `/collect`, groupe de concurrence `upgrade-test.yml`).
 - Retenus dans **REV-597** : 6 (`widget.js` focus, `RESUME=1` digests, CHECK `disabled_source`,
   bascule de mode du pipeline, arêtes du graphe de dépendances, `featuresUrl` à froid).
-- Tout le reste est fermé, rattaché à une tâche nommée du plan post-nuit, ou rejeté ci-dessus.
+- Tout le reste est fermé ou rejeté ci-dessus, ou rattaché à une tâche nommée du plan post-nuit :
+  ces rattachés gardent leur REV d'origine partiellement fermée (État du backlog).
 - Décision à valider : pas de lien RGAA dans `/embed`.
