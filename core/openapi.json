@@ -425,6 +425,13 @@
           "expr": {
             "title": "Expr",
             "type": "string"
+          },
+          "forEvaluations": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Forevaluations",
+            "type": "integer"
           }
         },
         "required": [
@@ -433,7 +440,7 @@
         "title": "AlertCondition",
         "type": "object"
       },
-      "AlertRulePayload": {
+      "AlertRulePayload-Input": {
         "properties": {
           "channels": {
             "items": {
@@ -473,6 +480,100 @@
           },
           "refreshPolicy": {
             "$ref": "#/components/schemas/PipelineRefreshPolicy"
+          },
+          "silencedUntil": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silenceduntil"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "query",
+          "condition",
+          "refreshPolicy"
+        ],
+        "title": "AlertRulePayload",
+        "type": "object"
+      },
+      "AlertRulePayload-Output": {
+        "properties": {
+          "channels": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "email": "#/components/schemas/AlertChannelEmail",
+                  "webhook": "#/components/schemas/AlertChannelWebhook"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AlertChannelWebhook"
+                },
+                {
+                  "$ref": "#/components/schemas/AlertChannelEmail"
+                }
+              ]
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/AlertCondition"
+          },
+          "datasetItemId": {
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "messageTemplate": {
+            "default": "Alert {ruleName}: value={value} ({state})",
+            "title": "Messagetemplate",
+            "type": "string"
+          },
+          "query": {
+            "$ref": "#/components/schemas/AggregateRequestBody"
+          },
+          "refreshPolicy": {
+            "$ref": "#/components/schemas/PipelineRefreshPolicy"
+          },
+          "silencedUntil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silenceduntil"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -500,6 +601,28 @@
           "title"
         ],
         "title": "AlertRuleSummary",
+        "type": "object"
+      },
+      "AlertWindow": {
+        "description": "K05 : fen\u00eatre glissante \u2014 seules les lignes dont `field` (date/heure) tombe dans les\n`minutes` pr\u00e9c\u00e9dant l'\u00e9valuation sont agr\u00e9g\u00e9es. Type du champ v\u00e9rifi\u00e9 \u00e0 l'\u00e9valuation.",
+        "properties": {
+          "field": {
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 525600.0,
+            "minimum": 1.0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "minutes"
+        ],
+        "title": "AlertWindow",
         "type": "object"
       },
       "AnalysisRequest": {
@@ -1873,7 +1996,7 @@
           "alert": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AlertRulePayload"
+                "$ref": "#/components/schemas/AlertRulePayload-Input"
               },
               {
                 "type": "null"
@@ -4512,6 +4635,7 @@
           "a_role_holding_admin_collections_manage_is_never_geo_limited_adm",
           "a_saved_query_has_this_name",
           "admin_session_revoked",
+          "alert_not_firing",
           "alert_rule_not_found",
           "anonymization_lockout",
           "api_key_not_found",
@@ -4869,6 +4993,39 @@
       },
       "EvaluationStatus": {
         "properties": {
+          "acknowledgedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgedat"
+          },
+          "acknowledgedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgedby"
+          },
+          "conditionMet": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditionmet"
+          },
           "createdAt": {
             "title": "Createdat",
             "type": "string"
@@ -15363,6 +15520,84 @@
           "admin"
         ],
         "x-required-privilege": "admin.quotas.manage"
+      }
+    },
+    "/v1/alerts/{item_id}/acknowledge": {
+      "post": {
+        "description": "K05 : accus\u00e9 de r\u00e9ception de l'\u00e9pisode `firing` en cours \u2014 arr\u00eate les relances de\nnotification et la livraison diff\u00e9r\u00e9e d'un silence. M\u00eame service que l'outil MCP\nacknowledge_alert ; m\u00eame garde que /evaluate (\"write\").",
+        "operationId": "acknowledge_alert_v1_alerts__item_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Acknowledge Alert",
+        "tags": [
+          "alerts"
+        ]
       }
     },
     "/v1/alerts/{item_id}/evaluate": {

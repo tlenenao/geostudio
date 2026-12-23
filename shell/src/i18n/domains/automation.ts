@@ -532,6 +532,16 @@ export const automation = {
   "alertRule.value": "valeur {value}",
   "alertRule.notifyFailed": "Notification non livrée : {reason}",
   "alertRule.signingSecretLabel": "Secret de signature (optionnel)",
+  "alertRule.forEvaluationsLabel": "Évaluations consécutives avant déclenchement",
+  "alertRule.windowFieldLabel": "Fenêtre : champ date/heure (optionnel)",
+  "alertRule.windowMinutesLabel": "Fenêtre : durée en minutes",
+  "alertRule.silencedUntilLabel": "Silence jusqu'au (optionnel)",
+  "alertRule.compositeQueryHint":
+    "Seuil composé : ses mesures se modifient par l'API ou le MCP ; elles sont conservées.",
+  "alertRule.acknowledgeButton": "Accuser réception",
+  "alertRule.acknowledgeError": "Impossible d'accuser réception de l'alerte.",
+  "alertRule.acknowledged": "Accusée le {at}",
+  "alertRule.notifySilenced": "Notification suspendue (silence en cours)",
   "pipelineInspector.keyAria": "{name} clé {n}",
   "pipelineValidation.fieldRequired": "{field} est requis.",
   "pipelineValidation.multiplePrimary":

@@ -12,6 +12,7 @@ the save-time validator (app.configs) and the run-time evaluator
 """
 
 import threading
+from collections.abc import Mapping
 
 import duckdb
 
@@ -24,6 +25,7 @@ from app.analytics.sql_sandbox import (
     parse_ast,
     validate_select_only,
 )
+from app.sql_ident import quote_ident_duckdb
 
 
 def validate_condition_expr(conn: duckdb.DuckDBPyConnection, expr: str) -> None:
@@ -33,7 +35,12 @@ def validate_condition_expr(conn: duckdb.DuckDBPyConnection, expr: str) -> None:
         raise SqlSandboxError("condition expression must not reference a table")
 
 
-def evaluate_condition(conn: duckdb.DuckDBPyConnection, expr: str, value: float) -> bool:
+def evaluate_condition(
+    conn: duckdb.DuckDBPyConnection,
+    expr: str,
+    value: float,
+    measures: Mapping[str, float] | None = None,
+) -> bool:
     # `value` is bound as a real column of a derived table rather than
     # string-substituted into expr — avoids any risk of a naive text
     # replace corrupting the expression (e.g. "value" appearing inside a
@@ -110,10 +117,15 @@ def evaluate_condition(conn: duckdb.DuckDBPyConnection, expr: str, value: float)
         conn.execute(f"SET threads = {THREADS}")
         conn.execute("SET enable_external_access = false")
         conn.execute("SET lock_configuration = true")
+    # K05 : chaque mesure d'un seuil composé est une colonne liée sous son libellé (quoté),
+    # `value` restant la première ; jamais de substitution textuelle des valeurs.
+    extra = {k: v for k, v in (measures or {}).items() if k != "value"}
+    bindings = "SELECT ? AS value" + "".join(f", ? AS {quote_ident_duckdb(k)}" for k in extra)
+    params = [value, *extra.values()]
     timer = threading.Timer(STATEMENT_TIMEOUT_S, conn.interrupt)
     timer.start()
     try:
-        row = conn.execute(f"SELECT ({expr}) FROM (SELECT ? AS value) t", [value]).fetchone()
+        row = conn.execute(f"SELECT ({expr}) FROM ({bindings}) t", params).fetchone()
     except duckdb.InterruptException as exc:
         raise SqlSandboxError("condition expression exceeded the time limit") from exc
     finally:

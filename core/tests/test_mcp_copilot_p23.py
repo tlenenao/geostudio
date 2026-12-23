@@ -165,7 +165,10 @@ PARITY: dict[str, tuple[str, object]] = {
     ),
     "analytics": (MCP, ["run_analytics_query"]),
     "groups": (MCP, ["list_groups", "create_group", "add_group_member"]),
-    "alerts": (MCP, ["create_alert_rule", "explain_alert_rule", "run_alert_rule"]),
+    "alerts": (
+        MCP,
+        ["create_alert_rule", "explain_alert_rule", "run_alert_rule", "acknowledge_alert"],
+    ),
     "reports": (MCP, ["explain_report_schedule"]),
     "secrets": (MCP, ["delete_secret"]),
     "me": (MCP, ["whoami"]),

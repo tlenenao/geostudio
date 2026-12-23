@@ -160,6 +160,7 @@ def test_read_only_tools_constant_matches_the_write_tools(monkeypatch):
         "delete_secret",
         "create_alert_rule",
         "run_alert_rule",
+        "acknowledge_alert",  # K05
         "fix_item_dependencies",  # DEPS : ajouté dans le même geste que son garde
         "create_feature",
         "update_feature",

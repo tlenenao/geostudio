@@ -20,6 +20,7 @@ type AlertsMethods = Pick<
   | "listAlertRulesForDataset"
   | "getAlertEvaluations"
   | "evaluateAlertRule"
+  | "acknowledgeAlertRule"
 >;
 
 export function createAlertsMethods(base: ItemClientBase): AlertsMethods {
@@ -101,6 +102,11 @@ export function createAlertsMethods(base: ItemClientBase): AlertsMethods {
         "POST",
         `/alerts/${itemId}/evaluate`,
       );
+    },
+
+    async acknowledgeAlertRule(itemId: string): Promise<AlertEvaluation> {
+      // K05 : 409 alert_not_firing si la règle n'est pas en alerte ou déjà accusée.
+      return request<AlertEvaluation>("POST", `/alerts/${itemId}/acknowledge`);
     },
   };
 }

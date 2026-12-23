@@ -309,3 +309,115 @@ test("REV-271 : Annuler la modification revient au formulaire de création sans 
   expect(await screen.findByRole("button", { name: "Créer la règle" })).toBeInTheDocument();
   expect(client.saveAlertRuleConfig).not.toHaveBeenCalled();
 });
+
+test("K05 : persistance, fenêtre et silence partent dans la règle créée", async () => {
+  const listAlertRulesForDataset = vi.fn().mockResolvedValue([]);
+  const createAlertRuleItem = vi.fn().mockResolvedValue({ pk: "rule-9" });
+  renderWithClient({ listAlertRulesForDataset, createAlertRuleItem });
+
+  await userEvent.type(await screen.findByLabelText("Nom de la règle"), "R");
+  await userEvent.type(screen.getByLabelText("Condition (expression)"), "value > 1");
+  await userEvent.type(screen.getByLabelText("URL du webhook"), "https://example.test/hook");
+  const forEvaluations = screen.getByLabelText("Évaluations consécutives avant déclenchement");
+  await userEvent.clear(forEvaluations);
+  await userEvent.type(forEvaluations, "3");
+  await userEvent.type(
+    screen.getByLabelText("Fenêtre : champ date/heure (optionnel)"),
+    "reported_at",
+  );
+  const minutes = screen.getByLabelText("Fenêtre : durée en minutes");
+  await userEvent.clear(minutes);
+  await userEvent.type(minutes, "30");
+  await userEvent.type(screen.getByLabelText("Silence jusqu'au (optionnel)"), "2026-12-31T10:00");
+  await userEvent.click(screen.getByRole("button", { name: "Créer la règle" }));
+
+  await waitFor(() => expect(createAlertRuleItem).toHaveBeenCalledTimes(1));
+  const alert = createAlertRuleItem.mock.calls[0][0].alert;
+  expect(alert.condition).toEqual({ expr: "value > 1", forEvaluations: 3 });
+  expect(alert.window).toEqual({ field: "reported_at", minutes: 30 });
+  expect(alert.silencedUntil).toBe(new Date("2026-12-31T10:00").toISOString());
+});
+
+test("K05 : sans fenêtre ni silence, la règle part avec null ; persistance vidée = 1", async () => {
+  const listAlertRulesForDataset = vi.fn().mockResolvedValue([]);
+  const createAlertRuleItem = vi.fn().mockResolvedValue({ pk: "rule-9" });
+  renderWithClient({ listAlertRulesForDataset, createAlertRuleItem });
+  await userEvent.type(await screen.findByLabelText("Nom de la règle"), "R");
+  await userEvent.clear(screen.getByLabelText("Évaluations consécutives avant déclenchement"));
+  await userEvent.type(screen.getByLabelText("Condition (expression)"), "value > 1");
+  await userEvent.type(screen.getByLabelText("URL du webhook"), "https://example.test/hook");
+  await userEvent.click(screen.getByRole("button", { name: "Créer la règle" }));
+  await waitFor(() => expect(createAlertRuleItem).toHaveBeenCalledTimes(1));
+  const alert = createAlertRuleItem.mock.calls[0][0].alert;
+  expect(alert.window).toBeNull();
+  expect(alert.silencedUntil).toBeNull();
+  expect(alert.condition.forEvaluations).toBe(1);
+});
+
+const FIRING = {
+  id: "e1",
+  value: 3,
+  state: "firing",
+  transitioned: true,
+  error: null,
+  createdAt: "2026-08-07T00:00:00Z",
+} satisfies AlertEvaluation;
+
+test("K05 : Accuser réception vise la dernière évaluation terminale, même derrière une pending", async () => {
+  const acknowledgeAlertRule = vi.fn().mockResolvedValue({ ...FIRING, acknowledgedBy: "u" });
+  renderWithClient({
+    listAlertRulesForDataset: vi.fn().mockResolvedValue([{ itemId: "rule-1", title: "R" }]),
+    getAlertEvaluations: vi
+      .fn()
+      .mockResolvedValue([
+        { ...FIRING, id: "e2", state: "pending", value: null, transitioned: false },
+        FIRING,
+      ]),
+    acknowledgeAlertRule,
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Accuser réception" }));
+  await waitFor(() => expect(acknowledgeAlertRule).toHaveBeenCalledWith("rule-1"));
+});
+
+test("K05 : un épisode déjà accusé n'offre plus le bouton et affiche l'accusé", async () => {
+  renderWithClient({
+    listAlertRulesForDataset: vi.fn().mockResolvedValue([{ itemId: "rule-1", title: "R" }]),
+    getAlertEvaluations: vi.fn().mockResolvedValue([
+      {
+        ...FIRING,
+        notifyStatus: "silenced",
+        acknowledgedBy: "u",
+        acknowledgedAt: "2026-08-07T01:00:00Z",
+      },
+    ]),
+  });
+  expect(await screen.findByText(/Accusée le/)).toBeInTheDocument();
+  expect(screen.getByText("Notification suspendue (silence en cours)")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Accuser réception" })).not.toBeInTheDocument();
+});
+
+test("K05 : modifier un seuil composé conserve ses mesures", async () => {
+  const query = {
+    measures: [
+      { agg: "count", label: "n" },
+      { agg: "sum", field: "x", label: "s" },
+    ],
+  };
+  const client = editableClient({
+    getAlertRuleConfig: vi.fn().mockResolvedValue({
+      ...EXISTING_ALERT,
+      query,
+      condition: { expr: "n > 1 AND s < 5", forEvaluations: 2 },
+      window: { field: "reported_at", minutes: 15 },
+    }),
+  });
+  renderWithClient(client);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  await screen.findByDisplayValue("n > 1 AND s < 5");
+  await userEvent.click(screen.getByRole("button", { name: "Mettre à jour la règle" }));
+  await waitFor(() => expect(client.saveAlertRuleConfig).toHaveBeenCalledTimes(1));
+  const payload = client.saveAlertRuleConfig.mock.calls[0][1];
+  expect(payload.query).toEqual(query);
+  expect(payload.condition.forEvaluations).toBe(2);
+  expect(payload.window).toEqual({ field: "reported_at", minutes: 15 });
+});

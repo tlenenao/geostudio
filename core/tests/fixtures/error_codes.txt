@@ -6,6 +6,7 @@ a_relation_with_this_name_already_exists
 a_role_holding_admin_collections_manage_is_never_geo_limited_adm
 a_saved_query_has_this_name
 admin_session_revoked
+alert_not_firing
 alert_rule_not_found
 anonymization_lockout
 api_key_not_found

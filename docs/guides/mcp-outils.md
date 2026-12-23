@@ -6,9 +6,10 @@
 
 | Outil | Accès | Description |
 |---|---|---|
+| `acknowledge_alert` | écriture | Acknowledge the current firing episode of an AlertRule — stops notification retries and the delivery deferred by a silence until the rule recovers. Same service as POST… |
 | `add_group_member` | écriture | Add a member to a sharing group — mirrors POST /groups/{id}/members. Only the group's creator may add a member (repository-enforced) — raises rather than silently no-op-ing on… |
 | `compose_ui` | lecture | Validate an ephemeral UI answer (a restricted dashboard AppConfig) shown in the chat. Rules: kind "dashboard", schemaVersion of `schema://config/dashboard`, one `layout` (no… |
-| `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53. |
+| `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". K05 : up to 5 `query.measures`, each bound by its label in `condition.expr` (composite threshold);… |
 | `create_bookmark` | écriture | Save a named analytics view (time range/extent/cross-filter) on an app page — mirrors POST /configs with kind="bookmark". SP-14m. |
 | `create_collection` | écriture | Create an empty collection (PostGIS table) — mirrors POST /collections/empty. columns: [{"name", "sqlType"}] with sqlType one of text, integer, bigint, double precision,… |
 | `create_dataset` | écriture | Create a shared dataset (source collection or arcgis) — mirrors POST /configs with kind="dataset" (the path itemClient.ts::createDatasetItem uses). SP-14l. `filters` (DATA-13)… |

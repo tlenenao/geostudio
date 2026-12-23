@@ -74,6 +74,7 @@ class ErrorCode(StrEnum):
     INVALID_XLSFORM = "invalid_xlsform"
     # BEGIN CODES (zone réécrite par le codemod de migration, triée)
     ADMIN_SESSION_REVOKED = "admin_session_revoked"
+    ALERT_NOT_FIRING = "alert_not_firing"
     ALERT_RULE_NOT_FOUND = "alert_rule_not_found"
     API_KEY_NOT_FOUND = "api_key_not_found"
     APP_EXPORT_JOB_NOT_FOUND = "app_export_job_not_found"

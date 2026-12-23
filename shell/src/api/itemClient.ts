@@ -159,6 +159,7 @@ export function createItemClient(opts: {
       "listAlertRulesForDataset",
       "getAlertEvaluations",
       "evaluateAlertRule",
+      "acknowledgeAlertRule",
     ]),
     ...lazyDomain(base, () => import("./domains/reports").then((m) => m.createReportsMethods), [
       "createReportScheduleItem",

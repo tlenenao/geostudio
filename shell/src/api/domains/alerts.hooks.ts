@@ -49,6 +49,17 @@ export function useEvaluateAlertRule() {
   });
 }
 
+export function useAcknowledgeAlertRule() {
+  const client = useItemClientInternal();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (alertItemId: string) => client.acknowledgeAlertRule(alertItemId),
+    onSuccess: (_result, alertItemId) => {
+      void queryClient.invalidateQueries({ queryKey: ["alert-evaluations", alertItemId] });
+    },
+  });
+}
+
 export function useCreateAlertRule() {
   const client = useItemClientInternal();
   const queryClient = useQueryClient();

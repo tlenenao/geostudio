@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Alerts (K05)**: composite thresholds (up to 5 measures bound by label in the condition), consecutive-breach
+  persistence (`condition.forEvaluations`), a sliding time window on a date/time field, silences (`silencedUntil`:
+  still evaluated, notified once the silence ends if still firing) and acknowledgement of the current firing
+  episode (`POST /v1/alerts/{item_id}/acknowledge`, MCP tool `acknowledge_alert`, new error code
+  `alert_not_firing`), which stops notification retries.
 - **Scheduled reports (K04)**: an XLSX format (dry export of a collection, sensitive columns always masked, link
   given only to readers of the collection), a per-report page layout (A4/A3, portrait/landscape) overriding the
   app's, and several recipients per report (up to 20 channels).
