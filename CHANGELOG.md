@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **GDPR erasure and access completeness (REV-272)**: every column referencing a user is inventoried with its
   erasure decision (`core/app/compliance/user_data.py`, guarded by a test); the user export adds a `records`
   section and locale/timezone, erasure also clears locale/timezone and notification preferences.
+- **Configurable retention (Z02)**: `CORE_NOTIFICATIONS_READ_RETENTION_DAYS` / `CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS`
+  (previously hard-coded 90/365 days) and `CORE_RUNS_RETENTION_DAYS` (pipeline runs, report runs, alert evaluations;
+  0 = unlimited, default), purged daily while keeping the latest row of each item.
 
 ### Changed
 

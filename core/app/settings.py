@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     core_db_api_statement_timeout_ms: NonNegativeInt = 60000  # 0 = désactivé
     core_db_api_idle_tx_timeout_ms: NonNegativeInt = 300000  # 0 = désactivé
     core_jobs_retention_days: NonNegativeInt = 30  # 0 désactive la purge
+    # Z02 : rétention (jours) ; 0 = conservation illimitée.
+    core_notifications_read_retention_days: NonNegativeInt = 90
+    core_notifications_unread_retention_days: NonNegativeInt = 365
+    core_runs_retention_days: NonNegativeInt = 0
     core_read_only_mode: bool = False
     core_secrets_master_key: str | None = None
     core_csp_mode: str = "report-only"

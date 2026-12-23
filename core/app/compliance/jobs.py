@@ -14,6 +14,7 @@ from app.collect.repository import purge_expired as purge_expired_client_ops
 from app.compliance.models import PurgeReceipt
 from app.compliance.orphans import sweep_orphan_job_objects
 from app.compliance.purge import purge_tenant, retry_pending_s3_purges
+from app.compliance.retention import purge_expired_runs
 from app.db import request_scoped_session
 from app.history.service import purge_expired as purge_expired_history
 from app.ingestion.storage import make_s3_client
@@ -161,6 +162,20 @@ def purge_notifications_task(timestamp: int) -> None:
         session.commit()
     if n:
         logging.getLogger(__name__).info("%d notification(s) expirée(s) purgée(s)", n)
+
+
+@app.periodic(cron="59 3 * * *")
+@app.task(queue="maintenance", queueing_lock="purge_expired_runs_task")
+def purge_expired_runs_task(timestamp: int) -> None:
+    """Z02 : historiques d'exécution au-delà de `CORE_RUNS_RETENTION_DAYS` (0 = sans effet)."""
+    days = get_settings().core_runs_retention_days
+    if days <= 0:
+        return
+    with request_scoped_session(_session_factory()) as session:
+        n = purge_expired_runs(session, days=days)
+        session.commit()
+    if n:
+        logging.getLogger(__name__).info("%d exécution(s) expirée(s) purgée(s)", n)
 
 
 @app.periodic(cron="* * * * *")
