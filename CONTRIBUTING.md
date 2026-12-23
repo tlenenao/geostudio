@@ -28,7 +28,7 @@ section for service URLs and how to verify the real `oidc` auth mode.
 
 ## Running the tests
 
-Quick path: `make setup` once, `make test-db` (PostGIS on port 5433), then `make test` runs only the
+Quick path (the thirty-minute path of the README, `make help` lists every target): `make setup` once, `make test-db` (PostGIS on port 5433), then `make test` runs only the
 tests of the modules you changed (`make test-core MOD=items`, `make test-shell` for the rest). The
 full suites below are what CI runs; you do not need them locally. A ready-made dev container is in
 `.devcontainer/`.
@@ -49,8 +49,8 @@ npm run build   # tsc --noEmit + vite build
 cd core
 uv sync
 uv run pytest        # tests marked `postgis` are skipped unless CORE_TEST_DATABASE_URL
-                      # points at a disposable Postgres+pgvector instance
-                      # (see deploy/postgis/Dockerfile)
+                      # points at a disposable PostGIS (`make test-db`);
+                      # CORE_REQUIRE_DB=1 (set by CI and the Makefile) fails them instead
 uv run lint-imports   # enforces the module-boundary contracts in pyproject.toml
 ```
 
@@ -70,8 +70,9 @@ cd core && PYTHONPATH=. \
 cd ../shell && npm run gen:api-types   # -> src/api/generated/core-schema.d.ts
 ```
 
-All five commands (`npm run test`, `npm run e2e`, `npm run build`, `uv run
-pytest`, `uv run lint-imports`) must be green before opening a pull request.
+Before opening a pull request, `make test` and `make lint` must be green locally; CI then runs
+the full suites (`npm run test`, `npm run e2e`, `npm run build`, `uv run pytest`,
+`uv run lint-imports`) and must be green before merge.
 
 ## Commit convention
 

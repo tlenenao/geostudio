@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Thirty-minute contributor path** in `README.md` and `README.en.md` (`make setup`, `make test-db`,
+  `make test-core MOD=items`, `make stack`); a test fails if the docs cite a `make` target the Makefile lacks.
 
 ### Changed
 

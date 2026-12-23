@@ -110,6 +110,26 @@ docker compose exec core python -m scripts.seed_demo
 
 Premiers pas guidés : [`docs/guides/demarrage.md`](docs/guides/demarrage.md).
 
+## Contribuer en trente minutes
+
+Prérequis : Docker 24+, Node 26, [uv](https://docs.astral.sh/uv/) et `make`
+(ou ouvrir le dépôt dans le conteneur de développement, `.devcontainer/`, qui
+lance les deux premières commandes pour vous).
+
+```bash
+make setup                 # dépendances cœur + shell, hooks pre-commit
+make test-db               # PostGIS de test jetable sur le port 5433
+make test-core MOD=items   # les tests d'un module du cœur (ici core/app/items)
+./scripts/bootstrap-env.sh
+make stack                 # la stack complète (docker compose up -d)
+```
+
+Ensuite, `make test` ne lance que les tests des modules modifiés, `make lint`
+les portes statiques, `make help` liste toutes les cibles. Le workflow
+hebdomadaire `contributor-cold-start` chronomètre les trois premières commandes
+sur un runner vierge (budget de 30 min). Convention de commits, DCO et pull
+requests : [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Déployer
 
 Images publiées (pas de build sur l'hôte), `GEOSTUDIO_VERSION` toujours explicite : installeur guidé `scripts/install.sh` avec trois entrées réseau au choix (DNS + Let's Encrypt, derrière un reverse-proxy existant, ou tunnel Tailscale Funnel en option), sauvegardes chiffrées actives par défaut, Proxmox, Oracle Cloud arm64, chart Helm — tout est

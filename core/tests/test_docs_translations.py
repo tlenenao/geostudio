@@ -40,3 +40,36 @@ def test_translation_has_the_same_shape(fr, en):
 def test_readme_links_both_languages():
     assert "README.en.md" in (REPO / "README.md").read_text(encoding="utf-8")
     assert "README.md" in (REPO / "README.en.md").read_text(encoding="utf-8")
+
+
+# D03 / V12 : contributeur opérationnel en 30 min — une commande stack, une commande tests
+# du module, dans les deux README ; toute cible `make` citée par la doc existe dans le Makefile.
+CONTRIBUTOR_PATH = ["make setup", "make test-db", "make test-core MOD=items", "make stack"]
+MAKE_DOCS = [
+    "README.md",
+    "README.en.md",
+    "CONTRIBUTING.md",
+    "docs/guides/demarrage.md",
+    "docs/guides/demarrage.en.md",
+    ".devcontainer/devcontainer.json",
+]
+
+
+@pytest.mark.parametrize("readme", ["README.md", "README.en.md"])
+def test_readme_has_the_30_minute_contributor_path(readme):
+    code = "\n".join(_shape((REPO / readme).read_text(encoding="utf-8"))[1])
+    missing = [cmd for cmd in CONTRIBUTOR_PATH if cmd not in code]
+    assert not missing, f"{readme} : parcours contributeur incomplet, manque {missing}"
+
+
+def test_documented_make_targets_exist():
+    makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    targets = set(re.findall(r"^([a-z][a-z-]*):", makefile, re.M))
+    used = r"(?:`|&& |^)make ([a-z][a-z-]*)"
+    unknown = {
+        f"{doc}: make {t}"
+        for doc in MAKE_DOCS
+        for t in re.findall(used, (REPO / doc).read_text(encoding="utf-8"), re.M)
+        if t not in targets
+    }
+    assert not unknown, f"cibles make inexistantes : {sorted(unknown)}"
