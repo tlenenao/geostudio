@@ -25,7 +25,10 @@ copilote, pas par ce banc.
    (API compatible OpenAI, `CORE_LLM_PROVIDER=openai`, aucun nouveau « kind », D7b).
 2. Secrets du dépôt : `BENCH_A_API_URL`, `BENCH_A_MODEL`, `BENCH_A_API_KEY` (fournisseur hébergé,
    URL complète `…/v1/chat/completions`) ; `BENCH_VLLM_API_URL`, `BENCH_VLLM_MODEL`, facultatif
-   `BENCH_VLLM_API_KEY`. Sans les quatre premiers, le workflow s'arrête en notice.
+   `BENCH_VLLM_API_KEY`. Sans les quatre premiers, le workflow s'arrête en notice. Variable de
+   dépôt facultative `BENCH_A_PROVIDER=anthropic|mistral|ollama` : le fournisseur hébergé est
+   alors joué dans son protocole natif (REV-542, URL complète de l'API native, par ex.
+   `…/v1/messages`) ; défaut `openai`.
 3. Lancer `gh workflow run agentic-bench.yml` (aussi planifié le dimanche). L'appel au fournisseur
    passe par la garde d'egress du copilote, en fournisseur d'instance : une URL vers une adresse
    privée est **refusée** sauf opt-in. Si le vLLM est sur un réseau privé, définir la variable de
@@ -36,5 +39,5 @@ copilote, pas par ce banc.
 ## Rejouer en local
 
 Base jetable migrée (nom avec un segment « bench » ou « test » délimité par `_`), puis, par fournisseur :
-`BENCH_DATABASE_URL=… BENCH_LLM_API_URL=… BENCH_LLM_MODEL=… OUT_DIR=$SCRATCH scripts/ci/agentic-bench.sh vllm`,
+`BENCH_DATABASE_URL=… BENCH_LLM_API_URL=… BENCH_LLM_MODEL=… [BENCH_LLM_PROVIDER=…] OUT_DIR=$SCRATCH scripts/ci/agentic-bench.sh vllm`,
 et `agentic_bench.py report a.json b.json --floor 0.85` (détails en tête du script).
