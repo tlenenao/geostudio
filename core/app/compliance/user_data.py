@@ -22,6 +22,8 @@ from app.db import Base, core_table_names
 DELETE, REVOKE, DETACH, KEEP = "delete", "revoke", "detach", "keep"
 
 USER_REFERENCES: dict[str, str] = {
+    # K05 : accusé de réception d'une alerte (traçabilité de l'épisode), comme les journaux.
+    "alert_evaluations.acknowledged_by": KEEP,
     "api_keys.created_by": REVOKE,
     "app_export_jobs.user_id": KEEP,
     "attachments.created_by": KEEP,
