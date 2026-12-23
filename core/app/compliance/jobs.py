@@ -17,6 +17,7 @@ from app.compliance.purge import purge_tenant, retry_pending_s3_purges
 from app.compliance.retention import purge_expired_runs
 from app.db import request_scoped_session
 from app.history.service import purge_expired as purge_expired_history
+from app.idempotency import purge_expired as purge_expired_idempotency_keys
 from app.ingestion.storage import make_s3_client
 from app.job_errors import public_error
 from app.jobs import app
@@ -98,12 +99,12 @@ def purge_entity_history_task(timestamp: int) -> None:
 @app.periodic(cron="53 3 * * *")
 @app.task(queue="maintenance", queueing_lock="purge_collect_client_ops_task")
 def purge_collect_client_ops_task(timestamp: int) -> None:
-    """Rétention de 30 j des clés d'idempotence de collecte (L8, AUD-004)."""
+    """Rétention de 30 j des clés d'idempotence de collecte (L8, AUD-004) et REST (Z04)."""
     with request_scoped_session(_session_factory()) as session:
-        n = purge_expired_client_ops(session)
+        n = purge_expired_client_ops(session) + purge_expired_idempotency_keys(session)
         session.commit()
     if n:
-        logging.getLogger(__name__).info("%d clé(s) d'idempotence de collecte purgée(s)", n)
+        logging.getLogger(__name__).info("%d clé(s) d'idempotence purgée(s)", n)
 
 
 @app.periodic(cron="17 * * * *")

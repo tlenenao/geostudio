@@ -41,6 +41,7 @@ USER_REFERENCES: dict[str, str] = {
     "group_claim_mappings.created_by": KEEP,
     "group_members.user_id": DELETE,
     "groups.created_by": KEEP,
+    "idempotency_keys.actor_id": KEEP,  # Z04 : rétention 30 j, aucun contenu personnel
     "harvest_sources.owner_id": KEEP,
     "ingestion_jobs.created_by": KEEP,
     "items.owner_id": KEEP,

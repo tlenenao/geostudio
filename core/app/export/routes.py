@@ -5,10 +5,11 @@ par requête — même patron que app.pipelines.routes)."""
 
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import idempotency
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.configs import repository as configs_repo
@@ -80,6 +81,8 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
 @router.post("/export", response_model=CreateExportResponse, status_code=202)
 def create_export_route(
     body: CreateExportRequest,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias=idempotency.HEADER, max_length=128),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),
@@ -105,6 +108,18 @@ def create_export_route(
                 ErrorCode.ENTITYID_ATLAS_REQUIRE_AN_APP_WITH_PRINTLAYOUT_ATLAS,
                 "entityId/atlas require an app with printLayout.atlas",
             )
+    # Z04 : réservée après les contrôles d'accès (un rejeu ne contourne pas un droit retiré).
+    claimed, replay = idempotency.begin(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        scope="export",
+        raw_key=idempotency_key,
+        request=body.model_dump(mode="json"),
+    )
+    if replay is not None:
+        idempotency.mark_replay(response)
+        return CreateExportResponse(**replay)
     job = export_repo.create_job(
         session,
         tenant_id=user.tenant_id,
@@ -124,12 +139,14 @@ def create_export_route(
         object_id=job.id,
         payload={"itemId": body.itemId, "format": body.format, "scope": scope},
     )
+    idempotency.record(session, claimed, {"jobId": job.id})
     # Commit avant de déférer : même raison que run_pipeline_route.
     session.commit()
     try:
         defer_task(job.id, user.tenant_id)
     except HTTPException:  # 503 : file indisponible, le job n'est pas laissé orphelin
         export_repo.mark_enqueue_failed(session, job_id=job.id)
+        idempotency.release(session, claimed)  # le rejeu doit créer un job neuf
         session.commit()
         raise
     return CreateExportResponse(jobId=job.id)

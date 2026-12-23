@@ -207,6 +207,7 @@ class ErrorCode(StrEnum):
     ICON_FILE_NOT_FOUND = "icon_file_not_found"
     ICON_NOT_FOUND = "icon_not_found"
     ICON_TOO_LARGE_LIMITE_OCTETS = "icon_too_large_limite_octets"
+    IDEMPOTENCY_KEY_REUSED = "idempotency_key_reused"
     IDEMPOTENT_OPERATION_IN_PROGRESS = "idempotent_operation_in_progress"
     IDEMPOTENT_OPERATION_UNAVAILABLE = "idempotent_operation_unavailable"
     IDENTITY_PROVIDER_UNREACHABLE = "identity_provider_unreachable"

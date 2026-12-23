@@ -863,3 +863,18 @@ def test_inspect_upload_streams_to_disk_and_cleans_up(env, tmp_path, monkeypatch
     )
     assert r.status_code == status
     assert len(dests) == 1 and not dests[0].parent.exists()
+
+
+def test_create_upload_job_replays_the_same_job_for_the_same_idempotency_key(env):
+    """Z04 : sans clé, rejouer un import après coupure donne 409 (source déjà prise) ; avec la
+    même clé, le client retrouve le job d'origine, sans second job ni second defer."""
+    client, Session, tenant, alice, deferred, _fake_s3 = env
+    body = {"key": "default/idem-villes.geojson", "filename": "v.geojson", "collectionTitle": "V"}
+    h = {"Idempotency-Key": "upload-key-0001"}
+    first = client.post("/v1/uploads", json=body, headers=h)
+    again = client.post("/v1/uploads", json=body, headers=h)
+    assert first.status_code == again.status_code == 201
+    assert again.json() == first.json() and again.headers["Idempotent-Replay"] == "true"
+    assert len(deferred) == 1
+    other = client.post("/v1/uploads", json={**body, "collectionTitle": "W"}, headers=h)
+    assert other.status_code == 422 and other.json()["code"] == "idempotency_key_reused"

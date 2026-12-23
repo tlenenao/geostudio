@@ -359,6 +359,8 @@ layers = [
     # et d'app.users. Ses routes ont besoin de get_current_user : exemption nommée.
     "app.apikeys",
     "app.audit",
+    # app.idempotency (Z04) : clés `Idempotency-Key` des écritures REST (import, export, partage).
+    "app.idempotency",
     "app.users",
     # app.outbox (ARC4-F6) : modèles + `emit` transactionnel, couche BASSE appelée par
     # items/pipelines/public_submit ; la livraison est dans app.webhooks (couche haute).
@@ -513,6 +515,7 @@ ignore_imports = [
     "app.db -> app.relations.models",
     "app.db -> app.public_submit.models",
     "app.db -> app.outbox.models",
+    "app.db -> app.idempotency",
 ]
 
 # AUD-125 : les modules racine utilitaires et les feuilles du socle n'importent aucun

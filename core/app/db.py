@@ -60,6 +60,7 @@ def core_table_names() -> frozenset[str]:
     importé avant app.items/app.configs (ordre alphabétique dans main.py), et
     ``Base.metadata`` ne connaît que les modèles déjà importés. Source de
     vérité de la denylist du registre de collections."""
+    from app import idempotency  # noqa: F401
     from app.alerts import models as alerts_models  # noqa: F401
     from app.apikeys import models as apikeys_models  # noqa: F401
     from app.appexport import models as appexport_models  # noqa: F401

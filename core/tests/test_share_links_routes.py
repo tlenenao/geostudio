@@ -339,3 +339,27 @@ def test_more_than_ten_origins_are_refused(client):
         f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": origins}
     )
     assert resp.status_code == 422
+
+
+def test_create_share_link_replays_the_same_link_for_the_same_idempotency_key(client):
+    """Z04 : rejeu avec la même clé = même lien (pas de second lien actif à révoquer). Le jeton
+    n'est jamais stocké : il est re-signé pour le même lien, à la même échéance."""
+    from app.sharing.models import ShareLink
+    from app.sharing.share_links import decode_share_link_token
+
+    url = f"/v1/items/{client.item_id}/share-links"
+    h = {"Idempotency-Key": "share-key-0001"}
+    first = client.post(url, json={"ttlDays": 7}, headers=h)
+    again = client.post(url, json={"ttlDays": 7}, headers=h)
+    assert first.status_code == again.status_code == 201
+    assert again.headers["Idempotent-Replay"] == "true"
+    assert again.json()["expiresAt"] == first.json()["expiresAt"]
+    a = decode_share_link_token(first.json()["token"])
+    b = decode_share_link_token(again.json()["token"])
+    assert a.share_link_id == b.share_link_id
+    with client.session_factory() as s:
+        assert s.query(ShareLink).count() == 1
+    link_id = a.share_link_id
+    assert client.delete(f"{url}/{link_id}").status_code == 204
+    gone = client.post(url, json={"ttlDays": 7}, headers=h)
+    assert gone.status_code == 404  # lien révoqué : jamais ressuscité par un rejeu

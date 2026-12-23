@@ -47,6 +47,7 @@ from app.extensions.models import Extension
 from app.geocoding.models import GeocodeJob
 from app.harvest.models import HarvestRecord, HarvestSource
 from app.history.models import EntityHistory
+from app.idempotency import IdempotencyKey
 from app.ingestion.models import IngestionJob
 from app.ingestion.routes import get_uploads_bucket
 from app.items.models import Item
@@ -226,6 +227,7 @@ def purge_tenant(
     counts["entity_history"] = _delete_all(session, EntityHistory, tenant_id)  # ARC-15
     counts["collection_relations"] = _delete_all(session, CollectionRelation, tenant_id)  # ARC-21
     counts["collect_client_ops"] = _delete_all(session, CollectClientOp, tenant_id)  # L8
+    counts["idempotency_keys"] = _delete_all(session, IdempotencyKey, tenant_id)  # Z04
     # ARC4-F6 : outbox, déclencheurs fichier (+ clés d'idempotence), destinations (ordre FK)
     counts["outbox"] = _delete_all(session, OutboxEvent, tenant_id)
     counts["file_trigger_seen"] = _delete_all(session, FileTriggerSeen, tenant_id)

@@ -59,6 +59,7 @@ DROPPED_TABLES: dict[str, tuple[str, ...]] = {
     "0170": ("tenant_llm_settings", "llm_usage"),
     "0172": ("saved_queries",),
     "0281": ("collection_indexes",),
+    "0321": ("idempotency_keys",),
 }
 
 # Tables dont la migration sème elle-même des lignes (tenant `default`, rôles prédéfinis) : seules

@@ -61,6 +61,7 @@ VOLATILE = {
     "notifications": "cloche : statuts lus/créés par les jobs",
     "llm_usage": "compteurs de jetons par jour",
     "collect_client_ops": "idempotence de collecte, purgée par âge",
+    "idempotency_keys": "idempotence REST (Z04), purgée par âge",
     "collection_tile_versions": "journal de versions des tuiles (trigger d'écriture), compacté",
 }
 # Sous-ensemble de VOLATILE légitimement purgé par un balayage de rétention : baisse tolérée.
@@ -68,7 +69,8 @@ PURGED = {
     "pipeline_runs", "report_runs", "export_jobs", "app_export_jobs", "collection_export_jobs",
     "ingestion_jobs", "geocode_jobs", "raster_jobs", "terrain3d_jobs", "tileset3d_jobs",
     "rate_limit_counters", "outbox", "file_trigger_seen", "notifications",
-    "collect_client_ops", "harvest_records", "quality_reports", "alert_evaluations",
+    "collect_client_ops", "idempotency_keys", "harvest_records", "quality_reports",
+    "alert_evaluations",
     "collection_tile_versions",
 }  # fmt: skip
 APPEND_ONLY = {"audit_log"}  # peut croître pendant la montée, jamais décroître

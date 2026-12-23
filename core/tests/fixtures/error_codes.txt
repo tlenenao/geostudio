@@ -114,6 +114,7 @@ http_error
 icon_file_not_found
 icon_not_found
 icon_too_large_limite_octets
+idempotency_key_reused
 idempotent_operation_in_progress
 idempotent_operation_unavailable
 identity_provider_unreachable
