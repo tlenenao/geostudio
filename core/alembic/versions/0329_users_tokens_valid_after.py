@@ -4,8 +4,8 @@
 Posée par POST /me/sign-out ; un jeton dont `iat` lui est antérieur est refusé (REST et /mcp).
 NULL = jamais déconnecté par le shell : comportement historique.
 
-Revision ID: 0321
-Revises: 0320
+Revision ID: 0329
+Revises: 0328
 Create Date: 2026-12-23
 """
 
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0321"
-down_revision = "0320"
+revision = "0329"
+down_revision = "0328"
 branch_labels = None
 depends_on = None
 

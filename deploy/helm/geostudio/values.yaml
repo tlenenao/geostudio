@@ -29,7 +29,7 @@ secrets:
   #   CORE_MIGRATION_DATABASE_URL -> geostudio_migrator (propriétaire des tables), lu par le Job de
   #                                  migrations ET par le worker (schéma procrastinate) ;
   #   CDC_DATABASE_URL            -> geostudio_cdc (REPLICATION BYPASSRLS, lecture des collections et du
-  #                                  registre `collections` seulement ; la migration 0323 accorde ce
+  #                                  registre `collections` seulement ; la migration 0331 accorde ce
   #                                  registre au nom `geostudio_cdc`, rejouer bootstrap pour un autre nom).
   # Keycloak, s'il partage le serveur, utilise sa propre base et son propre rôle (keycloak).
   existingSecret: ""

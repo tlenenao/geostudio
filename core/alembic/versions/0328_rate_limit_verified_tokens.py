@@ -5,8 +5,8 @@ Table UNLOGGED (TTL 300 s : perdue au crash sans dommage, le jeton est recompté
 sa prochaine validation). Même exception d'infrastructure que rate_limit_counters (ADR 0019) :
 pas de tenant_id ni d'audit_log, clé = SHA-256 de l'en-tête Authorization.
 
-Revision ID: 0322
-Revises: 0321
+Revision ID: 0328
+Revises: 0327
 Create Date: 2026-12-23
 """
 
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0322"
-down_revision = "0321"
+revision = "0328"
+down_revision = "0327"
 branch_labels = None
 depends_on = None
 

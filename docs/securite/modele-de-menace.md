@@ -11,7 +11,7 @@ en cas d'écart, le code fait foi.
 ## Périmètre et hypothèses
 
 - Déploiement cible : **une instance dédiée par organisation** (D1). Les tables de plateforme
-  (items, configs, partages, utilisateurs…) ont une RLS par `tenant_id` depuis la migration 0322
+  (items, configs, partages, utilisateurs…) ont une RLS par `tenant_id` depuis la migration 0330
   (REV-455), mais le tenant hors `rls_scope` est celui de l'instance (`default`, ADR 0037) :
   l'isolation entre tenants d'une même instance **n'est pas une frontière de sécurité promise**. Un hébergement mutualisé est hors du périmètre 1.0.
 - L'opérateur contrôle l'hôte, Docker, `.env` et le réseau. Un attaquant qui lit `.env` ou
@@ -177,7 +177,7 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 
 ## Risques résiduels
 
-1. **Multi-tenant non isolé en base** : la RLS des tables de plateforme (migration 0322) retombe
+1. **Multi-tenant non isolé en base** : la RLS des tables de plateforme (migration 0330) retombe
    sur le tenant de l'instance quand `app.tenant_id` n'est pas posé ; une instance dédiée par
    organisation (D1, ADR 0037). Le multi-tenant réel exigerait de poser le tenant sur chaque
    transaction et de retirer ce repli.

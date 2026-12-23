@@ -5,8 +5,8 @@ Sélection et payloads typés déclarés par une extension `sdkVersion: 2`. NULL
 existante : le contrat v1 gelé reste servi tel quel. Pas de tenant_id/audit nouveaux : colonne
 ajoutée à une table qui les porte déjà.
 
-Revision ID: 0321
-Revises: 0320
+Revision ID: 0326
+Revises: 0325
 Create Date: 2026-12-23
 """
 
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0321"
-down_revision = "0320"
+revision = "0326"
+down_revision = "0325"
 branch_labels = None
 depends_on = None
 

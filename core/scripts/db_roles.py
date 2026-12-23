@@ -15,7 +15,7 @@ resynchronise mots de passe, appartenances et privilèges.
 - geostudio_cdc : réplication logique + lecture des seules sources du lac (tables de collection et
   registre `collections`, REV-461) ; BYPASSRLS parce que le lac matérialise tous les tenants
   (sinon la RLS des collections lui rendrait zéro ligne). Le registre est accordé par la migration
-  0323 sur une installation neuve (db-init tourne avant les migrations), puis ici à chaque départ.
+  0331 sur une installation neuve (db-init tourne avant les migrations), puis ici à chaque départ.
 - geostudio_monitor : pg_monitor (postgres-exporter).
 - keycloak : propriétaire de la base `keycloak`, aucun droit sur la base applicative
   (REVOKE CONNECT FROM PUBLIC sur les deux bases).

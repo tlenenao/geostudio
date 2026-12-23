@@ -7,8 +7,8 @@ des plus anciennes, app.features.tile_cache.trim_shared). Pas d'audit_log : écr
 tuile manquée, aucune donnée métier (même exception que rate_limit_counters, ADR 0019).
 Privilèges du rôle applicatif : hérités d'ALTER DEFAULT PRIVILEGES du migrateur.
 
-Revision ID: 0321
-Revises: 0320
+Revision ID: 0327
+Revises: 0326
 Create Date: 2026-12-23
 """
 
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0321"
-down_revision = "0320"
+revision = "0327"
+down_revision = "0326"
 branch_labels = None
 depends_on = None
 

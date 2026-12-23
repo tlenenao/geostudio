@@ -14,7 +14,7 @@ table créée par le migrateur après le bootstrap est utilisable par le runtime
 défaut).
 
 REV-455 (S08) : la RLS des collections est FORCÉE (le runtime propriétaire y est soumis hors
-`rls_scope`) et les tables de plateforme portant `tenant_id` ont leur RLS (migration 0322). Hors
+`rls_scope`) et les tables de plateforme portant `tenant_id` ont leur RLS (migration 0330). Hors
 scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système voit
 tout ce tenant, jamais une ligne d'un autre."""
 
@@ -301,7 +301,7 @@ def test_collection_rls_is_forced_on_the_owner_runtime(fresh_install):
 
 def test_every_platform_table_with_a_tenant_has_rls(fresh_install):
     """Garde : toute table du cœur portant `tenant_id` a la RLS et la policy `tenant_isolation`
-    (nouvelle table : reprendre le motif de la migration 0322)."""
+    (nouvelle table : reprendre le motif de la migration 0330)."""
     from app.db import core_table_names
 
     with psycopg.connect(fresh_install.admin_url) as conn:
@@ -366,7 +366,7 @@ def test_geo_limits_do_not_outlive_rls_scope_on_forced_collections(fresh_install
 
 @pytest.fixture()
 def named_cdc_role(test_db_url):
-    """Rôle CDC sous son nom de production (cité par la migration 0323), créé s'il manque. Demandé
+    """Rôle CDC sous son nom de production (cité par la migration 0331), créé s'il manque. Demandé
     AVANT `fresh_install` : démonté après la suppression de la base bac à sable."""
     admin = sa.create_engine(test_db_url, isolation_level="AUTOCOMMIT")
     exists = sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'geostudio_cdc'")
@@ -422,7 +422,7 @@ def test_db_init_withdraws_the_cdc_reads_granted_by_earlier_versions(fresh_insta
 def test_fresh_install_lets_the_production_cdc_role_read_the_registry(
     named_cdc_role, fresh_install
 ):
-    """REV-461 : sans privilège par défaut, la migration 0323 accorde le registre au CDC dès
+    """REV-461 : sans privilège par défaut, la migration 0331 accorde le registre au CDC dès
     l'installation neuve (db-init tourne avant les migrations : sans elle, le cdc-worker
     échouerait jusqu'au redémarrage suivant)."""
     with psycopg.connect(fresh_install.admin_url) as conn:

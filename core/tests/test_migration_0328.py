@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Migration 0321 (tile_cache_entries, O06) sur base NON vide, aller-retour (piège n°8)."""
+"""Migration 0328 (rate_limit_verified_tokens, O07) sur base NON vide, aller-retour (piège n°8)."""
 
 import pytest
 import sqlalchemy as sa
@@ -13,28 +13,30 @@ pytestmark = pytest.mark.postgis
 throwaway_database_url = _throwaway
 
 
-def test_0321_round_trip_on_non_empty_database(throwaway_database_url):
+def test_0328_round_trip_on_non_empty_database(throwaway_database_url):
     url = throwaway_database_url
-    command.upgrade(_cfg(), "0320")
+    command.upgrade(_cfg(), "0327")
     eng = sa.create_engine(url)
     with eng.begin() as conn:
         _seed_base(conn)
     eng.dispose()
 
-    command.upgrade(_cfg(), "0321")
+    command.upgrade(_cfg(), "0328")
     eng = sa.create_engine(url)
     with eng.begin() as conn:
         conn.execute(
             sa.text(
-                "INSERT INTO tile_cache_entries VALUES ('k', 't1', '\\x00', false, false, now())"
+                "INSERT INTO rate_limit_verified_tokens (token_hash, subject, expires_at) "
+                "VALUES ('k', 'user-1', now())"
             )
         )
     eng.dispose()
     assert _scalar(
-        url, "SELECT relpersistence = 'u' FROM pg_class WHERE relname = 'tile_cache_entries'"
+        url,
+        "SELECT relpersistence = 'u' FROM pg_class WHERE relname = 'rate_limit_verified_tokens'",
     )
 
-    command.downgrade(_cfg(), "0320")
+    command.downgrade(_cfg(), "0327")
     assert _scalar(url, "SELECT count(*) FROM tenants WHERE id = 't1'") == 1
-    assert _scalar(url, "SELECT to_regclass('tile_cache_entries') IS NULL") is True
-    command.upgrade(_cfg(), "0321")
+    assert _scalar(url, "SELECT to_regclass('rate_limit_verified_tokens') IS NULL") is True
+    command.upgrade(_cfg(), "0328")

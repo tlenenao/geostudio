@@ -10,7 +10,7 @@ séparément — ce runbook donne les RPO/RTO techniques, pas un engagement de s
 
 | Sujet | Avant | Maintenant |
 |---|---|---|
-| Limiteur de débit | mémoire par process (budget x N) | `CORE_RATELIMIT_BACKEND=postgres` (défaut compose/Helm) : compteur UPSERT à fenêtre fixe de 60 s dans `rate_limit_counters` (migration 0068, table UNLOGGED, clé hachée SHA-256) ; registre des jetons vérifiés partagé dans `rate_limit_verified_tokens` (migration 0322, REV-404) |
+| Limiteur de débit | mémoire par process (budget x N) | `CORE_RATELIMIT_BACKEND=postgres` (défaut compose/Helm) : compteur UPSERT à fenêtre fixe de 60 s dans `rate_limit_counters` (migration 0068, table UNLOGGED, clé hachée SHA-256) ; registre des jetons vérifiés partagé dans `rate_limit_verified_tokens` (migration 0328, REV-404) |
 | Base lente / injoignable | — | timeout 250 ms + pool dédié (2 connexions, attente 0,25 s) puis **repli sur le compteur mémoire** avec disjoncteur 5 s : la limitation ne rend jamais l'API indisponible (budget redevient par réplica pendant l'incident) |
 | `cdc-worker` | 1 instance, ne jamais passer à 2 | N instances sûres : verrou consultatif de session (`app/cdc/election.py`), un leader, les autres attendent (sondage 2 s) ; le leader sort du process s'il perd sa connexion de garde (sonde 3 s) |
 | Sessions MCP | en mémoire (404 sur l'autre réplica) | `CORE_MCP_STATELESS=true` (défaut compose/Helm) : pas d'`mcp-session-id`, chaque requête est autonome ; le loopback du copilote le tolère |

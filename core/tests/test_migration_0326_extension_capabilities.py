@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Migration 0321 (rotation du secret des webhooks, X04) rejouée sur une base NON vide,
+"""Migration 0326 (capacités du contrat DOM v2 des extensions, P08) rejouée sur une base NON vide,
 dans les deux sens (piège n°8). Base jetable dédiée, jamais le schéma partagé."""
 
+import json
 import os
 import re
 import uuid
@@ -27,8 +28,8 @@ def _cfg():
 
 
 def _previous_head() -> str:
-    """Révision parente de 0321."""
-    down = ScriptDirectory.from_config(_cfg()).get_revision("0321").down_revision
+    """Révision parente de 0326."""
+    down = ScriptDirectory.from_config(_cfg()).get_revision("0326").down_revision
     assert isinstance(down, str)
     return down
 
@@ -36,7 +37,7 @@ def _previous_head() -> str:
 @pytest.fixture()
 def migrate(test_db_url):
     admin = sa.create_engine(test_db_url, isolation_level="AUTOCOMMIT")
-    name = f"m0321_test_{uuid.uuid4().hex[:8]}"
+    name = f"m0326_test_{uuid.uuid4().hex[:8]}"
     with admin.connect() as conn:
         conn.execute(sa.text(f'CREATE DATABASE "{name}"'))
     url = re.sub(r"/[^/?]+(\?.*)?$", rf"/{name}\1", test_db_url)
@@ -59,7 +60,7 @@ def migrate(test_db_url):
         admin.dispose()
 
 
-def test_0321_upgrade_and_downgrade_on_a_populated_base(migrate):
+def test_0326_upgrade_and_downgrade_on_a_populated_base(migrate):
     cfg, engine = migrate
     command.upgrade(cfg, _previous_head())
     with engine.begin() as conn:
@@ -68,28 +69,24 @@ def test_0321_upgrade_and_downgrade_on_a_populated_base(migrate):
         _insert(conn, "users", id="u1", tenant_id="t1", oidc_sub="s", username="u", role_id="r1")
         _insert(
             conn,
-            "outbound_webhooks",
-            id="h1",
+            "extensions",
+            id="acme.gauge",
             tenant_id="t1",
-            url="https://hook.example.test/in",
-            event_types="[]",
-            secret_name="sig",
-            created_by="u1",
+            owner_id="u1",
+            tag="x-gauge",
+            label="Jauge",
+            module_url="https://example.com/g.js",
+            props=json.dumps([]),
+            default_size=json.dumps({"w": 2, "h": 2}),
+            permissions=json.dumps({"collections": "all"}),
         )
-    command.upgrade(cfg, "0321")
+    command.upgrade(cfg, "0326")
     with engine.begin() as conn:
-        # Webhook existant : aucune rotation en cours.
-        row = conn.execute(
-            sa.text(
-                "SELECT previous_secret_name, previous_secret_expires_at FROM outbound_webhooks"
-            )
-        ).one()
-        assert tuple(row) == (None, None)
+        # Extension existante : aucune capacité v2 (contrat v1 inchangé).
+        assert conn.execute(sa.text("SELECT capabilities FROM extensions")).scalar_one() is None
         conn.execute(
-            sa.text(
-                "UPDATE outbound_webhooks SET previous_secret_name = 'old', "
-                "previous_secret_expires_at = now()"
-            )
+            sa.text("UPDATE extensions SET sdk_version = 2, capabilities = :c"),
+            {"c": json.dumps({"selection": {"emits": True, "consumes": True}})},
         )
     command.downgrade(cfg, _previous_head())
     with engine.connect() as conn:
@@ -98,11 +95,10 @@ def test_0321_upgrade_and_downgrade_on_a_populated_base(migrate):
             for r in conn.execute(
                 sa.text(
                     "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'outbound_webhooks'"
+                    "WHERE table_name = 'extensions'"
                 )
             )
         }
-        assert not cols & {"previous_secret_name", "previous_secret_expires_at"}
-        assert (
-            conn.execute(sa.text("SELECT secret_name FROM outbound_webhooks")).scalar_one() == "sig"
-        )
+        assert "capabilities" not in cols
+        # Sans ses capacités, une ligne v2 retombe sur le contrat v1 (seul contrat de la révision).
+        assert conn.execute(sa.text("SELECT sdk_version FROM extensions")).scalar_one() == 1

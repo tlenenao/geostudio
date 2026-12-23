@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Migration 0321 (clés d'idempotence REST, Z04) rejouée sur une base NON vide, dans les deux
+"""Migration 0325 (clés d'idempotence REST, Z04) rejouée sur une base NON vide, dans les deux
 sens (piège n°8) ; le downgrade qui détruirait des clés est gardé (AUD-192)."""
 
 import pytest
@@ -15,12 +15,12 @@ pytestmark = pytest.mark.postgis
 ALLOW = "GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE"
 
 
-def test_0321_upgrade_and_downgrade_on_a_populated_base(migrate, monkeypatch):  # noqa: F811
+def test_0325_upgrade_and_downgrade_on_a_populated_base(migrate, monkeypatch):  # noqa: F811
     cfg, engine = migrate
-    command.upgrade(cfg, "0320")
+    command.upgrade(cfg, "0324")
     with engine.begin() as conn:
         _insert(conn, "tenants", id="t1", slug="t1", name="t1")
-    command.upgrade(cfg, "0321")
+    command.upgrade(cfg, "0325")
     key = dict(tenant_id="t1", actor_id="u1", scope="export", key="k-0000001", fingerprint="f")
     with engine.begin() as conn:
         _insert(conn, "idempotency_keys", id="i1", **key)
@@ -29,10 +29,10 @@ def test_0321_upgrade_and_downgrade_on_a_populated_base(migrate, monkeypatch):  
     monkeypatch.delenv(ALLOW, raising=False)  # conftest l'arme par défaut
     get_settings.cache_clear()
     with pytest.raises(RuntimeError, match="idempotency_keys"):
-        command.downgrade(cfg, "0320")
+        command.downgrade(cfg, "0324")
     monkeypatch.setenv(ALLOW, "1")
     get_settings.cache_clear()
-    command.downgrade(cfg, "0320")
+    command.downgrade(cfg, "0324")
     with engine.connect() as conn:
         assert conn.execute(sa.text("SELECT to_regclass('idempotency_keys')")).scalar() is None
         assert (

@@ -5,8 +5,8 @@ Import (POST /uploads), export (POST /export) et partage (POST /items/{id}/share
 un rejeu avec la même clé retrouve le résultat d'origine. Table neuve, `tenant_id` posé ;
 l'écriture métier qu'elle protège porte déjà son audit. Rétention 30 j (cron de maintenance).
 
-Revision ID: 0321
-Revises: 0320
+Revision ID: 0325
+Revises: 0324
 Create Date: 2026-12-23
 """
 
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0321"
-down_revision = "0320"
+revision = "0325"
+down_revision = "0324"
 branch_labels = None
 depends_on = None
 

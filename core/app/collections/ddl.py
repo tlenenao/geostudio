@@ -81,7 +81,7 @@ def _quote_literal(value: str) -> str:
 _qi = quote_ident
 
 # REV-455 : `app.tenant_id` (rls_scope), à défaut le tenant de l'instance (ADR 0037 : une instance
-# = un tenant) ; même prédicat que la migration 0322 (tables de plateforme).
+# = un tenant) ; même prédicat que la migration 0330 (tables de plateforme).
 # ponytail: repli sur le tenant de l'instance ; le multi-tenant réel retire le coalesce.
 TENANT_PREDICATE = (
     "tenant_id = coalesce(nullif(current_setting('app.tenant_id', true), ''), "

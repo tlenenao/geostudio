@@ -138,7 +138,7 @@ class CollectionTileVersion(Base):
 
 class TileCacheEntry(Base):
     """O06 / REV-494 : niveau partagé (entre processus et réplicas) du cache de tuiles MVT
-    (app.features.tile_cache, migration 0321). UNLOGGED : un cache, perdu sans dommage au crash.
+    (app.features.tile_cache, migration 0327). UNLOGGED : un cache, perdu sans dommage au crash.
     Clé = SHA-256 de tout ce qui détermine les octets visibles (tenant, version, masquage, limites
     géographiques...) ; pas d'audit_log (écriture à chaque tuile manquée, comme
     rate_limit_counters)."""

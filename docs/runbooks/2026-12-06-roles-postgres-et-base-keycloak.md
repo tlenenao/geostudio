@@ -44,7 +44,7 @@ Dérogations assumées :
 
 - **Superutilisateur** limité aux services one-shot et à la sauvegarde (`test_deployability`).
 - **CDC en BYPASSRLS** : le lac matérialise tous les tenants ; lecture seule.
-- **Collections hors `rls_scope`** : RLS FORCÉE depuis la migration 0322 (REV-455) ; le runtime
+- **Collections hors `rls_scope`** : RLS FORCÉE depuis la migration 0330 (REV-455) ; le runtime
   propriétaire y est soumis, et les tables de plateforme portant `tenant_id` ont leur RLS. Hors
   scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système
   voit tout ce tenant, jamais un autre. Le migrateur (propriétaire des tables de plateforme, sans

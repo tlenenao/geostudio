@@ -5,8 +5,8 @@ L'ancien secret continue de signer (en-têtes `X-GeoStudio-Signature*-Previous`)
 `previous_secret_expires_at`. Colonnes nullables ajoutées à une table qui porte déjà
 tenant_id ; la rotation est auditée (`webhook.rotate_secret`).
 
-Revision ID: 0321
-Revises: 0320
+Revision ID: 0324
+Revises: 0323
 Create Date: 2026-12-23
 """
 
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0321"
-down_revision = "0320"
+revision = "0324"
+down_revision = "0323"
 branch_labels = None
 depends_on = None
 

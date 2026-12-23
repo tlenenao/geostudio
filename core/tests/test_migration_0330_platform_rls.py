@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Migration 0322 (REV-455) : RLS des tables de plateforme, FORCE sur les collections.
+"""Migration 0330 (REV-455) : RLS des tables de plateforme, FORCE sur les collections.
 
-Base jetable NON vide (piège n°8) : une collection enregistrée (policy stricte d'avant 0322, une
+Base jetable NON vide (piège n°8) : une collection enregistrée (policy stricte d'avant 0330, une
 ligne par tenant) et des lignes de plateforme ; upgrade puis downgrade, données intactes."""
 
 import os
@@ -30,12 +30,12 @@ def _state(conn, table: str):
     ).one()
 
 
-def test_0322_on_non_empty_base_both_ways(throwaway_database_url):  # noqa: F811
+def test_0330_on_non_empty_base_both_ways(throwaway_database_url):  # noqa: F811
     previous = os.environ.get("DATABASE_URL")
     os.environ["DATABASE_URL"] = throwaway_database_url
     engine = sa.create_engine(throwaway_database_url)
     try:
-        command.upgrade(_cfg(), "0321")
+        command.upgrade(_cfg(), "0329")
         with engine.begin() as conn:
             _seed_base(conn)
             conn.execute(
@@ -57,7 +57,7 @@ def test_0322_on_non_empty_base_both_ways(throwaway_database_url):  # noqa: F811
                 )
             )
 
-        command.upgrade(_cfg(), "0322")
+        command.upgrade(_cfg(), "0330")
         with engine.connect() as conn:
             rls, force, qual = _state(conn, "mig_coll")
             assert (rls, force) == (True, True)
@@ -70,7 +70,7 @@ def test_0322_on_non_empty_base_both_ways(throwaway_database_url):  # noqa: F811
             assert conn.execute(sa.text("SELECT count(*) FROM mig_coll")).scalar_one() == 2
             assert conn.execute(sa.text("SELECT count(*) FROM users")).scalar_one() == 1
 
-        command.downgrade(_cfg(), "0321")
+        command.downgrade(_cfg(), "0329")
         with engine.connect() as conn:
             assert _state(conn, "mig_coll") == (True, False, _STRICT)
             for platform in ("users", "audit_log", "collections"):

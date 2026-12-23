@@ -9,8 +9,8 @@ runtime sur `alembic_version` (accordé par le privilège par défaut du migrate
 de production (`RoleNames`) ; absents (tests en superutilisateur, rôles maison) : rien à faire,
 `db_roles.transfer_ownership` pose les mêmes privilèges à chaque démarrage.
 
-Revision ID: 0323
-Revises: 0322
+Revision ID: 0331
+Revises: 0330
 Create Date: 2026-12-23
 """
 
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0323"
-down_revision = "0322"
+revision = "0331"
+down_revision = "0330"
 branch_labels = None
 depends_on = None
 

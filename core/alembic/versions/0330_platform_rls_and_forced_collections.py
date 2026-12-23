@@ -11,8 +11,8 @@
 Le propriétaire des tables de plateforme (migrateur) n'est pas soumis (pas de FORCE) : les
 migrations gardent la vue complète. Superutilisateur et `geostudio_cdc` (BYPASSRLS) inchangés.
 
-Revision ID: 0322
-Revises: 0321
+Revision ID: 0330
+Revises: 0329
 Create Date: 2026-12-23
 """
 
@@ -20,8 +20,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0322"
-down_revision = "0321"
+revision = "0330"
+down_revision = "0329"
 branch_labels = None
 depends_on = None
 
