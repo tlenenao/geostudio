@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/msw/server";
 import { createItemClient } from "../../api/itemClient";
@@ -21,6 +21,11 @@ const authState: AuthState = {
 vi.mock("../../auth/useAuth", () => ({ useAuth: () => authState }));
 
 const { AccountMenu } = await import("./AccountMenu");
+const { setUnsentForTests } = await import("../../offline/useOutbox");
+afterEach(() => {
+  setUnsentForTests(0);
+  vi.mocked(authState.signOut).mockClear();
+});
 
 function renderMenu() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -125,6 +130,30 @@ test(
     renderMenu();
     await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
     expect(await screen.findByText("Cartographe")).toBeInTheDocument();
+  },
+  OPEN_TIMEOUT,
+);
+
+test(
+  "saisies hors ligne non envoyées : la déconnexion demande confirmation (ADR 0038 option 3)",
+  async () => {
+    server.use(http.get("https://core.test/v1/me", () => meResponse()));
+    setUnsentForTests(2);
+    renderMenu();
+    await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Déconnexion" }));
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Se déconnecter avec des saisies non envoyées ?",
+    });
+    expect(dialog).toHaveTextContent(/restent sur cet appareil/);
+    expect(authState.signOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(authState.signOut).not.toHaveBeenCalled();
+    if (!screen.queryByRole("button", { name: "Déconnexion" }))
+      await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Déconnexion" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    expect(authState.signOut).toHaveBeenCalled();
   },
   OPEN_TIMEOUT,
 );

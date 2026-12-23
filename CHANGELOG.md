@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Offline local data controls (#278, ADR 0038 option 3)**: "Clear local data" in the offline entries list
+  erases the listed entries and their files; signing out with unsent entries asks for confirmation first.
 - **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
   administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
   of private items), and the write is audited as `item.unpublish` with `moderation: true`.
