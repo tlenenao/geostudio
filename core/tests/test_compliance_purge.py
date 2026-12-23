@@ -26,7 +26,7 @@ from app.apikeys.models import ApiKey
 from app.appexport.models import AppExportJob
 from app.attachments.models import Attachment
 from app.audit.models import AuditLog
-from app.collections.models import Collection, CollectionTileVersion
+from app.collections.models import Collection, CollectionTileVersion, TileCacheEntry
 from app.collections.publication import remove_table_from_publication
 from app.compliance.purge import purge_tenant
 from app.configs.models import Config, ConfigRevision
@@ -178,6 +178,13 @@ def _create_tenant_with_one_row_in_every_model(session) -> str:
     session.execute(text(f'CREATE TABLE public."{collection.table_name}" (id serial PRIMARY KEY)'))
     # GEO-06 : journal de version de la table (purgé avec elle, tenant de l'écrivain compris).
     session.add(CollectionTileVersion(table_name=collection.table_name, tenant_id=tenant_id, n=1))
+    # O06 : tuile du cache partagé (octets du tenant, effacés par la purge RGPD).
+    session.add(
+        TileCacheEntry(
+            key=uuid.uuid4().hex, tenant_id=tenant_id, content=b"x", aggregated=False,
+            truncated=False,
+        )
+    )  # fmt: skip
 
     ingestion_job = IngestionJob(
         id=f"{tenant_id}-ingest",

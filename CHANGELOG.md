@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Shared vector tile cache** (O06, REV-494): second level shared by every `core` process and replica
+  (UNLOGGED table `tile_cache_entries`, migration 0321), bounded by `CORE_TILE_CACHE_SHARED_BYTES`
+  (default 256 MiB, 0 = per-process memory only); oldest entries evicted; purged with the tenant.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
