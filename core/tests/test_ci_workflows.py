@@ -123,6 +123,20 @@ def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
     assert "--event push" in run and "github.event.pull_request.head.sha" in str(verdict)
 
 
+def test_no_workflow_reruns_on_the_dev_pr_what_push_on_dev_already_ran():
+    """R04 (REV-400) : tout workflow déclenché à la fois par `push` sur dev et par
+    `pull_request` saute ses jobs sur la PR dev → main (même SHA, déjà jugé au push)."""
+    for path in sorted(WF.glob("*.yml")):
+        if path.name == "ci.yml":
+            continue  # couvert ci-dessus (verdict repris par dev-push-verdict)
+        wf = _load(path.name)
+        on = _on(wf)
+        if "pull_request" not in on or "dev" not in ((on.get("push") or {}).get("branches") or []):
+            continue
+        for name, job in wf["jobs"].items():
+            assert SKIP_ON_DEV_PR in str(job.get("if", "")), f"{path.name}:{name}"
+
+
 def test_desktop_etl_is_frozen_to_manual_runs():
     assert not (WF / "desktop-etl-spike.yml").exists()
     assert not (REPO / "core/scripts/pipeline_sidecar_spike.py").exists()
