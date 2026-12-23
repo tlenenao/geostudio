@@ -3932,6 +3932,17 @@
             "title": "Layer",
             "type": "string"
           },
+          "live": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live"
+          },
           "query": {
             "additionalProperties": true,
             "title": "Query",
@@ -4867,6 +4878,7 @@
           "cron_must_have_exactly_5_fields",
           "cross_tenant_purge_not_supported",
           "data_view_sensitive_or_admin_collections_manage_required_for_sen",
+          "database_busy",
           "dataset_not_found",
           "datetime_must_be_an_rfc_3339_instant_or_interval",
           "delete_restricted_by_relation_related_records_exist",
@@ -4923,6 +4935,7 @@
           "icon_file_not_found",
           "icon_not_found",
           "icon_too_large_limite_octets",
+          "idempotency_key_reused",
           "idempotent_operation_in_progress",
           "idempotent_operation_unavailable",
           "identity_provider_unreachable",
@@ -4966,6 +4979,7 @@
           "job_failed",
           "job_is_cannot_be_cancelled",
           "job_not_found",
+          "job_queue_full",
           "job_result_not_ready",
           "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e",
           "le_copilote_a_mis_trop_de_temps_r_pondre",
@@ -5104,6 +5118,7 @@
           "token_not_found",
           "too_many_concurrent_aggregates",
           "too_many_entities_matched_refine_your_filters",
+          "too_many_live_streams",
           "too_many_notification_streams",
           "too_many_polygons_max",
           "too_many_related_records_to_cascade",
@@ -5322,6 +5337,14 @@
             "title": "Resulturl"
           },
           "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "error",
+              "cancel_requested",
+              "cancelled"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -7834,9 +7857,22 @@
           "bbox": {
             "anyOf": [
               {
-                "items": {
-                  "type": "number"
-                },
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
                 "type": "array"
               },
               {
@@ -7912,6 +7948,21 @@
             "type": "string"
           },
           "resourceType": {
+            "enum": [
+              "app",
+              "dashboard",
+              "map",
+              "site",
+              "dataset",
+              "external",
+              "bookmark",
+              "pipeline",
+              "alert",
+              "report",
+              "tileset3d",
+              "terrain3d",
+              "raster"
+            ],
             "title": "Resourcetype",
             "type": "string"
           },
@@ -9821,6 +9872,21 @@
           "itemResourceType": {
             "anyOf": [
               {
+                "enum": [
+                  "app",
+                  "dashboard",
+                  "map",
+                  "site",
+                  "dataset",
+                  "external",
+                  "bookmark",
+                  "pipeline",
+                  "alert",
+                  "report",
+                  "tileset3d",
+                  "terrain3d",
+                  "raster"
+                ],
                 "type": "string"
               },
               {
@@ -9834,6 +9900,21 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "ingestion",
+              "pipeline",
+              "export",
+              "appexport",
+              "report",
+              "alert",
+              "harvest",
+              "tileset3d",
+              "terrain3d",
+              "raster",
+              "data_export",
+              "submission",
+              "webhook_disabled"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -9849,6 +9930,10 @@
             "title": "Readat"
           },
           "status": {
+            "enum": [
+              "success",
+              "failure"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -10838,7 +10923,9 @@
             "title": "Completedat"
           },
           "counts": {
-            "additionalProperties": true,
+            "additionalProperties": {
+              "type": "integer"
+            },
             "title": "Counts",
             "type": "object"
           },
@@ -10867,6 +10954,12 @@
           },
           "status": {
             "default": "done",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -11477,6 +11570,68 @@
         "title": "RasterUploadCreated",
         "type": "object"
       },
+      "RateLimitGroup": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "perCaller": {
+            "title": "Percaller",
+            "type": "integer"
+          },
+          "perTenant": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pertenant"
+          }
+        },
+        "required": [
+          "group",
+          "perCaller",
+          "perTenant"
+        ],
+        "title": "RateLimitGroup",
+        "type": "object"
+      },
+      "RateLimits": {
+        "description": "Z06 : budgets de d\u00e9bit en vigueur, par minute. \u00ab Appelant \u00bb = utilisateur v\u00e9rifi\u00e9, cl\u00e9\nd'API (budget propre, imput\u00e9 aussi \u00e0 son cr\u00e9ateur) ou IP pour l'anonyme. Configuration\nseule : jamais de compteur ni de cl\u00e9 d'appelant.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RateLimitGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "tenantMultiplier": {
+            "title": "Tenantmultiplier",
+            "type": "integer"
+          },
+          "windowSeconds": {
+            "title": "Windowseconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windowSeconds",
+          "backend",
+          "tenantMultiplier",
+          "groups"
+        ],
+        "title": "RateLimits",
+        "type": "object"
+      },
       "ReaderStateEntry": {
         "properties": {
           "cursor": {
@@ -11543,6 +11698,34 @@
         "title": "RejectBody",
         "type": "object"
       },
+      "RelatedFeature": {
+        "additionalProperties": true,
+        "description": "REV-464 : entit\u00e9 GeoJSON li\u00e9e ; `type`/`geometry` passent tels quels (extra).",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "title": "Properties",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "properties"
+        ],
+        "title": "RelatedFeature",
+        "type": "object"
+      },
       "RelatedRecords": {
         "properties": {
           "collectionId": {
@@ -11559,8 +11742,7 @@
           },
           "features": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/RelatedFeature"
             },
             "title": "Features",
             "type": "array"
@@ -11589,7 +11771,8 @@
           "direction",
           "collectionId",
           "features",
-          "numberReturned"
+          "numberReturned",
+          "numberMatched"
         ],
         "title": "RelatedRecords",
         "type": "object"
@@ -11914,6 +12097,15 @@
             "title": "Resulturl"
           },
           "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "error",
+              "cancel_requested",
+              "cancelled",
+              "unknown"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -12388,6 +12580,16 @@
             "title": "Startedat"
           },
           "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "succeeded_with_rejects",
+              "failed",
+              "cancel_requested",
+              "cancelled",
+              "retrying"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -14313,6 +14515,9 @@
             ],
             "title": "Maxusers"
           },
+          "rateLimits": {
+            "$ref": "#/components/schemas/RateLimits"
+          },
           "storageBytes": {
             "title": "Storagebytes",
             "type": "integer"
@@ -14331,7 +14536,8 @@
           "maxCollections",
           "maxStorageBytes",
           "maxUsers",
-          "maxActiveRuns"
+          "maxActiveRuns",
+          "rateLimits"
         ],
         "title": "UsageSnapshotResponse",
         "type": "object"
@@ -25870,6 +26076,25 @@
     "/v1/export": {
       "post": {
         "operationId": "create_export_route_v1_export_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -29905,6 +30130,23 @@
               "title": "Item Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -30518,6 +30760,87 @@
         "summary": "Get Job Results",
         "tags": [
           "ogc-processes"
+        ]
+      }
+    },
+    "/v1/live/collections": {
+      "get": {
+        "description": "SSE : version de chaque collection demand\u00e9e, \u00e0 l'ouverture puis \u00e0 chaque changement.",
+        "operationId": "stream_collection_versions_v1_live_collections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stream Collection Versions",
+        "tags": [
+          "live"
         ]
       }
     },
@@ -39722,6 +40045,25 @@
     "/v1/uploads": {
       "post": {
         "operationId": "create_upload_job_v1_uploads_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

@@ -224,6 +224,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dark mode contrast checked per token (F06)**: every ink token is checked against every surface and tint in
   both themes, the system dark theme must match the explicit one value for value, and the raw-colour guard now
   covers `outline-`/`ring-`/`fill-`/`stroke-`/… (the builder's selection outline now follows the theme accent).
+- **Typed REST contract (REV-464)**: `ItemRead.resourceType`, notification `kind`/`status`/`itemResourceType`,
+  pipeline run, export job, report run and purge receipt `status` are published as enums; `ItemRead.bbox` is a
+  4-tuple, `RelatedRecords.features` typed (`id`, `properties`). Report runs now declare the `cancel_requested`/
+  `cancelled` statuses they already returned.
+
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.

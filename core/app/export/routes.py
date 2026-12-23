@@ -18,6 +18,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.export import repository as export_repo
 from app.export.jobs import render_export_task
+from app.export.repository import ExportStatus
 
 # Réutilise le placeholder générique d'app.ingestion.routes (`raise
 # RuntimeError(...)` par défaut, overridé dans app.main quand S3_* est
@@ -56,7 +57,7 @@ class CreateExportResponse(BaseModel):
 
 class ExportJobStatus(BaseModel):
     id: str
-    status: str
+    status: ExportStatus
     resultUrl: str | None
     error: str | None
 

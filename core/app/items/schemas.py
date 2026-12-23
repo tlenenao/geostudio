@@ -6,6 +6,24 @@ from pydantic import BaseModel, Field, field_validator
 from app.catalog.metadata import validate_language_id, validate_license_id
 
 ContentStatus = Literal["none", "authoritative", "deprecated"]
+# REV-464 : types d'item écrits par le cœur — genres de config (configs.schemas.ConfigKind)
+# + items sans document (moissonnage `external`, `raster`). Un type hors liste lèverait à la
+# sérialisation : l'ajouter ici d'abord (le shell le reçoit via le schéma OpenAPI généré).
+ResourceType = Literal[
+    "app",
+    "dashboard",
+    "map",
+    "site",
+    "dataset",
+    "external",
+    "bookmark",
+    "pipeline",
+    "alert",
+    "report",
+    "tileset3d",
+    "terrain3d",
+    "raster",
+]
 
 
 class ItemPermissions(BaseModel):
@@ -27,7 +45,7 @@ class ItemPermissions(BaseModel):
 
 class ItemRead(BaseModel):
     pk: str
-    resourceType: str
+    resourceType: ResourceType
     slug: str | None = None
     title: str
     abstract: str
@@ -46,7 +64,7 @@ class ItemRead(BaseModel):
     language: str = "fr"
     contentStatus: ContentStatus = "none"
     categories: list[str] = []
-    bbox: list[float] | None = None
+    bbox: tuple[float, float, float, float] | None = None
     permissions: ItemPermissions
 
 

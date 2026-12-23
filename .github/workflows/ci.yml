@@ -419,7 +419,7 @@ jobs:
       - run: npm run format:check
       # M04 (#276) : fichiers orphelins et dépendances inutilisées (config : knip.jsonc).
       - run: npx --yes knip@6.57.0 --no-progress --include files,dependencies,unlisted
-      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs scripts/check-coverage.test.mjs
+      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs scripts/check-coverage.test.mjs scripts/strip-openapi-extensions.test.mjs
       - run: npx vitest run --config scripts/vitest.scripts.config.mjs
       - run: node --test ../sdk/build.test.mjs
       - run: npm pack --dry-run

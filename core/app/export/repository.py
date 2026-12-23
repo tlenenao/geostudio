@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
 from datetime import UTC, timedelta
+from typing import Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -19,6 +20,10 @@ from app.job_timeouts import running_reclaim_minutes
 # started_at (posé par mark_running), jamais created_at : un job resté
 # longtemps "pending" en file avant de démarrer ne doit pas être réclamé dès
 # qu'il passe "running".
+# REV-464 : cycle de vie d'export_jobs (pending → running → done/error, cancel_requested →
+# cancelled), exposé tel quel par GET /exports/{id} et les runs de rapport.
+ExportStatus = Literal["pending", "running", "done", "error", "cancel_requested", "cancelled"]
+
 _TERMINAL = ("done", "error", "cancelled")
 
 

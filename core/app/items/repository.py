@@ -3,6 +3,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable
 from typing import Any
+from typing import cast as type_cast
 
 from opentelemetry import metrics
 from sqlalchemy import and_, case, cast, func, or_, select
@@ -18,6 +19,7 @@ from app.items.schemas import (
     ItemRead,
     KeywordFacet,
     OwnerFacet,
+    ResourceType,
     StatusFacet,
 )
 from app.items.slug import InvalidSlugError, SlugCollisionError, is_valid_slug, slugify
@@ -150,7 +152,7 @@ def _to_read(
     # current consumer. Real wiring, if ever needed, belongs in app.configs.
     return ItemRead(
         pk=item.id,
-        resourceType=item.resource_type,
+        resourceType=type_cast(ResourceType, item.resource_type),  # validé par pydantic
         slug=item.slug,
         title=item.title,
         abstract=item.abstract,
@@ -166,7 +168,7 @@ def _to_read(
         contentStatus=item.content_status,  # type: ignore[arg-type]
         categories=item.categories or [],
         bbox=(
-            [item.bbox_min_x, item.bbox_min_y, item.bbox_max_x, item.bbox_max_y]
+            (item.bbox_min_x, item.bbox_min_y, item.bbox_max_x, item.bbox_max_y)
             # Les 4 colonnes sont écrites ensemble (app.configs.bbox) : toutes ou aucune.
             if item.bbox_min_x is not None
             and item.bbox_min_y is not None

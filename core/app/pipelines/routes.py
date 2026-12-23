@@ -72,9 +72,22 @@ class RunRequest(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+# REV-464 : statuts écrits sur pipeline_runs (défaut `queued`, transitions de repository/jobs).
+PipelineRunStatus = Literal[
+    "queued",
+    "running",
+    "succeeded",
+    "succeeded_with_rejects",
+    "failed",
+    "cancel_requested",
+    "cancelled",
+    "retrying",
+]
+
+
 class RunStatus(BaseModel):
     id: str
-    status: str
+    status: PipelineRunStatus
     startedAt: str | None
     finishedAt: str | None
     error: str | None
