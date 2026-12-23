@@ -13,9 +13,10 @@ table, ni créer de rôle, ni ouvrir la base Keycloak ; (4) le CDC lit toutes le
 table créée par le migrateur après le bootstrap est utilisable par le runtime (privilèges par
 défaut).
 
-Limite assumée (D1) : hors `rls_scope`, le runtime reste propriétaire des tables de collection
-qu'il crée, donc non soumis à leur RLS (pas de FORCE ROW LEVEL SECURITY : le code système lit ces
-tables en entier) ; la RLS des tables de plateforme est post-1.0."""
+REV-455 (S08) : la RLS des collections est FORCÉE (le runtime propriétaire y est soumis hors
+`rls_scope`) et les tables de plateforme portant `tenant_id` ont leur RLS (migration 0322). Hors
+scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système voit
+tout ce tenant, jamais une ligne d'un autre."""
 
 import uuid
 
@@ -58,6 +59,11 @@ def _app_session(sb) -> Session:
     return Session(sa.create_engine(sb.url_for(sb.names.app), poolclass=NullPool))
 
 
+def _as_tenant(s: Session, tenant: str) -> None:
+    """Pose `app.tenant_id` pour la transaction, sans changer de rôle (code système d'un tenant)."""
+    s.execute(sa.text("SELECT set_config('app.tenant_id', :t, true)"), {"t": tenant})
+
+
 def test_runtime_is_neither_superuser_nor_bypassrls(fresh_install):
     with _app_session(fresh_install) as s:
         row = s.execute(
@@ -74,9 +80,15 @@ def test_rls_scope_isolates_tenants_from_the_non_superuser_runtime(fresh_install
                 "(id serial PRIMARY KEY, tenant_id text NOT NULL, name text)"
             )
         )
+        _as_tenant(s, "t1")  # journal de tuiles (plateforme) écrit au tenant t1
         apply_collection_ddl(s, "sec_coll", tenant_id="t1")
-        s.execute(sa.text("INSERT INTO sec_coll (tenant_id, name) VALUES ('t1', 'a'), ('t2', 'b')"))
-        s.commit()
+        for tenant, name in (("t1", "a"), ("t2", "b")):
+            _as_tenant(s, tenant)
+            s.execute(
+                sa.text("INSERT INTO sec_coll (tenant_id, name) VALUES (:t, :n)"),
+                {"t": tenant, "n": name},
+            )
+            s.commit()
         with rls_scope(s, "t1", geo_limits=None):
             assert s.execute(sa.text("SELECT count(*) FROM sec_coll")).scalar_one() == 1
         s.commit()
@@ -90,7 +102,7 @@ def test_runtime_cannot_disable_or_drop_the_audit_guard(fresh_install):
     with _app_session(fresh_install) as s:
         write_audit(
             s,
-            tenant_id="t1",
+            tenant_id="default",
             actor_id="u1",
             actor_kind="user",
             action="sec.test",
@@ -124,7 +136,7 @@ def test_runtime_cannot_hijack_the_tile_version_definer_function(fresh_install):
                 "CREATE TABLE public.sec_hijack (id serial PRIMARY KEY, tenant_id text NOT NULL)"
             )
         )
-        apply_collection_ddl(s, "sec_hijack", tenant_id="t1")
+        apply_collection_ddl(s, "sec_hijack", tenant_id="default")
         s.execute(
             sa.text(
                 "CREATE FUNCTION public.sec_eq(varchar, name) RETURNS boolean LANGUAGE plpgsql "
@@ -139,7 +151,7 @@ def test_runtime_cannot_hijack_the_tile_version_definer_function(fresh_install):
         )
         s.commit()
         # Hors rls_scope : pas de GUC app.tenant_id, la fonction lit la dernière version.
-        s.execute(sa.text("INSERT INTO sec_hijack (tenant_id) VALUES ('t1')"))
+        s.execute(sa.text("INSERT INTO sec_hijack (tenant_id) VALUES ('default')"))
         s.commit()
 
 
@@ -163,6 +175,7 @@ def test_privilege_matrix_negatives(fresh_install):
     n = sb.names
     with _app_session(sb) as s:
         s.execute(sa.text("CREATE TABLE public.sec_mx (id serial PRIMARY KEY, tenant_id text)"))
+        _as_tenant(s, "t1")  # journal de tuiles (plateforme) écrit au tenant t1
         apply_collection_ddl(s, "sec_mx", tenant_id="t1")
         s.commit()
     denied = {
@@ -195,7 +208,7 @@ def test_privilege_matrix_negatives(fresh_install):
     with _app_session(sb) as s:
         write_audit(
             s,
-            tenant_id="t1",
+            tenant_id="default",
             actor_id="u1",
             actor_kind="user",
             action="sec.test",
@@ -220,9 +233,12 @@ def test_cdc_role_reads_every_tenant(fresh_install):
         s.execute(
             sa.text("CREATE TABLE public.sec_cdc (id serial PRIMARY KEY, tenant_id text NOT NULL)")
         )
+        _as_tenant(s, "t1")  # journal de tuiles (plateforme) écrit au tenant t1
         apply_collection_ddl(s, "sec_cdc", tenant_id="t1")
-        s.execute(sa.text("INSERT INTO sec_cdc (tenant_id) VALUES ('t1'), ('t2')"))
-        s.commit()
+        for tenant in ("t1", "t2"):
+            _as_tenant(s, tenant)
+            s.execute(sa.text("INSERT INTO sec_cdc (tenant_id) VALUES (:t)"), {"t": tenant})
+            s.commit()
     with psycopg.connect(_plain(sb.url_for(sb.names.cdc))) as conn:
         assert conn.execute("SELECT count(*) FROM sec_cdc").fetchone()[0] == 2
         assert conn.execute("SELECT count(*) FROM collections").fetchone()[0] >= 0
@@ -260,3 +276,89 @@ def test_table_created_by_migrator_after_bootstrap_is_usable_by_runtime(fresh_in
         s.execute(sa.text("INSERT INTO sec_later (v) VALUES ('a')"))
         s.commit()
         assert s.execute(sa.text("SELECT count(*) FROM sec_later")).scalar_one() == 1
+
+
+def test_collection_rls_is_forced_on_the_owner_runtime(fresh_install):
+    """REV-455 : hors rls_scope, le runtime propriétaire ne voit ni n'écrit d'autre tenant que celui
+    de l'instance ; GUC posé, il est borné à ce tenant."""
+    with _app_session(fresh_install) as s:
+        s.execute(sa.text("CREATE TABLE public.sec_force (id serial PRIMARY KEY, tenant_id text)"))
+        apply_collection_ddl(s, "sec_force", tenant_id="default")
+        s.execute(sa.text("INSERT INTO sec_force (tenant_id) VALUES ('default')"))
+        s.commit()
+        _as_tenant(s, "t2")
+        s.execute(sa.text("INSERT INTO sec_force (tenant_id) VALUES ('t2')"))
+        assert s.execute(sa.text("SELECT count(*) FROM sec_force")).scalar_one() == 1
+        s.commit()
+        assert s.execute(sa.text("SELECT tenant_id FROM sec_force")).scalars().all() == ["default"]
+        assert s.execute(
+            sa.text("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'sec_force'")
+        ).scalar_one()
+        with pytest.raises(sa.exc.DBAPIError, match="row-level security"):
+            s.execute(sa.text("INSERT INTO sec_force (tenant_id) VALUES ('t2')"))
+        s.rollback()
+
+
+def test_every_platform_table_with_a_tenant_has_rls(fresh_install):
+    """Garde : toute table du cœur portant `tenant_id` a la RLS et la policy `tenant_isolation`
+    (nouvelle table : reprendre le motif de la migration 0322)."""
+    from app.db import core_table_names
+
+    with psycopg.connect(fresh_install.admin_url) as conn:
+        rows = conn.execute(
+            "SELECT c.relname, c.relrowsecurity, EXISTS (SELECT 1 FROM pg_policy p "
+            "WHERE p.polrelid = c.oid AND p.polname = 'tenant_isolation') "
+            "FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' "
+            "AND c.relkind IN ('r', 'p') AND a.attname = 'tenant_id' AND NOT a.attisdropped"
+        ).fetchall()
+    core = core_table_names()
+    covered = [name for name, *_ in rows if name in core]
+    assert len(covered) > 50
+    assert [name for name, rls, pol in rows if name in core and not (rls and pol)] == []
+
+
+def test_runtime_is_bound_to_the_instance_tenant_on_platform_tables(fresh_install):
+    """REV-455 : le runtime ne lit ni n'écrit hors du tenant courant sur les tables de plateforme
+    (`users` semé en t1 par le migrateur reste invisible hors scope)."""
+    with _app_session(fresh_install) as s:
+        assert s.execute(sa.text("SELECT count(*) FROM users")).scalar_one() == 0
+        _as_tenant(s, "t1")
+        assert s.execute(sa.text("SELECT count(*) FROM users")).scalar_one() == 1
+        s.rollback()
+        with pytest.raises(sa.exc.DBAPIError, match="row-level security"):
+            write_audit(
+                s,
+                tenant_id="t1",
+                actor_id="u1",
+                actor_kind="user",
+                action="sec.test",
+                object_type="test",
+                object_id="1",
+                payload={},
+            )
+            s.flush()
+        s.rollback()
+
+
+def test_geo_limits_do_not_outlive_rls_scope_on_forced_collections(fresh_install):
+    """REV-455 : RLS forcée, le code système qui suit un `rls_scope` dans la même transaction ne
+    doit pas hériter des limites géographiques de l'appelant."""
+    with _app_session(fresh_install) as s:
+        s.execute(
+            sa.text(
+                "CREATE TABLE public.sec_geo (id serial PRIMARY KEY, tenant_id text, "
+                "geom geometry(Point, 4326))"
+            )
+        )
+        apply_collection_ddl(s, "sec_geo", tenant_id="default")
+        s.execute(
+            sa.text(
+                "INSERT INTO sec_geo (tenant_id, geom) VALUES ('default', 'SRID=4326;POINT(1 1)')"
+            )
+        )
+        s.commit()
+        with rls_scope(s, "default", geo_limits={"sec_geo": []}):  # limite vide : rien visible
+            assert s.execute(sa.text("SELECT count(*) FROM sec_geo")).scalar_one() == 0
+        assert s.execute(sa.text("SELECT count(*) FROM sec_geo")).scalar_one() == 1
+        s.rollback()

@@ -255,23 +255,24 @@ def test_dropping_a_managed_table_forgets_its_journal(pg_engine):
 def test_versioning_under_separated_least_privilege_roles(fresh_install):  # noqa: F811
     """C1 : en production la migration tourne en migrateur (propriétaire de la fonction) et le
     runtime en `geostudio_app` ; l'ancien `CREATE OR REPLACE FUNCTION` à chaque DDL échouait en
-    `must be owner of function`."""
+    `must be owner of function`. Tenant de l'instance : hors scope, la RLS de
+    `tile_versions` (REV-455) borne le runtime à `default`."""
     with _app_session(fresh_install) as s:
         s.execute(
             text("CREATE TABLE public.tv_sec (id serial PRIMARY KEY, tenant_id text NOT NULL)")
         )
-        apply_collection_ddl(s, "tv_sec", tenant_id="t1")
+        apply_collection_ddl(s, "tv_sec", tenant_id="default")
         s.commit()
         v0 = data_version(s, "tv_sec")
-        with rls_scope(s, "t1", geo_limits=None):  # SET LOCAL ROLE gis_rls
-            s.execute(text("INSERT INTO tv_sec (tenant_id) VALUES ('t1')"))
+        with rls_scope(s, "default", geo_limits=None):  # SET LOCAL ROLE gis_rls
+            s.execute(text("INSERT INTO tv_sec (tenant_id) VALUES ('default')"))
         s.commit()
         v1 = data_version(s, "tv_sec")
         assert v1 == v0 + 1
         s.execute(text("TRUNCATE tv_sec"))  # le runtime est propriétaire de la table
         s.commit()
         assert data_version(s, "tv_sec") == v1 + 1
-        apply_collection_ddl(s, "tv_sec", tenant_id="t1")  # ré-enregistrement
+        apply_collection_ddl(s, "tv_sec", tenant_id="default")  # ré-enregistrement
         s.commit()
         assert compact_tile_versions(s) >= 1
         s.commit()

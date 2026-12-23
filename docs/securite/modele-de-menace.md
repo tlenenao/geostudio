@@ -11,9 +11,9 @@ en cas d'écart, le code fait foi.
 ## Périmètre et hypothèses
 
 - Déploiement cible : **une instance dédiée par organisation** (D1). Les tables de plateforme
-  (items, configs, partages, utilisateurs…) n'ont pas de RLS : l'isolation entre tenants d'une
-  même instance repose sur le code applicatif (`can()`, filtres `tenant_id`) et **n'est pas une
-  frontière de sécurité promise**. Un hébergement mutualisé est hors du périmètre 1.0.
+  (items, configs, partages, utilisateurs…) ont une RLS par `tenant_id` depuis la migration 0322
+  (REV-455), mais le tenant hors `rls_scope` est celui de l'instance (`default`, ADR 0037) :
+  l'isolation entre tenants d'une même instance **n'est pas une frontière de sécurité promise**. Un hébergement mutualisé est hors du périmètre 1.0.
 - L'opérateur contrôle l'hôte, Docker, `.env` et le réseau. Un attaquant qui lit `.env` ou
   pilote Docker a tout gagné ; ce cas n'est pas modélisé.
 - Keycloak est l'unique fournisseur d'identité livré ; le cœur ne stocke aucun mot de passe.
@@ -52,7 +52,7 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 | U | Compte désactivé dans Keycloak qui réutilise un jeton encore valide | `is_active` relu à chaque requête (`core/app/auth/dependency.py:300`) ; synchro Keycloak chaque minute (`core/app/compliance/jobs.py:166`, `core/app/compliance/identity_sync.py:116`) | Fenêtre ≤ ~60 s (risque résiduel 4) |
 | A | Écrasement concurrent d'une config | `If-Match` obligatoire (428/412) sur `PUT /configs` et `PATCH /items` | — |
 | R | Action niée par son auteur | `audit_log` append-only et chaîné (`core/alembic/versions/0120_audit_log_append_only_chain.py:28`, `core/app/audit/chain.py:28`) | Ancrage externe de la chaîne absent (SEC-15) |
-| D | Lecture d'un objet d'un autre utilisateur ou tenant | porte unique `can()` (`core/app/sharing/authorization.py:101`) ; masquage de colonnes sensibles (`core/app/features/rls.py:14`) | Tables de plateforme sans RLS (D1) |
+| D | Lecture d'un objet d'un autre utilisateur ou tenant | porte unique `can()` (`core/app/sharing/authorization.py:101`) ; masquage de colonnes sensibles (`core/app/features/rls.py:14`) | RLS de plateforme bornée au tenant de l'instance (D1, ADR 0037) |
 | DoS | Rafales d'API | limiteur par sujet vérifié puis par IP (`core/app/ratelimit/limiter.py:152`) ; plafonds par tenant | Limiteur par process hors HA |
 | É | Utilisateur qui s'octroie des privilèges | privilèges par rôle, plafond de privilèges, `compliance.manage` exclu de l'Administrateur (`core/app/roles/privileges.py`) | — |
 
@@ -177,11 +177,13 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 
 ## Risques résiduels
 
-1. **Multi-tenant non isolé en base** : pas de RLS sur les tables de plateforme ; une instance
-   dédiée par organisation (D1). Isolation réelle post-1.0 (SEC-03/SEC-04).
-2. **Runtime propriétaire des tables de collection** : import, export, lac et
-   `writer.collection` lisent hors `rls_scope` ; `FORCE ROW LEVEL SECURITY` non posé (plan SEC,
-   « Constats reportés »).
+1. **Multi-tenant non isolé en base** : la RLS des tables de plateforme (migration 0322) retombe
+   sur le tenant de l'instance quand `app.tenant_id` n'est pas posé ; une instance dédiée par
+   organisation (D1, ADR 0037). Le multi-tenant réel exigerait de poser le tenant sur chaque
+   transaction et de retirer ce repli.
+2. **Runtime propriétaire des tables de collection** : RLS forcée (REV-455) ; hors `rls_scope`,
+   import, export et `writer.collection` voient tout le tenant de l'instance, sans limite
+   géographique ni masquage de colonnes (ces deux gardes restent celles du scope).
 3. **Extensions : mode trusted sans sandbox** : une extension isolée (défaut) tourne en iframe
    (ADR 0031) ; une extension `trusted` s'exécute dans l'origine du shell (AUD-108, ADR 0013), sur
    décision de l'opérateur. La CSP `script-src` est l'union des origines de tous les tenants.

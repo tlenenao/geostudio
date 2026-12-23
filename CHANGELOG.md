@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Row-level security on platform tables, forced on collections (S08, REV-455)**: migration `0322` enables RLS with a `tenant_isolation` policy on every core table carrying `tenant_id`, and sets `FORCE ROW LEVEL SECURITY` on every collection table (also on new ones), so the runtime role no longer bypasses collection RLS outside `rls_scope`; without `app.tenant_id` the policy falls back to the instance tenant (`default`, ADR 0037: one instance per organisation).
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).

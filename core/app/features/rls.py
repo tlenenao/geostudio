@@ -67,6 +67,9 @@ def rls_scope(
         session.info.pop("geo_limits", None)
         try:
             session.execute(text("RESET ROLE"))
+            # REV-455 : la RLS des collections est forcée ; hors scope, le code système ne doit
+            # pas hériter des limites géographiques de l'appelant (même transaction).
+            session.execute(text("SELECT set_config('app.geo_limits', '', true)"))
             if timeout_ms > 0:
                 session.execute(
                     text("SELECT set_config('statement_timeout', :v, true)"),

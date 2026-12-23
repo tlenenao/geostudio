@@ -39,9 +39,11 @@ Dérogations assumées :
 
 - **Superutilisateur** limité aux services one-shot et à la sauvegarde (`test_deployability`).
 - **CDC en BYPASSRLS** : le lac matérialise tous les tenants ; lecture seule.
-- **Collections hors `rls_scope`** : le runtime en est propriétaire, donc non soumis à leur RLS
-  (pas de FORCE ROW LEVEL SECURITY, le code système les lit en entier) ; RLS des tables de
-  plateforme post-1.0 (D1).
+- **Collections hors `rls_scope`** : RLS FORCÉE depuis la migration 0322 (REV-455) ; le runtime
+  propriétaire y est soumis, et les tables de plateforme portant `tenant_id` ont leur RLS. Hors
+  scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système
+  voit tout ce tenant, jamais un autre. Le migrateur (propriétaire des tables de plateforme, sans
+  FORCE) garde la vue complète.
 - **Garde d'`audit_log`** : le runtime peut lever `app.audit_maintenance` (rétention, purge de
   tenant, effacement RGPD s'exécutent dans son processus). La garde empêche la modification
   accidentelle ; l'altération est détectée par la chaîne de hachage, pas empêchée.
