@@ -330,3 +330,30 @@ def test_committed_matrix_has_no_license_blocked_and_e04_rows_are_justified():
         assert rows[name].coverage_status == "out_of_scope"
         assert "E04" in rows[name].notes
         assert "Contournement" in rows[name].notes
+
+
+E05_RESTORED = {
+    "RasterResampler": "transform.rasterResample",
+    "RasterHillshader": "transform.rasterTerrain",
+    "RasterSlopeCalculator": "transform.rasterTerrain",
+    "RasterAspectCalculator": "transform.rasterTerrain",
+    "RasterToPolygonCoercer": "transform.rasterToPolygons",
+}
+
+
+def test_committed_matrix_e05_restored_rows_exist_and_others_are_justified():
+    """E05 : les `capability_removed` à remplaçant libre (rasterio/GDAL, déjà embarqués) sont
+    rétablis par une op réelle ; chaque restant porte sa raison écrite."""
+    from app.pipelines.ops.contracts import OPERATIONS
+
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = {
+        r.fme_transformer: r
+        for r in load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    }
+    for name, op in E05_RESTORED.items():
+        assert rows[name].coverage_status == "implemented"
+        assert rows[name].geostudio_equivalent == op and op in OPERATIONS
+    removed = [r for r in rows.values() if r.coverage_status == "capability_removed"]
+    assert len(removed) == 19
+    assert all("E05" in r.notes for r in removed)

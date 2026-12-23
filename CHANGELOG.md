@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Raster terrain, resampling and vectorisation in pipelines (E05)**: `transform.rasterTerrain` (slope,
+  aspect, hillshade), `transform.rasterResample` and `transform.rasterToPolygons` bring back 5 FME capabilities
+  lost with QGIS, on rasterio/GDAL; `transform.surfaceDrape` aspect now points downhill (north-facing slopes
+  were reported as 180° instead of 0°).
 - **Installable app (F08, REV-120)**: on Chromium browsers, « Installer l'application » appears in the account menu
   once the browser allows it; a tab left open now rechecks for a new version when it becomes visible again.
 - **Guided first-use tour (F05, V11)**: a « Visite guidée » button on the Get started panel walks new creators
