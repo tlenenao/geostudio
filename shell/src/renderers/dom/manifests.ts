@@ -26,6 +26,9 @@ export const DOM_MANIFESTS: Record<string, DomManifest> = {
   indicator: builtin("indicator", "Indicateur", "Indicator", "region", "label", false),
   table: builtin("table", "Table", "Table", "table", null, true),
   list: builtin("list", "Liste", "List", "list", null, true),
+  // P06 : graphique et carte, hors export statique (`chooseRenderer`).
+  chart: builtin("chart", "Graphique", "Chart", "region", "title", false),
+  map: builtin("map", "Carte", "Map", "region", null, false),
   // À effet (P05) : l'export statique les laisse à AppRenderer (`chooseRenderer`).
   button: builtin("button", "Bouton", "Button", "button", "label", true, ["openUrl"]),
   form: builtin("form", "Formulaire", "Form", "form", null, true, ["writeFeatures"]),

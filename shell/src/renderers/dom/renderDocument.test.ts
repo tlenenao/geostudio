@@ -6,6 +6,25 @@ import { describe, expect, it, vi } from "vitest";
 import "../../i18n/domains/widgets";
 import { renderDocument, type DomDocument, type DomManifest } from "./renderDocument";
 
+// Tracés chargés à la demande (canvas/WebGL absents de jsdom) : on observe les appels.
+const charts = vi.hoisted(() => [] as { el: Element; option: Record<string, unknown> }[]);
+vi.mock("../../builder/echartsSetup", () => ({
+  echarts: {
+    init: (el: Element) => ({
+      setOption: (option: Record<string, unknown>) => charts.push({ el, option }),
+      resize: () => {},
+      dispose: () => {},
+    }),
+  },
+}));
+const maps = vi.hoisted(
+  () => [] as { el: Element; props: Record<string, unknown>; records: unknown[] }[],
+);
+vi.mock("./mapSurface", () => ({
+  mountMap: (el: Element, props: Record<string, unknown>, records: unknown[]) =>
+    maps.push({ el, props, records }),
+}));
+
 // Manifestes natifs réels (ADR 0042 § 4) : capacités lues dans le fichier de données du cœur.
 const CAPS = JSON.parse(
   readFileSync(
@@ -153,7 +172,7 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     renderDocument(
       container,
       doc(
-        { widget: "map", props: {} },
+        { widget: "gallery", props: {} },
         { widget: "acme.x", props: {} },
         { widget: "text", props: { text: "x" } },
       ),
@@ -161,7 +180,7 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     );
     const notes = [...container.querySelectorAll('[role="note"]')].map((n) => n.textContent);
     expect(notes).toEqual([
-      "Composant non disponible : Map",
+      "Composant non disponible : Gallery",
       "Composant non disponible : acme.x",
       "Composant non disponible : Text",
     ]);
@@ -339,5 +358,99 @@ describe("renderDocument, widgets à effet", () => {
       (call) => (call[0] as { idempotencyKey: string }).idempotencyKey,
     );
     expect(keys[0]).toBe(keys[1]);
+  });
+});
+
+// P06 (ADR 0042 § 8) : graphique et carte, sans React.
+describe("renderDocument, graphique et carte", () => {
+  it("graphique : surface nommée, tracé ECharts de l'option du widget, tableau à la demande", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    charts.length = 0;
+    const container = render(
+      doc({
+        widget: "chart",
+        props: { dataSourceId: "s", title: "Pop", categoryField: "nom", valueField: "pop" },
+      }),
+      { s: { records } },
+    );
+    const root = container.querySelector("gs-dom-chart")!.firstElementChild!;
+    expect(root.getAttribute("role")).toBe("region");
+    expect(root.getAttribute("aria-label")).toBe("Pop");
+    const surface = root.querySelector('[role="img"]')!;
+    expect(surface.getAttribute("aria-label")).toBe("Graphique de type bar, 1 séries");
+    await vi.waitFor(() => expect(charts).toHaveLength(1));
+    expect(charts[0].el).toBe(surface);
+    expect(charts[0].option.aria).toEqual({ enabled: true, decal: { show: true } });
+    const toggle = root.querySelector("button")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const panel = container.querySelector(`#${toggle.getAttribute("aria-controls")}`)!;
+    expect(panel.hasAttribute("hidden")).toBe(true);
+    await userEvent.setup().click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toBe("Masquer le tableau");
+    const cells = [...panel.querySelectorAll("th, td")].map((c) => c.textContent);
+    expect(cells).toContain("Lyon");
+    expect(cells).toContain("30");
+    // Le libellé HTML d'une catégorie reste du texte.
+    expect(panel.querySelector("b")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("graphique : états de source et comparaison de périodes hors sous-ensemble", () => {
+    const container = render(
+      doc(
+        { widget: "chart", props: { dataSourceId: "v" } },
+        { widget: "chart", props: { dataSourceId: "e" } },
+        { widget: "chart", props: { dataSourceId: "s", chartType: "line", compareEnabled: true } },
+      ),
+      { v: { records: [] }, e: { records: [], error: true }, s: { records } },
+    );
+    expect([...container.children].map((c) => c.textContent)).toEqual([
+      "Aucune donnée",
+      "Erreur de données",
+      "Composant non disponible : Graphique",
+    ]);
+  });
+
+  it("carte : surface montée avec les enregistrements de l'hôte, légende, avis d'échantillon", async () => {
+    maps.length = 0;
+    const geo = [
+      { id: 1, properties: { nom: "Lyon" }, geometry: { type: "Point", coordinates: [4.8, 45.7] } },
+    ];
+    const container = render(doc({ widget: "map", props: { dataSourceId: "s", zoom: 7 } }), {
+      s: { records: geo, total: 40 },
+    });
+    const root = container.querySelector("gs-dom-map")!.firstElementChild!;
+    expect(root.getAttribute("role")).toBe("region");
+    expect(root.getAttribute("aria-label")).toBe("Carte");
+    expect([...root.querySelectorAll("li")].map((l) => l.textContent)).toEqual(["Données"]);
+    expect(root.querySelector('[role="status"]')!.textContent).toBe("Échantillon : 1 sur 40");
+    await vi.waitFor(() => expect(maps).toHaveLength(1));
+    expect(maps[0].el.parentElement).toBe(root);
+    expect(maps[0].records).toEqual(geo);
+    expect(maps[0].props.zoom).toBe(7);
+  });
+
+  it("carte : erreur de source, et carte référencée, couches, symbologie ou popup hors sous-ensemble", () => {
+    const container = render(
+      doc(
+        { widget: "map", props: { dataSourceId: "e" } },
+        { widget: "map", props: { mapItemId: "m1" } },
+        { widget: "map", props: { layers: [{ id: "l" }] } },
+        { widget: "map", props: { symbology: { color: {} } } },
+        { widget: "map", props: { popup: { fields: [] } } },
+        { widget: "map", props: { terrain: { exaggeration: 1 } } },
+      ),
+      { e: { records: [], error: true } },
+    );
+    const texts = [...container.children].map((c) => c.textContent);
+    expect(texts[0]).toBe("Erreur de données");
+    expect(texts.slice(1)).toEqual(Array(5).fill("Composant non disponible : Carte"));
   });
 });

@@ -25,6 +25,10 @@ export function chooseRenderer(config: AppConfig, connected: boolean): ExportRen
     const manifest = DOM_MANIFESTS[item.widget];
     if (!DOM_SUBSET.includes(item.widget) || !manifest || manifest.capabilities.effects.length)
       return "react";
+    // P06 : la carte React lit toute la collection par URL (jeton de partage), le DOM ne dessine
+    // que les lignes chargées ; le graphique suit la même bascule tant que l'export n'en décide
+    // pas autrement (P07).
+    if (item.widget === "map" || item.widget === "chart") return "react";
     // Visibilité conditionnelle et liaisons CEL sont évaluées par WidgetHost ; renderDocument
     // lirait les props brutes et afficherait un widget masqué ou « [object Object] ».
     if (item.visibleWhen || hasExprBinding(item.props)) return "react";

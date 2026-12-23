@@ -14,6 +14,20 @@ import { AppRenderer } from "../../builder/AppRenderer";
 import { registerBuiltinWidgets } from "../../builder/widgets";
 import { renderDocument, type DomManifest, type DomSourceState } from "./renderDocument";
 
+// P06 : tracés hors jsdom (canvas, WebGL) remplacés des deux côtés par la même doublure ; l'arbre
+// d'accessibilité (surface nommée, légende, tableau, avis) reste celui des deux renderers.
+vi.mock("../../builder/echartsSetup", () => ({
+  echarts: {
+    init: () => ({ on() {}, setOption() {}, resize() {}, dispose() {} }),
+  },
+}));
+vi.mock("maplibre-gl", async () => {
+  const { MockMap } = await import("../../test/MockMaplibreMap");
+  return { Map: MockMap, ScaleControl: class {}, setWorkerUrl: () => {} };
+});
+// Outils de mesure et de croquis : interaction hors sous-ensemble DOM, comme la sélection.
+vi.mock("../../map/MapMeasureSketchToolbar", () => ({ MapMeasureSketchToolbar: () => null }));
+
 vi.mock("../../auth/useAuth", () => ({
   useAuth: () => ({ isAuthenticated: true, username: "u", getAccessToken: () => "t" }),
 }));
@@ -120,7 +134,8 @@ async function both(items: WidgetItem[], source: Source, act?: Act) {
         .fn()
         .mockResolvedValue({ records: source.records, total: source.total }),
     }),
-    featuresUrl: vi.fn().mockReturnValue(""),
+    // La carte React dessine la source par URL (légende, avis) ; le DOM, par ses lignes.
+    featuresUrl: vi.fn().mockReturnValue("https://core.test/collections/l/items"),
     // Formulaire : sans schéma (pas de domaines), écriture permise, instance en écriture.
     getCollectionSchema: vi.fn().mockRejectedValue(new Error("absent")),
     getCollectionPermission: vi.fn().mockResolvedValue(true),
@@ -296,8 +311,62 @@ describe("parité des widgets à effet (formulaire, bouton)", () => {
   });
 });
 
+// P06 (ADR 0042 § 8) : graphique et carte sous la même porte de parité.
+const VISUAL = items(
+  {
+    widget: "chart",
+    props: { dataSourceId: "s", title: "Pop", categoryField: "nom", valueField: "pop" },
+  },
+  { widget: "chart", props: { dataSourceId: "s", chartType: "pie", categoryField: "nom" } },
+  { widget: "chart", props: { dataSourceId: "s", chartType: "gauge", valueField: "pop" } },
+  { widget: "map", props: { dataSourceId: "s" } },
+  { widget: "map", props: { center: [4.8, 45.7], zoom: 9 } },
+);
+const geoRecords: DataRecord[] = records.map((r, i) => ({
+  ...r,
+  geometry: { type: "Point", coordinates: [4 + i, 45] },
+}));
+// Le graphique React est chargé à la demande : attendre ses surfaces.
+const surfaces: Act = async (root) => {
+  await waitFor(() => expect(root.querySelectorAll('[role="img"]')).toHaveLength(3));
+};
+
+describe("parité du graphique et de la carte", () => {
+  it("données présentes : même arbre (surface nommée, bascule du tableau, légende)", async () => {
+    const { react, dom } = await both(VISUAL, { records: geoRecords }, surfaces);
+    expect(dom).toEqual(react);
+  });
+
+  it("tableau du graphique ouvert : mêmes en-têtes et mêmes lignes", async () => {
+    const open: Act = async (root) => {
+      await surfaces(root);
+      const user = userEvent.setup();
+      for (const b of root.querySelectorAll("button[aria-controls]")) await user.click(b);
+      await waitFor(() => expect(root.querySelector("caption")).not.toBeNull());
+    };
+    const { react, dom } = await both(VISUAL, { records: geoRecords }, open);
+    expect(dom).toEqual(react);
+  });
+
+  it("échantillon (total serveur au-delà des lignes) : même avis", async () => {
+    const { react, dom } = await both(VISUAL, { records: geoRecords, total: 50 }, surfaces);
+    expect(dom).toEqual(react);
+  });
+
+  it("source vide ou en erreur : mêmes messages", async () => {
+    const ws = items(
+      { widget: "chart", props: { dataSourceId: "s", categoryField: "nom" } },
+      { widget: "map", props: { dataSourceId: "s" } },
+    );
+    for (const source of [{ records: [] }, { records: [], error: true }]) {
+      const { react, dom } = await both(ws, source);
+      expect(dom).toEqual(react);
+    }
+  });
+});
+
 describe("30 natifs : rendu DOM ou emplacement étiqueté, jamais autre chose", () => {
-  const SUBSET = ["text", "indicator", "table", "list", "button", "form"];
+  const SUBSET = ["text", "indicator", "table", "list", "button", "form", "chart", "map"];
 
   it("les 30 natifs sont couverts par le fichier de capacités", () => {
     expect(Object.keys(manifests)).toHaveLength(30);

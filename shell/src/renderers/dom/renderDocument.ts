@@ -15,6 +15,8 @@ import {
 import { plural, t, type MessageKey } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { formatNumber } from "../../lib/format";
+import { el, status } from "./nodes";
+import { renderChart, renderMap } from "./visual";
 
 // ponytail: sous-ensemble structurel de `ComponentManifest` (core/app/extensions/manifest.py) ;
 // à remplacer par le type de `core-schema.d.ts` dès sa régénération par le couloir A.
@@ -60,15 +62,6 @@ export type RenderOptions = {
 type Props = Record<string, unknown>;
 // `effects` ne contient que les effets déclarés par le manifeste du widget.
 type Ctx = { data?: DomSourceState; variables: Record<string, unknown>; effects: DomEffects };
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function show(v: unknown): string {
   if (v === null || v === undefined) return "";
@@ -116,12 +109,6 @@ function sourceState(
 
 const errorKey: Record<string, MessageKey> = { indicator: "widgetIndicator.error" };
 
-function status(text: string): HTMLElement {
-  const p = el("p", text);
-  p.setAttribute("role", "status");
-  return p;
-}
-
 // `data` = la source prête quand le type en dépend (cf. `SOURCE_STATES`).
 // Le premier élément porte rôle et nom ; les suivants (avis) sont ses frères dans l'hôte.
 type Renderer = (
@@ -131,7 +118,12 @@ type Renderer = (
 ) => HTMLElement | [HTMLElement, ...HTMLElement[]];
 
 // Types qui affichent un état de source (true = « aucune donnée » si vide), comme en React.
-const SOURCE_STATES: Record<string, boolean> = { indicator: false, table: true, list: true };
+const SOURCE_STATES: Record<string, boolean> = {
+  indicator: false,
+  table: true,
+  list: true,
+  chart: true,
+};
 
 // Sous-ensemble initial (ADR 0042 § 6). `root` porte le rôle et le nom déclarés par le manifeste.
 const RENDERERS: Record<string, Renderer> = {
@@ -213,6 +205,8 @@ const RENDERERS: Record<string, Renderer> = {
     return button;
   },
   form: (props, ctx) => renderForm(props, ctx),
+  chart: (props, _ctx, data) => renderChart(props, data),
+  map: (props, ctx) => renderMap(props, ctx.data),
 };
 
 // Même liste que `isSafeHref` (builder/widgets/hero.tsx, import interdit ici) : AUD-064.
@@ -248,7 +242,18 @@ function formSupported(props: Props): boolean {
   );
 }
 
-const SUPPORTS: Record<string, (props: Props) => boolean> = { form: formSupported };
+// Graphique : la comparaison de périodes lit un dataset (requête de l'hôte React) ; carte : carte
+// référencée, couches additionnelles, terrain, symbologie et popups restent dans AppRenderer.
+const SUPPORTS: Record<string, (props: Props) => boolean> = {
+  form: formSupported,
+  chart: (props) => !(props.compareEnabled && ["line", "area"].includes(String(props.chartType))),
+  map: (props) =>
+    !props.mapItemId &&
+    !(props.layers as unknown[] | undefined)?.length &&
+    !props.terrain &&
+    !props.symbology &&
+    !props.popup,
+};
 
 function fieldControl(f: FormField): HTMLInputElement | HTMLSelectElement {
   let control: HTMLInputElement | HTMLSelectElement;
