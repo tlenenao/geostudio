@@ -245,7 +245,14 @@ def rotate_webhook_secret(
         raise ApiError(
             422, ErrorCode.WEBHOOK_SECRET_UNCHANGED, "le nouveau secret doit différer de l'actuel"
         )
-    _require_secret(session, user, body.secretName, "bearer_token")
+    # La livraison lit le secret au nom du créateur du webhook (delivery.deliver_one) :
+    # le valider pour lui, pas pour l'appelant, sinon chaque livraison échouerait.
+    owner = session.get(User, hook.created_by)
+    if owner is None or not owner.is_active:
+        raise ApiError(
+            422, ErrorCode.SECRET_INTROUVABLE, "le créateur du webhook ne peut plus signer"
+        )
+    _require_secret(session, owner, body.secretName, "bearer_token")
     previous = hook.secret_name if body.graceHours > 0 else None
     hook.previous_secret_name = previous
     hook.previous_secret_expires_at = (

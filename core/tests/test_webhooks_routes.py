@@ -208,6 +208,61 @@ def test_rotate_secret_keeps_the_previous_one_for_a_grace_window(core_db, monkey
     assert (r.json()["secretName"], r.json()["previousSecretName"]) == ("sig", None)
 
 
+def test_rotate_checks_the_secret_against_the_webhook_owner(core_db, monkeypatch):
+    """La livraison lit le secret au nom de `created_by` : un admin qui fait tourner le
+    webhook d'un autre vers un secret que ce dernier ne peut pas utiliser casserait la
+    livraison (puis désactivation auto après 5 échecs) ; la route doit refuser."""
+    client = _client(core_db, monkeypatch, admin=True)
+    _add_secret(client, "sig-alice", BearerTokenPayload(token="alice"))
+    with client.session_factory() as s:
+        alice = s.scalars(select(User).where(User.username == "alice")).one()
+        bob = get_or_create_user(
+            s,
+            tenant_id=alice.tenant_id,
+            oidc_sub="b",
+            username="bob",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        roles = ensure_built_in_roles(s, tenant_id=alice.tenant_id)
+        set_user_role(
+            s,
+            tenant_id=alice.tenant_id,
+            user_id=bob.id,
+            role_id=roles["reader"].id,
+            role_slug="reader",
+        )
+        ct, nonce = secrets_crypto.encrypt(
+            SECRET_PAYLOAD_ADAPTER.dump_python(BearerTokenPayload(token="bob"))
+        )
+        for name in ("sig-bob", "sig-bob2"):
+            secrets_repo.create_secret(
+                s,
+                tenant_id=alice.tenant_id,
+                created_by=bob.id,
+                name=name,
+                kind="bearer_token",
+                ciphertext=ct,
+                nonce=nonce,
+            )
+        hook = OutboundWebhook(
+            id="hook-bob",
+            tenant_id=alice.tenant_id,
+            url=_BODY["url"],
+            event_types=["item.created"],
+            secret_name="sig-bob",
+            created_by=bob.id,
+        )
+        s.add(hook)
+        s.commit()
+
+    url = "/v1/webhooks/hook-bob/rotate-secret"
+    assert client.post(url, json={"secretName": "sig-alice"}).status_code == 422
+    r = client.post(url, json={"secretName": "sig-bob2"})
+    assert r.status_code == 200 and r.json()["secretName"] == "sig-bob2"
+
+
 def test_rotate_requires_a_bearer_token(core_db, monkeypatch):
     client = _client(core_db, monkeypatch, admin=True)
     hook = client.post("/v1/webhooks", json=_BODY).json()
