@@ -41,7 +41,6 @@ _VALID_STATUSES = {
     "planned_duckdb",
     "planned_gdal",
     "planned_pdal",
-    "planned_otb",
     "planned_rust",
     "qgis_frozen",
     "license_blocked",

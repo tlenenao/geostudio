@@ -9,9 +9,8 @@
 | `capability_removed` | 24 |
 | `implemented` | 193 |
 | `license_blocked` | 10 |
-| `out_of_scope` | 52 |
+| `out_of_scope` | 55 |
 | `planned_duckdb` | 5 |
-| `planned_otb` | 3 |
 | `unknown` | 3 |
 
 ## Résumé par moteur
@@ -20,8 +19,7 @@
 |---|---|
 | `duckdb` | 129 |
 | `gdal` | 4 |
-| `n/a` | 67 |
-| `otb` | 3 |
+| `n/a` | 70 |
 | `pdal` | 1 |
 | `python` | 72 |
 | `shapely` | 14 |
@@ -244,11 +242,11 @@ Sommaire : [Attribute](#attribute) · [Coordinate System](#coordinate-system) ·
 | RasterExtractor | transform.rasterExtract | python | BSD-3-Clause (rasterio) ; GDAL (MIT) | `implemented` | niche | Colonne BLOB `raster_blob` PNG (8/16 bits, ≤ 4 bandes) ou GeoTIFF ; ≤ 1 M pixels et 16 Mo par raster. Écarts FME : voie F1 (2026-10-15). |
 | RasterHillshader |  | n/a | GPL-2.0-or-later (QGIS, retiré) | `capability_removed` | courant | Capacité techniquement atteignable via rasterio/GDAL embarqué (vérifié en design §7.5) mais abandonnée : aucun support raster dans le moteur de pipeline (blocage architectural, pas technique) ; l'algorithme QGIS native:hillshade qui la couvrait a disparu avec le retrait du sidecar QGIS (GPL-2.0-or-later). |
 | RasterMosaicker | transform.rasterMosaic | python | BSD-3-Clause (rasterio) ; GDAL (MIT) | `implemented` | courant | Grilles identiques en CRS/taille de cellule et ALIGNÉES, nord en haut, pas de rééchantillonnage ni de fusion d'attributs ; recouvrement first/last ; ≤ 10 rasters, ≤ 16 M pixels en sortie. Écarts FME : voie F1 (2026-10-15). |
-| RasterObjectDetectionModelTrainer |  | otb | Apache-2.0 (Orfeo ToolBox) | `planned_otb` | niche | Même famille dépréciée (FME 2025.0) que RasterObjectDetector — même jugement de bucket et même réserve, cf. rapport. |
-| RasterObjectDetector |  | otb | Apache-2.0 (Orfeo ToolBox) | `planned_otb` | niche | Transformer déprécié par Safe Software depuis FME 2025.0 (vérifié sur la page de documentation officielle). Technique historique (cascades Haar/LBP OpenCV, licence BSD), pas strictement de la télédétection OTB classique — rapproché malgré tout de planned_otb comme bucket « classification/détection sur imagerie avancée », faute de bucket dédié à la vision par ordinateur classique dans la méthode de catégorisation ; jugement à valider (cf. rapport). |
+| RasterObjectDetectionModelTrainer |  | n/a |  | `out_of_scope` | niche | décision E02 (plan post-nuit 2026-12-23, à valider par Tanguy) : piste Orfeo ToolBox close — aucun moteur OTB intégré ni prévu ; l'ajouter imposerait une pile C++/ITK lourde (image, multi-arch) sans ADR, pour un usage niche. Même famille dépréciée (FME 2025.0) que RasterObjectDetector : ne pas couvrir l'entraînement d'un détecteur retiré. |
+| RasterObjectDetector |  | n/a |  | `out_of_scope` | niche | décision E02 (plan post-nuit 2026-12-23, à valider par Tanguy) : piste Orfeo ToolBox close — aucun moteur OTB intégré ni prévu ; l'ajouter imposerait une pile C++/ITK lourde (image, multi-arch) sans ADR, pour un usage niche. De plus déprécié par Safe Software depuis FME 2025.0 (cascades Haar/LBP OpenCV) : ne pas couvrir une fonction que l'éditeur de référence retire. |
 | RasterPyramider | transform.rasterPyramid | python | BSD-3-Clause (rasterio) ; GDAL (MIT) | `implemented` | niche | ≤ 4 niveaux (÷2), un item hébergé par niveau (average/nearest) ; la pyramide interne d'un COG hébergé existe déjà (overviews) — l'op publie des rasters distincts. Écarts FME : voie F1 (2026-10-15). |
 | RasterResampler |  | n/a | GPL-2.0-or-later (QGIS, retiré) | `capability_removed` | courant | Capacité techniquement atteignable via rasterio/GDAL embarqué (vérifié en design §7.5) mais abandonnée : aucun support raster dans le moteur de pipeline (blocage architectural, pas technique) ; l'algorithme QGIS gdal:warpreproject qui la couvrait a disparu avec le retrait du sidecar QGIS (GPL-2.0-or-later). |
-| RasterSegmenter |  | otb | Apache-2.0 (Orfeo ToolBox) | `planned_otb` | niche | Segmentation d'image (type Mean-Shift/watershed) — relève de la télédétection avancée, module Segmentation d'Orfeo ToolBox, pas des 50 algorithmes QGIS gelés (aucun algorithme de segmentation raster dans la liste). |
+| RasterSegmenter |  | n/a |  | `out_of_scope` | niche | décision E02 (plan post-nuit 2026-12-23, à valider par Tanguy) : piste Orfeo ToolBox close — aucun moteur OTB intégré ni prévu ; l'ajouter imposerait une pile C++/ITK lourde (image, multi-arch) sans ADR, pour un usage niche. Segmentation d'image (Mean-Shift/watershed) : hors du périmètre raster du cœur (lecture, reprojection, statistiques zonales, tuiles TiTiler). À rouvrir seulement par un ADR moteur de télédétection. |
 | RasterSlopeCalculator |  | n/a | GPL-2.0-or-later (QGIS, retiré) | `capability_removed` | courant | Capacité techniquement atteignable via rasterio/GDAL embarqué (vérifié en design §7.5) mais abandonnée : aucun support raster dans le moteur de pipeline (blocage architectural, pas technique) ; l'algorithme QGIS native:slope qui la couvrait a disparu avec le retrait du sidecar QGIS (GPL-2.0-or-later). |
 | RasterStatisticsCalculator | transform.rasterStats | python | BSD-3-Clause (rasterio) ; GDAL (MIT) | `implemented` | courant | Colonnes raster_b<N>_{count,min,max,mean,std} par bande demandée (exact, par blocs, Chan) ; pas de médiane/histogramme. Écarts FME : voie F1 (2026-10-15). |
 | RasterToPolygonCoercer |  | n/a | GPL-2.0-or-later (QGIS, retiré) | `capability_removed` | courant | Capacité techniquement atteignable via rasterio/GDAL embarqué (vérifié en design §7.5) mais abandonnée : aucun support raster dans le moteur de pipeline (blocage architectural, pas technique) ; l'algorithme QGIS gdal:polygonize qui la couvrait a disparu avec le retrait du sidecar QGIS (GPL-2.0-or-later). |

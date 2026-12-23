@@ -46,7 +46,10 @@ def test_load_rows_parses_valid_jsonl(tmp_path):
     ]
 
 
-def test_load_rows_rejects_unknown_coverage_status(tmp_path):
+@pytest.mark.parametrize("status", ["not_a_real_status", "planned_otb"])
+def test_load_rows_rejects_unknown_coverage_status(tmp_path, status):
+    """E02 : la piste Orfeo ToolBox est close (3 lignes reclassées out_of_scope) —
+    `planned_otb` n'est plus un statut admis."""
     path = tmp_path / "matrice.jsonl"
     _write_jsonl(
         path,
@@ -58,7 +61,7 @@ def test_load_rows_rejects_unknown_coverage_status(tmp_path):
                 "geostudio_equivalent": None,
                 "engine": "n/a",
                 "engine_license": "",
-                "coverage_status": "not_a_real_status",
+                "coverage_status": status,
                 "usage_frequency": "inconnu",
                 "notes": "",
             }
@@ -272,3 +275,11 @@ def test_qgis_reference_lives_outside_the_image():
     core = pathlib.Path(__file__).resolve().parents[1]
     assert not list((core / "app").rglob("qgis_algorithms*"))
     assert len(fme_coverage_cli.QGIS_ALGORITHMS) == 50
+
+
+def test_committed_matrix_loads_and_has_no_planned_otb():
+    """E02 : la matrice committée se charge avec les statuts admis (aucun `planned_otb`)."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    assert len(rows) == 290
+    assert not [r for r in rows if r.engine == "otb"]
