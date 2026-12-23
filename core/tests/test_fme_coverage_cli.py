@@ -46,10 +46,11 @@ def test_load_rows_parses_valid_jsonl(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("status", ["not_a_real_status", "planned_otb"])
+@pytest.mark.parametrize("status", ["not_a_real_status", "planned_otb", "unknown"])
 def test_load_rows_rejects_unknown_coverage_status(tmp_path, status):
     """E02 : la piste Orfeo ToolBox est close (3 lignes reclassées out_of_scope) —
-    `planned_otb` n'est plus un statut admis."""
+    `planned_otb` n'est plus un statut admis. E03 : les 3 `unknown` sont tranchés,
+    le statut disparaît."""
     path = tmp_path / "matrice.jsonl"
     _write_jsonl(
         path,
@@ -283,3 +284,17 @@ def test_committed_matrix_loads_and_has_no_planned_otb():
     rows = load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
     assert len(rows) == 290
     assert not [r for r in rows if r.engine == "otb"]
+
+
+def test_committed_matrix_has_no_unknown_and_e03_rows_are_justified():
+    """E03 : NLPClassifier, NLPTrainer et TrimbleUnityConnector sont tranchés
+    (out_of_scope) avec une raison écrite."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = {
+        r.fme_transformer: r
+        for r in load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    }
+    assert not [r for r in rows.values() if r.coverage_status == "unknown"]
+    for name in ("NLPClassifier", "NLPTrainer", "TrimbleUnityConnector"):
+        assert rows[name].coverage_status == "out_of_scope"
+        assert "E03" in rows[name].notes

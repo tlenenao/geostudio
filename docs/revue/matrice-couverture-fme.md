@@ -9,9 +9,8 @@
 | `capability_removed` | 24 |
 | `implemented` | 193 |
 | `license_blocked` | 10 |
-| `out_of_scope` | 55 |
+| `out_of_scope` | 58 |
 | `planned_duckdb` | 5 |
-| `unknown` | 3 |
 
 ## Résumé par moteur
 
@@ -203,7 +202,7 @@ Sommaire : [Attribute](#attribute) · [Coordinate System](#coordinate-system) ·
 | TransporterSender |  | n/a |  | `out_of_scope` | niche | Symétrique de TransporterReceiver — même mécanisme propriétaire interne à l'écosystème Safe Software. |
 | TrelloConnector | writer.trello | python | Apache-2.0 (requests) ; API REST Trello (pas de client non officiel py-trello) | `capability_removed` | niche | Supprimée en v0.6 (DATA-08, aucun rejeu possible en CI) ; remplacement : transform.httpCall vers l'API REST du service. Création de cartes (nom/description en colonnes) dans une liste ; secret basic_auth (clé=identifiant, jeton=mot de passe) lié à https://api.trello.com/, en-tête OAuth (jamais en URL). Écart FME : création seule, pas de mise à jour/déplacement de carte ; un rejeu recrée les cartes. Voie E. |
 | TrimbleConnectConnector |  | duckdb | MIT (DuckDB) + API REST Trimble Connect (accès développeur via clé API, pas de SDK Python officiel identifié) | `planned_duckdb` | niche | API REST publique avec authentification par clé/OAuth — proche du patron reader.connector.rest générique, mais non vérifié en session faute de compte développeur Trimble. |
-| TrimbleUnityConnector |  | n/a |  | `unknown` | niche | Peu de documentation publique trouvée en session sur l'ouverture et la forme de l'API Trimble Unity — recherche insuffisante pour trancher entre connecteur REST générique et blocage de licence. |
+| TrimbleUnityConnector |  | n/a |  | `out_of_scope` | niche | E03 (2026-12-23) : exclu. SaaS propriétaire Trimble (gestion d'actifs réseaux) sans API publique documentée ni compte de test : un pilote dédié ne pourrait pas être rejoué contre le service réel (même règle que CORE-07). Contournement : transform.httpCall avec secret si l'organisation dispose d'un accès API. |
 
 ### Point Cloud (16)
 
@@ -342,8 +341,8 @@ Sommaire : [Attribute](#attribute) · [Coordinate System](#coordinate-system) ·
 | FilenamePartExtractor | transform.derive | duckdb |  | `implemented` | niche | REGEXP_EXTRACT(col, motif, groupe) — fonction confirmée dans la documentation DuckDB, permet d'extraire chaque composant par un motif dédié. |
 | HTMLExtractor | transform.htmlExtractor | python | PSF-2.0 (Python html.parser) | `implemented` | niche | Parseur tolérant stdlib : texte visible, texte d'un élément (tag + classe), valeur d'attribut. Pas de sélecteurs CSS. |
 | HTMLToXHTMLConverter |  | n/a |  | `out_of_scope` | niche | Utilitaire générique de mise en forme de document, sans rapport avec le modèle de données géospatial de GeoStudio (aucune donnée du cœur ne transite par du HTML/XHTML comme format d'échange). |
-| NLPClassifier |  | n/a |  | `unknown` | niche | Nécessiterait une capacité de classification de texte (modèle ML) totalement absente de GeoStudio aujourd'hui ; recherche insuffisante en session pour recommander un moteur précis (bibliothèque Rust de classification légère vs service externe). |
-| NLPTrainer |  | n/a |  | `unknown` | niche | Même limite que NLPClassifier : entraînement de modèle ML, hors périmètre de recherche de cette session. |
+| NLPClassifier |  | n/a |  | `out_of_scope` | niche | E03 (2026-12-23) : exclu. Classification de texte par modèle ML = runtime d'inférence (modèle + poids) absent de GeoStudio, nouvelle dépendance de production sans ADR, usage niche et hors cœur géospatial. Contournement : transform.httpCall vers un service de classification auto-hébergé par l'organisation. |
+| NLPTrainer |  | n/a |  | `out_of_scope` | niche | E03 (2026-12-23) : exclu avec NLPClassifier. Entraînement de modèle ML (calcul lourd, gestion de jeux étiquetés et de modèles versionnés) hors périmètre d'une plateforme géospatiale ; sans classifieur, aucun consommateur. |
 | RandomNumberGenerator | transform.derive | duckdb |  | `implemented` | niche | random() — fonction SQL scalaire standard de génération de nombre pseudo-aléatoire, présente dans tous les moteurs SQL courants dont DuckDB. |
 | StringCaseChanger | transform.derive | duckdb |  | `implemented` | courant | UPPER(col)/LOWER(col) — fonctions SQL scalaires standard, vérifiées dans la documentation DuckDB réelle (duckdb.org/docs/stable/sql/functions/text.md). |
 | StringConcatenator | transform.derive | duckdb |  | `implemented` | courant | CONCAT(a, '-', b) ou opérateur \|\| — expression bornée à une ligne, fonction confirmée dans la documentation DuckDB. |

@@ -46,7 +46,6 @@ _VALID_STATUSES = {
     "license_blocked",
     "capability_removed",
     "out_of_scope",
-    "unknown",
 }
 
 
