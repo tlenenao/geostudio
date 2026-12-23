@@ -16,11 +16,7 @@ spec source en inventait les noms) ; un seul TestClient FastAPI sait déjà
 parler les deux protocoles (REST directement, MCP via le handshake
 JSON-RPC encapsulé par `call_tool`)."""
 
-from tests.test_mcp_tools_create import (  # noqa: F401,F811
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401,F811
 from tests.test_mcp_tools_pipeline import _linear_pipeline_args, _register_collections
 from tests.test_mcp_tools_pipeline import app_client as pipeline_app_client  # noqa: F401,F811
 

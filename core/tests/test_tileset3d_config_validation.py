@@ -14,7 +14,7 @@ from app.configs.schemas import BuilderConfig
 from app.configs.tileset3d_validation import validate_tileset3d_payload
 from app.db import init_db, make_engine, make_session_factory
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 
 def _tileset3d_config(source_key: str = "other-tenant/abc/city.zip") -> BuilderConfig:
@@ -31,27 +31,9 @@ def _tileset3d_config(source_key: str = "other-tenant/abc/city.zip") -> BuilderC
     )
 
 
-def _session_and_user(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    s = Session()
-    tenant = get_or_create_default_tenant(s)
-    user = get_or_create_user(
-        s,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    s.commit()
-    return s, user
-
-
 def test_ignores_non_tileset3d_kind(core_db):
-    s, user = _session_and_user(core_db)
+    s = factories.session_factory(core_db)()
+    _, user = factories.tenant_and_user(s, commit=True)
     with s:
         config = BuilderConfig.model_validate(
             {
@@ -66,7 +48,8 @@ def test_ignores_non_tileset3d_kind(core_db):
 
 
 def test_rejects_any_tileset3d_payload(core_db):
-    s, user = _session_and_user(core_db)
+    s = factories.session_factory(core_db)()
+    _, user = factories.tenant_and_user(s, commit=True)
     with s:
         with pytest.raises(HTTPException) as exc:
             validate_tileset3d_payload(s, _tileset3d_config(), user=user)
@@ -87,15 +70,7 @@ def _client(core_db, monkeypatch, tmp_path):
     Session = make_session_factory(engine)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
-        get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        factories.mock_user(s, tenant_id=tenant.id)
         s.commit()
     client = TestClient(app)
     client.headers["Authorization"] = "Bearer mock:alice"

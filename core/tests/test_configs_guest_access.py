@@ -16,7 +16,6 @@ from app.configs.guest_access import (
     resolve_guest_scope,
 )
 from app.configs.schemas import BuilderConfig
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.sharing import repository as sharing_repo
 from app.sharing.share_links import ShareLinkTokenClaims, mint_share_link_token
@@ -80,14 +79,6 @@ def test_authorize_guest_collection_read_false_for_other_id():
 
 def test_authorize_guest_collection_read_false_when_guest_is_none():
     assert authorize_guest_collection_read(None, "col-a") is False
-
-
-@pytest.fixture()
-def session_factory(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    yield make_session_factory(engine)
-    engine.dispose()
 
 
 def _create_app_item(session, *, tenant_id, owner_id, data_sources, layout_items=()):

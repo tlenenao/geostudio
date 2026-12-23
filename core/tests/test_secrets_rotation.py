@@ -9,7 +9,6 @@ from cryptography.exceptions import InvalidTag
 from sqlalchemy import select
 
 from app.audit.models import AuditLog
-from app.db import init_db, make_engine, make_session_factory
 from app.secrets import crypto
 from app.secrets import repository as repo
 from app.secrets.rotation import rotate_all_secrets
@@ -20,16 +19,6 @@ from app.users.repository import get_or_create_user
 OLD_KEY = bytes(range(0, 32))
 NEW_KEY = bytes(range(31, 63))
 WRONG_KEY = bytes(range(1, 33))
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
 
 
 @pytest.fixture()

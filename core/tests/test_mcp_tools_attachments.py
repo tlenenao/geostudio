@@ -8,7 +8,7 @@ from app.copilot.tools_allowlist import ALLOWED_MCP_TOOL_NAMES
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 
 @pytest.fixture()
@@ -23,15 +23,7 @@ def app_client(core_db, monkeypatch, tmp_path):
 
     with Session() as setup_session:
         tenant = get_or_create_default_tenant(setup_session)
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id)
         col = Collection(
             id="col1",
             tenant_id=tenant.id,

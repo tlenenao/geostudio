@@ -13,7 +13,7 @@ import requests
 from sqlalchemy import select
 
 from app.audit.models import AuditLog
-from app.db import Base, init_db, make_engine, make_session_factory
+from app.db import Base, make_session_factory
 from app.items import repository as items_repo
 from app.outbox.models import FileTrigger, FileTriggerSeen, OutboundWebhook, OutboxEvent
 from app.secrets.schemas import BearerTokenPayload
@@ -26,11 +26,8 @@ NOW = datetime.now(UTC).replace(tzinfo=None)
 
 
 @pytest.fixture()
-def db(core_db, monkeypatch):
-    monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", KEY_B64)
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+def db(session_factory):
+    return session_factory  # clé du coffre : défaut de tests/conftest.py
 
 
 def _tenant_with_hook(Session, *, events: int, age_s: int = 60) -> tuple[str, list[str]]:

@@ -3,20 +3,14 @@ from datetime import UTC, datetime, timedelta
 
 from app.appexport import repository as appexport_repo
 from app.appexport.models import AppExportJob
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)()
+from tests import factories
 
 
 def test_create_and_get_job(core_db):
-    session = _session(core_db)
+    session = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -46,7 +40,7 @@ def test_create_and_get_job(core_db):
 
 
 def test_get_job_wrong_tenant_returns_none(core_db):
-    session = _session(core_db)
+    session = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -73,7 +67,7 @@ def test_get_job_wrong_tenant_returns_none(core_db):
 
 
 def test_mark_running_then_done(core_db):
-    session = _session(core_db)
+    session = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -111,7 +105,7 @@ def test_mark_running_then_done(core_db):
 
 
 def test_mark_error(core_db):
-    session = _session(core_db)
+    session = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -142,7 +136,7 @@ def test_mark_error(core_db):
 
 
 def test_reclaim_stuck_jobs_anchors_on_started_at(core_db):
-    session = _session(core_db)
+    session = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -180,7 +174,7 @@ def test_reclaim_stuck_jobs_anchors_on_started_at(core_db):
 
 
 def test_reclaim_stuck_jobs_ignores_recent_running(core_db):
-    session = _session(core_db)
+    session = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,

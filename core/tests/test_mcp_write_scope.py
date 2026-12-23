@@ -9,7 +9,6 @@ from sqlalchemy import select
 from app.audit.models import AuditLog
 from app.mcp import auth as mcp_auth
 from tests.test_mcp_read_only_mode import (  # noqa: F401  (fixture importée)
-    app_client,
     call_tool,
     call_tool_expecting_error,
 )

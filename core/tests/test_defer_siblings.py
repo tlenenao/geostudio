@@ -10,8 +10,9 @@ from app.alerts import jobs as alert_jobs
 from app.harvest import jobs as harvest_jobs
 from app.harvest import routes as harvest_routes
 from app.quality import jobs as quality_jobs
+from tests import factories
 
-from .test_alert_sweep import _make_session, _seed_due_rule
+from .test_alert_sweep import _seed_due_rule
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +34,7 @@ def test_alert_sweep_stops_at_first_failed_defer(core_db, monkeypatch):
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.repository import get_or_create_user
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -64,7 +65,7 @@ def test_alert_sweep_stops_at_first_failed_defer(core_db, monkeypatch):
 
 
 def test_sweeps_of_harvest_and_quality_stop_at_first_failed_defer(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     monkeypatch.setattr(harvest_jobs, "_session_factory", lambda: Session)
     monkeypatch.setattr(harvest_jobs, "is_read_only_mode", lambda: False)
 

@@ -74,7 +74,9 @@ os.environ.setdefault("CORE_DEFAULT_ROLE", "creator")
 # est testée explicitement (tests/test_pipeline_isolation.py, test_pipeline_jobs_isolation.py).
 os.environ.setdefault("CORE_ETL_RUN_ISOLATION", "inline")
 
+# T08 : après les défauts d'environnement ci-dessus (la clé du coffre est lue à l'import).
 from app.settings import reset_settings  # noqa: E402
+from tests import factories  # noqa: E402
 
 _original_setenv = pytest.MonkeyPatch.setenv
 _original_delenv = pytest.MonkeyPatch.delenv
@@ -399,3 +401,66 @@ def core_db(_core_schema, test_db_url, monkeypatch):
                     ),
                     {"pids": list(pids)},
                 )
+
+
+# T08 : fixtures de données communes, fabriquées par tests/factories.py. Un fichier qui
+# définit sa propre fixture du même nom garde la main (résolution pytest au plus proche).
+@pytest.fixture()
+def session_factory(core_db):
+    return factories.session_factory(core_db)
+
+
+@pytest.fixture()
+def session(session_factory):
+    with session_factory() as s:
+        yield s
+
+
+@pytest.fixture()
+def tenant(session):
+    # Commité : l'audit passe par une session séparée (FK audit_log.tenant_id).
+    return factories.tenant(session, commit=True)
+
+
+@pytest.fixture()
+def user(session, tenant):
+    # Utilisateur réel : `created_by` des secrets est une vraie FK vers `users.id`.
+    return factories.user(session, tenant_id=tenant.id, sub="u1", commit=True)
+
+
+@pytest.fixture()
+def tenant_and_user(session):
+    return factories.tenant_and_user(session)
+
+
+@pytest.fixture()
+def app_client(core_db, monkeypatch):
+    """Client HTTP de l'app en mode mock, agissant comme `factories.mock_user`.
+
+    Attributs posés : `session_factory`, `tenant`, `mock_user` (voir les tests MCP).
+    """
+    from app import db
+    from app.db import request_scoped_session
+    from app.main import create_app
+
+    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
+    monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
+    # create_app() construit son propre moteur depuis DATABASE_URL (posé par core_db) :
+    # la fixture et l'app partagent la même base de test.
+    Session = factories.session_factory(core_db)
+    with Session() as setup_session:
+        tenant = factories.tenant(setup_session)
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id, commit=True)
+
+    app = create_app()
+
+    def override_session():
+        with request_scoped_session(Session) as session:
+            yield session
+
+    app.dependency_overrides[db.get_session] = override_session
+    test_client = TestClient(app, base_url="http://localhost:8200")
+    test_client.session_factory = Session  # type: ignore[attr-defined]
+    test_client.tenant = tenant  # type: ignore[attr-defined]
+    test_client.mock_user = mock_user  # type: ignore[attr-defined]
+    return test_client

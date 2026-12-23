@@ -17,6 +17,7 @@ from app.items import repository as items_repo
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+from tests import factories
 
 
 def _setup(monkeypatch, core_db):
@@ -28,15 +29,7 @@ def _setup(monkeypatch, core_db):
     Session = make_session_factory(engine)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
-        user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        user = factories.mock_user(s, tenant_id=tenant.id)
         dataset_item = items_repo.create_item(
             s,
             tenant_id=tenant.id,

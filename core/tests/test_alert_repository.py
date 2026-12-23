@@ -4,16 +4,10 @@ from datetime import UTC, datetime, timedelta
 from app.alerts import repository as alerts_repo
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _alert_body(dataset_item_id: str, *, refresh_policy=None) -> dict:
@@ -46,7 +40,7 @@ def _seed_alert_rule(session, *, tenant_id, owner_id, dataset_item_id="ds-1", re
 
 
 def test_create_and_mark_evaluated_round_trip(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -83,7 +77,7 @@ def test_create_and_mark_evaluated_round_trip(core_db):
 
 
 def test_list_due_rules_includes_a_rule_with_no_prior_evaluation(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -103,7 +97,7 @@ def test_list_due_rules_includes_a_rule_with_no_prior_evaluation(core_db):
 
 
 def test_list_due_rules_excludes_a_disabled_rule(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -127,7 +121,7 @@ def test_list_due_rules_excludes_a_disabled_rule(core_db):
 
 
 def test_list_due_rules_excludes_a_rule_evaluated_within_its_cron_interval(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -152,7 +146,7 @@ def test_list_due_rules_excludes_a_rule_evaluated_within_its_cron_interval(core_
 
 
 def test_list_due_rules_reclaims_a_stuck_pending_evaluation(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -194,7 +188,7 @@ def _stale_rule(s, *, minutes):
 
 
 def test_list_due_rules_closes_the_stale_pending_evaluation_it_reclaims(core_db):
-    with _make_session(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, rule_id, stale = _stale_rule(s, minutes=120)
         assert (rule_id, tenant.id) in alerts_repo.list_due_rules(s)
         s.commit()
@@ -205,7 +199,7 @@ def test_list_due_rules_closes_the_stale_pending_evaluation_it_reclaims(core_db)
 
 
 def test_list_due_rules_leaves_a_recent_pending_evaluation_alone(core_db):
-    with _make_session(core_db)() as s:
+    with factories.session_factory(core_db)() as s:
         tenant, rule_id, recent = _stale_rule(s, minutes=1)
         assert (rule_id, tenant.id) not in alerts_repo.list_due_rules(s)
         s.expire_all()
@@ -213,7 +207,7 @@ def test_list_due_rules_leaves_a_recent_pending_evaluation_alone(core_db):
 
 
 def test_list_evaluations_orders_most_recent_first(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -241,7 +235,7 @@ def test_list_evaluations_orders_most_recent_first(core_db):
 
 
 def test_list_evaluations_respects_limit_and_offset(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -272,7 +266,7 @@ def test_get_latest_evaluations_for_items_returns_the_most_recent_evaluation_per
     # GAP-64.1 (SP-49) : batch de get_latest_evaluation pour list_due_rules —
     # même patron falsifié que app.pipelines.repository (ordre d'insertion
     # différent de l'ordre chronologique attendu).
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -305,6 +299,6 @@ def test_get_latest_evaluations_for_items_returns_the_most_recent_evaluation_per
 
 
 def test_get_latest_evaluations_for_items_returns_empty_dict_for_empty_input(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         assert alerts_repo.get_latest_evaluations_for_items(s, item_ids=[]) == {}

@@ -11,8 +11,6 @@ from app.pipelines import egress as pipelines_egress
 from app.pipelines.ops.schemas import ReaderConnectorRestParams
 from app.secrets import repository as secrets_repo
 from app.secrets.crypto import encrypt
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
 
 TEST_MASTER_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 
@@ -32,28 +30,6 @@ def session(core_db, monkeypatch):
     with Session() as s:
         yield s
     engine.dispose()
-
-
-@pytest.fixture()
-def tenant(session):
-    return get_or_create_default_tenant(session)
-
-
-@pytest.fixture()
-def user(session, tenant):
-    # `created_by` sur `connector_secrets` est une vraie FK vers `users.id`
-    # (cf. app/secrets/models.py) — contrairement au brief initial qui
-    # passait une chaîne littérale "u1", il faut un utilisateur réel pour ne
-    # pas violer la contrainte.
-    return get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="u1",
-        username="u1",
-        email=None,
-        first_name="",
-        last_name="",
-    )
 
 
 @pytest.fixture()
@@ -87,7 +63,7 @@ def _create_secret(session, tenant, user, *, name, kind, payload):
 
 
 def test_materialize_rest_connector_unauthenticated_no_pagination(
-    conn, session, tenant, httpserver
+    conn, session, tenant, httpserver, user
 ):
     httpserver.expect_request("/items").respond_with_json(
         [{"id": 1, "name": "a"}, {"id": 2, "name": "b"}]
@@ -104,7 +80,7 @@ def test_materialize_rest_connector_unauthenticated_no_pagination(
     assert rows == [(1, "a"), (2, "b")]
 
 
-def test_materialize_rest_connector_extracts_records_path(conn, session, tenant, httpserver):
+def test_materialize_rest_connector_extracts_records_path(conn, session, tenant, httpserver, user):
     httpserver.expect_request("/items").respond_with_json(
         {"data": {"items": [{"id": 1, "name": "a"}]}}
     )
@@ -280,7 +256,7 @@ def test_rest_secret_accepts_sub_path_of_scope(conn, session, tenant, user, http
     assert conn.execute("SELECT id FROM node_rs").fetchall() == [(1,)]
 
 
-def test_materialize_rest_connector_paginates_page_number(conn, session, tenant, httpserver):
+def test_materialize_rest_connector_paginates_page_number(conn, session, tenant, httpserver, user):
     httpserver.expect_request("/items", query_string="page=1").respond_with_json([{"id": 1}])
     httpserver.expect_request("/items", query_string="page=2").respond_with_json([{"id": 2}])
     httpserver.expect_request("/items", query_string="page=3").respond_with_json([])
@@ -329,7 +305,7 @@ def test_materialize_rest_connector_wrong_secret_kind_raises(
         )
 
 
-def test_materialize_rest_connector_missing_secret_raises(conn, session, tenant, httpserver):
+def test_materialize_rest_connector_missing_secret_raises(conn, session, tenant, httpserver, user):
     params = ReaderConnectorRestParams(
         baseUrl=httpserver.url_for("/"),
         path="items",
@@ -409,6 +385,7 @@ def test_materialize_rest_connector_data_url_egress_block_raises_connector_runti
     conn,
     session,
     tenant,
+    user,
 ):
     # Contrepartie du test OAuth2 ci-dessus, mais pour l'URL de DONNÉES (pas
     # l'URL de jeton) : réactive la VRAIE garde pour ce seul test, cible un
@@ -430,7 +407,9 @@ def test_materialize_rest_connector_data_url_egress_block_raises_connector_runti
         )
 
 
-def test_materialize_rest_connector_drops_dlt_plumbing_columns(conn, session, tenant, httpserver):
+def test_materialize_rest_connector_drops_dlt_plumbing_columns(
+    conn, session, tenant, httpserver, user
+):
     httpserver.expect_request("/items").respond_with_json([{"id": 1, "name": "a"}])
     params = ReaderConnectorRestParams(baseUrl=httpserver.url_for("/"), path="items")
     connector_runtime.materialize_rest_connector(
@@ -504,7 +483,7 @@ def test_materialize_postgres_connector_round_trips_query(
     assert rows == [(1, "Nord"), (2, "Sud")]
 
 
-def test_materialize_postgres_connector_rejects_non_select(conn, session, tenant, pg_secret):
+def test_materialize_postgres_connector_rejects_non_select(conn, session, tenant, pg_secret, user):
     params = ReaderConnectorPostgresParams(
         secretName="warehouse-pg", query="DELETE FROM sp15f_towns"
     )
@@ -540,7 +519,7 @@ def test_materialize_postgres_connector_wrong_secret_kind_raises(conn, session, 
         )
 
 
-def test_materialize_postgres_connector_missing_secret_raises(conn, session, tenant):
+def test_materialize_postgres_connector_missing_secret_raises(conn, session, tenant, user):
     params = ReaderConnectorPostgresParams(secretName="does-not-exist", query="SELECT 1")
     with pytest.raises(connector_runtime.ConnectorRuntimeError, match="not found"):
         connector_runtime.materialize_postgres_connector(
@@ -555,7 +534,7 @@ def test_materialize_postgres_connector_missing_secret_raises(conn, session, ten
 from app.pipelines.ops.schemas import ReaderConnectorMssqlParams  # noqa: E402
 
 
-def test_materialize_mssql_connector_rejects_non_select(conn, session, tenant):
+def test_materialize_mssql_connector_rejects_non_select(conn, session, tenant, user):
     params = ReaderConnectorMssqlParams(secretName="does-not-matter", query="DELETE FROM towns")
     with pytest.raises(connector_runtime.ConnectorRuntimeError, match="query rejected"):
         connector_runtime.materialize_mssql_connector(
@@ -589,7 +568,7 @@ def test_materialize_mssql_connector_wrong_secret_kind_raises(conn, session, ten
         )
 
 
-def test_materialize_mssql_connector_missing_secret_raises(conn, session, tenant):
+def test_materialize_mssql_connector_missing_secret_raises(conn, session, tenant, user):
     params = ReaderConnectorMssqlParams(secretName="does-not-exist", query="SELECT 1")
     with pytest.raises(connector_runtime.ConnectorRuntimeError, match="not found"):
         connector_runtime.materialize_mssql_connector(
@@ -623,7 +602,7 @@ def test_mssql_dialect_resolves_lazily_without_network():
 from app.pipelines.ops.schemas import ReaderConnectorOracleParams  # noqa: E402
 
 
-def test_materialize_oracle_connector_rejects_non_select(conn, session, tenant):
+def test_materialize_oracle_connector_rejects_non_select(conn, session, tenant, user):
     params = ReaderConnectorOracleParams(secretName="does-not-matter", query="DELETE FROM towns")
     with pytest.raises(connector_runtime.ConnectorRuntimeError, match="query rejected"):
         connector_runtime.materialize_oracle_connector(
@@ -657,7 +636,7 @@ def test_materialize_oracle_connector_wrong_secret_kind_raises(conn, session, te
         )
 
 
-def test_materialize_oracle_connector_missing_secret_raises(conn, session, tenant):
+def test_materialize_oracle_connector_missing_secret_raises(conn, session, tenant, user):
     params = ReaderConnectorOracleParams(secretName="does-not-exist", query="SELECT 1")
     with pytest.raises(connector_runtime.ConnectorRuntimeError, match="not found"):
         connector_runtime.materialize_oracle_connector(
@@ -714,7 +693,7 @@ def test_postgres_secret_resolver_get_returns_payload(session, tenant, user):
     assert payload.token == "s3cr3t-tok"
 
 
-def test_postgres_secret_resolver_get_raises_keyerror_when_missing(session, tenant):
+def test_postgres_secret_resolver_get_raises_keyerror_when_missing(session, tenant, user):
     resolver = connector_runtime.PostgresSecretResolver(session, tenant.id, user)
     with pytest.raises(KeyError):
         resolver.get("does-not-exist")
@@ -799,7 +778,7 @@ def test_materialize_blob_connector_unsupported_scheme_raises(conn, session, ten
         )
 
 
-def test_materialize_blob_connector_missing_secret_raises(conn, session, tenant):
+def test_materialize_blob_connector_missing_secret_raises(conn, session, tenant, user):
     params = ReaderConnectorBlobParams(
         secretName="does-not-exist", path="s3://bucket/data.csv", format="csv"
     )
@@ -1758,7 +1737,7 @@ def test_stream_sql_refuses_a_dialect_foreign_to_the_secret(monkeypatch):
 
 
 def test_materialize_postgres_connector_rejects_side_effect_functions(
-    conn, session, tenant, pg_secret
+    conn, session, tenant, pg_secret, user
 ):
     params = ReaderConnectorPostgresParams(
         secretName="warehouse-pg", query="SELECT pg_terminate_backend(1)"

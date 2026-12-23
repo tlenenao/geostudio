@@ -12,11 +12,7 @@ from app.configs.document_migrations import CURRENT_SCHEMA_VERSION
 from app.extensions import repository as extensions_repo
 from app.mcp.tools.write_tools import WRITE_TOOL_NAMES
 from app.users.repository import get_or_create_user
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 
 def _collection(app_client, *, owner, public: bool, table: str) -> str:  # noqa: F811

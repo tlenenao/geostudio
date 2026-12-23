@@ -14,6 +14,7 @@ from app.main import create_app
 from app.roles.repository import ensure_built_in_roles
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user, set_user_role
+from tests import factories
 from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 READ_ONLY_MESSAGE = "Mode démo : lecture seule, écritures désactivées."
@@ -42,15 +43,7 @@ def app_client(core_db, monkeypatch, tmp_path):
             # "second utilisateur" ne peut donc être simulé qu'en semant des
             # lignes appartenant à un autre owner_id directement en base
             # (même idiome que test_mcp_tools_sharing.py::_stranger).
-            mock_user = get_or_create_user(
-                setup_session,
-                tenant_id=tenant.id,
-                oidc_sub="mock-sub",
-                username="mockuser",
-                email=None,
-                first_name="Mock",
-                last_name="User",
-            )
+            mock_user = factories.mock_user(setup_session, tenant_id=tenant.id)
             setup_session.commit()
         app = create_app()
 

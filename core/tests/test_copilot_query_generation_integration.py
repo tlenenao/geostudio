@@ -31,7 +31,8 @@ from app.main import create_app
 from app.roles.privileges import Privilege
 from app.roles.repository import create_role
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user, set_user_role
+from app.users.repository import set_user_role
+from tests import factories
 
 pytestmark = pytest.mark.postgis
 
@@ -63,15 +64,7 @@ def env(core_db, monkeypatch, pg_engine, tmp_path):
 
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
-        mock_user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(s, tenant_id=tenant.id)
         role = create_role(
             s,
             tenant_id=tenant.id,

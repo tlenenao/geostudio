@@ -11,7 +11,7 @@ from app import db
 from app.audit.models import AuditLog
 from app.auth import dependency
 from app.auth.dependency import get_current_user
-from app.db import init_db, make_engine, make_session_factory, request_scoped_session
+from app.db import request_scoped_session
 from app.main import create_app
 from app.roles.guards import has_privilege
 from app.sharing import claim_sync
@@ -22,14 +22,6 @@ from app.users.models import User
 from app.users.repository import get_or_create_user
 
 ISS = "https://keycloak.example/realms/geostudio"
-
-
-@pytest.fixture()
-def Session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    yield make_session_factory(engine)
-    engine.dispose()
 
 
 @pytest.fixture()
@@ -90,8 +82,8 @@ def _members(session, gid):
     return {m.user_id: m.origin for m in rows}
 
 
-def test_login_joins_mapped_group_then_removed_when_claim_disappears(Session, oidc):
-    with Session() as s:
+def test_login_joins_mapped_group_then_removed_when_claim_disappears(session_factory, oidc):
+    with session_factory() as s:
         _, _, g = _setup(s)
         u = oidc(s, groups=["SIG", "autre"])
         s.commit()
@@ -104,8 +96,8 @@ def test_login_joins_mapped_group_then_removed_when_claim_disappears(Session, oi
         assert _members(s, g.id) == {}
 
 
-def test_manual_membership_is_never_removed_and_manual_add_wins(Session, oidc):
-    with Session() as s:
+def test_manual_membership_is_never_removed_and_manual_add_wins(session_factory, oidc):
+    with session_factory() as s:
         t, admin, g = _setup(s)
         u = oidc(s, groups=[])
         s.add(GroupMember(group_id=g.id, user_id=u.id, tenant_id=t.id))  # manual
@@ -124,8 +116,8 @@ def test_manual_membership_is_never_removed_and_manual_add_wins(Session, oidc):
 
 
 @pytest.mark.parametrize("bad", ["SIG", {"SIG": 1}, 42])
-def test_malformed_claim_is_ignored_without_login_error_nor_removal(Session, oidc, bad):
-    with Session() as s:
+def test_malformed_claim_is_ignored_without_login_error_nor_removal(session_factory, oidc, bad):
+    with session_factory() as s:
         _, _, g = _setup(s)
         u = oidc(s, groups=["SIG"])
         s.commit()
@@ -135,16 +127,16 @@ def test_malformed_claim_is_ignored_without_login_error_nor_removal(Session, oid
         assert _members(s, g.id) == {u.id: "claim"}
 
 
-def test_non_string_entries_and_unknown_values_ignored(Session, oidc):
-    with Session() as s:
+def test_non_string_entries_and_unknown_values_ignored(session_factory, oidc):
+    with session_factory() as s:
         _, _, g = _setup(s)
         u = oidc(s, groups=[1, None, "", "inconnu", "SIG"])
         s.commit()
         assert _members(s, g.id) == {u.id: "claim"}
 
 
-def test_no_privilege_escalation(Session, oidc):
-    with Session() as s:
+def test_no_privilege_escalation(session_factory, oidc):
+    with session_factory() as s:
         _setup(s)
         before = oidc(s, groups=[])
         snap = (before.role_id, before.is_admin)
@@ -155,28 +147,28 @@ def test_no_privilege_escalation(Session, oidc):
         assert {p: has_privilege(s, after, p) for p in privs} == before_privs
 
 
-def test_sync_failure_never_blocks_login(Session, oidc, monkeypatch):
+def test_sync_failure_never_blocks_login(session_factory, oidc, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("db hiccup")
 
     monkeypatch.setattr(claim_sync, "sync_claim_memberships", boom)
-    with Session() as s:
+    with session_factory() as s:
         _setup(s)
         assert oidc(s, groups=["SIG"]).username == "al"
 
 
-def test_custom_claim_name(Session, oidc, monkeypatch):
+def test_custom_claim_name(session_factory, oidc, monkeypatch):
     monkeypatch.setenv("CORE_OIDC_GROUPS_CLAIM", "roles_sig")
-    with Session() as s:
+    with session_factory() as s:
         _, _, g = _setup(s)
         u = oidc(s, roles_sig=["SIG"], groups=[])
         s.commit()
         assert _members(s, g.id) == {u.id: "claim"}
 
 
-def test_mock_mode_login_unaffected(Session, monkeypatch):
+def test_mock_mode_login_unaffected(session_factory, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    with Session() as s:
+    with session_factory() as s:
         _setup(s)
         user = dependency.get_current_user(authorization="Bearer x", session=s)
         assert user.username == "mockuser"
@@ -186,8 +178,8 @@ def test_mock_mode_login_unaffected(Session, monkeypatch):
 
 
 @pytest.fixture()
-def api(core_db, Session):
-    with Session() as s:
+def api(core_db, session_factory):
+    with session_factory() as s:
         tenant, admin, g = _setup(s)
         creator = get_or_create_user(
             s,
@@ -203,13 +195,13 @@ def api(core_db, Session):
     app = create_app()
 
     def override_session():
-        with request_scoped_session(Session) as session:
+        with request_scoped_session(session_factory) as session:
             yield session
 
     state = {"who": ids[0]}
 
     def who():
-        with Session() as s2:
+        with session_factory() as s2:
             u = s2.get(User, state["who"])
             s2.expunge(u)
             return u
@@ -217,7 +209,7 @@ def api(core_db, Session):
     app.dependency_overrides[db.get_session] = override_session
     app.dependency_overrides[get_current_user] = who
     c = TestClient(app)
-    c.state, c.ids, c.Session = state, ids, Session  # type: ignore[attr-defined]
+    c.state, c.ids, c.Session = state, ids, session_factory  # type: ignore[attr-defined]
     return c
 
 

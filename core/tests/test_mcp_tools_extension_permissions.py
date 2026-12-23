@@ -6,7 +6,7 @@ from app.db import init_db, make_engine, make_session_factory, request_scoped_se
 from app.extensions import repository as ext_repo
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 
@@ -24,15 +24,7 @@ def app_client(core_db, monkeypatch, tmp_path):
 
     with Session() as setup_session:
         tenant = get_or_create_default_tenant(setup_session)
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id)
         # Same pattern as tests/test_configs_extension_permissions.py's
         # `client` fixture: a widget-of-type-extension with a dataSource prop
         # scoped to a single collection ("communes").

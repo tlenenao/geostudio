@@ -7,26 +7,11 @@ import pytest
 from app.collections import repository as repo
 from app.collections.repository import collection_permissions_by_id
 from app.collections.schemas import CollectionPermissions
-from app.db import Base, init_db, make_engine, make_session_factory
+from app.db import Base, make_session_factory
 from app.search.providers import FakeProvider
 from app.sharing.models import CollectionShare, Group, GroupMember
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
-
-
-@pytest.fixture()
-def tenant(session):
-    return get_or_create_default_tenant(session)
 
 
 @pytest.fixture()
@@ -53,21 +38,6 @@ def other(session, tenant):
         first_name="",
         last_name="",
     )
-
-
-@pytest.fixture()
-def tenant_and_user(session):
-    tenant = get_or_create_default_tenant(session)
-    user = get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
 
 
 def test_list_visible_collections_q_none_is_unchanged(session, tenant_and_user):
