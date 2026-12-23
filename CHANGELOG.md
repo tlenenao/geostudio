@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Configurable retention (Z02)**: `CORE_NOTIFICATIONS_READ_RETENTION_DAYS` / `CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS`
   (previously hard-coded 90/365 days) and `CORE_RUNS_RETENTION_DAYS` (pipeline runs, report runs, alert evaluations;
   0 = unlimited, default), purged daily while keeping the latest row of each item.
+- **Audit log verification command (Z03)**: `python -m scripts.verify_audit_chain` checks the per-tenant hash chain
+  offline (read-only by default), across S3 retention archives (`--archive-dir`, chain must start at seq 1) and
+  against externally kept anchors from a previous run (`--anchors`, detects tail truncation or a full rewrite);
+  exit code 1 on any break. Runbook `docs/runbooks/2026-12-23-verification-journal-audit.md`.
 
 ### Changed
 
