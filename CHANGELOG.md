@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`gs` CLI** (console script of `geostudio-client`): `health`, `import`, `export` through the core API
+  (token from `GS_TOKEN` only), `backup` and `restore` through the production `backup` service (restore needs `--yes`).
 - **Python client** (`clients/python`, `geostudio-client`): generated from `core/openapi.json` (one method per
   operation, standard library only), same version as the core, wheel and sdist attached to each GitHub Release.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
