@@ -331,3 +331,25 @@ def test_archive_overlapping_database_is_not_double_counted(env):
         archived = chain.rows_from_archive([row_to_dict(r) for r in rows])
         res = chain.verify(s, tenant_id, archived=archived)
         assert res["ok"] and res["checked"] == 4
+
+
+def test_overlapping_archives_are_deduplicated_by_seq(env):
+    """Passe de rétention annulée après put_object puis rejouée plus tard : deux archives se
+    chevauchent (1-2 puis 1-3). Ce n'est pas une rupture ; un doublon divergent en est une."""
+    from app.audit.retention import row_to_dict
+
+    Session, (tenant_id, *_rest) = env
+    with Session() as s:
+        _audit(s, tenant_id, 5)
+        chain.seal_all(s, tenant_id)
+        s.commit()
+        rows = s.scalars(select(AuditLog).order_by(AuditLog.chain_seq).limit(3)).all()
+        dicts = [row_to_dict(r) for r in rows]
+        with chain.audit_maintenance(s):
+            s.execute(AuditLog.__table__.delete().where(AuditLog.chain_seq <= 3))
+        s.commit()
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive(dicts[:2] + dicts))
+        assert res["ok"] and res["checked"] == 5 and res["lastSeq"] == 5
+        forged = dict(dicts[1], hash="0" * 64)
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive([forged] + dicts))
+        assert not res["ok"] and res["brokenAtSeq"] == 2

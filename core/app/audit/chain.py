@@ -145,11 +145,16 @@ def verify(
                 AuditLog.tenant_id == tenant_id, AuditLog.hash.is_not(None)
             )
         )
-        # Une passe de rétention dont la suppression a échoué laisse archive et base se chevaucher.
-        old = sorted(
-            (r for r in archived if first_db is None or (r.chain_seq or 0) < first_db),
-            key=lambda r: r.chain_seq or 0,
-        )
+        # Une passe de rétention dont la suppression a échoué laisse archive et base se chevaucher,
+        # et sa reprise réécrit les mêmes seq sous une autre clé : archives qui se chevauchent.
+        # Seuls les doublons identiques (seq, hash) sont fusionnés ; un doublon divergent reste et
+        # casse la chaîne au parcours.
+        unique = {
+            (r.chain_seq, r.hash): r
+            for r in archived
+            if first_db is None or (r.chain_seq or 0) < first_db
+        }
+        old = sorted(unique.values(), key=lambda r: r.chain_seq or 0)
         rows = itertools.chain(old, rows)
     checked, first_seq, last_seq, prev = 0, None, None, None
     broken: int | None = None
