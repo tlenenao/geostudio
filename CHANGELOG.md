@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **SBOM gate** (M02): `verify-published` in `release.yml` now checks, by digest, that each of the 9 images carries
+  a CycloneDX SBOM attestation from this repository (`check_published_images.py --verify-sbom`); a missing SBOM
+  blocks the pinned compose and the GitHub Release.
 - **SLSA provenance and signed release assets** (M01): every published image gets a SLSA v1 build provenance
   attestation pushed next to its digest (verified by `verify-published` with `gh attestation verify`); the Helm
   chart is cosign-signed by digest in GHCR; every Release asset is attested and ships a `<asset>.sigstore.json`

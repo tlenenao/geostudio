@@ -67,9 +67,11 @@ cosign verify --certificate-identity-regexp '^https://github\.com/tlenenao/geost
   --certificate-oidc-issuer https://token.actions.githubusercontent.com ghcr.io/tlenenao/charts/geostudio:X.Y.Z
 ```
 
-Le SBOM d'une
-image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z
---repo tlenenao/geostudio`.
+Le SBOM CycloneDX d'une image (attesté au digest, joint à la Release sous
+`<image>-sbom.cdx.json`) se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z
+--repo tlenenao/geostudio --predicate-type https://cyclonedx.org/bom`. La porte `verify-published` de
+`release.yml` le vérifie pour chacune des 9 images (`check_published_images.py --verify-sbom`, M02) :
+une image sans SBOM attesté bloque le compose épinglé et la Release.
 
 ## Limites connues (décisions assumées)
 

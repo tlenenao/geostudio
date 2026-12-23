@@ -263,7 +263,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-      attestations: read # M01 : gh attestation verify (provenance SLSA)
+      attestations: read # M01/M02 : gh attestation verify (provenance SLSA, SBOM CycloneDX)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -277,7 +277,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Vérifie que les 9 images existent sous ce tag, signées (ADR 0014)
+      - name: Vérifie que les 9 images existent sous ce tag, signées, SBOM attesté (ADR 0014, M02)
         working-directory: core
         env:
           # Sans authentification, "jamais publiée" et "publiée mais
@@ -289,7 +289,7 @@ jobs:
           IMAGE_TAG: ${{ github.ref_name }}
         run: |
           uv sync
-          uv run python scripts/check_published_images.py "$IMAGE_TAG" --verify-signatures --verify-provenance
+          uv run python scripts/check_published_images.py "$IMAGE_TAG" --verify-signatures --verify-provenance --verify-sbom
 
   # ADR 0014 : compose de production épinglé par digest, généré (jamais écrit
   # à la main) à partir des digests réellement publiés par ce run.

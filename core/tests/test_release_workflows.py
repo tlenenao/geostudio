@@ -622,3 +622,59 @@ def test_provenance_verifier_asks_gh_for_a_slsa_attestation_of_the_digest(monkey
     assert cmd[cmd.index("--repo") + 1] == "tlenenao/geostudio"
     R.returncode = 1
     assert not cpi.provenance_verify("geostudio-core", "sha256:abc")
+
+
+# M02 (V7) : SBOM CycloneDX par image, vérifié au digest par la porte de release.
+CYCLONEDX = "https://cyclonedx.org/bom"  # actions/attest@59d8942 src/sbom.ts
+
+
+def test_release_gate_verifies_the_sbom_attestation_of_each_image():
+    job = _load("release.yml")["jobs"]["verify-published"]
+    assert any("--verify-sbom" in str(s.get("run", "")) for s in job["steps"])
+    # pin-digests puis github-release attendent la porte : pas de Release sans SBOM attesté.
+    assert "verify-published" in _load("release.yml")["jobs"]["pin-digests"]["needs"]
+    # edge ne produit pas de SBOM (run_scans: false) : ne pas l'y exiger.
+    edge = _load("publish-edge.yml")["jobs"]["verify-published"]
+    assert not any("--verify-sbom" in str(s.get("run", "")) for s in edge["steps"])
+
+
+def test_sbom_attestation_and_release_asset_share_the_cyclonedx_file():
+    steps = _steps()
+    attest = next(s for s in steps if "sbom-path" in s.get("with", {}))
+    sbom = next(s for s in steps if str(s.get("uses", "")).startswith("anchore/sbom-action@"))
+    assert sbom["with"]["format"] == "cyclonedx-json"
+    assert attest["with"]["sbom-path"] == sbom["with"]["output-file"]
+    assert sbom["with"]["artifact-name"] == "${{ matrix.image }}-sbom.cdx.json"
+
+
+def test_sbom_verifier_asks_gh_for_a_cyclonedx_attestation_of_the_digest(monkeypatch):
+    from scripts import check_published_images as cpi
+
+    calls = []
+
+    class R:
+        returncode = 0
+
+    monkeypatch.setattr(cpi.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or R())
+    assert cpi.sbom_verify("geostudio-core", "sha256:abc")
+    cmd = calls[0]
+    assert cmd[:3] == ["gh", "attestation", "verify"]
+    assert "oci://ghcr.io/tlenenao/geostudio-core@sha256:abc" in cmd
+    assert cmd[cmd.index("--predicate-type") + 1] == CYCLONEDX
+    assert cmd[cmd.index("--repo") + 1] == "tlenenao/geostudio"
+    R.returncode = 1
+    assert not cpi.sbom_verify("geostudio-core", "sha256:abc")
+
+
+def test_sbom_gate_fails_when_one_image_lacks_its_sbom(monkeypatch, capsys):
+    from scripts import check_published_images as cpi
+
+    monkeypatch.setattr(cpi, "release_images", lambda: ["geostudio-core", "geostudio-shell"])
+    monkeypatch.setattr(cpi, "image_exists", lambda image, tag: True)
+    monkeypatch.setattr(cpi, "resolve_digest", lambda image, tag: "sha256:abc")
+    monkeypatch.setattr(cpi, "sbom_verify", lambda image, digest: image == "geostudio-core")
+    monkeypatch.setattr(sys, "argv", ["x", "v1.0.0", "--verify-sbom"])
+    assert cpi.main() == 1
+    assert "geostudio-shell" in capsys.readouterr().err
+    monkeypatch.setattr(cpi, "sbom_verify", lambda image, digest: True)
+    assert cpi.main() == 0
