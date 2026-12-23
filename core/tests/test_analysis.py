@@ -543,3 +543,251 @@ def test_output_collection_creates_a_writable_collection_with_rows(
                 "TRUNCATE items, configs, config_revisions, collections, audit_log, users, tenants CASCADE"
             )
         )
+
+
+# --- K03 : analyse spatiale guidée (jointure spatiale avec attributs, isochrones) ---------------------
+
+
+def test_join_attributes_brings_the_other_dataset_fields(env):
+    _seed(env)
+    _app, _c, _p, _t, cols = env
+    r = _post(env, {"tool": "joinAttributes", "otherCollectionId": cols["zones"]})
+    assert r.status_code == 200, r.text
+    props = {
+        f["properties"]["pop"]: f["properties"] for f in r.json()["featureCollection"]["features"]
+    }
+    # how=left par défaut : la ville hors zone est gardée, attribut NULL
+    assert {p: v.get("join_nom") for p, v in props.items()} == {10: "Z1", 7: "Z1", 5: None}
+    r = _post(
+        env,
+        {
+            "tool": "joinAttributes",
+            "otherCollectionId": cols["zones"],
+            "params": {"how": "inner", "prefix": "zone_"},
+        },
+    )
+    feats = r.json()["featureCollection"]["features"]
+    assert sorted(f["properties"]["pop"] for f in feats) == [7, 10]
+    assert {f["properties"]["zone_nom"] for f in feats} == {"Z1"}
+
+
+def test_join_attributes_never_brings_a_masked_field_of_the_other_dataset(env, monkeypatch):
+    _seed(env)
+    _app, _c, _p, _t, cols = env
+    monkeypatch.setattr(
+        "app.pipelines.analysis_routes.masked_fields_for", lambda *a, **k: frozenset({"nom"})
+    )
+    monkeypatch.setattr(runtime, "_masked_fields", lambda *a, **k: frozenset({"nom"}))
+    r = _post(env, {"tool": "joinAttributes", "otherCollectionId": cols["zones"]})
+    assert r.status_code == 200, r.text
+    props = [f["properties"] for f in r.json()["featureCollection"]["features"]]
+    assert props and all("join_nom" not in p for p in props)
+
+
+def test_join_attributes_validation_is_422(env):
+    _seed(env)
+    _app, _c, _p, _t, cols = env
+    other = cols["zones"]
+    for params in (
+        {"predicate": "dwithin"},  # distance manquante
+        {"predicate": "intersects", "distance": 10},  # distance hors dwithin
+        {"prefix": "x; drop"},
+        {"match": "best"},
+    ):
+        body = {"tool": "joinAttributes", "otherCollectionId": other, "params": params}
+        assert _post(env, body).status_code == 422, params
+
+
+def test_join_attributes_refuses_an_added_column_clashing_with_the_source_before_running():
+    source = dataclasses.replace(
+        VILLES,
+        columns=[*VILLES.columns, ColumnInfo(name="join_nom", type="string", required=False)],
+    )
+    req = analysis.AnalysisRequest(tool="joinAttributes", otherCollectionId="z")
+    with pytest.raises(analysis.AnalysisError, match="join_nom"):
+        analysis._validate(req, source, ZONES, None)
+    tool, args = analysis._validate(req, VILLES, ZONES, None)
+    assert tool.added(args, ZONES) == [("join_nom", "text")]
+
+
+def test_isochrone_tool_hidden_and_refused_when_routing_is_off(env, monkeypatch):
+    monkeypatch.setenv("CORE_ROUTING_URL", "")
+    assert "isochrone" not in {t["name"] for t in analysis.tool_catalog()}
+    assert _post(env, {"tool": "isochrone", "params": {"minutes": [5]}}).status_code == 422
+
+
+def test_isochrone_tool_returns_one_polygon_per_contour(env, monkeypatch):
+    import httpx
+
+    from app.routing import client as rc
+    from tests.test_routing import fake_valhalla
+
+    monkeypatch.setenv("CORE_ROUTING_URL", "http://valhalla:8002")
+    seen: list = []
+    transport = httpx.MockTransport(fake_valhalla(seen))
+    monkeypatch.setattr(
+        "app.pipelines.ops.routing.get_routing",
+        lambda throttle=None: rc.Valhalla(
+            "http://valhalla:8002", lambda: httpx.Client(transport=transport), throttle=throttle
+        ),
+    )
+    monkeypatch.setattr("app.pipelines.ops.routing.rate_window", rc._Window())
+    _seed(env)
+    assert "isochrone" in {t["name"] for t in analysis.tool_catalog()}
+    # saisie no-code : le widget envoie les durées en texte (« 5, 10 »)
+    r = _post(env, {"tool": "isochrone", "params": {"minutes": ["5", "10"]}})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    feats = body["featureCollection"]["features"]
+    assert len(feats) == 6 and len(seen) == 3  # 3 villes x 2 contours, 1 appel par ville
+    assert {f["properties"]["contour_minutes"] for f in feats} == {5, 10}
+    assert {f["geometry"]["type"] for f in feats} == {"Polygon"}
+    assert {f["properties"]["region"] for f in feats} == {"Nord", "Sud"}
+    # l'aperçu ne route que les premières entités : signalé tronqué quand le volume est inconnu
+    assert body["truncated"] is True
+    for params in ({"minutes": []}, {"minutes": [5, 10, 15, 20, 25]}, {"minutes": [90]}):
+        assert _post(env, {"tool": "isochrone", "params": params}).status_code == 422, params
+
+
+@pytest.mark.postgis
+def test_join_attributes_and_isochrone_write_an_output_collection(pg_engine, monkeypatch, tmp_path):
+    """K03 : les colonnes rapportées du second jeu et celles du routage sont créées puis écrites."""
+    import httpx
+
+    from app.collections.ddl import apply_collection_ddl
+    from app.collections.introspection_pg import introspect_table
+    from app.collections.provisioning import create_empty_collection
+    from app.collections.schemas import EmptyCollectionColumn
+    from app.db import Base
+    from app.routing import client as rc
+    from tests.test_routing import fake_valhalla
+
+    monkeypatch.setenv("CORE_ROUTING_URL", "http://valhalla:8002")
+    transport = httpx.MockTransport(fake_valhalla([]))
+    monkeypatch.setattr(
+        "app.pipelines.ops.routing.get_routing",
+        lambda throttle=None: rc.Valhalla(
+            "http://valhalla:8002", lambda: httpx.Client(transport=transport), throttle=throttle
+        ),
+    )
+    monkeypatch.setattr("app.pipelines.ops.routing.rate_window", rc._Window())
+    Base.metadata.create_all(pg_engine)
+    Session = make_session_factory(pg_engine)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        user = get_or_create_user(
+            s,
+            tenant_id=tenant.id,
+            oidc_sub="a",
+            username="alice",
+            email=None,
+            first_name="",
+            last_name="",
+            bootstrap_admin=True,
+        )
+
+        def make(title, columns, gtype):
+            return create_empty_collection(
+                s,
+                tenant_id=tenant.id,
+                owner_id=user.id,
+                title=title,
+                columns=columns,
+                geometry_type=gtype,
+                srid=4326,
+                introspect=introspect_table,
+                apply_ddl=apply_collection_ddl,
+            )
+
+        src = make(
+            "Villes",
+            [
+                EmptyCollectionColumn(name="region", sqlType="text"),
+                EmptyCollectionColumn(name="pop", sqlType="integer"),
+            ],
+            "Point",
+        )
+        zones = make("Zones", [EmptyCollectionColumn(name="nom", sqlType="text")], "Polygon")
+        s.commit()
+        _write_partition(
+            tmp_path,
+            tenant_id=tenant.id,
+            collection_id=src.id,
+            rows=[_ville(1, "Nord", 10, 0.5, 0.5), _ville(2, "Sud", 5, 5.5, 5.5)],
+        )
+        _write_partition(
+            tmp_path,
+            tenant_id=tenant.id,
+            collection_id=zones.id,
+            rows=[
+                {
+                    "id": 1,
+                    "nom": "Z1",
+                    "_op": "insert",
+                    "_lsn": 1,
+                    "_ts": 1.0,
+                    "geometry": box(0, 0, 1, 1),
+                }
+            ],
+        )
+
+        def run(req, other=None):
+            out = analysis.run_analysis(
+                s,
+                user=user,
+                source=src,
+                other=other,
+                req=req,
+                introspect=introspect_table,
+                masked_source=frozenset(),
+                masked_other=frozenset(),
+                endpoint_url="http://localhost:9000",
+                access_key="x",
+                secret_key="y",
+                base_uri=str(tmp_path),
+                apply_ddl=apply_collection_ddl,
+            )
+            s.commit()
+            return s.execute(
+                text("SELECT table_name FROM collections WHERE id = :i"), {"i": out["collectionId"]}
+            ).scalar_one()
+
+        table = run(
+            analysis.AnalysisRequest(
+                tool="joinAttributes",
+                otherCollectionId=zones.id,
+                output="collection",
+                title="Villes et zones",
+            ),
+            other=zones,
+        )
+        rows = s.execute(text(f"SELECT pop, join_nom FROM {table} ORDER BY pop")).all()
+        assert [tuple(r) for r in rows] == [(5, None), (10, "Z1")]
+        table = run(
+            analysis.AnalysisRequest(
+                tool="isochrone",
+                params={"minutes": [5, 10]},
+                output="collection",
+                title="Isochrones",
+            )
+        )
+        rows = s.execute(
+            text(
+                f"SELECT pop, contour_minutes, routing_status, ST_GeometryType(geom) FROM {table} "
+                "ORDER BY pop, contour_minutes"
+            )
+        ).all()
+        assert [tuple(r) for r in rows] == [
+            (5, 5.0, "ok", "ST_MultiPolygon"),
+            (5, 10.0, "ok", "ST_MultiPolygon"),
+            (10, 5.0, "ok", "ST_MultiPolygon"),
+            (10, 10.0, "ok", "ST_MultiPolygon"),
+        ]
+    with pg_engine.begin() as conn:
+        for (t,) in conn.execute(text("SELECT table_name FROM collections")).all():
+            conn.execute(text(f"DROP TABLE IF EXISTS {t}"))
+        conn.execute(
+            text(
+                "TRUNCATE items, configs, config_revisions, collections, audit_log, users, tenants CASCADE"
+            )
+        )

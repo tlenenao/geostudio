@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Guided spatial analysis (K03)**: the Analysis widget gains a spatial join that brings the other dataset's
+  fields (intersects, within, contains or within N metres; first, largest overlap or all matches) and isochrones
+  (reachable area in N minutes, shown only when routing is configured), as a preview or a new collection.
 - **Time-series chart operators (K02)**: line, area and bar charts can resample their buckets (hour to year, gaps
   filled), draw a rolling window (mean, sum, min, max) and flag simple anomalies by z-score threshold.
 - **Data notebook (K01)** (`/analytics/notebook`): a sequence of SQL cells run through the SQL Lab sandbox, each
