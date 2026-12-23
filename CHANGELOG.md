@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Mutation testing (Q10)**: weekly instead of nightly, now also on gsllm's trust boundaries
+  (`sanitize`, `verify`); per-module report in the run summary; floors only warn until
+  `enforce_from` (2027-01-20), then fail.
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
