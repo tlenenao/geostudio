@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from collections.abc import Callable
+from datetime import UTC
 from functools import lru_cache
 from typing import Any
 
@@ -237,6 +238,17 @@ def require_second_factor_for_admin(session: Session, user: User, claims: dict[s
         )
 
 
+def reject_token_issued_before_sign_out(user: User, claims: dict[str, Any]) -> None:
+    """REV-423 (ASVS V7.4.1) : un jeton émis avant la dernière déconnexion ne vaut plus,
+    même s'il n'a pas expiré. Sans `iat`, l'antériorité ne peut être exclue : refusé."""
+    cutoff = user.tokens_valid_after
+    if cutoff is None:
+        return
+    iat = claims.get("iat")
+    if not isinstance(iat, int | float) or iat < cutoff.replace(tzinfo=UTC).timestamp():
+        raise ApiError(401, ErrorCode.INVALID_TOKEN, "invalid token")
+
+
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
     s = get_settings()
@@ -376,6 +388,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         bootstrap_analyst=oidc_claims["sub"] in analyst_subs(),
         locale=oidc_claims.get("locale"),
     )
+    reject_token_issued_before_sign_out(user, oidc_claims)
     require_second_factor_for_admin(session, user, oidc_claims)
     # ARC-24 (ADR 0022) : appartenances alimentées par les claims, additif, jamais bloquant.
     apply_from_token_claims(session, tenant_id=tenant.id, user_id=user.id, claims=oidc_claims)

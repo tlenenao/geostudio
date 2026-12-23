@@ -337,3 +337,54 @@ def test_a_custom_role_without_admin_privileges_needs_no_second_factor(monkeypat
         session, tenant_id=user.tenant_id, user_id=user.id, role_id=role.id, role_slug=role.slug
     )
     assert dependency.get_current_user(authorization=f"Bearer {token}", session=session) is not None
+
+
+def _user_token(monkeypatch, iat):
+    """REV-423 : jeton OIDC ordinaire (pas admin) émis à `iat` (None = sans iat)."""
+    token = _admin_token(monkeypatch, "sub-user", **({} if iat is None else {"iat": iat}))
+    monkeypatch.setenv("CORE_ADMIN_SUBS", "someone-else")
+    return token
+
+
+def test_a_token_issued_before_sign_out_is_refused(monkeypatch, session):
+    """REV-423 (ASVS V7.4.1) : après déconnexion, le jeton encore valide est refusé."""
+    import time
+    from datetime import UTC, datetime
+
+    from fastapi import HTTPException
+
+    now = int(time.time())
+    old = _user_token(monkeypatch, now - 10)
+    user = dependency.get_current_user(authorization=f"Bearer {old}", session=session)
+    user.tokens_valid_after = datetime.fromtimestamp(now - 5, UTC)
+    session.flush()
+    with pytest.raises(HTTPException) as exc_info:
+        dependency.get_current_user(authorization=f"Bearer {old}", session=session)
+    assert exc_info.value.status_code == 401
+    # Fermé par défaut : sans iat, impossible de prouver qu'il est postérieur.
+    with pytest.raises(HTTPException):
+        dependency.get_current_user(
+            authorization=f"Bearer {_user_token(monkeypatch, None)}", session=session
+        )
+    fresh = _user_token(monkeypatch, now)
+    assert dependency.get_current_user(authorization=f"Bearer {fresh}", session=session)
+
+
+def test_the_mcp_actor_refuses_a_token_issued_before_sign_out(monkeypatch, session):
+    """Jumelle MCP (piège 14) : même date limite que le chemin REST."""
+    import time
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from app.mcp.tools.identity import resolve_actor
+
+    now = int(time.time())
+    user = resolve_actor(session, SimpleNamespace(subject="sub-mcp", claims={"iat": now - 10}))
+    user.tokens_valid_after = datetime.fromtimestamp(now - 5, UTC)
+    session.flush()
+    with pytest.raises(HTTPException) as exc_info:
+        resolve_actor(session, SimpleNamespace(subject="sub-mcp", claims={"iat": now - 10}))
+    assert exc_info.value.status_code == 401
+    assert resolve_actor(session, SimpleNamespace(subject="sub-mcp", claims={"iat": now}))

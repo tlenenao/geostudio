@@ -156,7 +156,7 @@
 | V6.8.1 | non applicable | Un seul fournisseur d'identité sans courtage : identityProviders vide (`deploy/keycloak/geostudio-realm.json:1470`) et un seul émetteur accepté (`core/app/auth/dependency.py:315`) |
 | V6.8.2 | conforme | Jeton OIDC rejeté si signature absente ou invalide : clé JWKS puis jwt.decode RS256 (`core/app/auth/dependency.py:305`, `core/app/auth/dependency.py:310`) ; même contrôle pour MCP (`core/app/mcp/auth.py:36`) ; `core/tests/test_mcp_auth.py` |
 | V6.8.3 | non applicable | Pas de SAML : OIDC seulement, aucun fournisseur SAML (`deploy/keycloak/geostudio-realm.json:1470`) |
-| V6.8.4 | conforme | Le cœur refuse un administrateur, `is_admin` ou porteur d'un rôle (sur mesure compris) à privilège `admin.*`, `settings.instance.manage` ou `compliance.manage` (`core/app/auth/dependency.py:214`), dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:225`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
+| V6.8.4 | conforme | Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (`core/app/auth/dependency.py:214`), dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:225`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
 
 ## V7 — Session Management
 
@@ -168,10 +168,10 @@
 | V7.2.1 | conforme | Le cœur vérifie chaque jeton côté serveur : signature JWKS, aud, iss (`core/app/auth/dependency.py:310`) ; clés d'API vérifiées par condensat en base (`core/app/apikeys/service.py:142`) |
 | V7.2.2 | conforme | Sessions portées par des jetons OIDC émis à chaque connexion (`core/app/auth/dependency.py:304`) ; les clés d'API (`core/app/apikeys/service.py:58`) sont des accès de service expirables et révocables, pas des sessions interactives |
 | V7.2.3 | conforme | Seul jeton de référence, la clé d'API : secrets.token_urlsafe(32), 256 bits (`core/app/apikeys/service.py:58`), préfixe unique (`core/app/apikeys/models.py:26`) |
-| V7.2.4 | partiel | Chaque connexion refait un échange de code et produit de nouveaux jetons (`shell/src/auth/OidcAuthProvider.tsx:110`, response_type code) ; la déconnexion purge le stockage en mémoire (`shell/src/auth/OidcAuthProvider.tsx:49`) ; mais le cœur accepte encore le jeton d'accès précédent jusqu'à son expiration, aucune preuve que la ré-authentification y mette fin (REV-423) |
+| V7.2.4 | partiel | Chaque connexion refait un échange de code et produit de nouveaux jetons (`shell/src/auth/OidcAuthProvider.tsx:167`, response_type code) ; la déconnexion purge le stockage en mémoire et fait refuser par le cœur tout jeton émis avant elle (`core/app/auth/dependency.py:241`) ; mais une ré-authentification (prompt=login) ne met pas fin au jeton d'accès précédent, accepté jusqu'à son expiration (REV-423) |
 | V7.3.1 | partiel | Inactivité bornée à 1800 s par ssoSessionIdleTimeout (`deploy/keycloak/geostudio-realm.json:10`), jeton d'accès de 300 s ; aucune décision documentée ne justifie ces valeurs (REV-420) |
 | V7.3.2 | conforme | Durée absolue bornée à 36000 s par ssoSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:11`), sessions hors ligne bornées à 60 jours (`deploy/keycloak/geostudio-realm.json:16`), réglages réappliqués aux instances existantes (`scripts/lib/common.sh:264`) (REV-421 fermé) |
-| V7.4.1 | partiel | La déconnexion termine la session Keycloak (`shell/src/auth/OidcAuthProvider.tsx:51`, signoutRedirect) ; un jeton d'accès déjà émis reste accepté par le cœur jusqu'à son expiration (≤ 300 s), sans liste de révocation (`core/app/auth/dependency.py:310`) (REV-423) |
+| V7.4.1 | conforme | La déconnexion termine la session Keycloak (signoutRedirect) après POST /me/sign-out (`shell/src/auth/OidcAuthProvider.tsx:91`, `core/app/auth/routes.py:173`), qui pose users.tokens_valid_after : tout jeton dont iat est antérieur, ou sans iat, est refusé en 401 sur l'API REST (`core/app/auth/dependency.py:391`) et sur /mcp (`core/app/mcp/tools/identity.py:90`) ; `core/tests/test_auth.py` (REV-423) |
 | V7.4.2 | conforme | Compte désactivé refusé partout (`core/app/users/repository.py:109`), clés, liens et webhooks révoqués (`core/app/compliance/accounts.py:131`), désactivation ou suppression Keycloak synchronisée en ≤ ~60 s (`core/app/compliance/identity_sync.py:116`) ; `core/tests/test_account_disable.py` |
 | V7.4.3 | partiel | Après changement de mot de passe, Keycloak 26 propose de déconnecter les autres appareils (UPDATE_PASSWORD, `deploy/keycloak/geostudio-realm.json:2345`) ; rien n'est prouvé pour un changement d'OTP (REV-420) |
 | V7.4.4 | conforme | Bouton de déconnexion dans le menu de compte (`shell/src/shell/chrome/AccountMenu.tsx:37`) présent dans la barre supérieure de chaque page authentifiée (`shell/src/shell/chrome/TopBar.tsx:85`) |
@@ -228,10 +228,10 @@
 | V10.4.9 | conforme | Console de compte Keycloak active (`deploy/keycloak/geostudio-realm.json:532`) et exposée sous /auth (`docker-compose.prod.yml:86`) : l'utilisateur y ferme ses sessions et révoque l'accès d'une application (comportement natif de Keycloak 26) |
 | V10.4.10 | conforme | Le client confidentiel geostudio-identity-sync s'authentifie par secret à l'endpoint de jeton (`core/app/compliance/identity_sync.py:45`), créé confidentiel (`scripts/lib/common.sh:301`) |
 | V10.4.11 | conforme | fullScopeAllowed false sur les clients geostudio (`deploy/keycloak/geostudio-realm.json:731`) : aucun rôle du realm dans le jeton du shell ; scopes optionnels réduits à geostudio-mcp-audience et mcp:write (`deploy/keycloak/geostudio-realm.json:754`) (REV-421 fermé) |
-| V10.5.1 | partiel | Le shell n'envoie pas de nonce (`shell/src/auth/OidcAuthProvider.tsx:98`) ; seuls PKCE et state protègent du rejeu de l'ID Token (REV-422) |
+| V10.5.1 | conforme | Un nonce neuf par redirection de connexion (`shell/src/auth/OidcAuthProvider.tsx:25`), vérifié par oidc-client-ts contre l'ID Token reçu ; `shell/src/auth/OidcAuthProvider.test.tsx` (REV-422) |
 | V10.5.2 | conforme | Le shell identifie l'utilisateur par le sub du profil (`shell/src/auth/OidcAuthProvider.tsx:20`), le cœur par sub (`core/app/auth/dependency.py:329`) |
-| V10.5.3 | partiel | authority préconfigurée (`shell/src/auth/OidcAuthProvider.tsx:100`) mais oidc-client-ts ne compare pas l'issuer des métadonnées ; le cœur vérifie iss (`core/app/auth/dependency.py:315`) (REV-422) |
-| V10.5.4 | partiel | Le shell ne vérifie pas que l'aud de l'ID Token vaut client_id (oidc-client-ts ne contrôle que sub et nonce) ; l'ID Token ne sert qu'à l'affichage (`shell/src/auth/OidcAuthProvider.tsx:42`) (REV-422) |
+| V10.5.3 | conforme | authority préconfigurée ; le shell refuse un ID Token dont iss n'est pas l'autorité (`shell/src/auth/OidcAuthProvider.tsx:36`) ; le cœur vérifie iss du jeton d'accès (`core/app/auth/dependency.py:368`) (REV-422) |
+| V10.5.4 | conforme | Le shell refuse un ID Token dont aud ne contient pas client_id (`shell/src/auth/OidcAuthProvider.tsx:38`) : la session n'est alors pas authentifiée (`shell/src/auth/OidcAuthProvider.tsx:73`) (REV-422) |
 | V10.5.5 | non applicable | Pas de déconnexion back-channel OIDC côté RP : aucune URL backchannel.logout.url sur geostudio-shell (`deploy/keycloak/geostudio-realm.json:724`) ni dans le cœur |
 | V10.6.1 | conforme | Flux implicite désactivé (implicitFlowEnabled false, `deploy/keycloak/geostudio-realm.json:718`), le shell n'utilise que response_type code (`shell/src/auth/OidcAuthProvider.tsx:110`) |
 | V10.6.2 | conforme | oidc-client-ts envoie id_token_hint à signoutRedirect (`shell/src/auth/OidcAuthProvider.tsx:51`), redirections après déconnexion listées (`deploy/keycloak/geostudio-realm.json:728`) ; sans indice, Keycloak 26 demande confirmation |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 125 |
-| partiel | 82 |
+| conforme | 129 |
+| partiel | 78 |
 | non conforme | 14 |
 | non applicable | 32 |
 | total | 253 |

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sign-out revokes issued tokens; ID token checks (S06, REV-422/423)**: signing out of the shell calls the new `POST /v1/me/sign-out`, after which the core refuses (401) every OIDC access token issued before, on the REST API and `/mcp` (migration `0321`, `users.tokens_valid_after`); the shell sends a fresh `nonce` on every sign-in redirect and rejects an ID token whose `iss` is not the configured authority or whose `aud` does not include its client.
 - **Second factor beyond administrators (S05, REV-419)**: OTP is required from any holder of the new `geostudio-mfa-required` realm role (included in `geostudio-admin`, assignable to any role or group); the core refuses an administrator, or any custom role holding an administration privilege, whose token does not carry `amr: otp` (`403 second_factor_required`, REST and `/mcp`), and the shell then forces a full sign-in; OTP look-ahead window set to 0.
 - **Keycloak hardening (S02, REV-414/418/425)**: the master-realm `admin` account gets OTP imposed (scripts, backups and CI now use the `geostudio-automation` service client, new `KC_AUTOMATION_CLIENT_SECRET`); password policy follows ASVS V6.2 (15 to 128 characters, no composition rules, blacklist of common and breached passwords mounted in Keycloak); realm signing key is RSA 4096 (existing instances get a higher-priority key).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked

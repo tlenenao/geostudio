@@ -29710,6 +29710,66 @@
         ]
       }
     },
+    "/v1/me/sign-out": {
+      "post": {
+        "description": "REV-423 : appel\u00e9e par le shell \u00e0 la d\u00e9connexion ; tout jeton OIDC \u00e9mis avant cet instant\nest d\u00e9sormais refus\u00e9 (REST et /mcp), m\u00eame s'il n'a pas expir\u00e9.",
+        "operationId": "sign_out_v1_me_sign_out_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sign Out",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/metadata-catalog": {
       "get": {
         "operationId": "get_metadata_catalog_v1_metadata_catalog_get",

@@ -27,6 +27,7 @@ from app.auth.dependency import (
     is_terrain3d_enabled,
     is_tileset3d_enabled,
 )
+from app.clock import naive_utcnow
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -167,6 +168,26 @@ def put_preferences(
     user.timezone = body.timezone
     session.flush()
     return body
+
+
+@router.post("/me/sign-out", status_code=204, dependencies=[Depends(forbid_api_key)])
+def sign_out(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+) -> None:
+    """REV-423 : appelée par le shell à la déconnexion ; tout jeton OIDC émis avant cet instant
+    est désormais refusé (REST et /mcp), même s'il n'a pas expiré."""
+    user.tokens_valid_after = naive_utcnow()
+    write_audit(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="user.sign_out",
+        object_type="user",
+        object_id=user.id,
+    )
+    session.flush()
 
 
 class UserRolePatch(BaseModel):
