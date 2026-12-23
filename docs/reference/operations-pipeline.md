@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `core/scripts/gen_reference_docs.py` — ne pas l'éditer ; `core/tests/test_reference_docs.py` échoue s'il est périmé.
 
-140 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
+141 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
 
 ## Lecteurs
 
@@ -129,6 +129,7 @@
 | `transform.spatialJoin` | Jointure spatiale avec report des attributs de la seconde entrée, préfixés par `prefix`. `match` : `all` (une ligne par correspondance), `first` (une seule : la première dans l'ordre stable des lignes de la seconde entrée — reproductible), `largestOverlap` (celle de plus grande surface d'intersection — polygones). `how=left` garde les lignes sans correspondance (attributs NULL). La géométrie de sortie est celle de l'entrée principale, ou l'intersection. | `withCollectionId`, `predicate`, `distance`, `how`, `match`, `prefix`, `outputGeometry`, `unit` | essentielle |
 | `transform.spatialRelator` | Compare chaque ligne (Requestor) aux entités de la seconde entrée (Supplier) selon un prédicat OGC (`predicate`, du Requestor vers le Supplier : `contains` = le Requestor contient le Supplier) et ajoute `countColumn` = nombre d'entités en relation. `output` : `all` (tout, avec le compte), `related` (au moins une relation) ou `unrelated`. Les Suppliers ne sont jamais réémis ; leurs attributs ne sont pas copiés. | `withCollectionId`, `predicate`, `output`, `countColumn` |  |
 | `transform.sqlExecutor` | Exécute une requête SQL SELECT (lecture seule) sur l'entrée, nommée `input` dans la requête. Le résultat devient le flux de sortie : garder la colonne `geometry` pour la suite d'un pipeline spatial. Toute instruction qui n'est pas un SELECT unique est refusée. | `sql`* |  |
+| `transform.subPipeline` | Insère les transformations d'un autre pipeline (transformer réutilisable) à une version figée. Le pipeline enfant a un seul lecteur (son entrée, remplacée par le flux amont) et un seul écrivain (sa sortie, jamais exécuté) ; `parameters` lie ses paramètres de run. | `pipelineId`*, `version`*, `parameters` |  |
 | `transform.surfaceDrape` | Drape les points de l'entrée sur un raster d'élévation (MNT) : ajoute `drape_z` (valeur du raster sous le point), et `drape_slope` (pente en degrés) / `drape_aspect` (exposition, degrés depuis le nord, sens horaire) calculées sur le voisinage 3x3 (méthode de Horn). Points hors raster, sur cellule invalide ou géométries non ponctuelles : NULL. La géométrie d'entrée est conservée (2D). Pas de triangulation de nuage de points ni de breaklines (contrairement à FME). Au plus 20 000 points. | `itemId`*, `band`, `slopeAspect`, `mode`, `densify`, `outsideZ` | conditionnelle (capacité d'instance) |
 | `transform.swapCoordinates` | Permute X et Y de la géométrie (ex. données saisies en latitude/longitude au lieu de longitude/latitude). |  |  |
 | `transform.terminator` | Arrête le run en erreur dès qu'une ligne satisfait la condition SQL `condition` (la ligne « invalide »), avec `message` ; sinon le flux passe tel quel. Pour router les lignes invalides sans interrompre l'exécution, utiliser `transform.testFilter`. | `condition`*, `message` |  |

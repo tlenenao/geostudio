@@ -114,6 +114,7 @@ from app.pipelines.runtime_writers import (  # noqa: F401 (réexportés : regist
     _write_export,
     _write_file,
 )
+from app.pipelines.subpipelines import expand_subpipelines
 from app.relations.service import restricting_relation
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
@@ -1114,6 +1115,7 @@ def _on_preview_view[T](
         payload = apply_params(payload, resolve_params(payload.parameters, params))
     except PipelineParamError as exc:
         raise PipelineRuntimeError(str(exc)) from exc
+    payload = expand_subpipelines(session, payload, tenant_id=tenant_id, user=user)
     target = next((n for n in payload.nodes if n.id == up_to), None)
     if target is None:
         raise PipelineRuntimeError(f"node '{up_to}' not found")
@@ -1315,6 +1317,8 @@ def run_pipeline(
     from app.pipelines.registries import WRITERS
     from app.raster import publish as raster_publish
 
+    # DATA-20 : idempotent (le job l'a déjà fait) ; couvre analysis et le sidecar.
+    payload = expand_subpipelines(session, payload, tenant_id=tenant_id, user=user)
     published: list[str] = []
     conn = open_connection(endpoint_url=endpoint_url, access_key=access_key, secret_key=secret_key)
     published_token = raster_publish.RUN_PUBLISHED_KEYS.set(published)

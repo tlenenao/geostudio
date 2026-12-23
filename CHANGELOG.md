@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sub-pipelines, reusable transformers (P13, DATA-20, REV-540)**: new pipeline op `transform.subPipeline`
+  inserts the transforms of another pipeline pinned at a given version (`pipelineId`, `version`, `parameters`
+  binding its run parameters). The child pipeline has one reader (its input, replaced by the upstream flow) and
+  one writer (its output, never run). The author must read the child at save time and the owner at each run;
+  child nodes are validated and run under the parent's identity (collections, secrets). Nesting is capped at
+  3 levels; a pipeline used as a sub-pipeline cannot be deleted (409). Lineage follows `pipelineId`.
 - **Database busy is a retryable 503 (Z08, REV-405)**: when no pooled connection frees up in time, or a query is
   cancelled by its bound (`statement_timeout`, `lock_timeout`), the API answers `503 database_busy` with
   `Retry-After: 5` instead of a 500; other database errors stay 500. New error code `database_busy`.

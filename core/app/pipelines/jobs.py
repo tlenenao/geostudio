@@ -39,6 +39,7 @@ from app.pipelines.runtime import (
     access_facts,
     run_pipeline,
 )
+from app.pipelines.subpipelines import expand_subpipelines
 from app.quotas.service import QuotaExceededError
 from app.settings import get_settings
 from app.users.models import User
@@ -395,6 +396,9 @@ def _run_pipeline_body(run_id: str, tenant_id: str) -> None:
             # valeur échoue ici avec un message clair.
             payload = apply_params(payload, resolve_params(payload.parameters, run_params))
             user = _acting_user(session, tenant_id=tenant_id, item_id=item_id)
+            # DATA-20 : avant l'empreinte de reprise — elle couvre ainsi les nœuds enfants, et
+            # la lecture du pipeline enfant est revérifiée sous l'identité du propriétaire.
+            payload = expand_subpipelines(session, payload, tenant_id=tenant_id, user=user)
             # Garde d'exécution (revue finale FME, I1) : une config stockée avant la garde de
             # validation peut combiner retry.max > 0 et un writer non rejouable — jamais de
             # retry automatique dans ce cas (la reprise manuelle est refusée par le service).
