@@ -3,16 +3,32 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog } from "./Dialog";
 import { Input } from "./Input";
+import { Button } from "./Button";
 import { domainLabelKey, navigableDomains, type Profile } from "../../auth/capabilities";
 import { DOMAIN_PATHS } from "../../shell/chrome/domainRoutes";
 import { SETTINGS_LINKS } from "../../shell/chrome/SettingsNav";
 import { holdsAnyPrivilege } from "../../auth/holdsAnyPrivilege";
-import { useItems, useMe } from "../../api/hooks";
+import { useCollectionsAdmin, useItems, useMe, useUsers } from "../../api/hooks";
 import { useOpenItem } from "../../shell/useOpenItem";
 import { readRecentItems } from "../../shell/recentItems";
-import { t } from "../../i18n";
+import { GUIDE_FILES, guideTitleKey, guideUrl } from "../../shell/docsIndex";
+import { t, type MessageKey } from "../../i18n";
 
 type CommandItem = { id: string; label: string; run: () => void };
+
+// F02 : recherche globale unifiée — chaque type de résultat est une section,
+// filtrable. Pas d'endpoint dédié : chaque source garde son contrôle d'accès
+// serveur (items : can() ; collections : visibilité ; utilisateurs :
+// admin.users.manage, interrogé seulement si détenu).
+type Kind = "all" | "items" | "collections" | "users" | "docs";
+const KIND_LABELS: Record<Kind, MessageKey> = {
+  all: "commandPalette.kindAll",
+  items: "commandPalette.kindItems",
+  collections: "commandPalette.kindCollections",
+  users: "commandPalette.kindUsers",
+  docs: "commandPalette.kindDocs",
+};
+const SERVER_LIMIT = 5;
 
 // Duplique volontairement la garde grossière de NewItemButton.tsx (privilège
 // de création, pas la capacité etlEnabled du pipeline — le clic réel sur le
@@ -38,8 +54,10 @@ export function CommandPalette({
   const navigate = useNavigate();
   const { onOpenItem } = useOpenItem();
   const meQuery = useMe();
+  const privileges = useMemo(() => meQuery.data?.privileges ?? [], [meQuery.data]);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [kind, setKind] = useState<Kind>("all");
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
@@ -47,6 +65,7 @@ export function CommandPalette({
     if (open) {
       setQuery("");
       setActiveIndex(0);
+      setKind("all");
       // jsx-a11y/no-autofocus interdit l'attribut autoFocus (piège pour un
       // utilisateur clavier arrivant sur une page qui en abuse) — ici la
       // palette est un Dialog modal ouvert explicitement par l'utilisateur
@@ -67,7 +86,6 @@ export function CommandPalette({
         run: () => void navigate(DOMAIN_PATHS[domain.id]),
       });
     }
-    const privileges = meQuery.data?.privileges ?? [];
     if (CREATE_PRIVILEGES.some((p) => privileges.includes(p))) {
       out.push({
         id: "action:new-item",
@@ -84,7 +102,7 @@ export function CommandPalette({
       });
     }
     return out;
-  }, [profile, meQuery.data, navigate]);
+  }, [profile, privileges, navigate]);
 
   // AUD-119 : recherche d'items du catalogue (serveur, `can()` appliqué), débattue.
   const [debounced, setDebounced] = useState("");
@@ -92,9 +110,28 @@ export function CommandPalette({
     const id = setTimeout(() => setDebounced(query.trim()), 250);
     return () => clearTimeout(id);
   }, [query]);
+  const canSeeUsers = privileges.includes("admin.users.manage");
+  const kinds: Kind[] = [
+    "all",
+    "items",
+    "collections",
+    ...(canSeeUsers ? ["users" as const] : []),
+    "docs",
+  ];
+  const searching = open && debounced.length >= 2;
+  const wants = (k: Kind) => kind === "all" || kind === k;
   const itemsQuery = useItems(
-    { q: debounced, pageSize: 5 },
-    { enabled: open && debounced.length >= 2 },
+    { q: debounced, pageSize: SERVER_LIMIT },
+    { enabled: searching && wants("items") },
+  );
+  const collectionsQuery = useCollectionsAdmin({
+    q: debounced,
+    limit: SERVER_LIMIT,
+    enabled: searching && wants("collections"),
+  });
+  const usersQuery = useUsers(
+    { page: 1, pageSize: SERVER_LIMIT, q: debounced },
+    { enabled: searching && canSeeUsers && wants("users") },
   );
   // AUD-119 : à saisie vide, les derniers items ouverts (relus à chaque ouverture).
   const recents = useMemo<CommandItem[]>(
@@ -108,18 +145,59 @@ export function CommandPalette({
         : [],
     [open, onOpenItem],
   );
-  const filtered = useMemo(() => {
-    const local = items.filter((i) => i.label.toLowerCase().includes(query.toLowerCase()));
-    const found: CommandItem[] =
-      debounced.length >= 2 && debounced === query.trim()
-        ? (itemsQuery.data?.items ?? []).map((it) => ({
-            id: `item:${it.pk}`,
-            label: it.title,
-            run: () => onOpenItem(it.pk, it.resourceType, it),
-          }))
-        : [];
-    return query.trim() === "" ? [...recents, ...local] : [...local, ...found];
-  }, [items, recents, query, debounced, itemsQuery.data, onOpenItem]);
+  const sections = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const fresh = debounced.length >= 2 && debounced === query.trim();
+    const local = items.filter((i) => i.label.toLowerCase().includes(needle));
+    const docs: CommandItem[] = GUIDE_FILES.map((file) => ({
+      id: `doc:${file}`,
+      label: t(guideTitleKey(file) as MessageKey),
+      run: () => void window.open(guideUrl(file), "_blank", "noopener,noreferrer"),
+    })).filter((d) => d.label.toLowerCase().includes(needle));
+    const found: CommandItem[] = fresh
+      ? (itemsQuery.data?.items ?? []).map((it) => ({
+          id: `item:${it.pk}`,
+          label: it.title,
+          run: () => onOpenItem(it.pk, it.resourceType, it),
+        }))
+      : [];
+    const collections: CommandItem[] = fresh
+      ? (collectionsQuery.data ?? []).map((c) => ({
+          id: `collection:${c.id}`,
+          label: c.title,
+          run: () => void navigate(`/public/datasets/${encodeURIComponent(c.id)}`),
+        }))
+      : [];
+    const users: CommandItem[] = fresh
+      ? (usersQuery.data?.users ?? []).map((u) => ({
+          id: `user:${u.id}`,
+          label: u.username,
+          run: () => void navigate(`/admin/users?q=${encodeURIComponent(u.username)}`),
+        }))
+      : [];
+    const empty = needle === "";
+    const all: { kind: Kind; label: MessageKey; entries: CommandItem[] }[] = [
+      { kind: "all", label: "commandPalette.groupActions", entries: local },
+      { kind: "items", label: KIND_LABELS.items, entries: empty ? recents : found },
+      { kind: "collections", label: KIND_LABELS.collections, entries: collections },
+      { kind: "users", label: KIND_LABELS.users, entries: users },
+      // À saisie vide, la documentation ne s'affiche que filtrée explicitement.
+      { kind: "docs", label: KIND_LABELS.docs, entries: empty && kind === "all" ? [] : docs },
+    ];
+    return all.filter((sec) => (kind === "all" || sec.kind === kind) && sec.entries.length > 0);
+  }, [
+    items,
+    recents,
+    query,
+    debounced,
+    kind,
+    itemsQuery.data,
+    collectionsQuery.data,
+    usersQuery.data,
+    onOpenItem,
+    navigate,
+  ]);
+  const filtered = sections.flatMap((sec) => sec.entries);
 
   function commit(item: CommandItem) {
     item.run();
@@ -156,30 +234,67 @@ export function CommandPalette({
           }
         }}
       />
+      <div
+        role="group"
+        aria-label={t("commandPalette.filterLabel")}
+        className="mt-2 flex flex-wrap gap-1"
+      >
+        {kinds.map((k) => (
+          <Button
+            key={k}
+            type="button"
+            size="sm"
+            variant={kind === k ? "default" : "outline"}
+            aria-pressed={kind === k}
+            onClick={() => {
+              setKind(k);
+              setActiveIndex(0);
+              inputRef.current?.focus();
+            }}
+          >
+            {t(KIND_LABELS[k])}
+          </Button>
+        ))}
+      </div>
       <ul
         id={listId}
         role="listbox"
         aria-label={t("commandPalette.title")}
         className="mt-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto"
       >
-        {filtered.map((item, index) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-              onClick={() => commit(item)}
-              className={
-                index === activeIndex
-                  ? "w-full rounded-md bg-sunken px-2 py-1.5 text-left text-sm text-ink"
-                  : "w-full rounded-md px-2 py-1.5 text-left text-sm text-ink hover:bg-sunken"
-              }
-            >
-              {item.label}
-            </button>
-          </li>
-        ))}
+        {sections.map((sec) => {
+          const offset = filtered.indexOf(sec.entries[0]);
+          return (
+            <li key={sec.kind} role="group" aria-label={t(sec.label)}>
+              <p aria-hidden className="px-2 pt-1 text-xs font-medium text-ink-2">
+                {t(sec.label)}
+              </p>
+              <ul role="none">
+                {sec.entries.map((item, i) => {
+                  const index = offset + i;
+                  return (
+                    <li key={item.id} role="none">
+                      <button
+                        type="button"
+                        id={`${listId}-${index}`}
+                        role="option"
+                        aria-selected={index === activeIndex}
+                        onClick={() => commit(item)}
+                        className={
+                          index === activeIndex
+                            ? "w-full rounded-md bg-sunken px-2 py-1.5 text-left text-sm text-ink"
+                            : "w-full rounded-md px-2 py-1.5 text-left text-sm text-ink hover:bg-sunken"
+                        }
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })}
       </ul>
       {filtered.length === 0 && (
         <p role="status" className="mt-2 px-2 py-1.5 text-sm text-ink-2">

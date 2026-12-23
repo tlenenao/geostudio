@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Unified global search (F02)**: the command palette (Ctrl+K) searches items, collections, users (with
+  `admin.users.manage`, opens the filtered users page) and the user guides, grouped by type, with a type filter.
 - **QGIS project import (REV-541)**: the layers panel imports a `.qgs` or `.qgz` project through
   `POST /v1/styles/qgs/import`; XYZ and WMS sources become raster layers and remote GeoJSON a feature layer, in
   QGIS tree order and visibility. Local files and databases, authenticated sources (`authcfg`,

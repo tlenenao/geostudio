@@ -26,11 +26,11 @@ function stubMatchMedia(matches: boolean) {
 beforeEach(() => stubMatchMedia(false));
 afterEach(() => vi.unstubAllGlobals());
 
-function Harness() {
+function Harness({ entry = "/admin/users" }: { entry?: string }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
   return (
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <QueryClientProvider client={queryClient}>
         <ItemClientProvider client={client}>
           <ToastPrimitive.Provider>
@@ -63,6 +63,22 @@ test("affiche la liste des utilisateurs avec le rôle courant sélectionné", as
   await screen.findByText("alice");
   expect(screen.getByLabelText("Rôle de alice")).toHaveValue("role-admin");
   expect(screen.getByLabelText("Rôle de bob")).toHaveValue("role-reader");
+});
+
+// F02 : la recherche globale ouvre /admin/users?q=<nom> ; la page part de ce filtre.
+test("F02 : ?q= préremplit la recherche et filtre la requête", async () => {
+  let seenQ: string | null = null;
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", ({ request }) => {
+      seenQ = new URL(request.url).searchParams.get("q");
+      return HttpResponse.json({ users: [USERS[1]], total: 1 });
+    }),
+  );
+  render(<Harness entry="/admin/users?q=bob" />);
+  await screen.findByText("bob");
+  expect(seenQ).toBe("bob");
+  expect(screen.getByDisplayValue("bob")).toBeInTheDocument();
 });
 
 test("changer le rôle d'un utilisateur appelle PATCH /users/{id} avec le roleId choisi", async () => {
