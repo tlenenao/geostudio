@@ -5,6 +5,7 @@
 // copilote sans perte. Le rendu de la carte passe par AppRenderer en mode preview (§ 3).
 import { test, expect, type Page } from "@playwright/test";
 import { mockCopilotTurn, mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 type Doc = Record<string, unknown>;
 
@@ -29,7 +30,7 @@ function dashboard(items: Doc[], rest: Doc = {}): Doc {
 async function enableCopilot(page: Page) {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", (route) =>
-    route.fulfill({ json: { readOnly: false, copilotEnabled: true } }),
+    fulfillTyped(route, "/v1/instance", "get", { readOnly: false, copilotEnabled: true }),
   );
 }
 
@@ -229,11 +230,9 @@ test.describe("UI générative du copilote (#281, ADR 0043)", () => {
       confirmBodies.push(
         (route.request().postDataJSON() as { confirmWrite?: unknown }).confirmWrite,
       );
-      await route.fulfill({
-        json: {
-          reply: "Tableau de bord créé.",
-          clientOps: [{ op: "openCreatedItem", args: { itemId: "9", resourceType: "dashboard" } }],
-        },
+      await fulfillTyped(route, "/v1/copilot/turn", "post", {
+        reply: "Tableau de bord créé.",
+        clientOps: [{ op: "openCreatedItem", args: { itemId: "9", resourceType: "dashboard" } }],
       });
     });
 
@@ -260,13 +259,8 @@ test.describe("UI générative du copilote (#281, ADR 0043)", () => {
   test("alternance copilote -> édition visuelle -> copilote, sans perte", async ({ page }) => {
     await enableCopilot(page);
     const sentConfigs: { layout?: { items: { id: string; props: Doc }[] } }[] = [];
-    await page.route("https://core.test/v1/copilot/turn/stream", async (route) => {
-      const body = route.request().postDataJSON() as {
-        message: string;
-        currentConfig: (typeof sentConfigs)[number];
-      };
-      sentConfigs.push(body.currentConfig);
-      const result = body.message.includes("indicateur")
+    await mockCopilotTurn(page, (message) =>
+      message.includes("indicateur")
         ? {
             reply: "J'ai ajouté un indicateur.",
             clientOps: [{ op: "addWidget", args: { type: "indicator" } }],
@@ -276,12 +270,15 @@ test.describe("UI générative du copilote (#281, ADR 0043)", () => {
             dashboard([
               { id: "g1", widget: "text", x: 0, y: 0, w: 6, h: 2, props: { text: "Synthèse" } },
             ]),
-          );
-      await route.fulfill({
-        status: 200,
-        contentType: "text/event-stream",
-        body: `event: result\ndata: ${JSON.stringify(result)}\n\n`,
-      });
+          ),
+    );
+    // Enregistré après mockCopilotTurn, donc consulté avant lui : relève currentConfig puis passe la main.
+    await page.route("https://core.test/v1/copilot/turn/stream", async (route) => {
+      const body = route.request().postDataJSON() as {
+        currentConfig: (typeof sentConfigs)[number];
+      };
+      sentConfigs.push(body.currentConfig);
+      await route.fallback();
     });
     const selectButtons = page.getByRole("button", { name: /^Sélectionner / });
 

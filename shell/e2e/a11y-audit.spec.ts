@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { fulfillTyped } from "./typedRoute";
 import {
   ADMIN_ME,
   ANALYST_ME,
@@ -665,30 +666,28 @@ test.describe("audit d'accessibilité (axe-core)", () => {
   test("Carte éphémère du copilote (surface générative, ADR 0043 § 9)", async ({ page }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/instance", (route) =>
-      route.fulfill({ json: { readOnly: false, copilotEnabled: true } }),
+      fulfillTyped(route, "/v1/instance", "get", { readOnly: false, copilotEnabled: true }),
     );
     await page.route("https://core.test/v1/extensions*", (route) =>
-      route.fulfill({
-        json: {
-          extensions: [
-            {
-              id: "acme.meteo",
-              tag: "acme-meteo",
-              label: "Météo",
-              moduleUrl: "http://localhost:4174/acme-meteo.js",
-              props: [],
-              events: [],
-              actions: [],
-              defaultSize: { w: 2, h: 2 },
-              permissions: { collections: "all" },
-              sdkVersion: 1,
-              integrity: "sha384-x",
-              connectHosts: ["api.meteo.test"],
-              imgHosts: [],
-              isolation: "sandbox",
-            },
-          ],
-        },
+      fulfillTyped(route, "/v1/extensions", "get", {
+        extensions: [
+          {
+            id: "acme.meteo",
+            tag: "acme-meteo",
+            label: "Météo",
+            moduleUrl: "http://localhost:4174/acme-meteo.js",
+            props: [],
+            events: [],
+            actions: [],
+            defaultSize: { w: 2, h: 2 },
+            permissions: { collections: "all" },
+            sdkVersion: 1,
+            integrity: "sha384-x",
+            connectHosts: ["api.meteo.test"],
+            imgHosts: [],
+            isolation: "sandbox",
+          },
+        ],
       }),
     );
     await mockCopilotTurn(page, () => ({
