@@ -226,3 +226,45 @@ def test_egress_twins_log_their_refusals(caplog, monkeypatch):
         "hôte hors CORE_ROUTING_URL",
         "DSN : hôte porté par un paramètre de pilote, refusé",
     ]
+
+
+def test_security_event_logs_the_route_template_not_the_token(caplog):
+    """Revue S07 : un jeton capacitaire dans le chemin (/public/submit/{token}) ne fuit pas
+    dans l'événement, que le refus vienne de la route (routeur inclus avec préfixe) ou d'un
+    middleware avant routage (path inconnu -> None)."""
+    from fastapi import APIRouter, FastAPI, HTTPException
+    from fastapi.responses import JSONResponse
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    router = APIRouter(prefix="/v1/x")
+
+    @router.post("/{token}/kit")
+    def submit(token: str):
+        raise HTTPException(429)
+
+    @router.get("/open/{n}")
+    def open_(n: int):
+        raise HTTPException(403)
+
+    app.include_router(router)
+
+    @app.get("/y/{token}/kit")
+    def kit(token: str):
+        return {}
+
+    @app.middleware("http")
+    async def limiter(request, call_next):  # comme rate_limit_guard : 429 avant routage
+        if request.url.path.startswith("/y/"):
+            return JSONResponse({}, status_code=429)
+        return await call_next(request)
+
+    app.add_middleware(observability.RequestIdMiddleware)
+    client = TestClient(app)
+    with caplog.at_level(logging.INFO, logger="geostudio.security"):
+        client.post("/v1/x/sekret-token-1/kit")
+        client.get("/v1/x/open/1")
+        client.get("/y/sekret-token-2/kit")
+    events = [r.security for r in caplog.records if r.name == "geostudio.security"]
+    assert [e["path"] for e in events] == ["/v1/x/{token}/kit", "/v1/x/open/{n}", None]
+    assert "sekret" not in json.dumps(events)

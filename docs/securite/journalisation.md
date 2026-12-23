@@ -26,7 +26,7 @@ Logger `geostudio.security`, niveau WARNING, champ JSON `security` (`security_ev
 | `egress.denied` | refus d'une garde d'egress SSRF (`core/app/egress_guard.py`, routage, DSN de pipeline) | `host`, `allowlist`, `reason`, plus l'acteur si la requête en a un |
 
 - `ip` est l'adresse réelle du client derrière un proxy de confiance (`CORE_TRUSTED_PROXIES`).
-- `path` est journalisé **sans** la chaîne de requête (elle peut porter un jeton de partage).
+- `path` : chemin dont chaque paramètre de route est remplacé par son nom (`/v1/public/submit/{token}/kit`), jamais le chemin brut ni la chaîne de requête : des jetons de partage ou de soumission vivent dans le chemin. Refus émis avant le routage (limiteur de débit) : `path` vaut `null`.
 - Les refus d'outils MCP restent dans `audit_log` (`core/app/mcp/tools/harness.py`).
 
 ## Horodatage

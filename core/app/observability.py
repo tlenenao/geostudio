@@ -59,6 +59,22 @@ def security_event(event: str, **fields: Any) -> None:
     _security_logger.warning(event, extra={"security": payload})
 
 
+def _route_template(scope) -> str | None:
+    """Chemin dont chaque paramètre de route est remplacé par son nom
+    (`/v1/public/submit/{token}/kit`), jamais le chemin brut : des jetons capacitaires vivent
+    dans le chemin. Refus avant routage (rate_limit_guard) : paramètres inconnus -> None."""
+    if "endpoint" not in scope:  # posé par le routage
+        return None
+    params = {str(v): "{" + k + "}" for k, v in (scope.get("path_params") or {}).items()}
+    # Par segment : un `id=1` ne réécrit pas `/v1`. Un paramètre `{x:path}` (avec « / ») : remplacé
+    # tel quel.
+    path = "/".join(params.get(seg, seg) for seg in scope["path"].split("/"))
+    for value, placeholder in params.items():
+        if "/" in value:
+            path = path.replace(value, placeholder)
+    return path
+
+
 class RequestIdMiddleware:
     """ASGI pur (pas BaseHTTPMiddleware) : pose X-Request-ID sur la réponse,
     l'attribut `http.request_id` sur le span serveur et le contextvar lu par
@@ -92,7 +108,7 @@ class RequestIdMiddleware:
                         event,
                         status=message["status"],
                         method=scope["method"],
-                        path=scope["path"],  # sans la query string (jetons de partage)
+                        path=_route_template(scope),
                         ip=client[0] if client else None,
                     )
                 headers = [(k, v) for k, v in message.get("headers", []) if k != b"x-request-id"]
