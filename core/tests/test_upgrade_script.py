@@ -46,6 +46,7 @@ case "$*" in
     exit "${FAKE_KC_RC:-0}" ;;
   *"psql -U gis -d gis -Atc"*) echo "${FAKE_GIS_REALM:-0}"; exit 0 ;;
   *"alembic current"*)
+    [ "${FAKE_ALEMBIC_CRASH:-0}" = "1" ] && { echo "KeyError: 'destination_rev'" >&2; exit 1; }
     if [ "${FAKE_ALEMBIC_BEHIND:-0}" = "1" ]; then echo "0210"; else echo "0219 (head)"; fi
     exit 0 ;;
 esac
@@ -213,6 +214,13 @@ def test_upgrade_fails_when_migrations_are_not_at_head(upgrade_workdir):
     assert result.returncode == 1
     assert "migrations ne sont pas à la tête" in result.stderr
     assert "2026-07-24-restauration-sauvegardes.md" in result.stderr
+
+
+def test_upgrade_shows_why_alembic_current_failed(upgrade_workdir):
+    # L'échec de `alembic current` était masqué (2>/dev/null) : le log CI ne disait rien.
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_ALEMBIC_CRASH="1")
+    assert result.returncode == 1
+    assert "KeyError: 'destination_rev'" in result.stderr
 
 
 def _prev_files(work):
