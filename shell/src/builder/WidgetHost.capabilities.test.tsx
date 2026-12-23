@@ -2,6 +2,7 @@
 // B07 (spec C0 § 6) : WidgetHost branche sélection, événements et actions du manifeste
 // sur le filtrage croisé et le bus existants (aucun canal nouveau).
 import { act, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { registerWidget, _resetRegistry } from "./registry";
 import { WidgetHost } from "./WidgetHost";
@@ -185,4 +186,32 @@ test("an extension's adapted manifest is not served a typed payload", () => {
   );
   bus.emit("src", "e", { a: "not typed" });
   expect(received).toEqual([{ a: "not typed" }]);
+});
+
+test("manifests arriving after the first render do not remount the widget", () => {
+  let mounts = 0;
+  registerWidget({
+    type: "probe",
+    label: "Probe",
+    defaultProps: {},
+    defaultSize: { w: 2, h: 2 },
+    PropsPanel: () => <div />,
+    Component: () => {
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return <div>probe</div>;
+    },
+  });
+  const tree = (m: ComponentManifest | undefined) => (
+    <AnalyticsContextProvider interactions="auto" initialState={seeded}>
+      <WidgetManifestsContext.Provider value={m ? { probe: m } : {}}>
+        <WidgetHost item={item("w1", "probe")} mode="runtime" />
+      </WidgetManifestsContext.Provider>
+    </AnalyticsContextProvider>
+  );
+  const { rerender } = render(tree(undefined));
+  rerender(tree(manifest({ emits: true, consumes: true })));
+  rerender(tree(manifest({ emits: false, consumes: false })));
+  expect(mounts).toBe(1);
 });

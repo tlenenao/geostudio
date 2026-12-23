@@ -140,12 +140,15 @@ function WidgetBodyImpl({
       />
     </WidgetErrorBoundary>
   );
-  const body = selection ? (
-    <AnalyticsSelectionScope emits={selection.emits} consumes={selection.consumes}>
+  // Portée toujours présente (transparente à vrai/vrai) : le catalogue de manifestes arrive
+  // après le premier rendu, une enveloppe conditionnelle remonterait alors chaque widget.
+  const body = (
+    <AnalyticsSelectionScope
+      emits={selection?.emits ?? true}
+      consumes={selection?.consumes ?? true}
+    >
       {widget}
     </AnalyticsSelectionScope>
-  ) : (
-    widget
   );
   // Lignes du contexte précédent gardées pendant le rechargement : signalées, jamais présentées
   // comme courantes.
