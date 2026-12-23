@@ -437,6 +437,62 @@ test("REV-271 : getDatasetConfig expose la version, saveDatasetConfig l'envoie e
   expect("baseVersion" in body.dataset).toBe(false);
 });
 
+test("DATA-13 : ratio et dimensions survivent au rechargement et partent résolus dans l'agrégat", async () => {
+  const dataset = {
+    source: "collection",
+    collectionId: "villes",
+    columns: {},
+    metrics: {
+      pop: { field: "pop", agg: "sum" },
+      surf: { field: "surface", agg: "sum" },
+      densite: { agg: "ratio", numerator: "pop", denominator: "surf" },
+    },
+    dimensions: { mois: { field: "jour", bucket: "month" } },
+  };
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/ds-r", () =>
+      HttpResponse.json({
+        id: "cfg-r",
+        itemId: "ds-r",
+        kind: "dataset",
+        config: { version: 1, kind: "dataset", dataset },
+      }),
+    ),
+  );
+  const client = makeClient();
+  const cfg = await client.getDatasetConfig("ds-r");
+  expect(cfg.dimensions).toEqual(dataset.dimensions);
+  expect(cfg.metrics?.densite).toEqual(dataset.metrics.densite);
+  let posted: Record<string, unknown> | undefined;
+  server.use(
+    http.post("https://core.test/v1/collections/villes/aggregate", async ({ request }) => {
+      posted = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ categoryKey: "jour", rows: [] });
+    }),
+  );
+  await client.queryDataSource({
+    id: "s",
+    type: "statistics",
+    service: "core",
+    layer: "",
+    datasetId: "ds-r",
+    query: { dimensions: ["mois"], measures: [{ metric: "densite" }] },
+  });
+  expect(posted).toMatchObject({
+    groupBy: "jour",
+    bucket: "month",
+    measures: [
+      {
+        agg: "ratio",
+        label: "densite",
+        numerator: { field: "pop", agg: "sum" },
+        denominator: { field: "surface", agg: "sum" },
+      },
+    ],
+  });
+  expect(posted!.filters).toBeUndefined();
+});
+
 test("DATA-13 : le filtre du dataset survit au rechargement et s'applique à l'agrégat, /items et l'export", async () => {
   server.use(
     http.get("https://core.test/v1/configs/by-item/ds-f", () =>

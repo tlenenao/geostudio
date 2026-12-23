@@ -331,4 +331,8 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "mapGpkg.export": "Export as GeoPackage",
   "mapGpkg.savedOnly": "The export covers the saved version of the map.",
   "mapGpkg.failed": "GeoPackage export failed.",
+  "datasetRatio.agg": "Ratio (metric ÷ metric)",
+  "datasetRatio.numeratorAria": "Numerator of metric {key}",
+  "datasetRatio.denominatorAria": "Denominator of metric {key}",
+  "datasetRatio.termPlaceholder": "— metric —",
 };

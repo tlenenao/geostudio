@@ -375,6 +375,11 @@ export const misc = {
   "mapGpkg.export": "Exporter en GeoPackage",
   "mapGpkg.savedOnly": "L'export porte sur la version enregistrée de la carte.",
   "mapGpkg.failed": "Échec de l'export GeoPackage.",
+  // DATA-13 : métrique dérivée (ratio) d'un dataset
+  "datasetRatio.agg": "Ratio (métrique ÷ métrique)",
+  "datasetRatio.numeratorAria": "Numérateur de la métrique {key}",
+  "datasetRatio.denominatorAria": "Dénominateur de la métrique {key}",
+  "datasetRatio.termPlaceholder": "— métrique —",
 } as const;
 
 registerMessages(misc);

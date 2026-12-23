@@ -53,6 +53,12 @@ def test_alert_query_rejects_groupby():
         BuilderConfig.model_validate(_base_alert(query={"groupBy": "region", "agg": "count"}))
 
 
+def test_alert_query_rejects_dimensions():
+    """DATA-13 : `dimensions` devient un groupBy à l'évaluation, refusé comme lui."""
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(query={"dimensions": ["zone"], "agg": "count"}))
+
+
 def test_alert_query_accepts_several_measures_for_a_composite_threshold():
     # K05 : seuil composé — chaque mesure est liée par son libellé dans la condition.
     config = BuilderConfig.model_validate(

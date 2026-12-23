@@ -103,8 +103,9 @@ def setup(pg_engine, monkeypatch, tmp_path):
         conn.execute(
             text(
                 'DROP TABLE IF EXISTS k1_target, "k1_target__rejected"; '
-                "TRUNCATE entity_history, collection_shares, group_members, groups, items, "
-                "configs, config_revisions, collections, audit_log, users, tenants CASCADE"
+                "TRUNCATE outbox, outbound_webhooks, entity_history, collection_shares, "
+                "group_members, groups, items, configs, config_revisions, collections, "
+                "audit_log, users, tenants CASCADE"
             )
         )
 
@@ -176,6 +177,34 @@ def test_upsert_is_idempotent_and_updates_changed_rows(setup):
     assert (
         s.execute(text("SELECT feature_count FROM collections WHERE id='k1_target'")).scalar() == 5
     )
+
+
+@pytest.mark.postgis
+def test_writer_emits_one_aggregated_feature_changed_per_run(setup):
+    """REV-550 (GEO-22) : `writer.collection` émet UN `feature.changed` agrégé par run."""
+    from app.outbox.models import OutboundWebhook
+
+    s, tenant, user, _ = setup
+    s.add(
+        OutboundWebhook(
+            id="h-bulk", tenant_id=tenant.id, url="https://example.invalid/h",
+            event_types=["feature.changed"], secret_name="x", created_by=user.id,
+        )
+    )  # fmt: skip
+    s.commit()
+    rows = [(f"c{i}", f"n{i}", i) for i in range(5)]
+    _run(setup, rows, _UPSERT)
+    _run(setup, rows, _UPSERT)  # 2e run : rien ne change, aucun événement
+    rows[2] = ("c2", "renamed", 22)
+    _run(setup, rows, _UPSERT, run_id="run-3")
+    got = s.execute(text("SELECT payload FROM outbox ORDER BY created_at")).scalars().all()
+    keys = ("event", "collectionId", "fid", "op", "source", "inserted", "updated", "runId")
+    assert [{k: p[k] for k in keys} for p in got] == [
+        {"event": "feature.changed", "collectionId": "k1_target", "fid": None, "op": "bulk",
+         "source": "pipeline", "inserted": 5, "updated": 0, "runId": "run-1"},
+        {"event": "feature.changed", "collectionId": "k1_target", "fid": None, "op": "bulk",
+         "source": "pipeline", "inserted": 0, "updated": 1, "runId": "run-3"},
+    ]  # fmt: skip
 
 
 @pytest.mark.postgis

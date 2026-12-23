@@ -53,6 +53,16 @@
             "title": "Agg",
             "type": "string"
           },
+          "denominator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AggregateTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "field": {
             "anyOf": [
               {
@@ -85,6 +95,16 @@
               }
             ],
             "title": "Metric"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AggregateTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "p": {
             "anyOf": [
@@ -164,6 +184,20 @@
               }
             ],
             "title": "Bucket"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
           },
           "field": {
             "anyOf": [
@@ -364,6 +398,40 @@
           "rows"
         ],
         "title": "AggregateResponse",
+        "type": "object"
+      },
+      "AggregateTerm": {
+        "description": "DATA-13 : terme (num\u00e9rateur/d\u00e9nominateur) d'une mesure `ratio`.",
+        "properties": {
+          "agg": {
+            "default": "count",
+            "title": "Agg",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "p": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P"
+          }
+        },
+        "title": "AggregateTerm",
         "type": "object"
       },
       "AlertChannelEmail": {
@@ -4060,12 +4128,80 @@
         "title": "DatasetCrossFilterLinkSpatial",
         "type": "object"
       },
+      "DatasetDimension": {
+        "description": "DATA-13 : dimension nomm\u00e9e d'un dataset (axe d'analyse r\u00e9utilisable), r\u00e9solue en\ngroupBy (+ bucket temporel) par app.analytics.aggregate.resolve_dimensions.",
+        "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "quarter",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "field": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "DatasetDimension",
+        "type": "object"
+      },
       "DatasetMetric": {
         "description": "REV-119 / GAP-25 : m\u00e9trique nomm\u00e9e d'un dataset (field + agg, r\u00e9solue en\n`AggregateMeasure` avant ex\u00e9cution ; pas de CEL libre : un seul moteur).",
         "properties": {
           "agg": {
             "title": "Agg",
             "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
           },
           "description": {
             "anyOf": [
@@ -4110,6 +4246,17 @@
               }
             ],
             "title": "Label"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
           },
           "p": {
             "anyOf": [
@@ -4191,6 +4338,13 @@
             },
             "title": "Crossfilterlinks",
             "type": "array"
+          },
+          "dimensions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DatasetDimension"
+            },
+            "title": "Dimensions",
+            "type": "object"
           },
           "filters": {
             "additionalProperties": {

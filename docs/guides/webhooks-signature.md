@@ -84,15 +84,16 @@ créateur limité géographiquement sur une collection ne reçoit pas son `featu
 | `item.updated` | `itemId`, `resourceType` | modification d'un item |
 | `item.deleted` | `itemId` | suppression d'un item |
 | `item.published` | `itemId`, `resourceType` | passage de non publié à publié (pas de répétition) |
-| `feature.changed` | `collectionId`, `fid`, `op` (`create`/`update`/`restore`/`delete`) | écriture d'une entité : API OGC Features, formulaire, soumission approuvée, cascade de relation |
+| `feature.changed` | `collectionId`, `fid`, `op` (`create`/`update`/`restore`/`delete`, ou `bulk` : voir plus bas) | écriture d'une entité : API OGC Features, formulaire, soumission approuvée, cascade de relation |
 | `alert.fired` | `itemId` | une règle d'alerte passe à `firing` (sans la valeur mesurée) |
 | `pipeline.run.finished` | voir ADR 0027 | fin d'un run de pipeline |
 | `submission.pending` | voir ADR 0027 | soumission publique en attente |
 
-Limite : les écritures en masse (import en ajout, `writer.collection`) n'émettent pas
-`feature.changed` (un événement par ligne saturerait l'outbox). Pour `writer.collection`,
-abonnez-vous à `pipeline.run.finished` ; un import en ajout n'est pas un run de pipeline et
-n'émet aucun événement : suivez son job (notification in-app) puis relisez la collection.
+Écritures en masse (import en ajout, `writer.collection`) : un seul `feature.changed` agrégé par
+import ou par run (un événement par ligne saturerait l'outbox), avec `fid: null`, `op: "bulk"`,
+`source` (`import`/`pipeline`), les compteurs `inserted`/`updated`/`deleted` et `runId` (run de
+pipeline, sinon `null`). Rien n'est émis si aucune ligne n'a changé. Relisez la collection pour
+connaître les entités concernées.
 
 ## Migration
 

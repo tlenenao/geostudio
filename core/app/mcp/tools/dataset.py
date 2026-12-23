@@ -14,6 +14,7 @@ from app.auth.dependency import is_read_only_mode
 from app.configs.schemas import (
     BuilderConfig,
     DatasetColumnMeta,
+    DatasetDimension,
     DatasetMetric,
     DatasetPayload,
 )
@@ -42,12 +43,16 @@ def register(server: FastMCP, session_factory) -> None:
         timeField: str | None = None,
         reactsToExtent: bool = False,
         metrics: dict[str, DatasetMetric] | None = None,
+        dimensions: dict[str, DatasetDimension] | None = None,
         filters: dict[str, str] | None = None,
     ) -> ItemRead:
         """Create a shared dataset (source collection or arcgis) — mirrors
         POST /configs with kind="dataset" (the path
         itemClient.ts::createDatasetItem uses). SP-14l. `filters` (DATA-13) is a
-        presentation filter (equality, __in, __gte, __lte), never an access boundary."""
+        presentation filter (equality, __in, __gte, __lte), never an access boundary.
+        `metrics` may hold derived ratios ({agg: "ratio", numerator, denominator} = keys
+        of simple metrics) ; `dimensions` are named group-by axes (field + optional time
+        bucket), queried with `dimensions: [key]` instead of groupBy."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         access_token = get_access_token()
@@ -61,6 +66,7 @@ def register(server: FastMCP, session_factory) -> None:
                 timeField=timeField,
                 reactsToExtent=reactsToExtent,
                 metrics=metrics or {},
+                dimensions=dimensions or {},
                 filters=filters or {},  # DATA-13 : filtre de présentation, pas d'accès
             )
             config = BuilderConfig(kind="dataset", dataset=payload)

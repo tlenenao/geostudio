@@ -70,7 +70,46 @@ def test_unknown_or_other_tenant_dataset_is_refused(core_db):
     assert len(reasons) == 1 and "introuvable" in reasons[0]
 
 
-def test_named_metric_measure_is_refused_with_explicit_reason(core_db):
+def test_named_metrics_and_dimensions_are_folded_into_the_frozen_source(core_db):
+    """DATA-13 : métriques nommées (dont ratio) et dimensions réécrites en requête explicite."""
+    with factories.session_factory(core_db)() as s:
+        tenant, owner = _owner(s)
+        ds = _dataset(
+            s,
+            tenant,
+            owner,
+            {
+                "source": "collection",
+                "collectionId": "col-1",
+                "sourcePipelineId": "pipe-1",  # dataset alimenté par pipeline : exportable
+                "metrics": {
+                    "pop": {"field": "pop", "agg": "sum"},
+                    "n": {"agg": "count"},
+                    "moy": {"agg": "ratio", "numerator": "pop", "denominator": "n"},
+                },
+                "dimensions": {"mois": {"field": "jour", "bucket": "month"}},
+            },
+        )
+        app = _app(ds)
+        app.dataSources[0].type = "statistics"
+        app.dataSources[0].query = {"dimensions": ["mois"], "measures": [{"metric": "moy"}]}
+        cfg, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=app)
+    assert reasons == []
+    assert cfg.dataSources[0].query == {
+        "groupBy": "jour",
+        "bucket": "month",
+        "measures": [
+            {
+                "agg": "ratio",
+                "label": "moy",
+                "numerator": {"field": "pop", "agg": "sum"},
+                "denominator": {"agg": "count"},
+            }
+        ],
+    }
+
+
+def test_unknown_named_metric_is_refused_with_explicit_reason(core_db):
     with factories.session_factory(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "collection", "collectionId": "col-1"})
@@ -78,7 +117,7 @@ def test_named_metric_measure_is_refused_with_explicit_reason(core_db):
         app.dataSources[0].type = "statistics"
         app.dataSources[0].query = {"measures": [{"metric": "total_pop"}]}
         _, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=app)
-    assert len(reasons) == 1 and "s1" in reasons[0] and "métriques nommées" in reasons[0]
+    assert len(reasons) == 1 and "s1" in reasons[0] and "total_pop" in reasons[0]
 
 
 def test_dataset_filter_is_folded_into_the_frozen_source(core_db):

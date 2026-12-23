@@ -47,7 +47,7 @@ def mask_snapshot(snap: dict | None, masked_fields: frozenset[str]) -> dict | No
 
 
 def _emit_feature_changed(
-    session: Session, tenant_id: str, collection_id: str, fid: str, op: str
+    session: Session, tenant_id: str, collection_id: str, fid: str | None, op: str, **extra: object
 ) -> None:
     """GEO-22 : une ligne d'outbox par webhook abonné, dans la même transaction (ADR 0027).
     P5 : seulement si le créateur du webhook peut lire la collection (identifiants seuls
@@ -62,10 +62,40 @@ def _emit_feature_changed(
         session,
         tenant_id=tenant_id,
         event_type="feature.changed",
-        payload={"collectionId": collection_id, "fid": fid, "op": op},
+        payload={"collectionId": collection_id, "fid": fid, "op": op, **extra},
         only_if=creator_can_read(
             session, collections_repo.get_access_facts(col), "collection", table_name=col.table_name
         ),
+    )
+
+
+def emit_bulk_changed(
+    session: Session,
+    *,
+    tenant_id: str,
+    collection_id: str,
+    source: str,
+    inserted: int = 0,
+    updated: int = 0,
+    deleted: int = 0,
+    run_id: str | None = None,
+) -> None:
+    """REV-550 : une écriture en masse (import en ajout, `writer.collection`) émet UN
+    `feature.changed` agrégé (`op: "bulk"`, `fid: null`, compteurs) plutôt qu'un par ligne,
+    qui saturerait l'outbox. Rien si aucune ligne n'a changé."""
+    if not (inserted or updated or deleted):
+        return
+    _emit_feature_changed(
+        session,
+        tenant_id,
+        collection_id,
+        None,
+        "bulk",
+        source=source,
+        inserted=inserted,
+        updated=updated,
+        deleted=deleted,
+        runId=run_id,
     )
 
 

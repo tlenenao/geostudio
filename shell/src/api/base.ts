@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type {
   CrossFilterLink,
+  DatasetDimension,
   DatasetMetric,
   DataRecord,
   DatasetColumnMeta,
@@ -216,6 +217,7 @@ export type ResolvedDataset = {
   reactsToExtent: boolean;
   crossFilterLinks: CrossFilterLink[];
   metrics: Record<string, DatasetMetric>;
+  dimensions: Record<string, DatasetDimension>;
   // DATA-13 : filtre de présentation du dataset, appliqué avec ses métriques.
   filters: Record<string, string>;
   sourcePipelineId: string | null;
@@ -456,18 +458,7 @@ export function createBase(opts: {
     const data = await request<{
       version?: number;
       config?: {
-        dataset?: {
-          source: "collection" | "arcgis";
-          collectionId?: string | null;
-          arcgisItemId?: string | null;
-          columns?: Record<string, DatasetColumnMeta>;
-          timeField?: string | null;
-          reactsToExtent?: boolean;
-          crossFilterLinks?: CrossFilterLink[];
-          metrics?: Record<string, DatasetMetric>;
-          filters?: Record<string, string>;
-          sourcePipelineId?: string | null;
-        } | null;
+        dataset?: (Partial<ResolvedDataset> & Pick<ResolvedDataset, "source">) | null;
       };
     }>("GET", `/configs/by-item/${pk}`);
     const dataset = data.config?.dataset;
@@ -481,6 +472,7 @@ export function createBase(opts: {
       reactsToExtent: dataset.reactsToExtent ?? false,
       crossFilterLinks: dataset.crossFilterLinks ?? [],
       metrics: dataset.metrics ?? {},
+      dimensions: dataset.dimensions ?? {},
       filters: dataset.filters ?? {},
       sourcePipelineId: dataset.sourcePipelineId ?? null,
       version: data.version,

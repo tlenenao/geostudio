@@ -163,6 +163,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   verified callers of a tenant; budgets are listed in Settings > Infrastructure (`rateLimits` in `GET /admin/usage`).
   Config reads by item (`/configs/by-item`, `/public/configs/by-item`) get their own `config-read` budget
   (300/min) and no longer serve a deprecated item anonymously.
+- **Dataset semantic layer (DATA-13, REV-547)**: derived `ratio` metrics (`numerator`/`denominator` = simple
+  metrics, null on a zero denominator, also as an inline `{agg: "ratio"}` aggregate measure), named `dimensions`
+  (field + optional time bucket, queried with `dimensions: [key]`), and app export of statistics sources using
+  named metrics or dimensions (resolved into explicit measures at freeze time); ArcGIS datasets stay non-exportable.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
@@ -195,6 +199,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   offline (read-only by default), across S3 retention archives (`--archive-dir`, chain must start at seq 1) and
   against externally kept anchors from a previous run (`--anchors`, detects tail truncation or a full rewrite);
   exit code 1 on any break. Runbook `docs/runbooks/2026-12-23-verification-journal-audit.md`.
+
+- **Bulk writes notify webhooks (GEO-22, REV-550)**: an append import or a `writer.collection` run now emits one
+  aggregated `feature.changed` (`op: "bulk"`, `fid: null`, `source`, `inserted`/`updated`/`deleted`, `runId`),
+  same creator read filter as per-feature events; nothing when no row changed.
 
 ### Changed
 

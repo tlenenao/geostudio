@@ -613,6 +613,16 @@ def write_rows(
                 ),
                 {"d": delta, "i": collection.id},
             )
+    history.emit_bulk_changed(
+        session,
+        tenant_id=tenant_id,
+        collection_id=collection.id,
+        source="pipeline",
+        inserted=res.inserted,
+        updated=res.updated,
+        deleted=res.deleted + (res.replace_purged or 0),  # `replace` : la purge compte
+        run_id=run_id,
+    )
     return res
 
 
