@@ -22,15 +22,16 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.collections.access import get_collection_for_read
+from app.collections.deps import get_introspector
 from app.collections.introspection import TableInfo, TableNotFound, hide_sensitive_columns
-from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
 from app.features import tile_cache
-from app.features.routes import get_masked_for_user, get_rls_scope
+from app.features.deps import get_masked_for_user, get_rls_scope
 from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
 from app.sql_ident import quote_ident

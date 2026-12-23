@@ -12,16 +12,12 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
 from app.auth.dependency import is_read_only_mode
+from app.collections.deps import get_introspector
 from app.collections.sensitive import has_sensitive_privilege
 from app.db import request_scoped_session
+from app.features.deps import get_features_repo
 from app.features.rls import rls_scope
-from app.features.routes import (
-    _get_writable,
-    get_features_repo,
-    get_introspector,
-    insert_feature_core,
-    replace_feature_core,
-)
+from app.features.writes import _get_writable, insert_feature_core, replace_feature_core
 from app.mcp.tools.identity import http_exception_to_value_error, resolve_actor, user_geo_limits
 from app.mcp.tools.write_tools import write_tool
 from app.relations.service import RelationHooks

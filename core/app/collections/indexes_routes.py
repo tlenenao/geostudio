@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.collections.deps import get_introspector
 from app.collections.geo_limits_routes import admin_collection
 from app.collections.models import CollectionIndex
-from app.collections.routes import get_introspector
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError

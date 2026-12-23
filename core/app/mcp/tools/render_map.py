@@ -16,13 +16,13 @@ from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP, Image
 
+from app.collections.access import get_collection_for_read
 from app.collections.introspection import (
     TableNotFound,
     UnsupportedTable,
     hide_sensitive_columns,
 )
 from app.collections.introspection_pg import introspect_table
-from app.collections.routes import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.configs import repository as configs_repo
 from app.db import request_scoped_session

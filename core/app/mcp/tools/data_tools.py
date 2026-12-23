@@ -16,11 +16,11 @@ from mcp.server.fastmcp import Context, FastMCP
 from app.analytics.export import export_job_max
 from app.auth.dependency import is_raster_enabled, is_read_only_mode
 from app.bbox import parse_bbox_floats
+from app.collections.access import get_collection_for_read
 from app.collections.ddl import apply_collection_ddl
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.introspection_pg import introspect_table
 from app.collections.provisioning import create_empty_collection
-from app.collections.routes import get_collection_for_read
 from app.collections.schemas import EmptyCollectionCreate
 from app.collections.sensitive import may_read_sensitive
 from app.dataexport.routes import start_export
@@ -28,8 +28,9 @@ from app.db import request_scoped_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.features import repository as features_repository
+from app.features.analytics_routes import EXPORT_FORMATS_ITEMS
+from app.features.deps import get_masked_for_user
 from app.features.rls import rls_scope
-from app.features.routes import EXPORT_FORMATS_ITEMS, get_masked_for_user
 from app.mcp.tools.identity import (
     McpToolError,
     http_exception_to_value_error,

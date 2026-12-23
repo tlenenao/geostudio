@@ -22,15 +22,16 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
+from app.collections.access import get_collection_for_read
+from app.collections.deps import get_introspector
 from app.collections.introspection import hide_sensitive_columns
-from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, can_read_item, get_share_link_actor, read_tenant_id
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import get_features_repo, get_masked_for_user, get_rls_scope
+from app.features.deps import get_features_repo, get_masked_for_user, get_rls_scope
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import (
     ensure_uploads_bucket,

@@ -10,6 +10,7 @@ from app.auth.dependency import get_current_user, get_current_user_optional
 from app.collections import routes as collections_routes
 from app.collections.introspection import ColumnInfo, TableInfo, TableNotFound
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
+from app.features import analytics_routes
 from app.features import routes as features_routes
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
@@ -330,7 +331,7 @@ def test_aggregate_reports_lake_freshness_and_pending(env):
 def test_aggregate_lag_bytes_reserved_to_privileged_users(env, monkeypatch):
     """REV-280f : le retard du slot est global a l'instance, pas expose a un anonyme."""
     app, client, admin, regular, _tmp, _t = env
-    monkeypatch.setattr(features_routes, "lake_lag_bytes", lambda session: 123)
+    monkeypatch.setattr(analytics_routes, "lake_lag_bytes", lambda session: 123)  # Q03
     col = _register(app, client, admin, public=True)
     url = f"/v1/collections/{col['id']}/aggregate"
     assert client.post(url, json={"agg": "count"}).json()["lagBytes"] == 123  # admin

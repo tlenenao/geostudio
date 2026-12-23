@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collections import repository as collections_repo
-from app.collections.routes import get_collection_for_read
+from app.collections.access import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.dataexport import repository as repo
 from app.dataexport.jobs import exports_bucket, run_collection_export

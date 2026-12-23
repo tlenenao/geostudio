@@ -1325,8 +1325,8 @@
    "app.attachments.routes.get_entity_checker",
    "app.auth.routes.get_provider_host_resolver",
    "app.db.get_session",
-   "app.features.routes.get_export_job_starter",
-   "app.features.routes.get_relation_hooks"
+   "app.features.deps.get_export_job_starter",
+   "app.features.deps.get_relation_hooks"
   ]
  },
  "all_on": {
@@ -2868,11 +2868,11 @@
    "app.attachments.routes.get_entity_checker",
    "app.attachments.routes.get_s3_client",
    "app.auth.routes.get_provider_host_resolver",
-   "app.collections.routes.get_s3_client",
+   "app.collections.deps.get_s3_client",
    "app.db.get_session",
    "app.export.routes.get_exports_bucket",
-   "app.features.routes.get_export_job_starter",
-   "app.features.routes.get_relation_hooks",
+   "app.features.deps.get_export_job_starter",
+   "app.features.deps.get_relation_hooks",
    "app.ingestion.routes.get_s3_client",
    "app.ingestion.routes.get_uploads_bucket",
    "app.instance.routes.get_s3_client",

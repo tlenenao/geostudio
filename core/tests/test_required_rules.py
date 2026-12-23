@@ -57,7 +57,7 @@ def test_every_write_path_goes_through_validate_for_write():
     # les chemins d'écriture partagent le même point d'entrée : un seul endroit à garder
     root = Path(__file__).resolve().parent.parent / "app"
     for rel in (
-        "features/routes.py",
+        "features/writes.py",
         "public_submit/routes.py",
         "ingestion/importer.py",
         "pipelines/collection_writer.py",

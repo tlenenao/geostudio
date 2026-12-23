@@ -19,9 +19,9 @@ from app.analytics.export import (
 )
 from app.auth.dependency import is_read_only_mode
 from app.collections import repository as collections_repo
+from app.collections.access import get_collection_for_read
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.introspection_pg import introspect_table
-from app.collections.routes import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.dataexport import repository as repo
 from app.dataexport.models import CollectionExportJob

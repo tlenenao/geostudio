@@ -13,12 +13,13 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.collections.access import get_readable_collection
+from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable
 from app.collections.repository import list_visible_collections
-from app.collections.routes import get_introspector, get_readable_collection
 from app.db import get_session
 from app.dcat import serializers
-from app.features.routes import get_rls_scope
+from app.features.deps import get_rls_scope
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.stac.extent import rls_scoped_bbox_4326

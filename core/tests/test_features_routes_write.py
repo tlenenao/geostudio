@@ -15,6 +15,7 @@ from app.collections.introspection import ColumnInfo, TableInfo, TableNotFound
 from app.collections.repository import get_collection
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.features import routes as features_routes
+from app.features import write_routes
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
@@ -302,7 +303,7 @@ def test_feature_writes_use_the_collection_tenant_not_the_actor_tenant(env, monk
             owner_id=col.owner_id,
         )
 
-    monkeypatch.setattr(features_routes, "_get_writable", _fake_get_writable)
+    monkeypatch.setattr(write_routes, "_get_writable", _fake_get_writable)  # Q03
 
     assert client.post("/v1/collections/incidents/items", json=VALID).status_code == 201
     assert client.put("/v1/collections/incidents/items/1", json=VALID).status_code == 204

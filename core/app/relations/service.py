@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 from app.attachments import repository as attachments_repo
 from app.audit.writer import write_audit
 from app.collections import repository as collections_repo
+from app.collections.access import get_readable_collection
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.introspection_pg import introspect_table
 from app.collections.models import Collection
-from app.collections.routes import get_readable_collection
 from app.collections.sensitive import may_read_sensitive
 from app.error_codes import ErrorCode
 from app.errors import ApiError, ValidationHTTPException

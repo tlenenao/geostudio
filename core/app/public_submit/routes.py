@@ -39,24 +39,19 @@ from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collect import pow as collect_pow
 from app.collect.kit import build_kit, if_none_match_hits
+from app.collections.deps import get_introspector
 from app.collections.domains import with_attribute_rules
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.models import Collection
 from app.collections.repository import get_collection
-from app.collections.routes import get_introspector
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import (
-    _get_writable,
-    _raise_if_outside_geo_limit,
-    _snapshot,
-    _validation_error,
-    get_features_repo,
-    get_rls_scope,
-)
+from app.features.deps import get_features_repo, get_rls_scope
+from app.features.params import _validation_error
 from app.features.validation import validate_for_write
+from app.features.writes import _get_writable, _raise_if_outside_geo_limit, _snapshot
 from app.history import service as history
 from app.ingestion.storage import ensure_uploads_bucket
 from app.public_submit import service
