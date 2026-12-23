@@ -7,7 +7,7 @@ Tâche 7, documentée dans le message de commit)."""
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
@@ -175,8 +175,9 @@ class PurgeReceiptResponse(BaseModel):
     requestedByUserId: str
     requestedAt: str
     completedAt: str | None = None  # None tant que la purge n'est pas terminée
-    counts: dict[str, Any]
-    status: str = "done"
+    counts: dict[str, int]
+    # REV-344 : pending (verrou de la route) → running (job) → done/failed.
+    status: Literal["pending", "running", "done", "failed"] = "done"
     error: str | None = None
 
 

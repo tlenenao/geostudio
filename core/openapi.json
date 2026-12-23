@@ -4886,6 +4886,14 @@
             "title": "Resulturl"
           },
           "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "error",
+              "cancel_requested",
+              "cancelled"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -7342,9 +7350,22 @@
           "bbox": {
             "anyOf": [
               {
-                "items": {
-                  "type": "number"
-                },
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
                 "type": "array"
               },
               {
@@ -7420,6 +7441,21 @@
             "type": "string"
           },
           "resourceType": {
+            "enum": [
+              "app",
+              "dashboard",
+              "map",
+              "site",
+              "dataset",
+              "external",
+              "bookmark",
+              "pipeline",
+              "alert",
+              "report",
+              "tileset3d",
+              "terrain3d",
+              "raster"
+            ],
             "title": "Resourcetype",
             "type": "string"
           },
@@ -9329,6 +9365,21 @@
           "itemResourceType": {
             "anyOf": [
               {
+                "enum": [
+                  "app",
+                  "dashboard",
+                  "map",
+                  "site",
+                  "dataset",
+                  "external",
+                  "bookmark",
+                  "pipeline",
+                  "alert",
+                  "report",
+                  "tileset3d",
+                  "terrain3d",
+                  "raster"
+                ],
                 "type": "string"
               },
               {
@@ -9342,6 +9393,21 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "ingestion",
+              "pipeline",
+              "export",
+              "appexport",
+              "report",
+              "alert",
+              "harvest",
+              "tileset3d",
+              "terrain3d",
+              "raster",
+              "data_export",
+              "submission",
+              "webhook_disabled"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -9357,6 +9423,10 @@
             "title": "Readat"
           },
           "status": {
+            "enum": [
+              "success",
+              "failure"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -10346,7 +10416,9 @@
             "title": "Completedat"
           },
           "counts": {
-            "additionalProperties": true,
+            "additionalProperties": {
+              "type": "integer"
+            },
             "title": "Counts",
             "type": "object"
           },
@@ -10375,6 +10447,12 @@
           },
           "status": {
             "default": "done",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -10870,6 +10948,34 @@
         "title": "RejectBody",
         "type": "object"
       },
+      "RelatedFeature": {
+        "additionalProperties": true,
+        "description": "REV-464 : entit\u00e9 GeoJSON li\u00e9e ; `type`/`geometry` passent tels quels (extra).",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "title": "Properties",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "properties"
+        ],
+        "title": "RelatedFeature",
+        "type": "object"
+      },
       "RelatedRecords": {
         "properties": {
           "collectionId": {
@@ -10886,8 +10992,7 @@
           },
           "features": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/RelatedFeature"
             },
             "title": "Features",
             "type": "array"
@@ -10916,7 +11021,8 @@
           "direction",
           "collectionId",
           "features",
-          "numberReturned"
+          "numberReturned",
+          "numberMatched"
         ],
         "title": "RelatedRecords",
         "type": "object"
@@ -11216,6 +11322,15 @@
             "title": "Resulturl"
           },
           "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "error",
+              "cancel_requested",
+              "cancelled",
+              "unknown"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -11661,6 +11776,16 @@
             "title": "Startedat"
           },
           "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "succeeded_with_rejects",
+              "failed",
+              "cancel_requested",
+              "cancelled",
+              "retrying"
+            ],
             "title": "Status",
             "type": "string"
           }

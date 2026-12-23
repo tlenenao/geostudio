@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Cardinality = Literal["one_to_one", "one_to_many", "many_to_many"]
 
@@ -33,10 +33,18 @@ class RelationOut(BaseModel):
     onDelete: Literal["restrict", "cascade"]
 
 
+class RelatedFeature(BaseModel):
+    """REV-464 : entité GeoJSON liée ; `type`/`geometry` passent tels quels (extra)."""
+
+    model_config = ConfigDict(extra="allow")
+    id: str | int
+    properties: dict[str, Any]
+
+
 class RelatedRecords(BaseModel):
     relation: RelationOut
     direction: Literal["children", "parents"]
     collectionId: str  # collection des enregistrements liés
-    features: list[dict]
+    features: list[RelatedFeature]
     numberReturned: int
-    numberMatched: int | None = None
+    numberMatched: int | None  # None : total inconnu (pas de comptage)

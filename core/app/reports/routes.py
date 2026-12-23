@@ -4,6 +4,8 @@ entièrement par les routes génériques /configs (kind="report"), comme pour
 AlertRule/Pipeline ; ce module ne porte que l'unique lecture sur mesure,
 reproduisant GET /alerts/{id}/evaluations."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -13,6 +15,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.export import repository as export_repo
+from app.export.repository import ExportStatus
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
 from app.items import repository as items_repo
@@ -28,7 +31,8 @@ _RUNS_MAX_LIMIT = 1000
 
 class ReportRunStatus(BaseModel):
     id: str
-    status: str
+    # statut de l'export_job derrière le run ; `unknown` si ce job a disparu.
+    status: Literal[ExportStatus, "unknown"]
     resultUrl: str | None
     error: str | None
     notifiedAt: str | None

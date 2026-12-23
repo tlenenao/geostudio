@@ -4546,19 +4546,15 @@ export interface components {
         };
         /** AnalysisRequest */
         AnalysisRequest: {
-            /**
-             * Limit
-             * @default 1000
-             */
-            limit: number;
+            /** Limit */
+            limit?: number;
             /** Othercollectionid */
             otherCollectionId?: string | null;
             /**
              * Output
-             * @default ephemeral
              * @enum {string}
              */
-            output: "ephemeral" | "collection";
+            output?: "ephemeral" | "collection";
             /** Params */
             params?: {
                 [key: string]: unknown;
@@ -4573,18 +4569,12 @@ export interface components {
         };
         /** ApiKeyCreate */
         ApiKeyCreate: {
-            /**
-             * Expiresindays
-             * @default 90
-             */
-            expiresInDays: number;
+            /** Expiresindays */
+            expiresInDays?: number;
             /** Name */
             name: string;
-            /**
-             * Readonly
-             * @default false
-             */
-            readOnly: boolean;
+            /** Readonly */
+            readOnly?: boolean;
             /** Scopes */
             scopes?: string[] | null;
         };
@@ -4725,11 +4715,8 @@ export interface components {
             kind?: ("image" | "audio" | "video" | "file") | null;
             /** Label */
             label: string;
-            /**
-             * Sensitive
-             * @default false
-             */
-            sensitive: boolean;
+            /** Sensitive */
+            sensitive?: boolean;
         };
         /** AttachmentList */
         AttachmentList: {
@@ -4785,17 +4772,13 @@ export interface components {
              * @enum {string}
              */
             kind: "calculation" | "constraint" | "batch";
-            /**
-             * Message
-             * @default
-             */
-            message: string;
+            /** Message */
+            message?: string;
             /**
              * Mode
-             * @default default
              * @enum {string}
              */
-            mode: "default" | "derived";
+            mode?: "default" | "derived";
         };
         /** AudienceRead */
         AudienceRead: {
@@ -5024,11 +5007,8 @@ export interface components {
             fieldKeys?: string[] | null;
             /** File */
             file?: string | null;
-            /**
-             * Files
-             * @default []
-             */
-            files: string[];
+            /** Files */
+            files?: string[];
             /**
              * Payload
              * @description GeoJSON Feature (JSON)
@@ -5041,9 +5021,8 @@ export interface components {
             /**
              * Website
              * @description honeypot : doit rester vide
-             * @default
              */
-            website: string;
+            website?: string;
         };
         /** Body_upload_thumbnail_v1_items__item_id__thumbnail_post */
         Body_upload_thumbnail_v1_items__item_id__thumbnail_post: {
@@ -5309,16 +5288,10 @@ export interface components {
         };
         /** CollectionCreate */
         CollectionCreate: {
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /**
-             * Ispublic
-             * @default false
-             */
-            isPublic: boolean;
+            /** Description */
+            description?: string;
+            /** Ispublic */
+            isPublic?: boolean;
             /** Tablename */
             tableName: string;
             /** Title */
@@ -5549,10 +5522,9 @@ export interface components {
             message: string;
             /**
              * Surface
-             * @default app_builder
              * @enum {string}
              */
-            surface: "app_builder" | "sql_lab" | "visual_query" | "visible_when" | "computed_column" | "action_condition" | "binding" | "create" | "map_editor" | "reader";
+            surface?: "app_builder" | "sql_lab" | "visual_query" | "visible_when" | "computed_column" | "action_condition" | "binding" | "create" | "map_editor" | "reader";
         };
         /** CopilotTurnResponse */
         CopilotTurnResponse: {
@@ -5575,7 +5547,7 @@ export interface components {
         };
         /** CreateConfigRequest */
         CreateConfigRequest: {
-            config: components["schemas"]["BuilderConfig"];
+            config: components["schemas"]["BuilderConfigInput"];
             /** Slug */
             slug?: string | null;
             /** Title */
@@ -5583,11 +5555,8 @@ export interface components {
         };
         /** CreateExportRequest */
         CreateExportRequest: {
-            /**
-             * Atlas
-             * @default false
-             */
-            atlas: boolean;
+            /** Atlas */
+            atlas?: boolean;
             /** Ctx */
             ctx?: string | null;
             /** Entityid */
@@ -5609,11 +5578,8 @@ export interface components {
         };
         /** CreateShareLinkRequest */
         CreateShareLinkRequest: {
-            /**
-             * Allowedorigins
-             * @default []
-             */
-            allowedOrigins: string[];
+            /** Allowedorigins */
+            allowedOrigins?: string[];
             /** Ttldays */
             ttlDays: number;
         };
@@ -5959,8 +5925,11 @@ export interface components {
             id: string;
             /** Resulturl */
             resultUrl: string | null;
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "error" | "cancel_requested" | "cancelled";
         };
         /** ExprBinding */
         ExprBinding: {
@@ -5973,7 +5942,7 @@ export interface components {
             actions?: string[] | null;
             /** Connecthosts */
             connectHosts?: string[];
-            defaultSize: components["schemas"]["ExtensionSize"];
+            defaultSize: components["schemas"]["ExtensionSizeInput"];
             /** Events */
             events?: string[] | null;
             /** Id */
@@ -5984,31 +5953,21 @@ export interface components {
             integrity: string;
             /**
              * Isolation
-             * @default sandbox
              * @enum {string}
              */
-            isolation: "sandbox" | "trusted";
+            isolation?: "sandbox" | "trusted";
             /** Label */
             label: string;
             /** Moduleurl */
             moduleUrl: string;
-            /**
-             * @default {
-             *       "collections": "all"
-             *     }
-             */
-            permissions: components["schemas"]["ExtensionPermissions"];
-            /**
-             * Props
-             * @default []
-             */
-            props: components["schemas"]["ExtensionProp"][];
+            permissions?: components["schemas"]["ExtensionPermissionsInput"];
+            /** Props */
+            props?: components["schemas"]["ExtensionProp"][];
             /**
              * Sdkversion
-             * @default 1
              * @constant
              */
-            sdkVersion: 1;
+            sdkVersion?: 1;
             /** Tag */
             tag: string;
         };
@@ -6020,7 +5979,7 @@ export interface components {
             composable?: boolean | null;
             /** Connecthosts */
             connectHosts?: string[] | null;
-            defaultSize?: components["schemas"]["ExtensionSize"] | null;
+            defaultSize?: components["schemas"]["ExtensionSizeInput"] | null;
             /** Enabled */
             enabled?: boolean | null;
             /** Events */
@@ -6035,7 +5994,7 @@ export interface components {
             label?: string | null;
             /** Moduleurl */
             moduleUrl?: string | null;
-            permissions?: components["schemas"]["ExtensionPermissions"] | null;
+            permissions?: components["schemas"]["ExtensionPermissionsInput"] | null;
             /** Props */
             props?: components["schemas"]["ExtensionProp"][] | null;
             /** Sdkversion */
@@ -6484,19 +6443,15 @@ export interface components {
         };
         /** HarvestSourceCreate */
         HarvestSourceCreate: {
-            /**
-             * Enabled
-             * @default true
-             */
-            enabled: boolean;
+            /** Enabled */
+            enabled?: boolean;
             /** Intervalminutes */
             intervalMinutes?: number | null;
             /**
              * Mode
-             * @default reference
              * @enum {string}
              */
-            mode: "reference" | "copy";
+            mode?: "reference" | "copy";
             /**
              * Type
              * @enum {string}
@@ -6587,10 +6542,9 @@ export interface components {
             field: string;
             /**
              * Kind
-             * @default btree
              * @enum {string}
              */
-            kind: "btree" | "trgm";
+            kind?: "btree" | "trgm";
         };
         /** IndexList */
         IndexList: {
@@ -6731,11 +6685,8 @@ export interface components {
         };
         /** IsochroneRequest */
         IsochroneRequest: {
-            /**
-             * Costing
-             * @default auto
-             */
-            costing: string;
+            /** Costing */
+            costing?: string;
             /** Minutes */
             minutes: number[];
             origin: components["schemas"]["Point"];
@@ -6811,7 +6762,12 @@ export interface components {
             /** Abstract */
             abstract: string;
             /** Bbox */
-            bbox?: number[] | null;
+            bbox?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
             /**
              * Categories
              * @default []
@@ -6849,8 +6805,11 @@ export interface components {
             permissions: components["schemas"]["ItemPermissions"];
             /** Pk */
             pk: string;
-            /** Resourcetype */
-            resourceType: string;
+            /**
+             * Resourcetype
+             * @enum {string}
+             */
+            resourceType: "app" | "dashboard" | "map" | "site" | "dataset" | "external" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d" | "raster";
             /** Slug */
             slug?: string | null;
             /** Thumbnailurl */
@@ -7273,11 +7232,8 @@ export interface components {
         };
         /** MatrixRequest */
         MatrixRequest: {
-            /**
-             * Costing
-             * @default auto
-             */
-            costing: string;
+            /** Costing */
+            costing?: string;
             /** Sources */
             sources: components["schemas"]["Point"][];
             /** Targets */
@@ -7541,15 +7497,21 @@ export interface components {
             /** Itemid */
             itemId: string | null;
             /** Itemresourcetype */
-            itemResourceType: string | null;
+            itemResourceType: ("app" | "dashboard" | "map" | "site" | "dataset" | "external" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d" | "raster") | null;
             /** Itemtitle */
             itemTitle: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ingestion" | "pipeline" | "export" | "appexport" | "report" | "alert" | "harvest" | "tileset3d" | "terrain3d" | "raster" | "data_export" | "submission" | "webhook_disabled";
             /** Readat */
             readAt: string | null;
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "failure";
         };
         /**
          * OAuth2ClientCredentialsPayload
@@ -7590,10 +7552,9 @@ export interface components {
             clientSecret: string;
             /**
              * Granttype
-             * @default client_credentials
              * @enum {string}
              */
-            grantType: "client_credentials" | "refresh_token";
+            grantType?: "client_credentials" | "refresh_token";
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -7699,7 +7660,7 @@ export interface components {
             params?: {
                 [key: string]: unknown;
             } | null;
-            pipeline: components["schemas"]["PipelinePayload"];
+            pipeline: components["schemas"]["PipelinePayloadInput"];
         };
         /** PipelineEdge */
         PipelineEdge: {
@@ -7784,7 +7745,7 @@ export interface components {
             params?: {
                 [key: string]: unknown;
             } | null;
-            pipeline?: components["schemas"]["PipelinePayload"] | null;
+            pipeline?: components["schemas"]["PipelinePayloadInput"] | null;
         };
         /** PipelineRefreshPolicy */
         PipelineRefreshPolicy: {
@@ -7992,7 +7953,7 @@ export interface components {
             completedAt?: string | null;
             /** Counts */
             counts: {
-                [key: string]: unknown;
+                [key: string]: number;
             };
             /** Error */
             error?: string | null;
@@ -8005,8 +7966,9 @@ export interface components {
             /**
              * Status
              * @default done
+             * @enum {string}
              */
-            status: string;
+            status: "pending" | "running" | "done" | "failed";
             /** Tenantslug */
             tenantSlug: string;
         };
@@ -8099,11 +8061,8 @@ export interface components {
         };
         /** RasterPresignRequest */
         RasterPresignRequest: {
-            /**
-             * Contenttype
-             * @default image/tiff
-             */
-            contentType: string;
+            /** Contenttype */
+            contentType?: string;
             /** Filename */
             filename: string;
             /** Size */
@@ -8150,11 +8109,22 @@ export interface components {
         };
         /** RejectBody */
         RejectBody: {
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
+            /** Reason */
+            reason?: string;
+        };
+        /**
+         * RelatedFeature
+         * @description REV-464 : entité GeoJSON liée ; `type`/`geometry` passent tels quels (extra).
+         */
+        RelatedFeature: {
+            /** Id */
+            id: string | number;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
         };
         /** RelatedRecords */
         RelatedRecords: {
@@ -8166,11 +8136,9 @@ export interface components {
              */
             direction: "children" | "parents";
             /** Features */
-            features: {
-                [key: string]: unknown;
-            }[];
+            features: components["schemas"]["RelatedFeature"][];
             /** Numbermatched */
-            numberMatched?: number | null;
+            numberMatched: number | null;
             /** Numberreturned */
             numberReturned: number;
             relation: components["schemas"]["RelationOut"];
@@ -8196,10 +8164,9 @@ export interface components {
             name: string;
             /**
              * Ondelete
-             * @default restrict
              * @enum {string}
              */
-            onDelete: "restrict" | "cascade";
+            onDelete?: "restrict" | "cascade";
             /** Parentcollectionid */
             parentCollectionId: string;
             /** Parentkey */
@@ -8278,8 +8245,11 @@ export interface components {
             notifiedAt: string | null;
             /** Resulturl */
             resultUrl: string | null;
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "error" | "cancel_requested" | "cancelled" | "unknown";
         };
         /** ReportSchedulePayload */
         ReportSchedulePayload: {
@@ -8309,11 +8279,8 @@ export interface components {
         };
         /** RetryRequest */
         RetryRequest: {
-            /**
-             * Fromstart
-             * @default false
-             */
-            fromStart: boolean;
+            /** Fromstart */
+            fromStart?: boolean;
         };
         /** ReverseResponse */
         ReverseResponse: {
@@ -8380,11 +8347,8 @@ export interface components {
         };
         /** RouteRequest */
         RouteRequest: {
-            /**
-             * Costing
-             * @default auto
-             */
-            costing: string;
+            /** Costing */
+            costing?: string;
             /** Points */
             points: components["schemas"]["Point"][];
         };
@@ -8440,8 +8404,11 @@ export interface components {
             resumeOf?: string | null;
             /** Startedat */
             startedAt: string | null;
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "succeeded_with_rejects" | "failed" | "cancel_requested" | "cancelled" | "retrying";
         };
         /**
          * S3CredentialsPayload
@@ -8550,11 +8517,8 @@ export interface components {
         };
         /** ServiceAreaRequest */
         ServiceAreaRequest: {
-            /**
-             * Costing
-             * @default auto
-             */
-            costing: string;
+            /** Costing */
+            costing?: string;
             /** Minutes */
             minutes: number[];
             /** Origins */
@@ -8608,15 +8572,11 @@ export interface components {
         SldExportBody: {
             /**
              * Geometrykind
-             * @default polygon
              * @enum {string}
              */
-            geometryKind: "point" | "line" | "polygon";
-            /**
-             * Name
-             * @default layer
-             */
-            name: string;
+            geometryKind?: "point" | "line" | "polygon";
+            /** Name */
+            name?: string;
             /** Symbology */
             symbology?: {
                 [key: string]: unknown;
@@ -8628,10 +8588,9 @@ export interface components {
         SldImportBody: {
             /**
              * Geometrykind
-             * @default polygon
              * @enum {string}
              */
-            geometryKind: "point" | "line" | "polygon";
+            geometryKind?: "point" | "line" | "polygon";
             /** Sld */
             sld: string;
         };
@@ -8666,11 +8625,8 @@ export interface components {
             password: string;
             /** Port */
             port: number;
-            /**
-             * Usetls
-             * @default true
-             */
-            useTls: boolean;
+            /** Usetls */
+            useTls?: boolean;
             /** Username */
             username: string;
         };
@@ -8844,7 +8800,7 @@ export interface components {
         };
         /** TargetCollectionRequest */
         TargetCollectionRequest: {
-            pipeline: components["schemas"]["PipelinePayload"];
+            pipeline: components["schemas"]["PipelinePayloadInput"];
             /** Title */
             title: string;
             /** Writernodeid */
@@ -8856,11 +8812,8 @@ export interface components {
             slug?: string | null;
             /** Title */
             title: string;
-            /**
-             * Withsample
-             * @default false
-             */
-            withSample: boolean;
+            /** Withsample */
+            withSample?: boolean;
         };
         /**
          * TenantLimitsBody
@@ -8896,11 +8849,8 @@ export interface components {
         };
         /** Terrain3DPresignRequest */
         Terrain3DPresignRequest: {
-            /**
-             * Contenttype
-             * @default application/octet-stream
-             */
-            contentType: string;
+            /** Contenttype */
+            contentType?: string;
             /** Filename */
             filename: string;
             /** Size */
@@ -9357,11 +9307,8 @@ export interface components {
         };
         /** ZonalStatsRequest */
         ZonalStatsRequest: {
-            /**
-             * Band
-             * @default 1
-             */
-            band: number;
+            /** Band */
+            band?: number;
             /** Collectionid */
             collectionId?: string | null;
             /** Geojson */
@@ -9380,6 +9327,824 @@ export interface components {
             count: number;
             /** Results */
             results: components["schemas"]["ZonalStatsItem"][];
+        };
+        /**
+         * TenantLimitsBody
+         * @description SP-L4 : plafonds propres au tenant ; `null` retombe sur la limite d'instance.
+         */
+        TenantLimitsBodyInput: {
+            /** Maxactiveruns */
+            maxActiveRuns?: number | null;
+            /** Maxcollections */
+            maxCollections?: number | null;
+            /** Maxitems */
+            maxItems?: number | null;
+            /** Maxstoragebytes */
+            maxStorageBytes?: number | null;
+            /** Maxusers */
+            maxUsers?: number | null;
+        };
+        /** AggregateRequestBody */
+        AggregateRequestBodyInput: {
+            /** Agg */
+            agg?: string;
+            /** Bbox */
+            bbox?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /** Bins */
+            bins?: number | null;
+            /** Bucket */
+            bucket?: ("hour" | "day" | "week" | "month" | "quarter" | "year") | null;
+            /** Field */
+            field?: string | null;
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
+            /** Geomintersects */
+            geomIntersects?: {
+                [key: string]: unknown;
+            } | null;
+            /** Groupby */
+            groupBy?: string | string[] | null;
+            /** Limit */
+            limit?: number | null;
+            /** Measures */
+            measures?: components["schemas"]["AggregateMeasureInput"][] | null;
+            /**
+             * Order
+             * @enum {string}
+             */
+            order?: "asc" | "desc";
+            /** Orderby */
+            orderBy?: string | null;
+            /** P */
+            p?: number | null;
+            /** Sample */
+            sample?: number | null;
+            /** Split */
+            split?: string | null;
+            /** Timezone */
+            timeZone?: string | null;
+        };
+        /** AggregateMeasure */
+        AggregateMeasureInput: {
+            /** Agg */
+            agg?: string;
+            /** Field */
+            field?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Metric */
+            metric?: string | null;
+            /** P */
+            p?: number | null;
+        };
+        /** Sharing */
+        SharingInput: {
+            /** Groups */
+            groups: components["schemas"]["GroupShareInput"][];
+            /** Public */
+            public: boolean;
+        };
+        /** GroupShare */
+        GroupShareInput: {
+            /** Expiresat */
+            expiresAt?: string | null;
+            /** Groupid */
+            groupId: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "viewer" | "editor" | "manager";
+        };
+        /** BuilderConfig */
+        BuilderConfigInput: {
+            alert?: components["schemas"]["AlertRulePayloadInput"] | null;
+            bookmark?: components["schemas"]["BookmarkPayloadInput"] | null;
+            /** Datasources */
+            dataSources?: components["schemas"]["DataSourceInput"][];
+            dataset?: components["schemas"]["DatasetPayloadInput"] | null;
+            /** Interactions */
+            interactions?: ("auto" | "manual") | null;
+            /** Itemid */
+            itemId?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "app" | "dashboard" | "map" | "site" | "dataset" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d";
+            layout?: components["schemas"]["LayoutInput"] | null;
+            map?: components["schemas"]["MapConfigInput"] | null;
+            /** Messages */
+            messages?: components["schemas"]["MessageInput"][];
+            /**
+             * Navigationmode
+             * @enum {string}
+             */
+            navigationMode?: "tabs" | "story";
+            /** Pages */
+            pages?: components["schemas"]["PageInput"][];
+            pipeline?: components["schemas"]["PipelinePayloadInput"] | null;
+            printLayout?: components["schemas"]["PrintLayoutInput"] | null;
+            report?: components["schemas"]["ReportSchedulePayloadInput"] | null;
+            /**
+             * Schemaversion
+             * @description Version du schéma du document. Absente ou 1 = forme 0.2, migrée par le cœur ; plus récente que le serveur : refusée.
+             */
+            schemaVersion?: number;
+            terrain3d?: components["schemas"]["Terrain3DPayloadInput"] | null;
+            /** Theme */
+            theme?: {
+                [key: string]: unknown;
+            };
+            tileset3d?: components["schemas"]["Tileset3DPayloadInput"] | null;
+            /** Variables */
+            variables?: components["schemas"]["VariableInput"][];
+            /**
+             * Version
+             * @deprecated
+             */
+            version?: number;
+        };
+        /** AlertRulePayload */
+        AlertRulePayloadInput: {
+            /** Channels */
+            channels?: (components["schemas"]["AlertChannelWebhookInput"] | components["schemas"]["AlertChannelEmailInput"])[];
+            condition: components["schemas"]["AlertConditionInput"];
+            /** Datasetitemid */
+            datasetItemId: string;
+            /** Messagetemplate */
+            messageTemplate?: string;
+            query: components["schemas"]["AggregateRequestBodyInput"];
+            refreshPolicy: components["schemas"]["PipelineRefreshPolicyInput"];
+        };
+        /** AlertChannelWebhook */
+        AlertChannelWebhookInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "webhook";
+            /** Signingsecretname */
+            signingSecretName?: string | null;
+            /** Url */
+            url: string;
+        };
+        /** AlertChannelEmail */
+        AlertChannelEmailInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "email";
+            /** Smtpsecretname */
+            smtpSecretName: string;
+            /** To */
+            to: string;
+        };
+        /** AlertCondition */
+        AlertConditionInput: {
+            /** Expr */
+            expr: string;
+        };
+        /** PipelineRefreshPolicy */
+        PipelineRefreshPolicyInput: {
+            /** Cron */
+            cron: string;
+            /** Enabled */
+            enabled?: boolean;
+            /** Timezone */
+            timezone?: string;
+        };
+        /** BookmarkPayload */
+        BookmarkPayloadInput: {
+            /** Appid */
+            appId: string;
+            /** Crossfilter */
+            crossFilter?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["BookmarkCrossFilterEntryInput"];
+                };
+            };
+            /** Extent */
+            extent?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /** Pageid */
+            pageId: string;
+            timeRange?: components["schemas"]["BookmarkTimeRangeInput"] | null;
+        };
+        /** BookmarkCrossFilterEntry */
+        BookmarkCrossFilterEntryInput: {
+            /** Field */
+            field: string;
+            /** Geometry */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            /** Originsourceid */
+            originSourceId: string;
+            /** Value */
+            value: string | string[] | components["schemas"]["BookmarkTimeRangeInput"];
+        };
+        /** BookmarkTimeRange */
+        BookmarkTimeRangeInput: {
+            /** From */
+            from: string;
+            /** To */
+            to: string;
+        };
+        /** DataSource */
+        DataSourceInput: {
+            /** Datasetid */
+            datasetId?: string | null;
+            /** Id */
+            id: string;
+            /** Layer */
+            layer: string;
+            /** Query */
+            query?: {
+                [key: string]: unknown;
+            };
+            /** Refreshseconds */
+            refreshSeconds?: number | null;
+            /** Service */
+            service: string;
+            /** Type */
+            type: string;
+        };
+        /** DatasetPayload */
+        DatasetPayloadInput: {
+            /** Arcgisitemid */
+            arcgisItemId?: string | null;
+            /** Collectionid */
+            collectionId?: string | null;
+            /** Columns */
+            columns?: {
+                [key: string]: components["schemas"]["DatasetColumnMetaInput"];
+            };
+            /** Crossfilterlinks */
+            crossFilterLinks?: (components["schemas"]["DatasetCrossFilterLinkAttributeInput"] | components["schemas"]["DatasetCrossFilterLinkSpatialInput"])[];
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
+            /** Metrics */
+            metrics?: {
+                [key: string]: components["schemas"]["DatasetMetricInput"];
+            };
+            /** Reactstoextent */
+            reactsToExtent?: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "collection" | "arcgis";
+            /** Sourcepipelineid */
+            sourcePipelineId?: string | null;
+            /** Timefield */
+            timeField?: string | null;
+        };
+        /** DatasetColumnMeta */
+        DatasetColumnMetaInput: {
+            /** Description */
+            description?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Label */
+            label?: string | null;
+        };
+        /** DatasetCrossFilterLinkAttribute */
+        DatasetCrossFilterLinkAttributeInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "attribute";
+            /** Sourcefield */
+            sourceField: string;
+            /** Targetdatasetid */
+            targetDatasetId: string;
+            /** Targetfield */
+            targetField: string;
+        };
+        /** DatasetCrossFilterLinkSpatial */
+        DatasetCrossFilterLinkSpatialInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "spatial";
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision?: "bbox" | "exact";
+            /** Targetdatasetid */
+            targetDatasetId: string;
+        };
+        /**
+         * DatasetMetric
+         * @description REV-119 / GAP-25 : métrique nommée d'un dataset (field + agg, résolue en
+         *     `AggregateMeasure` avant exécution ; pas de CEL libre : un seul moteur).
+         */
+        DatasetMetricInput: {
+            /** Agg */
+            agg: string;
+            /** Description */
+            description?: string | null;
+            /** Field */
+            field?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Label */
+            label?: string | null;
+            /** P */
+            p?: number | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** Layout */
+        LayoutInput: {
+            /** Breakpoints */
+            breakpoints?: {
+                [key: string]: unknown;
+            };
+            /** Items */
+            items?: components["schemas"]["LayoutItemInput"][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "grid";
+        };
+        /** LayoutItem */
+        LayoutItemInput: {
+            /** H */
+            h: number;
+            /** Id */
+            id?: string | null;
+            /** Layouts */
+            layouts?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            } | null;
+            /** Ordinal */
+            ordinal?: number | null;
+            /** Props */
+            props?: {
+                [key: string]: unknown;
+            };
+            /** Visiblewhen */
+            visibleWhen?: string | null;
+            /** W */
+            w: number;
+            /** Widget */
+            widget: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** MapConfig */
+        MapConfigInput: {
+            basemap: components["schemas"]["BaseMapInput"];
+            /** Layers */
+            layers?: components["schemas"]["MapLayerInput"][];
+            terrain?: components["schemas"]["MapTerrainInput"] | null;
+            timePlayer?: components["schemas"]["MapTimePlayerInput"] | null;
+            view: components["schemas"]["MapViewInput"];
+        };
+        /** BaseMap */
+        BaseMapInput: {
+            /** Style */
+            style: string;
+        };
+        /** MapLayer */
+        MapLayerInput: {
+            cluster?: components["schemas"]["ClusterConfigInput"] | null;
+            /** Collectionid */
+            collectionId?: string | null;
+            /** Dataurl */
+            dataUrl?: string | null;
+            /** Decktype */
+            deckType?: string | null;
+            /** Filter */
+            filter?: components["schemas"]["LayerFilterClauseInput"][] | null;
+            /** Geometrykind */
+            geometryKind?: ("point" | "line" | "polygon") | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "vector" | "raster" | "feature" | "deck" | "tiles3d";
+            /** Maxzoom */
+            maxZoom?: number | null;
+            /** Minzoom */
+            minZoom?: number | null;
+            /** Opacity */
+            opacity?: number | null;
+            /** Paint */
+            paint?: {
+                [key: string]: unknown;
+            } | null;
+            /** Pkcolumn */
+            pkColumn?: string | null;
+            popup?: components["schemas"]["PopupConfigInput"] | null;
+            /** Props */
+            props?: {
+                [key: string]: unknown;
+            } | null;
+            /** Renderas */
+            renderAs?: ("fill" | "circle" | "line") | null;
+            /** Sourcelayer */
+            sourceLayer?: string | null;
+            /** Symbology */
+            symbology?: {
+                [key: string]: unknown;
+            } | null;
+            /** Tilesurl */
+            tilesUrl?: string | null;
+            /** Timefield */
+            timeField?: string | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /** Visible */
+            visible?: boolean;
+        };
+        /**
+         * ClusterConfig
+         * @description ARC-01 : regroupement de points (MapLibre `cluster: true`) d'une couche `feature`.
+         */
+        ClusterConfigInput: {
+            /** Label */
+            label?: boolean | null;
+            /** Maxzoom */
+            maxZoom?: number | null;
+            /** Radius */
+            radius?: number | null;
+        };
+        /**
+         * LayerFilterClause
+         * @description AUD-051 : clause de filtre par couche (ET entre clauses), compilée en filtre MapLibre.
+         */
+        LayerFilterClauseInput: {
+            /** Field */
+            field: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in";
+            /** Value */
+            value: string | number | boolean | (string | number | boolean)[];
+        };
+        /**
+         * PopupConfig
+         * @description Contenu du popup d'une couche (SP-24). `template` non vide l'emporte sur
+         *     titleField/fields — un seul mode s'applique à la fois.
+         */
+        PopupConfigInput: {
+            /** Attachmentfield */
+            attachmentField?: string | null;
+            /** Fields */
+            fields?: components["schemas"]["PopupFieldInput"][] | null;
+            /** Template */
+            template?: string | null;
+            /** Titlefield */
+            titleField?: string | null;
+        };
+        /** PopupField */
+        PopupFieldInput: {
+            /** Label */
+            label?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** MapTerrain */
+        MapTerrainInput: {
+            /**
+             * Encoding
+             * @constant
+             */
+            encoding?: "terrarium";
+            /** Exaggeration */
+            exaggeration?: number | null;
+            /** Tilesurl */
+            tilesUrl: string;
+        };
+        /**
+         * MapTimePlayer
+         * @description ARC-09b : lecteur temps de l'éditeur de carte (pilote le filtre `datetime`
+         *     des couches ayant `timeField`). Mêmes bornes que le widget `timePlayer`.
+         */
+        MapTimePlayerInput: {
+            /** End */
+            end: string;
+            /** Intervalms */
+            intervalMs?: number;
+            /** Start */
+            start: string;
+            /** Stepdays */
+            stepDays?: number;
+            /** Windowdays */
+            windowDays?: number;
+            /** Windowindex */
+            windowIndex?: number;
+        };
+        /** MapView */
+        MapViewInput: {
+            /** Bearing */
+            bearing?: number | null;
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /** Pitch */
+            pitch?: number | null;
+            /** Zoom */
+            zoom: number;
+        };
+        /** Message */
+        MessageInput: {
+            /** Action */
+            action: string;
+            /** Event */
+            event: string;
+            /** From */
+            from: string;
+            /** Id */
+            id?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** To */
+            to: string;
+            /** When */
+            when?: string | null;
+        };
+        /** Page */
+        PageInput: {
+            /** Id */
+            id: string;
+            layout: components["schemas"]["LayoutInput"];
+            /** Name */
+            name: string;
+            /** Onenter */
+            onEnter?: components["schemas"]["MessageInput"][];
+        };
+        /** PipelinePayload */
+        PipelinePayloadInput: {
+            /** Edges */
+            edges?: components["schemas"]["PipelineEdgeInput"][];
+            /** Nodes */
+            nodes?: components["schemas"]["PipelineNodeInput"][];
+            /** Notes */
+            notes?: components["schemas"]["PipelineCanvasNoteInput"][];
+            /** Parameters */
+            parameters?: components["schemas"]["PipelineParameterInput"][];
+            refreshPolicy?: components["schemas"]["PipelineRefreshPolicyInput"] | null;
+            retry?: components["schemas"]["PipelineRetryPolicyInput"] | null;
+        };
+        /** PipelineEdge */
+        PipelineEdgeInput: {
+            /** From */
+            from: string;
+            /** Id */
+            id: string;
+            /** Role */
+            role?: ("primary" | "secondary") | null;
+            /** To */
+            to: string;
+            /** When */
+            when?: string | null;
+        };
+        /** PipelineNode */
+        PipelineNodeInput: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reader" | "transform" | "writer";
+            /** Op */
+            op: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Title */
+            title?: string | null;
+            /** X */
+            x?: number;
+            /** Y */
+            y?: number;
+        };
+        /** PipelineCanvasNote */
+        PipelineCanvasNoteInput: {
+            /** Height */
+            height?: number;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Width */
+            width?: number;
+            /** X */
+            x?: number;
+            /** Y */
+            y?: number;
+        };
+        /**
+         * PipelineParameter
+         * @description Paramètre de run publié (ARC-K2/F3) : saisi au lancement, référencé par
+         *     `{{param.nom}}` dans les params de nœud (cf. app.configs.pipeline_params).
+         *     Valeurs conservées en clair (historique des runs, audit) : pas de secrets ici.
+         */
+        PipelineParameterInput: {
+            /** Default */
+            default?: unknown | null;
+            /** Name */
+            name: string;
+            /** Required */
+            required?: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type?: "string" | "number" | "integer" | "boolean" | "date";
+        };
+        /**
+         * PipelineRetryPolicy
+         * @description Politique de reprise (ARC-K2/F5) : `max` reprises automatiques après un
+         *     échec (0 = aucune, mais les points de reprise restent écrits pour une
+         *     reprise manuelle), délai fixe ou exponentiel (`delaySeconds` * 2^(n-1)).
+         */
+        PipelineRetryPolicyInput: {
+            /**
+             * Backoff
+             * @enum {string}
+             */
+            backoff?: "fixed" | "exponential";
+            /** Delayseconds */
+            delaySeconds?: number;
+            /** Max */
+            max?: number;
+        };
+        /** PrintLayout */
+        PrintLayoutInput: {
+            atlas?: components["schemas"]["AtlasConfigInput"] | null;
+            /** Cartouche */
+            cartouche?: string | null;
+            /**
+             * Dpi
+             * @enum {integer}
+             */
+            dpi?: 96 | 150 | 300 | 600;
+            /** Freetext */
+            freeText?: string | null;
+            /** Logo */
+            logo?: string | null;
+            /** Northarrow */
+            northArrow?: boolean;
+            /**
+             * Orientation
+             * @enum {string}
+             */
+            orientation?: "portrait" | "landscape";
+            /**
+             * Pagesize
+             * @enum {string}
+             */
+            pageSize?: "a4" | "a3";
+            /** Scalebar */
+            scaleBar?: boolean;
+            /** Showlegend */
+            showLegend?: boolean;
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * AtlasConfig
+         * @description ARC-30 : atlas = une page PDF par entité de la source `dataSourceId`.
+         *     Les champs sont des gabarits CEL évalués par entité côté shell (rendu par
+         *     le worker d'export). `maxPages` borne le nombre de pages d'un rendu.
+         */
+        AtlasConfigInput: {
+            /** Datasourceid */
+            dataSourceId: string;
+            /** Fields */
+            fields?: components["schemas"]["AtlasFieldInput"][];
+            /** Maxpages */
+            maxPages?: number;
+            /** Sortby */
+            sortBy?: string | null;
+            /** Titletemplate */
+            titleTemplate?: string | null;
+        };
+        /** AtlasField */
+        AtlasFieldInput: {
+            /** Label */
+            label: string;
+            /** Template */
+            template: string;
+        };
+        /** ReportSchedulePayload */
+        ReportSchedulePayloadInput: {
+            /** Bookmarkitemid */
+            bookmarkItemId: string;
+            /** Channels */
+            channels?: (components["schemas"]["AlertChannelWebhookInput"] | components["schemas"]["AlertChannelEmailInput"])[];
+            /**
+             * Format
+             * @enum {string}
+             */
+            format?: "pdf" | "png";
+            refreshPolicy: components["schemas"]["PipelineRefreshPolicyInput"];
+            retry?: components["schemas"]["ReportRetryInput"] | null;
+        };
+        /**
+         * ReportRetry
+         * @description AUD-058 : un rendu en erreur est rejoué (nouveau run) avant le prochain cron, puis
+         *     la panne est notifiée une seule fois, après le dernier essai.
+         */
+        ReportRetryInput: {
+            /** Delayminutes */
+            delayMinutes?: number;
+            /** Maxattempts */
+            maxAttempts?: number;
+        };
+        /** Terrain3DPayload */
+        Terrain3DPayloadInput: {
+            /** Originalfilename */
+            originalFilename: string;
+            /** Sourcekey */
+            sourceKey: string;
+        };
+        /** Tileset3DPayload */
+        Tileset3DPayloadInput: {
+            /** Entrycount */
+            entryCount: number;
+            /** Sourcekey */
+            sourceKey: string;
+            /** Tilesetjsonpath */
+            tilesetJsonPath: string;
+            /** Totalbytes */
+            totalBytes: number;
+        };
+        /** Variable */
+        VariableInput: {
+            /** Id */
+            id: string;
+            /** Initialvalue */
+            initialValue?: string | boolean | number | {
+                [key: string]: unknown;
+            } | unknown[] | null;
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type?: "string" | "number" | "bool" | "date" | "record" | "list";
+        };
+        /** ExtensionSize */
+        ExtensionSizeInput: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+        };
+        /** ExtensionPermissions */
+        ExtensionPermissionsInput: {
+            /** Collections */
+            collections?: string[] | "all";
+        };
+        /** PreferencesBody */
+        PreferencesBodyInput: {
+            /** Locale */
+            locale?: ("fr" | "en") | null;
+            /** Timezone */
+            timezone?: string | null;
         };
     };
     responses: never;

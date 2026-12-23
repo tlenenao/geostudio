@@ -81,7 +81,8 @@ export interface ReportSchedulePayload {
 
 export interface ReportRunStatus {
   id: string;
-  status: "pending" | "running" | "done" | "error" | "unknown";
+  // statut de l'export derrière le run (ExportStatus du cœur), « unknown » s'il a disparu.
+  status: ExportJobStatus | "unknown";
   resultUrl: string | null;
   error: string | null;
   notifiedAt: string | null;

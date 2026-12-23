@@ -81,6 +81,45 @@ import type {
   SecretSummary,
   TenantBasemapOut,
   WidgetItem,
+  AlertChannel,
+  AlertRulePayload,
+  AnalysisRequest,
+  AppConfig,
+  BookmarkCrossFilterValue,
+  CollectionCreateInput,
+  CollectionPatchInput,
+  CollectionSubtypes,
+  ContentStatus,
+  CopilotClientOp,
+  CopilotTurnResult,
+  CreateBookmarkInput,
+  CrossFilterLink,
+  ExportJob,
+  ExportJobStatus,
+  FieldDomain,
+  HarvestSourceMode,
+  HarvestSourceType,
+  Item,
+  ItemPage,
+  LlmUsageDay,
+  LlmUsageSummary,
+  NotificationSummary,
+  PipelineNodeKind,
+  PipelinePayload,
+  PipelineRunStatus,
+  PipelineWebhookToken,
+  PrintLayoutConfig,
+  PurgeReceipt,
+  QuotaUsage,
+  RelatedRecords,
+  ReportRunStatus,
+  ReportSchedulePayload,
+  ResourceType,
+  RoutePoint,
+  ShareRole,
+  Theme,
+  Variable,
+  VariableType,
 } from "./types";
 
 type G = components["schemas"];
@@ -177,3 +216,56 @@ export type _LayerFilterClauseSent = Sent<LayerFilterClause, G["LayerFilterClaus
 export type _BaseMapSent = Sent<BaseMap, G["BaseMap"]>;
 export type _AppExportJobStatus = Received<AppExportJobStatus, G["AppExportJobStatus"]>;
 export type _CopilotMessageSent = Sent<CopilotMessage, G["CopilotMessage"]>;
+// REV-464 (Q06) : Literal côté cœur (types d'item, statuts de run/export/notification), jumeaux
+// <Nom>Input sans défauts pour les documents de config envoyés (scripts/strip-openapi-extensions.mjs).
+export type _AlertChannelSent = Sent<
+  AlertChannel,
+  G["AlertChannelEmail"] | G["AlertChannelWebhook"]
+>;
+export type _AnalysisRequestSent = Sent<AnalysisRequest, G["AnalysisRequest"]>;
+export type _CollectionCreateInputSent = Sent<CollectionCreateInput, G["CollectionCreate"]>;
+export type _CollectionPatchInputSent = Sent<CollectionPatchInput, G["CollectionPatch"]>;
+export type _CollectionSubtypesSent = Sent<CollectionSubtypes, G["Subtypes"]>;
+export type _FieldDomainSent = Sent<FieldDomain, G["FieldDomain"]>;
+export type _CreateBookmarkInputSent = Sent<CreateBookmarkInput, G["BookmarkPayload"]>;
+export type _HarvestSourceModeSent = Sent<HarvestSourceMode, G["HarvestSourceCreate"]["mode"]>;
+export type _AppConfigSent = Sent<AppConfig, G["BuilderConfigInput"]>;
+export type _ThemeSent = Sent<Theme, G["BuilderConfigInput"]["theme"]>;
+export type _PipelinePayloadSent = Sent<PipelinePayload, G["PipelinePayloadInput"]>;
+export type _PrintLayoutConfigSent = Sent<PrintLayoutConfig, G["PrintLayoutInput"]>;
+export type _ReportSchedulePayloadSent = Sent<
+  ReportSchedulePayload,
+  G["ReportSchedulePayloadInput"]
+>;
+export type _AlertRulePayloadSent = Sent<AlertRulePayload, G["AlertRulePayloadInput"]>;
+export type _VariableSent = Sent<Variable, G["VariableInput"]>;
+export type _CopilotClientOp = Received<CopilotClientOp, G["ClientOp"]>;
+export type _CopilotTurnResult = Received<CopilotTurnResult, G["CopilotTurnResponse"]>;
+export type _CrossFilterLink = Received<
+  CrossFilterLink,
+  G["DatasetCrossFilterLinkAttribute"] | G["DatasetCrossFilterLinkSpatial"]
+>;
+export type _NotificationSummary = Received<NotificationSummary, G["NotificationRead"]>;
+export type _PipelineWebhookToken = Received<PipelineWebhookToken, G["WebhookTokenSummary"]>;
+export type _PurgeReceipt = Received<PurgeReceipt, G["PurgeReceiptResponse"]>;
+export type _QuotaUsage = Received<QuotaUsage, G["UsageSnapshotResponse"]>;
+export type _RoutePoint = Received<RoutePoint, G["Point"]>;
+export type _LlmUsageDay = Received<LlmUsageDay, G["UsageDay"]>;
+export type _LlmUsageSummary = Received<LlmUsageSummary, G["UsageSummary"]>;
+export type _ResourceType = Received<ResourceType, G["ItemRead"]["resourceType"]>;
+export type _ContentStatus = Received<ContentStatus, G["ItemRead"]["contentStatus"]>;
+export type _ShareRole = Received<ShareRole, G["GroupShare"]["role"]>;
+export type _VariableType = Received<VariableType, NonNullable<G["Variable"]["type"]>>;
+export type _PipelineNodeKind = Received<PipelineNodeKind, G["PipelineNode"]["kind"]>;
+export type _HarvestSourceType = Received<HarvestSourceType, G["HarvestSourceCreate"]["type"]>;
+export type _PipelineRunStatus = Received<PipelineRunStatus, G["RunStatus"]["status"]>;
+export type _BookmarkCrossFilterValue = Received<
+  BookmarkCrossFilterValue,
+  G["BookmarkCrossFilterEntry"]["value"]
+>;
+export type _ExportJob = Received<ExportJob, G["ExportJobStatus"]>;
+export type _ExportJobStatus = Received<ExportJobStatus, G["ExportJobStatus"]["status"]>;
+export type _ReportRunStatus = Received<ReportRunStatus, G["ReportRunStatus"]>;
+export type _Item = Received<Item, G["ItemRead"]>;
+export type _ItemPage = Received<ItemPage, G["ItemPage"]>;
+export type _RelatedRecords = Received<RelatedRecords, G["RelatedRecords"]>;
