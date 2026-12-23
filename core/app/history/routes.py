@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
-from app.collections.routes import get_collection_for_read
+from app.collections.access import get_collection_for_read
 from app.collections.sensitive import masked_fields_for
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session

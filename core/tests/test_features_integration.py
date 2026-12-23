@@ -251,7 +251,7 @@ def test_cursor_invalid_for_pk_type_is_400_and_uuid_keyset_with_filter(pg_app, p
 
 def test_export_items_walks_several_keyset_pages_without_count(pg_app, monkeypatch):
     import app.features.repository as repository
-    from app.features import routes as features_routes
+    from app.features import analytics_routes
 
     client = pg_app
     assert client.post("/v1/collections", json={"tableName": "demo_incidents"}).status_code == 201
@@ -265,7 +265,7 @@ def test_export_items_walks_several_keyset_pages_without_count(pg_app, monkeypat
             },
         )
         assert r.status_code == 201
-    monkeypatch.setattr(features_routes, "MAX_LIMIT", 1)
+    monkeypatch.setattr(analytics_routes, "MAX_LIMIT", 1)  # Q03 : la boucle d'export vit là
     calls: list[dict] = []
     real = repository.select_features
 

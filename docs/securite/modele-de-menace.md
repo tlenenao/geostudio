@@ -81,7 +81,7 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 
 | STRIDE | Menace | Mitigation en place | Risque résiduel |
 |---|---|---|---|
-| D | Collection privée exposée | utilisateur optionnel + `get_collection_for_read` (`core/app/stac/routes.py:122`, `core/app/collections/routes.py:421`) ; `rls_scope` sur les emprises (`core/app/stac/extent.py:49`) ; masquage GAP-22 | — |
+| D | Collection privée exposée | utilisateur optionnel + `get_collection_for_read` (`core/app/stac/routes.py:122`, `core/app/collections/access.py:150`) ; `rls_scope` sur les emprises (`core/app/stac/extent.py:49`) ; masquage GAP-22 | — |
 | DoS | Recherche coûteuse | bucket « discovery » (`core/app/ratelimit/limiter.py:85`), pagination bornée, collection cassée isolée (SP-50) | — |
 | U, A, R, É | Lecture seule, même porte que `/v1` | — | — |
 

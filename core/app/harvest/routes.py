@@ -28,7 +28,7 @@ from app.configs import repository as configs_repo
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, ValidationHTTPException
-from app.features.routes import EXPORT_ITEMS_CAP as _EXPORT_ITEMS_CAP
+from app.features.analytics_routes import EXPORT_ITEMS_CAP as _EXPORT_ITEMS_CAP
 from app.filter_values import fold_query_filters
 from app.harvest import live_query
 from app.harvest import repository as repo

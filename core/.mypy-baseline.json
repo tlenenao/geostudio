@@ -12,7 +12,7 @@
  "app/export/jobs.py": 6,
  "app/history/service.py": 2,
  "app/ingestion/importer.py": 2,
- "app/ingestion/parsers.py": 1,
+ "app/ingestion/parsers/text.py": 1,
  "app/ingestion/tasks.py": 2,
  "app/jobs/common.py": 1,
  "app/lineage/service.py": 1,

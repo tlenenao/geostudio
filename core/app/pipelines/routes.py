@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session
 from app.analytics.sql_sandbox import SqlSandboxError
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.collections.deps import get_ddl_applier, get_introspector
 from app.collections.introspection import Introspector
 from app.collections.provisioning import create_empty_collection
-from app.collections.routes import get_ddl_applier, get_introspector
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelinePayload
 from app.db import get_session

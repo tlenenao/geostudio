@@ -12,8 +12,8 @@ from app import idempotency
 from app.antivirus import file_chunks, scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.collections.access import get_readable_collection
 from app.collections.repository import get_access_facts
-from app.collections.routes import get_readable_collection
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError

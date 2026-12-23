@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.collections.access import get_collection_for_read
 from app.collections.repository import get_access_facts
-from app.collections.routes import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session

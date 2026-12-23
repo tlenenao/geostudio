@@ -15,16 +15,16 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
 from app.auth.dependency import is_read_only_mode
+from app.collections.deps import get_introspector
 from app.collections.sensitive import has_sensitive_privilege
 from app.copilot.confirm_token import ConfirmTokenError, sign_confirmation, verify_confirmation
 from app.dataexport.jobs import s3_client_from_env
 from app.db import request_scoped_session
+from app.features.deps import get_features_repo
 from app.features.rls import rls_scope
-from app.features.routes import (
+from app.features.writes import (
     _get_writable,
     delete_feature_core,
-    get_features_repo,
-    get_introspector,
     insert_feature_core,
     replace_feature_core,
 )

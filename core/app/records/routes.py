@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
 from app.bbox import parse_bbox_floats
+from app.collections.access import get_readable_collection
+from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable
-from app.collections.routes import get_introspector, get_readable_collection
 from app.db import get_session
 from app.dcat.routes import (
     _resolve_bbox_degrading,
@@ -22,7 +23,7 @@ from app.dcat.routes import (
 )
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import get_rls_scope
+from app.features.deps import get_rls_scope
 from app.items import repository as items_repo
 from app.items.service import get_item_service
 from app.records import iso19139, serializers

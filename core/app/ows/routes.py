@@ -17,23 +17,18 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.collections.access import get_collection_for_read
+from app.collections.deps import get_introspector
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.repository import list_visible_collections
-from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.features.deps import get_features_repo, get_masked_for_user, get_rls_scope
+from app.features.params import MAX_LIMIT, parse_bbox, parse_crs
 from app.features.repository import CursorError, FilterError
-from app.features.routes import (
-    MAX_LIMIT,
-    get_features_repo,
-    get_masked_for_user,
-    get_rls_scope,
-    parse_bbox,
-    parse_crs,
-)
 from app.features.tiles import apply_tile_statement_timeout, get_collection_tile
 from app.ows import wfs, wms
 from app.roles.guards import has_privilege
