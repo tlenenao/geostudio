@@ -783,7 +783,7 @@ test("un point avec taille et couleur donne renderAs:circle et la symbologie com
 // est précisément celle qui avait attrapé le bug d'origine, et elle
 // disparaît de ce fichier. La propriété de bout en bout reste couverte,
 // mais par un AUTRE fichier :
-// `MapView.test.tsx` ("themeColors reaches the paint compilation
+// `MapView.symbology.test.tsx` ("themeColors reaches the paint compilation
 // (theme-primary resolves)") prouve déjà que `themeColors` atteint la
 // compilation réelle du paint. Acceptable, et écrit ici pour qu'une revue ne
 // le prenne pas pour une perte silencieuse de couverture.
