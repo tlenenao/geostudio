@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { components } from "../src/api/generated/core-schema";
+import { E2E_BASEMAP_STYLE, routeE2eBasemap } from "./fixtures/mapStyle";
 import { fulfillNoContent, fulfillRaw, fulfillTyped } from "./typedRoute";
 
 type Schemas = components["schemas"];
@@ -96,7 +97,7 @@ const ALL = [
 const DEFAULT_MAP_CONFIG: ConfigInput = {
   kind: "map",
   map: {
-    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    basemap: { style: E2E_BASEMAP_STYLE },
     view: { center: [2.4, 46.6], zoom: 5 },
     layers: [],
   },
@@ -108,7 +109,7 @@ const DEFAULT_MAP_CONFIG: ConfigInput = {
 const TILED_MAP_CONFIG: ConfigInput = {
   kind: "map",
   map: {
-    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    basemap: { style: E2E_BASEMAP_STYLE },
     view: { center: [0, 0], zoom: 0 },
     layers: [
       {
@@ -157,7 +158,7 @@ const RED_GEOJSON = {
 const RED_MAP_CONFIG: ConfigInput = {
   kind: "map",
   map: {
-    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    basemap: { style: E2E_BASEMAP_STYLE },
     view: { center: [0, 0], zoom: 1 },
     layers: [
       {
@@ -415,6 +416,7 @@ export async function bindTemplateSources(dialog: Locator) {
 }
 
 export async function mockCore(page: Page) {
+  await routeE2eBasemap(page);
   // P22 : une requête cœur non mockée échoue en CoreUnreachableError et lève la
   // bannière de connectivité (suivi par requête, plus levée par le premier
   // succès venu) — le sondage de notifications du chrome est donc mocké ici,

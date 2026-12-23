@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
 
 // C1 (revue finale v0.5-F) : une app publique dont le widget carte référence un
 // item `map` (D13) doit afficher la carte au visiteur anonyme si — et seulement
@@ -16,7 +17,7 @@ const MAP_CONFIG = {
   config: {
     kind: "map",
     map: {
-      basemap: { style: "https://demotiles.maplibre.org/style.json" },
+      basemap: { style: E2E_BASEMAP_STYLE },
       view: { center: [2.35, 48.85], zoom: 5 },
       layers: [],
     },
