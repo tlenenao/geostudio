@@ -40,7 +40,8 @@ from app.users.models import User
 router = APIRouter()
 
 PAGE_SIZE = 1000
-_RESERVED = re.compile(r"^(gpkg_|rtree_|sqlite_)|^layer_styles$")
+# GeoPackage : noms de tables réservés par le format (fichier produit, pas une base du cœur).
+_RESERVED = re.compile(r"^(gpkg_|rtree_|sqlite_)|^layer_styles$")  # GPKG-RESERVED
 _TYPE = {
     "point": "Point",
     "line": "Line",

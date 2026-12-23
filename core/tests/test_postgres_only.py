@@ -12,7 +12,7 @@ CORE = pathlib.Path(__file__).resolve().parents[1]
 
 # Mentions légitimes de « sqlite » dans app/ : le type MIME GeoPackage, l'en-tête binaire d'un
 # fichier GeoPackage, et le refus explicite d'un DSN sqlite:// par les connecteurs (AUD-081).
-_ALLOWED = re.compile(r"geopackage\+sqlite3|SQLite format 3|AUD-081 : sqlite://")
+_ALLOWED = re.compile(r"geopackage\+sqlite3|SQLite format 3|AUD-081 : sqlite://|# GPKG-RESERVED$")
 
 
 def test_no_sqlite_in_production_code():
