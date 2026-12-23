@@ -4,10 +4,11 @@ ce conftest porte aussi l'infra PostGIS (`pg_engine`…) et la clé de test fixe
 de secrets (SP-15e, ci-dessous)."""
 
 import gc
+import json
 import os
 import re
+import statistics
 import weakref
-import zlib
 from pathlib import Path
 
 import pytest
@@ -142,12 +143,25 @@ def _implicit_if_match(request, monkeypatch):
     monkeypatch.setattr(TestClient, "request", patched)
 
 
-def shard_of(nodeid: str, total: int) -> int:
-    """Index (0-based) du shard d'un test. Hachage stable du FICHIER (pas du
-    nodeid) : les fixtures de module et les tests couplés d'un même fichier
-    restent ensemble. ponytail: pas d'équilibrage par durée ; pytest-split si
-    un shard dérive."""
-    return zlib.crc32(nodeid.split("::")[0].encode()) % total
+# M07 (#276) : durée moyenne de chaque fichier en CI (scripts/ci/core_shard_durations.py).
+SHARD_DURATIONS: dict[str, float] = json.loads(
+    (Path(__file__).parent / "shard_durations.json").read_text()
+)
+
+
+def assign_shards(files: list[str], total: int, weights: dict[str, float]) -> dict[str, int]:
+    """Fichier -> index (0-based) de shard. Par FICHIER : fixtures de module et tests
+    couplés restent ensemble. Plus long d'abord, vers le shard le moins chargé (LPT) ; un
+    fichier absent des mesures pèse la médiane. Chaque shard collecte la même suite, donc
+    calcule la même répartition."""
+    default = statistics.median(weights.values()) if weights else 1.0
+    loads = [0.0] * total
+    out: dict[str, int] = {}
+    for f in sorted(set(files), key=lambda f: (-weights.get(f, default), f)):
+        i = min(range(total), key=lambda k: (loads[k], k))
+        out[f] = i
+        loads[i] += weights.get(f, default)
+    return out
 
 
 def pytest_collection_modifyitems(config, items):
@@ -157,7 +171,8 @@ def pytest_collection_modifyitems(config, items):
     if not spec:
         return
     index, total = (int(x) for x in spec.split("/"))
-    kept = [i for i in items if shard_of(i.nodeid, total) == index - 1]
+    shard = assign_shards([i.nodeid.split("::")[0] for i in items], total, SHARD_DURATIONS)
+    kept = [i for i in items if shard[i.nodeid.split("::")[0]] == index - 1]
     config.hook.pytest_deselected(items=[i for i in items if i not in kept])
     items[:] = kept
 

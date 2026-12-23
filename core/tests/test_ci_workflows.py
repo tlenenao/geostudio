@@ -319,3 +319,33 @@ def test_chaos_runs_weekly_on_published_images_and_reports_failures():
     assert "${{" not in runs
     notify = next(s for s in job["steps"] if "notify-drill-failure.sh" in s.get("run", ""))
     assert notify["if"] == "failure()" and notify["env"]["NOTIFY_LABEL"] == "chaos"
+
+
+def test_ci_caches_npm_and_uv():
+    """M07 (#276) : setup-node ne met npm en cache que si on le lui demande (pas de
+    `packageManager` dans shell/package.json) ; setup-uv le fait seul (`enable-cache: auto`)
+    tant qu'on ne l'éteint pas."""
+    for name, job in _load("ci.yml")["jobs"].items():
+        for step in job.get("steps", []):
+            uses = step.get("uses", "")
+            if uses.startswith("actions/setup-node@"):
+                assert step["with"].get("cache") == "npm", name
+                assert step["with"].get("cache-dependency-path") == "shell/package-lock.json"
+            if uses.startswith("astral-sh/setup-uv@"):
+                assert (step.get("with") or {}).get("enable-cache") in (None, "auto", True), name
+
+
+def test_shell_check_aggregates_unit_and_e2e_jobs():
+    """M07 (#276) : unitaires et E2E en parallèle ; `shell` (check requis) reste le verdict et
+    ne passe que si les deux sont verts, jamais « skipped »."""
+    jobs = _load("ci.yml")["jobs"]
+    shell = jobs["shell"]
+    assert shell["needs"] == ["shell-unit", "shell-e2e"]
+    assert shell["if"].startswith("${{ always() && ")
+    run = " ".join(s.get("run", "") for s in shell["steps"])
+    for dep in shell["needs"]:
+        assert f'[ "${{{{ needs.{dep}.result }}}}" = "success" ]' in run
+    unit = " ".join(s.get("run", "") for s in jobs["shell-unit"]["steps"])
+    e2e = " ".join(s.get("run", "") for s in jobs["shell-e2e"]["steps"])
+    assert "npm run test -- --coverage" in unit and "check-bundle-size" in unit
+    assert "npm run e2e" in e2e and "npm run e2e" not in unit

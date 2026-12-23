@@ -51,10 +51,13 @@ jobs:
       - run: uv run alembic upgrade head
       - run: uv run alembic downgrade base
 
-  # Suite cœur répartie en 4 shards (par fichier, hachage stable — voir
-  # core/tests/conftest.py, CORE_TEST_SHARD) : la suite monolithique frôlait
-  # puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15 le
-  # 2026-10-13). Chaque shard a sa propre base postgis.
+  # Suite cœur répartie en 8 shards (par fichier, équilibrés par les durées mesurées
+  # core/tests/shard_durations.json — voir core/tests/conftest.py, CORE_TEST_SHARD) : la
+  # suite monolithique frôlait puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15
+  # le 2026-10-13). Chaque shard a sa propre base postgis. M07 (#276) : le hachage laissait
+  # un shard sur 4 à ~1 400 s (chemin critique du run, médiane ~23 min) ; LPT sur 8 shards
+  # vise ~430 s de pytest chacun. Mesure : durée des jobs via
+  # `gh api repos/OWNER/REPO/actions/runs/RUN/jobs`.
   core-tests:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
@@ -62,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: core
@@ -76,7 +79,7 @@ jobs:
       # helm est préinstallé sur ubuntu-latest : son absence fait échouer au lieu de skipper.
       GEOSTUDIO_REQUIRE_HELM: "1"
       GEOSTUDIO_REQUIRE_CHROMIUM: "1"
-      CORE_TEST_SHARD: ${{ matrix.shard }}/4
+      CORE_TEST_SHARD: ${{ matrix.shard }}/8
       COVERAGE_FILE: cov-shard-${{ matrix.shard }}.dat
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -328,6 +331,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: uv sync
         working-directory: core
       - run: uv run python scripts/export_openapi.py openapi.json
@@ -374,7 +379,22 @@ jobs:
           sudo install /tmp/oasdiff /usr/local/bin/oasdiff
       - run: scripts/check_api_breaking.sh
 
+  # M07 (#276) : unitaires et E2E en parallèle (233 s de vitest + 425 s de Playwright en
+  # série faisaient de `shell` le 2e chemin critique). `shell` reste le check requis.
   shell:
+    needs: [shell-unit, shell-e2e]
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Unitaires et E2E du shell doivent être verts
+        run: |
+          echo "shell-unit : ${{ needs.shell-unit.result }}"
+          echo "shell-e2e : ${{ needs.shell-e2e.result }}"
+          [ "${{ needs.shell-unit.result }}" = "success" ]
+          [ "${{ needs.shell-e2e.result }}" = "success" ]
+
+  shell-unit:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -388,6 +408,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
@@ -404,11 +426,29 @@ jobs:
         with:
           name: shell-coverage
           path: shell/coverage/coverage-summary.json
+      - run: npm run build
+      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold .bundle-chunk-budgets.json
+
+  shell-e2e:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
+      - run: npm ci
       - run: npm run build:export-runtime
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - run: npm run build
-      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold .bundle-chunk-budgets.json
 
   shell-e2e-oidc:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -472,6 +512,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
         working-directory: shell
       - run: npx playwright install --with-deps chromium
@@ -558,6 +600,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
       # npm audit sort 1 dès qu'il trouve une vulnérabilité : seul ce code est toléré
       # (le script juge). Tout autre code (réseau, crash) fait échouer le job.
@@ -654,6 +698,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
         working-directory: shell
       - name: commitlint (plage de commits de la PR)
