@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Shared dashboard on a phone (F07)**: on a touch screen, a map widget of an app or dashboard no longer
+  traps the page scroll — one finger scrolls the dashboard, two fingers pan/zoom the map (MapLibre cooperative
+  gestures, French/English hint). The map's « Entités de la vue » button and measure/sketch toolbar no longer
+  overlap each other (they now sit side by side, leaving the map centre free on a phone).
 - **Cloud-Optimized GeoTIFF by reference (E08)**: `POST /v1/raster/references` registers a remote HTTPS COG as a
   raster item without copying it (metadata read with range requests; a TIFF that is not a valid COG is refused).
   Closed by default: only hosts listed in `CORE_RASTER_REFERENCE_ALLOWLIST` are accepted, and the URL is

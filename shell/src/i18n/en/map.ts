@@ -296,6 +296,9 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapView.localeToggleAttribution": "Show attribution",
   "mapView.localeMapFeedback": "Report a map problem",
   "mapView.localeLogoTitle": "MapLibre logo",
+  "mapView.localeCooperativeWindows": "Use Ctrl + scroll to zoom the map",
+  "mapView.localeCooperativeMac": "Use ⌘ + scroll to zoom the map",
+  "mapView.localeCooperativeMobile": "Use two fingers to move the map",
   "mapView.styleErrorLog": "MapView: MapLibre reported an error",
   "mapView.deckLoadErrorLog": "MapView: the deck.gl module could not be loaded",
 

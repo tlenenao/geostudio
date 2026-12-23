@@ -140,6 +140,10 @@ function MapItemSection({
   );
 }
 
+function coarsePointer(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+}
+
 export function registerMapWidget(): void {
   registerWidget({
     type: "map",
@@ -497,6 +501,8 @@ export function registerMapWidget(): void {
               }}
               themeColors={ctx.theme?.colors}
               interactiveTools={ctx.mode !== "edit"}
+              // F07 : sur écran tactile, la carte d'un tableau de bord ne capture plus le défilement.
+              cooperativeGestures={ctx.mode !== "edit" && coarsePointer()}
               getAuthToken={client.getAuthToken}
               getCoreUrl={client.getCoreUrl}
               getShareLinkToken={client.getShareLinkToken}
