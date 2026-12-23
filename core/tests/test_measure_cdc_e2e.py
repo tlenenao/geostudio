@@ -26,8 +26,8 @@ class _DirS3:
 
 
 @pytest.mark.postgis
-def test_e2e_measure_lands_every_row_once_in_the_lake(tmp_path):
-    raw_dsn = os.environ["CORE_TEST_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
+def test_e2e_measure_lands_every_row_once_in_the_lake(tmp_path, test_db_url):
+    raw_dsn = test_db_url.replace("postgresql+psycopg://", "postgresql://")
     report = run_e2e(
         raw_dsn,
         n=1200,
