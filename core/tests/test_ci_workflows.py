@@ -30,10 +30,14 @@ def test_cold_install_script_enforces_the_v4_gate():
         ":local",
         "@sha256:",
         "cold-install.spec.ts",
-        "api/alertmanager/grafana/api/v2/alerts",
+        "v1/provisioning/folder/cold-install/rule-groups/probe",
+        "until curl -fsk -o /dev/null https://${HOST}/",
         "set-password",
     ):
         assert needle in script, needle
+    # R07 : Grafana 13 n'accepte aucun POST d'alerte sur son Alertmanager interne (la route
+    # /alertmanager/grafana/api/v2/alerts n'existe qu'en GET : 400 « bad request data »).
+    assert "api/v2/alerts" not in script
     assert "docker compose build" not in script and " --build" not in script
 
 
@@ -277,6 +281,13 @@ def test_upgrade_test_from_edge_resolves_n_minus_1_through_install_tag():
     assert "git tag --list" not in params
     upgrade = next(s for s in steps if "upgrade-test.sh" in s.get("run", ""))
     assert upgrade.get("if") == "steps.p.outputs.from != ''"
+
+
+def test_upgrade_test_matrix_legs_do_not_share_a_concurrency_group():
+    # REV-407/409 (R07) : sous workflow_call, github.run_id est celui de release.yml, commun
+    # aux jambes de la matrice `from` ; sans inputs.from, elles se sérialisaient.
+    group = _load("upgrade-test.yml")["concurrency"]["group"]
+    assert "inputs.from" in group
 
 
 def test_hidden_upload_roots_include_hidden_files():

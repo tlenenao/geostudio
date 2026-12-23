@@ -55,24 +55,37 @@ printf '%s\n%s\n' "$(grep '^KC_PASSWORD=' .env | cut -d= -f2-)" "$ADMIN_PW" | do
    "$0" set-password -r geostudio --username "$1" --new-password "$NEW"' \
   /opt/keycloak/bin/kcadm.sh "$ADMIN" >/dev/null
 
+# R07 : install.sh rend la main quand le cœur répond ; Traefik ne route le shell qu'une fois sain
+# (premier healthcheck à 30 s) : la spec tomberait sur un 404 sans jamais rediriger vers le login.
+timeout 120 sh -c "until curl -fsk -o /dev/null https://${HOST}/; do sleep 2; done" \
+  || fail "https://${HOST}/ ne répond pas 120 s après l'installation"
 # Certificats internes de Caddy : la spec ignore les erreurs TLS (ignoreHTTPSErrors).
 (cd "$REPO/shell" && OIDC_SHELL_URL="https://${HOST}" COLD_ADMIN_USER="$ADMIN" COLD_ADMIN_PASSWORD="$ADMIN_PW" \
   npx playwright test -c playwright.oidc.config.ts e2e-oidc/cold-install.spec.ts)
 elapsed=$((SECONDS - t0))
 [ "$elapsed" -le "$BUDGET" ] || fail "installation + premier parcours en ${elapsed} s > ${BUDGET} s"
 
-# Chaîne d'alerte : injection directe dans l'Alertmanager de Grafana (label slo → politique).
+# Chaîne d'alerte : règle sonde toujours en alerte (label slo → politique → webhook). Grafana 13
+# n'accepte aucun POST d'alerte sur son Alertmanager interne (R07, premier rejeu réel : 400).
 # shellcheck disable=SC2016
-docker compose exec -T -e GRAFANA_ADMIN_PASSWORD="$(grep '^GRAFANA_ADMIN_PASSWORD=' .env | cut -d= -f2-)" otel-lgtm sh -c \
-  'curl -fsS -u "admin:${GRAFANA_ADMIN_PASSWORD}" -H "Content-Type: application/json" -X POST \
-     http://localhost:3000/admin/grafana/api/alertmanager/grafana/api/v2/alerts \
-     -d "[{\"labels\":{\"alertname\":\"cold-install-probe\",\"slo\":\"probe\"}}]"' >/dev/null
+docker compose exec -T -e GRAFANA_ADMIN_PASSWORD="$(grep '^GRAFANA_ADMIN_PASSWORD=' .env | cut -d= -f2-)" otel-lgtm sh -c '
+  g() { curl -fsS -u "admin:${GRAFANA_ADMIN_PASSWORD}" -H "Content-Type: application/json" "$@"; }
+  G=http://localhost:3000/admin/grafana/api
+  g -X POST "$G/folders" -d "{\"uid\":\"cold-install\",\"title\":\"cold-install\"}" &&
+  g -X PUT "$G/v1/provisioning/folder/cold-install/rule-groups/probe" -d "{
+    \"title\":\"probe\",\"interval\":10,\"rules\":[{\"uid\":\"cold-install-probe\",\"title\":\"cold-install-probe\",
+    \"condition\":\"B\",\"for\":\"0s\",\"noDataState\":\"Alerting\",\"execErrState\":\"Alerting\",
+    \"labels\":{\"slo\":\"probe\"},\"data\":[
+      {\"refId\":\"A\",\"datasourceUid\":\"prometheus\",\"relativeTimeRange\":{\"from\":60,\"to\":0},
+       \"model\":{\"expr\":\"vector(1)\",\"instant\":true,\"refId\":\"A\"}},
+      {\"refId\":\"B\",\"datasourceUid\":\"__expr__\",\"model\":{\"type\":\"threshold\",\"expression\":\"A\",
+       \"conditions\":[{\"evaluator\":{\"type\":\"gt\",\"params\":[0]}}],\"refId\":\"B\"}}]}]}"' >/dev/null
 alert=false
 for _ in $(seq 1 36); do
   grep -q cold-install-probe "$OUT/alerts.jsonl" && { alert=true; break; }
   sleep 5
 done
-[ "$alert" = true ] || fail "alerte injectée jamais reçue par le webhook (180 s)"
+[ "$alert" = true ] || fail "alerte sonde jamais reçue par le webhook (180 s)"
 
 printf '{"tag":"%s","seconds":%d,"pinned":%s,"alert_received":%s}\n' "$TAG" "$elapsed" "$pinned" "$alert" > "$OUT/result.json"
 echo "✓ Installation à froid ${TAG} : ${elapsed} s (budget ${BUDGET} s), alerte reçue."

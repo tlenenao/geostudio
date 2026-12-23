@@ -65,3 +65,39 @@ Le remplacement `stac-conformance` → `ogc-conformance` **est déjà fait** (co
 | `cold-install.yml` | ouvre/commente une issue sur échec ; tire les images publiées | oui, après publication d'images v0.6.0 |
 | `upgrade-test.yml` | idem ; dépend d'une release précédente publiée | après retag v0.6.0 |
 | `nightly-journeys.yml` | ouvre une issue sur échec | oui (vérifie aussi A04 et ce correctif d'artefact) |
+
+## Rejeu local de REV-407 sur images `edge` (R07, 2026-12-23)
+
+Aucun run GitHub déclenché (consigne du couloir) : rien n'est dit « qualifié » ici. Rejeu des
+scripts réels de `cold-install.yml` et de `try-five-minutes` sur les images `edge` publiées
+(révision `84ab7d66b` = `origin/main`, amd64 + arm64), sous Docker Desktop/WSL2. Écarts du banc
+local, sans effet sur le chemin testé : pas d'`/etc/hosts` (pas de sudo) → résolution
+`geostudio.test` forcée dans Chromium et dans le client HTTP de Playwright ; Caddy et le puits
+d'alertes sur le réseau du projet au lieu de `--network host`/`docker0` ; `edge` sans Release →
+`GEOSTUDIO_ALLOW_UNPINNED=1` ; pas de cosign → `GEOSTUDIO_VERIFY_SIGNATURES=0` ; images déjà en
+cache (durées non « à froid »).
+
+| Workflow | Verdict local | Défauts trouvés au premier passage |
+|---|---|---|
+| `cold-install.yml` › `cold-install` | **vert** : 253 s (budget 900 s), parcours OIDC + TOTP + carte, alerte reçue | 3, corrigés (ci-dessous) |
+| `cold-install.yml` › `try-five-minutes` | **vert** : stack saine en 98 s (budget 300 s) ; `up -d --wait` tient avec les one-shot (`db-init`, `minio-data-init`, `csp-dynamic-conf-init`, `keycloak-db-check`) | aucun |
+| `upgrade-test.yml` | rejoué en local par R02 (3 défauts corrigés) ; concurrence `workflow_call` corrigée ici | — |
+| `restore-drill.yml` | déjà qualifié sur runner (run 50783146438) | — |
+
+Défauts corrigés (chacun aurait fait échouer le premier run sur runner) :
+
+1. **Formulaire de profil Keycloak** : le compte créé par l'installeur n'a ni prénom ni nom ;
+   après l'enrôlement TOTP, `VERIFY_PROFILE` affiche « Update Account Information » et la spec
+   attendait l'appel API pour toujours. `e2e-oidc/cold-install.spec.ts` remplit ce formulaire
+   comme un humain.
+2. **Course à la fin de l'installation** : `install.sh` rend la main quand le cœur répond ; le
+   shell n'est routé par Traefik qu'une fois sain (premier healthcheck à 30 s), d'où un 404 sur
+   `/` et une spec bloquée. `cold-install.sh` attend que `https://<hôte>/` réponde (120 s max,
+   compté dans le budget).
+3. **Injection d'alerte impossible** : Grafana 13 (otel-lgtm) n'expose qu'en GET
+   `/api/alertmanager/grafana/api/v2/alerts` ; le POST tombe sur la route `{DatasourceUID}` →
+   400 « bad request data ». La sonde devient une règle provisionnée toujours en alerte
+   (`slo=probe`, intervalle 10 s), reçue par le webhook en ~35 s.
+
+Restent à constater sur runner (propriétaire, après retag v0.6.0 avec images) :
+`gh workflow run cold-install.yml --ref main -f tag=v0.6.0`, puis le premier `Upgrade test`.
