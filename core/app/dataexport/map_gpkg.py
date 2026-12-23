@@ -5,7 +5,8 @@ table `layer_styles` (convention QGIS) portant le style de chaque couche en QML 
 par QGIS au chargement) et en SLD 1.1. Même lecture que l'export d'une collection :
 `can()` sur la carte, `get_collection_for_read` par couche, `rls_scope` (RLS + limites
 géographiques), masquage des champs sensibles. Les couches illisibles ou sans géométrie
-sont sautées et signalées dans `X-Skipped-Layers` (`id:raison`, ordre de la carte)."""
+sont sautées et signalées dans `X-Skipped-Layers` (`id:raison`, ordre de la carte ; `id`
+percent-encodé, car libre : hors latin-1, CR/LF, `,` et `:` casseraient l'en-tête)."""
 
 import re
 import tempfile
@@ -13,6 +14,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
@@ -134,19 +136,19 @@ def export_map_gpkg(
     picked: list[tuple[Any, str, GeometryKind, list[dict[str, Any]]]] = []
     for layer in mapcfg.layers:
         if not layer.collectionId:
-            skipped.append(f"{layer.id}:unsupported")
+            skipped.append(f"{quote(layer.id, safe='')}:unsupported")
             continue
         try:
             col = get_collection_for_read(session, user, layer.collectionId)
         except HTTPException:
-            skipped.append(f"{layer.id}:unavailable")
+            skipped.append(f"{quote(layer.id, safe='')}:unavailable")
             continue
         try:
             info = introspect(session, col.table_name)
         except (TableNotFound, UnsupportedTable):
             info = None
         if info is None or info.geometry_column is None:
-            skipped.append(f"{layer.id}:unsupported")
+            skipped.append(f"{quote(layer.id, safe='')}:unsupported")
             continue
         masked = not may_read_sensitive(session, user, col)
         if masked:

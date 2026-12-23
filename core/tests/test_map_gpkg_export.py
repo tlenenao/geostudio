@@ -138,6 +138,7 @@ def test_route_exports_collection_layers_with_styles(app_client, tmp_path):  # n
                 _layer("l1", cid, title="Incidents", symbology=CATEGORIES),
                 _layer("l2", cid, title="Incidents", visible=False),
                 _layer("ghost", "does-not-exist"),
+                _layer("图层:a,b\r\n", "does-not-exist"),
                 {"id": "ext", "title": "ext", "kind": "raster", "tilesUrl": "https://x/{z}.png"},
             ],
         )
@@ -145,7 +146,9 @@ def test_route_exports_collection_layers_with_styles(app_client, tmp_path):  # n
     assert res.status_code == 200, res.text
     assert res.headers["content-type"] == "application/geopackage+sqlite3"
     assert res.headers["content-disposition"].endswith('.gpkg"')
-    assert res.headers["x-skipped-layers"] == "ghost:unavailable,ext:unsupported"
+    assert res.headers["x-skipped-layers"] == (
+        "ghost:unavailable,%E5%9B%BE%E5%B1%82%3Aa%2Cb%0D%0A:unavailable,ext:unsupported"
+    )
     out = _gpkg(tmp_path, res.content)
     assert [n for n, _ in pyogrio.list_layers(out)] == ["incidents", "incidents_2", "layer_styles"]
     frame = pyogrio.read_dataframe(out, layer="incidents")
