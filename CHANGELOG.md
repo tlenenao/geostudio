@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Verified documentation links** (M08): the versioned docs site (mike, search) now fails its strict build on a
+  broken link, a missing anchor, or a link/nav entry to an excluded page; anchors are Unicode like GitHub, and the
+  Security section (self-assessment, threat model, ASVS L2), previously excluded and missing from the site, is published.
 - **`make dev`** (M06): one command from a fresh clone to installed dependencies, a ready test database and a
   healthy stack (`.env` generated if missing, bounded `--wait`); the dev container runs it on creation and the weekly
   `contributor-cold-start` job times the whole path against a 30-minute budget.

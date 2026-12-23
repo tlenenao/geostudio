@@ -24,7 +24,6 @@ def test_internal_narrative_is_excluded():
         "design/",
         "ops/",
         "runbooks/",
-        "securite/",
     ):
         assert folder in CONFIG, f"{folder} doit figurer dans exclude_docs"
 
@@ -48,3 +47,35 @@ def test_prerelease_tags_do_not_move_the_latest_alias():
     # tout suffixe de pré-version (-rc, -beta, -alpha…) : motif *-*, avant la pose de l'alias
     assert script.index("*-*)") < script.index("--update-aliases")
     assert "*-*)" in (REPO / ".github/workflows/docs.yml").read_text(encoding="utf-8")
+
+
+def test_links_and_anchors_are_verified_by_the_strict_build():
+    # M08 : en --strict, chaque avertissement fait échouer le build.
+    block = CONFIG.split("validation:", 1)[1].split("\nmarkdown_extensions:", 1)[0]
+    for key in ("not_found", "anchors", "absolute_links", "unrecognized_links"):
+        assert re.search(rf"^\s+{key}: warn$", block, flags=re.M), key
+    assert re.search(r"^strict: true$", CONFIG, flags=re.M)
+
+
+def test_anchors_are_unicode_like_github():
+    # une ancre accentuée (#fournisseur-llm-auto-hébergé-vllm) marche sur GitHub et sur le site
+    assert "pymdownx.slugs.slugify" in CONFIG and "case: lower" in CONFIG
+
+
+def test_links_to_excluded_pages_fail_the_build():
+    script = (REPO / "scripts/docs/build.sh").read_text(encoding="utf-8")
+    assert 'grep -q "excluded from the built site"' in script
+    assert "set -euo pipefail" in script  # le build en échec n'est pas masqué par tee
+
+
+def test_nav_never_points_to_an_excluded_folder():
+    block = CONFIG.split("exclude_docs:", 1)[1].split("\ntheme:")[0]
+    excluded = re.findall(r"^  ([\w-]+)/$", block, flags=re.M)
+    pages = re.findall(r":\s*([\w./-]+\.md)\s*$", CONFIG, flags=re.M)
+    bad = [p for p in pages if p.split("/", 1)[0] in excluded]
+    assert not bad, bad
+
+
+def test_site_is_versioned_and_searchable():
+    assert re.search(r"^  - search$", CONFIG, flags=re.M)
+    assert "provider: mike" in CONFIG
