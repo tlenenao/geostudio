@@ -90,6 +90,19 @@ release digests would all change); the key is **revoked** instead:
 - no shipped configuration uses it (`core/tests/test_deployability.py` enforces this);
 - the restore drill generates a fresh throwaway key on every run and never stores it.
 
+**Proof of revocation** (verified 2026-12-23, REV-171 closed on that basis): the private key
+in each of the two commits derives to exactly the revoked recipient above, so the refusal
+covers the only exposed key. Anyone can check it without printing the secret:
+
+```bash
+for c in 0b4733a1 b4402f6c; do
+  git show "$c" | grep -o 'AGE-SECRET-KEY-1[0-9A-Z]*' | sort -u | age-keygen -y
+done   # each line prints age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6
+```
+
+The refusal is tested (`core/tests/test_backup_streaming.py`, and the WAL shipping loop reads
+the same list in `core/tests/test_deployability.py`).
+
 If you ever set `BACKUP_AGE_RECIPIENT` to that value, generate a new pair with `age-keygen`,
 update `.env`, and delete every archive encrypted for the old key: anyone can decrypt them.
 
