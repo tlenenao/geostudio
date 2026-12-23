@@ -1237,6 +1237,21 @@ def test_revoked_age_recipient_is_configured_nowhere():
     assert offenders == [], offenders
 
 
+def test_security_md_documents_every_revoked_age_recipient_with_proof():
+    """REV-171 / S01 : la révocation est écrite, pas seulement codée. Chaque clé refusée par
+    backup.sh figure dans SECURITY.md avec sa preuve de correspondance (age-keygen -y)."""
+    line = next(
+        line
+        for line in BACKUP_SH.read_text().splitlines()
+        if line.startswith("REVOKED_AGE_RECIPIENTS=")
+    )
+    revoked = line.split("(", 1)[1].rstrip(")").split()
+    security = (REPO / "SECURITY.md").read_text()
+    assert revoked and REVOKED_AGE_RECIPIENT in revoked
+    assert [r for r in revoked if r not in security] == []
+    assert "age-keygen -y" in security
+
+
 # Mots-clés de tags mouvants : comme `latest`, ils avancent à chaque nouvelle
 # publication sans jamais changer de nom — même classe de danger.
 FLOATING_WORD_TAGS = {
