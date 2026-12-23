@@ -300,8 +300,9 @@ jobs:
       # Risques acceptés (décision du propriétaire, 2026-12-22), sans correctif publié.
       # Chaque --ignore-vuln est justifié ici et expire : test_supply_chain_guards.py échoue
       # passé PIP_AUDIT_EXPIRES. Retirer dès qu'un correctif existe.
-      # - orjson 3.13.0 (dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt
-      #   (connecteurs de pipelines), jamais importé par app/ ; aucun correctif amont.
+      # - orjson (<= 3.13.0, dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt,
+      #   qui l'importe en dur ; app/pipelines force DLT_USE_JSON=simplejson (R09), les données
+      #   des connecteurs n'y passent jamais. Aucun correctif amont (docs/supply-chain.md).
       # - pillow CVE-2026-137940 : ImageMath uniquement ; app/ows/render.py n'utilise que
       #   Image et ImageDraw (inatteignable).
       # PIP_AUDIT_EXPIRES: 2027-03-01

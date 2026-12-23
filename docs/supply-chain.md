@@ -5,15 +5,16 @@
 - Actions GitHub **épinglées par SHA**.
 - Images `ghcr.io/tlenenao/geostudio-*` construites par `_build-and-push.yml`, **signées
   par cosign en mode keyless** (identité = les workflows de ce dépôt) ; releases :
-  SBOM SPDX + attestation, scan Trivy (informatif, déposé dans l'onglet *Security*).
+  SBOM + attestation, scan Trivy : rapport CRITICAL/HIGH dans l'onglet *Security* et **porte
+  bloquante sur toute CVE CRITICAL corrigeable** (exceptions : `.trivyignore`, raison + date).
 - Chaque **Release GitHub** joint `docker-compose.digests.yml` (images épinglées par digest), les SBOM CycloneDX de chaque image et le chart Helm ; le chart est aussi publié en OCI (`helm pull oci://ghcr.io/tlenenao/charts/geostudio --version X.Y.Z`).
 - Dépendances Python figées par `core/uv.lock` — **toutes** les images Python, export-worker
   compris — et auditées par `pip-audit --strict` ; npm par `npm audit` (seuil *high*).
 - **Licences** : `core/scripts/check_licenses.py` et `shell/scripts/check-licenses.mjs`
   refusent GPL/AGPL ; une LGPL doit être déclarée avec sa raison dans
   `core/license-exceptions.json` (lien dynamique uniquement).
-- Dependabot : Python, npm, Actions, Dockerfiles, **cargo** (sidecar desktop), **npm
-  desktop**, **images des compose** et **chart Helm**.
+- Dependabot : Python, npm (shell), Actions, Dockerfiles, **images des compose** et **chart
+  Helm** (desktop-etl gelé : entrées cargo/npm retirées, ses verrous restent scannés).
 - Binaire `mc` (image de sauvegarde, AGPL) vérifié par **sha256** au build.
 - Compose de production : pas de repli `latest` — `GEOSTUDIO_VERSION` est requis.
 
@@ -53,10 +54,22 @@ image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-c
   flottants au sein d'une branche mineure ; l'épinglage par digest sera fait avec Dependabot
   Docker une fois la cadence de mises à jour acceptée. Les images GeoStudio **publiées** sont,
   elles, reproductibles par digest.
-- **Trivy ne bloque pas** la publication (une CVE d'image de base ne doit pas empêcher un
-  correctif) ; le rapport est examiné à chaque release.
+- **Trivy ne bloque que sur CRITICAL corrigeable** (`ignore-unfixed`) : une CVE sans correctif
+  amont ne bloque pas une release qu'aucune action de notre part ne débloque ; HIGH et
+  non corrigées restent au rapport, examiné à chaque release.
 - **Canal `edge`** : image signée mais sans SBOM ni scan (coût) ; ne pas l'utiliser en production.
 - **Extensions DuckDB** (`httpfs`, `spatial`, `h3` communautaire) téléchargées au build, absentes
   du SBOM.
 - Keycloak 24.0.5 et pgbouncer sont suivis par Dependabot (compose) mais leur montée
   de version reste une décision manuelle.
+
+## Alertes Dependabot sans correctif : rejets motivés (R09, 2026-12-23)
+
+Une alerte ouverte au tag bloque la release ; sans correctif amont, elle est rejetée sur GitHub
+avec la raison ci-dessous (à réexaminer avant le 2027-03-01, même échéance que `PIP_AUDIT_EXPIRES`).
+
+| Alertes | Paquet (verrou) | Raison du rejet |
+|---|---|---|
+| GHSA-x24x-6cph-g679 (critique), GHSA-8w9h-qcf8-jg86, GHSA-xx49-6mph-j9xm | orjson ≤ 3.13.0, `core/uv.lock` | Aucun correctif publié. Transitif de dlt, qui l'importe en dur (impossible à exclure du verrou) ; `app/pipelines/__init__.py` force `DLT_USE_JSON=simplejson`, donc les données des connecteurs ne passent jamais par orjson (`test_dlt_never_uses_orjson`). Rejet : risque toléré, atténué. |
+| GHSA-rr9w-vmjp-9cg9 | pillow ≤ 13.0.0, `core/uv.lock` | Aucun correctif publié. Défaut limité à `ImageMath` ; `app/` n'utilise que `Image` et `ImageDraw` (rendu WMS). Rejet : code vulnérable non utilisé. |
+| GHSA-67qx-9g9r-35qr, -42h4-gpjh-8xhf, -qx47-vpjg-465w, -f3vc-4w2g-4762, -5pwf-qwq7-cwxj, -pvqx-4ghw-x6gp (domutils) ; GHSA-wp8c-jm64-5g84 (parse5) ; GHSA-2xp8-p559-r942, -4x64-245j-54h4, -9j36-46c5-8qff (css-what) | `desktop-etl/e2e/package-lock.json` | Correctifs seulement dans de nouvelles majeures que cheerio 1.2.0 (via webdriverio 10) n'accepte pas. Harnais de test WebdriverIO de desktop-etl, gelé, Windows seulement, déclenché à la main, jamais livré ; il ne parse que le DOM de notre propre application. Dénis de service sur HTML/sélecteurs hostiles : inatteignables. Rejet : risque toléré. |

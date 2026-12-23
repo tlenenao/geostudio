@@ -278,6 +278,28 @@ def test_pip_audit_exceptions_are_justified_and_not_expired():
     )
 
 
+def test_dlt_never_uses_orjson():
+    """R09 : orjson (GHSA-x24x-6cph-g679 critique, -8w9h-qcf8-jg86, -xx49-6mph-j9xm) n'a pas de
+    correctif amont et reste installé (dlt l'importe en dur), mais dlt ne doit jamais s'en
+    servir pour sérialiser/décoder les données des connecteurs : app.pipelines force
+    DLT_USE_JSON=simplejson avant tout import de dlt, même contre l'environnement."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import app.pipelines.http_call_runtime\n"
+        "from dlt.common.json import json\n"
+        "print(json._impl_name)"
+    )
+    env = {**os.environ, "DLT_USE_JSON": "orjson", "PYTHONPATH": str(ROOT / "core")}
+    out = subprocess.run(
+        [sys.executable, "-c", code], env=env, cwd=ROOT / "core", capture_output=True, text=True
+    )
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "simplejson"
+
+
 # --- gsllm : frontière d'écriture (tools/gsllm) -------------------------------------------
 # Le job qui appelle un LLM n'a aucun jeton d'écriture ; ceux qui écrivent n'appellent aucun LLM
 # et ne voient aucune clé de fournisseur. Les noms viennent des manifestes, jamais d'une liste.

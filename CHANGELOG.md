@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
+  goes through orjson (GHSA-x24x-6cph-g679, critical, no upstream fix); unfixable alerts are dismissed in writing
+  in `docs/supply-chain.md`.
 - **OIDC token without `sub` (R06, REV-457)**: a correctly signed token lacking `sub` now gets 401 on the REST API
   and `/mcp` instead of a 500. The nightly real-stack run also attacks token validation (`scripts/ci/dast-oidc.sh`).
 - **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
