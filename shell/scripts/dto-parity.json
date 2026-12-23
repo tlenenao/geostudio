@@ -11,7 +11,8 @@
     "CopilotSurface": "surface d'UI où le copilote est monté",
     "ThemeColors": "couleurs résolues pour le rendu, dérivées du thème",
     "Group": "modèle de vue construit par toGroup (domains/items.ts) depuis GroupWire, dérivé du schéma GroupRead",
-    "ConfigRevisionInfo": "modèle de vue construit par listConfigRevisions (created_at du cœur renommé en createdAt)"
+    "ConfigRevisionInfo": "modèle de vue construit par listConfigRevisions (created_at du cœur renommé en createdAt)",
+    "IdentityClient": "interface du shell (moitié identité/partage d'ItemClient, REV-464), pas un DTO"
   },
   "pending": [
     "AdminExtension",
