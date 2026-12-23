@@ -67,5 +67,5 @@ def test_the_repository_satisfies_its_own_oracle_floor():
     known = {
         f.identifier for f in load_inventory(REPO / "docs/revue/inventaire-fonctionnalites.jsonl")
     }
-    assert len(thresholds.oracle_required) == 4
+    assert len(thresholds.oracle_required) == 9
     assert check_oracle_required(thresholds.oracle_required, known, oracle_features(REPO)) == []

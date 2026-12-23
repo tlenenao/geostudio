@@ -29,11 +29,24 @@ def _timed_out(exc: DBAPIError) -> bool:
     return getattr(exc.orig, "sqlstate", None) == _QUERY_CANCELED
 
 
+# Q13 (oracle pyproj) : reprojeter les 4 coins seulement perdait jusqu'à ~22 km de données au
+# nord d'une emprise Lambert-93 (bords courbes en CRS84). Bords découpés en 1024 segments :
+# flèche résiduelle de quelques centimètres sur un pays.
+_DENSIFY = 1024
+
+
+def crs84_box_sql(box: str, srid: int) -> str:
+    """SQL de la box2d `box` (SRID `srid`) densifiée puis reprojetée en EPSG:4326."""
+    b = f"ST_SetSRID(({box})::geometry, {int(srid)})"
+    step = f"GREATEST(ST_XMax({b}) - ST_XMin({b}), ST_YMax({b}) - ST_YMin({b}), 1e-9) / {_DENSIFY}"
+    return f"ST_Transform(ST_Segmentize({b}, {step}), 4326)"
+
+
 def _box_cols(srid: int | None) -> str:
     """Colonnes xmin,ymin,xmax,ymax en CRS84 d'une box2d `e` (OGC Features : extent.spatial)."""
     if not srid or srid == 4326:
         return "ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)"
-    g = f"ST_Transform(ST_SetSRID(e::geometry, {int(srid)}), 4326)"
+    g = crs84_box_sql("e", srid)
     return f"ST_XMin({g}), ST_YMin({g}), ST_XMax({g}), ST_YMax({g})"
 
 

@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Collection extent in a projected CRS** (OGC `extent.spatial`, STAC/DCAT): the box is densified before
+  reprojection; reprojecting its 4 corners only left up to ~22 km of Lambert-93 data outside the served extent.
+
 - **CQL2 `BBOX`** (found by the Q12 property tests): a west > east box now crosses the antimeridian like `bbox=`
   instead of selecting its complement, a zero-width/height box matches features on it, and a non-ASCII digit in
   `crs`/`bbox-crs`/`filter-crs` is a 400 instead of a 500.
