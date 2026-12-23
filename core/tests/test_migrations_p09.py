@@ -3,6 +3,7 @@
 (downgrades) testées sur base Postgres NON VIDE, dans les deux sens (piège
 n°8). Base jetable créée/détruite par chaque test, jamais `postgis-test`."""
 
+import io
 import os
 import re
 import uuid
@@ -186,6 +187,21 @@ def test_destructive_downgrades_are_refused_while_rows_exist(throwaway_database_
     monkeypatch.setenv("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", "1")
     command.downgrade(_cfg(), "0038")
     command.upgrade(_cfg(), "head")
+
+
+def test_current_reads_the_revision_of_a_populated_database(throwaway_database_url):
+    """`alembic current` (contrôle de scripts/upgrade.sh) ne passe pas par la garde de downgrade :
+    sans destination, elle levait KeyError: 'destination_rev' sur toute base migrée."""
+    command.upgrade(_cfg(), "0042")
+    eng = sa.create_engine(throwaway_database_url)
+    with eng.begin() as conn:
+        _seed_base(conn)
+    eng.dispose()
+    command.upgrade(_cfg(), "head")
+    cfg = _cfg()
+    cfg.stdout = io.StringIO()
+    command.current(cfg)
+    assert "(head)" in cfg.stdout.getvalue()  # forme exacte du contrôle d'upgrade.sh
 
 
 def test_0008_downgrade_tolerates_a_role_still_granted_elsewhere(throwaway_database_url):
