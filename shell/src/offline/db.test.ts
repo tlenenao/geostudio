@@ -231,7 +231,7 @@ test("les saisies `sent` sont purgées après 7 jours, pas avant ; les autres pa
   expect((await listEntries(A)).map((e) => e.opId)).toEqual([waiting]);
 });
 
-test("ADR 0038 option 3 : toute saisie non envoyée expire 30 jours après sa création, fichiers compris", async () => {
+test("ADR 0038 option 3 : saisie en attente 30 j après sa création, refusée 30 j après son refus, fichiers compris", async () => {
   const t0 = 2_000_000;
   const queued = opId();
   const conflict = opId();
@@ -246,11 +246,16 @@ test("ADR 0038 option 3 : toute saisie non envoyée expire 30 jours après sa cr
     t0,
   );
   await enqueue(A, { opId: conflict, collectionId: "c", payload }, t0);
-  // Une mise à jour récente (nouvel essai) ne prolonge pas la rétention : seule la création compte.
+  // Un nouvel essai ne prolonge pas une saisie en attente : seule la création compte.
+  await updateEntry(A, queued, { attempts: 1 }, t0 + PENDING_MAX_AGE_MS);
+  // Un refus, lui, compte depuis sa date : l'utilisateur doit pouvoir le voir et le corriger.
   await updateEntry(A, conflict, { state: "conflict" }, t0 + PENDING_MAX_AGE_MS);
   await enqueue(B, { opId: opId(), collectionId: "c", payload }, t0);
   expect(await purgeExpired(A, t0 + PENDING_MAX_AGE_MS)).toBe(0);
-  expect(await purgeExpired(A, t0 + PENDING_MAX_AGE_MS + 1)).toBe(2);
+  expect(await purgeExpired(A, t0 + PENDING_MAX_AGE_MS + 1)).toBe(1);
+  expect(await listBlobs(A, queued)).toEqual([]);
+  expect(await purgeExpired(A, t0 + 2 * PENDING_MAX_AGE_MS)).toBe(0);
+  expect(await purgeExpired(A, t0 + 2 * PENDING_MAX_AGE_MS + 1)).toBe(1);
   expect(await listEntries(A)).toEqual([]);
   expect(await listBlobs(A, queued)).toEqual([]);
   expect(await listEntries(B)).toHaveLength(1); // la file d'autrui n'est pas touchée

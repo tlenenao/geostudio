@@ -289,6 +289,7 @@ test("TTL 30 j : réseau coupé, la saisie expirée reste ; seul un passage comp
   const s = fakeServer();
   const old = await add({ nom: "conflit" });
   const e = await add({ nom: "x" });
+  // Refus daté d'avant l'avance d'horloge : le TTL d'un conflit part de ce refus (updatedAt).
   await updateEntry(A, old.opId, { state: "conflict" }, clock.t);
   clock.t += PENDING_MAX_AGE_MS + 10;
   s.hooks.failCreate = () => new CoreUnreachableError();
@@ -318,6 +319,27 @@ test("TTL 30 j : une saisie expirée refusée pendant le passage reste visible, 
     fieldErrors: errors,
   });
   expect((await getEntry(A, refused.opId))?.state).toBe("failed_permanent");
+});
+
+test("TTL 30 j : un refus de saisie expirée survit aux passages suivants (TTL depuis le refus)", async () => {
+  const s = fakeServer();
+  const conflict = await add({ nom: "" });
+  const refused = await add({ nom: "quota" });
+  clock.t += PENDING_MAX_AGE_MS + 10;
+  const errors = [{ field: "nom", code: "required", message: "obligatoire" }];
+  let call = 0;
+  s.hooks.failCreate = () =>
+    call++ === 0
+      ? new ApiError(422, { errors })
+      : new ApiError(429, { detail: "submission quota exhausted" });
+  const engine = createSyncEngine({ ownerKey: A, transport: s.transport, env });
+  await engine.syncNow();
+  expect(await engine.syncNow()).toMatchObject({ purged: 0, remaining: 2 });
+  expect(await engine.syncNow()).toMatchObject({ purged: 0, remaining: 2 });
+  expect((await getEntry(A, conflict.opId))?.state).toBe("conflict");
+  expect((await getEntry(A, refused.opId))?.state).toBe("failed_permanent");
+  clock.t += PENDING_MAX_AGE_MS + 10;
+  expect(await engine.syncNow()).toMatchObject({ purged: 2, remaining: 0 });
 });
 
 test("TTL 30 j : une saisie expirée en attente de réessai n'est pas purgée sans avoir été retentée", async () => {

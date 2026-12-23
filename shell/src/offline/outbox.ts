@@ -193,8 +193,13 @@ export async function pendingCount(ownerKey: string): Promise<number> {
 }
 
 export async function purgeExpired(ownerKey: string, now = Date.now()): Promise<number> {
+  // Un refus (conflict/failed_permanent) compte depuis sa date (updatedAt) : sinon une saisie
+  // de plus de 30 j refusée à l'instant serait purgée au passage suivant, avant d'être vue.
+  const refused = (s: OutboxEntry["state"]) => s === "conflict" || s === "failed_permanent";
   const old = (await listEntries(ownerKey)).filter((e) =>
-    e.state === "sent" ? now - e.updatedAt > SENT_KEEP_MS : now - e.createdAt > PENDING_MAX_AGE_MS,
+    e.state === "sent"
+      ? now - e.updatedAt > SENT_KEEP_MS
+      : now - (refused(e.state) ? e.updatedAt : e.createdAt) > PENDING_MAX_AGE_MS,
   );
   for (const e of old) await deleteEntry(ownerKey, e.opId);
   return old.length;
