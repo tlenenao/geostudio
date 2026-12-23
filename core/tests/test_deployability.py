@@ -483,7 +483,13 @@ def _env_key_node(node: ast.AST) -> ast.AST | None:
         ):
             return node.args[0]
         return None
-    if isinstance(node, ast.Subscript) and _is_os_attr(node.value, "environ"):
+    # `os.environ[KEY] = …` est une écriture (ex. DLT_USE_JSON forcé par app.pipelines), pas une
+    # lecture à câbler ni à déclarer dans Settings.
+    if (
+        isinstance(node, ast.Subscript)
+        and _is_os_attr(node.value, "environ")
+        and not isinstance(node.ctx, ast.Store)
+    ):
         return node.slice
     return None
 
