@@ -166,16 +166,17 @@ Secret scanning (with push protection) and Dependabot security updates are **ena
 repository; CI runs CodeQL, gitleaks on the full git history, and Trivy on released images
 (a SARIF report stays informational; a separate step blocks the release on fixable CRITICAL
 vulnerabilities, with exceptions listed in `.trivyignore`). GitHub private vulnerability reporting was
-verified **not yet enabled** on 2026-12-06; it is a prerequisite of the `v0.2.1` tag.
+verified **not yet enabled** on 2026-12-23 (#280, owner action OA-01).
 
-### Owner actions still to do on GitHub / Docker Hub (#296, #298)
+### Owner actions on GitHub / Docker Hub (#280, #296, #298, REV-486)
 
-These settings are not readable from the code and are **not yet verified**:
+Repository settings are not readable from the code. They are tracked, with their last verified
+state and the exact command, in a single table: `docs/runbooks/actions-proprietaire.md`. In short:
 
-- Settings → Actions → General → *Workflow permissions* must be **Read repository contents and
-  packages permissions** (read-only default). Every workflow now declares `permissions:` at the top
-  level, so this setting is a second line of defence, not the only one.
-- The Docker Hub access token behind `DOCKERHUB_TOKEN` must be scoped **Read-only** (a pull quota is
+- Settings → Actions → General → *Workflow permissions* is **read-only** (verified 2026-12-23).
+  Every workflow also declares `permissions:` at the top level, so this setting is a second line of
+  defence, not the only one.
+- The Docker Hub access token behind `DOCKERHUB_TOKEN` must be scoped **Read-only** (OA-07; a pull quota is
   all CI needs; no job pushes to Docker Hub). `.github/actions/docker-mirror` logs in inside a
   temporary `DOCKER_CONFIG` and `docker-mirror/logout` removes it before third-party code runs; jobs
   that pull images late (`restore-drill`, `cold-install`, `nightly-journeys`, `connectors-real`,

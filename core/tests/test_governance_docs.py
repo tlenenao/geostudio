@@ -98,3 +98,36 @@ def test_dco_script_accepts_crlf_signoff(tmp_path):
     assert r.returncode == 1, "le premier commit non signé reste refusé"
     r = subprocess.run([str(DCO), "HEAD~1", "HEAD"], cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+OWNER_ACTIONS = REPO / "docs/runbooks/actions-proprietaire.md"
+
+
+def _owner_rows() -> dict[str, list[str]]:
+    rows = {}
+    for ln in OWNER_ACTIONS.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if ln.startswith("| OA-"):
+            rows[cells[0]] = cells
+    return rows
+
+
+def test_owner_actions_are_tracked_in_one_table():
+    """D08 : les réglages GitHub hors code (signalement privé #280, Pages, `dco` requis,
+    paquets GHCR publics) sont suivis dans un seul tableau, chacun avec son état
+    vérifié daté et la commande ou l'écran exact."""
+    rows = _owner_rows()
+    text = " ".join(" ".join(c) for c in rows.values())
+    for needle in ("#280", "Pages", "`dco`", "GHCR", "REV-486"):
+        assert needle in text, needle
+    for oid, cells in rows.items():
+        assert len(cells) == 6, oid
+        _id, _action, _source, state, _verified, how = cells
+        assert state in {"à faire", "fait", "non vérifiable"}, (oid, state)
+        assert how, oid
+
+
+def test_security_policy_points_to_the_owner_actions_table():
+    sec = (REPO / "SECURITY.md").read_text(encoding="utf-8")
+    assert "docs/runbooks/actions-proprietaire.md" in sec
+    assert "v0.2.1" not in sec  # jalon périmé cité par #280
