@@ -215,6 +215,8 @@ jobs:
       - name: Mypy (périmètre large, cliquet sans régression)
         run: (uv run mypy app/ || true) | uv run python scripts/mypy_ratchet.py .mypy-baseline.json
       - run: uv run lint-imports
+      # M04 (#276) : code mort (fonctions/classes/méthodes de app/), vulture hors uv.lock.
+      - run: uv run --with vulture==2.14 python scripts/check_dead_code.py
 
   # GEO-01 / ADR 0032 : conformité vérifiée par les outils officiels (TeamEngine en conteneurs
   # épinglés par digest, stac-api-validator, SHACL DCAT-AP, XSD ISO 19139) contre un vrai process
@@ -389,6 +391,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      # M04 (#276) : fichiers orphelins et dépendances inutilisées (config : knip.jsonc).
+      - run: npx --yes knip@6.57.0 --no-progress --include files,dependencies,unlisted
       - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs
       - run: npx vitest run --config scripts/vitest.scripts.config.mjs
       - run: node --test ../sdk/build.test.mjs
