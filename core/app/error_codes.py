@@ -190,6 +190,8 @@ class ErrorCode(StrEnum):
     )
     FUSEAU_HORAIRE_INCONNU = "fuseau_horaire_inconnu"
     GARDE_D_EGRESS_LLM_CIBLE_BLOQU_E = "garde_d_egress_llm_cible_bloqu_e"
+    GEOCODE_JOB_NOT_FINISHED = "geocode_job_not_finished"
+    GEOCODE_RESULT_NOT_FOUND = "geocode_result_not_found"
     GEO_LIMITS_REQUIRE_A_GEOMETRY_COLUMN_ON_POSTGIS = (
         "geo_limits_require_a_geometry_column_on_postgis"
     )

@@ -90,3 +90,34 @@ def test_nominatim_user_agent_is_configurable_and_results_are_cached(monkeypatch
     )
     assert g.search("Tulle", 3) == g.search(" tulle ", 3)
     assert [r.headers["user-agent"] for r in seen] == ["Acme/2 (ops@acme.test)"]  # 2e : cache
+
+
+def test_ban_maps_match_score_nominatim_has_none():
+    # K06 : la BAN fournit properties.score (0..1) ; Nominatim n'a pas d'équivalent.
+    ban = BanGeocoder(
+        "https://data.geopf.fr/geocodage/search",
+        client_factory=lambda: httpx.Client(
+            transport=httpx.MockTransport(
+                lambda r: httpx.Response(
+                    200,
+                    json={
+                        "features": [
+                            {
+                                "geometry": {"coordinates": [2.0, 49.0]},
+                                "properties": {"label": "A", "score": 0.42},
+                            },
+                            {
+                                "geometry": {"coordinates": [2.0, 49.0]},
+                                "properties": {"label": "B"},
+                            },
+                        ]
+                    },
+                )
+            )
+        ),
+    )
+    assert [r.score for r in ban.search("a", 2)] == [0.42, None]
+    g, _ = _geocoder(
+        lambda r: httpx.Response(200, json=[{"display_name": "T", "lat": "1", "lon": "2"}])
+    )
+    assert g.search("t", 1)[0].score is None

@@ -53,7 +53,9 @@ def test_returns_label_and_coordinates(app_and_client):
     r = client.get("/v1/geocode", params={"q": "1 rue de pontoise cergy", "limit": 3})
     assert r.status_code == 200
     assert r.json() == {
-        "results": [{"label": "1 Rue de Pontoise 95000 Cergy", "lon": 2.0628, "lat": 49.0316}]
+        "results": [
+            {"label": "1 Rue de Pontoise 95000 Cergy", "lon": 2.0628, "lat": 49.0316, "score": 0.9}
+        ]
     }
     assert seen[0].url.params["q"] == "1 rue de pontoise cergy"
     assert seen[0].url.params["limit"] == "3"

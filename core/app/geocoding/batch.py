@@ -25,6 +25,8 @@ class BatchRow(BaseModel):
     label: str | None = None
     lon: float | None = None
     lat: float | None = None
+    score: float | None = None  # K06 : confiance du fournisseur, None si corrigée/absente
+    corrected: bool = False  # K06 : point posé à la main (PATCH /geocode/jobs/{id}/results/{i})
 
 
 class _Pacer:
@@ -101,7 +103,9 @@ def _run(geocoder: Geocoder, addresses: list[str], pacer: _Pacer) -> list[BatchR
         if not hits:
             return BatchRow(address=address, status="non_trouvé")
         h = hits[0]
-        return BatchRow(address=address, status="trouvé", label=h.label, lon=h.lon, lat=h.lat)
+        return BatchRow(
+            address=address, status="trouvé", label=h.label, lon=h.lon, lat=h.lat, score=h.score
+        )
 
     with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
         return list(pool.map(one, addresses))

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Batch geocoding quality (K06)**: each row carries the provider match score (`score`, BAN only), a finished
+  job exposes a `quality` report (reliable >= 0.8, to check, doubtful < 0.5, unscored, corrected, indexes to
+  review) and a row can be corrected by hand (`PATCH /v1/geocode/jobs/{job_id}/results/{index}`, `corrected: true`,
+  audited `geocode.correct`; new error codes `geocode_job_not_finished`, `geocode_result_not_found`).
 - **Alerts (K05)**: composite thresholds (up to 5 measures bound by label in the condition), consecutive-breach
   persistence (`condition.forEvaluations`), a sliding time window on a date/time field, silences (`silencedUntil`:
   still evaluated, notified once the silence ends if still firing) and acknowledgement of the current firing

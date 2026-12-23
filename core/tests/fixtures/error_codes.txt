@@ -105,6 +105,8 @@ geo_limit_not_found
 geo_limit_straddling
 geo_limit_unsupported
 geo_limits_require_a_geometry_column_on_postgis
+geocode_job_not_finished
+geocode_result_not_found
 gone
 group_not_found
 group_or_user_not_found
