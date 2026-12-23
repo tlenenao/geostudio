@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **License compliance report** (M03): `check_licenses.py` and `check-licenses.mjs` now print a per-license count
+  and list packages without a declared license; SSPL, BUSL, Elastic and Commons Clause are refused alongside GPL/AGPL,
+  a permissive branch of a dual license (`MIT OR GPL`) passes on the Python side, and nested `node_modules` are scanned.
 - **SBOM gate** (M02): `verify-published` in `release.yml` now checks, by digest, that each of the 9 images carries
   a CycloneDX SBOM attestation from this repository (`check_published_images.py --verify-sbom`); a missing SBOM
   blocks the pinned compose and the GitHub Release.
