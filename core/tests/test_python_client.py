@@ -2,6 +2,9 @@
 """X02 : client Python généré depuis l'OpenAPI, versionné et publié avec le cœur."""
 
 import json
+import os
+import shutil
+import subprocess
 import sys
 import threading
 from collections.abc import Iterator
@@ -45,6 +48,35 @@ def test_release_attaches_the_client_to_the_github_release():
     build = next(i for i, r in enumerate(runs) if "uv build clients/python" in r)
     create = next(i for i, r in enumerate(runs) if "gh release create" in r)
     assert "--out-dir assets" in runs[build] and build < create
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="uv absent")
+def test_release_client_step_accepts_a_prerelease_tag(tmp_path: Path):
+    # uv_build normalise « 1.0.0-rc1 » en « 1.0.0rc1 » (PEP 440) : l'étape ne doit pas
+    # attendre la version brute du tag, sinon toute pré-version bloque la release.
+    steps = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"][
+        "github-release"
+    ]["steps"]
+    run = next(s["run"] for s in steps if "uv build clients/python" in s.get("run", ""))
+    shutil.copytree(
+        ROOT / "clients/python",
+        tmp_path / "clients/python",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    pyproject = tmp_path / "clients/python/pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text().replace(f'version = "{__version__}"', 'version = "1.0.0-rc1"')
+    )
+    env = {**os.environ, "GITHUB_REF_NAME": "v1.0.0-rc1"}
+    res = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", run],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert (tmp_path / "assets/geostudio_client-1.0.0rc1-py3-none-any.whl").is_file()
 
 
 class _Handler(BaseHTTPRequestHandler):
