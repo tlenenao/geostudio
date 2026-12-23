@@ -208,6 +208,13 @@ def _capture(core_db, tables: list[str]) -> dict[str, list[dict]]:
             # TRUNCATE dans la transaction : fichiers neufs (ni lignes ni pages mortes laissées par
             # un test ou run antérieur, qui changeraient relpages donc le plan) ; annulé à la fin.
             conn.execute(text("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " CASCADE"))
+            # Une table restée vide garde les statistiques d'un test antérieur (ANALYZE sans ligne
+            # ne les écrase pas) : son plan dépendait de l'ordre des tests. Purgées ici, dans la
+            # même transaction annulée (rôle superutilisateur de la base de test, comme en CI).
+            conn.execute(
+                text("DELETE FROM pg_statistic WHERE starelid = ANY(CAST(:t AS regclass[]))"),
+                {"t": [f'"{t}"' for t in tables]},
+            )
             ctx = _seed(s)
             conn.execute(text("ANALYZE"))
             conn.execute(text("SET LOCAL enable_seqscan = off"))

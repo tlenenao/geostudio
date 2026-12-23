@@ -15,13 +15,13 @@
       ]
     },
     {
-      "sql": "SELECT users.id, users.tenant_id, users.oidc_sub, users.username, users.email, users.first_name, users.last_name, users.role_id, users.is_admin, users.created_at, users.updated_at, users.erased_at, users.disabled_at, users.disabled_source, users.locale, users.timezone FROM users WHERE users.tenant_id = %(tenant_id_1)s::VARCHAR AND users.oidc_sub = %(oidc_sub_1)s::VARCHAR",
+      "sql": "SELECT users.id, users.tenant_id, users.oidc_sub, users.username, users.email, users.first_name, users.last_name, users.role_id, users.is_admin, users.created_at, users.updated_at, users.erased_at, users.disabled_at, users.disabled_source, users.locale, users.timezone, users.tokens_valid_after FROM users WHERE users.tenant_id = %(tenant_id_1)s::VARCHAR AND users.oidc_sub = %(oidc_sub_1)s::VARCHAR",
       "plan": [
         "Index Scan on users using uq_users_tenant_oidc_sub"
       ]
     },
     {
-      "sql": "SELECT users.id, users.tenant_id, users.oidc_sub, users.username, users.email, users.first_name, users.last_name, users.role_id, users.is_admin, users.created_at, users.updated_at, users.erased_at, users.disabled_at, users.disabled_source, users.locale, users.timezone FROM users WHERE users.id = %(pk_1)s::VARCHAR",
+      "sql": "SELECT users.id, users.tenant_id, users.oidc_sub, users.username, users.email, users.first_name, users.last_name, users.role_id, users.is_admin, users.created_at, users.updated_at, users.erased_at, users.disabled_at, users.disabled_source, users.locale, users.timezone, users.tokens_valid_after FROM users WHERE users.id = %(pk_1)s::VARCHAR",
       "plan": [
         "Index Scan on users using users_pkey"
       ]
@@ -193,7 +193,7 @@
       "sql": "SELECT count(*) AS count_1 FROM (SELECT notifications.id AS id, notifications.tenant_id AS tenant_id, notifications.recipient_user_id AS recipient_user_id, notifications.kind AS kind, notifications.status AS status, notifications.item_id AS item_id, notifications.item_resource_type AS item_resource_type, notifications.item_title AS item_title, notifications.error_message AS error_message, notifications.created_at AS created_at, notifications.read_at AS read_at FROM notifications WHERE notifications.tenant_id = %(tenant_id_1)s::VARCHAR AND notifications.recipient_user_id = %(recipient_user_id_1)s::VARCHAR) AS anon_1",
       "plan": [
         "Aggregate [Plain]",
-        "  Index Only Scan on notifications using ix_notifications_recipient_created"
+        "  Index Only Scan on notifications using ix_notifications_recipient_unread"
       ]
     },
     {
