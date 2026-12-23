@@ -33,6 +33,24 @@
     "reason": "",
     "status": "confirmed"
   },
+  "220dfd0cb2ec7799": {
+    "finding": {
+      "claim": "issue n°280 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798005103.5268462,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "44fc4889fb7efcb9": {
     "finding": {
       "claim": "Le script de mesure de performance utilise des chaînes de caractères codées en dur pour les régions, ce qui empêche une localisation (i18n) correcte des données de test.",
@@ -132,6 +150,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "a3194e8c4d3a6e30": {
+    "finding": {
+      "claim": "issue n°279 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798005103.5268462,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "a4b8082992b47689": {
     "finding": {
       "claim": "La documentation du script de mesure SQL indique que le package 'scripts' a besoin du cwd sur sys.path, mais le code effectue une manipulation de sys.path qui rend cette exigence obsolète ou contradictoire avec le fonctionnement réel du script.",
@@ -187,5 +223,23 @@
     ],
     "reason": "",
     "status": "confirmed"
+  },
+  "bdb413250ef33c44": {
+    "finding": {
+      "claim": "issue n°281 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798005103.5268462,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
   }
 }

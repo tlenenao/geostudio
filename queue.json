@@ -2,7 +2,7 @@
   "dropped": [],
   "jobs": [
     {
-      "attempts": 1,
+      "attempts": 2,
       "created": 1797983252.1613855,
       "id": "triage:294",
       "params": {
@@ -13,7 +13,7 @@
       "type": "triage_issue"
     },
     {
-      "attempts": 0,
+      "attempts": 1,
       "created": 1797965471.184819,
       "id": "audit:shell:security",
       "params": {
@@ -25,7 +25,7 @@
       "type": "audit_module"
     },
     {
-      "attempts": 0,
+      "attempts": 1,
       "created": 1797965471.184819,
       "id": "audit:shell:tests",
       "params": {
@@ -37,7 +37,7 @@
       "type": "audit_module"
     },
     {
-      "attempts": 1,
+      "attempts": 2,
       "created": 1797965471.184819,
       "id": "audit:core:security",
       "params": {
@@ -57,7 +57,7 @@
         "theme": "docs-drift"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -69,7 +69,7 @@
         "theme": "concurrency"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -81,7 +81,7 @@
         "theme": "i18n-a11y"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -91,6 +91,30 @@
       "params": {
         "module": "sdk",
         "theme": "correctness"
+      },
+      "priority": 10,
+      "skips": 2,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1798005103.5264034,
+      "id": "audit:sdk:security",
+      "params": {
+        "module": "sdk",
+        "theme": "security"
+      },
+      "priority": 10,
+      "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1798005103.5264034,
+      "id": "audit:sdk:tests",
+      "params": {
+        "module": "sdk",
+        "theme": "tests"
       },
       "priority": 10,
       "skips": 1,
