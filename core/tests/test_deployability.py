@@ -3366,6 +3366,30 @@ def test_dependabot_watches_every_dockerfile_directory():
     assert {str(p.parent.relative_to(REPO)) for p in DOCKERFILES} <= watched
 
 
+def test_dependabot_groups_minor_and_patch_on_every_ecosystem():
+    """M05 : une PR groupée par écosystème pour les montées mineures/correctives ; une version
+    majeure reste isolée (sa casse ne bloque pas tout le lot)."""
+    cfg = yaml.safe_load((REPO / ".github/dependabot.yml").read_text())
+    bad = []
+    for u in cfg["updates"]:
+        groups = u.get("groups") or {}
+        types = [g.get("update-types") for g in groups.values()]
+        if not groups or any(t != ["minor", "patch"] for t in types):
+            bad.append(u["package-ecosystem"])
+    assert bad == []
+
+
+def test_ci_runs_every_job_on_dependabot_pull_requests():
+    """M05 : le test de montée d'une PR Dependabot groupée EST la CI complète (migrations,
+    suites, stack-smoke construite depuis les sources). Aucun job ne doit l'écarter."""
+    wf = yaml.safe_load(CI.read_text())
+    triggers = wf.get("on", wf.get(True))
+    assert "pull_request" in triggers
+    assert "paths" not in (triggers["pull_request"] or {})
+    skipping = [n for n, j in wf["jobs"].items() if "dependabot" in str(j.get("if", ""))]
+    assert skipping == []
+
+
 def test_minio_build_verifies_the_upstream_commit():
     """AUD-182 : un tag amont déplacé ne doit pas compiler un autre code en silence."""
     text = (REPO / "deploy/minio/Dockerfile").read_text()
