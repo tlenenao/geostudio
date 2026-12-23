@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **CI `skip-audit` job** (R13, #317): every `ci.yml` run and every `dev → main` PR fails if a job is
+  skipped outside the commented allowlist of `scripts/ci/skip_audit.py`, and summarises
+  "N exécutés / M ignorés par conception"; the `dev → main` PR no longer re-triggers `ci.yml`
+  (19 skipped duplicates gone), the new `promotion.yml` reuses the `dev` push verdict.
 - **Rate limiter: verified-token registry shared between replicas** (O07, REV-404): with
   `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one `core` replica is counted on its user
   from its first request on another (UNLOGGED table `rate_limit_verified_tokens`, migration 0322,

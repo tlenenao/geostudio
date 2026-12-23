@@ -3,7 +3,10 @@ name: CI
 on:
   push:
     branches: [main, dev]
+  # R13 (#317) : la PR dev -> main ne rejoue pas ce workflow (19 doublons « skipped ») ;
+  # promotion.yml reprend le verdict du run push du même SHA (REV-400).
   pull_request:
+    branches-ignore: [main]
 
 # P27.13 : un nouveau push sur une PR annule les runs obsolètes ; jamais sur
 # push (dev/main) — chaque commit y garde son verdict complet.
@@ -18,7 +21,6 @@ permissions:
 
 jobs:
   migrations:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -56,7 +58,6 @@ jobs:
   # puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15 le
   # 2026-10-13). Chaque shard a sa propre base postgis.
   core-tests:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -117,7 +118,6 @@ jobs:
   # Test MinIO réel (CORS, bucket, URL présignées) : l'image est construite depuis les sources
   # AGPL (deploy/minio), le skip est interdit (CORE_REQUIRE_S3).
   core-s3-real:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -174,7 +174,7 @@ jobs:
   # (`api-types-drift`, `feature-health`) ne sont plus sautés en silence.
   core:
     needs: [core-tests, core-s3-real]
-    if: ${{ always() && !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -221,7 +221,6 @@ jobs:
   # `core` (auth mock, OWS/WMS allumés, sans Traefik/Keycloak/MinIO). Toute classe annoncée par
   # app/features/conformance.py doit être couverte ici (tests/test_conformance_registry.py).
   ogc-conformance:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -285,7 +284,6 @@ jobs:
         run: cat core-conformance.log
 
   core-deps-audit:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -314,7 +312,6 @@ jobs:
       - run: uv run python scripts/check_licenses.py license-exceptions.json
 
   api-types-drift:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: core
@@ -349,7 +346,6 @@ jobs:
 
   # GEO-03 / CORE-16 (ADR 0030) : aucune rupture du contrat REST sans ligne assumée.
   api-breaking:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: api-types-drift
@@ -373,7 +369,6 @@ jobs:
       - run: scripts/check_api_breaking.sh
 
   shell:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -407,7 +402,6 @@ jobs:
       - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold .bundle-chunk-budgets.json
 
   shell-e2e-oidc:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -487,7 +481,6 @@ jobs:
   # l'API et export d'app contre les vrais conteneurs (auth mock : l'OIDC est
   # couvert par shell-e2e-oidc).
   stack-smoke:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -541,7 +534,6 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail=200 core worker etl-worker cdc-worker shell minio
 
   shell-deps-audit:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -563,7 +555,6 @@ jobs:
       - run: node --test scripts/check-licenses.test.mjs scripts/check-npm-audit.test.mjs
 
   feature-health:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [core, shell]
@@ -678,7 +669,6 @@ jobs:
   # (offline, sans jeton) audite la sécurité des workflows ; exceptions dans .github/zizmor.yml
   # ou en commentaire `zizmor: ignore[...]` justifié. Montée en exigence : --min-severity low.
   workflow-audit:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -692,7 +682,6 @@ jobs:
       - run: uvx zizmor==1.33.1 --offline --min-severity medium .github/
 
   claude-md-size:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # Miroir CI du hook local `claude-md-size` (.pre-commit-config.yaml) —
     # garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP
     # (CLAUDE.md gonflé à 2324 lignes malgré une règle déjà écrite en prose).
@@ -706,31 +695,24 @@ jobs:
       - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
       - run: python3 scripts/check_versions.py
 
-  # REV-400 : la PR dev → main ne rejoue pas la CI ; elle reprend le verdict du run `push` du
-  # même SHA sur dev (ce run existe : push sur dev conservé). Les checks requis de main doivent
-  # inclure ce job (réglage GitHub, cf. backlog REV-400). Run push absent (PR d'un fork nommée
-  # `dev`, SHA jamais poussé sur dev) ou en cours : on attend, borné ; échoué/annulé : échec.
-  dev-push-verdict:
-    if: github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository
+  # R13 : jobs attendus = tous ceux de ce workflow ; un job ignoré hors liste blanche commentée
+  # (scripts/ci/skip_audit.py) fait échouer le run. Résumé « N exécutés / M ignorés par
+  # conception » dans le résumé du run et en annotation.
+  skip-audit:
+    needs: [migrations, core-tests, core-s3-real, core, ogc-conformance, core-deps-audit, api-types-drift, api-breaking, shell, shell-e2e-oidc, stack-smoke, shell-deps-audit, feature-health, commitlint, release-freeze, workflow-audit, claude-md-size]
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
     permissions:
       actions: read
     steps:
-      - name: Verdict du run push de dev pour ce SHA
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Jobs ignorés de ce run
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          for _ in $(seq 1 85); do
-            line="$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 --json status,conclusion,url \
-              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')" || line="error (gh run list en échec, nouvel essai)"
-            echo "$line"
-            case "$line" in
-              "completed success "*) exit 0 ;;
-              completed*) echo "::error::run push de dev en échec : ${line##* }"; exit 1 ;;
-            esac
-            sleep 60
-          done
-          echo "::error::aucun run push terminé pour ${SHA}"; exit 1
+          RUN_ID: ${{ github.run_id }}
+        shell: bash  # -eo pipefail : un `gh` en échec rend le job rouge
+        run: gh run view "$RUN_ID" --json event,workflowName,jobs | python3 scripts/ci/skip_audit.py

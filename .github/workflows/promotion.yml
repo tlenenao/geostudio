@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+# R13 (#317) / REV-400 : promotion dev -> main. ci.yml ne tourne plus sur une PR vers main
+# (branches-ignore), donc plus aucun doublon « skipped » : les checks requis lourds de main
+# (migrations, core, shell…) sont ceux du run `push` de dev sur ce même SHA, et
+# `dev-push-verdict` en reprend le verdict. Ne sont rejoués ici que commitlint (la plage de la
+# PR n'existe que sur pull_request) et le gel de release (jugé aussi sur la PR, cf. ci.yml) :
+# étapes identiques à ci.yml, gardées par core/tests/test_skip_audit.py.
+name: CI promotion
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: promotion-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Seule dev (du même dépôt) est promue vers main : toute autre PR vers main est rouge ici et
+  # n'a de toute façon aucun check requis de ci.yml. Run push absent (SHA jamais poussé sur dev)
+  # ou en cours : on attend, borné ; échoué/annulé : échec.
+  dev-push-verdict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      - name: Verdict du run push de dev pour ce SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != dev ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::seule la branche dev de ce dépôt est promue vers main (PR de ${HEAD_REPO}:${HEAD_REF})"
+            exit 1
+          fi
+          for _ in $(seq 1 85); do
+            line="$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 --json status,conclusion,url \
+              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')" || line="error (gh run list en échec, nouvel essai)"
+            echo "$line"
+            case "$line" in
+              "completed success "*) exit 0 ;;
+              completed*) echo "::error::run push de dev en échec : ${line##* }"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo "::error::aucun run push terminé pour ${SHA}"; exit 1
+
+  commitlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: shell
+      - name: commitlint (plage de commits de la PR)
+        run: npx --prefix shell commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
+
+  release-freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Gel de release (correctifs seulement)
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/release/check_freeze.py "${PR_HEAD_SHA:-HEAD}"
+
+  # Résumé de toute la PR : tous les runs push/pull_request de ce SHA (dont le run push de dev,
+  # terminé puisque dev-push-verdict l'a attendu). Un job ignoré hors liste blanche est rouge.
+  skip-audit:
+    needs: [dev-push-verdict, commitlint, release-freeze]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Jobs ignorés sur ce SHA (push de dev + PR)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash  # -eo pipefail : un `gh run view` en échec rend le job rouge, jamais partiel
+        run: |
+          ids="$(gh run list --commit "$SHA" --limit 200 --json databaseId --jq '.[].databaseId')"
+          for id in $ids; do gh run view "$id" --json event,workflowName,jobs; done \
+            | python3 scripts/ci/skip_audit.py
