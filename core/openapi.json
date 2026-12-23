@@ -29493,6 +29493,73 @@
         ]
       }
     },
+    "/v1/items/{item_id}/metadata": {
+      "get": {
+        "description": "I07 : fiche ISO 19115/19139 des m\u00e9tadonn\u00e9es d'un item (valid\u00e9e XSD en CI).",
+        "operationId": "get_item_iso_metadata_v1_items__item_id__metadata_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Get Item Iso Metadata",
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/v1/items/{item_id}/share-links": {
       "get": {
         "operationId": "list_share_links_route_v1_items__item_id__share_links_get",

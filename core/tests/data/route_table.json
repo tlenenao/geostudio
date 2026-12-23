@@ -792,6 +792,11 @@
     "item_lineage"
    ],
    [
+    "/v1/items/{item_id}/metadata",
+    "GET",
+    "get_item_iso_metadata"
+   ],
+   [
     "/v1/items/{item_id}/share-links",
     "GET",
     "list_share_links_route"
@@ -2185,6 +2190,11 @@
     "/v1/items/{item_id}/lineage",
     "GET",
     "item_lineage"
+   ],
+   [
+    "/v1/items/{item_id}/metadata",
+    "GET",
+    "get_item_iso_metadata"
    ],
    [
     "/v1/items/{item_id}/share-links",

@@ -234,17 +234,42 @@ def get_record(
             session, col, introspect=introspect, bbox_provider=bbox_provider, rls=rls
         )
         return JSONResponse(_dataset_record(request, col, bbox), media_type=GEOJSON)
+    item = _readable_item(session, user, record_id)
+    return JSONResponse(serializers.record(base=_base(request), item=item), media_type=GEOJSON)
+
+
+def _readable_item(session: Session, user, item_id: str):
+    """Même porte que le record : anonyme = publié non déprécié, authentifié = can()."""
     if user is None:
         item = items_repo.get_published_item(
-            session, item_id=record_id, tenant_id=DEFAULT_TENANT_SLUG
+            session, item_id=item_id, tenant_id=DEFAULT_TENANT_SLUG
         )
         if item is None or item.contentStatus == "deprecated":
             raise ApiError(404, ErrorCode.RECORD_NOT_FOUND, "record not found")
     else:
-        item = get_item_service(session, item_id=record_id, user=user)
+        item = get_item_service(session, item_id=item_id, user=user)
         if item.resourceType not in items_repo.PUBLIC_KINDS:
             raise ApiError(404, ErrorCode.RECORD_NOT_FOUND, "record not found")
-    return JSONResponse(serializers.record(base=_base(request), item=item), media_type=GEOJSON)
+    return item
+
+
+@router.get("/items/{item_id}/metadata")
+def get_item_iso_metadata(
+    item_id: str,
+    request: Request,
+    user=Depends(get_current_user_optional),
+    session: Session = Depends(get_session, scope="function"),
+) -> Response:
+    """I07 : fiche ISO 19115/19139 des métadonnées d'un item (validée XSD en CI)."""
+    item = _readable_item(session, user, item_id)
+    base = _base(request)
+    xml = iso19139.item_metadata(
+        item=item,
+        base=base,
+        record_url=f"{base}/records/collections/{serializers.CATALOG_ID}/items/{item.pk}",
+        publisher=_resolve_tenant(session, user).name,
+    )
+    return Response(xml, media_type="application/xml")
 
 
 @router.get("/collections/{collection_id}/metadata")

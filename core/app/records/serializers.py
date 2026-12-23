@@ -46,6 +46,12 @@ def record(*, base: str, item: ItemRead) -> dict:
         "links": [
             {"rel": "self", "type": "application/geo+json", "href": f"{items}/items/{item.pk}"},
             {"rel": "collection", "type": "application/json", "href": items},
+            {
+                "rel": "describedby",
+                "type": "application/xml",
+                "title": "ISO 19139",
+                "href": f"{base}/items/{item.pk}/metadata",
+            },
         ],
     }
 

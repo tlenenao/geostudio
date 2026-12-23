@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ISO 19115/19139 record for every catalog item, XSD-validated (I07)**: `GET /v1/items/{itemId}/metadata` returns a
+  `gmd:MD_Metadata` record for a map, app, dashboard, site or dataset item (same visibility as its OGC API Records
+  record, which now links to it with `rel=describedby`). Collection records (`/v1/collections/{id}/metadata`) gain the
+  character set, metadata standard, edition, maintenance frequency and temporal extent. Both are checked against the
+  ISO 19139 XSD in tests.
 - **Server-side 3D Tiles from a building collection (I06)**: with `CORE_TILESET3D_ENABLED`,
   `POST /v1/tileset3d/from-collection` (`collectionId`, `title`, optional numeric `heightField`, `defaultHeight`)
   extrudes the collection's footprints into a 3D Tiles 1.0 tileset (quadtree of b3dm/glTF tiles in a local ENU

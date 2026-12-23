@@ -24,6 +24,7 @@ GET /v1/dcat/catalog
 GET /v1/dcat/datasets/{collection_id}
 GET /v1/extensions
 GET /v1/instance
+GET /v1/items/{item_id}/metadata
 GET /v1/map-icons/{icon_id}/file
 GET /v1/ows/wfs
 GET /v1/ows/wms
