@@ -209,6 +209,11 @@ class RotationTests(unittest.TestCase):
         jobs = rotation({"core|bug": "x"}, ["bug"], ["core", "sdk"], now=5.0, n=1)
         self.assertEqual(jobs[0].params["module"], "core")
 
+    def test_pairs_audited_within_min_age_are_skipped(self):
+        coverage = {"core|bug": 100.0, "shell|bug": 50.0}
+        jobs = rotation(coverage, ["bug"], ["core", "shell", "sdk"], now=200.0, n=3, min_age=120.0)
+        self.assertEqual([j.params["module"] for j in jobs], ["sdk", "shell"])
+
 
 class FakePanel:
     def __init__(self, out=(), aborted=False, reason=None):
@@ -364,6 +369,25 @@ class TickTests(unittest.TestCase):
         self.assertEqual(report.verdicts, ["v"])
         self.assertEqual(report.stopped, "queue-empty")
         self.assertGreater(tick.coverage["core|bug"], 0)
+
+    def test_idle_refill_is_capped_by_idle_jobs(self):
+        tick, calls = self.make_tick(["v"])
+        tick.modules, tick.idle_jobs = ["a", "b", "c", "d", "e"], 1
+        report = tick.run()
+        self.assertEqual((len(calls), report.stopped), (1, "queue-empty"))
+
+    def test_idle_cap_never_limits_queued_jobs(self):
+        tick, calls = self.make_tick(["v"])
+        tick.idle_jobs = 0
+        tick.queue.push(audit("q1", 90, 1.0, module="sdk"))
+        tick.queue.push(audit("q2", 80, 2.0, module="shell"))
+        tick.run()
+        self.assertEqual(calls, ["q1", "q2"])
+
+    def test_recently_covered_rotation_makes_no_call(self):
+        tick, calls = self.make_tick(["v"])
+        tick.coverage, tick.min_age = {"core|bug": 0.0}, 1000.0
+        self.assertEqual((tick.run().stopped, calls), ("queue-empty", []))
 
     def test_stops_when_nothing_is_routable(self):
         tick, calls = self.make_tick([], runnable=False)

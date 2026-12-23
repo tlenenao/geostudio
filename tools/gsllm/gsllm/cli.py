@@ -434,7 +434,8 @@ def cmd_tick(c: Ctx) -> int:
                 continue
         tick = Tick(queue=queue, coverage=coverage, modules=() if c.args.no_rotation else rules.modules,
                     themes=rules.themes, is_runnable=routable(router), max_seconds=c.args.max_seconds,
-                    max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint)
+                    max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint,
+                    idle_jobs=c.args.idle_jobs, min_age=c.args.rotation_min_age_hours * 3600)
         tick.run()
     finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
         verdicts = tick.report.verdicts if tick is not None else []
@@ -597,10 +598,17 @@ def _common(defaults: bool) -> argparse.ArgumentParser:
     return p
 
 
-def _positive(v: str) -> int:
+def _positive(v: str, floor: int = 1) -> int:
     n = int(v)
-    if n < 1:
-        raise argparse.ArgumentTypeError("entier >= 1 attendu")
+    if n < floor:
+        raise argparse.ArgumentTypeError(f"entier >= {floor} attendu")
+    return n
+
+
+def _non_negative(v: str) -> float:
+    n = float(v)
+    if not math.isfinite(n) or n < 0:
+        raise argparse.ArgumentTypeError("nombre fini >= 0 attendu")
     return n
 
 
@@ -633,6 +641,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--bot-login", default="app/github-actions", help="auteur des issues du bot, jamais trié")
     p.add_argument("--max-seconds", type=_positive, default=1500)
     p.add_argument("--max-jobs", type=_positive, default=12)
+    p.add_argument("--idle-jobs", type=lambda v: _positive(v, 0), default=2,
+                   help="file vide : au plus N audits de rotation par tick (cadence adaptative)")
+    p.add_argument("--rotation-min-age-hours", type=_non_negative, default=24.0,
+                   help="un couple module|thème audité depuis moins de N heures n'est pas réaudité")
     p.add_argument("--no-rotation", action="store_true",
                    help="aucun audit de rotation : seuls les jobs en file tournent (revue de PR)")
     fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)

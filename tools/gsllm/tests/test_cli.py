@@ -719,6 +719,31 @@ class TickTests(CliCase):
         self.assertIn("queue-empty", out)
         self.assertEqual(load_state(self.root / "out")["coverage.json"], {})
 
+    def idle_tick(self, coverage, *args):
+        repo, ran = self.make_repo(), []
+
+        def runner(job, ctx):
+            ran.append(job.id)
+            return []
+        save_state(self.state, {"coverage.json": coverage})
+        with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(runner, {"module": "module", "theme": "theme"})}), \
+                mock.patch("gsllm.cli.routable", return_value=lambda job: True):
+            code, _, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(self.root / "out"), *args,
+                                        env={}, runner=subprocess.run)
+        self.assertEqual(code, 0, err)
+        return ran
+
+    def test_idle_tick_runs_idle_jobs_not_max_jobs(self):
+        self.assertEqual(len(self.idle_tick({})), 2)  # --idle-jobs 2 by default, not --max-jobs 12
+        self.assertEqual(len(self.idle_tick({}, "--idle-jobs", "5")), 5)
+
+    def test_idle_tick_skips_pairs_audited_within_min_age(self):
+        rules = jobs.load_rules()
+        recent = {f"{m}|{t}": NOW - 3600 for m in rules.modules for t in rules.themes}
+        recent["core|security"] = NOW - 25 * 3600
+        self.assertEqual(self.idle_tick(recent), ["audit:core:security"])
+        self.assertEqual(len(self.idle_tick(recent, "--rotation-min-age-hours", "0")), 2)
+
     def test_interrupt_after_a_job_keeps_its_findings_and_verdicts(self):
         repo = self.make_repo()
         v = Verdict(finding(), fingerprint(finding()), "confirmed", ("a/a/m", "b/b/m"), ())
