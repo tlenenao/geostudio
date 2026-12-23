@@ -901,6 +901,38 @@ class ReportTests(CliCase):
             self.assertIn(needle, out)
 
 
+class CoverageTests(CliCase):
+    """G04: audit coverage measured over the closed module x theme catalogue."""
+
+    def setUp(self):
+        super().setUp()
+        rules = jobs.load_rules()
+        self.pairs = len(rules.modules) * len(rules.themes)
+        cov = {f"docs/adr|{t}": NOW - 86400 for t in rules.themes}
+        cov |= {"core/alembic|security": NOW, "triage|12": NOW, "ghost|security": NOW, "core|nope": NOW,
+                "core|tests": "hier"}
+        save_state(self.state, {"coverage.json": cov})
+
+    def test_report_measures_audited_pairs_per_module(self):
+        code, out, err = self.run_cli("report", "--json")
+        cov = json.loads(out)["coverage"]
+        self.assertEqual((cov["pairs"], cov["audited"]), (self.pairs, 7))  # triage, off-catalogue, non-numeric ignored
+        self.assertEqual(cov["modules"]["docs/adr"], {"audited": 6, "last": NOW - 86400})
+        self.assertEqual(cov["modules"]["core/alembic"], {"audited": 1, "last": NOW})
+        self.assertEqual(cov["modules"][".github/workflows"], {"audited": 0, "last": None})
+        self.assertEqual(cov["modules"]["core"]["audited"], 0)
+        code, out, err = self.run_cli("report")
+        self.assertIn(f"couverture : 7/{self.pairs}", out)
+
+    def test_dashboard_lists_coverage_per_module(self):
+        out = self.root / "t.md"
+        self.run_cli("dashboard", "--out", str(out))
+        page = out.read_text(encoding="utf-8")
+        self.assertIn(f"7/{self.pairs}", page)
+        self.assertIn("| docs/adr | 6/6 |", page)
+        self.assertIn("| .github/workflows | 0/6 | - |", page)
+
+
 class DashboardTests(CliCase):
     """G03: Markdown dashboard of quotas and findings, generated into docs/ from the state alone."""
 

@@ -1,4 +1,4 @@
-# Tableau de bord gsllm — 2026-12-23 07:28 UTC
+# Tableau de bord gsllm — 2026-12-23 07:31 UTC
 
 > Page générée par `python3 -m gsllm --state <état> dashboard --out <page>` (ADR 0041, runbook `docs/runbooks/gsllm.md`) depuis la branche `automation/state` : ne pas éditer à la main. L'état d'une route ne lit que le registre ; clés, consentement et portes se lisent avec `status` en CI.
 
@@ -31,6 +31,23 @@
 - décision : moins de 7 jours observés : continuer le dry-run
 - coût zéro : toutes les routes appelées sont derrière une porte économique
 - file : 10 job(s)
+
+## Couverture des audits
+
+6/60 paires module × thème auditées au moins une fois.
+
+| Module | Thèmes audités | Dernier audit |
+|---|---|---|
+| core | 5/6 | 2026-12-22 |
+| shell | 1/6 | 2026-12-22 |
+| sdk | 0/6 | - |
+| desktop-etl | 0/6 | - |
+| deploy | 0/6 | - |
+| scripts | 0/6 | - |
+| docs | 0/6 | - |
+| core/alembic | 0/6 | - |
+| .github/workflows | 0/6 | - |
+| docs/adr | 0/6 | - |
 
 ## Constats
 

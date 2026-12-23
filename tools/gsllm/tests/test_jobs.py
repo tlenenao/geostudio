@@ -140,6 +140,13 @@ class RulesTests(unittest.TestCase):
         for m in rules.modules:
             self.assertTrue((root / m).is_dir(), m)
 
+    def test_agents_search_migrations_workflows_and_adrs(self):
+        # G04: these surfaces are audited in their own right, not drowned in core/ and docs/
+        modules = load_rules().modules
+        for m in ("core/alembic", ".github/workflows", "docs/adr"):
+            self.assertIn(m, modules)
+        Queue({}, load_rules()).push(Job("x", "audit_module", {"module": ".github/workflows", "theme": "security"}, 1, 0.0))
+
 
 class GitTests(unittest.TestCase):
     def test_resolver_uses_argv_end_of_options_and_timeout(self):

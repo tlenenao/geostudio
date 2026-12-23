@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -184,7 +185,18 @@ def _report_doc(st: dict, providers: dict, now: float) -> dict:
                 if len(judged) < MIN_JUDGED else "publish" if accepted / len(judged) >= MIN_ACCEPT_RATE
                 else "adjust_panel")
     return {"observed_days": days, "calls": calls, "judged": len(judged), "accepted": accepted, "accept_rate": rate,
-            "decision": decision, "cost_violations": violations}
+            "decision": decision, "cost_violations": violations, "coverage": _coverage_doc(st.get("coverage.json"))}
+
+
+def _coverage_doc(coverage) -> dict:
+    """G04: audited (module, theme) pairs of the closed catalogue; off-catalogue keys and triage are ignored."""
+    rules, cov = load_rules(), coverage if isinstance(coverage, dict) else {}
+    modules = {}
+    for m in rules.modules:
+        seen = [v for t in rules.themes if type(v := cov.get(f"{m}|{t}")) in (int, float) and math.isfinite(v)]
+        modules[m] = {"audited": len(seen), "last": max(seen, default=None)}
+    return {"pairs": len(rules.modules) * len(rules.themes), "themes": len(rules.themes),
+            "audited": sum(r["audited"] for r in modules.values()), "modules": modules}
 
 
 def cmd_report(c: Ctx) -> int:
@@ -197,6 +209,9 @@ def cmd_report(c: Ctx) -> int:
         c.say(*(clean(f"{pid} : {r['ok']} ok / {r['fail']} échec") for pid, r in sorted(doc["calls"].items())))
         c.say(f"constats acceptés : {doc['accepted']}/{doc['judged']}" + ("" if rate is None else f" ({rate:.0%})"))
         c.say(f"décision : {_DECISIONS[doc['decision']]}")
+        cov = doc["coverage"]
+        c.say(f"couverture : {cov['audited']}/{cov['pairs']} paires module × thème auditées ; jamais : "
+              + (", ".join(m for m, r in cov["modules"].items() if not r["audited"]) or "aucun module"))
         c.say("coût zéro : " + ("toutes les routes appelées sont derrière une porte économique" if not violations
                                 else "VIOLATION, fournisseur(s) sans porte économique : " + clean(", ".join(violations))))
     return 1 if violations else 0
@@ -247,6 +262,11 @@ def cmd_dashboard(c: Ctx) -> int:
                                   if not rep["cost_violations"] else
                                   "VIOLATION, " + _cell(", ".join(rep["cost_violations"]))),
               f"- file : {len(jobs) if isinstance(jobs, list) else 0} job(s)"]
+    cov = rep["coverage"]
+    lines += ["", "## Couverture des audits", "",
+              f"{cov['audited']}/{cov['pairs']} paires module × thème auditées au moins une fois.", "",
+              "| Module | Thèmes audités | Dernier audit |", "|---|---|---|"]
+    lines += [f"| {m} | {r['audited']}/{cov['themes']} | {_day(r['last'])} |" for m, r in cov["modules"].items()]
     store = {fp: e for fp, e in (st.get("findings.json") or {}).items() if isinstance(e, dict) and _FP.match(fp)}
     kept = [(fp, e) for fp, e in store.items() if not _is_triage(e)]
     counts: dict[str, int] = {}
