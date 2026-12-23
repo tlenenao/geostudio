@@ -17,7 +17,6 @@ permissions:
 
 jobs:
   scan:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -74,7 +73,6 @@ jobs:
             dir . --redact --exit-code 1
 
   history:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # SEC-11 : un secret retiré de HEAD reste lisible dans l'historique public ; `dir`
     # ne le voit jamais. Historique complet à chaque push et PR (≈ 1 min sur ce dépôt).
     runs-on: ubuntu-latest
