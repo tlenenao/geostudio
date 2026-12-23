@@ -296,8 +296,9 @@ export function FormComponent({
     return serverErrors[field.name] ?? null;
   }
 
+  /** `false` : avertissement refusé, rien d'écrit, saisie ouverte. */
   async function queueEntry(properties: Record<string, unknown>, geometry: unknown) {
-    if (!outbox || !(await consent.ask())) return; // refus : rien d'écrit, saisie ouverte
+    if (!outbox || !(await consent.ask())) return false;
     const blobs = Object.entries(pendingFiles)
       .filter((kv): kv is [string, File] => kv[1] != null)
       .map(([fieldKey, file]) => {
@@ -316,13 +317,14 @@ export function FormComponent({
     } catch (err) {
       setGenericError(false);
       setQueueNotice(outboxErrorMessage(err));
-      return; // le formulaire reste ouvert : rien n'est perdu
+      return true; // le formulaire reste ouvert : rien n'est perdu
     }
     resetTo();
     setQueueNotice(t("outbox.queuedNotice"));
     ctx.bus?.emit(ctx.widgetId ?? "", "submitted", { properties });
     // Demande de stockage persistant (best-effort) : évite l'éviction de la file par le navigateur.
     void navigator.storage?.persist?.();
+    return true;
   }
 
   // Rouvre une saisie de la file (sans fiche serveur) : même opId, même horodatage d'origine.
@@ -414,10 +416,13 @@ export function FormComponent({
         void syncFromServer(editingId, false);
       }
     } catch (err) {
-      if (queueable && err instanceof CoreUnreachableError) {
-        await queueEntry(properties, geometry);
+      // Avertissement refusé : on retombe sur l'échec d'envoi (message générique).
+      if (
+        queueable &&
+        err instanceof CoreUnreachableError &&
+        (await queueEntry(properties, geometry))
+      )
         return;
-      }
       if (err instanceof ApiError && err.status === 412 && editingId !== null) {
         // ARC-04 : modifié ailleurs depuis la lecture — message + rechargement des valeurs.
         setConflict(true);

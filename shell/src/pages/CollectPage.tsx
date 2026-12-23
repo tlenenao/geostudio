@@ -201,10 +201,14 @@ function CollectForm({
     const chosenFiles = Object.entries(files).filter((e): e is [string, File] => e[1] !== null);
     // L8 : hors réseau, ou cœur injoignable en cours d'envoi, la saisie part dans la file locale
     // (même opId : un envoi dont la réponse s'est perdue n'est jamais compté deux fois).
-    async function queue() {
+    // `afterFailure` : l'envoi direct a échoué ; un refus de l'avertissement affiche alors l'échec.
+    async function queue(afterFailure = false) {
       // ADR 0038 option 5 : collection interdite hors ligne, aucune saisie sur l'appareil.
       if (!outbox || kit.schema.offline === false) return false;
-      if (!(await consent.ask())) return true; // refus : rien d'écrit, saisie ouverte
+      if (!(await consent.ask())) {
+        if (afterFailure) setFailure(t("collect.sendError")); // rien d'écrit, saisie ouverte
+        return true;
+      }
       try {
         await outbox.enqueue({
           opId: opId.current,
@@ -234,7 +238,7 @@ function CollectForm({
       });
       setDone("sent");
     } catch (err) {
-      if (err instanceof CoreUnreachableError && (await queue())) return;
+      if (err instanceof CoreUnreachableError && (await queue(true))) return;
       setFailure(sendErrorMessage(err));
     } finally {
       setSending(false);

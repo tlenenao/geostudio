@@ -224,3 +224,32 @@ test("collection interdite hors ligne (ADR 0038 option 5) : rien n'est mis en fi
   expect(screen.getByLabelText(/^Nom/)).toHaveValue("Marie");
   online.mockRestore();
 });
+
+test("avertissement refusé (ADR 0038 option 4) : rien en file ; après un cœur injoignable, l'échec est affiché", async () => {
+  fetchPublicKit.mockResolvedValue(kit());
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByLabelText(/^Nom/);
+  await user.type(screen.getByLabelText(/^Nom/), "Marie");
+  await user.click(screen.getByRole("button", { name: "Envoyer" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).not.toHaveTextContent(/déconnexion/); // lien public : pas de session à fermer
+  await user.click(screen.getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.queryByText(/Hors-ligne : saisie enregistrée/)).toBeNull();
+  expect(screen.queryByText("En attente d'envoi")).toBeNull();
+  expect(screen.queryByText(/L'envoi a échoué/)).toBeNull(); // hors réseau : refus silencieux
+  expect(submitPublic).not.toHaveBeenCalled();
+  expect(screen.getByLabelText(/^Nom/)).toHaveValue("Marie");
+
+  online.mockReturnValue(true);
+  const { CoreUnreachableError } = await import("../api/CoreUnreachableError");
+  submitPublic.mockRejectedValue(new CoreUnreachableError());
+  await user.click(screen.getByRole("button", { name: "Envoyer" }));
+  await user.click(await screen.findByRole("button", { name: "Annuler" }));
+  expect(await screen.findByText(/L'envoi a échoué/)).toBeTruthy();
+  expect(screen.queryByText("En attente d'envoi")).toBeNull();
+  expect(screen.getByLabelText(/^Nom/)).toHaveValue("Marie");
+  online.mockRestore();
+});

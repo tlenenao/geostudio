@@ -169,3 +169,15 @@ test("avertissement hors ligne (ADR 0038 option 4) : refus = rien en file, saisi
   await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
+
+test("cœur injoignable puis refus de l'avertissement : rien en file, échec d'envoi affiché", async () => {
+  const createFeature = vi.fn().mockRejectedValue(new CoreUnreachableError());
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  setup(enqueue, createFeature);
+  await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Annuler" }));
+  expect(await screen.findByText("Échec de l'enregistrement.")).toBeTruthy();
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
+});

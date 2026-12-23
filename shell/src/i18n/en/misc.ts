@@ -241,7 +241,9 @@ export const miscEn: Record<keyof typeof misc, string> = {
     "Cannot save on this device (storage full or denied). Your entry stays open.",
   "outbox.consentTitle": "Entries kept on this device",
   "outbox.consentMessage":
-    "While offline, your entries (fields, location, photos and files) are stored unencrypted in this browser until sent, then erased 7 days after sending, 30 days after creation if they never leave, and on sign-out if nothing is pending. Revoking your session does not wipe the device: report it if lost.",
+    'While offline, your entries (fields, location, photos and files) are stored unencrypted in this browser until sent, then erased 7 days after sending, 30 days after creation if they never leave, and on sign-out if nothing is pending. To erase them yourself: "Discard" in the offline entries list, or clear this site\'s data in the browser. Revoking your session does not wipe the device: report it if lost.',
+  "outbox.consentMessagePublic":
+    'While offline, your entries (fields, location, photos and files) are stored unencrypted in this browser until sent, then erased 7 days after sending, or 30 days after creation if they never leave. To erase them yourself: "Discard" in the offline entries list, or clear this site\'s data in the browser. On a shared device, do not leave entries pending.',
   "outbox.consentAccept": "I understand, continue",
   "a11yStatement.title": "Accessibility statement",
   "a11yStatement.description":
