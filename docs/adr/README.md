@@ -83,6 +83,7 @@ plus.
 | [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | acceptée | ADR 0040, issue #283 |
 | [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | acceptée | ADR 0040, issue #281 |
 | [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
+| [0045](0045-registre-local-et-signature-des-extensions.md) | Registre local d'extensions et signature des manifestes tiers (étude) | proposée | ADR 0042 § 8, P09 |
 
 Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.
