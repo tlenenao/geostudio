@@ -672,6 +672,7 @@ def test_sbom_gate_fails_when_one_image_lacks_its_sbom(monkeypatch, capsys):
     monkeypatch.setattr(cpi, "release_images", lambda: ["geostudio-core", "geostudio-shell"])
     monkeypatch.setattr(cpi, "image_exists", lambda image, tag: True)
     monkeypatch.setattr(cpi, "resolve_digest", lambda image, tag: "sha256:abc")
+    monkeypatch.setattr(cpi, "check_platforms", lambda expected, tag: [])  # R02 : réseau ghcr.io
     monkeypatch.setattr(cpi, "sbom_verify", lambda image, digest: image == "geostudio-core")
     monkeypatch.setattr(sys, "argv", ["x", "v1.0.0", "--verify-sbom"])
     assert cpi.main() == 1
