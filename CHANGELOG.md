@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Import parsers fuzzed (T03)** (`core/tests/test_ingestion_fuzz.py`): deeply nested JSON, NaN/infinite
+  coordinates (GeoJSON, WKT, GPX/KML) and Shapefile field names outside their `.cpg` encoding now fail the
+  import with an explicit message instead of the generic internal error.
 - **Helm HA replay on Kubernetes (O08)**: `core` and `shell` pods get a 5 s `preStop` drain (a `rollout
   restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
   `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
