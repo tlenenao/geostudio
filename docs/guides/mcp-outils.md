@@ -24,7 +24,7 @@
 | `explain_dataset` | lecture | Describe a dataset's queryable fields before calling run_analytics_query — author metadata (columns/timeField/ reactsToExtent) plus introspected field name+type, so an agent… |
 | `explain_pipeline` | lecture | Describe a Pipeline's graph (nodes/ops/edges) without running it — mirrors explain_dataset's shape. Only registered when CORE_ETL_ENABLED is on. SP-15a. |
 | `explain_report_schedule` | lecture | Describe a ReportSchedule (target bookmark, cron, channels, last run) without triggering it — mirrors explain_alert_rule's shape. Registered unconditionally (no capability… |
-| `export_collection` | écriture | Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the REST… |
+| `export_collection` | écriture | Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb, pmtiles), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the… |
 | `fix_item_dependencies` | écriture | Apply fixes proposed by get_item_dependencies (by `fix.id`, 1 to 100), under the caller's own rights: grant read access to a dependency (viewer share to a group, make it… |
 | `generate_attribute_rule` | lecture | Generate a CEL attribute rule draft ({id, kind, field, expression, message, mode}) for a collection from a natural-language question. The collection's columns are the CEL… |
 | `generate_cel_expression` | lecture | Generate a CEL expression draft from a natural-language question, for the given context (visibleWhen, computedColumn, actionCondition, binding). Only the references listed in… |

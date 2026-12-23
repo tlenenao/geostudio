@@ -13,6 +13,10 @@ class Operations:
     def _request(self, method: str, route: str, /, **kwargs: Any) -> Any:
         raise NotImplementedError
 
+    def acknowledge_alert_v1_alerts__item_id__acknowledge_post(self, item_id: str) -> Any:
+        """POST /v1/alerts/{item_id}/acknowledge : Acknowledge Alert"""
+        return self._request('POST', '/v1/alerts/{item_id}/acknowledge', path={'item_id': item_id})
+
     def add_member_v1_groups__group_id__members_post(self, group_id: str, *, body: Any) -> Any:
         """POST /v1/groups/{group_id}/members : Add Member"""
         return self._request('POST', '/v1/groups/{group_id}/members', body=body, path={'group_id': group_id})
@@ -41,9 +45,9 @@ class Operations:
         """POST /v1/collections/{collection_id}/submissions/{submission_id}/approve : Approve Submission"""
         return self._request('POST', '/v1/collections/{collection_id}/submissions/{submission_id}/approve', path={'collection_id': collection_id, 'submission_id': submission_id}, header={'X-Share-Link-Token': x_share_link_token})
 
-    def bootstrap_admin_tool_session_v1_admin_tools_session__tool__get(self, tool: str, *, _at: str) -> Any:
-        """GET /v1/admin-tools/session/{tool} : Bootstrap Admin Tool Session"""
-        return self._request('GET', '/v1/admin-tools/session/{tool}', path={'tool': tool}, query={'_at': _at})
+    def bootstrap_admin_tool_session_v1_admin_tools_session__tool__post(self, tool: str, *, body: Any) -> Any:
+        """POST /v1/admin-tools/session/{tool} : Bootstrap Admin Tool Session"""
+        return self._request('POST', '/v1/admin-tools/session/{tool}', body=body, path={'tool': tool})
 
     def cancel_collection_export_job_v1_collections__collection_id__export_jobs__job_id__cancel_post(self, collection_id: str, job_id: str) -> Any:
         """POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel : Cancel Collection Export Job"""
@@ -121,6 +125,10 @@ class Operations:
         """POST /v1/copilot/turn : Copilot Turn"""
         return self._request('POST', '/v1/copilot/turn', body=body)
 
+    def correct_geocode_result_v1_geocode_jobs__job_id__results__index__patch(self, job_id: str, index: int, *, body: Any) -> Any:
+        """PATCH /v1/geocode/jobs/{job_id}/results/{index} : Correct Geocode Result"""
+        return self._request('PATCH', '/v1/geocode/jobs/{job_id}/results/{index}', body=body, path={'job_id': job_id, 'index': index})
+
     def create_app_export_route_v1_app_exports_post(self, *, body: Any) -> Any:
         """POST /v1/app-exports : Create App Export Route"""
         return self._request('POST', '/v1/app-exports', body=body)
@@ -145,9 +153,9 @@ class Operations:
         """POST /v1/collections/empty : Create Empty Collection Route"""
         return self._request('POST', '/v1/collections/empty', body=body)
 
-    def create_export_route_v1_export_post(self, *, body: Any) -> Any:
+    def create_export_route_v1_export_post(self, *, idempotency_key: str | None = None, body: Any) -> Any:
         """POST /v1/export : Create Export Route"""
-        return self._request('POST', '/v1/export', body=body)
+        return self._request('POST', '/v1/export', body=body, header={'Idempotency-Key': idempotency_key})
 
     def create_feature_v1_collections__collection_id__items_post(self, collection_id: str, *, idempotency_key: str | None = None, x_gs_offline_created_at: str | None = None, x_share_link_token: str | None = None, body: Any) -> Any:
         """POST /v1/collections/{collection_id}/items : Create Feature"""
@@ -177,6 +185,10 @@ class Operations:
         """POST /v1/pipelines/target-collection : Create Pipeline Target Collection Route"""
         return self._request('POST', '/v1/pipelines/target-collection', body=body)
 
+    def create_raster_reference_v1_raster_references_post(self, *, body: Any) -> Any:
+        """POST /v1/raster/references : Create Raster Reference"""
+        return self._request('POST', '/v1/raster/references', body=body)
+
     def create_raster_upload_v1_raster_uploads_post(self, *, body: Any) -> Any:
         """POST /v1/raster/uploads : Create Raster Upload"""
         return self._request('POST', '/v1/raster/uploads', body=body)
@@ -193,9 +205,9 @@ class Operations:
         """POST /v1/secrets : Create Secret Route"""
         return self._request('POST', '/v1/secrets', body=body)
 
-    def create_share_link_route_v1_items__item_id__share_links_post(self, item_id: str, *, body: Any) -> Any:
+    def create_share_link_route_v1_items__item_id__share_links_post(self, item_id: str, *, idempotency_key: str | None = None, body: Any) -> Any:
         """POST /v1/items/{item_id}/share-links : Create Share Link Route"""
-        return self._request('POST', '/v1/items/{item_id}/share-links', body=body, path={'item_id': item_id})
+        return self._request('POST', '/v1/items/{item_id}/share-links', body=body, path={'item_id': item_id}, header={'Idempotency-Key': idempotency_key})
 
     def create_source_v1_harvest_sources_post(self, *, body: Any) -> Any:
         """POST /v1/harvest/sources : Create Source"""
@@ -209,13 +221,17 @@ class Operations:
         """POST /v1/terrain3d/uploads : Create Terrain3D Upload"""
         return self._request('POST', '/v1/terrain3d/uploads', body=body)
 
+    def create_tileset3d_from_collection_v1_tileset3d_from_collection_post(self, *, body: Any) -> Any:
+        """POST /v1/tileset3d/from-collection : Create Tileset3D From Collection"""
+        return self._request('POST', '/v1/tileset3d/from-collection', body=body)
+
     def create_tileset3d_upload_v1_tileset3d_uploads_post(self, *, body: Any) -> Any:
         """POST /v1/tileset3d/uploads : Create Tileset3D Upload"""
         return self._request('POST', '/v1/tileset3d/uploads', body=body)
 
-    def create_upload_job_v1_uploads_post(self, *, body: Any) -> Any:
+    def create_upload_job_v1_uploads_post(self, *, idempotency_key: str | None = None, body: Any) -> Any:
         """POST /v1/uploads : Create Upload Job"""
-        return self._request('POST', '/v1/uploads', body=body)
+        return self._request('POST', '/v1/uploads', body=body, header={'Idempotency-Key': idempotency_key})
 
     def create_webhook_token_route_v1_pipelines__item_id__webhook_tokens_post(self, item_id: str) -> Any:
         """POST /v1/pipelines/{item_id}/webhook-tokens : Create Webhook Token Route"""
@@ -305,6 +321,10 @@ class Operations:
         """DELETE /v1/webhooks/{webhook_id} : Delete Webhook"""
         return self._request('DELETE', '/v1/webhooks/{webhook_id}', path={'webhook_id': webhook_id})
 
+    def describe_process_v1_processes__process_id__get(self, process_id: str) -> Any:
+        """GET /v1/processes/{process_id} : Describe Process"""
+        return self._request('GET', '/v1/processes/{process_id}', path={'process_id': process_id})
+
     def disable_account_v1_compliance_users__user_id__disable_post(self, user_id: str) -> Any:
         """POST /v1/compliance/users/{user_id}/disable : Disable Account"""
         return self._request('POST', '/v1/compliance/users/{user_id}/disable', path={'user_id': user_id})
@@ -329,6 +349,10 @@ class Operations:
         """POST /v1/alerts/{item_id}/evaluate : Evaluate Alert Now"""
         return self._request('POST', '/v1/alerts/{item_id}/evaluate', path={'item_id': item_id})
 
+    def execute_process_v1_processes__process_id__execution_post(self, process_id: str, *, prefer: str | None = None, body: Any | None = None) -> Any:
+        """POST /v1/processes/{process_id}/execution : Execute Process"""
+        return self._request('POST', '/v1/processes/{process_id}/execution', body=body, path={'process_id': process_id}, header={'prefer': prefer})
+
     def export_audit_v1_compliance_audit_get(self, *, after_id: int | None = None, limit: int | None = None) -> Any:
         """GET /v1/compliance/audit : Export Audit"""
         return self._request('GET', '/v1/compliance/audit', query={'afterId': after_id, 'limit': limit})
@@ -348,6 +372,10 @@ class Operations:
     def export_dataset_arcgis_items_v1_datasets__item_id__arcgis_export_items_get(self, item_id: str, *, format: str, bbox: str | None = None) -> Any:
         """GET /v1/datasets/{item_id}/arcgis/export/items : Export Dataset Arcgis Items"""
         return self._request('GET', '/v1/datasets/{item_id}/arcgis/export/items', path={'item_id': item_id}, query={'format': format, 'bbox': bbox})
+
+    def export_map_gpkg_v1_maps__item_id__export_gpkg_get(self, item_id: str, *, x_share_link_token: str | None = None) -> Any:
+        """GET /v1/maps/{item_id}/export/gpkg : Export Map Gpkg"""
+        return self._request('GET', '/v1/maps/{item_id}/export/gpkg', path={'item_id': item_id}, header={'X-Share-Link-Token': x_share_link_token})
 
     def export_sld_v1_styles_sld_post(self, *, body: Any) -> Any:
         """POST /v1/styles/sld : Export Sld"""
@@ -461,6 +489,10 @@ class Operations:
         """GET /v1/items/facets : Get Item Facets"""
         return self._request('GET', '/v1/items/facets', query={'q': q, 'type': type, 'scope': scope, 'owner': owner, 'status': status})
 
+    def get_item_iso_metadata_v1_items__item_id__metadata_get(self, item_id: str) -> Any:
+        """GET /v1/items/{item_id}/metadata : Get Item Iso Metadata"""
+        return self._request('GET', '/v1/items/{item_id}/metadata', path={'item_id': item_id})
+
     def get_item_v1_items__item_id__get(self, item_id: str) -> Any:
         """GET /v1/items/{item_id} : Get Item"""
         return self._request('GET', '/v1/items/{item_id}', path={'item_id': item_id})
@@ -468,6 +500,14 @@ class Operations:
     def get_item_v1_stac_collections__collection_id__items__feature_id__get(self, collection_id: str, feature_id: str, *, x_share_link_token: str | None = None) -> Any:
         """GET /v1/stac/collections/{collection_id}/items/{feature_id} : Get Item"""
         return self._request('GET', '/v1/stac/collections/{collection_id}/items/{feature_id}', path={'collection_id': collection_id, 'feature_id': feature_id}, header={'X-Share-Link-Token': x_share_link_token})
+
+    def get_job_results_v1_jobs__job_id__results_get(self, job_id: str) -> Any:
+        """GET /v1/jobs/{job_id}/results : Get Job Results"""
+        return self._request('GET', '/v1/jobs/{job_id}/results', path={'job_id': job_id})
+
+    def get_job_status_v1_jobs__job_id__get(self, job_id: str) -> Any:
+        """GET /v1/jobs/{job_id} : Get Job Status"""
+        return self._request('GET', '/v1/jobs/{job_id}', path={'job_id': job_id})
 
     def get_llm_settings_v1_copilot_llm_settings_get(self) -> Any:
         """GET /v1/copilot/llm-settings : Get Llm Settings"""
@@ -525,6 +565,10 @@ class Operations:
         """GET /v1/collections/{collection_id}/quality-checks/{report_id} : Get Quality Check"""
         return self._request('GET', '/v1/collections/{collection_id}/quality-checks/{report_id}', path={'collection_id': collection_id, 'report_id': report_id}, header={'X-Share-Link-Token': x_share_link_token})
 
+    def get_quality_score_v1_collections__collection_id__quality_score_get(self, collection_id: str, *, limit: int | None = None, x_share_link_token: str | None = None) -> Any:
+        """GET /v1/collections/{collection_id}/quality-score : Get Quality Score"""
+        return self._request('GET', '/v1/collections/{collection_id}/quality-score', path={'collection_id': collection_id}, query={'limit': limit}, header={'X-Share-Link-Token': x_share_link_token})
+
     def get_queryables_v1_collections__collection_id__queryables_get(self, collection_id: str, *, x_share_link_token: str | None = None) -> Any:
         """GET /v1/collections/{collection_id}/queryables : Get Queryables"""
         return self._request('GET', '/v1/collections/{collection_id}/queryables', path={'collection_id': collection_id}, header={'X-Share-Link-Token': x_share_link_token})
@@ -541,13 +585,17 @@ class Operations:
         """GET /v1/pipelines/{item_id}/reader-state : Get Reader State Route"""
         return self._request('GET', '/v1/pipelines/{item_id}/reader-state', path={'item_id': item_id})
 
-    def get_record_v1_records_collections__catalog_id__items__record_id__get(self, catalog_id: str, record_id: str) -> Any:
+    def get_record_v1_records_collections__catalog_id__items__record_id__get(self, catalog_id: str, record_id: str, *, x_share_link_token: str | None = None) -> Any:
         """GET /v1/records/collections/{catalog_id}/items/{record_id} : Get Record"""
-        return self._request('GET', '/v1/records/collections/{catalog_id}/items/{record_id}', path={'catalog_id': catalog_id, 'record_id': record_id})
+        return self._request('GET', '/v1/records/collections/{catalog_id}/items/{record_id}', path={'catalog_id': catalog_id, 'record_id': record_id}, header={'X-Share-Link-Token': x_share_link_token})
 
     def get_report_runs_route_v1_reports__item_id__runs_get(self, item_id: str, *, limit: int | None = None, offset: int | None = None) -> Any:
         """GET /v1/reports/{item_id}/runs : Get Report Runs Route"""
         return self._request('GET', '/v1/reports/{item_id}/runs', path={'item_id': item_id}, query={'limit': limit, 'offset': offset})
+
+    def get_revision_v1_configs__config_id__revisions__version__get(self, config_id: str, version: int) -> Any:
+        """GET /v1/configs/{config_id}/revisions/{version} : Get Revision"""
+        return self._request('GET', '/v1/configs/{config_id}/revisions/{version}', path={'config_id': config_id, 'version': version})
 
     def get_roles_catalog_v1_roles_catalog_get(self) -> Any:
         """GET /v1/roles/catalog : Get Roles Catalog"""
@@ -621,6 +669,10 @@ class Operations:
         """GET /health : Health"""
         return self._request('GET', '/health')
 
+    def import_qgs_v1_styles_qgs_import_post(self, *, body: Any) -> Any:
+        """POST /v1/styles/qgs/import : Import Qgs"""
+        return self._request('POST', '/v1/styles/qgs/import', body=body)
+
     def import_sld_v1_styles_sld_import_post(self, *, body: Any) -> Any:
         """POST /v1/styles/sld/import : Import Sld"""
         return self._request('POST', '/v1/styles/sld/import', body=body)
@@ -637,9 +689,9 @@ class Operations:
         """POST /v1/routing/isochrone : Isochrone"""
         return self._request('POST', '/v1/routing/isochrone', body=body)
 
-    def item_dependencies_v1_items__item_id__dependencies_get(self, item_id: str) -> Any:
+    def item_dependencies_v1_items__item_id__dependencies_get(self, item_id: str, *, audience: str | None = None) -> Any:
         """GET /v1/items/{item_id}/dependencies : Item Dependencies"""
-        return self._request('GET', '/v1/items/{item_id}/dependencies', path={'item_id': item_id})
+        return self._request('GET', '/v1/items/{item_id}/dependencies', path={'item_id': item_id}, query={'audience': audience})
 
     def item_dependency_fixes_v1_items__item_id__dependencies_fixes_post(self, item_id: str, *, body: Any) -> Any:
         """POST /v1/items/{item_id}/dependencies/fixes : Item Dependency Fixes"""
@@ -709,9 +761,9 @@ class Operations:
         """GET /v1/stac/collections : List Collections"""
         return self._request('GET', '/v1/stac/collections', query={'limit': limit, 'offset': offset}, header={'X-Share-Link-Token': x_share_link_token})
 
-    def list_deliveries_v1_webhooks__webhook_id__deliveries_get(self, webhook_id: str, *, limit: int | None = None) -> Any:
+    def list_deliveries_v1_webhooks__webhook_id__deliveries_get(self, webhook_id: str, *, limit: int | None = None, status: str | None = None) -> Any:
         """GET /v1/webhooks/{webhook_id}/deliveries : List Deliveries"""
-        return self._request('GET', '/v1/webhooks/{webhook_id}/deliveries', path={'webhook_id': webhook_id}, query={'limit': limit})
+        return self._request('GET', '/v1/webhooks/{webhook_id}/deliveries', path={'webhook_id': webhook_id}, query={'limit': limit, 'status': status})
 
     def list_document_schemas_v1_schemas_get(self) -> Any:
         """GET /v1/schemas : List Document Schemas"""
@@ -769,6 +821,10 @@ class Operations:
         """GET /v1/pipelines/{item_id}/runs : List Pipeline Runs"""
         return self._request('GET', '/v1/pipelines/{item_id}/runs', path={'item_id': item_id}, query={'limit': limit, 'offset': offset})
 
+    def list_processes_v1_processes_get(self, *, limit: int | None = None) -> Any:
+        """GET /v1/processes : List Processes"""
+        return self._request('GET', '/v1/processes', query={'limit': limit})
+
     def list_public_items_v1_public_items_get(self, *, type: str | None = None, tag: str | None = None, page: int | None = None, page_size: int | None = None) -> Any:
         """GET /v1/public/items : List Public Items"""
         return self._request('GET', '/v1/public/items', query={'type': type, 'tag': tag, 'page': page, 'pageSize': page_size})
@@ -777,9 +833,9 @@ class Operations:
         """GET /v1/collections/{collection_id}/quality-checks : List Quality Checks"""
         return self._request('GET', '/v1/collections/{collection_id}/quality-checks', path={'collection_id': collection_id}, query={'limit': limit}, header={'X-Share-Link-Token': x_share_link_token})
 
-    def list_records_v1_records_collections__catalog_id__items_get(self, catalog_id: str, *, q: str | None = None, bbox: str | None = None, type: str | None = None, limit: int | None = None, page: int | None = None) -> Any:
+    def list_records_v1_records_collections__catalog_id__items_get(self, catalog_id: str, *, q: str | None = None, bbox: str | None = None, type: str | None = None, limit: int | None = None, page: int | None = None, x_share_link_token: str | None = None) -> Any:
         """GET /v1/records/collections/{catalog_id}/items : List Records"""
-        return self._request('GET', '/v1/records/collections/{catalog_id}/items', path={'catalog_id': catalog_id}, query={'q': q, 'bbox': bbox, 'type': type, 'limit': limit, 'page': page})
+        return self._request('GET', '/v1/records/collections/{catalog_id}/items', path={'catalog_id': catalog_id}, query={'q': q, 'bbox': bbox, 'type': type, 'limit': limit, 'page': page}, header={'X-Share-Link-Token': x_share_link_token})
 
     def list_revisions_v1_configs__config_id__revisions_get(self, config_id: str) -> Any:
         """GET /v1/configs/{config_id}/revisions : List Revisions"""
@@ -989,6 +1045,14 @@ class Operations:
         """GET /v1/map-icons/{icon_id}/file : Read Map Icon File"""
         return self._request('GET', '/v1/map-icons/{icon_id}/file', path={'icon_id': icon_id}, header={'X-Share-Link-Token': x_share_link_token})
 
+    def read_raster_coverage_v1_raster__item_id__coverage_get(self, item_id: str, *, bbox: str | None = None, bbox_crs: str | None = None, width: int | None = None, height: int | None = None, f: str | None = None, x_share_link_token: str | None = None) -> Any:
+        """GET /v1/raster/{item_id}/coverage : Read Raster Coverage"""
+        return self._request('GET', '/v1/raster/{item_id}/coverage', path={'item_id': item_id}, query={'bbox': bbox, 'bbox-crs': bbox_crs, 'width': width, 'height': height, 'f': f}, header={'X-Share-Link-Token': x_share_link_token})
+
+    def read_raster_map_v1_raster__item_id__map_get(self, item_id: str, *, bbox: str | None = None, bbox_crs: str | None = None, width: int | None = None, height: int | None = None, f: str | None = None, rescale: str | None = None, colormap_name: str | None = None, bidx: str | None = None, x_share_link_token: str | None = None) -> Any:
+        """GET /v1/raster/{item_id}/map : Read Raster Map"""
+        return self._request('GET', '/v1/raster/{item_id}/map', path={'item_id': item_id}, query={'bbox': bbox, 'bbox-crs': bbox_crs, 'width': width, 'height': height, 'f': f, 'rescale': rescale, 'colormap_name': colormap_name, 'bidx': bidx}, header={'X-Share-Link-Token': x_share_link_token})
+
     def read_raster_point_v1_raster__item_id__point_get(self, item_id: str, *, lon: float, lat: float, x_share_link_token: str | None = None) -> Any:
         """GET /v1/raster/{item_id}/point : Read Raster Point"""
         return self._request('GET', '/v1/raster/{item_id}/point', path={'item_id': item_id}, query={'lon': lon, 'lat': lat}, header={'X-Share-Link-Token': x_share_link_token})
@@ -1085,6 +1149,10 @@ class Operations:
         """POST /v1/configs/{config_id}/rollback : Rollback Config"""
         return self._request('POST', '/v1/configs/{config_id}/rollback', body=body, path={'config_id': config_id})
 
+    def rotate_webhook_secret_v1_webhooks__webhook_id__rotate_secret_post(self, webhook_id: str, *, body: Any) -> Any:
+        """POST /v1/webhooks/{webhook_id}/rotate-secret : Rotate Webhook Secret"""
+        return self._request('POST', '/v1/webhooks/{webhook_id}/rotate-secret', body=body, path={'webhook_id': webhook_id})
+
     def route_v1_routing_route_post(self, *, body: Any) -> Any:
         """POST /v1/routing/route : Route"""
         return self._request('POST', '/v1/routing/route', body=body)
@@ -1117,9 +1185,17 @@ class Operations:
         """PUT /v1/items/{item_id}/sharing : Set Sharing"""
         return self._request('PUT', '/v1/items/{item_id}/sharing', body=body, path={'item_id': item_id})
 
+    def sign_out_v1_me_sign_out_post(self) -> Any:
+        """POST /v1/me/sign-out : Sign Out"""
+        return self._request('POST', '/v1/me/sign-out')
+
     def start_quality_check_v1_collections__collection_id__quality_checks_post(self, collection_id: str, *, x_share_link_token: str | None = None) -> Any:
         """POST /v1/collections/{collection_id}/quality-checks : Start Quality Check"""
         return self._request('POST', '/v1/collections/{collection_id}/quality-checks', path={'collection_id': collection_id}, header={'X-Share-Link-Token': x_share_link_token})
+
+    def stream_collection_versions_v1_live_collections_get(self, *, ids: Any) -> Any:
+        """GET /v1/live/collections : Stream Collection Versions"""
+        return self._request('GET', '/v1/live/collections', query={'ids': ids})
 
     def submit_v1_public_submit__token__post(self, token: str, *, files: dict[str, Any]) -> Any:
         """POST /v1/public/submit/{token} : Submit"""
