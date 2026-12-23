@@ -7,7 +7,7 @@ e2e simultanés se détruisaient sur le port 4173, une charge de 22 sur 8 cœurs
 intermittents).
 
 ## Outils
-- `scripts/dev/gs-heavy [--lock heavy|docker] [--max-load 18] [--max-wait 1800] -- cmd…` : verrou
+- `scripts/dev/gs-heavy [--lock heavy|docker] [--slots 3] [--max-load 18] [--max-wait 1800] -- cmd…` : verrou
   **équitable** (file FIFO par tickets horodatés, tickets morts purgés) sur le même fichier que
   `flock /tmp/gs-<nom>.lock`, avec garde de charge (n'entre pas si la charge à 5 min dépasse le
   seuil, sauf après `--max-wait`). Toute suite lourde (vitest complet, playwright — même un seul

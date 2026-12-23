@@ -7,8 +7,9 @@ a attendu le verrou plus d'une heure. Ici chaque demandeur prend un ticket horod
 ancien (dont le processus vit encore) peut prendre le verrou, qui reste le MÊME fichier que
 `flock /tmp/gs-<nom>.lock` : les anciens appelants restent exclus mutuellement avec ce script.
 
-Usage : scripts/dev/gs-heavy [--lock heavy|docker] [--max-load 18] [--max-wait 1800] -- cmd...
+Usage : scripts/dev/gs-heavy [--lock heavy|docker] [--slots 3] [--max-load 18] [--max-wait 1800] -- cmd...
   --max-load : n'entre pas tant que la charge à 5 min dépasse ce seuil (lisser les tempêtes) ;
+  --slots    : suites lourdes simultanées (défaut 3, GS_SLOTS_HEAVY) ; Docker reste exclusif ;
   --max-wait : au-delà (secondes), entre quand même, pour ne jamais affamer (0 = jamais).
 Refuse de démarrer (code 75) si le budget réseau (scripts/dev/net-budget, 10 Go) est épuisé.
 Code de sortie = celui de la commande. Un ticket mort (processus disparu) est purgé."""
@@ -38,6 +39,12 @@ def main() -> int:
     ap.add_argument("--lock", default="heavy", choices=["heavy", "docker"])
     ap.add_argument("--max-load", type=float, default=float(os.environ.get("GS_MAX_LOAD", 18)))
     ap.add_argument("--max-wait", type=int, default=1800)
+    ap.add_argument(
+        "--slots",
+        type=int,
+        default=int(os.environ.get("GS_SLOTS_HEAVY", 3)),
+        help="suites simultanées (verrou heavy seulement ; docker reste à 1)",
+    )
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args()
     cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
@@ -51,7 +58,11 @@ def main() -> int:
     ticket = os.path.join(qdir, f"{time.time_ns():020d}-{os.getpid()}")
     with open(ticket, "w") as t:
         t.write(" ".join(cmd)[:200] + f"\n{os.getcwd()}\n")
-    lockfd = os.open(f"{LOCK_DIR}/gs-{a.lock}.lock", os.O_CREAT | os.O_RDWR, 0o666)
+    # Créneau 0 = l'ancien fichier de verrou (exclusion avec les `flock` directs) ; 1.. = extras.
+    n = max(1, a.slots) if a.lock == "heavy" else 1
+    base = f"{LOCK_DIR}/gs-{a.lock}.lock"
+    lockfds = [os.open(base if i == 0 else f"{base}.{i}", os.O_CREAT | os.O_RDWR, 0o666) for i in range(n)]
+    lockfd = None
     start = last = time.time()
     try:
         while True:
@@ -68,11 +79,15 @@ def main() -> int:
                 load5 = os.getloadavg()[1]
                 overdue = a.max_wait and time.time() - start > a.max_wait
                 if load5 <= a.max_load or overdue:
-                    try:
-                        fcntl.flock(lockfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    for fd in lockfds:
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            lockfd = fd
+                            break
+                        except BlockingIOError:
+                            pass
+                    if lockfd is not None:
                         break
-                    except BlockingIOError:
-                        pass
             if time.time() - last > 60:
                 pos = tickets.index(mine) + 1 if mine in tickets else "?"
                 print(

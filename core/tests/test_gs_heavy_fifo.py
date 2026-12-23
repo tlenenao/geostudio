@@ -56,3 +56,26 @@ def test_net_budget_blocks_heavy_commands_once_exhausted(tmp_path):
         [sys.executable, str(SCRIPT), "--", "true"], env=env, capture_output=True, text=True
     )
     assert blocked.returncode == 75
+
+
+def test_heavy_slots_run_in_parallel_and_docker_stays_exclusive(tmp_path):
+    env = {**os.environ, "GS_LOCK_DIR": str(tmp_path)}
+    # chaque commande consigne son intervalle [début, fin] ; on mesure le recouvrement, pas la durée
+    body = (
+        "import time,sys;a=time.time();time.sleep(1);"
+        "open(sys.argv[1],'a').write(f'{a} {time.time()}\\n')"
+    )
+
+    def intervals(lock, slots):
+        out = tmp_path / f"{lock}.txt"
+        argv = [sys.executable, str(SCRIPT), "--lock", lock, "--slots", str(slots)]
+        argv += ["--max-load", "9999", "--", sys.executable, "-c", body, str(out)]
+        ps = [subprocess.Popen(argv, env=env) for _ in range(2)]
+        assert all(p.wait(timeout=30) == 0 for p in ps)
+        (a0, a1), (b0, b1) = sorted(
+            tuple(map(float, ln.split())) for ln in out.read_text().splitlines()
+        )
+        return b0 < a1 and a0 < b1  # les deux intervalles se recouvrent
+
+    assert intervals("heavy", 2)
+    assert not intervals("docker", 2)
