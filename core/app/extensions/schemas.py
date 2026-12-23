@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.input_model import InputModel
 from app.settings import get_settings
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
@@ -166,7 +167,7 @@ _DEFAULT_TYPES: dict[str, tuple[type, ...]] = {
 }
 
 
-class ExtensionProp(BaseModel):
+class ExtensionProp(InputModel):
     name: str
     type: Literal["string", "number", "boolean", "dataSource"]
     label: str
@@ -194,16 +195,16 @@ def _unique_prop_names(props: list[ExtensionProp] | None) -> list[ExtensionProp]
 PropList = Annotated[list[ExtensionProp], AfterValidator(_unique_prop_names)]
 
 
-class ExtensionPermissions(BaseModel):
+class ExtensionPermissions(InputModel):
     collections: list[str] | Literal["all"] = "all"
 
 
-class ExtensionSize(BaseModel):
+class ExtensionSize(InputModel):
     w: int = Field(gt=0)
     h: int = Field(gt=0)
 
 
-class ExtensionCreate(BaseModel):
+class ExtensionCreate(InputModel):
     id: str = Field(min_length=1, max_length=100)
     tag: Tag
     label: Label
@@ -230,7 +231,7 @@ class ExtensionCreate(BaseModel):
         return self
 
 
-class ExtensionPatch(BaseModel):
+class ExtensionPatch(InputModel):
     tag: Tag | None = None
     label: Label | None = None
     moduleUrl: ModuleUrl | None = None

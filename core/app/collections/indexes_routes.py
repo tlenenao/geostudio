@@ -25,6 +25,7 @@ from app.collections.routes import get_introspector
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.jobs.enqueue import check_backpressure, enqueue
 from app.users.models import User
 
@@ -35,7 +36,7 @@ IndexKind = Literal["btree", "trgm"]
 IndexStatus = Literal["pending", "building", "ready", "failed", "dropping"]
 
 
-class IndexCreate(BaseModel):
+class IndexCreate(InputModel):
     model_config = ConfigDict(extra="forbid")
     field: str = Field(min_length=1, max_length=128)
     kind: IndexKind = "btree"

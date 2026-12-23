@@ -38,7 +38,7 @@
 | V1.3.4 | conforme | SVG d'icônes analysés par defusedxml, filtrés par liste blanche et resérialisés (`core/app/mapicons/svg.py:36`, `core/app/mapicons/svg.py:290`, `core/tests/test_mapicons_svg.py`) ; les vignettes d'item n'acceptent que JPEG, PNG, GIF ou WebP reconnus par leurs octets, SVG refusé (`core/app/items/routes.py:199`), et les deux routes de lecture les servent avec nosniff et une CSP sandbox (`core/app/items/routes.py:230`, `core/app/public/routes.py:264`) |
 | V1.3.5 | conforme | Markdown assaini par DOMPurify (`shell/src/builder/widgets/sanitizeMarkdown.ts:22`), valeurs échappées puis insérées à la place de jetons (`shell/src/builder/widgets/sanitizeMarkdown.ts:30`) ; aucun CSS, XSL ou BBCode utilisateur ; couleur de thème contrainte par regex (`shell/src/builder/theme.ts:105`) |
 | V1.3.6 | partiel | Garde d'egress unique (`core/app/egress_guard.py:55`) : http et https seulement, IP internes bloquées, IP validée épinglée (`core/app/net_pin.py`) ; `core/tests/test_egress_guard.py`, `core/tests/test_egress_dns_pinning.py` ; ports limités à 80/443 (`core/app/egress_guard.py:93`, `core/app/settings.py:252`) et allowlist d'instance (`core/app/settings.py:253`) ; listes blanches des domaines à URL utilisateur vides par défaut, choix documenté (REV-437) |
-| V1.3.7 | partiel | Aucun moteur de gabarits serveur (ni Jinja ni string.Template) ; gabarits de courriel constants (`core/app/i18n_core.py:185`) ; gabarits de popup évalués en CEL côté client avec valeurs échappées (`shell/src/map/popupTemplate.ts:14`) ; le gabarit d'alerte écrit par l'utilisateur est désormais validé strictement, seuls les noms de champs simples connus sont substitués (`core/app/configs/schemas.py:601`, correctif REV-444) ; reste sa longueur non bornée (REV-449) |
+| V1.3.7 | conforme | Aucun moteur de gabarits serveur (ni Jinja ni string.Template) ; gabarits de courriel constants (`core/app/i18n_core.py:185`) ; gabarits de popup évalués en CEL côté client avec valeurs échappées (`shell/src/map/popupTemplate.ts:14`) ; le gabarit d'alerte écrit par l'utilisateur est désormais validé strictement, seuls les noms de champs simples connus sont substitués (`core/app/configs/schemas.py:601`, correctif REV-444), longueur bornée à 2000 à l'écriture (REV-449) |
 | V1.3.8 | non applicable | Pas de Java ni de JNDI dans le code applicatif : le cœur est en Python et FastAPI, Keycloak est utilisé tel quel |
 | V1.3.9 | non applicable | Pas de memcache : aucune dépendance memcache dans `core/pyproject.toml`, cache de tuiles en mémoire du process |
 | V1.3.10 | conforme | messageTemplate d'alerte rendu par une substitution de champs nommés, jamais str.format : spécification de format, conversion, accès d'attribut ou d'index refusés avant toute allocation, à la validation comme au rendu (`core/app/configs/schemas.py:601`, `core/app/alerts/jobs.py:278`) ; refus en 422 y compris pour un Lecteur (`core/tests/test_alert_config_schema.py`, `core/tests/test_configs_privilege_guard.py:536`) |
@@ -56,7 +56,7 @@
 | V2.1.1 | conforme | Structures attendues définies par pydantic et publiées par OpenAPI (`core/app/ingestion/schemas.py:7`), entités validées contre le schéma de leur table à un point d'entrée unique (`core/app/features/validation.py:92`) ; règles rassemblées dans `docs/guides/limites-et-validation.md` |
 | V2.1.2 | conforme | Cohérences croisées : validateurs de modèle (`core/app/configs/schemas.py:204`), domaines et sous-types (`core/app/collections/domains.py:57`), règles CEL (`core/app/features/cel_rules.py:62`), If-Match ; documentées dans `docs/guides/limites-et-validation.md` |
 | V2.1.3 | conforme | Limites par utilisateur (budgets du limiteur, `core/app/ratelimit/limiter.py:102`), par tenant (quotas, `core/app/quotas/service.py:264`) et d'instance (`core/app/settings.py:189`) documentées dans `docs/guides/limites-et-validation.md`, valeurs relues par `core/tests/test_asvs_documents.py` |
-| V2.2.1 | partiel | Validation positive répandue (bornes et motifs, `core/app/routing/routes.py:49` ; Literal, `core/app/ingestion/schemas.py:27`) ; extra forbid dans 3 fichiers seulement (`core/app/collections/schemas.py:84`), champs inconnus ignorés ailleurs, plusieurs chaînes sans borne (`core/app/configs/schemas.py:588`) (REV-449) |
+| V2.2.1 | conforme | Validation positive répandue (bornes et motifs, `core/app/routing/routes.py:49` ; Literal, `core/app/ingestion/schemas.py:27`) ; tout corps de requête JSON hérite de `core/app/input_model.py` (champs inconnus refusés, chaînes bornées, maxLength publié), gardé par `core/tests/test_strict_input_schemas.py` ; documents de config : clés inconnues refusées et chaînes d'alerte bornées à l'écriture (REV-449 fermé) |
 | V2.2.2 | conforme | Le serveur revalide toute écriture : validate_for_write (`core/app/features/validation.py:92`), réappliqué à la modération (`core/app/public_submit/routes.py:548`), contrôle des relations (`core/app/relations/service.py:370`) |
 | V2.2.3 | conforme | Combinaisons vérifiées : bbox min et max (`core/app/items/routes.py:78`), sources × cibles bornées (`core/app/routing/client.py:319`), requête d'alerte scalaire unique (`core/app/configs/schemas.py:645`), règles CEL inter-attributs (`core/app/features/cel_rules.py:62`) |
 | V2.3.1 | conforme | Étapes enchaînées dans l'ordre : confirmation de pièce jointe exigeant la clé émise par le présigné (`core/app/attachments/routes.py:303`), clé d'import à usage unique (`core/app/ingestion/routes.py:226`), défi de preuve de travail émis avant la soumission (`core/app/public_submit/routes.py:129`), modération seulement sur l'état pending (`core/app/public_submit/routes.py:545`) |
@@ -319,7 +319,7 @@
 | V15.3.3 | conforme | Un schéma pydantic par action sans champ propriétaire ni tenant, par exemple ItemUpdatePatch (`core/app/items/schemas.py:81`) ; écritures d'entités validées contre les colonnes introspectées (`core/app/features/routes.py:1234`) ; extra forbid sur les schémas de collection (`core/app/collections/schemas.py:84`) |
 | V15.3.4 | conforme | X-Forwarded-For honoré seulement depuis les proxys de confiance (`core/app/bootstrap/middleware.py:253`, défaut loopback et RFC 1918 dans `core/app/settings.py:89`), IP ainsi obtenue utilisée par le limiteur (`core/app/bootstrap/middleware.py:200`) |
 | V15.3.5 | conforme | Entrées validées par pydantic, mypy strict sur les modules sensibles (`.github/workflows/ci.yml:165`), comparaisons à temps constant (`core/app/apikeys/service.py:152`), TypeScript strict (`shell/tsconfig.json:14`) |
-| V15.3.6 | partiel | Object.hasOwn pour les clés i18n (`shell/src/i18n/index.ts:121`) ; deepMerge fusionne le JSON advancedOption sans filtrer __proto__ (`shell/src/builder/widgets/chartOption.ts:35`) : pas de pollution globale (objet recopié) mais ni garde explicite ni règle de lint (REV-431) |
+| V15.3.6 | conforme | Object.hasOwn pour les clés i18n (`shell/src/i18n/index.ts:121`) ; deepMerge du JSON advancedOption ignore __proto__, constructor et prototype (`shell/src/builder/widgets/chartOption.ts`, REV-431 fermé) |
 | V15.3.7 | conforme | FastAPI déclare la source de chaque paramètre (Header, Query, corps typé) sans les mélanger, par exemple if_match en en-tête et payload en corps (`core/app/features/routes.py:1179`) |
 
 ## V16 — Security Logging and Error Handling
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 176 |
-| partiel | 42 |
+| conforme | 179 |
+| partiel | 39 |
 | non conforme | 3 |
 | non applicable | 32 |
 | total | 253 |

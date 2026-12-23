@@ -124,19 +124,34 @@ import type {
   Variable,
   VariableType,
 } from "./types";
+import type {
+  CreateEmptyCollectionInput,
+  ExtensionCreateInput,
+  ExtensionPatchInput,
+} from "./types";
 
 type G = components["schemas"];
 type Received<_Shell, _Core extends _Shell> = true;
-type Sent<_Shell extends _Core, _Core> = true;
+// baseVersion (If-Match), warnings (relus) et titre/propriétaire d'un signet ne partent jamais dans le
+// corps : Omit<> ci-dessous. REV-449 : le cœur refuse tout champ inconnu (extra="forbid") ; une clé du type envoyé absente
+// du schéma du cœur ferait un 422 à l'exécution, elle échoue donc ici à la compilation.
+type Sent<
+  _Shell extends _Core & { [K in Exclude<keyof _Shell, keyof _Core>]?: never },
+  _Core,
+> = true;
+// Valeur scalaire (union de littéraux) : pas de clés à comparer, seulement l'inclusion.
+type SentValue<_Shell extends _Core, _Core> = true;
 
 export type _ItemFacets = Received<ItemFacets, G["ItemFacets"]>;
 export type _OwnerFacet = Received<OwnerFacet, G["OwnerFacet"]>;
 export type _KeywordFacet = Received<KeywordFacet, G["KeywordFacet"]>;
 export type _StatusFacet = Received<StatusFacet, G["StatusFacet"]>;
-export type _UpdatePatch = Sent<UpdatePatch, G["ItemUpdatePatch"]>;
+// baseUpdatedAt part en en-tête If-Match (items.ts), jamais dans le corps.
+export type _UpdatePatch = Sent<Omit<UpdatePatch, "baseUpdatedAt">, G["ItemUpdatePatch"]>;
 export type _GroupMember = Received<GroupMember, G["GroupMemberRead"]>;
 export type _GroupClaimMapping = Received<GroupClaimMapping, G["ClaimMappingRead"]>;
 export type _Sharing = Received<Sharing, G["Sharing"]>;
+export type _SharingSent = Sent<Sharing, G["Sharing"]>; // relu puis renvoyé tel quel (PUT)
 export type _ShareLinkInfo = Received<ShareLinkInfo, G["ShareLinkListItem"]>;
 export type _GeoLimit = Received<GeoLimit, G["GeoLimitRead"]>;
 export type _ApiKeySummary = Received<ApiKeySummary, G["ApiKeyRead"]>;
@@ -235,18 +250,30 @@ export type _CollectionCreateInputSent = Sent<CollectionCreateInput, G["Collecti
 export type _CollectionPatchInputSent = Sent<CollectionPatchInput, G["CollectionPatch"]>;
 export type _CollectionSubtypesSent = Sent<CollectionSubtypes, G["Subtypes"]>;
 export type _FieldDomainSent = Sent<FieldDomain, G["FieldDomain"]>;
-export type _CreateBookmarkInputSent = Sent<CreateBookmarkInput, G["BookmarkPayload"]>;
-export type _HarvestSourceModeSent = Sent<HarvestSourceMode, G["HarvestSourceCreate"]["mode"]>;
-export type _AppConfigSent = Sent<AppConfig, G["BuilderConfigInput"]>;
-export type _ThemeSent = Sent<Theme, G["BuilderConfigInput"]["theme"]>;
-export type _PipelinePayloadSent = Sent<PipelinePayload, G["PipelinePayloadInput"]>;
+export type _CreateBookmarkInputSent = Sent<
+  Omit<CreateBookmarkInput, "title" | "owner">,
+  G["BookmarkPayload"]
+>;
+export type _HarvestSourceModeSent = SentValue<HarvestSourceMode, G["HarvestSourceCreate"]["mode"]>;
+export type _AppConfigSent = Sent<
+  Omit<AppConfig, "baseVersion" | "warnings">,
+  G["BuilderConfigInput"]
+>;
+export type _ThemeSent = Sent<Theme, NonNullable<G["BuilderConfigInput"]["theme"]>>;
+export type _PipelinePayloadSent = Sent<
+  Omit<PipelinePayload, "baseVersion">,
+  G["PipelinePayloadInput"]
+>;
 export type _PrintLayoutConfigSent = Sent<PrintLayoutConfig, G["PrintLayoutInput"]>;
 export type _ReportSchedulePayloadSent = Sent<
-  ReportSchedulePayload,
+  Omit<ReportSchedulePayload, "baseVersion">,
   G["ReportSchedulePayloadInput"]
 >;
 // K05 : silencedUntil sérialisé en chaîne, le cœur publie AlertRulePayload-Input/-Output.
-export type _AlertRulePayloadSent = Sent<AlertRulePayload, G["AlertRulePayload-InputInput"]>;
+export type _AlertRulePayloadSent = Sent<
+  Omit<AlertRulePayload, "baseVersion">,
+  G["AlertRulePayload-InputInput"]
+>;
 export type _VariableSent = Sent<Variable, G["VariableInput"]>;
 export type _CopilotClientOp = Received<CopilotClientOp, G["ClientOp"]>;
 export type _CopilotTurnResult = Received<CopilotTurnResult, G["CopilotTurnResponse"]>;
@@ -278,3 +305,12 @@ export type _ReportRunStatus = Received<ReportRunStatus, G["ReportRunStatus"]>;
 export type _Item = Received<Item, G["ItemRead"]>;
 export type _ItemPage = Received<ItemPage, G["ItemPage"]>;
 export type _RelatedRecords = Received<RelatedRecords, G["RelatedRecords"]>;
+// REV-449 : corps de requête soumis à extra="forbid", dont le schéma publié (défauts requis) n'est
+// pas encore aligné (dto-parity.json « pending ») : seules les clés de premier niveau sont gardées (valeurs non comparées).
+type SentKeys<_Shell extends { [K in Exclude<keyof _Shell, keyof _Core>]?: never }, _Core> = true;
+export type _CreateEmptyCollectionInputSent = SentKeys<
+  CreateEmptyCollectionInput,
+  G["EmptyCollectionCreate"]
+>;
+export type _ExtensionCreateInputSent = SentKeys<ExtensionCreateInput, G["ExtensionCreate"]>;
+export type _ExtensionPatchInputSent = SentKeys<ExtensionPatchInput, G["ExtensionPatch"]>;

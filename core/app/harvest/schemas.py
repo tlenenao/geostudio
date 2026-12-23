@@ -2,7 +2,9 @@
 from typing import Literal
 from urllib.parse import SplitResult, urlsplit, urlunsplit
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
+
+from app.input_model import InputModel
 
 
 def _with_lower_host(parts: SplitResult) -> SplitResult:
@@ -30,7 +32,7 @@ def _check_http_url(value: str | None) -> str | None:
     return urlunsplit(_with_lower_host(parts))
 
 
-class HarvestSourceCreate(BaseModel):
+class HarvestSourceCreate(InputModel):
     type: Literal["stac", "arcgis", "wms", "wfs", "wmts", "csw", "ogc-records", "ckan", "udata"]
     url: str = Field(min_length=1, max_length=2048)
     mode: Literal["reference", "copy"] = "reference"
@@ -40,7 +42,7 @@ class HarvestSourceCreate(BaseModel):
     _url_http = field_validator("url")(_check_http_url)
 
 
-class HarvestSourcePatch(BaseModel):
+class HarvestSourcePatch(InputModel):
     url: str | None = Field(default=None, min_length=1, max_length=2048)
     mode: Literal["reference", "copy"] | None = None
     enabled: bool | None = None

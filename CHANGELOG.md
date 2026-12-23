@@ -371,9 +371,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Copilot per-surface authorization table (ADR 0043 § 2 bis) now carries the server tools of each surface and
   is replayed by an exhaustive abuse matrix in CI; the LLM can no longer relay the core-only `confirmWrite`
   and `openCreatedItem` operations to the shell.
+- Chart widgets: the advanced ECharts JSON no longer merges `__proto__`, `constructor` or `prototype` keys
+  (REV-431).
 
 ### Breaking
 
+- **Strict request bodies (REV-449, ASVS V2.2.1)**: every JSON request body now refuses unknown fields (422
+  `extra_forbidden`, published as `additionalProperties: false`) and bounds its strings (`maxLength`: 4096 by
+  default, 20 000 for descriptions, abstracts, lineage and analyst SQL, 16 384 inside secret payloads). Alert
+  configs bound `messageTemplate` (2000), the e-mail recipient (320) and the webhook URL (2048) on write.
 - **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
   route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
   longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,

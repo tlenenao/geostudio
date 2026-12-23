@@ -85,6 +85,27 @@ test("advanced option JSON deep-merges over the built option", () => {
   expect(series(opt)).toHaveLength(2);
 });
 
+test("advanced option JSON never rewires a prototype (REV-431)", () => {
+  const opt = buildOption(
+    {
+      chartType: "bar",
+      categoryField: "region",
+      title: "Base",
+      advancedOption:
+        '{"__proto__": {"polluted": 1}, "title": {"__proto__": {"polluted": 1}, ' +
+        '"constructor": {"prototype": {"polluted": 1}}}, "prototype": 1}',
+    },
+    wide,
+  ) as Record<string, any>;
+  expect(Object.getPrototypeOf(opt)).toBe(Object.prototype);
+  expect(Object.getPrototypeOf(opt.title)).toBe(Object.prototype);
+  expect(opt.polluted).toBeUndefined();
+  expect(opt.title.polluted).toBeUndefined();
+  expect(Object.hasOwn(opt, "prototype")).toBe(false);
+  expect(Object.hasOwn(opt.title, "constructor")).toBe(false);
+  expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+});
+
 test("invalid advanced JSON is ignored, not thrown", () => {
   const opt = buildOption(
     { chartType: "bar", categoryField: "region", advancedOption: "{ not json" },

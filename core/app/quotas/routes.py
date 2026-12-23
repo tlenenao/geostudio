@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.input_model import InputModel
 from app.quotas.models import TenantLimits
 from app.quotas.service import (
     max_active_runs_per_tenant,
@@ -116,7 +117,7 @@ def get_usage(
 _Limit = int | None
 
 
-class TenantLimitsBody(BaseModel):
+class TenantLimitsBody(InputModel):
     """SP-L4 : plafonds propres au tenant ; `null` retombe sur la limite d'instance."""
 
     maxItems: _Limit = Field(default=None, ge=0)

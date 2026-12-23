@@ -4,6 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, field_validator
 
+from app.input_model import InputModel
 from app.sharing.models import ShareRole
 
 # GAP-12 (chantier 4.23) : liens de partage à échéance, distincts du
@@ -31,7 +32,7 @@ def _normalize_origin(raw: str) -> str:
     return f"{scheme}://{host}:{int(port)}"
 
 
-class CreateShareLinkRequest(BaseModel):
+class CreateShareLinkRequest(InputModel):
     ttlDays: int
     allowedOrigins: list[str] = []
 
@@ -74,7 +75,7 @@ class ResolvedShareLink(BaseModel):
     expiresAt: str
 
 
-class GroupShare(BaseModel):
+class GroupShare(InputModel):
     groupId: str
     role: ShareRole
     # AUD-097 : échéance facultative (ISO 8601) ; passée = partage inerte.
@@ -83,7 +84,7 @@ class GroupShare(BaseModel):
     name: str | None = None
 
 
-class Sharing(BaseModel):
+class Sharing(InputModel):
     public: bool
     groups: list[GroupShare]
 

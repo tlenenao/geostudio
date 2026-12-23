@@ -36,6 +36,7 @@ from app.compliance.service import (
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import RequirePrivilege, require_privilege
 from app.roles.privileges import Privilege
@@ -47,7 +48,7 @@ router = APIRouter(prefix="/compliance")
 _PURGE_STALE = timedelta(hours=24)
 
 
-class EraseRequest(BaseModel):
+class EraseRequest(InputModel):
     # AUD-094 : confirmation explicite, nom d'utilisateur de la cible.
     confirmUsername: str = Field(min_length=1)
 
@@ -161,7 +162,7 @@ def enable_account(
     return _account_state(target)
 
 
-class PurgeConfirmRequest(BaseModel):
+class PurgeConfirmRequest(InputModel):
     confirmSlug: str
 
 

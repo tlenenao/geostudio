@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from opentelemetry import metrics
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -39,6 +38,7 @@ from app.configs.widget_registry import validate_widget_types, with_warnings
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.service import IF_MATCH_REQUIRED_DETAIL
@@ -59,13 +59,13 @@ _apps_runtime_executions_counter = _meter.create_counter(
 )
 
 
-class CreateConfigRequest(BaseModel):
+class CreateConfigRequest(InputModel):
     title: str
     config: BuilderConfig
     slug: str | None = None
 
 
-class RollbackRequest(BaseModel):
+class RollbackRequest(InputModel):
     version: int
 
 

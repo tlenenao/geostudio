@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.input_model import InputModel
 from app.items.schemas import ResourceType
 
 # REV-464 : genres et issues écrits par create_notification (jobs/common.py, webhooks, collecte).
@@ -51,5 +52,5 @@ class NotificationPreferenceRead(BaseModel):
     value: str
 
 
-class NotificationPreferencePatch(BaseModel):
+class NotificationPreferencePatch(InputModel):
     value: str

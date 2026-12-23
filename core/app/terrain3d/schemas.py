@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from pydantic import BaseModel, Field, field_validator
 
+from app.input_model import InputModel
+
 
 def _safe_filename(v: str) -> str:
     """Le nom entre dans la clé S3 : ni sous-chemin, ni `..`, ni caractère de contrôle
@@ -10,7 +12,7 @@ def _safe_filename(v: str) -> str:
     return v
 
 
-class Terrain3DPresignRequest(BaseModel):
+class Terrain3DPresignRequest(InputModel):
     filename: str = Field(min_length=1, max_length=255)
     _check_filename = field_validator("filename")(_safe_filename)
     # Même forme que app.ingestion.schemas.PresignRequest. Le type est signé
@@ -28,7 +30,7 @@ class Terrain3DPresignResponse(BaseModel):
     key: str
 
 
-class Terrain3DUploadCreate(BaseModel):
+class Terrain3DUploadCreate(InputModel):
     key: str = Field(min_length=1)
     filename: str = Field(min_length=1, max_length=255)
     _check_filename = field_validator("filename")(_safe_filename)

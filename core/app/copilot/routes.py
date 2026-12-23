@@ -31,6 +31,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, code_for_status
 from app.i18n_core import negotiate_locale, translate_detail
+from app.input_model import InputModel
 from app.users.models import User
 
 router = APIRouter()
@@ -98,7 +99,7 @@ SAVE_AS_DEFAULT_TITLE = "Tableau de bord du copilote"
 _SAVE_AS_KEYS = frozenset({"kind", "title", "config"})
 
 
-class CopilotMessage(BaseModel):
+class CopilotMessage(InputModel):
     # Le rôle est borné : le shell n'envoie que user/assistant (types.ts),
     # et un "system" piloté par le client serait réinjecté tel quel dans
     # `messages` — il réécrirait la consigne du copilote.
@@ -106,7 +107,7 @@ class CopilotMessage(BaseModel):
     content: str = Field(max_length=MAX_HISTORY_MESSAGE_CHARS)
 
 
-class ConfirmWrite(BaseModel):
+class ConfirmWrite(InputModel):
     name: str = Field(max_length=64)
     arguments: dict[str, Any]
     # AUD-102 : jeton émis avec la proposition (sha256 des arguments lié à
@@ -121,7 +122,7 @@ class ConfirmWrite(BaseModel):
         return value
 
 
-class CopilotTurnRequest(BaseModel):
+class CopilotTurnRequest(InputModel):
     # `itemId` est absent quand le copilote sert une surface sans item ouvert
     # (SQL Lab, requête visuelle) : ces deux surfaces ne portent pas de
     # config d'item, seulement l'état de leur formulaire (`currentConfig`).

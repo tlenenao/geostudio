@@ -21,6 +21,7 @@ from app.collections.models import Collection
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.roles.guards import require_privilege
 from app.roles.models import Role
 from app.roles.privileges import Privilege
@@ -33,7 +34,7 @@ router = APIRouter(tags=["geo-limits"])
 TargetType = Literal["role", "group"]
 
 
-class GeoLimitPut(BaseModel):
+class GeoLimitPut(InputModel):
     geometry: dict[str, Any]
 
 

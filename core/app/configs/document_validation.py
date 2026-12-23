@@ -192,8 +192,28 @@ def _widget_href_errors(config_dict: dict) -> list[str]:
     return errs
 
 
+# REV-449 : chaînes d'alerte bornées à l'écriture (relecture d'une config ancienne intacte).
+_ALERT_TEMPLATE_MAX = 2000
+_ALERT_ADDRESS_MAX = 320  # RFC 5321 : 64 + 1 + 255
+_URL_MAX = 2048
+
+
+def _alert_errors(config: BuilderConfig) -> list[str]:
+    alert = config.alert
+    if alert is None:
+        return []
+    errs: list[str] = []
+    if len(alert.messageTemplate) > _ALERT_TEMPLATE_MAX:
+        errs.append(f"alert.messageTemplate must be at most {_ALERT_TEMPLATE_MAX} characters")
+    for i, ch in enumerate(alert.channels):
+        value, limit = (ch.to, _ALERT_ADDRESS_MAX) if ch.kind == "email" else (ch.url, _URL_MAX)
+        if len(value) > limit:
+            errs.append(f"alert.channels[{i}] address must be at most {limit} characters")
+    return errs
+
+
 def document_warnings(config: BuilderConfig) -> list[str]:
-    errs = _layout_errors(config)
+    errs = _layout_errors(config) + _alert_errors(config)
     errs += _widget_href_errors(config.model_dump(mode="json"))
     if config.map is not None:
         errs += _map_errors(config.map)

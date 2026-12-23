@@ -22,7 +22,7 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
@@ -60,6 +60,7 @@ from app.features.routes import (
 from app.features.validation import validate_for_write
 from app.history import service as history
 from app.ingestion.storage import ensure_uploads_bucket
+from app.input_model import InputModel
 from app.public_submit import service
 from app.public_submit.models import Submission, SubmissionFile, SubmissionToken
 from app.quotas.service import enforce_storage_quota
@@ -316,7 +317,7 @@ def _store_attachment(
 # ------------------------------------------------------------------ gestion (auth.)
 
 
-class TokenCreate(BaseModel):
+class TokenCreate(InputModel):
     name: str = Field(min_length=1, max_length=120)
     expiresInDays: int = Field(ge=1, le=service.MAX_LIFETIME_DAYS)  # noqa: N815
     maxSubmissions: int = Field(ge=1, le=100_000)  # noqa: N815
@@ -635,7 +636,7 @@ def _submission_attachments(session: Session, sub: Submission) -> list[tuple[dic
     return out
 
 
-class RejectBody(BaseModel):
+class RejectBody(InputModel):
     reason: str = Field(default="", max_length=500)
 
 

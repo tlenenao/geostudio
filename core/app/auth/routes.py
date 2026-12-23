@@ -31,6 +31,7 @@ from app.clock import naive_utcnow
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.roles.guards import (
     RequirePrivilege,
     require_privileges_within_ceiling,
@@ -140,7 +141,7 @@ def get_me(
     )
 
 
-class PreferencesBody(BaseModel):
+class PreferencesBody(InputModel):
     locale: Literal["fr", "en"] | None = None
     timezone: str | None = None
 
@@ -190,7 +191,7 @@ def sign_out(
     session.flush()
 
 
-class UserRolePatch(BaseModel):
+class UserRolePatch(InputModel):
     roleId: str
 
 

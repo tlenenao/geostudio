@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -16,6 +16,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.roles.guards import privilege_required_error
 from app.roles.privileges import Privilege
 from app.routing.client import (
@@ -36,7 +37,7 @@ from app.users.models import User
 router = APIRouter(prefix="/routing", tags=["routing"])
 
 
-class Point(BaseModel):
+class Point(InputModel):
     lon: float = Field(ge=-180, le=180)
     lat: float = Field(ge=-90, le=90)
 
@@ -45,24 +46,24 @@ Costing = Annotated[str, Field(pattern="^(auto|bicycle|pedestrian|truck|bus|moto
 Minutes = Annotated[list[float], Field(min_length=1, max_length=MAX_CONTOURS)]
 
 
-class RouteRequest(BaseModel):
+class RouteRequest(InputModel):
     points: list[Point] = Field(min_length=2, max_length=MAX_ROUTE_POINTS)
     costing: Costing = "auto"
 
 
-class IsochroneRequest(BaseModel):
+class IsochroneRequest(InputModel):
     origin: Point
     minutes: Minutes
     costing: Costing = "auto"
 
 
-class ServiceAreaRequest(BaseModel):
+class ServiceAreaRequest(InputModel):
     origins: list[Point] = Field(min_length=1, max_length=MAX_ORIGINS)
     minutes: Minutes
     costing: Costing = "auto"
 
 
-class MatrixRequest(BaseModel):
+class MatrixRequest(InputModel):
     sources: list[Point] = Field(min_length=1, max_length=MAX_MATRIX_SIDE)
     targets: list[Point] = Field(min_length=1, max_length=MAX_MATRIX_SIDE)
     costing: Costing = "auto"

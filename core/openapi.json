@@ -34,8 +34,10 @@
         "type": "object"
       },
       "AddMemberRequest": {
+        "additionalProperties": false,
         "properties": {
           "userId": {
+            "maxLength": 4096,
             "title": "Userid",
             "type": "string"
           }
@@ -47,9 +49,11 @@
         "type": "object"
       },
       "AggregateMeasure": {
+        "additionalProperties": false,
         "properties": {
           "agg": {
             "default": "count",
+            "maxLength": 4096,
             "title": "Agg",
             "type": "string"
           },
@@ -66,6 +70,7 @@
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -77,6 +82,7 @@
           "label": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -88,6 +94,7 @@
           "metric": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -122,9 +129,11 @@
         "type": "object"
       },
       "AggregateRequestBody": {
+        "additionalProperties": false,
         "properties": {
           "agg": {
             "default": "count",
+            "maxLength": 4096,
             "title": "Agg",
             "type": "string"
           },
@@ -202,6 +211,7 @@
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -212,6 +222,7 @@
           },
           "filters": {
             "additionalProperties": {
+              "maxLength": 4096,
               "type": "string"
             },
             "default": {},
@@ -233,10 +244,12 @@
           "groupBy": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -284,6 +297,7 @@
           "orderBy": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -317,6 +331,7 @@
           "split": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -328,6 +343,7 @@
           "timeZone": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -694,6 +710,7 @@
         "type": "object"
       },
       "AnalysisRequest": {
+        "additionalProperties": false,
         "properties": {
           "limit": {
             "default": 1000,
@@ -705,6 +722,7 @@
           "otherCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -730,6 +748,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
               },
@@ -741,6 +760,7 @@
             "title": "Title"
           },
           "tool": {
+            "maxLength": 4096,
             "title": "Tool",
             "type": "string"
           }
@@ -752,6 +772,7 @@
         "type": "object"
       },
       "ApiKeyCreate": {
+        "additionalProperties": false,
         "properties": {
           "expiresInDays": {
             "default": 90,
@@ -775,6 +796,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "maxItems": 50,
@@ -875,11 +897,13 @@
         "type": "object"
       },
       "ApiKeyPayload": {
+        "additionalProperties": false,
         "description": "`location=\"query\"` couvre les jetons en param\u00e8tre d'URL (ex.\n`?token=...` d'un ArcGIS Feature Service, cl\u00e9 GeoServer sur un WFS) ;\n`location=\"header\"` couvre le cas g\u00e9n\u00e9rique (`X-API-Key`, etc.).",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -889,6 +913,7 @@
             "title": "Baseurl"
           },
           "key": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -908,6 +933,7 @@
             "type": "string"
           },
           "value": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Value",
             "type": "string"
@@ -1115,20 +1141,25 @@
         "type": "object"
       },
       "AttachmentConfirmRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
+            "maxLength": 4096,
             "title": "Contenttype",
             "type": "string"
           },
           "fieldKey": {
+            "maxLength": 4096,
             "title": "Fieldkey",
             "type": "string"
           },
           "filename": {
+            "maxLength": 4096,
             "title": "Filename",
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "title": "Key",
             "type": "string"
           }
@@ -1143,9 +1174,11 @@
         "type": "object"
       },
       "AttachmentFieldSpec": {
+        "additionalProperties": false,
         "description": "Un champ `attachment` d\u00e9clar\u00e9 sur une collection (chantier 4.12) \u2014\npas une colonne SQL r\u00e9elle, juste un slot nomm\u00e9 fusionn\u00e9 dans\nGET /collections/{id}/schema (app/collections/schema_json.py).",
         "properties": {
           "key": {
+            "maxLength": 4096,
             "title": "Key",
             "type": "string"
           },
@@ -1167,6 +1200,7 @@
             "title": "Kind"
           },
           "label": {
+            "maxLength": 4096,
             "title": "Label",
             "type": "string"
           },
@@ -1200,16 +1234,20 @@
         "type": "object"
       },
       "AttachmentPresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
+            "maxLength": 4096,
             "title": "Contenttype",
             "type": "string"
           },
           "fieldKey": {
+            "maxLength": 4096,
             "title": "Fieldkey",
             "type": "string"
           },
           "filename": {
+            "maxLength": 4096,
             "title": "Filename",
             "type": "string"
           },
@@ -1297,6 +1335,7 @@
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -1306,6 +1345,7 @@
             "title": "Field"
           },
           "id": {
+            "maxLength": 4096,
             "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
             "title": "Id",
             "type": "string"
@@ -1468,14 +1508,17 @@
         "type": "object"
       },
       "AzureBlobCredentialsPayload": {
+        "additionalProperties": false,
         "description": "Identifiants d'acc\u00e8s \u00e0 un compte Azure Blob Storage pour\n`reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.azure_credentials.AzureCredentialsWithoutDefaults`\n(`azure_storage_account_name`/`azure_storage_account_key`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9) : ce module construit un\n`AzureCredentialsWithoutDefaults(...)` \u00e0 partir de ces 2 champs \u2014 c'est\ncette classe qui produisait les kwargs adlfs.\nKind RETIR\u00c9 (DATA-08) : `reader.connector.blob` est restreint \u00e0 s3:// ; la cr\u00e9ation est\nrefus\u00e9e (422 `retired_secret_kind`), la classe subsiste pour lire les secrets existants.\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "accountKey": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Accountkey",
             "type": "string"
           },
           "accountName": {
+            "maxLength": 16384,
             "pattern": "^[a-z0-9]{3,24}$",
             "title": "Accountname",
             "type": "string"
@@ -1483,6 +1526,7 @@
           "bucketUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -1519,6 +1563,7 @@
         "type": "object"
       },
       "BasemapCreate": {
+        "additionalProperties": false,
         "properties": {
           "label": {
             "maxLength": 120,
@@ -1583,11 +1628,13 @@
         "type": "object"
       },
       "BasicAuthPayload": {
+        "additionalProperties": false,
         "description": "Couvre aussi un WFS/WMS/WMTS/CSW gat\u00e9 par HTTP Basic Auth, et le flux\nArcGIS Enterprise `generateToken` si un connecteur choisit de faire\nl'\u00e9change de jeton lui-m\u00eame \u2014 le coffre ne porte que le mat\u00e9riel brut.",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -1603,11 +1650,13 @@
             "type": "string"
           },
           "password": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Password",
             "type": "string"
           },
           "username": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Username",
             "type": "string"
@@ -1621,9 +1670,11 @@
         "type": "object"
       },
       "BatchRequest": {
+        "additionalProperties": false,
         "properties": {
           "addresses": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "maxItems": 500,
@@ -1742,10 +1793,12 @@
         "type": "object"
       },
       "BearerTokenPayload": {
+        "additionalProperties": false,
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -1761,6 +1814,7 @@
             "type": "string"
           },
           "token": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Token",
             "type": "string"
@@ -1773,9 +1827,11 @@
         "type": "object"
       },
       "BigQueryDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers Google BigQuery, forme\n`bigquery://project/dataset?credentials_base64=<JSON compte de service\nencod\u00e9 en base64>` \u2014 v\u00e9rifi\u00e9e directement contre le code source r\u00e9el de\n`sqlalchemy-bigquery` (googleapis/python-bigquery-sqlalchemy, modules\n`parse_url.py`/`base.py`/`_helpers.py`, pas seulement son README, pi\u00e8ge\nCLAUDE.md n\u00b03), pas contre sa documentation. Pas de `credentials_path` :\nun chemin de fichier sur disque ne survivrait pas au trajet secret\nchiffr\u00e9 -> cha\u00eene opaque -> DSN (design GAP-16 \u00a712/Vague 2 \u00a76.1) \u2014\n`credentials_base64` embarque le JSON du compte de service int\u00e9gralement\ndans la cha\u00eene de connexion, round-trippable comme n'importe quel autre\nDSN opaque de ce module. Comme postgres_dsn/snowflake_dsn : le c\u0153ur ne\nparse ni ne valide ce DSN, il le passe tel quel \u00e0 sa.create_engine().\n\nDiff\u00e9rence de comportement v\u00e9rifi\u00e9e empiriquement par rapport \u00e0\npostgres_dsn/snowflake_dsn : `sa.create_engine()` n'est PAS totalement\nparesseux pour ce dialecte \u2014 il construit localement un objet\n`google.auth.service_account.Credentials` (et un client BigQuery) d\u00e8s\nl'appel, sans y faire pour autant le moindre appel r\u00e9seau tant qu'un\nJSON de compte de service bien form\u00e9 (champs `client_email`/\n`token_uri`/`private_key` pr\u00e9sents, cl\u00e9 RSA syntaxiquement valide) lui\nest fourni ; un JSON malform\u00e9 y \u00e9choue *localement* avant tout appel\nr\u00e9seau.\n\nMise en garde distincte de postgres_dsn/snowflake_dsn : le mot de passe\nd'un DSN Postgres/Snowflake est masqu\u00e9 par `str(url)` de SQLAlchemy\n(`URL.__str__` conna\u00eet le champ password) \u2014 `credentials_base64`, lui,\nest un param\u00e8tre de requ\u00eate ordinaire aux yeux de SQLAlchemy et n'est\nJAMAIS masqu\u00e9 par cette m\u00e9thode. Aucun code de ce d\u00e9p\u00f4t n'appelle\n`str(engine.url)`/`str(engine)` sur un engine bigquery (v\u00e9rifi\u00e9 par\ngrep, 2026-09-21) ; \u00e0 ne jamais introduire pour ce DSN pr\u00e9cis sans\nmasquage explicite au pr\u00e9alable.\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -2700,6 +2756,7 @@
         "type": "object"
       },
       "ClaimMappingCreate": {
+        "additionalProperties": false,
         "properties": {
           "claimValue": {
             "maxLength": 256,
@@ -2708,6 +2765,7 @@
             "type": "string"
           },
           "groupId": {
+            "maxLength": 4096,
             "title": "Groupid",
             "type": "string"
           }
@@ -2802,9 +2860,11 @@
         "type": "object"
       },
       "CollectionCreate": {
+        "additionalProperties": false,
         "properties": {
           "description": {
             "default": "",
+            "maxLength": 20000,
             "title": "Description",
             "type": "string"
           },
@@ -2822,6 +2882,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2889,6 +2950,7 @@
         "type": "object"
       },
       "CollectionPatch": {
+        "additionalProperties": false,
         "properties": {
           "attachmentFields": {
             "anyOf": [
@@ -2921,6 +2983,7 @@
           "contact": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2932,6 +2995,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -2979,6 +3043,7 @@
           "inspireTheme": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3002,6 +3067,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "maxItems": 50,
@@ -3016,6 +3082,7 @@
           "language": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3027,6 +3094,7 @@
           "license": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3038,6 +3106,7 @@
           "licenseUri": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3049,6 +3118,7 @@
           "lineage": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -3082,6 +3152,7 @@
           "producer": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3094,6 +3165,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -3141,6 +3213,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3152,6 +3225,7 @@
           "updateFrequency": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3163,6 +3237,7 @@
           "version": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3384,6 +3459,7 @@
         "type": "object"
       },
       "CommunesLoadBody": {
+        "additionalProperties": false,
         "properties": {
           "departement": {
             "maxLength": 3,
@@ -3519,6 +3595,7 @@
         "type": "object"
       },
       "ConfirmWrite": {
+        "additionalProperties": false,
         "properties": {
           "arguments": {
             "additionalProperties": true,
@@ -3579,6 +3656,7 @@
         "type": "object"
       },
       "CopilotMessage": {
+        "additionalProperties": false,
         "properties": {
           "content": {
             "maxLength": 8000,
@@ -3602,6 +3680,7 @@
         "type": "object"
       },
       "CopilotTurnRequest": {
+        "additionalProperties": false,
         "properties": {
           "clientTools": {
             "items": {
@@ -3707,12 +3786,15 @@
         "type": "object"
       },
       "CreateAppExportRequest": {
+        "additionalProperties": false,
         "properties": {
           "itemId": {
+            "maxLength": 4096,
             "title": "Itemid",
             "type": "string"
           },
           "mode": {
+            "maxLength": 4096,
             "title": "Mode",
             "type": "string"
           }
@@ -3738,6 +3820,7 @@
         "type": "object"
       },
       "CreateConfigRequest": {
+        "additionalProperties": false,
         "properties": {
           "config": {
             "$ref": "#/components/schemas/BuilderConfig"
@@ -3745,6 +3828,7 @@
           "slug": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3754,6 +3838,7 @@
             "title": "Slug"
           },
           "title": {
+            "maxLength": 4096,
             "title": "Title",
             "type": "string"
           }
@@ -3766,6 +3851,7 @@
         "type": "object"
       },
       "CreateExportRequest": {
+        "additionalProperties": false,
         "properties": {
           "atlas": {
             "default": false,
@@ -3798,10 +3884,12 @@
             "title": "Entityid"
           },
           "format": {
+            "maxLength": 4096,
             "title": "Format",
             "type": "string"
           },
           "itemId": {
+            "maxLength": 4096,
             "title": "Itemid",
             "type": "string"
           }
@@ -3827,6 +3915,7 @@
         "type": "object"
       },
       "CreateGroupRequest": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 200,
@@ -3842,10 +3931,12 @@
         "type": "object"
       },
       "CreateShareLinkRequest": {
+        "additionalProperties": false,
         "properties": {
           "allowedOrigins": {
             "default": [],
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "title": "Allowedorigins",
@@ -3993,9 +4084,11 @@
         "type": "object"
       },
       "DatabricksDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy vers un entrep\u00f4t Databricks SQL (REV-110), forme\n`databricks://token:<jeton>@<h\u00f4te>?http_path=<chemin>&catalog=..&schema=..`\n\u2014 v\u00e9rifi\u00e9e contre `databricks/sqlalchemy/base.py::create_connect_args`\n(databricks-sqlalchemy 2.0.10 install\u00e9 : h\u00f4te = `server_hostname`, mot de\npasse = jeton d'acc\u00e8s, `http_path` lu dans la requ\u00eate). `http_path` est\nobligatoire (le pilote \u00e9chouerait sinon \u00e0 la connexion) : refus\u00e9 ici. L'h\u00f4te\nest un vrai nom DNS : garde d'egress SSRF appliqu\u00e9e comme pour Postgres.\nComme les autres DSN, `query` n'est valid\u00e9e SELECT-only qu'avec le dialecte\nDuckDB (heuristique, cf. ReaderConnectorDatabricksParams).\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -4650,6 +4743,7 @@
         "type": "object"
       },
       "DerivedDashboardRequest": {
+        "additionalProperties": false,
         "properties": {
           "title": {
             "anyOf": [
@@ -4723,6 +4817,7 @@
         "type": "object"
       },
       "EmptyCollectionColumn": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 59,
@@ -4759,6 +4854,7 @@
         "type": "object"
       },
       "EmptyCollectionCreate": {
+        "additionalProperties": false,
         "properties": {
           "columns": {
             "items": {
@@ -4800,6 +4896,7 @@
             "title": "Srid"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -4819,8 +4916,10 @@
         "type": "object"
       },
       "EraseRequest": {
+        "additionalProperties": false,
         "properties": {
           "confirmUsername": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Confirmusername",
             "type": "string"
@@ -5431,11 +5530,13 @@
         "type": "object"
       },
       "ExtensionCreate": {
+        "additionalProperties": false,
         "properties": {
           "actions": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5473,6 +5574,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5515,11 +5617,13 @@
             "type": "string"
           },
           "label": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Label",
             "type": "string"
           },
           "moduleUrl": {
+            "maxLength": 4096,
             "minLength": 1,
             "pattern": "^https://[^\\s]+$",
             "title": "Moduleurl",
@@ -5549,6 +5653,7 @@
             "type": "integer"
           },
           "tag": {
+            "maxLength": 4096,
             "minLength": 1,
             "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$",
             "title": "Tag",
@@ -5567,11 +5672,13 @@
         "type": "object"
       },
       "ExtensionPatch": {
+        "additionalProperties": false,
         "properties": {
           "actions": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5645,6 +5752,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5703,6 +5811,7 @@
           "label": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
               },
@@ -5715,6 +5824,7 @@
           "moduleUrl": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "pattern": "^https://[^\\s]+$",
                 "type": "string"
@@ -5767,6 +5877,7 @@
           "tag": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$",
                 "type": "string"
@@ -5782,11 +5893,13 @@
         "type": "object"
       },
       "ExtensionPermissions": {
+        "additionalProperties": false,
         "properties": {
           "collections": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5804,15 +5917,18 @@
         "type": "object"
       },
       "ExtensionProp": {
+        "additionalProperties": false,
         "properties": {
           "default": {
             "title": "Default"
           },
           "label": {
+            "maxLength": 4096,
             "title": "Label",
             "type": "string"
           },
           "name": {
+            "maxLength": 4096,
             "title": "Name",
             "type": "string"
           },
@@ -5836,6 +5952,7 @@
         "type": "object"
       },
       "ExtensionSize": {
+        "additionalProperties": false,
         "properties": {
           "h": {
             "exclusiveMinimum": 0.0,
@@ -5890,6 +6007,7 @@
             "anyOf": [
               {
                 "additionalProperties": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "object"
@@ -5936,6 +6054,7 @@
                 "items": {
                   "anyOf": [
                     {
+                      "maxLength": 4096,
                       "type": "string"
                     },
                     {
@@ -5962,17 +6081,21 @@
         "type": "object"
       },
       "FileTriggerCreate": {
+        "additionalProperties": false,
         "properties": {
           "pipelineItemId": {
+            "maxLength": 4096,
             "title": "Pipelineitemid",
             "type": "string"
           },
           "prefix": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Prefix",
             "type": "string"
           },
           "secretName": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Secretname",
             "type": "string"
@@ -6124,9 +6247,11 @@
         "type": "object"
       },
       "FixRequest": {
+        "additionalProperties": false,
         "properties": {
           "fixIds": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "maxItems": 100,
@@ -6541,11 +6666,13 @@
         "type": "object"
       },
       "GcsCredentialsPayload": {
+        "additionalProperties": false,
         "description": "Compte de service Google Cloud Storage (JSON coll\u00e9 tel quel, tous ses\nchamps standard \u2014 `type`/`project_id`/`private_key`/`client_email`/...)\npour `reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nCe module ne mappe pas champ \u00e0 champ : il passe `json.dumps(serviceAccountInfo)`\n\u00e0 `GcpServiceAccountCredentials.parse_native_representation()` \u2014 v\u00e9rifi\u00e9\nempiriquement que cette m\u00e9thode ignore silencieusement les champs du JSON\nnon repris par le dataclass (`client_id`, `auth_provider_x509_cert_url`,\n`universe_domain`, etc., pi\u00e8ge CLAUDE.md n\u00b03 : pas suppos\u00e9, test\u00e9), donc\nun JSON de compte de service copi\u00e9-coll\u00e9 tel quel depuis la console GCP\nfonctionne sans filtrage manuel.\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "bucketUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -6589,6 +6716,7 @@
         "type": "object"
       },
       "GeoLimitPut": {
+        "additionalProperties": false,
         "properties": {
           "geometry": {
             "additionalProperties": true,
@@ -6749,9 +6877,11 @@
         "type": "object"
       },
       "GeocodeJobRequest": {
+        "additionalProperties": false,
         "properties": {
           "addresses": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "maxItems": 5000,
@@ -6928,6 +7058,7 @@
         "type": "object"
       },
       "GroupShare": {
+        "additionalProperties": false,
         "properties": {
           "expiresAt": {
             "anyOf": [
@@ -6942,12 +7073,14 @@
             "title": "Expiresat"
           },
           "groupId": {
+            "maxLength": 4096,
             "title": "Groupid",
             "type": "string"
           },
           "name": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -6974,6 +7107,7 @@
         "type": "object"
       },
       "HarvestSourceCreate": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "default": true,
@@ -7031,6 +7165,7 @@
         "type": "object"
       },
       "HarvestSourcePatch": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "anyOf": [
@@ -7460,10 +7595,12 @@
         "type": "object"
       },
       "IngestionJobCreate": {
+        "additionalProperties": false,
         "properties": {
           "collectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7473,6 +7610,7 @@
             "title": "Collectionid"
           },
           "collectionTitle": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Collectiontitle",
             "type": "string"
@@ -7500,6 +7638,7 @@
             "title": "Geometrymode"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -7507,6 +7646,7 @@
           "latField": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7518,6 +7658,7 @@
           "layerName": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7529,6 +7670,7 @@
           "lonField": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7540,6 +7682,7 @@
           "wktField": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7643,6 +7786,7 @@
         "type": "object"
       },
       "InspectRequest": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -7651,6 +7795,7 @@
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -7658,6 +7803,7 @@
           "layerName": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7725,9 +7871,11 @@
         "type": "object"
       },
       "IsochroneRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -8098,10 +8246,12 @@
         "type": "object"
       },
       "ItemUpdatePatch": {
+        "additionalProperties": false,
         "properties": {
           "abstract": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -8114,6 +8264,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -8155,6 +8306,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -8168,6 +8320,7 @@
           "language": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -8179,6 +8332,7 @@
           "license": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -8190,6 +8344,7 @@
           "slug": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -8201,6 +8356,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -8655,6 +8811,7 @@
         "type": "object"
       },
       "LlmSettingsWrite": {
+        "additionalProperties": false,
         "properties": {
           "apiKey": {
             "anyOf": [
@@ -9380,9 +9537,11 @@
         "type": "object"
       },
       "MatrixRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -9711,6 +9870,7 @@
         "type": "object"
       },
       "MongoDbUriPayload": {
+        "additionalProperties": false,
         "description": "URI de connexion MongoDB (`mongodb://` ou `mongodb+srv://`, identifiants inclus) pour\n`reader.mongodb`. Le runtime n'en retient que les h\u00f4tes, les identifiants, la base,\n`authSource` et `authMechanism` (SCRAM seulement) : toute autre option (proxy, TLS\nd\u00e9sactiv\u00e9, fichiers de certificat\u2026) est ignor\u00e9e ; TLS est toujours exig\u00e9.",
         "properties": {
           "kind": {
@@ -9720,6 +9880,7 @@
             "type": "string"
           },
           "uri": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Uri",
             "type": "string"
@@ -9732,9 +9893,11 @@
         "type": "object"
       },
       "MssqlDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers Microsoft SQL Server, forme\n`mssql+pymssql://user:pass@host:port/dbname` (v\u00e9rifi\u00e9e directement\ncontre le module source r\u00e9el `sqlalchemy/dialects/mssql/pymssql.py` du\nd\u00e9p\u00f4t sqlalchemy/sqlalchemy, docstring `:connectstring:` +\nl'exemple `\"mssql+pymssql://user:pass@host/db\"` du docstring de\n`sqlalchemy/dialects/mssql/base.py`, pas seulement la doc publi\u00e9e \u2014\npi\u00e8ge CLAUDE.md n\u00b03). Driver retenu : `pymssql` (pur Python, s'appuie\nsur FreeTDS embarqu\u00e9 dans ses wheels officielles) plut\u00f4t que `pyodbc`\n(n\u00e9cessiterait `unixodbc` + un driver ODBC syst\u00e8me sur l'image du\nworker) \u2014 aucune limitation bloquante trouv\u00e9e qui imposerait pyodbc.\nComme postgres_dsn/snowflake_dsn/bigquery_dsn : le c\u0153ur ne parse ni ne\nvalide ce DSN, il le passe tel quel \u00e0 sa.create_engine() ; comme\npostgres_dsn/snowflake_dsn (et contrairement \u00e0 bigquery_dsn),\nsa.create_engine() reste paresseux pour ce dialecte \u2014 aucun appel\nr\u00e9seau avant .connect(), et le mot de passe est masqu\u00e9 par\n`str(engine.url)`.\n\nLimitation document\u00e9e \u00e0 conna\u00eetre avant d'\u00e9crire `query` (analogue \u00e0 la\nr\u00e9serve SAMPLE/TOP/MINUS de SnowflakeDsnPayload, mais dans l'autre sens) :\n`query` est valid\u00e9e SELECT-only en la parsant avec le dialecte SQL de\nDuckDB (app.pipelines.connector_runtime), pas le T-SQL r\u00e9el. `TOP n`\nn'est pas reconnu par le parseur DuckDB et est donc rejet\u00e9 ici, alors\nqu'il serait valide sur un vrai SQL Server \u2014 \u00e0 reformuler en\n`ORDER BY ... OFFSET n ROWS FETCH NEXT m ROWS ONLY`. Un identifiant entre\ncrochets `[col]` (syntaxe T-SQL propri\u00e9taire) passe la validation DuckDB\ntant qu'il ne contient ni espace ni caract\u00e8re sp\u00e9cial (`[id]` accept\u00e9,\n`[my column]` rejet\u00e9 \u2014 v\u00e9rifi\u00e9 empiriquement contre le vrai parseur, pas\nsuppos\u00e9) ; reformuler en guillemets doubles (`\"my column\"`) si besoin\nd'un identifiant \u00e0 espace. \u00c0 l'inverse, `LIMIT n` est accept\u00e9 ici (syntaxe DuckDB valide)\nmais n'est PAS du T-SQL valide \u2014 SQL Server ne conna\u00eet pas la clause\nLIMIT \u2014 et une requ\u00eate qui passe cette validation peut donc \u00e9chouer\nc\u00f4t\u00e9 serveur avec une erreur explicite au moment de l'ex\u00e9cution.\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -9902,8 +10065,10 @@
         "type": "object"
       },
       "NotificationPreferencePatch": {
+        "additionalProperties": false,
         "properties": {
           "value": {
+            "maxLength": 4096,
             "title": "Value",
             "type": "string"
           }
@@ -10043,11 +10208,13 @@
         "type": "object"
       },
       "OAuth2ClientCredentialsPayload": {
+        "additionalProperties": false,
         "description": "Flux OAuth2 client-credentials \u2014 couvre notamment l'\u00ab app login \u00bb\nArcGIS Online et toute API tierce gat\u00e9e par ce flux standard. Le coffre\nstocke les identifiants client, jamais le jeton d'acc\u00e8s obtenu.",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -10057,11 +10224,13 @@
             "title": "Baseurl"
           },
           "clientId": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientid",
             "type": "string"
           },
           "clientSecret": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientsecret",
             "type": "string"
@@ -10073,6 +10242,7 @@
             "type": "string"
           },
           "tokenUrl": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Tokenurl",
             "type": "string"
@@ -10087,11 +10257,13 @@
         "type": "object"
       },
       "OAuth2ClientPayload": {
+        "additionalProperties": false,
         "description": "Client OAuth2 g\u00e9n\u00e9rique (voie R FME) : `client_credentials` (application seule) ou\n`refresh_token` (compte utilisateur d\u00e9l\u00e9gu\u00e9 : Dropbox, Box, OneDrive\u2026). Le runtime\n\u00e9change ces identifiants contre un jeton d'acc\u00e8s \u00e0 l'ex\u00e9cution (cache m\u00e9moire court,\njamais persist\u00e9) ; si le fournisseur renvoie un nouveau `refreshToken`, il est r\u00e9\u00e9crit\ndans le coffre. `tokenUrl` est fix\u00e9 par le cr\u00e9ateur du secret (jamais par le n\u0153ud) et\npasse par la garde d'egress ; le jeton obtenu n'est envoy\u00e9 que sous `baseUrl`.",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -10101,11 +10273,13 @@
             "title": "Baseurl"
           },
           "clientId": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientid",
             "type": "string"
           },
           "clientSecret": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientsecret",
             "type": "string"
@@ -10128,6 +10302,7 @@
           "refreshToken": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -10139,6 +10314,7 @@
           "scope": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -10148,6 +10324,7 @@
             "title": "Scope"
           },
           "tokenUrl": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Tokenurl",
             "type": "string"
@@ -10162,9 +10339,11 @@
         "type": "object"
       },
       "OracleDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers Oracle Database, forme\n`oracle+oracledb://user:pass@hostname:port[/dbname][?service_name=<service>]`\n(v\u00e9rifi\u00e9e directement contre le module source r\u00e9el\n`sqlalchemy/dialects/oracle/oracledb.py` du d\u00e9p\u00f4t sqlalchemy/sqlalchemy \u2014\ndocstring `:connectstring:` en t\u00eate de module \u2014, pas seulement la doc\npubli\u00e9e, pi\u00e8ge CLAUDE.md n\u00b03). Driver retenu : `python-oracledb` (le\ndriver officiel qui remplace cx_Oracle), en mode **thin** \u2014 pur Python,\naucune biblioth\u00e8que cliente Oracle native \u00e0 installer sur l'image du\nworker. V\u00e9rifi\u00e9 empiriquement (pas seulement lu dans la doc) : le mode\nthin est celui utilis\u00e9 par d\u00e9faut par `sa.create_engine()` pour ce\ndialecte \u2014 `OracleDialect_oracledb.__init__` (code source r\u00e9el) n'appelle\n`oracledb.init_oracle_client()` (qui bascule en mode thick) que si\n`thick_mode` est explicitement vrai ; par d\u00e9faut (`thick_mode=None`),\naucun appel de ce type n'a lieu, et `oracledb.is_thin_mode()` renvoie\n`True` sans configuration apr\u00e8s un simple `sa.create_engine(...)` sans\nconnexion. Ce module n'a donc besoin d'aucune initialisation\nsuppl\u00e9mentaire dans `materialize_oracle_connector`.\n\nComme postgres_dsn/snowflake_dsn/mssql_dsn (et contrairement \u00e0\nbigquery_dsn) : le c\u0153ur ne parse ni ne valide ce DSN, il le passe tel\nquel \u00e0 sa.create_engine() ; sa.create_engine() reste paresseux pour ce\ndialecte \u2014 v\u00e9rifi\u00e9 empiriquement (aucun appel r\u00e9seau avant .connect(),\nretour en configuration locale seulement) \u2014 et le mot de passe est\nmasqu\u00e9 par `str(engine.url)`.\n\n`query` est valid\u00e9e SELECT-only en la parsant avec le dialecte SQL de\nDuckDB (app.pipelines.connector_runtime), pas le vrai SQL Oracle (PL/SQL)\n\u2014 m\u00eame heuristique de d\u00e9fense en profondeur que les autres DSN de ce\nmodule, m\u00eames limites potentielles non v\u00e9rifi\u00e9es ici (ex. `ROWNUM`/\n`FETCH FIRST n ROWS ONLY`, pseudo-colonnes Oracle) : une requ\u00eate accept\u00e9e\nici peut malgr\u00e9 tout \u00e9chouer c\u00f4t\u00e9 serveur avec une erreur explicite.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -10268,6 +10447,7 @@
         "type": "object"
       },
       "PipelineDraftPreviewRequest": {
+        "additionalProperties": false,
         "properties": {
           "params": {
             "anyOf": [
@@ -10490,6 +10670,7 @@
         "type": "object"
       },
       "PipelinePreviewRequest": {
+        "additionalProperties": false,
         "properties": {
           "params": {
             "anyOf": [
@@ -10607,6 +10788,7 @@
         "type": "object"
       },
       "Point": {
+        "additionalProperties": false,
         "properties": {
           "lat": {
             "maximum": 90.0,
@@ -10707,9 +10889,11 @@
         "type": "object"
       },
       "PostgresDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN Postgres. AUD-081 : les lecteurs ouvrent une session en lecture seule,\nsauf sur Redshift (param\u00e8tre `options` refus\u00e9) ; utilisez un compte en lecture\nseule pour Redshift.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -10728,6 +10912,7 @@
         "type": "object"
       },
       "PreferencesBody": {
+        "additionalProperties": false,
         "properties": {
           "locale": {
             "anyOf": [
@@ -10747,6 +10932,7 @@
           "timezone": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10760,6 +10946,7 @@
         "type": "object"
       },
       "PresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
             "maxLength": 100,
@@ -10987,8 +11174,10 @@
         "type": "object"
       },
       "PurgeConfirmRequest": {
+        "additionalProperties": false,
         "properties": {
           "confirmSlug": {
+            "maxLength": 4096,
             "title": "Confirmslug",
             "type": "string"
           }
@@ -11641,6 +11830,7 @@
         "type": "object"
       },
       "RasterPresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
             "default": "image/tiff",
@@ -11734,6 +11924,7 @@
         "type": "object"
       },
       "RasterUploadCreate": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -11742,6 +11933,7 @@
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -11749,6 +11941,7 @@
           "limitCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -11758,6 +11951,7 @@
             "title": "Limitcollectionid"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -11901,6 +12095,7 @@
         "type": "object"
       },
       "RejectBody": {
+        "additionalProperties": false,
         "properties": {
           "reason": {
             "default": "",
@@ -11992,6 +12187,7 @@
         "type": "object"
       },
       "RelationCreate": {
+        "additionalProperties": false,
         "properties": {
           "cardinality": {
             "enum": [
@@ -12003,12 +12199,14 @@
             "type": "string"
           },
           "childCollectionId": {
+            "maxLength": 4096,
             "title": "Childcollectionid",
             "type": "string"
           },
           "childKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -12020,6 +12218,7 @@
           "linkChildKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -12031,6 +12230,7 @@
           "linkCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -12042,6 +12242,7 @@
           "linkParentKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -12066,12 +12267,14 @@
             "type": "string"
           },
           "parentCollectionId": {
+            "maxLength": 4096,
             "title": "Parentcollectionid",
             "type": "string"
           },
           "parentKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -12184,6 +12387,7 @@
         "type": "object"
       },
       "RenameGroupRequest": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 200,
@@ -12450,6 +12654,7 @@
         "type": "object"
       },
       "RetryRequest": {
+        "additionalProperties": false,
         "properties": {
           "fromStart": {
             "default": false,
@@ -12518,6 +12723,7 @@
         "type": "object"
       },
       "RoleCreate": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 80,
@@ -12527,6 +12733,7 @@
           },
           "privileges": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "title": "Privileges",
@@ -12541,6 +12748,7 @@
         "type": "object"
       },
       "RolePatch": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "anyOf": [
@@ -12559,6 +12767,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -12633,6 +12842,7 @@
         "type": "object"
       },
       "RollbackRequest": {
+        "additionalProperties": false,
         "properties": {
           "version": {
             "title": "Version",
@@ -12646,9 +12856,11 @@
         "type": "object"
       },
       "RouteRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -12670,6 +12882,7 @@
         "type": "object"
       },
       "RunRequest": {
+        "additionalProperties": false,
         "description": "Corps optionnel de POST /pipelines/{id}/run et /trigger (ARC-K2/F3).\n\nLes `params` sont conserv\u00e9s EN CLAIR dans pipeline_runs et l'audit : n'y mettez\njamais de secret (utilisez le coffre de secrets des connecteurs).",
         "properties": {
           "params": {
@@ -12820,14 +13033,17 @@
         "type": "object"
       },
       "S3CredentialsPayload": {
+        "additionalProperties": false,
         "description": "Identifiants d'acc\u00e8s \u00e0 un bucket S3 (ou compatible S3 \u2014 MinIO, etc. via\n`endpointUrl`) pour `reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s \u2014 pas devin\u00e9s \u2014 sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.aws_credentials.AwsCredentials`\n(`aws_access_key_id`/`aws_secret_access_key`/`endpoint_url`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9, pi\u00e8ge CLAUDE.md n\u00b03) : ce module\nconstruit un `AwsCredentials(...)` directement \u00e0 partir de ces 3 champs\net le passe tel quel \u00e0 `dlt.sources.filesystem.filesystem(credentials=)` \u2014\nc'est CETTE classe, jamais ce payload, qui sait produire les kwargs r\u00e9els\nde s3fs (`.to_s3fs_credentials()` \u2192 `key`/`secret`/`endpoint_url`).\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "awsAccessKeyId": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Awsaccesskeyid",
             "type": "string"
           },
           "awsSecretAccessKey": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Awssecretaccesskey",
             "type": "string"
@@ -12835,6 +13051,7 @@
           "bucketUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -12846,6 +13063,7 @@
           "endpointUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -12907,6 +13125,7 @@
         "type": "object"
       },
       "SavedQueryBody": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 120,
@@ -12980,6 +13199,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -12993,6 +13213,7 @@
           "datetime": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -13005,6 +13226,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -13033,6 +13255,7 @@
           "token": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -13046,6 +13269,7 @@
         "type": "object"
       },
       "SecretCreate": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 200,
@@ -13157,6 +13381,7 @@
         "type": "object"
       },
       "SecretUpdate": {
+        "additionalProperties": false,
         "properties": {
           "payload": {
             "discriminator": {
@@ -13259,9 +13484,11 @@
         "type": "object"
       },
       "ServiceAreaRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -13357,6 +13584,7 @@
         "type": "object"
       },
       "Sharing": {
+        "additionalProperties": false,
         "properties": {
           "groups": {
             "items": {
@@ -13404,6 +13632,7 @@
         "type": "object"
       },
       "SldExportBody": {
+        "additionalProperties": false,
         "properties": {
           "geometryKind": {
             "default": "polygon",
@@ -13451,6 +13680,7 @@
         "type": "object"
       },
       "SldImportBody": {
+        "additionalProperties": false,
         "properties": {
           "geometryKind": {
             "default": "polygon",
@@ -13498,14 +13728,17 @@
         "type": "object"
       },
       "SmtpCredentialsPayload": {
+        "additionalProperties": false,
         "description": "SMTP credentials for AlertRule email delivery (SP-16b \u00a75). Unlike\nthe webhook channel's URL, this comes from an admin-only secret\n(POST /secrets is admin-only, SP-15e) rather than arbitrary per-rule\nuser input \u2014 no egress guard applies to it (Global Constraints,\nSP-16b plan), same trust model as postgres_dsn.",
         "properties": {
           "fromAddress": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Fromaddress",
             "type": "string"
           },
           "host": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Host",
             "type": "string"
@@ -13517,6 +13750,7 @@
             "type": "string"
           },
           "password": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Password",
             "type": "string"
@@ -13531,6 +13765,7 @@
             "type": "boolean"
           },
           "username": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Username",
             "type": "string"
@@ -13547,9 +13782,11 @@
         "type": "object"
       },
       "SnowflakeDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers un entrep\u00f4t Snowflake (GAP-16), forme\n`snowflake://user:password@account/database/schema?warehouse=...&role=...`.\nKind RETIR\u00c9 (DATA-08) : le pilote n'est plus livr\u00e9 et la cr\u00e9ation est refus\u00e9e\n(422 `retired_secret_kind`) ; la classe subsiste pour lire/lister les secrets existants.\nComme postgres_dsn : le c\u0153ur ne parse ni ne valide ce DSN, il le passe\ntel quel \u00e0 sa.create_engine().\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -13611,8 +13848,10 @@
         "type": "object"
       },
       "SqlQueryBody": {
+        "additionalProperties": false,
         "properties": {
           "sql": {
+            "maxLength": 20000,
             "title": "Sql",
             "type": "string"
           }
@@ -13719,6 +13958,7 @@
             "type": "object"
           },
           "label": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Label",
             "type": "string"
@@ -13726,6 +13966,7 @@
           "value": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -13747,6 +13988,7 @@
         "description": "Sous-types d'une collection : une colonne discriminante, et par valeur des d\u00e9fauts\net des domaines propres (qui l'emportent sur ceux du champ).",
         "properties": {
           "field": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Field",
             "type": "string"
@@ -13946,6 +14188,7 @@
         "type": "object"
       },
       "TargetCollectionRequest": {
+        "additionalProperties": false,
         "properties": {
           "pipeline": {
             "$ref": "#/components/schemas/PipelinePayload"
@@ -13957,6 +14200,7 @@
             "type": "string"
           },
           "writerNodeId": {
+            "maxLength": 4096,
             "title": "Writernodeid",
             "type": "string"
           }
@@ -13970,6 +14214,7 @@
         "type": "object"
       },
       "TemplateInstanceRequest": {
+        "additionalProperties": false,
         "properties": {
           "slug": {
             "anyOf": [
@@ -14002,6 +14247,7 @@
         "type": "object"
       },
       "TenantLimitsBody": {
+        "additionalProperties": false,
         "description": "SP-L4 : plafonds propres au tenant ; `null` retombe sur la limite d'instance.",
         "properties": {
           "maxActiveRuns": {
@@ -14124,6 +14370,7 @@
         "type": "object"
       },
       "Terrain3DPresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
             "default": "application/octet-stream",
@@ -14170,6 +14417,7 @@
         "type": "object"
       },
       "Terrain3DUploadCreate": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -14178,11 +14426,13 @@
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -14241,6 +14491,7 @@
         "type": "object"
       },
       "Tileset3DCompleteRequest": {
+        "additionalProperties": false,
         "properties": {
           "parts": {
             "items": {
@@ -14338,8 +14589,10 @@
         "type": "object"
       },
       "Tileset3DPartInput": {
+        "additionalProperties": false,
         "properties": {
           "etag": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Etag",
             "type": "string"
@@ -14399,6 +14652,7 @@
         "type": "object"
       },
       "Tileset3DUploadCreate": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -14407,6 +14661,7 @@
             "type": "string"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -14506,6 +14761,7 @@
         "type": "object"
       },
       "TokenCreate": {
+        "additionalProperties": false,
         "properties": {
           "expiresInDays": {
             "maximum": 90.0,
@@ -14927,8 +15183,10 @@
         "type": "object"
       },
       "UserRolePatch": {
+        "additionalProperties": false,
         "properties": {
           "roleId": {
+            "maxLength": 4096,
             "title": "Roleid",
             "type": "string"
           }
@@ -15129,6 +15387,7 @@
         "type": "object"
       },
       "WebhookCreate": {
+        "additionalProperties": false,
         "properties": {
           "eventTypes": {
             "items": {
@@ -15149,6 +15408,7 @@
             "type": "array"
           },
           "secretName": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Secretname",
             "type": "string"
@@ -15311,6 +15571,7 @@
         "type": "object"
       },
       "WebhookUpdate": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "anyOf": [
@@ -15758,6 +16019,7 @@
         "type": "object"
       },
       "ZonalStatsRequest": {
+        "additionalProperties": false,
         "properties": {
           "band": {
             "default": 1,
@@ -15768,6 +16030,7 @@
           "collectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {

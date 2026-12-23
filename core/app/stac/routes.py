@@ -13,7 +13,7 @@ from typing import Any, Protocol
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ from app.features.routes import (
     get_masked_for_user,
     get_rls_scope,
 )
+from app.input_model import InputModel
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.stac import serializers
@@ -399,7 +400,7 @@ def get_item(
     )
 
 
-class SearchBody(BaseModel):
+class SearchBody(InputModel):
     model_config = ConfigDict(extra="forbid")  # AUD-140 : champ inconnu = 422, pas ignoré
 
     bbox: list[Any] | None = None  # validé par _parse_bbox (400, pas le 422 Pydantic)
