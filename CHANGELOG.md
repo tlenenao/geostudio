@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Shared tile cache (O06, REV-494)**: optional second level of the MVT tile cache shared between
+  processes and replicas (`CORE_TILE_CACHE_SHARED_BYTES`, UNLOGGED table `tile_cache_entries`, migration
+  0321), off by default; `core/scripts/measure_tile_cap.py` measures the 5000-feature tile cap at 50k/500k.
 - **PITR restore drill (O04)** (`scripts/replay/pitr-drill.sh`, job `pitr` of `restore-drill.yml`): weekly
   point-in-time restore on the real WAL-archiving overlay, from the encrypted archive only; fails if a row written
   after the target survives.

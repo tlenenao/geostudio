@@ -110,3 +110,28 @@ def test_zero_budget_disables(monkeypatch):
     assert not tc.enabled()
     tc.put("a", _tile(1))
     assert tc.get("a") is None
+
+
+def test_shared_tier_failure_degrades_to_a_miss_never_an_error(monkeypatch):
+    """REV-494 : la table partagée absente ou en panne ne fait jamais échouer une tuile."""
+    from unittest.mock import MagicMock
+
+    from sqlalchemy.exc import OperationalError
+
+    monkeypatch.setenv("CORE_TILE_CACHE_SHARED_BYTES", str(10**6))
+    tc.clear()
+    session = MagicMock()
+    session.execute.side_effect = OperationalError("SELECT", {}, Exception("down"))
+    assert tc.get("absent", session=session) is None
+    tc.put("k", _tile(5), session=session, tenant_id="t1")  # ne lève pas
+    assert tc.get("k", session=session) == _tile(5)  # L1 garde la tuile
+
+
+def test_shared_tier_disabled_by_default_issues_no_sql(monkeypatch):
+    from unittest.mock import MagicMock
+
+    tc.clear()
+    session = MagicMock()
+    tc.put("k", _tile(5), session=session, tenant_id="t1")
+    assert tc.get("other", session=session) is None
+    session.execute.assert_not_called()

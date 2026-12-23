@@ -173,3 +173,60 @@ def test_ogc_tiles_delegation_shares_the_same_visibility_key(stack):
     app.dependency_overrides[get_request_geo_limits] = lambda: {T: [box]}
     ogc = client.get(f"/v1/collections/{T}/tiles/WebMercatorQuad/0/0/0")
     assert ogc.status_code == 200 and b"rio" not in ogc.content and b"salary" not in ogc.content
+
+
+def _shared_on(monkeypatch, pg_engine, budget=8 * 1024 * 1024):
+    from app.settings import reset_settings
+
+    monkeypatch.setenv("CORE_TILE_CACHE_SHARED_BYTES", str(budget))
+    reset_settings()
+    with pg_engine.begin() as conn:
+        conn.execute(text("DELETE FROM tile_cache_entries"))
+
+
+def test_shared_tier_serves_a_tile_computed_by_another_process(stack, monkeypatch, pg_engine):
+    """REV-494 : L1 vide (autre process ou autre réplica) => la table partagée sert la tuile."""
+    _shared_on(monkeypatch, pg_engine)
+    client, *_ = stack
+    a = client.get(TILE)
+    tile_cache.clear()  # seule la mémoire du process disparaît
+    b = client.get(TILE)
+    assert a.headers["x-tile-cache"] == "miss" and b.headers["x-tile-cache"] == "hit"
+    assert a.content == b.content and a.headers["etag"] == b.headers["etag"]
+
+
+def test_shared_tier_never_serves_a_masked_reader_the_admin_tile(stack, monkeypatch, pg_engine):
+    _shared_on(monkeypatch, pg_engine)
+    client, _app, who, admin, regular = stack
+    assert b"salary" in client.get(TILE).content
+    tile_cache.clear()
+    who["u"] = regular
+    r = client.get(TILE)
+    assert r.headers["x-tile-cache"] == "miss" and b"salary" not in r.content
+
+
+def test_shared_tier_off_by_default_writes_nothing(stack, pg_engine):
+    with pg_engine.begin() as conn:
+        conn.execute(text("DELETE FROM tile_cache_entries"))
+    client, *_ = stack
+    client.get(TILE)
+    tile_cache.clear()
+    assert client.get(TILE).headers["x-tile-cache"] == "miss"
+    with pg_engine.begin() as conn:
+        assert conn.execute(text("SELECT count(*) FROM tile_cache_entries")).scalar() == 0
+
+
+def test_shared_tier_is_trimmed_to_its_byte_budget(pg_engine, monkeypatch):
+    Base.metadata.create_all(pg_engine)
+    tile = tile_cache.CachedTile(content=b"x" * 100, aggregated=False, truncated=False)
+    _shared_on(monkeypatch, pg_engine, budget=3 * tile_cache._cost(tile))
+    monkeypatch.setattr(tile_cache, "SHARED_TRIM_EVERY", 1)
+    Session = make_session_factory(pg_engine)
+    with Session() as s:
+        for i in range(5):
+            tile_cache.put(f"k{i}", tile, session=s, tenant_id="t1")
+        s.commit()
+    with pg_engine.begin() as conn:
+        keys = conn.execute(text("SELECT key FROM tile_cache_entries ORDER BY key")).scalars()
+        assert list(keys) == ["k2", "k3", "k4"]
+        conn.execute(text("DELETE FROM tile_cache_entries"))

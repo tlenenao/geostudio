@@ -7,11 +7,16 @@ binning, réglages d'agrégation). L'utilisateur n'y est pas : deux appelants au
 voient les mêmes octets. La route consulte le cache APRÈS l'autorisation de la collection.
 Fail-closed : scope RLS dont on ne sait pas lire les limites, ou version absente => pas de cache.
 
-ponytail: mémoire par processus, LRU bornée en octets ET en entrées ; cache partagé
-(Redis/S3) seulement si plusieurs réplicas doivent mutualiser (HA post-1.0)."""
+Deux niveaux : L1 = mémoire du processus, LRU bornée en octets ET en entrées ; L2 (REV-494,
+éteint par défaut, CORE_TILE_CACHE_SHARED_BYTES > 0) = table UNLOGGED `tile_cache_entries`,
+partagée entre process et réplicas sans nouvelle dépendance. Le L2 n'est jamais une raison
+d'échouer une tuile : toute erreur SQL (dans un SAVEPOINT) vaut un miss, journalisé.
+ponytail: L2 rogné tous les SHARED_TRIM_EVERY écritures du process (somme glissante par
+used_at), pas à chaque écriture ; un budget dépassé d'au plus ce nombre de tuiles par réplica."""
 
 import hashlib
 import json
+import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -19,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.collections.introspection import TableInfo
 from app.settings import get_settings
@@ -28,6 +34,8 @@ KEY_SCHEMA = 1  # à incrémenter si la sémantique de la clé change
 # borne le dictionnaire pourrait croître sans limite.
 MAX_ENTRIES = 4096
 _ENTRY_OVERHEAD = 200  # octets comptés par entrée en plus du contenu (clé, objet, dict)
+SHARED_TRIM_EVERY = 64
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -40,10 +48,15 @@ class CachedTile:
 _LOCK = threading.Lock()
 _CACHE: "OrderedDict[str, CachedTile]" = OrderedDict()
 _bytes = 0
+_shared_puts = 0
 
 
 def _budget() -> int:
     return get_settings().core_tile_cache_bytes
+
+
+def _shared_budget() -> int:
+    return get_settings().core_tile_cache_shared_bytes
 
 
 def _cost(tile: CachedTile) -> int:
@@ -51,7 +64,19 @@ def _cost(tile: CachedTile) -> int:
 
 
 def enabled() -> bool:
-    return _budget() > 0
+    return _budget() > 0 or _shared_budget() > 0
+
+
+def _shared(session: Any, sql: str, params: dict[str, Any]) -> Any:
+    """Une instruction L2 dans un SAVEPOINT : en cas d'erreur, la transaction de la requête
+    (qui porte la version lue avant la tuile) reste utilisable. Retourne None sur erreur."""
+    try:
+        with session.begin_nested():
+            res = session.execute(text(sql), params)
+            return res.first() if res.returns_rows else None
+    except SQLAlchemyError:
+        _log.warning("cache de tuiles partagé indisponible, tuile servie sans lui", exc_info=True)
+        return None
 
 
 def scope_geo_limits(rls: Any) -> tuple[bool, Mapping[str, list] | None]:
@@ -124,17 +149,55 @@ def data_version(session: Any, table_name: str) -> int | None:
     return (int(epoch or 0) << 40) + int(total)
 
 
-def get(key: str) -> CachedTile | None:
-    if not enabled():
-        return None
+def get(key: str, *, session: Any = None) -> CachedTile | None:
     with _LOCK:
-        hit = _CACHE.get(key)
+        hit = _CACHE.get(key) if _budget() > 0 else None
         if hit is not None:
             _CACHE.move_to_end(key)
-        return hit
+            return hit
+    if session is None or _shared_budget() <= 0:
+        return None
+    row = _shared(
+        session,
+        "UPDATE tile_cache_entries SET used_at = clock_timestamp() WHERE key = :k "
+        "RETURNING content, aggregated, truncated",
+        {"k": key},
+    )
+    if row is None:
+        return None
+    tile = CachedTile(content=bytes(row[0]), aggregated=row[1], truncated=row[2])
+    _put_local(key, tile)
+    return tile
 
 
-def put(key: str, tile: CachedTile) -> None:
+def put(key: str, tile: CachedTile, *, session: Any = None, tenant_id: str | None = None) -> None:
+    _put_local(key, tile)
+    shared = _shared_budget()
+    if session is None or tenant_id is None or shared <= 0 or _cost(tile) > shared:
+        return
+    global _shared_puts
+    _shared(
+        session,
+        "INSERT INTO tile_cache_entries (key, tenant_id, content, aggregated, truncated, size, "
+        "used_at) VALUES (:k, :t, :c, :a, :tr, :n, clock_timestamp()) "
+        "ON CONFLICT (key) DO UPDATE SET used_at = excluded.used_at",
+        {"k": key, "t": tenant_id, "c": tile.content, "a": tile.aggregated,
+         "tr": tile.truncated, "n": _cost(tile)},
+    )  # fmt: skip
+    with _LOCK:
+        _shared_puts += 1
+        trim = _shared_puts % SHARED_TRIM_EVERY == 0
+    if trim:
+        _shared(
+            session,
+            "DELETE FROM tile_cache_entries WHERE key IN (SELECT key FROM (SELECT key, "
+            "sum(size) OVER (ORDER BY used_at DESC, key) AS s FROM tile_cache_entries) r "
+            "WHERE s > :b)",
+            {"b": shared},
+        )
+
+
+def _put_local(key: str, tile: CachedTile) -> None:
     global _bytes
     budget = _budget()
     if budget <= 0 or _cost(tile) > budget:

@@ -197,6 +197,9 @@ class Settings(BaseSettings):
     core_tile_agg_max_zoom: NonNegativeInt = 7
     # GEO-06 : budget (octets) du cache de tuiles MVT en mémoire de processus ; 0 = désactivé.
     core_tile_cache_bytes: NonNegativeInt = 64 * _MIB
+    # REV-494 : budget (octets) du second niveau partagé entre process/réplicas (table UNLOGGED
+    # tile_cache_entries) ; 0 = éteint (mono-réplica, défaut supporté en 1.0).
+    core_tile_cache_shared_bytes: NonNegativeInt = 0
     core_tile_proxy_cache_bytes: PositiveInt = 64 * _MIB
     core_tile_proxy_concurrency: PositiveInt = 16
     core_quota_max_items_per_tenant: int | None = None
