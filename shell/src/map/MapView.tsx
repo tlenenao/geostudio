@@ -21,7 +21,6 @@ import {
 import type { MapboxOverlay } from "@deck.gl/mapbox";
 import type { DataRecord, MapConfig, ThemeColors } from "../api/types";
 import { MapLegend } from "./MapLegend";
-import { MapMeasureSketchToolbar } from "./MapMeasureSketchToolbar";
 import { MapPopup } from "./MapPopup";
 import { useMapPopup } from "./useMapPopup";
 import type { ExprContext } from "../builder/expr";
@@ -29,7 +28,7 @@ import { resolvePopupContent } from "./popupContent";
 import { clearViewport, publishViewport } from "./viewportTiles";
 import { t } from "../i18n";
 import { isHostedCollectionUrl, isHostedRasterUrl, isHostedTerrainUrl } from "./hostedCoreUrl";
-import { MapFeatureList } from "./MapFeatureList";
+import { MapTopLeftTools, mapLibreLocale } from "./MapTopLeftTools";
 import { aggregateDefaultColor, HIGHLIGHT_ID, highlightColor } from "./mapLayerBuild";
 import { onThemeChange } from "../lib/theme";
 import {
@@ -369,16 +368,7 @@ export const MapView = forwardRef<
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: resolveBasemapStyle(config.basemap.style),
-      // P30.05 : libellés des contrôles MapLibre en français.
-      locale: {
-        "Map.Title": t("mapView.localeMapTitle"),
-        "AttributionControl.ToggleAttribution": t("mapView.localeToggleAttribution"),
-        "AttributionControl.MapFeedback": t("mapView.localeMapFeedback"),
-        "LogoControl.Title": t("mapView.localeLogoTitle"),
-        "CooperativeGesturesHandler.WindowsHelpText": t("mapView.localeCooperativeWindows"),
-        "CooperativeGesturesHandler.MacHelpText": t("mapView.localeCooperativeMac"),
-        "CooperativeGesturesHandler.MobileHelpText": t("mapView.localeCooperativeMobile"),
-      },
+      locale: mapLibreLocale(), // P30.05
       cooperativeGestures: cooperativeGestures ?? false,
       center: config.view.center,
       zoom: config.view.zoom,
@@ -687,30 +677,17 @@ export const MapView = forwardRef<
           }
         />
       )}
-      {/* F07 : une seule rangée en haut à gauche — la liste d'entités et la barre de mesure
-          étaient toutes deux en `absolute left-2 top-2` et se recouvraient ; empilées, elles
-          masqueraient la moitié d'une carte de téléphone. */}
-      <div className="absolute left-2 top-2 z-10 flex flex-wrap items-start gap-1">
-        {readyMap && config.layers.some((l) => "popup" in l && l.popup) && (
-          <MapFeatureList
-            map={readyMap}
-            popupLayerIds={config.layers.filter((l) => "popup" in l && l.popup).map((l) => l.id)}
-            onSelect={(it) => {
-              handlePopup(it.layerId, it.properties, it.lngLat, it.id);
-              if (it.id != null) {
-                onFeatureClickRef.current?.({
-                  id: it.id,
-                  properties: it.properties,
-                  geometry: null,
-                });
-              }
-            }}
-          />
-        )}
-        {interactiveTools && readyMap && (
-          <MapMeasureSketchToolbar map={readyMap} onActiveChange={setToolsActive} />
-        )}
-      </div>
+      <MapTopLeftTools
+        map={readyMap}
+        layers={config.layers}
+        interactiveTools={interactiveTools}
+        onToolsActiveChange={setToolsActive}
+        onSelect={(it) => {
+          handlePopup(it.layerId, it.properties, it.lngLat, it.id);
+          if (it.id != null)
+            onFeatureClickRef.current?.({ id: it.id, properties: it.properties, geometry: null });
+        }}
+      />
     </div>
   );
 });

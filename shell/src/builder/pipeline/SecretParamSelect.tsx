@@ -12,7 +12,7 @@ import { Button } from "../../ui/kit/Button";
 import { Field } from "../../ui/kit/Field";
 import { ConfirmDialog } from "../../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
-import "../../i18n/domains/automation";
+import "../../i18n/domains/secrets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 import { Input } from "../../ui/kit/Input";
 import { Textarea } from "../../ui/kit/Textarea";

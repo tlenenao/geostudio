@@ -14,11 +14,13 @@ export const GUIDE_FILES = [
   "deploiement",
   "ecrire-un-traducteur-genui",
   "importer-et-cartographier",
+  "limites-et-validation",
   "mcp-outils",
   "mcp",
   "montee-de-version",
   "notes-de-version-1.0",
   "pipelines",
+  "televersements",
   "webhooks-signature",
 ] as const;
 

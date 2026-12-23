@@ -25,6 +25,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { Banner } from "../ui/kit/Banner";
 import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/admin";
+import "../i18n/domains/integrations";
 import "../i18n/domains/automation";
 import "../i18n/domains/misc";
 

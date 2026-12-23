@@ -22,7 +22,7 @@ import { EmptyState } from "../ui/kit/EmptyState";
 import { Input } from "../ui/kit/Input";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { PageTitle } from "../ui/kit/PageTitle";
-import "../i18n/domains/admin";
+import "../i18n/domains/integrations";
 
 const FILTERS: { value: WebhookDeliveryStatus | undefined; label: MessageKey }[] = [
   { value: undefined, label: "webhooks.filterAll" },

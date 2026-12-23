@@ -23,7 +23,7 @@ import { Input } from "../ui/kit/Input";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { PageTitle } from "../ui/kit/PageTitle";
 import { Textarea } from "../ui/kit/Textarea";
-import "../i18n/domains/admin";
+import "../i18n/domains/integrations";
 import { Checkbox } from "../ui/kit/Checkbox";
 
 function RegisterForm({ disabled }: { disabled: boolean }) {

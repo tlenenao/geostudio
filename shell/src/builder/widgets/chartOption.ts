@@ -6,6 +6,7 @@ import type { BucketGranularity } from "../../lib/comparisonWindow";
 import { formatNumber, numberFormat } from "../../lib/format";
 import { resample, rolling, zScoreAnomalies, type SeriesAgg } from "../../lib/timeSeries";
 import "../../i18n/domains/widgets";
+import "../../i18n/domains/chart";
 
 export type ChartProps = {
   dataSourceId?: string;
