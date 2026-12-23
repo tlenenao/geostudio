@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 Cardinality = Literal["one_to_one", "one_to_many", "many_to_many"]
 
@@ -37,7 +37,8 @@ class RelatedFeature(BaseModel):
     """REV-464 : entité GeoJSON liée ; `type`/`geometry` passent tels quels (extra)."""
 
     model_config = ConfigDict(extra="allow")
-    id: str | int
+    # PK mono-colonne de n'importe quel type (uuid, date…) : non-int/str => texte.
+    id: Annotated[str | int, BeforeValidator(lambda v: v if isinstance(v, (int, str)) else str(v))]
     properties: dict[str, Any]
 
 
