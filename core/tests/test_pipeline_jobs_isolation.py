@@ -275,12 +275,11 @@ def test_cancel_of_a_blocked_run_kills_it_after_grace(real_env, monkeypatch):
 def test_killed_run_with_checkpoints_is_resumable_and_never_auto_retried(real_env, monkeypatch):
     app, Session, tenant = real_env
     _set_retry(Session, tenant, max_retries=2)
-    monkeypatch.setenv("CORE_PIPELINES_RUN_TIMEOUT_S", "2")
-    _setenv(monkeypatch, "CORE_ETL_KILL_GRACE_S", "1")
-    monkeypatch.setattr(pipeline_jobs, "_run_pipeline_child", targets.checkpoint_then_block)
+    monkeypatch.setattr(pipeline_jobs, "_run_pipeline_child", targets.checkpoint_then_killed)
     run_id = _new_run(Session, tenant)
     pipeline_jobs.run_pipeline_task.defer(run_id=run_id, tenant_id=tenant.id)
     app.run_worker(wait=False, queues=["etl"])
     run = _run(Session, tenant, run_id)
     assert run.status == "failed"  # jamais "retrying" après un processus tué
+    assert run.error.startswith("mémoire du run épuisée")  # clos par le superviseur
     assert run.resumable is True
