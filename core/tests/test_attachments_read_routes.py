@@ -176,6 +176,8 @@ def test_file_visible_to_another_reader_with_read_access(env):
     assert res.content == b"jpg"
     assert res.headers["content-type"].startswith("image/jpeg")
     assert 'filename="a.jpg"' in res.headers["content-disposition"]
+    # REV-443 : un contenu utilisateur ouvert dans l'origine du cœur n'exécute rien.
+    assert res.headers["content-security-policy"] == "default-src 'none'; sandbox"
 
 
 def test_file_invisible_to_a_stranger_from_another_tenant(env):

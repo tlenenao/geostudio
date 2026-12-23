@@ -14,6 +14,8 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+PNG = b"\x89PNG\r\n\x1a\nPNGDATA"
+
 _PUBLIC_BASE_URL = "https://gis.example.fr"
 
 
@@ -244,9 +246,7 @@ def test_item_social_preview_with_public_thumbnail(client, monkeypatch):
     store = InMemoryThumbnailStore()
     client.app.dependency_overrides[items_routes.get_thumbnail_store] = lambda: store
     item_id = _create_site(client, "Portail", "portail")
-    client.post(
-        f"/v1/items/{item_id}/thumbnail", files={"file": ("t.png", b"PNGDATA", "image/png")}
-    )
+    client.post(f"/v1/items/{item_id}/thumbnail", files={"file": ("t.png", PNG, "image/png")})
     # Non publié : ni aperçu ni vignette anonymes.
     del client.app.dependency_overrides[get_current_user]
     assert client.get(f"/v1/public/items/{item_id}/social-preview").status_code == 404
@@ -260,7 +260,7 @@ def test_item_social_preview_with_public_thumbnail(client, monkeypatch):
     assert f'property="og:image" content="{thumb}"' in page
     assert 'content="summary_large_image"' in page
     img = client.get(f"/v1/public/items/{item_id}/thumbnail")
-    assert img.status_code == 200 and img.content == b"PNGDATA"
+    assert img.status_code == 200 and img.content == PNG
     assert img.headers["x-content-type-options"] == "nosniff"
     # un SVG uploadé (image/*) ne doit jamais exécuter de script dans l'origine du cœur
     assert "sandbox" in img.headers["content-security-policy"]

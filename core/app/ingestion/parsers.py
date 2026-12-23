@@ -1045,7 +1045,7 @@ def _find_repeated_path(content: Source):
     fois. Retourne (chemin du parent, numéro d'ordre du parent, tag répété) ou None.
     Mémoire bornée : aucune arborescence conservée, seulement un compteur par niveau ouvert."""
     best = None  # (profondeur, ordre, chemin, tag)
-    stack: list[tuple[str, int, dict[str, int]]] = []
+    stack: list[tuple[str, int, dict[str, int], Any]] = []
     seq = 0
     for event, elem in defusedxml.ElementTree.iterparse(_xml_source(content), ("start", "end")):
         if event == "start":
@@ -1053,16 +1053,18 @@ def _find_repeated_path(content: Source):
             if stack:
                 counts = stack[-1][2]
                 counts[tag] = counts.get(tag, 0) + 1
-            stack.append((tag, seq, {}))
+            stack.append((tag, seq, {}, elem))
             seq += 1
         else:
-            tag, order, counts = stack.pop()
+            tag, order, counts, _e = stack.pop()
             repeated = next((t for t, n in counts.items() if n >= 2), None)
             if repeated is not None:
                 key = (len(stack), order)
                 if best is None or key < best[:2]:
-                    best = (len(stack), order, tuple(t for t, _o, _c in stack) + (tag,), repeated)
+                    best = (len(stack), order, tuple(t[0] for t in stack) + (tag,), repeated)
             elem.clear()
+            if stack:  # REV-453 : détaché de son parent, sinon la racine garde chaque élément
+                stack[-1][3].remove(elem)
     return None if best is None else (best[2], best[1], best[3])
 
 
