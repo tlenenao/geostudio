@@ -249,7 +249,7 @@ describe("CommandPalette", () => {
       </MemoryRouter>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Documentation" }));
-    expect(screen.getAllByRole("option")).toHaveLength(14);
+    expect(screen.getAllByRole("option")).toHaveLength(16);
     await userEvent.type(screen.getByRole("combobox"), "pipelines");
     await userEvent.click(screen.getByRole("option", { name: "Automatiser avec les pipelines" }));
     expect(openSpy).toHaveBeenCalledWith(
