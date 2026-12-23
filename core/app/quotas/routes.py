@@ -46,8 +46,8 @@ class RateLimitGroup(BaseModel):
 
 class RateLimits(BaseModel):
     """Z06 : budgets de débit en vigueur, par minute. « Appelant » = utilisateur vérifié, clé
-    d'API (budget propre à chaque clé) ou IP pour l'anonyme. Configuration seule : jamais de
-    compteur ni de clé d'appelant."""
+    d'API (budget propre, imputé aussi à son créateur) ou IP pour l'anonyme. Configuration
+    seule : jamais de compteur ni de clé d'appelant."""
 
     windowSeconds: int
     backend: str

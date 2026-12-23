@@ -202,7 +202,7 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "infrastructure.rateLimitsPerCaller": "Per caller",
   "infrastructure.rateLimitsPerTenant": "Per tenant",
   "infrastructure.rateLimitsNote":
-    "Caller: signed-in user, API key (each key has its own budget) or IP address when anonymous.",
+    "Caller: signed-in user, API key (own budget, also charged to its creator) or IP address when anonymous.",
   "infrastructure.rateLimitsTenantOn":
     "Tenant cap: {multiplier} × the per-caller budget, shared by all its users and keys.",
   "infrastructure.rateLimitsTenantOff": "Tenant cap disabled (CORE_RATELIMIT_TENANT_MULTIPLIER=0).",

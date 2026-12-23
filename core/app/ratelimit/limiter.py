@@ -167,7 +167,7 @@ def ip_bucket(host: str | None) -> str:
 # comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
 _VERIFIED_MAX = 10_000
 _VERIFIED_TTL_S = 300.0
-_verified: OrderedDict[str, tuple[str, str | None, float]] = OrderedDict()
+_verified: OrderedDict[str, tuple[str, str | None, str | None, float]] = OrderedDict()
 _verified_lock = threading.Lock()
 
 
@@ -175,23 +175,26 @@ def _token_digest(auth_header: str) -> str:
     return hashlib.sha256(auth_header.encode()).hexdigest()
 
 
-def remember_verified_caller(auth_header: str, subject: str, tenant_id: str | None = None) -> None:
+def remember_verified_caller(
+    auth_header: str, subject: str, tenant_id: str | None = None, owner: str | None = None
+) -> None:
     """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user). `tenant_id`
-    rattache l'appelant au plafond agrégé de son tenant (Z06)."""
+    rattache l'appelant au plafond agrégé de son tenant (Z06). `owner` : créateur d'une clé
+    d'API, dont le budget est AUSSI consommé (sinon N clés = N budgets pour un seul compte)."""
     key = _token_digest(auth_header)
     with _verified_lock:
-        _verified[key] = (subject, tenant_id, time.monotonic() + _VERIFIED_TTL_S)
+        _verified[key] = (subject, tenant_id, owner, time.monotonic() + _VERIFIED_TTL_S)
         _verified.move_to_end(key)
         while len(_verified) > _VERIFIED_MAX:
             _verified.popitem(last=False)
 
 
-def _verified_entry(auth_header: str) -> tuple[str, str | None] | None:
+def _verified_entry(auth_header: str) -> tuple[str, str | None, str | None] | None:
     with _verified_lock:
         entry = _verified.get(_token_digest(auth_header))
-    if entry is None or entry[2] < time.monotonic():
+    if entry is None or entry[3] < time.monotonic():
         return None
-    return entry[0], entry[1]
+    return entry[0], entry[1], entry[2]
 
 
 def _verified_subject(auth_header: str) -> str | None:
@@ -354,16 +357,20 @@ def limit_request(
     """Budget de l'appelant, puis (Z06) plafond agrégé de son tenant s'il est activé. Seul un
     appelant vérifié (`user:`) a un tenant connu : l'anonyme ne consomme jamais l'agrégat (un
     seul anonyme pourrait sinon priver tout le tenant). Un appelant déjà refusé sur son propre
-    budget ne décompte pas l'agrégat : il faut `multiplicateur` appelants pour l'épuiser."""
+    budget ne décompte pas l'agrégat : il faut `multiplicateur` appelants pour l'épuiser.
+    Une clé d'API consomme aussi le budget de son créateur : multiplier les clés ne multiplie
+    pas le budget d'un compte."""
     if not limiter.allow(caller_key_value, group):
         return False
-    tenant_group = group + TENANT_SUFFIX
     if not auth_header or not caller_key_value.startswith("user:"):
         return True
-    if tenant_group not in limiter._budgets:
-        return True
     entry = _verified_entry(auth_header)
-    if entry is None or entry[1] is None:
+    if entry is None:
+        return True
+    if entry[2] is not None and not limiter.allow(f"user:{entry[2]}", group):
+        return False
+    tenant_group = group + TENANT_SUFFIX
+    if tenant_group not in limiter._budgets or entry[1] is None:
         return True
     return limiter.allow(f"tenant:{entry[1]}", tenant_group)
 

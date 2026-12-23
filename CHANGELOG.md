@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Rate limits per API key and per tenant (Z06, REV-490)**: each API key has its own budget (no longer its
-  creator's); an opt-in tenant-wide cap (`CORE_RATELIMIT_TENANT_MULTIPLIER`, default 0 = off) aggregates all
+- **Rate limits per API key and per tenant (Z06, REV-490)**: each API key has its own budget and also draws
+  on its creator's (more keys never mean more budget); an opt-in tenant-wide cap
+  (`CORE_RATELIMIT_TENANT_MULTIPLIER`, default 0 = off) aggregates all
   verified callers of a tenant; budgets are listed in Settings > Infrastructure (`rateLimits` in `GET /admin/usage`).
   Config reads by item (`/configs/by-item`, `/public/configs/by-item`) get their own `config-read` budget
   (300/min) and no longer serve a deprecated item anonymously.

@@ -67,6 +67,20 @@ def test_a_caller_over_its_own_budget_does_not_drain_the_tenant(monkeypatch):
     assert all(limit_request(lim, "Bearer z06-b", "user:z06-b", "sql") for _ in range(10))
 
 
+def test_two_api_keys_of_one_user_do_not_double_the_creator_budget():
+    lim = RateLimiter()
+    remember_verified_caller("Bearer gsk_z06-k1", "apikey:k1", "t-keys", owner="z06-owner")
+    remember_verified_caller("Bearer gsk_z06-k2", "apikey:k2", "t-keys", owner="z06-owner")
+    remember_verified_caller("Bearer z06-owner-jwt", "z06-owner", "t-keys")
+
+    def hit(auth):
+        return limit_request(lim, auth, caller_key(auth, "1.2.3.4", "sql"), "sql")
+
+    assert all(hit("Bearer gsk_z06-k1") for _ in range(6))
+    assert sum(hit("Bearer gsk_z06-k2") for _ in range(10)) == 4  # 10/min pour tout le compte
+    assert not hit("Bearer z06-owner-jwt")  # la session interactive partage ce budget
+
+
 def test_anonymous_callers_never_consume_a_tenant_budget(monkeypatch):
     monkeypatch.setenv("CORE_RATELIMIT_TENANT_MULTIPLIER", "1")
     lim = RateLimiter()

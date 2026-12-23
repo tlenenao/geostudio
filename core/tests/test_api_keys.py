@@ -452,10 +452,10 @@ def test_export_token_can_post_marked_reads_but_not_write(env, monkeypatch):
     _assert_read_posts_pass_and_writes_refused(_real_client(Session), token)
 
 
-def test_each_api_key_has_its_own_rate_limit_budget(env):
-    """Z06 : une clé est comptée sur elle-même, pas sur son créateur (un script emballé ne
-    prive pas la session interactive, ni les autres clés)."""
-    from app.ratelimit.limiter import caller_key
+def test_api_keys_of_one_user_share_their_creator_rate_limit_budget(env):
+    """Z06 : une clé a son propre budget ET consomme celui de son créateur — créer N clés ne
+    donne pas N fois le budget du compte."""
+    from app.ratelimit.limiter import RateLimiter, caller_key, limit_request
 
     client, Session, (_, admin_id, _) = env
     k1, t1 = _mint(Session, admin_id)
@@ -464,3 +464,13 @@ def test_each_api_key_has_its_own_rate_limit_budget(env):
     assert _get(client, t2).status_code == 200
     assert caller_key(f"Bearer {t1}", "1.2.3.4") == f"user:apikey:{k1}"
     assert caller_key(f"Bearer {t2}", "1.2.3.4") == f"user:apikey:{k2}"
+    lim = RateLimiter()
+
+    def hit(token):
+        auth = f"Bearer {token}"
+        return limit_request(lim, auth, caller_key(auth, "1.2.3.4", "sql"), "sql")
+
+    # sql = 10/min par compte : 5 + 5 passent, puis plus rien sur aucune des deux clés
+    assert all(hit(t) for t in (t1, t2) for _ in range(5))
+    assert not hit(t1)
+    assert not hit(t2)

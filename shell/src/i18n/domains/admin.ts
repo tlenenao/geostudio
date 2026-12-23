@@ -219,7 +219,7 @@ export const admin = {
   "infrastructure.rateLimitsPerCaller": "Par appelant",
   "infrastructure.rateLimitsPerTenant": "Par tenant",
   "infrastructure.rateLimitsNote":
-    "Appelant : utilisateur connecté, clé d'API (chaque clé a son propre budget) ou adresse IP en anonyme.",
+    "Appelant : utilisateur connecté, clé d'API (budget propre, imputé aussi à son créateur) ou adresse IP en anonyme.",
   "infrastructure.rateLimitsTenantOn":
     "Plafond par tenant : {multiplier} × le budget par appelant, partagé par tous ses utilisateurs et clés.",
   "infrastructure.rateLimitsTenantOff":
