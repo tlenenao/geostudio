@@ -1675,6 +1675,7 @@ def _write_dataset(
             reactsToExtent=current.reactsToExtent,
             crossFilterLinks=current.crossFilterLinks,
             metrics=current.metrics,  # REV-119 : jamais perdues par un run
+            dimensions=current.dimensions,  # DATA-13 : idem
             filters=current.filters,  # DATA-13 : idem
             sourcePipelineId=current.sourcePipelineId,
         )

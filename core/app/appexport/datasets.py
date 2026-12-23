@@ -5,8 +5,17 @@ lecture de `source.layer` brut dans appexport. Même règle que
 app.configs.guest_access.resolve_guest_scope (cloisonnement tenant via
 get_access_facts). Idempotent."""
 
+from typing import Any
+
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.analytics.aggregate import (
+    AggregateRequestBody,
+    UnknownAggregateField,
+    resolve_dimensions,
+    resolve_metrics,
+)
 from app.configs import repository as configs_repo
 from app.configs.schemas import _DATASET_FILTER_KEY, DATASET_FILTER_RESERVED_KEYS, BuilderConfig
 from app.items import repository as items_repo
@@ -42,6 +51,22 @@ def has_attribute_filters(query: dict) -> bool:
     )
 
 
+def _resolve_semantics(query: dict, payload: Any) -> dict:
+    """DATA-13 : métriques nommées (dont ratios) et dimensions du dataset réécrites en
+    mesures explicites et groupBy, pour que la source gelée (sans dataset) reste
+    exécutable par le mini-serveur. Lève UnknownAggregateField/ValidationError."""
+    keys = ("measures", "dimensions", "groupBy", "bucket")
+    body = AggregateRequestBody.model_validate({k: query[k] for k in keys if k in query})
+    body = resolve_dimensions(resolve_metrics(body, payload.metrics), payload.dimensions)
+    out = {k: v for k, v in query.items() if k != "dimensions"}
+    if body.measures is not None:
+        out["measures"] = [m.model_dump(exclude_none=True) for m in body.measures]
+    for key in ("groupBy", "bucket"):
+        if getattr(body, key) is not None:
+            out[key] = getattr(body, key)
+    return out
+
+
 def resolve_dataset_sources(
     session: Session, *, tenant_id: str, config: BuilderConfig
 ) -> tuple[BuilderConfig, list[str]]:
@@ -60,22 +85,19 @@ def resolve_dataset_sources(
         elif payload.source != "collection" or not payload.collectionId:
             reasons.append(
                 f"source '{source.id}' : l'export ne supporte que les datasets adossés "
-                "à une collection (dataset SQL/pipeline/ArcGIS non exportable)"
-            )
-            sources.append(source)
-        elif any(
-            isinstance(m, dict) and m.get("metric") for m in source.query.get("measures") or []
-        ):
-            # Le gel réécrit la source en `layer=collectionId` : les métriques nommées du
-            # dataset ne suivent pas (le shell exporté lèverait « unknown metric »).
-            reasons.append(
-                f"source '{source.id}' : l'export ne supporte pas les métriques nommées du "
-                "dataset — remplacez-les par des mesures explicites (champ + agrégat)"
+                "à une collection (dataset ArcGIS non exportable : lecture live d'un service tiers)"
             )
             sources.append(source)
         else:
             # DATA-13 : le filtre du dataset suit la source gelée (prioritaire, comme le shell).
             query = {**source.query, **payload.filters}
+            if source.type == "statistics":
+                try:
+                    query = _resolve_semantics(query, payload)
+                except (UnknownAggregateField, ValidationError) as exc:
+                    reasons.append(f"source '{source.id}' : requête du dataset invalide ({exc})")
+                    sources.append(source)
+                    continue
             sources.append(
                 source.model_copy(
                     update={"layer": payload.collectionId, "datasetId": None, "query": query}

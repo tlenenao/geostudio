@@ -258,6 +258,7 @@ def register(server: FastMCP, session_factory) -> None:
                 "reactsToExtent": payload.reactsToExtent,
                 "columns": {k: v.model_dump() for k, v in payload.columns.items()},
                 "metrics": {k: v.model_dump() for k, v in payload.metrics.items()},
+                "dimensions": {k: v.model_dump() for k, v in payload.dimensions.items()},
                 "filters": dict(payload.filters),
             }
 

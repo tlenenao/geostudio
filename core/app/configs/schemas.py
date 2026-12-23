@@ -259,6 +259,7 @@ DATASET_FILTER_RESERVED_KEYS = frozenset(
         "limit", "offset", "cursor", "bbox", "geom_intersects", "f", "format", "sortby",
         "datetime", "datetime_field", "crs", "bbox-crs", "filter", "filter-lang", "filter-crs",
         "groupBy", "split", "agg", "field", "measures", "bucket", "bins", "sample", "p",
+        "dimensions",
     }
 )  # fmt: skip
 _DATASET_FILTER_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*?)(__in|__gte|__lte)?$")
@@ -268,9 +269,13 @@ class DatasetMetric(BaseModel):
     """REV-119 / GAP-25 : métrique nommée d'un dataset (field + agg, résolue en
     `AggregateMeasure` avant exécution ; pas de CEL libre : un seul moteur)."""
 
-    field: str | None = None  # requis sauf agg == "count"
+    field: str | None = None  # requis sauf agg == "count" ou "ratio"
     agg: str
     p: float | None = None  # centile en %, uniquement agg == "percentile"
+    # DATA-13 : métrique dérivée agg == "ratio" = numerator / denominator (clés de
+    # métriques simples du même dataset, vérifiées par DatasetPayload).
+    numerator: str | None = None
+    denominator: str | None = None
     label: str | None = None
     format: str | None = None  # libre, comme DatasetColumnMeta.format
     unit: str | None = None
@@ -278,6 +283,13 @@ class DatasetMetric(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> "DatasetMetric":
+        refs = (self.numerator, self.denominator)
+        if self.agg == "ratio":
+            if self.field is not None or self.p is not None or None in refs:
+                raise ValueError("agg 'ratio' takes numerator and denominator, not field/p")
+            return self
+        if any(r is not None for r in refs):
+            raise ValueError("numerator/denominator require agg 'ratio'")
         if self.agg not in METRIC_AGGS:
             raise ValueError(f"unknown agg '{self.agg}'")
         if self.agg != "count" and not self.field:
@@ -287,6 +299,16 @@ class DatasetMetric(BaseModel):
         except UnknownAggregateField as exc:
             raise ValueError(exc.message) from exc
         return self
+
+
+class DatasetDimension(BaseModel):
+    """DATA-13 : dimension nommée d'un dataset (axe d'analyse réutilisable), résolue en
+    groupBy (+ bucket temporel) par app.analytics.aggregate.resolve_dimensions."""
+
+    field: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", max_length=128)
+    bucket: Literal["hour", "day", "week", "month", "quarter", "year"] | None = None
+    label: str | None = None
+    description: str | None = None
 
 
 class DatasetCrossFilterLinkAttribute(BaseModel):
@@ -318,6 +340,7 @@ class DatasetPayload(BaseModel):
     reactsToExtent: bool = False  # A29 : refetch auto sur déplacement carte (SP-14b)
     crossFilterLinks: list[DatasetCrossFilterLink] = Field(default_factory=list)  # SP-14n
     metrics: dict[str, DatasetMetric] = Field(default_factory=dict)  # REV-119
+    dimensions: dict[str, DatasetDimension] = Field(default_factory=dict)  # DATA-13
     # DATA-13 (A28 amendé 2026-12-08, à valider) : filtre de PRÉSENTATION du dataset (pas une
     # frontière d'accès : RLS, limites géographiques et GAP-22 le restent), appliqué partout
     # où ses métriques le sont. Égalité, __in, __gte, __lte.
@@ -336,6 +359,20 @@ class DatasetPayload(BaseModel):
         for key in v:
             if not _METRIC_KEY.match(key):
                 raise ValueError(f"invalid metric key '{key}'")
+        for key, m in v.items():
+            for ref in (m.numerator, m.denominator):
+                if ref is not None and (ref not in v or v[ref].agg == "ratio"):
+                    raise ValueError(f"ratio metric '{key}': '{ref}' is not a simple metric")
+        return v
+
+    @field_validator("dimensions")
+    @classmethod
+    def _check_dimension_keys(cls, v: dict[str, DatasetDimension]) -> dict[str, DatasetDimension]:
+        if len(v) > MAX_DATASET_METRICS:
+            raise ValueError(f"at most {MAX_DATASET_METRICS} dimensions")
+        for key in v:
+            if not _METRIC_KEY.match(key):
+                raise ValueError(f"invalid dimension key '{key}'")
         return v
 
     @field_validator("filters")
@@ -688,7 +725,7 @@ class AlertRulePayload(BaseModel):
     def _require_single_scalar_query(self) -> "AlertRulePayload":
         # v1 scope (design SP-16b §1 non-buts, §2): one scalar per rule, no
         # per-group/multi-series alerting.
-        if self.query.groupBy:
+        if self.query.groupBy or self.query.dimensions:  # DATA-13 : dimensions = groupBy
             raise ValueError(
                 "alert query must not use groupBy (v1 supports a single scalar per rule)"
             )

@@ -53,6 +53,12 @@ def test_alert_query_rejects_groupby():
         BuilderConfig.model_validate(_base_alert(query={"groupBy": "region", "agg": "count"}))
 
 
+def test_alert_query_rejects_dimensions():
+    """DATA-13 : `dimensions` devient un groupBy à l'évaluation, refusé comme lui."""
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(query={"dimensions": ["zone"], "agg": "count"}))
+
+
 def test_alert_query_rejects_more_than_one_measure():
     with pytest.raises(ValidationError):
         BuilderConfig.model_validate(

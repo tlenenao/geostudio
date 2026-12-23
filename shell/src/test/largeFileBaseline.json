@@ -1,6 +1,6 @@
 {
-  "src/api/base.ts": 622,
-  "src/api/types.ts": 2130,
+  "src/api/base.ts": 614,
+  "src/api/types.ts": 2127,
   "src/builder/pipeline/PipelineCanvas.tsx": 617,
   "src/builder/pipeline/SecretParamSelect.tsx": 651,
   "src/builder/widgets/mapSymbology.ts": 825,

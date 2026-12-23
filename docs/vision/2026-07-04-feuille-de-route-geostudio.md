@@ -1193,6 +1193,7 @@ print professionnel.
 **Amendement proposé 2026-12-08 (DATA-13, couloir K) — à valider par Tanguy** : en 1.0, un dataset = source + filtre de présentation +
 métriques nommées (agrégats simples, sans CEL libre). Le filtre n'est pas une frontière d'accès (RLS, limites géographiques, GAP-22).
 Métriques dérivées (ratio), dimensions et datasets alimentés par pipeline exportables : post-1.0.
+**Livré 2026-12-23 (P14, REV-547)** : ratios, dimensions nommées et export (hors datasets ArcGIS).
 
 ### A29 — Réactivité des datasets à l'emprise carte (SP-14)
 

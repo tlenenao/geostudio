@@ -337,6 +337,11 @@ export const misc = {
   "referentiels.loadCommunes": "Charger les communes",
   "referentiels.loaded": "Communes chargées : la collection et sa carte sont dans le catalogue.",
   "referentiels.failed": "Chargement impossible (code invalide ou Géoplateforme injoignable).",
+  // DATA-13 : métrique dérivée (ratio) d'un dataset
+  "datasetRatio.agg": "Ratio (métrique ÷ métrique)",
+  "datasetRatio.numeratorAria": "Numérateur de la métrique {key}",
+  "datasetRatio.denominatorAria": "Dénominateur de la métrique {key}",
+  "datasetRatio.termPlaceholder": "— métrique —",
 } as const;
 
 registerMessages(misc);

@@ -15,6 +15,7 @@ import type {
   ApiKeySummary,
   BaseMap,
   BookmarkCrossFilterEntry,
+  DatasetDimension,
   DatasetMetric,
   DependencyAudience,
   DependencyFix,
@@ -134,6 +135,7 @@ export type _BookmarkCrossFilterEntry = Received<
   G["BookmarkCrossFilterEntry"]
 >;
 export type _DatasetMetric = Received<DatasetMetric, G["DatasetMetric"]>;
+export type _DatasetDimension = Received<DatasetDimension, G["DatasetDimension"]>;
 export type _EmptyCollectionColumn = Received<EmptyCollectionColumn, G["EmptyCollectionColumn"]>;
 export type _LayerFilterClause = Received<LayerFilterClause, G["LayerFilterClause"]>;
 export type _MapIconOut = Received<MapIconOut, G["MapIconOut"]>;
@@ -173,6 +175,7 @@ export type _BookmarkCrossFilterEntrySent = Sent<
   G["BookmarkCrossFilterEntry"]
 >;
 export type _DatasetMetricSent = Sent<DatasetMetric, G["DatasetMetric"]>;
+export type _DatasetDimensionSent = Sent<DatasetDimension, G["DatasetDimension"]>;
 export type _LayerFilterClauseSent = Sent<LayerFilterClause, G["LayerFilterClause"]>;
 export type _BaseMapSent = Sent<BaseMap, G["BaseMap"]>;
 export type _AppExportJobStatus = Received<AppExportJobStatus, G["AppExportJobStatus"]>;

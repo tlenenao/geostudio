@@ -16,12 +16,18 @@ import type {
 import type { ItemClientBase } from "../base";
 import { requestBlob, type ExportedFile, type ExportJobHandler } from "../base";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
-import { applyDatasetFilters, resolveMetricMeasures } from "../../lib/datasetMetrics";
+import { applyDatasetFilters, resolveDatasetQuery } from "../../lib/datasetMetrics";
 import { normalizeWgs84Bbox } from "../../lib/geometryBbox";
 
 // Statistics config keys carried in DataSource.query; excluded from the fetch
 // URL (they configure aggregation, not the feature request).
-type StatMeasure = { field?: string; agg: string; label?: string; p?: number; metric?: string };
+type StatTerm = { field?: string; agg: string; p?: number };
+type StatMeasure = StatTerm & {
+  label?: string;
+  metric?: string;
+  numerator?: StatTerm;
+  denominator?: StatTerm;
+};
 
 // Construit le corps JSON de POST /collections/{id}/aggregate depuis
 // DataSource.query (SP-11b) — même vocabulaire que l'agrégation client
@@ -39,6 +45,7 @@ export const STAT_KEYS: ReadonlySet<string> = new Set([
   "bins",
   "sample",
   "p",
+  "dimensions",
 ]);
 
 function parseBboxQueryValue(
@@ -75,6 +82,8 @@ function buildAggregateBody(query: Record<string, unknown>): Record<string, unkn
       agg: m.agg,
       label: m.label || undefined,
       p: m.p !== undefined ? m.p : undefined,
+      numerator: m.numerator, // DATA-13 : agg "ratio"
+      denominator: m.denominator,
     }));
   }
   const bbox = parseBboxQueryValue(query);
@@ -176,7 +185,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     const query = applyDatasetFilters(source.query, cachedDataset?.filters);
     if (cachedDataset?.source === "arcgis" && source.datasetId) {
       if (source.type === "statistics") {
-        const body = buildAggregateBody(resolveMetricMeasures(query, cachedDataset.metrics));
+        const body = buildAggregateBody(resolveDatasetQuery(query, cachedDataset));
         const data = await request<{
           categoryKey: string | string[];
           rows: Record<string, unknown>[];
@@ -199,9 +208,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
       return asPage((resolved.query.records as DataRecord[] | undefined) ?? []);
     }
     if (resolved.type === "statistics") {
-      const body = buildAggregateBody(
-        resolveMetricMeasures(resolved.query, cachedDataset?.metrics),
-      );
+      const body = buildAggregateBody(resolveDatasetQuery(resolved.query, cachedDataset));
       const data = await request<{
         categoryKey: string | string[];
         rows: Record<string, unknown>[];
@@ -241,6 +248,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         reactsToExtent: false,
         crossFilterLinks: [],
         metrics: {},
+        dimensions: {},
         filters: {},
         sourcePipelineId: null,
       });
@@ -272,6 +280,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
           reactsToExtent: resolved.reactsToExtent,
           crossFilterLinks: resolved.crossFilterLinks,
           metrics: resolved.metrics,
+          dimensions: resolved.dimensions,
           filters: resolved.filters,
           sourcePipelineId: resolved.sourcePipelineId ?? null,
           baseVersion: resolved.version,
@@ -285,6 +294,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         reactsToExtent: resolved.reactsToExtent,
         crossFilterLinks: resolved.crossFilterLinks,
         metrics: resolved.metrics,
+        dimensions: resolved.dimensions,
         filters: resolved.filters,
         sourcePipelineId: resolved.sourcePipelineId ?? null,
         baseVersion: resolved.version,
@@ -309,6 +319,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         reactsToExtent: config.reactsToExtent ?? false,
         crossFilterLinks: config.crossFilterLinks ?? [],
         metrics: config.metrics ?? {},
+        dimensions: config.dimensions ?? {},
         filters: config.filters ?? {},
         sourcePipelineId: config.sourcePipelineId ?? null,
         version: saved?.version,
@@ -369,7 +380,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
       const query = applyDatasetFilters(source.query, cachedDataset?.filters); // DATA-13
       if (source.type === "statistics") {
         // Métriques nommées résolues aussi à l'export (jumelle de queryPage, REV-119).
-        const body = buildAggregateBody(resolveMetricMeasures(query, cachedDataset?.metrics));
+        const body = buildAggregateBody(resolveDatasetQuery(query, cachedDataset));
         const path = isArcgis
           ? `/datasets/${source.datasetId}/arcgis/export?format=${format}`
           : `/collections/${cachedDataset?.collectionId ?? source.layer}/export?format=${format}`;

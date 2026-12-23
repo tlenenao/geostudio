@@ -4408,12 +4408,14 @@ export interface components {
              * @default count
              */
             agg: string;
+            denominator?: components["schemas"]["AggregateTerm"] | null;
             /** Field */
             field?: string | null;
             /** Label */
             label?: string | null;
             /** Metric */
             metric?: string | null;
+            numerator?: components["schemas"]["AggregateTerm"] | null;
             /** P */
             p?: number | null;
         };
@@ -4435,6 +4437,8 @@ export interface components {
             bins?: number | null;
             /** Bucket */
             bucket?: ("hour" | "day" | "week" | "month" | "quarter" | "year") | null;
+            /** Dimensions */
+            dimensions?: string[] | null;
             /** Field */
             field?: string | null;
             /**
@@ -4492,6 +4496,21 @@ export interface components {
             rows: {
                 [key: string]: unknown;
             }[];
+        };
+        /**
+         * AggregateTerm
+         * @description DATA-13 : terme (numérateur/dénominateur) d'une mesure `ratio`.
+         */
+        AggregateTerm: {
+            /**
+             * Agg
+             * @default count
+             */
+            agg: string;
+            /** Field */
+            field?: string | null;
+            /** P */
+            p?: number | null;
         };
         /** AlertChannelEmail */
         AlertChannelEmail: {
@@ -5737,6 +5756,21 @@ export interface components {
             targetDatasetId: string;
         };
         /**
+         * DatasetDimension
+         * @description DATA-13 : dimension nommée d'un dataset (axe d'analyse réutilisable), résolue en
+         *     groupBy (+ bucket temporel) par app.analytics.aggregate.resolve_dimensions.
+         */
+        DatasetDimension: {
+            /** Bucket */
+            bucket?: ("hour" | "day" | "week" | "month" | "quarter" | "year") | null;
+            /** Description */
+            description?: string | null;
+            /** Field */
+            field: string;
+            /** Label */
+            label?: string | null;
+        };
+        /**
          * DatasetMetric
          * @description REV-119 / GAP-25 : métrique nommée d'un dataset (field + agg, résolue en
          *     `AggregateMeasure` avant exécution ; pas de CEL libre : un seul moteur).
@@ -5744,6 +5778,8 @@ export interface components {
         DatasetMetric: {
             /** Agg */
             agg: string;
+            /** Denominator */
+            denominator?: string | null;
             /** Description */
             description?: string | null;
             /** Field */
@@ -5752,6 +5788,8 @@ export interface components {
             format?: string | null;
             /** Label */
             label?: string | null;
+            /** Numerator */
+            numerator?: string | null;
             /** P */
             p?: number | null;
             /** Unit */
@@ -5769,6 +5807,10 @@ export interface components {
             };
             /** Crossfilterlinks */
             crossFilterLinks?: (components["schemas"]["DatasetCrossFilterLinkAttribute"] | components["schemas"]["DatasetCrossFilterLinkSpatial"])[];
+            /** Dimensions */
+            dimensions?: {
+                [key: string]: components["schemas"]["DatasetDimension"];
+            };
             /** Filters */
             filters?: {
                 [key: string]: string;

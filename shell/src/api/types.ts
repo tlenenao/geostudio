@@ -1586,6 +1586,17 @@ export type DatasetMetric = {
   format?: string | null;
   unit?: string | null;
   description?: string | null;
+  // DATA-13 : agg "ratio" = numerator / denominator (clés de métriques simples).
+  numerator?: string | null;
+  denominator?: string | null;
+};
+
+// DATA-13 : dimension nommée (miroir de core DatasetDimension), requêtée par `dimensions`.
+export type DatasetDimension = {
+  field: string;
+  bucket?: "hour" | "day" | "week" | "month" | "quarter" | "year" | null;
+  label?: string | null;
+  description?: string | null;
 };
 
 export type CrossFilterLink =
@@ -1593,31 +1604,17 @@ export type CrossFilterLink =
   | { targetDatasetId: string; mode: "spatial"; precision: "bbox" | "exact" };
 
 export type DatasetConfig = (
-  | {
-      source: "collection";
-      collectionId: string;
-      columns: Record<string, DatasetColumnMeta>;
-      timeField?: string | null;
-      reactsToExtent?: boolean;
-      crossFilterLinks?: CrossFilterLink[];
-      metrics?: Record<string, DatasetMetric>;
-      // DATA-13 : filtre de présentation (pas une frontière d'accès).
-      filters?: Record<string, string>;
-      sourcePipelineId?: string | null;
-    }
-  | {
-      source: "arcgis";
-      arcgisItemId: string;
-      columns: Record<string, DatasetColumnMeta>;
-      timeField?: string | null;
-      reactsToExtent?: boolean;
-      crossFilterLinks?: CrossFilterLink[];
-      metrics?: Record<string, DatasetMetric>;
-      // DATA-13 : filtre de présentation (pas une frontière d'accès).
-      filters?: Record<string, string>;
-      sourcePipelineId?: string | null;
-    }
+  { source: "collection"; collectionId: string } | { source: "arcgis"; arcgisItemId: string }
 ) & {
+  columns: Record<string, DatasetColumnMeta>;
+  timeField?: string | null;
+  reactsToExtent?: boolean;
+  crossFilterLinks?: CrossFilterLink[];
+  metrics?: Record<string, DatasetMetric>;
+  dimensions?: Record<string, DatasetDimension>;
+  // DATA-13 : filtre de présentation (pas une frontière d'accès).
+  filters?: Record<string, string>;
+  sourcePipelineId?: string | null;
   // Version serveur lue au chargement (REV-271) — jamais persistée.
   baseVersion?: number;
 };

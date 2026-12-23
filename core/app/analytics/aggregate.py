@@ -27,13 +27,21 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import duckdb
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, statement_timeout
 from app.analytics.snapshot import cut_seconds, latest_per_key, latest_snapshot
 from app.collections.introspection import TableInfo
 from app.filter_values import split_in_values
 from app.sql_ident import quote_ident_duckdb as _qi
+
+
+class AggregateTerm(BaseModel):
+    """DATA-13 : terme (numérateur/dénominateur) d'une mesure `ratio`."""
+
+    field: str | None = None
+    agg: str = "count"
+    p: float | None = None
 
 
 class AggregateMeasure(BaseModel):
@@ -47,6 +55,31 @@ class AggregateMeasure(BaseModel):
     # REV-119 : référence à une métrique nommée du dataset (DatasetPayload.metrics).
     # Résolue AVANT exécution par resolve_metrics ; jamais exécutable telle quelle.
     metric: str | None = None
+    # DATA-13 : métrique dérivée, agg == "ratio" -> numerator / denominator (null si
+    # dénominateur nul ou indéfini), calculée en SQL dans la même requête.
+    numerator: AggregateTerm | None = None
+    denominator: AggregateTerm | None = None
+
+    @model_validator(mode="after")
+    def _check_ratio(self) -> "AggregateMeasure":
+        terms = (self.numerator, self.denominator)
+        if self.agg != "ratio":
+            if any(t is not None for t in terms):
+                raise ValueError("numerator/denominator require agg 'ratio'")
+            return self
+        if self.field is not None or self.p is not None or None in terms:
+            raise ValueError("agg 'ratio' takes numerator and denominator, not field/p")
+        for name, t in zip(("numerator", "denominator"), terms, strict=True):
+            assert t is not None
+            if t.agg not in METRIC_AGGS:
+                raise ValueError(f"{name}: unknown agg '{t.agg}'")
+            if t.agg != "count" and not t.field:
+                raise ValueError(f"{name}: agg '{t.agg}' requires a field")
+            try:
+                _validate_p(t.agg, t.p, f"{name}.p")
+            except UnknownAggregateField as exc:
+                raise ValueError(exc.message) from exc
+        return self
 
 
 class AggregateRequestBody(BaseModel):
@@ -56,6 +89,9 @@ class AggregateRequestBody(BaseModel):
     field: str | None = None
     p: float | None = None
     measures: list[AggregateMeasure] | None = None
+    # DATA-13 : dimensions nommées du dataset (DatasetPayload.dimensions), résolues en
+    # groupBy (+ bucket) par apply_dataset ; jamais exécutables telles quelles.
+    dimensions: list[str] | None = None
     filters: dict[str, str] = {}
     bbox: tuple[float, float, float, float] | None = None
     geomIntersects: dict[str, Any] | None = None
@@ -168,6 +204,10 @@ def _validate_fields(
         if name is not None and name not in valid:
             raise UnknownAggregateField(label, f"unknown field '{name}'")
 
+    if request.dimensions is not None:
+        raise UnknownAggregateField("dimensions", "dimensions require a dataset context")
+    if request.agg == "ratio":
+        raise UnknownAggregateField("agg", "agg 'ratio' is only available in measures")
     fields = _groupby_fields(request)
     if len(fields) != len(set(fields)):
         raise UnknownAggregateField("groupBy", "duplicate field in groupBy")
@@ -193,6 +233,9 @@ def _validate_fields(
             )
         check(m.field, f"measures[{i}].field")
         _validate_p(m.agg, m.p, f"measures[{i}].p")
+        for name, t in (("numerator", m.numerator), ("denominator", m.denominator)):
+            if t is not None:
+                check(t.field, f"measures[{i}].{name}.field")
     for raw_name in request.filters:
         field_name, _ = _split_filter_key(raw_name)
         check(field_name, f"filters.{raw_name}")
@@ -272,6 +315,15 @@ def _agg_expr(agg: str, field: str | None, p: float | None = None) -> str:
     raise UnknownAggregateField("agg", f"unknown agg '{agg}'")
 
 
+def _measure_expr(m: AggregateMeasure) -> str:
+    """Expression SQL d'une mesure ; `ratio` = num / den, null si den vaut 0 ou null."""
+    if m.agg == "ratio" and m.numerator is not None and m.denominator is not None:
+        num = _agg_expr(m.numerator.agg, m.numerator.field, m.numerator.p)
+        den = _agg_expr(m.denominator.agg, m.denominator.field, m.denominator.p)
+        return f"(CAST({num} AS DOUBLE) / NULLIF({den}, 0))"
+    return _agg_expr(m.agg, m.field, m.p)
+
+
 # Agrégats acceptés par _agg_expr (source unique pour DatasetMetric.agg ;
 # test_dataset_metrics_schema vérifie qu'aucun n'est inconnu de _agg_expr).
 METRIC_AGGS = (
@@ -305,21 +357,56 @@ def resolve_metrics(
         named = metrics.get(m.metric)
         if named is None:
             raise UnknownAggregateField(f"measures[{i}].metric", f"unknown metric '{m.metric}'")
-        resolved.append(
-            AggregateMeasure(
-                field=named.field,
-                agg=named.agg,
-                p=named.p,
-                label=m.label or m.metric,
+        label = m.label or m.metric
+        if named.agg == "ratio":
+            # Références validées par DatasetPayload (métriques simples existantes).
+            num, den = metrics[named.numerator], metrics[named.denominator]
+            resolved.append(
+                AggregateMeasure(
+                    agg="ratio",
+                    numerator=AggregateTerm(field=num.field, agg=num.agg, p=num.p),
+                    denominator=AggregateTerm(field=den.field, agg=den.agg, p=den.p),
+                    label=label,
+                )
             )
-        )
+            continue
+        resolved.append(AggregateMeasure(field=named.field, agg=named.agg, p=named.p, label=label))
     return request.model_copy(update={"measures": resolved})
+
+
+def resolve_dimensions(
+    request: AggregateRequestBody, dimensions: "Mapping[str, Any]"
+) -> AggregateRequestBody:
+    """DATA-13 : `dimensions` (clés du dataset) -> groupBy (+ bucket de la dimension).
+    Duck-typé comme resolve_metrics. Dimension inconnue -> UnknownAggregateField."""
+    if request.dimensions is None:
+        return request
+    if request.groupBy:
+        raise UnknownAggregateField("dimensions", "dimensions cannot combine with groupBy")
+    named = []
+    for key in request.dimensions:
+        dim = dimensions.get(key)
+        if dim is None:
+            raise UnknownAggregateField("dimensions", f"unknown dimension '{key}'")
+        named.append(dim)
+    buckets = {d.bucket for d in named if d.bucket}
+    if len(buckets) > 1:
+        raise UnknownAggregateField("dimensions", "dimensions with different buckets")
+    fields = [d.field for d in named]
+    return request.model_copy(
+        update={
+            "dimensions": None,
+            "groupBy": (fields[0] if len(fields) == 1 else fields) or None,
+            "bucket": request.bucket or next(iter(buckets), None),
+        }
+    )
 
 
 def apply_dataset(request: AggregateRequestBody, dataset: Any) -> AggregateRequestBody:
     """DATA-13 : métriques nommées puis filtre du dataset (prioritaire sur la requête).
     Duck-typé (`dataset` vient d'app.configs, plus haut dans le contrat de couches)."""
     request = resolve_metrics(request, getattr(dataset, "metrics", None) or {})
+    request = resolve_dimensions(request, getattr(dataset, "dimensions", None) or {})
     filters = getattr(dataset, "filters", None) or {}
     if not filters:
         return request
@@ -340,8 +427,14 @@ def _measure_label(m: AggregateMeasure) -> str:
     """
     if m.label:
         return m.label
+    if m.agg == "ratio" and m.numerator is not None and m.denominator is not None:
+        return f"ratio_{_term_label(m.numerator)}_{_term_label(m.denominator)}"
     agg = f"{m.agg}{m.p:g}" if m.agg == "percentile" and m.p is not None else m.agg
     return f"{agg}_{m.field}" if m.field else agg
+
+
+def _term_label(t: AggregateTerm) -> str:
+    return _measure_label(AggregateMeasure(field=t.field, agg=t.agg, p=t.p))
 
 
 def _measures_for(request: AggregateRequestBody) -> list[AggregateMeasure]:
@@ -935,9 +1028,7 @@ def _run_collection_aggregate(
 
     if len(fields) > 1:
         measures = _measures_for(request)
-        measure_cols = ", ".join(
-            f"{_agg_expr(m.agg, m.field, m.p)} AS m{i}" for i, m in enumerate(measures)
-        )
+        measure_cols = ", ".join(f"{_measure_expr(m)} AS m{i}" for i, m in enumerate(measures))
         group_cols = ", ".join(_qi(f) for f in fields)
         order_sql, top = _top_n_sql(request, measures, [_qi(f) for f in fields], group_cols)
         sql = (
@@ -988,9 +1079,7 @@ def _run_collection_aggregate(
         return category_key, _pivot_split(sql_rows, category_key=str(category_key))
 
     measures = _measures_for(request)
-    measure_cols = ", ".join(
-        f"{_agg_expr(m.agg, m.field, m.p)} AS m{i}" for i, m in enumerate(measures)
-    )
+    measure_cols = ", ".join(f"{_measure_expr(m)} AS m{i}" for i, m in enumerate(measures))
     # P25.05 : tri par clé (buckets temporels chronologiques). P25.07 : sans
     # groupBy, pas de GROUP BY — un filtre vide rend UNE ligne (count = 0).
     top = None
