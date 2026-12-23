@@ -62,7 +62,7 @@ def test_heavy_slots_run_in_parallel_and_docker_stays_exclusive(tmp_path):
     env = {**os.environ, "GS_LOCK_DIR": str(tmp_path)}
     # chaque commande consigne son intervalle [début, fin] ; on mesure le recouvrement, pas la durée
     body = (
-        "import time,sys;a=time.time();time.sleep(1);"
+        "import time,sys;a=time.time();time.sleep(2.5);"
         "open(sys.argv[1],'a').write(f'{a} {time.time()}\\n')"
     )
 
@@ -79,3 +79,12 @@ def test_heavy_slots_run_in_parallel_and_docker_stays_exclusive(tmp_path):
 
     assert intervals("heavy", 2)
     assert not intervals("docker", 2)
+
+
+def test_each_slot_gets_its_own_playwright_port(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k != "PW_PORT"} | {"GS_LOCK_DIR": str(tmp_path)}
+    argv = [sys.executable, str(SCRIPT), "--slots", "2", "--max-load", "9999", "--"]
+    cmd = ["sh", "-c", f"sleep 1; echo $PW_PORT >> {tmp_path / 'ports.txt'}"]
+    ps = [subprocess.Popen(argv + cmd, env=env) for _ in range(2)]
+    assert all(p.wait(timeout=30) == 0 for p in ps)
+    assert sorted((tmp_path / "ports.txt").read_text().split()) == ["4290", "4292"]
