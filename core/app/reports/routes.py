@@ -4,7 +4,7 @@ entièrement par les routes génériques /configs (kind="report"), comme pour
 AlertRule/Pipeline ; ce module ne porte que l'unique lecture sur mesure,
 reproduisant GET /alerts/{id}/evaluations."""
 
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -115,7 +115,7 @@ def get_report_runs_route(
         result.append(
             ReportRunStatus(
                 id=run.id,
-                status=job.status if job is not None else "unknown",
+                status=cast(ExportStatus, job.status) if job is not None else "unknown",
                 resultUrl=result_url,
                 error=job.error if job is not None else None,
                 notifiedAt=run.notified_at.isoformat() if run.notified_at else None,

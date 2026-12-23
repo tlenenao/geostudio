@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """OGC API Records Part 1 (OGC 20-004r1) : un item du catalogue = un record GeoJSON."""
 
+from collections.abc import Sequence
+
 from app.catalog.metadata import resolve_inspire_theme, resolve_license
 from app.features.conformance import announced
 from app.items.schemas import ItemRead
@@ -12,7 +14,7 @@ CATALOG_ID = "catalog"
 DATASETS_ID = "datasets"  # I03 : les collections de données, alignées sur STAC et DCAT-AP
 
 
-def _polygon(bbox: list[float]) -> dict:
+def _polygon(bbox: Sequence[float]) -> dict:
     minx, miny, maxx, maxy = bbox
     return {
         "type": "Polygon",

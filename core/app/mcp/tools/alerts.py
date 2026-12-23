@@ -64,15 +64,18 @@ def register(server: FastMCP, session_factory) -> None:
         access_token = get_access_token()
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, access_token)
-            payload = AlertRulePayload(
-                datasetItemId=datasetItemId,
-                query=query,
-                condition=condition,
-                refreshPolicy=refreshPolicy,
-                channels=channels,
-                messageTemplate=messageTemplate,
-                window=window,
-                silencedUntil=silencedUntil,
+            # Dicts bruts de l'outil MCP : validés par pydantic comme un corps REST.
+            payload = AlertRulePayload.model_validate(
+                {
+                    "datasetItemId": datasetItemId,
+                    "query": query,
+                    "condition": condition,
+                    "refreshPolicy": refreshPolicy,
+                    "channels": channels,
+                    "messageTemplate": messageTemplate,
+                    "window": window,
+                    "silencedUntil": silencedUntil,
+                }
             )
             config = BuilderConfig(kind="alert", alert=payload)
             try:

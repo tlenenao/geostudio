@@ -4,6 +4,7 @@ CORE_EXPORT_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête — même patron que app.pipelines.routes)."""
 
 from collections.abc import Callable
+from typing import cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -170,7 +171,9 @@ def get_export_job_route(
     result_url = None
     if job.status == "done" and job.result_key:
         result_url = generate_presigned_get_url(s3, bucket=bucket, key=job.result_key)
-    return ExportJobStatus(id=job.id, status=job.status, resultUrl=result_url, error=job.error)
+    return ExportJobStatus(
+        id=job.id, status=cast(ExportStatus, job.status), resultUrl=result_url, error=job.error
+    )
 
 
 @router.post("/export/jobs/{job_id}/cancel", response_model=ExportJobStatus)
@@ -187,7 +190,9 @@ def cancel_export_job_route(
     ):
         raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     if job.status in ("cancelled", "cancel_requested"):
-        return ExportJobStatus(id=job.id, status=job.status, resultUrl=None, error=job.error)
+        return ExportJobStatus(
+            id=job.id, status=cast(ExportStatus, job.status), resultUrl=None, error=job.error
+        )
     new_status = export_repo.request_cancel(session, job_id=job_id)
     if new_status is None:
         raise ApiError(
@@ -204,4 +209,6 @@ def cancel_export_job_route(
         payload={"status": new_status},
     )
     session.commit()
-    return ExportJobStatus(id=job.id, status=new_status, resultUrl=None, error=None)
+    return ExportJobStatus(
+        id=job.id, status=cast(ExportStatus, new_status), resultUrl=None, error=None
+    )

@@ -7,7 +7,7 @@ Tâche 7, documentée dans le message de commit)."""
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
@@ -307,7 +307,7 @@ def get_purge_status(
         requestedAt=receipt.requested_at.isoformat(),
         completedAt=receipt.completed_at.isoformat() if receipt.completed_at else None,
         counts=receipt.counts,
-        status=receipt.status,
+        status=cast(Literal["pending", "running", "done", "failed"], receipt.status),
         error=receipt.error,
     )
     if receipt.status in ("pending", "running"):

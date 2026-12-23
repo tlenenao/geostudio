@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -143,7 +145,7 @@ def patch_extension(
         # Forme complète en base (exclude_unset tronquerait les valeurs par défaut imbriquées).
         fields["capabilities"] = body.capabilities.model_dump()
     # P08 : capacités v2 cohérentes avec l'état FINAL (contrat, noms déclarés), comme à la création.
-    final = {
+    final: dict[str, Any] = {
         "sdkVersion": ext.sdk_version,
         "events": ext.events,
         "actions": ext.actions,
