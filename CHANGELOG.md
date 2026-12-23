@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **PITR restore drill (O04)** (`scripts/replay/pitr-drill.sh`, job `pitr` of `restore-drill.yml`): weekly
+  point-in-time restore on the real WAL-archiving overlay, from the encrypted archive only; fails if a row written
+  after the target survives.
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights

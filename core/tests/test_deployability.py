@@ -3998,6 +3998,49 @@ def test_restore_drill_runs_on_published_images_by_default():
     assert "DRILL_IMAGE_TAG: edge" in wf
 
 
+PITR_DRILL_SH = REPO / "scripts" / "replay" / "pitr-drill.sh"
+
+
+def test_pitr_drill_refuses_the_reference_project_before_touching_docker(tmp_path):
+    """O04 : le drill PITR détruit son projet ; jamais celui de la stack de référence."""
+    log = tmp_path / "docker.log"
+    _fake(tmp_path / "bin", "docker", f'echo "$*" >>{log}\n')
+    r = subprocess.run(
+        ["bash", str(PITR_DRILL_SH)],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "PITR_DRILL_PROJECT": "geostudio"},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 2 and "refus" in r.stderr
+    assert not log.exists()
+
+
+def test_pitr_drill_replays_the_runbook_on_the_real_overlay_weekly():
+    """O04 : le drill suit le runbook (sauvegarde de base réelle, déchiffrement age, recovery.signal,
+    cible temporelle) sur la vraie surcouche ; une rangée écrite après T doit être absente, et le
+    drill lui-même est falsifiable. Il tourne chaque semaine avec le drill quotidien."""
+    text = PITR_DRILL_SH.read_text()
+    for needle in (
+        "docker-compose.yml:deploy/pitr/docker-compose.pitr.yml",
+        "deploy/pitr/base-backup.sh",
+        "pg-wal-ship once",
+        "age -d -i /key",
+        "recovery.signal",
+        "recovery_target_time",
+        "recovery_target_action = '\\''promote'\\''",
+        "PITR_DRILL_FALSIFY",
+        "down -v",
+    ):
+        assert needle in text, needle
+    runbook = (REPO / "docs/runbooks/2026-12-06-pitr-archivage-wal.md").read_text()
+    assert "scripts/replay/pitr-drill.sh" in runbook
+    assert "non couverte par le drill hebdomadaire" not in runbook
+    wf = yaml.safe_load((REPO / ".github/workflows/restore-drill.yml").read_text())
+    steps = wf["jobs"]["pitr"]["steps"]
+    assert any(s.get("run", "").startswith("scripts/replay/pitr-drill.sh") for s in steps)
+    assert any("notify-drill-failure.sh" in s.get("run", "") and s.get("if") == "failure()" for s in steps)
+
+
 # ─── SEC-02 : moindre privilège en base (v0.4, couloir D) ───────────────────────
 
 SUPERUSER_CLIENTS = {"postgis", "db-init", "keycloak-db-check", "backup"}
