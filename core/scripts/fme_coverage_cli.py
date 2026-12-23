@@ -38,7 +38,6 @@ QGIS_ALGORITHMS: dict[str, dict] = json.loads(
 
 _VALID_STATUSES = {
     "implemented",
-    "planned_duckdb",
     "planned_gdal",
     "planned_pdal",
     "planned_rust",

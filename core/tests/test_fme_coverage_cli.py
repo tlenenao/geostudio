@@ -47,12 +47,13 @@ def test_load_rows_parses_valid_jsonl(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "status", ["not_a_real_status", "planned_otb", "unknown", "license_blocked"]
+    "status", ["not_a_real_status", "planned_otb", "unknown", "license_blocked", "planned_duckdb"]
 )
 def test_load_rows_rejects_unknown_coverage_status(tmp_path, status):
     """E02 : la piste Orfeo ToolBox est close (3 lignes reclassées out_of_scope) —
     `planned_otb` n'est plus un statut admis. E03 : les 3 `unknown` sont tranchés,
-    le statut disparaît. E04 : idem pour les 10 `license_blocked`."""
+    le statut disparaît. E04 : idem pour les 10 `license_blocked`. E01 : la piste
+    « planned_duckdb » est close (5 lignes reclassées out_of_scope)."""
     path = tmp_path / "matrice.jsonl"
     _write_jsonl(
         path,
@@ -362,3 +363,15 @@ def test_committed_matrix_e05_restored_rows_exist_and_others_are_justified():
     # absent de l'environnement — shapely (GEOS) triangule, il ne justifie aucun retrait.
     for r in removed:
         assert "Delaunay" not in r.notes.split("E05 2026-12-23")[-1], r.fme_transformer
+
+
+def test_committed_matrix_has_no_planned_duckdb():
+    """E01 : la matrice committée se charge avec les statuts admis (aucun `planned_duckdb`)."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    assert not [r for r in rows if r.coverage_status == "planned_duckdb"]
+    assert {r.fme_transformer for r in rows if r.coverage_status == "out_of_scope"} >= {
+        "PythonCaller",
+        "HDFSConnector",
+        "TrimbleConnectConnector",
+    }
