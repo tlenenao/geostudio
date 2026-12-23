@@ -75,3 +75,20 @@ def test_workflow_publishes_the_board_and_alerts_on_red():
     notify = wf["jobs"]["notify"]
     assert "needs.journeys.result != 'success'" in notify["if"]
     assert any("notify-drill-failure.sh" in s.get("run", "") for s in notify["steps"])
+
+
+def test_gh_failure_degrades_the_board_without_failing_the_run(tmp_path):
+    # Le board ne fait que rendre compte : V10/V13 lisent la conclusion du run entier, un échec
+    # transitoire de gh ne doit pas transformer une nuit verte en run rouge.
+    def gh(args):
+        raise B["G"]["GhError"]("gh run list a échoué : HTTP 502")
+
+    out = tmp_path / "board.md"
+    assert B["main"](["--current", "success", "--out", str(out)], gh=gh, now=NOW) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "indisponible" in text and "HTTP 502" in text
+
+
+def test_board_job_never_fails_the_workflow_run():
+    wf = yaml.safe_load((REPO / ".github/workflows/nightly-journeys.yml").read_text())
+    assert wf["jobs"]["board"]["continue-on-error"] is True

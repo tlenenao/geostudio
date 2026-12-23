@@ -62,7 +62,16 @@ def main(argv: list[str] | None = None, *, gh=None, now: dt.datetime | None = No
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     now = now or dt.datetime.now(dt.UTC)
-    runs = G["workflow_runs"](gh or G["gh_cli"], WORKFLOW, branch="main", event="schedule")
+    try:
+        runs = G["workflow_runs"](gh or G["gh_cli"], WORKFLOW, branch="main", event="schedule")
+    except G["GhError"] as exc:
+        # Le board rend compte sans peser sur la porte : V10/V13 lisent la conclusion du run
+        # entier, un échec de gh (502, quota) ne doit pas rougir une nuit verte.
+        report = f"# Suivi des nocturnes des parcours\n\nHistorique indisponible : {exc}\n"
+        sys.stdout.write(report)
+        if args.out:
+            Path(args.out).write_text(report, encoding="utf-8")
+        return 0
     if args.current:
         runs.append(
             {

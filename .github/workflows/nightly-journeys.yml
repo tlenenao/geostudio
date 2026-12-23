@@ -68,6 +68,9 @@ jobs:
   board:
     needs: journeys
     if: always()
+    # V10/V13 lisent la conclusion du run entier : un board en échec (checkout, gh) ne doit
+    # jamais rougir une nuit dont les parcours sont verts.
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
