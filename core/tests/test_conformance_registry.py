@@ -30,12 +30,14 @@ def test_pytest_evidence_exists_and_names_the_class():
 
 
 def test_removed_classes_are_never_announced():
-    every = {uri for s in ("features", "tiles", "stac", "records") for uri in announced(s)}
+    every = {
+        uri for s in ("features", "tiles", "stac", "records", "processes") for uri in announced(s)
+    }
     assert not (every & REMOVED_CLASSES)
 
 
 def test_no_class_is_announced_twice_on_the_same_surface():
-    for s in ("features", "tiles", "stac", "records"):
+    for s in ("features", "tiles", "stac", "records", "processes"):
         assert len(announced(s)) == len(set(announced(s))), s
 
 

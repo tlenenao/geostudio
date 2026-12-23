@@ -2222,6 +2222,16 @@
     "upload_thumbnail"
    ],
    [
+    "/v1/jobs/{job_id}",
+    "GET",
+    "get_job_status"
+   ],
+   [
+    "/v1/jobs/{job_id}/results",
+    "GET",
+    "get_job_results"
+   ],
+   [
     "/v1/map-icons",
     "GET",
     "list_map_icons"
@@ -2395,6 +2405,21 @@
     "/v1/pipelines/{item_id}/webhook-tokens/{token_id}",
     "DELETE",
     "delete_webhook_token_route"
+   ],
+   [
+    "/v1/processes",
+    "GET",
+    "list_processes"
+   ],
+   [
+    "/v1/processes/{process_id}",
+    "GET",
+    "describe_process"
+   ],
+   [
+    "/v1/processes/{process_id}/execution",
+    "POST",
+    "execute_process"
    ],
    [
     "/v1/public/configs/by-item/{item_id}",

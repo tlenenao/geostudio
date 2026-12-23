@@ -12,7 +12,7 @@ STAC, Records et OWS lisent ce module, jamais l'inverse."""
 from dataclasses import dataclass
 from typing import Literal
 
-Surface = Literal["features", "tiles", "stac", "records"]
+Surface = Literal["features", "tiles", "stac", "records", "processes"]
 
 _F1 = "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf"
 _F2 = "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf"
@@ -23,6 +23,7 @@ _T1 = "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf"
 _TMS = "http://www.opengis.net/spec/tms/2.0/conf"
 _STAC = "https://api.stacspec.org/v1.0.0"
 _REC = "http://www.opengis.net/spec/ogcapi-records-1/1.0/conf"
+_PROC = "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf"
 
 ETS_FEATURES = "ets:ogcapi-features-1.0"
 ETS_TILES = "ets:ogcapi-tiles-1.0"
@@ -77,6 +78,13 @@ REGISTRY: tuple[ConformanceClass, ...] = (
     ConformanceClass(f"{_REC}/json", "records", "pytest:tests/test_records_routes.py"),
     ConformanceClass(f"{_F1}/core", "records", "pytest:tests/test_records_routes.py"),
     ConformanceClass(f"{_F1}/geojson", "records", "pytest:tests/test_records_routes.py"),
+    # Processes Part 1 (I01) : annoncées seulement quand CORE_ETL_ENABLED monte les routes ;
+    # ets-ogcapi-processes10 jamais jouée ici (preuve pytest, ADR 0032).
+    ConformanceClass(f"{_PROC}/core", "processes", "pytest:tests/test_ogc_processes.py"),
+    ConformanceClass(
+        f"{_PROC}/ogc-process-description", "processes", "pytest:tests/test_ogc_processes.py"
+    ),
+    ConformanceClass(f"{_PROC}/json", "processes", "pytest:tests/test_ogc_processes.py"),
 )
 
 # Annoncées en v0.2 puis retirées (ADR 0032) : implémentation partielle (ACCENTI absent ;

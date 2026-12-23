@@ -83,3 +83,12 @@ zéro PASS, ou plus de SKIP que de PASS (cas « 3 PASS + 40 SKIP » du premier p
 - Le cache de tuiles (GEO-06) a une porte P4 **non attestée** (mesure indicative 10^5, `Tiles bench` jamais joué).
 - Aucune ETS publiée pour Records : preuve pytest ; WFS 2.0, cql2-json, STAC 1.1, TMS supplémentaires et PMTiles
   restent des frontières gelées.
+
+## Amendement I01 (2026-12-23) : OGC API Processes Part 1
+
+Quand `CORE_ETL_ENABLED` monte les pipelines, `/conformance` annonce Processes `core`,
+`ogc-process-description` et `json` (surface `processes` du registre). Preuve : `pytest:tests/test_ogc_processes.py`
+(l'ETS `ets-ogcapi-processes10` n'est pas jouée par `ogc-conformance.sh`). Exécution **asynchrone seule**
+(`async-execute`) ; non annoncées : `job-list`, `dismiss`, `callback`, `oas30` (le document `/v1/api` reste celui
+des Features). Les processus sont les pipelines lisibles par l'appelant, jamais anonymes : aucune exposition
+nouvelle (mêmes gardes que `/pipelines/{id}/run`).

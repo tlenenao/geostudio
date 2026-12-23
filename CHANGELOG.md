@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OGC API Processes (I01)**: with `CORE_ETL_ENABLED`, every readable pipeline is an asynchronous process
+  (`GET /v1/processes`, `GET /v1/processes/{process_id}`, `POST /v1/processes/{process_id}/execution` → 201 +
+  `Location: /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}/results`); run parameters are the
+  inputs, the job is a pipeline run (same guards as `POST /v1/pipelines/{item_id}/run`). `/conformance` announces
+  Processes `core`, `ogc-process-description` and `json` (pytest evidence, ADR 0032); new error codes
+  `job_failed`, `job_result_not_ready`; `ApiError` may carry an RFC 7807 `type` (OGC exception URIs).
 - **Data quality score and trend (K08)**: a finished quality report carries `score` (% of features that break
   no `constraint`/`batch` rule) and `GET /v1/collections/{collection_id}/quality-score` returns the latest score,
   the previous one, the trend (`up`/`down`/`stable`) and the chronological history, never mixing masked and

@@ -235,7 +235,9 @@ class ErrorCode(StrEnum):
     JOB_ALREADY_FINISHED_CANNOT_BE_CANCELLED = "job_already_finished_cannot_be_cancelled"
     JOB_DE_G_OCODAGE_INTROUVABLE = "job_de_g_ocodage_introuvable"
     JOB_IS_CANNOT_BE_CANCELLED = "job_is_cannot_be_cancelled"
+    JOB_FAILED = "job_failed"
     JOB_NOT_FOUND = "job_not_found"
+    JOB_RESULT_NOT_READY = "job_result_not_ready"
     LA_VERSION_N_EST_PLUS_VALIDE_ET_NE_PEUT_PAS_TRE_RESTAUR_E = (
         "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e"
     )

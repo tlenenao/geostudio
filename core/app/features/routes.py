@@ -174,6 +174,14 @@ def landing_page(request: Request):
                 "href": f"{v1}/tileMatrixSets",
             }
         )
+    if getattr(request.app.state, "ogc_processes_enabled", False):  # I01
+        body["links"].append(
+            {
+                "rel": "http://www.opengis.net/def/rel/ogc/1.0/processes",
+                "type": "application/json",
+                "href": f"{v1}/processes",
+            }
+        )
     return body
 
 
@@ -194,7 +202,12 @@ def api_definition(request: Request):
 @router.get("/conformance")
 def conformance(request: Request):
     tiles = getattr(request.app.state, "ogc_tiles_enabled", False)
-    return {"conformsTo": announced("features") + (announced("tiles") if tiles else [])}
+    processes = getattr(request.app.state, "ogc_processes_enabled", False)
+    return {
+        "conformsTo": announced("features")
+        + (announced("tiles") if tiles else [])
+        + (announced("processes") if processes else [])
+    }
 
 
 def get_features_repo():  # overridable en test
