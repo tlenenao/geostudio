@@ -216,6 +216,18 @@ def test_tiles_bench_runs_weekly_with_the_p4_gate():
     assert "${{" not in runs  # entrées libres jamais réinjectées dans un run:
 
 
+def test_contributor_cold_start_pulls_through_the_mirror_without_token():
+    """R08 : `make test-db` construit deploy/postgis (base Docker Hub) ; un pull anonyme
+    depuis un runner partagé finit en 429. Miroir sans jeton : `make` enveloppe npm/uv,
+    invisibles pour la garde #298 (test_supply_chain_guards), donc aucune session à fermer."""
+    steps = _load("contributor-cold-start.yml")["jobs"]["cold-start"]["steps"]
+    uses = [str(s.get("uses", "")) for s in steps]
+    mirror = uses.index("./.github/actions/docker-mirror")
+    test_db = next(i for i, s in enumerate(steps) if "make test-db" in s.get("run", ""))
+    assert mirror < test_db
+    assert not (steps[mirror].get("with") or {}).get("dockerhub-token")
+
+
 def test_release_freeze_job_checks_the_floor_range():
     job = _load("ci.yml")["jobs"]["release-freeze"]
     steps = job["steps"]

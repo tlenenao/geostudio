@@ -101,3 +101,22 @@ Défauts corrigés (chacun aurait fait échouer le premier run sur runner) :
 
 Restent à constater sur runner (propriétaire, après retag v0.6.0 avec images) :
 `gh workflow run cold-install.yml --ref main -f tag=v0.6.0`, puis le premier `Upgrade test`.
+
+## Rejeu local de REV-485/492 : banc agentique, démarrage à froid, tuiles (R08, 2026-12-23)
+
+Aucun run GitHub déclenché ; rien n'est dit « qualifié ». Chaque workflow est rejoué avec ses
+commandes exactes et un environnement réduit à celui du job (`env -i`), base jetable dans le
+conteneur du couloir (PostGIS 16, `CREATE EXTENSION postgis` fait à la main : sur runner,
+`POSTGRES_DB` le fait).
+
+| Workflow | Verdict local | Constat |
+|---|---|---|
+| `agentic-bench.yml` | **plomberie verte** | `alembic upgrade head` avec le seul `DATABASE_URL` du job ; `scripts/ci/agentic-bench.sh vllm` contre un faux point d'accès OpenAI-compatible local (`BENCH_LLM_ALLOW_PRIVATE=true`) : garde d'egress franchie, 53 outils MCP envoyés, 40 tâches jouées, JSON écrit ; `report hosted.json vllm.json --floor 0.85` → tableau + « rouge », code 1. Le faux fournisseur répond sans outil : 1/40, attendu. Aucun taux réel mesuré (secrets `BENCH_*` absents, REV-484) |
+| `contributor-cold-start.yml` | **vert hors `make test-db`** | clone neuf : `make setup` 67 s (caches chauds), `make test-core MOD=items` 108 passés en 148 s (budget 600 s). `make test-db` non rejoué (conteneur `gs-test-db` hors du couloir). **Défaut corrigé** : le job construisait `deploy/postgis` (base Docker Hub) sans `docker-mirror`, seul workflow dans ce cas avec `helm-chart` → 429 probable sur runner partagé. Miroir ajouté **sans jeton** : `make` enveloppe npm/uv, la garde #298 ne verrait pas une session ouverte. Garde : `test_contributor_cold_start_pulls_through_the_mirror_without_token` |
+| `tiles-bench.yml` | **plomberie verte, P4 rouge (indicatif)** | `measure_tiles.py --rows 1000000 --gate` de bout en bout en 58 s ; machine chargée (load ~5 sur 8 cœurs) : froide p95 607 ms (z0 = 1,4 s, z2 = 1,1 s, z5 = 0,6 s ; z8-14 < 210 ms), cache p95 45 ms, 44,1 req/s, 0 × 503. Les zooms 0-5 dépassent 250 ms d'un facteur 2 à 5 : peu probable que la seule charge l'explique, P4 risque d'échouer aussi sur runner |
+
+Restent à constater sur runner (propriétaire) : `gh workflow run tiles-bench.yml --ref main`
+(sûr, sans secret) et `gh workflow run contributor-cold-start.yml --ref main` (après fusion de
+ce correctif dans `main`) ; `agentic-bench.yml` seulement après pose des secrets `BENCH_*`.
+WMS 1.3 (12 échecs) non rejoué : l'artefact `conformance-results` corrigé le 2026-12-22 doit
+d'abord être publié par un run `ogc-conformance` sur `dev`.
