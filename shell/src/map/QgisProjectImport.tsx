@@ -96,10 +96,11 @@ export default function QgisProjectImport({
 
   return (
     <div className="pt-2 text-xs">
-      <label className="flex items-center gap-1">
+      <label className="flex flex-col gap-1">
         {t("qgisImport.label")}
         <FileInput
           accept=".qgs"
+          className="max-w-full"
           data-testid="qgis-import-input"
           onChange={(e) => {
             const f = e.target.files?.[0];
