@@ -59,6 +59,7 @@ test("getDatasetConfig reads the dataset payload from the by-item config", async
     reactsToExtent: false,
     crossFilterLinks: [],
     metrics: {},
+    dimensions: {}, // DATA-13 : défaut appliqué à la lecture
     filters: {},
     sourcePipelineId: null,
   });

@@ -85,6 +85,8 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "guides.notesDeVersion10": "GeoStudio 1.0 release notes",
   "guides.pipelines": "Automating with pipelines",
   "guides.webhooksSignature": "Verifying outgoing webhook signatures",
+  "guides.limitesEtValidation": "Input limits and validation",
+  "guides.televersements": "Uploads: types, sizes, rejected files",
   "topbar.actions": "Actions",
   "topbar.help": "Help",
 

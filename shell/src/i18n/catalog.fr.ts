@@ -96,6 +96,8 @@ export const fr = {
   "guides.notesDeVersion10": "Notes de version GeoStudio 1.0",
   "guides.pipelines": "Automatiser avec les pipelines",
   "guides.webhooksSignature": "Vérifier la signature des webhooks sortants",
+  "guides.limitesEtValidation": "Limites et validation des entrées",
+  "guides.televersements": "Téléversements : types, tailles, fichiers refusés",
   "topbar.actions": "Actions",
   "topbar.help": "Aide",
 
