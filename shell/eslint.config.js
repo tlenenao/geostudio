@@ -232,8 +232,20 @@ export default tseslint.config(
           patterns: [
             { group: ["react", "react-dom", "react/*", "react-dom/*", "@tanstack/*"] },
             {
-              group: ["**/builder/widgets/*", "!**/builder/widgets/sanitizeMarkdown"],
-              message: "Seul sanitizeMarkdown est importable de builder/widgets.",
+              group: [
+                "**/builder/widgets/*",
+                "!**/builder/widgets/sanitizeMarkdown",
+                "!**/builder/widgets/form",
+                "**/builder/widgets/form/*",
+                "!**/builder/widgets/form/formLogic",
+              ],
+              message:
+                "Seuls sanitizeMarkdown et form/formLogic (sans React) sont importables de builder/widgets.",
+            },
+            {
+              // Le répertoire `form` lui-même (index React) reste interdit.
+              regex: "builder/widgets/form(/index)?$",
+              message: "form/index enregistre le widget React : importer form/formLogic.",
             },
             { group: ["**/builder/AppRenderer*"] },
           ],

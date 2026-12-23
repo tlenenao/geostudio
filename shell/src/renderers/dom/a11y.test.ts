@@ -85,4 +85,61 @@ describe("renderer DOM, accessibilité (ADR 0042 § 7)", () => {
     await user.tab();
     expect(document.activeElement?.textContent).toBe("après");
   });
+
+  it("widgets à effet (P05) : aucune violation axe, ordre de tabulation des contrôles", async () => {
+    const container = document.createElement("main");
+    document.body.append(container);
+    document.documentElement.lang = "fr";
+    const fields = [
+      { name: "nom", type: "string", label: "Nom", order: 0, hidden: false, required: true },
+      { name: "ok", type: "boolean", label: "Vérifié", order: 1, hidden: false, required: false },
+      {
+        name: "etat",
+        type: "enum",
+        label: "État",
+        order: 2,
+        hidden: false,
+        required: false,
+        values: ["a"],
+      },
+    ];
+    const effectful: DomDocument = {
+      layout: {
+        items: [
+          { id: "b", x: 0, y: 0, w: 2, h: 1, widget: "button", props: { label: "Site" } },
+          { id: "f", x: 0, y: 1, w: 4, h: 6, widget: "form", props: { dataSourceId: "s", fields } },
+        ],
+      },
+    };
+    renderDocument(container, effectful, {
+      manifests,
+      data: {},
+      locale: "fr",
+      effects: { openUrl: () => {}, writeFeatures: () => Promise.resolve() },
+    });
+    const user = userEvent.setup();
+    // Résumé d'erreurs et message par champ inclus dans l'audit.
+    await user.click(container.querySelector('button[type="submit"]')!);
+    const { violations } = await axe.run(document.body);
+    const blocking = violations
+      .filter((v) => v.impact === "critical" || v.impact === "serious")
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`);
+    expect(blocking).toEqual([]);
+    (document.activeElement as HTMLElement).blur();
+    const order: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      await user.tab();
+      const a = document.activeElement!;
+      order.push(a.getAttribute("aria-label") ?? a.textContent ?? "");
+    }
+    expect(order).toEqual([
+      "Site",
+      "Nom",
+      "Nom",
+      "Vérifié",
+      "État",
+      "Enregistrer",
+      "Réinitialiser",
+    ]);
+  });
 });

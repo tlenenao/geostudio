@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import "../../i18n/domains/widgets";
 import { renderDocument, type DomDocument, type DomManifest } from "./renderDocument";
 
@@ -173,5 +174,170 @@ describe("renderDocument (DOM sans framework, ADR 0042 § 6)", () => {
     renderDocument(container, d, { manifests, data: {}, locale: "fr" });
     renderDocument(container, d, { manifests, data: {}, locale: "fr" });
     expect(container.querySelectorAll("gs-dom-text")).toHaveLength(1);
+  });
+});
+
+// P05 (ADR 0042 § 8) : widgets à effet, rendus seulement si l'hôte fournit chaque effet déclaré.
+describe("renderDocument, widgets à effet", () => {
+  const FIELDS = [
+    { name: "nom", type: "string", label: "Nom", order: 0, hidden: false, required: true },
+    {
+      name: "pop",
+      type: "integer",
+      label: "Pop",
+      order: 1,
+      hidden: false,
+      required: false,
+      min: 0,
+    },
+    { name: "ok", type: "boolean", label: "Vérifié", order: 2, hidden: false, required: false },
+    {
+      name: "motif",
+      type: "string",
+      label: "Motif",
+      order: 3,
+      hidden: false,
+      required: false,
+      visibleWhen: "ok == true",
+    },
+    { name: "secret", type: "string", label: "Caché", order: 4, hidden: true, required: false },
+  ];
+  const form = {
+    widget: "form",
+    props: { dataSourceId: "s", fields: FIELDS, submitLabel: "Créer" },
+  };
+
+  function mount(d: DomDocument, effects: Record<string, unknown>) {
+    const container = document.createElement("div");
+    document.body.replaceChildren(container);
+    renderDocument(container, d, { manifests, data: {}, locale: "fr", effects });
+    return container;
+  }
+
+  it("sans l'effet déclaré fourni par l'hôte : emplacement étiqueté (échec fermé)", () => {
+    const c = mount(doc(form, { widget: "button", props: { label: "Go" } }), {
+      openUrl: vi.fn(),
+    });
+    const notes = [...c.querySelectorAll('[role="note"]')].map((n) => n.textContent);
+    expect(notes).toEqual(["Composant non disponible : Formulaire"]);
+    expect(c.querySelector("gs-dom-button button")?.textContent).toBe("Go");
+  });
+
+  it("formulaire hors sous-ensemble DOM (géométrie, pièce jointe, mobile) : emplacement étiqueté", () => {
+    const writeFeatures = vi.fn();
+    const c = mount(
+      doc(
+        { widget: "form", props: { dataSourceId: "s", fields: FIELDS, geometryType: "Point" } },
+        {
+          widget: "form",
+          props: {
+            dataSourceId: "s",
+            fields: [{ name: "f", type: "attachment", label: "F", order: 0, hidden: false }],
+          },
+        },
+        { widget: "form", props: { dataSourceId: "s", fields: FIELDS, mobile: true } },
+        { widget: "form", props: { fields: FIELDS } },
+      ),
+      { writeFeatures },
+    );
+    expect(c.querySelectorAll('[role="note"]')).toHaveLength(4);
+    expect(c.querySelector("form")).toBeNull();
+  });
+
+  it("bouton : ouvre seulement une URL sûre, par l'effet de l'hôte", async () => {
+    const openUrl = vi.fn();
+    const c = mount(
+      doc(
+        { widget: "button", props: { label: "Site", href: "https://ex.org" } },
+        { widget: "button", props: { label: "Piège", href: "javascript:alert(1)" } },
+      ),
+      { openUrl },
+    );
+    const [ok, bad] = [...c.querySelectorAll("button")];
+    expect(ok.getAttribute("aria-label")).toBe("Site");
+    const user = userEvent.setup();
+    await user.click(ok);
+    await user.click(bad);
+    expect(openUrl.mock.calls).toEqual([["https://ex.org"]]);
+  });
+
+  it("un effet fourni par l'hôte mais non déclaré par le manifeste n'est jamais servi", async () => {
+    const openUrl = vi.fn();
+    const container = document.createElement("div");
+    document.body.replaceChildren(container);
+    const undeclared = {
+      ...manifests,
+      button: {
+        ...manifests.button,
+        capabilities: { ...manifests.button.capabilities, effects: [] },
+      },
+    };
+    renderDocument(
+      container,
+      doc({ widget: "button", props: { label: "Site", href: "https://ex.org" } }),
+      {
+        manifests: undeclared,
+        data: {},
+        locale: "fr",
+        effects: { openUrl },
+      },
+    );
+    await userEvent.setup().click(container.querySelector("button")!);
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
+  it("formulaire : champs, pertinence, validation, envoi par l'effet puis remise à zéro", async () => {
+    const writeFeatures = vi.fn().mockResolvedValue(undefined);
+    const c = mount(doc(form), { writeFeatures });
+    const f = c.querySelector("gs-dom-form form")!;
+    expect(f.getAttribute("role")).toBe("form");
+    expect(f.getAttribute("aria-label")).toBe("Formulaire");
+    expect(c.querySelector("#field-secret")).toBeNull();
+    const motif = c.querySelector("#field-motif")!.closest("label")!;
+    expect(motif.hidden).toBe(true);
+    const user = userEvent.setup();
+
+    await user.click(c.querySelector('button[type="submit"]')!);
+    expect(writeFeatures).not.toHaveBeenCalled();
+    const alert = c.querySelector('[role="alert"]')!;
+    expect(alert.getAttribute("aria-label")).toBe("1 champ à corriger");
+    expect(document.activeElement?.id).toBe("field-nom");
+    expect(c.querySelector("#field-nom")!.getAttribute("aria-invalid")).toBe("true");
+
+    await user.type(c.querySelector("#field-nom")!, "Lyon");
+    await user.type(c.querySelector("#field-pop")!, "12");
+    await user.click(c.querySelector("#field-ok")!);
+    expect(motif.hidden).toBe(false);
+    await user.click(c.querySelector('button[type="submit"]')!);
+    expect(writeFeatures).toHaveBeenCalledTimes(1);
+    const [input] = writeFeatures.mock.calls[0] as [Record<string, unknown>];
+    expect(input).toMatchObject({
+      dataSourceId: "s",
+      feature: { type: "Feature", properties: { nom: "Lyon", pop: 12, ok: true }, geometry: null },
+    });
+    expect(typeof input.idempotencyKey).toBe("string");
+    await vi.waitFor(() =>
+      expect((c.querySelector("#field-nom") as HTMLInputElement).value).toBe(""),
+    );
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("formulaire : erreurs serveur par champ, sinon message générique ; clé conservée", async () => {
+    const writeFeatures = vi
+      .fn()
+      .mockRejectedValueOnce({ errors: [{ field: "nom", message: "déjà pris" }] })
+      .mockRejectedValueOnce(new Error("boom"));
+    const c = mount(doc(form), { writeFeatures });
+    const user = userEvent.setup();
+    await user.type(c.querySelector("#field-nom")!, "Lyon");
+    await user.click(c.querySelector('button[type="submit"]')!);
+    await vi.waitFor(() => expect(c.textContent).toContain("déjà pris"));
+    expect(document.activeElement?.id).toBe("field-nom");
+    await user.click(c.querySelector('button[type="submit"]')!);
+    await vi.waitFor(() => expect(c.textContent).toContain("Échec de l'enregistrement."));
+    const keys = writeFeatures.mock.calls.map(
+      (call) => (call[0] as { idempotencyKey: string }).idempotencyKey,
+    );
+    expect(keys[0]).toBe(keys[1]);
   });
 });
