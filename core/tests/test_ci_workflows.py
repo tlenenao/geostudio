@@ -296,6 +296,10 @@ def test_e2e_flaky_replays_nightly_and_proposes_quarantine():
     assert "--repeat-each=" in runs and "--reporter=json" in runs
     assert "scripts/detect-flaky-e2e.mjs" in runs
     assert "${{" not in runs
+    # Le code de sortie du script (1 = instables, exception = rapport cassé) doit survivre au
+    # `| tee` : sans `shell: bash` (-eo pipefail), le défaut `bash -e` garde celui de tee.
+    detect = next(s for s in steps if "detect-flaky-e2e.mjs" in s.get("run", ""))
+    assert detect.get("shell") == "bash" or "pipefail" in detect["run"]
     notify = wf["jobs"]["notify"]
     assert "schedule" in notify["if"] and notify["permissions"]["issues"] == "write"
     assert "notify-drill-failure.sh" in " ".join(s.get("run", "") for s in notify["steps"])

@@ -51,3 +51,37 @@ test("un même titre dans deux fichiers reste deux propositions distinctes", () 
     ["e2e/a.spec.ts", "e2e/b.spec.ts"],
   );
 });
+
+test("rouge constant sur un projet, vert sur l'autre : rien à proposer (jugé par projet)", () => {
+  // touch-map.spec.ts tourne sous mobile-touch ET tablet-touch : le rapport fusionne les projets.
+  const r = report({
+    file: "touch-map.spec.ts",
+    title: "pince",
+    tests: [
+      ...["passed", "passed"].map((s) => ({
+        projectName: "mobile-touch",
+        results: [{ status: s }],
+      })),
+      ...["failed", "failed"].map((s) => ({
+        projectName: "tablet-touch",
+        results: [{ status: s }],
+      })),
+    ],
+  });
+  assert.deepEqual(flakyProposals(r, { today: "2026-12-23", quarantined: [] }), []);
+});
+
+test("instable sur deux projets : une seule proposition par fichier et titre", () => {
+  const r = report({
+    file: "touch-map.spec.ts",
+    title: "pince",
+    tests: ["mobile-touch", "tablet-touch"].flatMap((p) =>
+      ["passed", "failed"].map((s) => ({ projectName: p, results: [{ status: s }] })),
+    ),
+  });
+  const out = flakyProposals(r, { today: "2026-12-23", quarantined: [] });
+  assert.deepEqual(
+    out.map((e) => e.reason),
+    ["instable au rejeu nocturne : 2 échec(s) sur 4"],
+  );
+});

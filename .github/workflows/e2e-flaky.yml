@@ -39,7 +39,10 @@ jobs:
       # vrai défaut que la CI voit déjà, seul l'instable est proposé en quarantaine.
       - name: Rejeu de la suite (3 répétitions par test)
         run: npx playwright test --repeat-each=3 --reporter=json > flaky-report.json || true
+      # shell: bash => -eo pipefail : sans lui, `| tee` masque la sortie 1 (instables) et
+      # l'exception d'un rapport cassé, le job finit vert et notify ne part jamais.
       - name: Instables et quarantaine proposée
+        shell: bash
         run: node scripts/detect-flaky-e2e.mjs flaky-report.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

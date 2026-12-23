@@ -21,27 +21,37 @@ function* specs(suites) {
 
 export function flakyProposals(report, { today, quarantined }) {
   const seen = new Set(quarantined.map((q) => `${q.file}\0${q.title}`));
+  // Compté par projet : un même spec tourne sous plusieurs projets (touch-map.spec.ts sous
+  // mobile-touch ET tablet-touch) et le rapport les fusionne ; vert ici + rouge là n'est pas instable.
   const runs = new Map();
-  for (const spec of specs(report.suites)) {
-    const key = `e2e/${spec.file}\0${spec.title}`;
-    const r = runs.get(key) ?? { file: `e2e/${spec.file}`, title: spec.title, ok: 0, ko: 0 };
-    for (const t of spec.tests)
+  for (const spec of specs(report.suites))
+    for (const t of spec.tests) {
+      const key = `e2e/${spec.file}\0${spec.title}\0${t.projectName ?? ""}`;
+      const r = runs.get(key) ?? { file: `e2e/${spec.file}`, title: spec.title, ok: 0, ko: 0 };
       for (const res of t.results) {
         if (res.status === "passed") r.ok++;
         else if (FAILED.has(res.status)) r.ko++;
       }
-    runs.set(key, r);
+      runs.set(key, r);
+    }
+  // Une proposition par fichier+titre (clé de quarantaine), cumulée sur les projets instables.
+  const flaky = new Map();
+  for (const r of runs.values()) {
+    const key = `${r.file}\0${r.title}`;
+    if (!r.ok || !r.ko || seen.has(key)) continue;
+    const f = flaky.get(key) ?? { file: r.file, title: r.title, ok: 0, ko: 0 };
+    f.ok += r.ok;
+    f.ko += r.ko;
+    flaky.set(key, f);
   }
-  return [...runs.entries()]
-    .filter(([key, r]) => r.ok && r.ko && !seen.has(key))
-    .map(([, r]) => ({
-      file: r.file,
-      title: r.title,
-      owner: "",
-      since: today,
-      ticket: "",
-      reason: `instable au rejeu nocturne : ${r.ko} échec(s) sur ${r.ok + r.ko}`,
-    }));
+  return [...flaky.values()].map((r) => ({
+    file: r.file,
+    title: r.title,
+    owner: "",
+    since: today,
+    ticket: "",
+    reason: `instable au rejeu nocturne : ${r.ko} échec(s) sur ${r.ok + r.ko}`,
+  }));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
