@@ -99,7 +99,10 @@ EOF
   # sorti en 1 dès le lancement) : un seul nouvel essai sur un conteneur recréé suffit.
   start_rabbit() {
     docker rm -f "$PREFIX-nosql-mq-rabbit" >/dev/null 2>&1 || true
+    # Cookie fourni : l'entrypoint l'écrit lui-même avec les bons droits au lieu de lire un
+    # fichier hérité du volume (cause probable du « eacces », reproductible seulement en CI).
     docker run -d --name "$PREFIX-nosql-mq-rabbit" -p 5671:5671 \
+      -e RABBITMQ_ERLANG_COOKIE=gs-real-services-cookie \
       -v "$DIR:/certs:ro" -v "$DIR/rabbitmq.conf:/etc/rabbitmq/conf.d/90-gs.conf:ro" \
       rabbitmq:4.1.8 >/dev/null
   }

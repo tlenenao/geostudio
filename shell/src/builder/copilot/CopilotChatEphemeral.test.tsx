@@ -64,7 +64,7 @@ describe("CopilotChat — rendu éphémère (ADR 0043 § 3, B11)", () => {
   it("rend le document validé par AppRenderer en preview, dans une région nommée par la réponse", async () => {
     const onClientOps = await ask(dashboard("text"));
     const region = screen.getByRole("region", { name: "Voici les indicateurs" });
-    expect(within(region).getByText("Réponse rendue")).toBeInTheDocument();
+    expect(await within(region).findByText("Réponse rendue")).toBeInTheDocument();
     // preview : aucune poignée d'édition
     expect(within(region).queryByRole("button", { name: /supprimer|dupliquer/i })).toBeNull();
     expect(onClientOps).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe("CopilotChat — rendu éphémère (ADR 0043 § 3, B11)", () => {
     doc.layout.items[0].props.text = payload;
     await ask(doc);
     const region = screen.getByRole("region", { name: "Voici les indicateurs" });
-    expect(within(region).getByText(payload)).toBeInTheDocument();
+    expect(await within(region).findByText(payload)).toBeInTheDocument();
     expect(region.querySelector("script, img, a[href^='javascript']")).toBeNull();
   });
 
