@@ -117,6 +117,17 @@ function toolLabelKey(tool: string): MessageKey {
   return Object.hasOwn(TOOL_LABEL_KEYS, tool) ? TOOL_LABEL_KEYS[tool] : "copilot.toolGeneric";
 }
 
+// Effets du manifeste v2 (ADR 0042 § 2) ; un effet inconnu reste affiché tel quel, jamais tu.
+const EFFECT_LABEL_KEYS: Record<string, MessageKey> = {
+  writeFeatures: "copilot.effectWriteFeatures",
+  runJob: "copilot.effectRunJob",
+  createItem: "copilot.effectCreateItem",
+  openUrl: "copilot.effectOpenUrl",
+};
+
+const effectLabel = (e: string) =>
+  Object.hasOwn(EFFECT_LABEL_KEYS, e) ? t(EFFECT_LABEL_KEYS[e]) : e;
+
 // SEC-22 : hôte auquel partent les messages. Monté seulement sous un QueryClientProvider
 // (useQuery lèverait sans lui, cf. REV-287(a)).
 function ProviderNotice() {
@@ -222,16 +233,25 @@ export function CopilotChat({
     const promptId = `${replyIdPrefix}-mount-${type}`;
     return (
       <div className="flex flex-col gap-1 p-2 text-xs">
-        <p id={promptId}>{t("copilot.confirmWritePrompt", { name: type })}</p>
-        <p className="break-all text-ink-2">
-          {[...mount.connectHosts, ...mount.effects].join(", ")}
-        </p>
+        <p id={promptId}>{t("copilot.mountExtensionPrompt", { name: type })}</p>
+        {mount.connectHosts.length > 0 && (
+          <p className="break-all text-ink-2">
+            {t("copilot.mountExtensionHosts", { hosts: mount.connectHosts.join(", ") })}
+          </p>
+        )}
+        {mount.effects.length > 0 && (
+          <p className="text-ink-2">
+            {t("copilot.mountExtensionEffects", {
+              effects: mount.effects.map(effectLabel).join(", "),
+            })}
+          </p>
+        )}
         <Button
           size="sm"
           aria-describedby={promptId}
           onClick={() => void confirmMount(mount, uiSha256)}
         >
-          {t("copilot.confirmWriteYes")}
+          {t("copilot.mountExtensionButton")}
         </Button>
       </div>
     );

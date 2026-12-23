@@ -98,6 +98,8 @@ export const admin = {
   "extensions.columnModule": "Module",
   "extensions.columnActive": "Actif",
   "extensions.activeAria": "Actif : {label}",
+  "extensions.columnComposable": "Copilote",
+  "extensions.composableAria": "Composable par le copilote : {label}",
   "extensions.detail": "Détail",
   "extensions.emptyTitle": "Aucune extension enregistrée.",
   "extensions.emptyDescription": "Enregistrez un widget tiers avec le formulaire ci-dessous.",

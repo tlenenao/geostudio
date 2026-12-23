@@ -59,9 +59,13 @@ export function createExtensionsAdminToolsMethods(
       const res = await authFetch(`${coreUrl}/extensions?all=true`);
       await ensureOk(res);
       const data = (await res.json()) as {
-        extensions?: Array<ExtensionRow & { enabled: boolean }>;
+        extensions?: Array<ExtensionRow & { enabled: boolean; composable?: boolean }>;
       };
-      return (data.extensions ?? []).map((e) => ({ ...toManifest(e), enabled: e.enabled }));
+      return (data.extensions ?? []).map(({ composable, ...e }) => ({
+        ...toManifest(e),
+        enabled: e.enabled,
+        composable: composable === true,
+      }));
     },
 
     async setExtensionEnabled(id: string, enabled: boolean): Promise<void> {

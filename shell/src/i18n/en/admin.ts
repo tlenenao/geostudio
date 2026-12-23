@@ -83,6 +83,8 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "extensions.columnModule": "Module",
   "extensions.columnActive": "Active",
   "extensions.activeAria": "Active: {label}",
+  "extensions.columnComposable": "Copilot",
+  "extensions.composableAria": "Composable by the copilot: {label}",
   "extensions.detail": "Details",
   "extensions.emptyTitle": "No extensions registered.",
   "extensions.emptyDescription": "Register a third-party widget using the form below.",

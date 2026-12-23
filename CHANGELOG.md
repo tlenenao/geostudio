@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Third-party components in copilot answers (ADR 0043 § 2/§ 4)**: the admin extensions page manages the
+  `compose_ui` allowlist ("Copilot" column, empty by default); a composed extension that contacts hosts or declares
+  effects shows them separately and is mounted in the sandbox only after a signed confirmation.
 
 ### Changed
 

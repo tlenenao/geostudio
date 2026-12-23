@@ -208,6 +208,8 @@ function ManifestJsonForm({
 export function AdminExtensionsPage() {
   const extensionsQuery = useAllExtensions();
   const setEnabled = useSetExtensionEnabled();
+  // ADR 0043 § 2 : liste blanche compose_ui du tenant (vide par défaut).
+  const setComposable = useUpdateExtension();
   const deleteExt = useDeleteExtension();
   const [toDelete, setToDelete] = useState<AdminExtension | null>(null);
   const [editing, setEditing] = useState<AdminExtension | null>(null);
@@ -239,6 +241,11 @@ export function AdminExtensionsPage() {
                   {extensionErrorMessage(setEnabled.error, t("extensions.updateError"))}
                 </p>
               )}
+              {setComposable.isError && (
+                <p role="alert" className="text-sm text-danger">
+                  {extensionErrorMessage(setComposable.error, t("extensions.updateError"))}
+                </p>
+              )}
               {deleteExt.isError && (
                 <p role="alert" className="text-sm text-danger">
                   {t("extensions.deleteError")}
@@ -259,6 +266,7 @@ export function AdminExtensionsPage() {
                       <th className="py-2 text-ink">{t("extensions.columnModule")}</th>
                       <th className="py-2 text-ink">{t("extensions.columnIntegrity")}</th>
                       <th className="py-2 text-ink">{t("extensions.columnActive")}</th>
+                      <th className="py-2 text-ink">{t("extensions.columnComposable")}</th>
                       <th className="py-2 text-ink">{t("extensions.columnActions")}</th>
                     </tr>
                   </thead>
@@ -282,6 +290,19 @@ export function AdminExtensionsPage() {
                             disabled={setEnabled.isPending || readOnly}
                             onCheckedChange={(checked) =>
                               setEnabled.mutate({ id: ext.type, enabled: checked })
+                            }
+                          />
+                        </td>
+                        <td className="py-2">
+                          <Checkbox
+                            aria-label={t("extensions.composableAria", { label: ext.label })}
+                            checked={ext.composable}
+                            disabled={setComposable.isPending || readOnly}
+                            onCheckedChange={(checked) =>
+                              setComposable.mutate({
+                                id: ext.type,
+                                patch: { composable: checked },
+                              })
                             }
                           />
                         </td>

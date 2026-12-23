@@ -99,6 +99,42 @@ test("lists extensions (including disabled) and toggles enabled via PATCH", asyn
   await waitFor(() => expect(patchedBody).toEqual({ enabled: true }));
 });
 
+test("liste blanche compose_ui (ADR 0043 § 2) : la case reflète composable et PATCH composable", async () => {
+  let patchedBody: unknown;
+  server.use(
+    http.get("https://core.test/v1/extensions", () =>
+      HttpResponse.json({
+        extensions: [
+          {
+            id: "acme.gauge",
+            tag: "gauge-extension-widget",
+            label: "Jauge (extension)",
+            moduleUrl: "https://example.com/gauge.js",
+            props: [],
+            events: [],
+            actions: [],
+            defaultSize: { w: 2, h: 2 },
+            permissions: { collections: "all" },
+            enabled: true,
+            composable: true,
+          },
+        ],
+      }),
+    ),
+    http.patch("https://core.test/v1/extensions/acme.gauge", async ({ request }) => {
+      patchedBody = await request.json();
+      return HttpResponse.json({ id: "acme.gauge", composable: false });
+    }),
+  );
+  render(<Harness />);
+  const toggle = await screen.findByRole("checkbox", {
+    name: "Composable par le copilote : Jauge (extension)",
+  });
+  expect(toggle).toBeChecked();
+  await userEvent.click(toggle);
+  await waitFor(() => expect(patchedBody).toEqual({ composable: false }));
+});
+
 test("surfaces an alert when the PATCH to toggle an extension fails", async () => {
   server.use(
     http.get("https://core.test/v1/extensions", () =>
@@ -507,6 +543,6 @@ test("le 422 extension_integrity_required à l'activation affiche un message dé
     ),
   );
   render(<Harness />);
-  await userEvent.click(await screen.findByRole("checkbox"));
+  await userEvent.click(await screen.findByRole("checkbox", { name: /^Actif : / }));
   expect(await screen.findByText(/Empreinte SRI obligatoire/)).toBeVisible();
 });

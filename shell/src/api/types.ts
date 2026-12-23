@@ -1700,9 +1700,12 @@ export type ExtensionCreateInput = {
 };
 
 /** `PATCH /extensions/{id}` : tout champ du manifeste sauf l'identifiant. */
-export type ExtensionPatchInput = Partial<Omit<ExtensionCreateInput, "id">>;
+// `composable` : liste blanche `compose_ui` du tenant (ADR 0043 § 2), modifiable seulement.
+export type ExtensionPatchInput = Partial<Omit<ExtensionCreateInput, "id">> & {
+  composable?: boolean;
+};
 
-export type AdminExtension = ExtensionManifest & { enabled: boolean };
+export type AdminExtension = ExtensionManifest & { enabled: boolean; composable: boolean };
 
 export type CollectionAdmin = {
   id: string;
