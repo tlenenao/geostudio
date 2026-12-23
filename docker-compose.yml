@@ -161,6 +161,9 @@ services:
     # OPS-09 : seulement avec la capacité raster (CORE_RASTER_ENABLED, posé par install.sh
     # quand ce profil est choisi) — 1 Go de moins sur la VM de référence.
     profiles: ["raster"]
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
@@ -175,8 +178,9 @@ services:
       CPL_VSIL_CURL_ALLOWED_EXTENSIONS: .tif,.TIF,.tiff
       GDAL_HTTP_MERGE_CONSECUTIVE_RANGES: YES
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
-      AWS_ACCESS_KEY_ID: ${MINIO_USER}
-      AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      AWS_ACCESS_KEY_ID: geostudio-titiler
+      AWS_SECRET_ACCESS_KEY: ${MINIO_TITILER_PASSWORD:?MINIO_TITILER_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       AWS_ENDPOINT_URL: http://minio:9000
       # rio-tiler ouvre `s3://…` via le driver /vsis3/ de GDAL, qui ne lit
       # PAS AWS_ENDPOINT_URL (nom boto3/AWS SDK) mais ses propres variables :
@@ -462,8 +466,9 @@ services:
       CORE_UPLOAD_MAX_BYTES: ${CORE_UPLOAD_MAX_BYTES:-}
       # Soumissions publiques acceptées par formulaire et par heure ; vide = 1000.
       CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT: ${CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT:-}
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-app
+      S3_SECRET_KEY: ${MINIO_APP_PASSWORD:?MINIO_APP_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_THUMBNAILS_BUCKET: geostudio-thumbnails
       S3_UPLOADS_BUCKET: geostudio-uploads
       S3_CDC_BUCKET: geostudio-cdc
@@ -489,8 +494,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -621,8 +626,9 @@ services:
       S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-}
       # Plafond de lecture d'un fichier importé (octets) ; vide = 512 Mio (P03.05).
       CORE_UPLOAD_MAX_BYTES: ${CORE_UPLOAD_MAX_BYTES:-}
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-app
+      S3_SECRET_KEY: ${MINIO_APP_PASSWORD:?MINIO_APP_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_UPLOADS_BUCKET: geostudio-uploads
       S3_CDC_BUCKET: geostudio-cdc
       S3_COMPLIANCE_BUCKET: geostudio-compliance
@@ -783,8 +789,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
       csp-dynamic-conf-init:
         condition: service_completed_successfully
       db-init:
@@ -861,8 +867,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
       # SEC-02 : rôles geostudio_app/geostudio_migrator créés par db-init (comme `worker`).
       db-init:
         condition: service_completed_successfully
@@ -920,8 +926,9 @@ services:
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
       # destinataire externe (RC-13) ; vide = hôte interne (liens injoignables hors Docker).
       S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-}
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-export
+      S3_SECRET_KEY: ${MINIO_EXPORT_PASSWORD:?MINIO_EXPORT_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_EXPORTS_BUCKET: geostudio-exports
       # Doit suivre la même variable que le service `core` (ci-dessus) — pas
       # de valeur figée "true" : un worker qui rend une page pendant que
@@ -953,8 +960,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       core:
         condition: service_healthy
       db-init:
@@ -992,8 +999,9 @@ services:
       CORE_ENV: ${CORE_ENV:-}
       CDC_DATABASE_URL: postgresql://geostudio_cdc:${PG_CDC_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-cdc
+      S3_SECRET_KEY: ${MINIO_CDC_PASSWORD:?MINIO_CDC_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_CDC_BUCKET: geostudio-cdc
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: geostudio-cdc-worker
@@ -1001,8 +1009,8 @@ services:
     depends_on:
       postgis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -1161,6 +1169,26 @@ services:
     user: "0:0"
     command: ["chown", "-R", "10001:10001", "/data"]
     volumes: [minio-data:/data]
+    networks: [gis-net]
+
+  # REV-438 : un compte MinIO par service (geostudio-app, -export, -cdc, -titiler), borné par
+  # une politique ; le root ne sort plus de minio/minio-init. Rejoué à chaque `up` (idempotent).
+  # Image de sauvegarde : seule image publiée qui embarque `mc` (AGPL, cf. deploy/backup).
+  minio-init:
+    image: ghcr.io/tlenenao/geostudio-backup:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    entrypoint: ["sh", "/init-users.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
+      MINIO_APP_PASSWORD: ${MINIO_APP_PASSWORD:?MINIO_APP_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+      MINIO_EXPORT_PASSWORD: ${MINIO_EXPORT_PASSWORD:?MINIO_EXPORT_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+      MINIO_CDC_PASSWORD: ${MINIO_CDC_PASSWORD:?MINIO_CDC_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+      MINIO_TITILER_PASSWORD: ${MINIO_TITILER_PASSWORD:?MINIO_TITILER_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+    volumes:
+      - ./deploy/minio/init-users.sh:/init-users.sh:ro
+    depends_on:
+      minio:
+        condition: service_healthy
     networks: [gis-net]
 
   # ─── Auth ──────────────────────────────────────────────

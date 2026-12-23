@@ -7,7 +7,8 @@ if [ -f .env ]; then
   exit 0
 fi
 
-cp .env.example .env
+# REV-438 : .env porte tous les secrets de la stack — lisible par son seul propriétaire.
+install -m 600 .env.example .env
 
 gen() {
   openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32
@@ -18,7 +19,8 @@ gen() {
 # sans génération ici, export d'app, liens de partage et passerelle admin
 # sont inutilisables (P08.06).
 for var in PG_PASSWORD PG_APP_PASSWORD PG_MIGRATOR_PASSWORD PG_CDC_PASSWORD PG_MONITOR_PASSWORD \
-  KC_DB_PASSWORD MINIO_PASSWORD KC_PASSWORD CORE_EXPORT_TOKEN_SECRET \
+  KC_DB_PASSWORD MINIO_PASSWORD MINIO_APP_PASSWORD MINIO_EXPORT_PASSWORD MINIO_CDC_PASSWORD \
+  MINIO_TITILER_PASSWORD KC_PASSWORD CORE_EXPORT_TOKEN_SECRET \
   CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET GRAFANA_ADMIN_PASSWORD; do
   value="$(gen)"
   sed -i.bak "s|^${var}=.*|${var}=${value}|" .env

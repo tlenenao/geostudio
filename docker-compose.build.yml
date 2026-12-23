@@ -45,3 +45,6 @@ services:
   shell:
     image: geostudio-shell:local
     build: ./shell
+  minio-init:
+    image: geostudio-backup:local
+    build: ./deploy/backup

@@ -2193,7 +2193,8 @@ def test_raster_capability_is_wired_by_value():
 # L'etl-worker (voie ETL, X1 : D8, ETL actif par défaut) en fait partie aussi.
 DEFAULT_SERVICES = {
     "postgis", "pgbouncer", "minio", "core", "worker", "etl-worker", "cdc-worker", "keycloak", "shell",
-    "traefik", "csp-dynamic-conf-init", "minio-data-init", "db-init", "keycloak-db-check",
+    "traefik", "csp-dynamic-conf-init", "minio-data-init", "minio-init", "db-init",
+    "keycloak-db-check",
 }
 
 
@@ -3204,6 +3205,7 @@ LONG_LIVED_EXEMPTIONS = {
     "appexport-runtime-builder": "one-shot (build du runtime, aucun restart voulu)",
     "csp-dynamic-conf-init": "one-shot (init de propriété du volume)",
     "minio-data-init": "one-shot (chown du volume minio-data, AUD-179)",
+    "minio-init": "one-shot (comptes MinIO par service, REV-438)",
     "db-init": "one-shot (rôles Postgres à moindre privilège, SEC-02)",
     "keycloak-db-check": "one-shot (garde de migration de la base Keycloak, SEC-02)",
     "docker-socket-proxy": "image sans shell ni wget : sonde impossible (restart seul)",

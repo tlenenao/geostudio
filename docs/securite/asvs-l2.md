@@ -278,12 +278,12 @@
 |---|---|---|
 | V13.1.1 | partiel | Frontières F1 à F9 listées (`docs/securite/modele-de-menace.md:30`), dont l'egress vers connecteurs, LLM et SMTP (`docs/securite/modele-de-menace.md:38`) ; pas d'inventaire complet des flux (géocodage, `core/app/settings.py:163`, ACME, Tailscale, OTel, URL fournies par l'utilisateur) (REV-439) |
 | V13.2.1 | non conforme | Services authentifiés par mots de passe statiques : un rôle Postgres par service (`docker-compose.yml:245`, `docker-compose.yml:967`), compte root MinIO partagé par cœur, worker et CDC (`docker-compose.yml:456`) ; ni jetons courts ni certificats (post-1.0) |
-| V13.2.2 | partiel | Rôles Postgres au moindre privilège (`core/scripts/db_roles.py:38`, `core/tests/test_db_roles_runtime.py`), accès Docker via un proxy limité aux conteneurs (`docker-compose.prod.yml:327`) ; cœur et workers sur le compte root MinIO (`docker-compose.yml:456`) (REV-438) |
+| V13.2.2 | conforme | Rôles Postgres au moindre privilège (`core/scripts/db_roles.py:38`, `core/tests/test_db_roles_runtime.py`), accès Docker via un proxy limité aux conteneurs (`docker-compose.prod.yml:327`)  ; un compte MinIO par service borné par une politique, le root réservé à minio et minio-init (`deploy/minio/init-users.sh`, `core/tests/test_minio_service_accounts.py`, REV-438 fermé) |
 | V13.2.3 | conforme | `scripts/bootstrap-env.sh:20` génère tous les mots de passe de service au hasard ; hors développement, démarrage refusé si une valeur d'exemple subsiste (`core/app/settings.py:307`) |
 | V13.2.4 | partiel | La garde d'egress bloque les cibles internes (`core/app/egress_guard.py:72`) et offre une allowlist par domaine (`core/app/egress_guard.py:75`), vide par défaut donc tout hôte public autorisé (`core/app/settings.py:233`, `core/app/settings.py:241`) (REV-437) |
 | V13.2.5 | partiel | Allowlist vide = aucun filtrage par hôte (`core/app/egress_guard.py:75`) ; aucune règle d'egress réseau dans le compose ni le Helm (REV-437) |
 | V13.3.1 | partiel | Secrets des connecteurs dans un coffre AES-256-GCM avec rotation (`core/app/secrets/crypto.py:44`, `core/app/secrets/rotation.py:28`) ; secrets du backend (Postgres, MinIO, clé maître, HMAC) en clair dans .env (`scripts/bootstrap-env.sh:20`), sans gestionnaire de secrets (post-1.0) |
-| V13.3.2 | partiel | Routes du coffre gardées par privilège (`core/app/secrets/routes.py:53`) ; chaque conteneur applicatif reçoit les identifiants root MinIO (`docker-compose.yml:456`) et .env n'est pas restreint en chmod 600 (`scripts/bootstrap-env.sh:10`) (REV-438) |
+| V13.3.2 | conforme | Routes du coffre gardées par privilège (`core/app/secrets/routes.py:53`)  ; chaque conteneur applicatif reçoit son propre compte MinIO (`deploy/minio/init-users.sh`), .env créé en 600 (`scripts/bootstrap-env.sh`) et ramené à 600 par install.sh et upgrade.sh (`scripts/lib/common.sh`) (REV-438 fermé) |
 | V13.4.1 | conforme | Image du shell construite depuis shell/ avec seulement dist copié (`shell/Dockerfile:22`), image du cœur avec seulement app et alembic (`core/Dockerfile:67`) ; .git exclu du contexte de build racine (`.dockerignore:6`) (les contextes shell/ et core/ ne contiennent pas .git) ; nginx ne sert que ce répertoire (`shell/nginx.conf:77`) |
 | V13.4.2 | conforme | FastAPI sans debug (`core/app/main.py:95`), uvicorn sans reload (`core/Dockerfile:91`), Keycloak en mode start en production (`docker-compose.prod.yml:80`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) |
 | V13.4.3 | conforme | Pas d'autoindex dans nginx, try_files vers index.html ou 404 (`shell/nginx.conf:77`, `shell/nginx.conf:35`) ; StaticFiles du mini-serveur d'export sans listage (`core/app/appexport/miniserver/main.py:195`) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 136 |
-| partiel | 73 |
+| conforme | 138 |
+| partiel | 71 |
 | non conforme | 12 |
 | non applicable | 32 |
 | total | 253 |

@@ -796,6 +796,33 @@ def test_install_generates_empty_hmac_secrets_in_an_existing_env_and_keeps_set_o
     assert values["CORE_ADMIN_TOOLS_TOKEN_SECRET"] == "deja-pose"
 
 
+def test_install_locks_down_an_existing_env_and_generates_the_minio_accounts(
+    install_workdir, fake_bin_path
+):
+    """REV-438 : un .env d'avant les comptes MinIO par service reçoit leurs mots de passe, et
+    n'est plus lisible que par son propriétaire (install.sh ET upgrade.sh, via common.sh)."""
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        "".join(
+            line + "\n"
+            for line in env_path.read_text().splitlines()
+            if not line.startswith("MINIO_") or line.startswith(("MINIO_USER", "MINIO_PASSWORD"))
+        )
+    )
+    env_path.chmod(0o644)
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert stat.S_IMODE(env_path.stat().st_mode) == 0o600
+    values = dict(line.split("=", 1) for line in env_path.read_text().splitlines() if "=" in line)
+    for var in (
+        "MINIO_APP_PASSWORD",
+        "MINIO_EXPORT_PASSWORD",
+        "MINIO_CDC_PASSWORD",
+        "MINIO_TITILER_PASSWORD",
+    ):
+        assert len(values[var]) >= 32, var
+
+
 def test_install_pins_the_image_tag_passed_by_the_caller(install_workdir, fake_bin_path):
     """P08.01 : GEOSTUDIO_VERSION (le tag que le playbook vient de checkout)
     l'emporte sur la valeur de .env ; `latest` est signalé."""

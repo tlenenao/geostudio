@@ -136,7 +136,9 @@ legacy_compose_profiles() {
 }
 
 # SEC-02 : mots de passe des rôles Postgres séparés (alphanumériques, insérés dans des URL).
-ROLE_PASSWORD_VARS="PG_APP_PASSWORD PG_MIGRATOR_PASSWORD PG_CDC_PASSWORD PG_MONITOR_PASSWORD KC_DB_PASSWORD"
+# REV-438 : comptes MinIO par service, resynchronisés par minio-init à chaque démarrage.
+ROLE_PASSWORD_VARS="PG_APP_PASSWORD PG_MIGRATOR_PASSWORD PG_CDC_PASSWORD PG_MONITOR_PASSWORD KC_DB_PASSWORD \
+MINIO_APP_PASSWORD MINIO_EXPORT_PASSWORD MINIO_CDC_PASSWORD MINIO_TITILER_PASSWORD"
 
 random_secret() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40; }
 
@@ -161,6 +163,7 @@ ensure_generated_secrets() {
       set_env_var "$var" "$(random_secret)"
     fi
   done
+  chmod 600 .env # REV-438 : .env porte tous les secrets de la stack
 }
 
 # ---- Realm Keycloak (SEC-05/SEC-08) : partagé par install.sh et upgrade.sh -------------------------

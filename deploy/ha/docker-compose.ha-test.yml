@@ -16,8 +16,9 @@ services:
     depends_on: !override
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      # REV-438 : le compte S3 de `core` n'existe qu'une fois minio-init passé.
+      minio-init:
+        condition: service_completed_successfully
   shell:
     ports: !reset []
   traefik:
