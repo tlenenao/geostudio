@@ -12,8 +12,10 @@ resynchronise mots de passe, appartenances et privilèges.
 - geostudio_app : runtime de core/worker/export-worker. NOSUPERUSER NOBYPASSRLS, DML seul sur les
   tables de plateforme (privilèges par défaut du migrateur), propriétaire des tables de collection
   qu'il crée et de la publication CDC (ALTER PUBLICATION exige d'en être propriétaire).
-- geostudio_cdc : réplication logique + lecture ; BYPASSRLS parce que le lac matérialise tous
-  les tenants (sinon la RLS des collections lui rendrait zéro ligne).
+- geostudio_cdc : réplication logique + lecture des seules sources du lac (tables de collection et
+  registre `collections`, REV-461) ; BYPASSRLS parce que le lac matérialise tous les tenants
+  (sinon la RLS des collections lui rendrait zéro ligne). Le registre est accordé par la migration
+  0323 sur une installation neuve (db-init tourne avant les migrations), puis ici à chaque départ.
 - geostudio_monitor : pg_monitor (postgres-exporter).
 - keycloak : propriétaire de la base `keycloak`, aucun droit sur la base applicative
   (REVOKE CONNECT FROM PUBLIC sur les deux bases).
@@ -44,6 +46,20 @@ ATTRIBUTES: dict[str, str] = {
     "monitor": _LEAST,
     "keycloak": _LEAST,
 }
+# REV-405 : bornes par rôle (défauts de session ; un SET LOCAL du moteur de l'API les resserre).
+# Le worker partage le runtime : plafond large pour les jobs longs. Migrateur et CDC sans
+# statement_timeout (migrations longues, walsender). Valeurs figées, jamais une entrée.
+# ponytail: valeurs en dur ; variable d'environnement le jour où un import légitime dépasse 1 h.
+ROLE_SETTINGS: dict[str, dict[str, str]] = {
+    "app": {"statement_timeout": "1h", "idle_in_transaction_session_timeout": "15min"},
+    "migrator": {"statement_timeout": "0", "idle_in_transaction_session_timeout": "15min"},
+    "cdc": {"statement_timeout": "0", "idle_in_transaction_session_timeout": "15min"},
+    "monitor": {"statement_timeout": "30s", "idle_in_transaction_session_timeout": "1min"},
+}
+# Écrites par le migrateur seul (Alembic, schéma procrastinate) : SELECT au runtime (REV-460).
+TRACKING_TABLES = frozenset({"alembic_version", "gs_procrastinate_migrations"})
+# Seule table de plateforme lue par le cdc-worker (REV-461).
+CDC_PLATFORM_TABLES = frozenset({"collections"})
 _PASSWORD_ENV = {
     "app": "PG_APP_PASSWORD",
     "migrator": "PG_MIGRATOR_PASSWORD",
@@ -125,6 +141,13 @@ def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, s
     with conn.cursor() as cur:
         for key, attributes in ATTRIBUTES.items():
             _ensure_login_role(cur, getattr(names, key), passwords[key], attributes)
+        for key, settings in ROLE_SETTINGS.items():
+            for guc, value in settings.items():
+                cur.execute(
+                    sql.SQL("ALTER ROLE {} SET {} = {}").format(
+                        _id(getattr(names, key)), _id(guc), sql.Literal(value)
+                    )
+                )
         for rls in RLS_ROLES:
             _ensure_nologin_role(cur, rls)
             _exec(cur, "GRANT {} TO {}", rls, names.app)
@@ -155,8 +178,14 @@ def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, s
         defaults = (
             (names.migrator, "SELECT, INSERT, UPDATE, DELETE", "TABLES", names.app),
             (names.migrator, "USAGE, SELECT", "SEQUENCES", names.app),
-            (names.migrator, "SELECT", "TABLES", names.cdc),
-            (names.app, "SELECT", "TABLES", names.cdc),
+            (names.app, "SELECT", "TABLES", names.cdc),  # tables de collection créées au runtime
+        )
+        # REV-461 : retiré des versions antérieures (toute table de plateforme lisible par le CDC).
+        _exec(
+            cur,
+            "ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA public REVOKE SELECT ON TABLES FROM {}",
+            names.migrator,
+            names.cdc,
         )
         for owner, privileges, kind, grantee in defaults:
             _exec(
@@ -217,8 +246,17 @@ def transfer_ownership(conn: psycopg.Connection, names: RoleNames) -> list[str]:
             if owners[table] != names.migrator:
                 _exec(cur, "ALTER TABLE public.{} OWNER TO {}", table, names.migrator)
                 moved.append(table)
-            _exec(cur, "GRANT SELECT, INSERT, UPDATE, DELETE ON public.{} TO {}", table, names.app)
-            _exec(cur, "GRANT SELECT ON public.{} TO {}", table, names.cdc)
+            if table in TRACKING_TABLES:
+                _exec(cur, "REVOKE INSERT, UPDATE, DELETE ON public.{} FROM {}", table, names.app)
+                _exec(cur, "GRANT SELECT ON public.{} TO {}", table, names.app)
+            else:
+                _exec(
+                    cur, "GRANT SELECT, INSERT, UPDATE, DELETE ON public.{} TO {}", table, names.app
+                )
+            verb = "GRANT SELECT ON public.{} TO {}"
+            if table not in CDC_PLATFORM_TABLES:
+                verb = "REVOKE ALL ON public.{} FROM {}"
+            _exec(cur, verb, table, names.cdc)
         for table in sorted(collections):
             if owners[table] != names.app:
                 _exec(cur, "ALTER TABLE public.{} OWNER TO {}", table, names.app)

@@ -362,3 +362,92 @@ def test_geo_limits_do_not_outlive_rls_scope_on_forced_collections(fresh_install
             assert s.execute(sa.text("SELECT count(*) FROM sec_geo")).scalar_one() == 0
         assert s.execute(sa.text("SELECT count(*) FROM sec_geo")).scalar_one() == 1
         s.rollback()
+
+
+@pytest.fixture()
+def named_cdc_role(test_db_url):
+    """Rôle CDC sous son nom de production (cité par la migration 0323), créé s'il manque. Demandé
+    AVANT `fresh_install` : démonté après la suppression de la base bac à sable."""
+    admin = sa.create_engine(test_db_url, isolation_level="AUTOCOMMIT")
+    exists = sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'geostudio_cdc'")
+    with admin.connect() as conn:
+        created = conn.execute(exists).first() is None
+        if created:
+            conn.execute(sa.text("CREATE ROLE geostudio_cdc NOLOGIN"))
+    yield "geostudio_cdc"
+    if created:
+        with admin.connect() as conn:
+            conn.execute(sa.text("DROP ROLE IF EXISTS geostudio_cdc"))
+    admin.dispose()
+
+
+_PLATFORM_SAMPLE = ("connector_secrets", "api_keys", "users", "audit_log", "alembic_version")
+
+
+def _assert_cdc_reads_only_the_lake_sources(sb, *extra_denied: str) -> None:
+    with psycopg.connect(_plain(sb.url_for(sb.names.cdc))) as conn:
+        conn.execute("SELECT count(*) FROM collections")
+        for table in _PLATFORM_SAMPLE + extra_denied:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(f"SELECT 1 FROM {table} LIMIT 1")
+            conn.rollback()
+
+
+def test_cdc_reads_only_collections_and_their_registry(fresh_install):
+    """REV-461 : BYPASSRLS, le CDC ne lit que ce que le lac matérialise (collections et registre),
+    y compris pour une table de plateforme créée après le bootstrap (privilèges par défaut)."""
+    sb = fresh_install
+    with sa.create_engine(sb.url_for(sb.names.migrator), poolclass=NullPool).begin() as conn:
+        conn.execute(sa.text("CREATE TABLE public.sec_platform_later (id int)"))
+    _assert_cdc_reads_only_the_lake_sources(sb, "sec_platform_later")
+
+
+def test_db_init_withdraws_the_cdc_reads_granted_by_earlier_versions(fresh_install):
+    """REV-461, montée : GRANT et privilège par défaut d'une version antérieure sont retirés."""
+    sb = fresh_install
+    n = sb.names
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        conn.execute(f'GRANT SELECT ON users, connector_secrets TO "{n.cdc}"')
+        conn.execute(
+            f'ALTER DEFAULT PRIVILEGES FOR ROLE "{n.migrator}" IN SCHEMA public '
+            f'GRANT SELECT ON TABLES TO "{n.cdc}"'
+        )
+        db_roles.bootstrap(conn, n, sb.passwords)
+        db_roles.transfer_ownership(conn, n)
+    with sa.create_engine(sb.url_for(n.migrator), poolclass=NullPool).begin() as conn:
+        conn.execute(sa.text("CREATE TABLE public.sec_after_upgrade (id int)"))
+    _assert_cdc_reads_only_the_lake_sources(sb, "sec_after_upgrade")
+
+
+def test_fresh_install_lets_the_production_cdc_role_read_the_registry(
+    named_cdc_role, fresh_install
+):
+    """REV-461 : sans privilège par défaut, la migration 0323 accorde le registre au CDC dès
+    l'installation neuve (db-init tourne avant les migrations : sans elle, le cdc-worker
+    échouerait jusqu'au redémarrage suivant)."""
+    with psycopg.connect(fresh_install.admin_url) as conn:
+        granted = conn.execute(
+            "SELECT has_table_privilege(%s, 'collections', 'SELECT'), "
+            "has_table_privilege(%s, 'users', 'SELECT')",
+            (named_cdc_role, named_cdc_role),
+        ).fetchone()
+    assert granted == (True, False)
+
+
+def test_runtime_cannot_rewrite_the_migration_tracking(fresh_install):
+    """REV-460 : le runtime lit le suivi des migrations sans pouvoir le réécrire ; le migrateur,
+    propriétaire, rejoue toujours le schéma procrastinate."""
+    sb = fresh_install
+    with psycopg.connect(_plain(sb.url_for(sb.names.app))) as conn:
+        conn.execute("SELECT version_num FROM alembic_version")
+        conn.execute("SELECT name FROM gs_procrastinate_migrations")
+        conn.rollback()
+        for statement in (
+            "UPDATE alembic_version SET version_num = version_num",
+            "DELETE FROM gs_procrastinate_migrations",
+            "INSERT INTO gs_procrastinate_migrations (name) VALUES ('x')",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(statement)
+            conn.rollback()
+    assert ensure_schema(_plain(sb.url_for(sb.names.migrator))) == []
