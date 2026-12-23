@@ -92,7 +92,8 @@ de fichiers d'état sont ceux de la branche (`ledger.json`, `queue.json`, `perf.
 
 Tableau de bord (G03) : `python3 -m gsllm --state "$state" dashboard --out ../../docs/revue/gsllm-tableau-de-bord.md`
 régénère la page des quotas (utilisé/limite, remise, appels, précision, blocage), du bilan du dry-run et des constats
-non triés. Elle ne lit que l'état (aucune variable d'environnement, aucun réseau) : à régénérer et committer sur `dev`
+publiables (`confirmed`, `single-family`) ou jugés ; les `unverified` et le triage sont comptés, jamais listés
+(la page est un canal de publication, ADR 0041). Elle ne lit que l'état (aucune variable d'environnement, aucun réseau) : à régénérer et committer sur `dev`
 au fil des jugements, jamais à éditer à la main.
 
 ## Que faire d'un constat

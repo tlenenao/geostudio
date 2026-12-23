@@ -921,7 +921,9 @@ class DashboardTests(CliCase):
                 "fedcba9876543210": {"status": "rejected", "human": "rejected", "first_seen": NOW, "models": [],
                                      "finding": {"claim": "faux positif"}},
                 "aaaaaaaaaaaaaaaa": {"status": "unverified", "human": None, "first_seen": NOW,
-                                     "finding": {"kind": "triage", "claim": "issue n°1 : valid"}}}})
+                                     "finding": {"kind": "triage", "claim": "issue n°1 : valid"}},
+                "bbbbbbbbbbbbbbbb": {"status": "unverified", "human": None, "first_seen": NOW, "models": [],
+                                     "finding": {"claim": "hypothèse non vérifiée"}}}})
         self.out = self.root / "docs" / "tableau.md"
 
     def dashboard(self, env=None):
@@ -937,6 +939,12 @@ class DashboardTests(CliCase):
             self.assertIn(needle, page)
         self.assertNotIn("issue n°1", page)  # triage counted, never listed
         self.assertIn("triage : 1", page)
+
+    def test_unverified_finding_is_counted_never_listed(self):
+        page = self.dashboard()  # ADR 0041: only the verified survivor (PUBLISHABLE) or a human verdict goes to docs/
+        self.assertIn("unverified : 1", page)
+        self.assertNotIn("bbbbbbbbbbbbbbbb", page)
+        self.assertNotIn("hypothèse non vérifiée", page)
 
     def test_page_depends_on_state_only_never_on_env(self):
         env = {"FREE_KEY": SECRET, "FREE_OK": "true", "GSLLM_DATA_USE_ACCEPTED": "free,off,jammed",

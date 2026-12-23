@@ -248,14 +248,17 @@ def cmd_dashboard(c: Ctx) -> int:
                                   "VIOLATION, " + _cell(", ".join(rep["cost_violations"]))),
               f"- file : {len(jobs) if isinstance(jobs, list) else 0} job(s)"]
     store = {fp: e for fp, e in (st.get("findings.json") or {}).items() if isinstance(e, dict) and _FP.match(fp)}
-    listed = sorted(((fp, e) for fp, e in store.items() if not _is_triage(e)),
-                    key=lambda x: (x[1].get("first_seen") if type(x[1].get("first_seen")) in (int, float) else 0, x[0]))
+    kept = [(fp, e) for fp, e in store.items() if not _is_triage(e)]
     counts: dict[str, int] = {}
-    for _, e in listed:
+    for _, e in kept:
         counts[_cell(e.get("status"))] = counts.get(_cell(e.get("status")), 0) + 1
+    # ADR 0041: docs/ is a publication channel, so only the verified survivor or a human verdict is listed.
+    listed = sorted(((fp, e) for fp, e in kept if e.get("status") in PUBLISHABLE or e.get("human") is not None),
+                    key=lambda x: (x[1].get("first_seen") if type(x[1].get("first_seen")) in (int, float) else 0, x[0]))
     lines += ["", "## Constats", "",
               "Par statut : " + (", ".join(f"{k} : {v}" for k, v in sorted(counts.items())) or "aucun")
-              + f" ; triage : {len(store) - len(listed)} (jamais publiable, non listé).",
+              + f" ; triage : {len(store) - len(kept)} (jamais publiable, non listé) ; "
+              + f"non vérifiés : {len(kept) - len(listed)} (comptés, non listés).",
               "Chaque affirmation est une sortie de modèle non fiable (texte neutralisé) : une hypothèse à reproduire.",
               "", "| Empreinte | Statut | Jugement | Vu le | Affirmation |", "|---|---|---|---|---|"]
     lines += [f"| {fp} | {_cell(e.get('status'))} | {_cell(e.get('human') or '-')} | {_day(e.get('first_seen'))} "
