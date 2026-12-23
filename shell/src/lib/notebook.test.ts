@@ -58,3 +58,24 @@ test("pas de graphique sans colonne numérique ou en mode tableau", () => {
   expect(notebookChartOption(result, { kind: "table" })).toBeNull();
   expect(notebookChartOption(result, { kind: "bar", y: "inconnue" })).toBeNull();
 });
+
+test("un contenu JSON qui n'est pas une liste est ignoré", () => {
+  writeNotebook([newCell()]);
+  localStorage.setItem(Object.keys(localStorage)[0], JSON.stringify({ cells: [] }));
+  expect(readNotebook()).toEqual([]);
+});
+
+test("x vide ou absent devient une catégorie vide, y vide n'est pas un zéro", () => {
+  const option = notebookChartOption(
+    {
+      columns: ["k", "v"],
+      rows: [
+        [null, ""],
+        [undefined, 4],
+      ],
+    },
+    { kind: "bar" },
+  ) as { xAxis: { data: string[] }; series: { data: (number | null)[] }[] };
+  expect(option.xAxis.data).toEqual(["", ""]);
+  expect(option.series[0].data).toEqual([null, 4]);
+});
