@@ -14,6 +14,7 @@ une allowlist vide n'ajoute aucune restriction d'hôte public.
 | Embeddings (recherche sémantique) | `CORE_EMBEDDING_API_URL`, garde `CORE_EMBEDDING_EGRESS_ALLOWLIST` | Titres et descriptions des items | `fake` (aucun envoi) | `CORE_EMBEDDING_PROVIDER=fake` |
 | Géocodage BAN (`data.geopf.fr`) ou Nominatim | `CORE_GEOCODING_URL`, garde `CORE_GEOCODING_EGRESS_ALLOWLIST` | Adresses saisies, coordonnées (inverse) | `https://data.geopf.fr/geocodage/search` | Pointer un géocodeur auto-hébergé, ou vider l'allowlist d'hôtes publics |
 | Routage Valhalla | `CORE_ROUTING_URL` | Points de départ / arrivée | Vide (503) | Laisser vide, ou service interne (profil `routing`) |
+| Mises à jour des signatures ClamAV (`database.clamav.net`, depuis le service `clamav`) | profil `antivirus` | Aucune donnée utilisateur (les fichiers sont analysés en local par clamd) | Profil éteint | Ne pas activer le profil, ou miroir de signatures interne |
 | Fonds de carte : `data.geopf.fr`, `basemaps.cartocdn.com`, `demotiles.maplibre.org` (depuis le navigateur) | `CORE_EXTERNAL_BASEMAPS_ENABLED` | Adresse IP et emprise consultée par l'utilisateur | `true` | `CORE_EXTERNAL_BASEMAPS_ENABLED=false` (fond vierge, CSP fermée) |
 | Chromium d'export (rendu PDF/PNG) | `CORE_EXPORT_EGRESS_ALLOWLIST` | Requêtes de tuiles et ressources de la page rendue | Tous hôtes publics | Restreindre l'allowlist |
 | Observabilité OTel | `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces, métriques, journaux techniques | Vide (aucun export) | Laisser vide ou collecteur interne |

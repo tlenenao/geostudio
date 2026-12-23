@@ -6,9 +6,11 @@ import json
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collect.kit import build_kit, if_none_match_hits
@@ -61,6 +63,8 @@ async def import_xlsform(
     # Même garde que POST /collections/empty (DDL) ; la création de l'App est gardée par
     # create_config_service (privilège du kind).
     content = await file.read(MAX_BYTES + 1)
+    # REV-451 : avant le parseur XLSX ; socket bloquante, hors de la boucle d'événements.
+    await run_in_threadpool(scan_or_reject, (content,))
     try:
         plan = parse_xlsform(content)
     except XlsFormError as exc:

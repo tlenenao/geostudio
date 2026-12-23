@@ -1840,3 +1840,27 @@ def test_every_installer_env_knob_is_documented_in_the_deployment_guide(guide):
 def test_deployment_guide_warns_the_backup_private_key_is_shown_once(guide):
     """OPS-02 : la clé privée age n'est stockée nulle part ; le guide doit le dire avant l'install."""
     assert "AGE-SECRET-KEY-" in (REPO / guide).read_text(encoding="utf-8")
+
+
+def test_install_wires_clamd_with_the_antivirus_profile(install_workdir, fake_bin_path):
+    """REV-451 : le profil démarre clamd ET pose son adresse (piège n°2)."""
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_PROFILES": "antivirus", "FAKE_COMPOSE_PROFILES": "antivirus"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "CORE_CLAMAV_ADDRESS=clamav:3310" in (install_workdir / ".env").read_text().splitlines()
+    assert "--profile antivirus up -d" in log
+
+
+def test_install_clears_the_clamd_address_when_the_antivirus_profile_is_unchecked(
+    install_workdir, fake_bin_path
+):
+    """Sans le profil, une adresse clamd restée posée refuserait tout téléversement (fermé)."""
+    _seed_env(install_workdir, CORE_CLAMAV_ADDRESS="clamav:3310")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_CLAMAV_ADDRESS=" in lines
+    assert "CORE_CLAMAV_ADDRESS=clamav:3310" not in lines

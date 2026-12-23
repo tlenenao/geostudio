@@ -27,6 +27,7 @@ from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
+from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.configs.guest_access import GuestActor, get_share_link_actor, read_tenant_id
@@ -134,6 +135,7 @@ def create_map_icon(
         raise ApiError(422, ErrorCode.UNSUPPORTED_CONTENT_TYPE, "unsupported content type")
 
     raw = _read_bounded(file)
+    scan_or_reject((raw,))  # REV-451 : avant l'assainisseur SVG et le stockage
 
     # Le contentType DÉCLARÉ dans l'en-tête de partie ne prouve rien sur les
     # octets : on tranche sur leur contenu réel.

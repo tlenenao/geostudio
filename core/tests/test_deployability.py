@@ -3345,6 +3345,21 @@ def test_routing_is_wired_by_value_and_valhalla_is_profile_gated_and_unpublished
     assert "CORE_ROUTING_URL" in documented_env_vars()
 
 
+def test_antivirus_is_wired_by_value_and_clamav_is_profile_gated_and_unpublished():
+    """REV-451 : CORE_CLAMAV_ADDRESS dans core ET worker (l'import analyse sa source dans le
+    worker ; etl-worker hérite de l'ancre), vide par défaut ; clamd derrière le profil
+    `antivirus`, jamais publié, plafonds de flux au moins égaux au plafond d'import."""
+    svc = services(BASE)
+    for name in ("core", "worker", "etl-worker"):
+        assert svc[name]["environment"]["CORE_CLAMAV_ADDRESS"] == "${CORE_CLAMAV_ADDRESS:-}", name
+    clamav = svc["clamav"]
+    assert clamav["profiles"] == ["antivirus"]
+    assert not clamav.get("ports")
+    assert clamav["environment"]["CLAMD_CONF_StreamMaxLength"] == "512M"
+    assert "@sha256:" in clamav["image"]
+    assert "CORE_CLAMAV_ADDRESS" in documented_env_vars()
+
+
 def test_experimental_ops_flag_is_wired_by_value_and_off_by_default():
     """Piège n°2 (lot 9) : CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED dans `core` (catalogue,
     écriture) ET `worker` (exécution), défaut éteint, documenté et présent dans le chart Helm."""

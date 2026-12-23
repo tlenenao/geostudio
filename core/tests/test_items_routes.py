@@ -714,3 +714,19 @@ def test_patch_item_without_if_match_is_428(client):
     assert client.get(f"/v1/items/{item_id}").json()["title"] != "A"
     ok = client.patch(f"/v1/items/{item_id}", json={"title": "A"}, headers={"If-Match": "*"})
     assert ok.status_code == 200
+
+
+def test_upload_thumbnail_refuses_an_infected_file(client, fake_clamd):
+    """REV-451 : analyse antivirus avant stockage."""
+    from tests.conftest import EICAR
+
+    item_id = _seed_item(client)
+    store = InMemoryThumbnailStore()
+    client.app.dependency_overrides[items_routes.get_thumbnail_store] = lambda: store
+    response = client.post(
+        f"/v1/items/{item_id}/thumbnail",
+        files={"file": ("t.png", io.BytesIO(_PNG + EICAR), "image/png")},
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "file_infected"
+    assert store._objects == {}

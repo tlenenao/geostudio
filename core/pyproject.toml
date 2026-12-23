@@ -542,6 +542,8 @@ source_modules = [
     "app.ogc_crs",
     "app.api_contract",
     "app.egress_guard",
+    # REV-451 : client clamd ; appelé par les routes de téléversement et le worker d'import.
+    "app.antivirus",
     "app.job_errors",
     "app.jobs.after_commit",
     "app.jobs.engine",

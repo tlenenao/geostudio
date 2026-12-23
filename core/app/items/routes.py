@@ -13,6 +13,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
+from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
 from app.bbox import parse_bbox_floats
@@ -194,6 +195,7 @@ def upload_thumbnail(
     content = file.file.read(_MAX_THUMBNAIL_BYTES + 1)
     if len(content) > _MAX_THUMBNAIL_BYTES:
         raise ApiError(413, ErrorCode.THUMBNAIL_TOO_LARGE, "thumbnail too large")
+    scan_or_reject((content,))  # REV-451
     # REV-443 : le type vient des octets (JPEG/PNG/GIF/WebP), jamais de l'en-tête déclaré ;
     # un SVG (scriptable) est refusé.
     content_type = sniff_content_type(content[:HEAD_BYTES])

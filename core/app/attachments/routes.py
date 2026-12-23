@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.antivirus import s3_object_chunks, scan_or_reject
 from app.attachments import repository as attachments_repo
 from app.attachments.models import Attachment
 from app.attachments.schemas import (
@@ -321,6 +322,11 @@ def confirm_attachment(
             ErrorCode.FICHIER_TROP_VOLUMINEUX_OCTETS,
             f"fichier trop volumineux (> {MAX_ATTACHMENT_BYTES} octets)",
         )
+    # REV-451 : analyse antivirus de l'objet entier (si CORE_CLAMAV_ADDRESS) ; positif = supprimé.
+    scan_or_reject(
+        s3_object_chunks(s3, bucket=bucket, key=body.key),
+        discard=lambda: _discard_object(s3, bucket, body.key),
+    )
     # Le contenu prime sur le type déclaré (jumelle de la soumission publique, upload_sniff) :
     # un exécutable déguisé est refusé ; un champ typé image/audio/vidéo exige son type.
     head_bytes = _read_head(s3, bucket, body.key)

@@ -8,6 +8,7 @@ a_saved_query_has_this_name
 admin_session_revoked
 alert_rule_not_found
 anonymization_lockout
+antivirus_unavailable
 api_key_not_found
 app_export_job_not_found
 app_not_found
@@ -88,6 +89,7 @@ fichier_trop_volumineux_mo
 fichier_trop_volumineux_octets
 fieldkeys_must_match_the_files_one_to_one
 file_de_jobs_indisponible_r_essayez
+file_infected
 file_must_be_an_image
 file_too_large
 file_trigger_not_found

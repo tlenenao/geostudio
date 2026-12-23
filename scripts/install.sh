@@ -161,6 +161,7 @@ profile_label() {
     observability) echo "Observabilité (Grafana/Loki/Tempo/Prometheus)" ;;
     raster) echo "Rasters COG hébergés (TiTiler, ~1 Go)" ;;
     routing) echo "Calcul d'itinéraires (Valhalla, extrait OSM à fournir)" ;;
+    antivirus) echo "Analyse antivirus des téléversements (ClamAV, ~1 Go de signatures)" ;;
     export) echo "Exports PDF/PNG (Chromium, ~1 Go)" ;;
     appexport) echo "Export d'applications autonomes" ;;
     *) echo "$1" ;;
@@ -389,12 +390,13 @@ configure_capability_flags() {
   # REV-355 : un profil compose démarre le conteneur, pas la capacité — sans
   # CORE_EXPORT_ENABLED / CORE_APPEXPORT_ENABLED / CORE_RASTER_ENABLED le cœur refuse la
   # capacité (même classe que CORE_ETL_ENABLED, piège n°2). Un flag par profil.
-  local p export_enabled=false appexport_enabled=false raster_enabled=false routing=false
+  local p export_enabled=false appexport_enabled=false raster_enabled=false routing=false antivirus=false
   for p in "${SELECTED_PROFILES[@]+"${SELECTED_PROFILES[@]}"}"; do
     [ "$p" = "export" ] && export_enabled=true
     [ "$p" = "appexport" ] && appexport_enabled=true
     [ "$p" = "raster" ] && raster_enabled=true
     [ "$p" = "routing" ] && routing=true
+    [ "$p" = "antivirus" ] && antivirus=true
   done
   set_env_var CORE_EXPORT_ENABLED "$export_enabled"
   set_env_var CORE_APPEXPORT_ENABLED "$appexport_enabled"
@@ -416,6 +418,12 @@ configure_capability_flags() {
     set_env_var CORE_ROUTING_URL "http://valhalla:8002"
   elif [ "$(grep '^CORE_ROUTING_URL=' .env | tail -1 | cut -d= -f2-)" = "http://valhalla:8002" ]; then
     set_env_var CORE_ROUTING_URL ""
+  fi
+  # REV-451 : même patron ; sans le profil, une adresse clamd posée ici refuserait tout (fermé).
+  if [ "$antivirus" = true ]; then
+    set_env_var CORE_CLAMAV_ADDRESS "clamav:3310"
+  elif [ "$(grep '^CORE_CLAMAV_ADDRESS=' .env | tail -1 | cut -d= -f2-)" = "clamav:3310" ]; then
+    set_env_var CORE_CLAMAV_ADDRESS ""
   fi
 }
 

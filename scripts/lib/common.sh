@@ -127,6 +127,7 @@ legacy_compose_profiles() {
         export-worker) p="export" ;;
         appexport-runtime-builder) p=appexport ;;
         valhalla) p=routing ;;
+        clamav) p=antivirus ;;
         otel-lgtm) p=observability ;;
         postgres-exporter) p=observability ;;
       esac

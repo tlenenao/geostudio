@@ -482,3 +482,21 @@ def test_exhausted_token_never_uploads_the_attachment(ready):
     )
     assert r.status_code == 429
     assert s3.puts == 0
+
+
+def test_an_infected_attachment_is_refused_and_nothing_is_stored(ready, fake_clamd):
+    """REV-451 : soumission anonyme = surface la plus exposée ; analyse avant stockage."""
+    from tests.conftest import EICAR
+
+    client, app, _a, Session, s3, tok = ready
+    _anon(app)
+    res = client.post(
+        f"/v1/public/submit/{tok['token']}",
+        data={"payload": _payload(), "fieldKey": "photo"},
+        files={"file": ("photo.png", PNG + EICAR, "image/png")},
+    )
+    assert res.status_code == 422
+    assert res.json()["code"] == "file_infected"
+    assert len(s3.objects) == 0
+    with Session() as s:
+        assert s.scalar(select(SubmissionToken.submission_count)) == 0

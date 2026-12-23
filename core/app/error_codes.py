@@ -68,6 +68,7 @@ class ErrorCode(StrEnum):
     ZONAL_STATS_BUSY = "zonal_stats_busy"
     ZONAL_STATS_FAILED = "zonal_stats_failed"
     ROUTING_UNAVAILABLE = "routing_unavailable"
+    ANTIVIRUS_UNAVAILABLE = "antivirus_unavailable"  # REV-451 : clamd configuré, injoignable
     ROUTING_FAILED = "routing_failed"
     SECRET_IN_USE = "secret_in_use"
     SECOND_FACTOR_REQUIRED = "second_factor_required"
@@ -181,6 +182,7 @@ class ErrorCode(StrEnum):
     FIELDKEYS_MUST_MATCH_THE_FILES_ONE_TO_ONE = "fieldkeys_must_match_the_files_one_to_one"
     FILES_TOO_LARGE_25_MB_TOTAL = "files_too_large_25_mb_total"
     FILE_DE_JOBS_INDISPONIBLE_R_ESSAYEZ = "file_de_jobs_indisponible_r_essayez"
+    FILE_INFECTED = "file_infected"  # REV-451 : refusé par l'antivirus
     FILE_MUST_BE_AN_IMAGE = "file_must_be_an_image"
     FILE_TOO_LARGE = "file_too_large"
     FILE_TRIGGER_NOT_FOUND = "file_trigger_not_found"

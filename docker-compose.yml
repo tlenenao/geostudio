@@ -9,6 +9,7 @@ volumes:
   etl-scratch:
   appexport-runtime:
   valhalla-data:  # extrait OSM (.pbf) + tuiles de routage (profil `routing`, ARC-34)
+  clamav-db:  # signatures ClamAV téléchargées par freshclam (profil `antivirus`, REV-451)
   # SP-48/GAP-72 : partagé entre `worker` (écrivain, tâche périodique
   # refresh_csp_dynamic_conf_task) et `traefik` (lecteur, provider fichier)
   # — le seul moyen de pousser une CSP calculée dynamiquement à Traefik
@@ -347,6 +348,9 @@ services:
       # `valhalla` ci-dessous ; mettre CORE_ROUTING_URL=http://valhalla:8002). Vide = routes
       # /v1/routing/* en 503. Le worker en a besoin pour transform.isochrone/route.
       CORE_ROUTING_URL: ${CORE_ROUTING_URL:-}
+      # REV-451 (ADR 0045) : clamd du profil `antivirus` (`clamav:3310`) ; vide = aucune analyse.
+      # Posée = fermé par défaut : clamd injoignable -> téléversements refusés (503).
+      CORE_CLAMAV_ADDRESS: ${CORE_CLAMAV_ADDRESS:-}
       # Allowlists des trois gardes d'egress SSRF (pipelines/harvest/alerts,
       # chacune dupliquée délibérément — cf. leurs docstrings respectives).
       # Trouvées non câblées à AUCUN service par l'élargissement de la règle
@@ -722,6 +726,9 @@ services:
       # `valhalla` ci-dessous ; mettre CORE_ROUTING_URL=http://valhalla:8002). Vide = routes
       # /v1/routing/* en 503. Le worker en a besoin pour transform.isochrone/route.
       CORE_ROUTING_URL: ${CORE_ROUTING_URL:-}
+      # REV-451 (ADR 0045) : clamd du profil `antivirus` (`clamav:3310`) ; vide = aucune analyse.
+      # Posée = fermé par défaut : clamd injoignable -> téléversements refusés (503).
+      CORE_CLAMAV_ADDRESS: ${CORE_CLAMAV_ADDRESS:-}
       # Budget routage (100 appels Valhalla/min/utilisateur) partagé avec `core` (ARC-32/34).
       CORE_RATELIMIT_BACKEND: ${CORE_RATELIMIT_BACKEND:-postgres}
       # reader.raster / transform.zonalStats revérifient la capacité à l'exécution (ARC-33) :
@@ -1050,6 +1057,31 @@ services:
       timeout: 10s
       retries: 5
       start_period: 900s
+
+  # Analyse antivirus des téléversements (REV-451, ADR 0045) — ClamAV (GPL-2.0, service séparé),
+  # profil optionnel `antivirus`, éteint par défaut. Avec le profil, poser
+  # CORE_CLAMAV_ADDRESS=clamav:3310. freshclam télécharge les signatures au premier démarrage
+  # (accès sortant à database.clamav.net requis, start_period large) puis les met à jour.
+  # Plafonds au moins égaux à CORE_UPLOAD_MAX_BYTES (512 Mio par défaut) : au-delà de
+  # StreamMaxLength, clamd répond ERROR et le téléversement est refusé (fermé par défaut).
+  # Jamais exposé : réseau interne seulement, le cœur et le worker sont ses seuls clients.
+  clamav:
+    image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
+    profiles: ["antivirus"]
+    environment:
+      CLAMD_CONF_StreamMaxLength: 512M
+      CLAMD_CONF_MaxFileSize: 512M
+      CLAMD_CONF_MaxScanSize: 1024M
+    volumes:
+      - clamav-db:/var/lib/clamav
+    networks: [gis-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
 
   # ─── Observabilité (SP-10b, profil optionnel) ──────────
 

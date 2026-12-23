@@ -390,3 +390,28 @@ def test_confirm_keeps_an_inert_declared_type_for_unsniffed_content(client):
     )
     assert res.status_code == 201
     assert res.json()["contentType"] == "text/csv"
+
+
+def test_confirm_rejects_and_discards_an_infected_object(client, fake_clamd):
+    """REV-451 : l'objet présigné est analysé en entier à la confirmation ; positif = supprimé."""
+    from tests.conftest import EICAR
+
+    api, _Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-a.jpg"
+    body = JPEG_HEAD + EICAR
+    s3.heads[key] = {"ContentLength": len(body)}
+    s3.bodies[key] = body
+    s3.get_object = (
+        lambda *, Bucket, Key, Range=None: {  # corps entier, pas la tête de 32 o
+            "Body": io.BytesIO(body if Range is None else body[:32])
+        }
+    )
+
+    res = api.post(
+        "/v1/collections/col1/items/f1/attachments",
+        json={"key": key, "fieldKey": "photos", "filename": "a.jpg", "contentType": "image/jpeg"},
+    )
+    assert res.status_code == 422
+    assert res.json()["code"] == "file_infected"
+    assert key in s3.deleted
+    assert fake_clamd.streams == [body]
