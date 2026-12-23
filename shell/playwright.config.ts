@@ -18,7 +18,14 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: [/map-touch\.spec\.ts/, /touch-map\.spec\.ts/, /e2e\/journeys\//],
+      // visual-regression : références liées à l'image Playwright épinglée
+      // (polices de repli, anticrénelage) -> `npm run e2e:visual`, jamais ici.
+      testIgnore: [
+        /map-touch\.spec\.ts/,
+        /touch-map\.spec\.ts/,
+        /e2e\/journeys\//,
+        /visual-regression\.spec\.ts/,
+      ],
     },
     {
       name: "mobile-touch",

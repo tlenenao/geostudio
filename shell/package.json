@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:visual": "playwright test -c playwright.visual.config.ts",
     "e2e:journeys": "playwright test -c playwright.journeys.config.ts",
     "e2e:oidc": "playwright test --config=playwright.oidc.config.ts",
     "gen:api-types": "node scripts/strip-openapi-extensions.mjs ../core/openapi.json | openapi-typescript -o src/api/generated/core-schema.d.ts",

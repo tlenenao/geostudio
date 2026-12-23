@@ -4,9 +4,10 @@
 // Une page = deux zones : le chrome (TopBar/DomainBar/StatusBar, <main> masqué, seuil strict)
 // et le contenu (<main>, toiles masquées). Les toiles WebGL (carte) sont toujours masquées ;
 // les toiles ECharts ont leur propre zone, plus tolérante (anticrénelage du texte sur toile).
-// Références : e2e/visual-regression.spec.ts-snapshots/ ; après un changement d'UI VOULU,
-// régénérer avec `npx playwright test e2e/visual-regression.spec.ts --update-snapshots`
-// et relire les PNG du diff avant de committer.
+// Hors de `npm run e2e` : les références (e2e/visual-regression.spec.ts-snapshots/) sont
+// générées dans l'image Playwright épinglée (job CI shell-visual), seul environnement où les
+// polices de repli et l'anticrénelage sont garantis identiques. Après un changement d'UI
+// VOULU : `scripts/e2e-visual-docker.sh --update-snapshots`, puis relire les PNG du diff.
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { ADMIN_ME, ANALYST_ME, configRead, mockCollection, mockCore, mockMe } from "./mocks";
 import { fulfillRaw, fulfillTyped } from "./typedRoute";
@@ -86,7 +87,9 @@ const PAGES: PageCase[] = [
   {
     name: "donnees",
     url: "/data",
-    ready: (p) => p.getByRole("heading", { level: 1, name: "Données" }),
+    // Les actions d'en-tête arrivent après le titre (droits chargés) : sans cette attente,
+    // la capture du chrome alternait avec et sans boutons (vu dans l'image Playwright).
+    ready: (p) => p.getByRole("button", { name: "Importer un XLSForm" }),
   },
   {
     name: "creer",
