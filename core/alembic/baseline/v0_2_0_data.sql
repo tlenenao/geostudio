@@ -9,16 +9,16 @@
 -- Data for Name: tenants; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.tenants VALUES ('default', 'default', 'Default', '2026-12-08 08:37:54.218986');
+INSERT INTO public.tenants VALUES ('default', 'default', 'Default', '2026-12-23 20:44:41.078516');
 
 --
 -- Data for Name: roles; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.roles VALUES ('1947c3d762684b59a8951a4282beb0a7', 'default', 'Administrateur', 'admin', true, '["catalog.manage", "maps.manage", "data.view", "data.manage", "apps.manage", "automation.manage", "automation.secrets.manage", "analytics.view", "analytics.sql_lab.access", "tasks.view", "tasks.view_all", "admin.users.manage", "admin.roles.manage", "admin.harvest.manage", "admin.collections.manage", "admin.extensions.manage", "admin.secrets.manage", "settings.instance.manage", "data.view_sensitive", "items.publish"]', '2026-12-08 08:37:54.169785', '2026-12-08 08:37:54.169785');
-INSERT INTO public.roles VALUES ('e4479e164016453b9e1e7d5ec146116b', 'default', 'Créateur', 'creator', true, '["catalog.manage", "items.publish", "maps.manage", "data.view", "data.manage", "apps.manage", "automation.manage", "automation.secrets.manage", "analytics.view", "tasks.view"]', '2026-12-08 08:37:54.169785', '2026-12-08 08:37:54.169785');
-INSERT INTO public.roles VALUES ('c4cb2667b519494aa58a6cbd956d8927', 'default', 'Analyste', 'analyst', true, '["data.view", "analytics.view", "analytics.sql_lab.access", "tasks.view"]', '2026-12-08 08:37:54.169785', '2026-12-08 08:37:54.169785');
-INSERT INTO public.roles VALUES ('7aab8f3c03c64f52839a1e1eb5ee6640', 'default', 'Lecteur', 'reader', true, '["analytics.view"]', '2026-12-08 08:37:54.169785', '2026-12-08 08:37:54.169785');
+INSERT INTO public.roles VALUES ('52eb9d8296f640dcb88e4d119ebcd847', 'default', 'Administrateur', 'admin', true, '["catalog.manage", "maps.manage", "data.view", "data.manage", "apps.manage", "automation.manage", "automation.secrets.manage", "analytics.view", "analytics.sql_lab.access", "tasks.view", "tasks.view_all", "admin.users.manage", "admin.roles.manage", "admin.harvest.manage", "admin.collections.manage", "admin.extensions.manage", "admin.secrets.manage", "settings.instance.manage", "data.view_sensitive", "items.publish", "admin.items.moderate"]', '2026-12-23 20:44:41.023565', '2026-12-23 20:44:41.023565');
+INSERT INTO public.roles VALUES ('dfb6de8015c24c1db83771819b05f699', 'default', 'Créateur', 'creator', true, '["catalog.manage", "items.publish", "maps.manage", "data.view", "data.manage", "apps.manage", "automation.manage", "automation.secrets.manage", "analytics.view", "tasks.view"]', '2026-12-23 20:44:41.023565', '2026-12-23 20:44:41.023565');
+INSERT INTO public.roles VALUES ('f377c7ad3d6f4c02aab031f498275e6f', 'default', 'Analyste', 'analyst', true, '["data.view", "analytics.view", "analytics.sql_lab.access", "tasks.view"]', '2026-12-23 20:44:41.023565', '2026-12-23 20:44:41.023565');
+INSERT INTO public.roles VALUES ('297b2ac857ee45ba96adcb5e6e4e8fd3', 'default', 'Lecteur', 'reader', true, '["analytics.view"]', '2026-12-23 20:44:41.023565', '2026-12-23 20:44:41.023565');
 
 --
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
