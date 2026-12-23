@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `core/scripts/gen_reference_docs.py` — ne pas l'éditer ; `core/tests/test_reference_docs.py` échoue s'il est périmé.
 
-143 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
+144 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
 
 ## Lecteurs
 
@@ -59,6 +59,7 @@
 | `transform.countWithin` |  | `withCollectionId`, `countColumn`, `predicate` |  |
 | `transform.createGeometry` | Remplace la géométrie de chaque ligne par une géométrie WKT littérale (ex. "POINT(2.35 48.85)"). Utile pour créer une géométrie constante ou tester un pipeline sans source spatiale réelle. | `wkt`* |  |
 | `transform.databaseJoin` | Joint à chaque ligne les lignes d'une table d'une base Postgres externe (secret de connexion) dont les colonnes clés valent celles de la ligne. Seules les valeurs de clé présentes en entrée sont demandées à la base (au plus 10 000 clés distinctes) ; le nombre de lignes distantes est plafonné. `left` garde les lignes sans correspondance (colonnes jointes à NULL), `inner` les écarte ; plusieurs correspondances donnent plusieurs lignes. | `secretName`*, `table`*, `inputKeys`*, `tableKeys`, `columns`, `joinType`, `prefix`, `maxRows` |  |
+| `transform.demGenerator` | Construit un modèle numérique de terrain : triangulation de Delaunay (GEOS) des points d'altitude connue, puis échantillonnage linéaire de chaque triangle sur une grille régulière de pas `cellSize` alignée sur le coin bas-gauche de l'emprise. Une ligne par nœud de grille situé dans la triangulation : point 3D et colonne `z`. Altitude lue sur le Z des géométries, ou dans la colonne `zColumn` (ligne à altitude NULL ignorée). Points et sommets de lignes sont des points de masse ; écart FME (DEMGenerator) : les lignes de rupture ne contraignent pas la triangulation, pas de sortie raster ni triangles. Altitudes d'un même XY moyennées. `cellSize` en mètres au sol par défaut (`unit`). | `cellSize`*, `zColumn`, `unit` |  |
 | `transform.densify` | Ajoute des sommets le long de chaque segment de la géométrie pour qu'aucun ne dépasse la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely. Une géométrie déjà assez fine est rendue à l'identique ; sur une géométrie densifiée, les sommets d'origine peuvent bouger d'environ 1e-14° (aller-retour de projection). | `maxSegmentLength`*, `unit` |  |
 | `transform.derive` |  | `column`*, `expr`* | essentielle |
 | `transform.detectChanges` | Compare l'entrée principale (« avant ») à la seconde (« après ») sur `keyColumns`. Statuts : inserted/deleted/updated/unchanged, et `invalid` pour une ligne dont une partie de la clé est NULL (jamais rapprochable ; writer.collection la rejette en quarantaine). Une clé dupliquée d'un côté fait échouer le nœud. | `withCollectionId`, `keyColumns`*, `statusColumn`* |  |

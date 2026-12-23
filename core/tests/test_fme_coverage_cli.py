@@ -338,6 +338,7 @@ E05_RESTORED = {
     "RasterSlopeCalculator": "transform.rasterTerrain",
     "RasterAspectCalculator": "transform.rasterTerrain",
     "RasterToPolygonCoercer": "transform.rasterToPolygons",
+    "DEMGenerator": "transform.demGenerator",
 }
 
 
@@ -355,5 +356,9 @@ def test_committed_matrix_e05_restored_rows_exist_and_others_are_justified():
         assert rows[name].coverage_status == "implemented"
         assert rows[name].geostudio_equivalent == op and op in OPERATIONS
     removed = [r for r in rows.values() if r.coverage_status == "capability_removed"]
-    assert len(removed) == 19
+    assert len(removed) == 18
     assert all("E05" in r.notes for r in removed)
+    # Piège 12 (revue E05) : une raison « dépendance absente » doit nommer un module réellement
+    # absent de l'environnement — shapely (GEOS) triangule, il ne justifie aucun retrait.
+    for r in removed:
+        assert "Delaunay" not in r.notes.split("E05 2026-12-23")[-1], r.fme_transformer

@@ -6,8 +6,8 @@
 
 | Statut | Nombre |
 |---|---|
-| `capability_removed` | 19 |
-| `implemented` | 198 |
+| `capability_removed` | 18 |
+| `implemented` | 199 |
 | `out_of_scope` | 68 |
 | `planned_duckdb` | 5 |
 
@@ -17,10 +17,10 @@
 |---|---|
 | `duckdb` | 129 |
 | `gdal` | 4 |
-| `n/a` | 65 |
+| `n/a` | 64 |
 | `pdal` | 1 |
 | `python` | 77 |
-| `shapely` | 14 |
+| `shapely` | 15 |
 
 ## Détail par catégorie
 
@@ -207,7 +207,7 @@ Sommaire : [Attribute](#attribute) · [Coordinate System](#coordinate-system) ·
 
 | Transformer FME | Équivalent GeoStudio | Moteur | Licence | Statut | Fréquence | Notes |
 |---|---|---|---|---|---|---|
-| DEMGenerator |  | n/a | GPL-2.0-or-later (QGIS, retiré) | `capability_removed` | courant | Capacité techniquement atteignable via rasterio/GDAL embarqué (vérifié en design §7.5) mais abandonnée : aucun support raster dans le moteur de pipeline (blocage architectural, pas technique) ; l'algorithme QGIS qgis:tininterpolation qui la couvrait a disparu avec le retrait du sidecar QGIS (GPL-2.0-or-later). E05 2026-12-23 : non rétabli. La triangulation de Delaunay exige une bibliothèque absente de l'image (scipy, BSD-3-Clause) : nouvelle dépendance de production, donc ADR préalable (règle du plan). |
+| DEMGenerator | transform.demGenerator | shapely | BSD-3-Clause (Shapely) | `implemented` | courant | E05 2026-12-23 : rétabli (remplaçant libre de qgis:tininterpolation : triangulation de Delaunay GEOS via shapely.delaunay_triangles, déjà dépendance de production, puis interpolation barycentrique numpy ; aucune dépendance nouvelle). Sortie : points 3D d'une grille régulière (cellSize, mètres au sol par défaut) dans la triangulation, colonne z ; altitude sur le Z ou dans zColumn. Écarts FME : lignes de rupture traitées comme points de masse (non contraignantes), pas de sortie raster ni triangles. Historique : Capacité techniquement atteignable via rasterio/GDAL embarqué (vérifié en design §7.5) mais abandonnée : aucun support raster dans le moteur de pipeline (blocage architectural, pas technique) ; l'algorithme QGIS qgis:tininterpolation qui la couvrait a disparu avec le retrait du sidecar QGIS (GPL-2.0-or-later). |
 | PointCloudCombiner |  | n/a |  | `out_of_scope` | courant | décision Tanguy 2026-10-15 (D4) : pas de PDAL ni de sidecar nuage de points — voie G abandonnée ; aucune pile nuage de points dans le produit (pas de roue PyPI fiable pour libpdal, sidecar mono-arch exclu). |
 | PointCloudCreator |  | n/a |  | `out_of_scope` | niche | décision Tanguy 2026-10-15 (D4) : pas de PDAL ni de sidecar nuage de points — voie G abandonnée ; aucune pile nuage de points dans le produit (pas de roue PyPI fiable pour libpdal, sidecar mono-arch exclu). |
 | PointCloudExpressionEvaluator |  | n/a |  | `out_of_scope` | niche | décision Tanguy 2026-10-15 (D4) : pas de PDAL ni de sidecar nuage de points — voie G abandonnée ; aucune pile nuage de points dans le produit (pas de roue PyPI fiable pour libpdal, sidecar mono-arch exclu). |

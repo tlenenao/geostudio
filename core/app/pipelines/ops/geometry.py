@@ -1058,6 +1058,88 @@ def _exec_convert_crs_description(conn, *, input_view, view_name, params) -> Non
 
 
 # --------------------------------------------------------------------------------------
+# DEMGenerator (E05) — triangulation de Delaunay GEOS + interpolation barycentrique
+# --------------------------------------------------------------------------------------
+
+
+class TransformDemGeneratorParams(_Strict):
+    """Construit un modèle numérique de terrain : triangulation de Delaunay (GEOS) des points
+    d'altitude connue, puis échantillonnage linéaire de chaque triangle sur une grille régulière
+    de pas `cellSize` alignée sur le coin bas-gauche de l'emprise. Une ligne par nœud de grille
+    situé dans la triangulation : point 3D et colonne `z`. Altitude lue sur le Z des géométries,
+    ou dans la colonne `zColumn` (ligne à altitude NULL ignorée). Points et sommets de lignes
+    sont des points de masse ; écart FME (DEMGenerator) : les lignes de rupture ne contraignent
+    pas la triangulation, pas de sortie raster ni triangles. Altitudes d'un même XY moyennées.
+    `cellSize` en mètres au sol par défaut (`unit`)."""
+
+    cellSize: float = Field(gt=0)
+    zColumn: str | None = Field(None, min_length=1)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut, repère azimutal local unique) ; "
+        "native = unités du CRS d'entrée.",
+    )
+
+
+def _exec_dem_generator(conn, *, input_view, view_name, params) -> None:
+    p = TransformDemGeneratorParams.model_validate(params)
+    op = "transform.demGenerator"
+    df = _read_geometry_rows(conn, input_view)
+    if p.zColumn is not None and p.zColumn not in df.columns:
+        raise PipelineRuntimeError(f"{op}: colonne d'altitude {p.zColumn!r} introuvable")
+    b = _Budget(op)
+    geoms = _loads(df) if not df.empty else []
+    _require(op, geoms, {"Point", "LineString"})
+    b.bound(geoms)
+    chunks = []
+    for i, g in enumerate(geoms):
+        c = shapely.get_coordinates(g, include_z=True)
+        if p.zColumn is not None:
+            z = df[p.zColumn].iloc[i]
+            c[:, 2] = np.nan if pd.isna(z) else float(z)
+        elif not g.has_z and not g.is_empty:
+            raise PipelineRuntimeError(f"{op}: altitude absente (géométrie sans Z, pas de zColumn)")
+        chunks.append(c)
+    pts = np.vstack(chunks) if chunks else np.empty((0, 3))
+    pts = pd.DataFrame(pts[~np.isnan(pts).any(axis=1)], columns=["x", "y", "z"])
+    pts = pts.groupby(["x", "y"], as_index=False)["z"].mean()
+    if pts.empty:
+        conn.execute(
+            f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT "
+            "CAST(NULL AS DOUBLE) AS z, CAST(NULL AS GEOMETRY) AS geometry WHERE false"
+        )
+        return
+    xy = pts[["x", "y"]].to_numpy()
+    tris = _parts(shapely.delaunay_triangles(shapely.multipoints(xy)))
+    if not tris:
+        raise PipelineRuntimeError(f"{op}: il faut au moins 3 points d'altitude non alignés")
+    zmap = dict(zip(map(tuple, xy), pts["z"], strict=True))
+    tc = np.array([shapely.get_coordinates(t)[:3] for t in tris])  # (T, 3, 2)
+    tz = np.array([[zmap[tuple(v)] for v in t] for t in tc])
+    b.check()
+    (x0, y0), (x1, y1) = xy.min(axis=0), xy.max(axis=0)
+    nx = math.floor((x1 - x0) / p.cellSize + 1e-9) + 1
+    ny = math.floor((y1 - y0) / p.cellSize + 1e-9) + 1
+    b.out(nx * ny)
+    gx, gy = (
+        a.ravel()
+        for a in np.meshgrid(x0 + np.arange(nx) * p.cellSize, y0 + np.arange(ny) * p.cellSize)
+    )
+    gi, ti = STRtree(tris).query(shapely.points(gx, gy), predicate="intersects")
+    gi, first = np.unique(gi, return_index=True)  # nœud sur une arête partagée : 1er triangle
+    ti = ti[first]
+    b.check()
+    (ax, ay), (bx, by), (cx, cy) = (tc[ti, k].T for k in range(3))
+    px, py = gx[gi], gy[gi]
+    d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d
+    l2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d
+    z = l1 * tz[ti, 0] + l2 * tz[ti, 1] + (1 - l1 - l2) * tz[ti, 2]
+    out = pd.DataFrame({"z": z, "geometry": list(shapely.to_wkb(shapely.points(px, py, z)))})
+    _write_geometry_rows(conn, out, view_name=view_name)
+
+
+# --------------------------------------------------------------------------------------
 # Contrats
 # --------------------------------------------------------------------------------------
 
@@ -1092,9 +1174,15 @@ _SHAPELY_OPS: list[tuple[str, type[BaseModel], Callable[..., None]]] = [
     ("transform.coerceGeometry", TransformCoerceGeometryParams, _exec_coerce_geometry),
     ("transform.affineWarp", TransformAffineWarpParams, _exec_affine_warp),
     ("transform.rubberSheet", TransformRubberSheetParams, _exec_rubber_sheet),
+    ("transform.demGenerator", TransformDemGeneratorParams, _exec_dem_generator),
 ]
 
-_METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
+_METRIC = {
+    "transform.cleanAreaGapsOverlaps",
+    "transform.amalgamateAreas",
+    "transform.chop",
+    "transform.demGenerator",
+}
 
 CONTRACTS += [
     OperationContract(

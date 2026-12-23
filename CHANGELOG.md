@@ -12,9 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Raster terrain, resampling and vectorisation in pipelines (E05)**: `transform.rasterTerrain` (slope,
   aspect, hillshade), `transform.rasterResample` and `transform.rasterToPolygons` bring back 5 FME capabilities
   lost with QGIS, on rasterio/GDAL; `transform.surfaceDrape` aspect now points downhill (north-facing slopes
-  were reported as 180° instead of 0°).
+  were reported as 180° instead of 0°). `transform.demGenerator` brings back FME DEMGenerator: a regular grid of
+  3D points sampled on a GEOS Delaunay triangulation of points of known altitude (no new dependency).
 - **Installable app (F08, REV-120)**: on Chromium browsers, « Installer l'application » appears in the account menu
   once the browser allows it; a tab left open now rechecks for a new version when it becomes visible again.
+- **Dashboards on phones (F07, V11)**: on a touch screen, a dashboard map no longer captures the page scroll —
+  one finger scrolls the dashboard, two fingers pan and zoom the map (MapLibre cooperative gestures, French hint).
 - **Guided first-use tour (F05, V11)**: a « Visite guidée » button on the Get started panel walks new creators
   through Home, Create, Data and Ctrl+K, and ends on the template gallery (`/create`).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked

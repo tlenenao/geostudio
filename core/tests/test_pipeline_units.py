@@ -595,11 +595,16 @@ def test_chop_max_length_is_in_ground_meters():
         ("transform.cleanAreaGapsOverlaps", {"maxGapArea": 10.0}),
         ("transform.amalgamateAreas", {"distance": 10.0}),
         ("transform.chop", {"maxLength": 10.0}),
+        ("transform.demGenerator", {"cellSize": 10.0}),
     ],
 )
 def test_geom2_metric_ops_need_a_srid_and_runtime_context(op, params):
     assert OPERATIONS[op].needs_runtime_context
-    geom = "LINESTRING(10 60, 10.01 60.01)" if op == "transform.chop" else _square_ll(0, 100)
+    geom = (
+        "LINESTRING Z(10 60 1, 10.01 60.01 2, 10 60.01 3)"
+        if op in ("transform.chop", "transform.demGenerator")
+        else _square_ll(0, 100)
+    )
     with pytest.raises(PipelineRuntimeError, match="SRID"):
         _execute(op, params, [geom], srid=None)
     assert _execute(op, {**params, "unit": "native"}, [geom], srid=None)
@@ -702,3 +707,19 @@ def test_unit_defaults_to_meters_everywhere():
         schema = contract.params_schema
         if schema is not None and "unit" in schema.model_fields:
             assert schema.model_fields["unit"].default == "meters", op
+
+
+def test_dem_generator_cell_size_is_in_ground_meters():
+    """E05 : `cellSize` en mètres au sol ; le Z traverse l'aller-retour du repère métrique."""
+    north = GEOD.fwd(10.0, 60.0, 0, 200)[:2]
+    corners = [(10.0, 60.0), GEOD.fwd(10.0, 60.0, 90, 200)[:2], north]
+    corners.append(GEOD.fwd(*north, 90, 200)[:2])
+    wkt = "MULTIPOINT Z(" + ", ".join(f"({x!r} {y!r} 7)" for x, y in corners) + ")"
+    out = [
+        shapely.from_wkt(w) for w in _execute("transform.demGenerator", {"cellSize": 50.0}, [wkt])
+    ]
+    # grille 5x5 au sol : 9 nœuds intérieurs au moins (ceux du bord dépendent des arrondis)
+    assert 9 <= len(out) <= 25
+    assert all(g.has_z and g.z == pytest.approx(7.0) for g in out)
+    a, b = sorted(out, key=lambda g: (round(g.y, 5), g.x))[:2]
+    assert GEOD.inv(a.x, a.y, b.x, b.y)[2] == pytest.approx(50.0, rel=1e-3)
