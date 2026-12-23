@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **PMTiles export (E06)**: a collection (or an ArcGIS dataset) exports to PMTiles — vector tiles, zoom 0-12,
+  one `features` layer — for static hosting without a tile server; collection exports in this format always run
+  as a background job, and a selection without geometry is refused (422 `no_geometry`). FlatGeobuf export was
+  already available.
 - **Raster terrain, resampling and vectorisation in pipelines (E05)**: `transform.rasterTerrain` (slope,
   aspect, hillshade), `transform.rasterResample` and `transform.rasterToPolygons` bring back 5 FME capabilities
   lost with QGIS, on rasterio/GDAL; `transform.surfaceDrape` aspect now points downhill (north-facing slopes

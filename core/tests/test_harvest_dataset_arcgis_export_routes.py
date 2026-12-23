@@ -205,6 +205,29 @@ def test_export_items_gpkg_from_arcgis_dataset(client):
     assert resp.content[:16] == b"SQLite format 3\x00"
 
 
+@pytest.mark.parametrize(
+    ("geometry", "expected"),
+    [({"type": "Point", "coordinates": [1.0, 2.0]}, 200), (None, 422)],
+    ids=["tiled", "no-geometry"],
+)
+def test_export_items_pmtiles_from_arcgis_dataset(client, geometry, expected):
+    """E06 : jumelle synchrone de l'export de collection (pas de job côté ArcGIS)."""
+    dataset_item_id = _create_dataset(client, client.layer_item_id)
+    feature = {"type": "Feature", "properties": {"nom": "X"}, "geometry": geometry}
+    client.app.dependency_overrides[harvest_routes.get_arcgis_http_client] = lambda: _mock_client(
+        lambda request: httpx.Response(
+            200, json={"type": "FeatureCollection", "features": [feature]}
+        )
+    )
+    resp = client.get(f"/v1/datasets/{dataset_item_id}/arcgis/export/items?format=pmtiles")
+    assert resp.status_code == expected
+    if expected == 200:
+        assert resp.content[:7] == b"PMTiles"
+        assert resp.headers["content-type"] == "application/vnd.pmtiles"
+    else:
+        assert resp.json()["errors"][0]["code"] == "no_geometry"
+
+
 def test_export_items_stops_paginating_on_a_short_page(client):
     dataset_item_id = _create_dataset(client, client.layer_item_id)
     calls = []

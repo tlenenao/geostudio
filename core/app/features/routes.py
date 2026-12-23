@@ -29,6 +29,7 @@ from app.analytics.aggregate import (
 from app.analytics.duckdb_conn import open_spatial_connection
 from app.analytics.export import (
     EXPORT_MEDIA_TYPES,
+    NoGeometryToTileError,
     export_filename,
     export_job_max,
     export_sync_max,
@@ -740,7 +741,7 @@ def export_collection_aggregate(
     )
 
 
-EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
+EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb", "pmtiles"}
 # P29.04 : plafond mémoire de l'export synchrone, réglable (CORE_EXPORT_ITEMS_MAX).
 # Export de collection : synchrone jusqu'à CORE_EXPORT_SYNC_MAX, puis job (écriture en
 # flux, analytics/export.py). Ce plafond-ci borne l'export en mémoire du moissonnage
@@ -788,7 +789,8 @@ def export_collection_items(
     parsed_bbox = parse_bbox(bbox)
     parsed_geom_intersects = _parse_geom_intersects(geom_intersects)
     filters = _collect_filters(request)
-    sync_max = export_sync_max()
+    # E06 : le tuilage PMTiles (~1 s / 1 000 entités) part toujours en job dès 1 entité.
+    sync_max = 0 if format == "pmtiles" else export_sync_max()
     job_max = export_job_max(format)
 
     features: list[dict] = []
@@ -858,7 +860,12 @@ def export_collection_items(
         finally:
             conn.close()
     else:
-        content = features_to_format(features, format=format)
+        try:
+            content = features_to_format(features, format=format)
+        except NoGeometryToTileError as exc:
+            raise _validation_error(
+                [{"field": "format", "code": "no_geometry", "message": str(exc)}], 422
+            ) from exc
     filename = export_filename(col.title, format=format)
     write_audit(
         session,

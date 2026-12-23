@@ -16,6 +16,7 @@ from app.analytics.aggregate import (
 from app.analytics.duckdb_conn import open_spatial_connection
 from app.analytics.export import (
     EXPORT_MEDIA_TYPES,
+    NoGeometryToTileError,
     export_filename,
     features_to_format,
     rows_to_format,
@@ -637,7 +638,7 @@ def export_dataset_arcgis_aggregate(
     )
 
 
-_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
+_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb", "pmtiles"}
 
 
 @router.get("/datasets/{item_id}/arcgis/export/items")
@@ -721,7 +722,12 @@ def export_dataset_arcgis_items(
         finally:
             conn.close()
     else:
-        content = features_to_format(features, format=format)
+        try:
+            content = features_to_format(features, format=format)
+        except NoGeometryToTileError as exc:
+            raise ValidationHTTPException(
+                [{"field": "format", "code": "no_geometry", "message": str(exc)}], status_code=422
+            ) from exc
     item = items_repo.get_item(session, tenant_id=user.tenant_id, item_id=item_id)
     filename = export_filename(item.title if item else item_id, format=format)
     write_audit(
