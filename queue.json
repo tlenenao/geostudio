@@ -3,47 +3,22 @@
   "jobs": [
     {
       "attempts": 1,
+      "created": 1798054943.0767784,
+      "id": "triage:322",
+      "params": {
+        "number": 322
+      },
+      "priority": 20,
+      "skips": 0,
+      "type": "triage_issue"
+    },
+    {
+      "attempts": 2,
       "created": 1797965471.184819,
       "id": "audit:shell:tests",
       "params": {
         "module": "shell",
         "theme": "tests"
-      },
-      "priority": 10,
-      "skips": 3,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 2,
-      "created": 1797965471.184819,
-      "id": "audit:core:security",
-      "params": {
-        "module": "core",
-        "theme": "security"
-      },
-      "priority": 10,
-      "skips": 2,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 2,
-      "created": 1797965471.184819,
-      "id": "audit:shell:security",
-      "params": {
-        "module": "shell",
-        "theme": "security"
-      },
-      "priority": 10,
-      "skips": 2,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1797983440.0866685,
-      "id": "audit:shell:docs-drift",
-      "params": {
-        "module": "shell",
-        "theme": "docs-drift"
       },
       "priority": 10,
       "skips": 3,
@@ -58,7 +33,7 @@
         "theme": "concurrency"
       },
       "priority": 10,
-      "skips": 3,
+      "skips": 4,
       "type": "audit_module"
     },
     {
@@ -70,7 +45,7 @@
         "theme": "i18n-a11y"
       },
       "priority": 10,
-      "skips": 3,
+      "skips": 4,
       "type": "audit_module"
     },
     {
@@ -80,6 +55,18 @@
       "params": {
         "module": "sdk",
         "theme": "correctness"
+      },
+      "priority": 10,
+      "skips": 4,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 1,
+      "created": 1797983440.0866685,
+      "id": "audit:shell:docs-drift",
+      "params": {
+        "module": "shell",
+        "theme": "docs-drift"
       },
       "priority": 10,
       "skips": 3,
@@ -94,7 +81,7 @@
         "theme": "security"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -106,7 +93,19 @@
         "theme": "tests"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 0,
+      "created": 1798055063.4886286,
+      "id": "audit:sdk:docs-drift",
+      "params": {
+        "module": "sdk",
+        "theme": "docs-drift"
+      },
+      "priority": 10,
+      "skips": 1,
       "type": "audit_module"
     }
   ]

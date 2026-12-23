@@ -115,6 +115,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "3e7b720c778ba5d7": {
+    "finding": {
+      "claim": "issue n°276 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798055063.4890397,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "44fc4889fb7efcb9": {
     "finding": {
       "claim": "Le script de mesure de performance utilise des chaînes de caractères codées en dur pour les régions, ce qui empêche une localisation (i18n) correcte des données de test.",
@@ -138,6 +156,24 @@
     ],
     "notes": [
       "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "501fea7fd5b494a3": {
+    "finding": {
+      "claim": "issue n°275 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798055063.4890397,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
