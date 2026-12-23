@@ -4264,3 +4264,17 @@ def test_worker_renders_csp_dynamic_conf_before_serving():
     script = shlex.split(services(BASE)["worker"]["command"])[2]
     render = script.find("python -m scripts.refresh_csp_dynamic_conf")
     assert 0 <= render < script.find("exec env -u"), script
+
+
+def test_scripts_never_pull_the_unpublished_minio_mc_image():
+    """#311 : `minio/mc` n'est plus publié sur Docker Hub (« not found », nocturne du
+    2026-12-22) — même verrouillage que minio/minio. Les scripts d'audit construisent
+    le client `mc` épinglé par sha256 de deploy/backup/Dockerfile (release AGPL)."""
+    offenders = []
+    for path in [*(REPO / "scripts").rglob("*.sh"), *(REPO / ".github").rglob("*.yml")]:
+        for line in path.read_text().splitlines():
+            if re.search(r"(?<![\w./-])minio/mc\b(?!/releases)", line):
+                offenders.append(f"{path.relative_to(REPO)}: {line.strip()}")
+    assert offenders == [], offenders
+    reset = (REPO / "scripts/audit/stack-reset.sh").read_text()
+    assert "deploy/backup" in reset, "stack-reset.sh doit construire mc depuis deploy/backup"

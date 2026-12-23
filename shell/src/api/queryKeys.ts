@@ -11,4 +11,5 @@ export const qk = {
   dependencies: (...a: [] | [string | undefined]) => ["dependencies", ...a] as const,
   map: (pk: string | undefined) => ["map", pk] as const,
   notifications: (...a: unknown[]) => ["notifications", ...a] as const,
+  widgetManifests: () => ["widget-manifests"] as const,
 } as const;

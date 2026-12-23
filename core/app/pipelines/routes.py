@@ -41,7 +41,7 @@ from app.pipelines.service import (
     run_pipeline_service,
     trigger_pipeline_by_webhook_service,
 )
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -398,7 +398,13 @@ class TargetCollectionCreated(BaseModel):
 
 # Déclarée AVANT les routes /pipelines/{item_id}/… (même raison que /pipelines/preview).
 @router.post(
-    "/pipelines/target-collection", response_model=TargetCollectionCreated, status_code=201
+    "/pipelines/target-collection",
+    response_model=TargetCollectionCreated,
+    status_code=201,
+    dependencies=[
+        Depends(RequirePrivilege(privilege_for_kind("pipeline"))),
+        Depends(RequirePrivilege(Privilege.DATA_MANAGE.value)),  # = POST /collections/empty (DDL)
+    ],
 )
 def create_pipeline_target_collection_route(
     body: TargetCollectionRequest,
@@ -408,9 +414,6 @@ def create_pipeline_target_collection_route(
     apply_ddl: Callable = Depends(get_ddl_applier),
 ) -> TargetCollectionCreated:
     """AUD-088 F2 : crée une collection vide au schéma du flux qui alimente un writer."""
-    require_privilege(session, user, privilege_for_kind("pipeline"))
-    # Même porte que POST /collections/empty (DDL).
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     pred = next((e.from_ for e in body.pipeline.edges if e.to == body.writerNodeId), None)
     if pred is None:
         raise ApiError(400, ErrorCode.LE_WRITER_N_A_PAS_D_ENTR_E, "le writer n'a pas d'entrée")
@@ -463,7 +466,9 @@ class PipelineDraftPreviewRequest(BaseModel):
 
 
 # Déclarée AVANT /pipelines/{item_id}/preview (sinon « preview » serait pris pour un item_id).
-@router.post("/pipelines/preview")
+@router.post(
+    "/pipelines/preview", dependencies=[Depends(RequirePrivilege(privilege_for_kind("pipeline")))]
+)
 def preview_unsaved_pipeline_route(
     body: PipelineDraftPreviewRequest,
     upTo: str = Query(...),
@@ -472,7 +477,6 @@ def preview_unsaved_pipeline_route(
 ) -> list[dict]:
     """AUD-009 : aperçu d'un pipeline jamais enregistré (pas encore d'item). Même porte que
     la création d'un pipeline ; les lectures restent soumises à can() nœud par nœud."""
-    require_privilege(session, user, privilege_for_kind("pipeline"))
     return _run_preview(session, user, body.pipeline, upTo, body.params)
 
 
@@ -540,7 +544,7 @@ def delete_webhook_token_route(
 def trigger_pipeline_webhook_route(
     item_id: str,
     body: RunRequest | None = None,
-    authorization: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, include_in_schema=False),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
     session: Session = Depends(get_session, scope="function"),
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),

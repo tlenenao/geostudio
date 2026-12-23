@@ -7,7 +7,7 @@ from app.auth.dependency import forbid_api_key, get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.roles.guards import require_privilege, require_privileges_within_ceiling
+from app.roles.guards import RequirePrivilege, require_privileges_within_ceiling
 from app.roles.models import Role
 from app.roles.privileges import ALL_PRIVILEGE_VALUES, Privilege
 from app.roles.repository import (
@@ -49,21 +49,27 @@ def _require_free_name(
             raise ApiError(409, ErrorCode.UN_R_LE_PORTE_D_J_CE_NOM, "Un rôle porte déjà ce nom.")
 
 
-@router.get("/roles/catalog", response_model=list[PrivilegeCatalogEntry])
+@router.get(
+    "/roles/catalog",
+    response_model=list[PrivilegeCatalogEntry],
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_ROLES_MANAGE.value))],
+)
 def get_roles_catalog(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> list[PrivilegeCatalogEntry]:
-    require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     return [PrivilegeCatalogEntry(**entry) for entry in get_privilege_catalog()]
 
 
-@router.get("/roles", response_model=list[RoleRead])
+@router.get(
+    "/roles",
+    response_model=list[RoleRead],
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_ROLES_MANAGE.value))],
+)
 def get_roles(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> list[RoleRead]:
-    require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     return [_role_json(r) for r in list_roles(session, tenant_id=user.tenant_id)]
 
 
@@ -71,14 +77,16 @@ def get_roles(
     "/roles",
     response_model=RoleRead,
     status_code=201,
-    dependencies=[Depends(forbid_api_key)],  # AUD-094 : session interactive seulement
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.ADMIN_ROLES_MANAGE.value)),
+    ],  # AUD-094 : session interactive seulement
 )
 def post_role(
     body: RoleCreate,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> RoleRead:
-    require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     unknown = set(body.privileges) - set(ALL_PRIVILEGE_VALUES)
     if unknown:
         raise ApiError(400, ErrorCode.UNKNOWN_PRIVILEGES, f"unknown privileges: {sorted(unknown)}")
@@ -103,7 +111,10 @@ def post_role(
 @router.patch(
     "/roles/{role_id}",
     response_model=RoleRead,
-    dependencies=[Depends(forbid_api_key)],  # AUD-094 : session interactive seulement
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.ADMIN_ROLES_MANAGE.value)),
+    ],  # AUD-094 : session interactive seulement
 )
 def patch_role(
     role_id: str,
@@ -111,7 +122,6 @@ def patch_role(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> RoleRead:
-    require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     role = get_role(session, tenant_id=user.tenant_id, role_id=role_id)
     if role is None:
         raise ApiError(404, ErrorCode.ROLE_NOT_FOUND, "role not found")
@@ -171,14 +181,16 @@ def patch_role(
 @router.delete(
     "/roles/{role_id}",
     status_code=204,
-    dependencies=[Depends(forbid_api_key)],  # AUD-094 : session interactive seulement
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.ADMIN_ROLES_MANAGE.value)),
+    ],  # AUD-094 : session interactive seulement
 )
 def delete_role_route(
     role_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> None:
-    require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     role = get_role(session, tenant_id=user.tenant_id, role_id=role_id)
     if role is None:
         raise ApiError(404, ErrorCode.ROLE_NOT_FOUND, "role not found")

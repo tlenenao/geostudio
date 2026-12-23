@@ -9,6 +9,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  confirmVariant = "danger",
   onConfirm,
   onCancel,
   pending,
@@ -19,6 +20,8 @@ export function ConfirmDialog({
   title: string;
   message: string;
   confirmLabel: string;
+  /** `default` pour un accord qui n'est pas destructif (ex. avertissement à accepter). */
+  confirmVariant?: "danger" | "default";
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
@@ -40,7 +43,13 @@ export function ConfirmDialog({
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           {t("confirmDialog.cancel")}
         </Button>
-        <Button type="button" variant="danger" size="sm" disabled={pending} onClick={onConfirm}>
+        <Button
+          type="button"
+          variant={confirmVariant}
+          size="sm"
+          disabled={pending}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </Button>
       </div>

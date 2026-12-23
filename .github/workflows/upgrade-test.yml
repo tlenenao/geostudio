@@ -8,6 +8,8 @@ on:
       from: {type: string, required: true}
       to: {type: string, required: true}
       image_tag: {type: string, required: true}
+  # zizmor: ignore[dangerous-triggers] source = publish-edge (push sur main seulement),
+  # checkout de la branche par défaut, aucun artefact ni code du run amont consommé.
   workflow_run:
     workflows: ["Publish edge images"]
     types: [completed]
@@ -40,10 +42,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # #298 : sans login Docker Hub, aucun pull ne précède le code tiers (npm/uv)
+      # du job, le jeton y resterait sur disque pour rien. Miroir + repli anonyme.
       - uses: ./.github/actions/docker-mirror
-        with:
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       # cosign (vérification de signature par upgrade.sh) lit la config Docker.
@@ -61,11 +62,14 @@ jobs:
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
-            IN_FROM="$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | head -n 1)"
+            # Dernière stable AVEC images publiées (#273) : un tag dont la porte de release a
+            # échoué (v0.6.0) n'a aucune image, la montée échouait au premier `docker run`.
+            IN_FROM="$(scripts/ci/install-tag.sh)"
             IN_TO="$RUN_SHA"; IN_TAG=edge
           fi
           { echo "from=$IN_FROM"; echo "to=$IN_TO"; echo "tag=$IN_TAG"; } >> "$GITHUB_OUTPUT"
       - name: Montée N-1 → N
+        if: steps.p.outputs.from != ''
         env:
           FROM: ${{ steps.p.outputs.from }}
           TO: ${{ steps.p.outputs.to }}

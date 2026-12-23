@@ -1,4 +1,6 @@
 version: 2
+# #276 (zizmor dependabot-cooldown) : `cooldown` sur chaque entrée, une version publiée depuis
+# moins de 7 jours n'est pas proposée (fenêtre de retrait d'un paquet compromis).
 updates:
   # Cœur Python (PEP 621, core/pyproject.toml + core/uv.lock).
   # "uv" est un package-ecosystem supporté nativement par Dependabot (il respecte
@@ -19,6 +21,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     # OPS-20 : une PR hebdomadaire au lieu d'une par paquet (groups/patterns est supporté
     # pour uv ; seule l'option dependency-type ne l'est pas, cf. commentaire ci-dessus).
     groups:
@@ -32,6 +36,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     groups:
       shell-dev-dependencies:
         dependency-type: "development"
@@ -46,6 +52,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
 
   # P27.11 (c06-009) : images de base des Dockerfile (tags flottants python/
   # node/nginx/alpine/debian) — jusqu'ici sans surveillance, node:20 est
@@ -65,6 +73,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
 
   # AUD-112 : images `image:` des compose (Keycloak, pgbouncer, traefik…) et du chart Helm.
   # desktop-etl gelé (v0.4-C tâche 19) : ses entrées cargo/npm sont retirées, leurs PR
@@ -79,9 +89,13 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: "helm"
     directory: "/deploy/helm/geostudio"
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7

@@ -1089,7 +1089,8 @@ def test_read_only_surfaces_never_offer_write_tools(client, monkeypatch, surface
     from app.copilot.tools_allowlist import COPILOT_WRITE_TOOL_NAMES
 
     offered = _offered_tools(client, monkeypatch, surface)
-    assert offered and offered <= _READER_TOOLS
+    # compose_ui (lecture, ADR 0043) s'y ajoute selon la table des surfaces.
+    assert offered and offered <= _READER_TOOLS | {"compose_ui"}
     assert not offered & COPILOT_WRITE_TOOL_NAMES
 
 

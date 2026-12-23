@@ -36,6 +36,7 @@ export function resolveCoreUrl(value: string): string {
   // racine — refusée au démarrage plutôt qu'un `new URL` cassé loin en aval.
   if (!value.startsWith("/")) {
     throw new Error(
+      // i18n-ok: erreur de déploiement levée au démarrage, avant le chargement des catalogues
       `VITE_CORE_URL invalide ("${value}") : attendu une URL absolue (https://hôte/api) ou un chemin commençant par « / » (/api).`,
     );
   }

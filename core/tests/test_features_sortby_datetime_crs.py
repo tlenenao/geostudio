@@ -228,3 +228,39 @@ def test_bbox_crs_projected(client, pg_engine):
     assert _noms(r) == ["alpha"]
     # bbox projeté sans bbox-crs = hors bornes 4326 -> 400 (pas 500)
     assert client.get(URL, params={"bbox": f"{x},{y},{x + 1},{y + 1}"}).status_code == 400
+
+
+def test_offset_pages_beyond_100_rows_match_the_global_sort(client, pg_engine):
+    """#275a : au-delà de la limite historique de 100 lignes, les pages `limit/offset`
+    d'un tri personnalisé recollées = le tri global (ex aequo départagés par la PK, NULL
+    en fin de tri croissant et en tête de tri décroissant, défaut PostgreSQL), sans
+    doublon ni trou, et `numberMatched` exact."""
+    with pg_engine.begin() as conn:
+        conn.execute(text("DELETE FROM demo_a2"))
+        conn.execute(
+            text(
+                "INSERT INTO demo_a2 (nom, quand) SELECT 'n' || (i % 7), CASE WHEN i % 5 = 0 "
+                "THEN NULL ELSE timestamptz '2025-01-01' + (i % 13) * interval '1 day' END "
+                "FROM generate_series(1, 250) AS i"
+            )
+        )
+        rows = conn.execute(text("SELECT id, nom, quand FROM demo_a2")).all()
+    assert len(rows) == 250
+
+    def expected(desc_nom: bool, desc_quand: bool) -> list[int]:
+        def key(r):
+            nom = -int(r.nom[1:]) if desc_nom else int(r.nom[1:])
+            null = r.quand is None
+            ts = 0.0 if null else r.quand.timestamp()
+            return (nom, null != desc_quand, -ts if desc_quand else ts, r.id)
+
+        return [r.id for r in sorted(rows, key=key)]
+
+    for sortby, desc_nom, desc_quand in (("-nom,quand", True, False), ("nom,-quand", False, True)):
+        seen: list[int] = []
+        for offset in range(0, 250, 37):
+            r = client.get(URL, params={"sortby": sortby, "limit": 37, "offset": offset})
+            assert r.status_code == 200, r.text
+            assert r.json()["numberMatched"] == 250
+            seen += [f["id"] for f in r.json()["features"]]
+        assert seen == expected(desc_nom, desc_quand), sortby

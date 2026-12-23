@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Component, type ReactNode } from "react";
+import { t } from "./i18n";
 
 interface Props {
   children: ReactNode;
@@ -19,16 +20,14 @@ interface State {
 export function AppErrorFallback() {
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background text-center">
-      <p className="text-lg font-medium text-ink">Une erreur est survenue.</p>
-      <p className="text-sm text-ink-3">
-        Rechargez la page ; si le problème persiste, contactez votre administrateur.
-      </p>
+      <p className="text-lg font-medium text-ink">{t("common.errorTitle")}</p>
+      <p className="text-sm text-ink-3">{t("common.errorHint")}</p>
       <button
         type="button"
         className="rounded bg-ink px-4 py-2 text-sm text-surface"
         onClick={() => window.location.reload()}
       >
-        Recharger
+        {t("common.reload")}
       </button>
     </div>
   );

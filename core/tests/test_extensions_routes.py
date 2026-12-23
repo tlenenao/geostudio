@@ -521,3 +521,17 @@ def test_duplicate_prop_names_are_refused_t10_m2(env):
     assert (
         client.patch(f"/v1/extensions/{GAUGE_BODY['id']}", json={"props": props}).status_code == 422
     )
+
+
+def test_compose_ui_allowlist_is_admin_managed_and_closed_by_default_b12(env):
+    # ADR 0043 § 2 : liste blanche du tenant, vide par défaut, gérée par l'admin des extensions.
+    app, client, _, admin, regular = env
+    _as(app, admin)
+    created = client.post("/v1/extensions", json=GAUGE_BODY).json()
+    assert created["composable"] is False
+    _as(app, regular)
+    assert client.patch("/v1/extensions/acme.gauge", json={"composable": True}).status_code == 403
+    _as(app, admin)
+    patched = client.patch("/v1/extensions/acme.gauge", json={"composable": True})
+    assert patched.status_code == 200 and patched.json()["composable"] is True
+    assert client.patch("/v1/extensions/acme.gauge", json={"composable": None}).status_code == 422

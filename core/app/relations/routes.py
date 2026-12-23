@@ -13,7 +13,7 @@ from app.features.routes import get_rls_scope
 from app.relations import service
 from app.relations.models import CollectionRelation
 from app.relations.schemas import RelatedRecords, RelationCreate, RelationOut
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 
 router = APIRouter()
@@ -35,23 +35,30 @@ def _out(rel: CollectionRelation) -> RelationOut:
     )
 
 
-@router.post("/relations", status_code=201, response_model=RelationOut)
+@router.post(
+    "/relations",
+    status_code=201,
+    response_model=RelationOut,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def create_relation(
     body: RelationCreate,
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     return _out(service.create_relation(session, user, body))
 
 
-@router.delete("/relations/{relation_id}", status_code=204)
+@router.delete(
+    "/relations/{relation_id}",
+    status_code=204,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def delete_relation(
     relation_id: str,
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     rel = service.get_relation(session, user.tenant_id, relation_id)
     if rel is None:
         raise ApiError(404, ErrorCode.RELATION_NOT_FOUND, "relation not found")

@@ -40,6 +40,7 @@ type ItemsMethods = Pick<
   | "listPublicItems"
   | "getMetadataCatalog"
   | "getInstanceInfo"
+  | "getWidgetManifests"
   | "createConfigItem"
   | "updateItem"
   | "uploadThumbnail"
@@ -134,6 +135,13 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
 
     async getInstanceInfo(): Promise<InstanceInfo> {
       return request<InstanceInfo>("GET", "/instance");
+    },
+
+    // B06 (plan C0) : manifestes v2, natifs + extensions du tenant (méthode optionnelle).
+    async getWidgetManifests() {
+      type Manifests = Record<string, components["schemas"]["ComponentManifest"]>;
+      const body = await request<{ manifests?: Manifests }>("GET", "/schemas/widgets");
+      return body.manifests ?? {};
     },
 
     async createConfigItem(input: {

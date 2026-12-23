@@ -158,3 +158,19 @@ def test_public_kit_and_challenge_answer_404_and_410_like_the_post(kit_env):
     _anon(app)
     for path in ("kit", "challenge"):
         assert client.get(f"/v1/public/submit/{token}/{path}").status_code == 410
+
+
+def test_offline_disabled_collection_flags_both_kits_and_the_schema(kit_env):
+    """ADR 0038 option 5 : `offlineEnabled: false` (collection sensible) marque le kit privé, le
+    kit public (jumelles, piège n°14) et le schéma `offline: false` ; le shell ne met alors rien
+    en file locale. Défaut : hors ligne autorisé, aucun drapeau dans le schéma."""
+    client, app, admin, _s, _S = kit_env
+    token = _token(client)
+    assert client.get("/v1/collections/demo_sub").json()["offlineEnabled"] is True
+    assert "offline" not in client.get("/v1/collections/demo_sub/collect-kit").json()["schema"]
+    r = client.patch("/v1/collections/demo_sub", json={"offlineEnabled": False})
+    assert r.status_code == 200 and r.json()["offlineEnabled"] is False
+    assert client.get("/v1/collections/demo_sub/collect-kit").json()["schema"]["offline"] is False
+    assert client.get("/v1/collections/demo_sub/schema").json()["offline"] is False
+    _anon(app)
+    assert client.get(f"/v1/public/submit/{token}/kit").json()["schema"]["offline"] is False

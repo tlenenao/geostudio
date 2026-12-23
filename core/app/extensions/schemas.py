@@ -161,6 +161,8 @@ class ExtensionPatch(BaseModel):
     imgHosts: list[Origin] | None = Field(default=None, max_length=20)
     isolation: Isolation | None = None
     enabled: bool | None = None
+    # ADR 0043 § 2 : utilisable par `compose_ui` (liste blanche du tenant, faux par défaut).
+    composable: bool | None = None
 
     @field_validator("integrity", mode="before")
     @classmethod

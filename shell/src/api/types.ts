@@ -760,10 +760,10 @@ export type CollectionSchema = {
   geometry: { column: string; type: string | null; srid: number; required?: boolean } | null;
   fields: CollectionSchemaField[];
   subtypes?: CollectionSubtypes;
+  offline?: false; // ADR 0038 option 5 : présent seulement si la collecte hors ligne est interdite.
 };
 
-// L8 : kit de collecte (GET /collections/{id}/collect-kit, GET /public/submit/{token}/kit) : tout
-// ce qu'il faut pour saisir et valider hors-ligne. Le kit public n'a ni `collection` ni `pk`.
+// L8 : kit de collecte hors ligne (privé ou public ; le public n'a ni `collection` ni `pk`).
 export type CollectRule = {
   id: string;
   kind: "constraint" | "calculation";
@@ -1011,6 +1011,7 @@ export interface ItemClient {
   listAnalysisTools(): Promise<AnalysisTool[]>;
   runAnalysis(collectionId: string, body: AnalysisRequest): Promise<AnalysisResult>;
   getInstanceInfo(): Promise<InstanceInfo>;
+  getWidgetManifests?(): Promise<Record<string, components["schemas"]["ComponentManifest"]>>;
   getQuotaUsage(): Promise<QuotaUsage>;
   copilotTurn(
     itemId: string | undefined,
@@ -1046,8 +1047,7 @@ export interface ItemClient {
   // étaient testés côté cœur, mais aucune UI/MCP ne les exposait —
   // ShareForm.tsx ne pouvait qu'afficher des groupes déjà créés hors
   // produit. addGroupMember réserve le succès au créateur du groupe
-  // (404 côté cœur si non — comportement délibéré, message clair ici
-  // plutôt que masqué).
+  // (404 côté cœur si non — comportement délibéré, message clair ici plutôt que masqué).
   createGroup(name: string): Promise<Group>;
   addGroupMember(groupId: string, userId: string): Promise<void>;
   // j13-004 : gestion d'un groupe par son créateur (ou un administrateur).

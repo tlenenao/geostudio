@@ -34,6 +34,9 @@ def collect(root: Path) -> dict[str, str]:
         "core/openapi.json info.version": json.loads((root / "core/openapi.json").read_text())[
             "info"
         ]["version"],
+        "core/uv.lock geostudio-core": _match(
+            root / "core/uv.lock", r'^name = "geostudio-core"\nversion = "([^"]+)"'
+        ),
         "shell/package.json": json.loads((root / "shell/package.json").read_text())["version"],
         "sdk/package.json": json.loads((root / "sdk/package.json").read_text())["version"],
         "shell/package-lock.json": lock["version"],
@@ -73,13 +76,40 @@ def mismatches(found: dict[str, str], tag: str) -> list[str]:
     ]
 
 
+def node_mismatches(root: Path) -> list[str]:
+    """#294 : le Node majeur de `engines` du shell (>=N) est celui de la CI, des images
+    et des prérequis de README/CONTRIBUTING."""
+    engines = json.loads((root / "shell/package.json").read_text()).get("engines", {})
+    found = re.fullmatch(r">=(\d+)", engines.get("node", ""))
+    if not found:
+        return [f"shell/package.json engines.node = {engines.get('node')!r} (attendu >=N)"]
+    want = found.group(1)
+    errors = []
+    for wf in sorted((root / ".github/workflows").glob("*.yml")):
+        for major in re.findall(r"node-version:\s*['\"]?(\d+)", wf.read_text()):
+            if major != want:
+                rel = wf.relative_to(root)
+                errors.append(f"{rel} node-version = {major!r} (attendu {want}, engines shell)")
+    for dockerfile in sorted(root.glob("**/Dockerfile*")):
+        if "node_modules" in dockerfile.parts:
+            continue
+        for major in re.findall(r"^FROM node:(\d+)", dockerfile.read_text(), re.M):
+            if major != want:
+                rel = dockerfile.relative_to(root)
+                errors.append(f"{rel} FROM node:{major} (attendu {want}, engines shell)")
+    for doc in ("README.md", "README.en.md", "CONTRIBUTING.md"):
+        if not re.search(rf"\bNode(?:\.js)? {want}\b", (root / doc).read_text()):
+            errors.append(f"{doc} : prérequis « Node {want} » absent (engines shell)")
+    return errors
+
+
 def main(argv: list[str]) -> int:
     found = collect(ROOT)
     tag = argv[1] if len(argv) > 1 else found[".env.example GEOSTUDIO_VERSION"]
     if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
         print(f"::error::référence de version {tag!r} : attendu vX.Y.Z")
         return 1
-    errors = mismatches(found, tag)
+    errors = mismatches(found, tag) + node_mismatches(ROOT)
     for error in errors:
         print(f"::error::{error}")
     if not errors:

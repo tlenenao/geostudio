@@ -73,3 +73,16 @@ def list_extensions(
 def delete_extension(session: Session, ext: Extension) -> None:
     session.delete(ext)
     session.flush()
+
+
+def composable_extension_ids(session: Session, *, tenant_id: str) -> set[str]:
+    """Liste blanche `compose_ui` du tenant (ADR 0043 § 2) : activées ET marquées composables."""
+    return set(
+        session.scalars(
+            select(Extension.id).where(
+                Extension.tenant_id == tenant_id,
+                Extension.enabled.is_(True),
+                Extension.composable.is_(True),
+            )
+        )
+    )

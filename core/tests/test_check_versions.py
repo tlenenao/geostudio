@@ -35,3 +35,25 @@ def test_a_mismatch_names_its_source():
 
 def test_a_reference_that_is_not_a_semver_tag_is_refused():
     assert mod["main"](["check_versions.py", "latest"]) == 1
+
+
+def test_core_lockfile_version_is_checked():
+    """#294 : uv.lock porte aussi la version du paquet geostudio-core."""
+    assert mod["collect"](REPO)["core/uv.lock geostudio-core"]
+
+
+def test_node_version_is_aligned_with_engines():
+    """#294 : CI, images, `engines` du shell et prérequis documentés = même Node majeur."""
+    assert mod["node_mismatches"](REPO) == []
+
+
+def test_a_node_mismatch_names_its_source(tmp_path):
+    (tmp_path / "shell").mkdir()
+    (tmp_path / "shell/package.json").write_text('{"engines": {"node": ">=26"}}')
+    (tmp_path / ".github/workflows").mkdir(parents=True)
+    (tmp_path / ".github/workflows/x.yml").write_text("with: { node-version: 22 }\n")
+    for doc in ("README.md", "README.en.md", "CONTRIBUTING.md"):
+        (tmp_path / doc).write_text("Node 26")
+    assert mod["node_mismatches"](tmp_path) == [
+        ".github/workflows/x.yml node-version = '22' (attendu 26, engines shell)"
+    ]

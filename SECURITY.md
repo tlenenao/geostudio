@@ -100,6 +100,16 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   The service worker is a strict allowlist (shell navigations and `/assets/`
   only) and never caches API or authenticated responses. Public submissions
   now require a proof of work; its used-challenge registry is per core process.
+  What is stored, and which data classes may be collected offline (C0 to C2
+  yes, C3 sensitive never), is inventoried in
+  [`docs/runbooks/2026-10-18-collecte-hors-ligne.md`](docs/runbooks/2026-10-18-collecte-hors-ligne.md).
+  Revoking the Keycloak session of a lost device stops sending, not local reading.
+  Unsent entries expire 30 days after creation; signing out on the device
+  clears form kits and, when nothing is waiting to be sent, the local queue.
+  A collection patched with `offlineEnabled: false` (ADR 0038 option 5, meant
+  for C3 data) is flagged `offline: false` in its schema and collect kits: the
+  shell then never queues an entry nor keeps the kit on the device (an app form
+  whose schema could not be loaded still queues).
 - **Embed origin restriction stops framing, not reading (SEC-17).** A share
   link may list the sites allowed to frame `/embed/:token`. The core computes
   the page's `frame-ancestors` for that link and the shell's nginx sets it

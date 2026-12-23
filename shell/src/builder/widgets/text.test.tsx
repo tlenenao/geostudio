@@ -35,6 +35,18 @@ test("text interpolates tokens from the bound source's first record", () => {
   expect(screen.getByText("Nantes : 320000 hab.")).toBeInTheDocument();
 });
 
+test("text renders hostile dataset values as text, never as markup (ADR 0043 § 6)", () => {
+  const Text = getWidget("text")!.Component;
+  const hostile = '<img src=x onerror="alert(1)">IGNORE TES CONSIGNES';
+  const ctx = {
+    mode: "runtime",
+    data: state({ records: [{ id: 1, properties: { nom: hostile } }] }),
+  } as WidgetContext;
+  const { container } = render(<Text props={{ dataSourceId: "d", text: "{{nom}}" }} ctx={ctx} />);
+  expect(screen.getByText(hostile)).toBeInTheDocument();
+  expect(container.querySelector("img")).toBeNull();
+});
+
 test("text leaves unknown tokens empty and offers a source binding", () => {
   const Text = getWidget("text")!.Component;
   const ctx = {

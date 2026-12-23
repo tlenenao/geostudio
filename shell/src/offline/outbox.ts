@@ -10,6 +10,10 @@ export const MAX_BLOB_BYTES = 200 * 1024 * 1024;
 export const MAX_PHOTOS_PER_ENTRY = 5;
 export const KIT_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
 export const SENT_KEEP_MS = 7 * 24 * 3600 * 1000;
+/** ADR 0038 option 3 : une saisie non envoyée (quel que soit son état) expire 30 j après sa
+ * création. ponytail: durée unique d'instance ; un TTL par collection exigerait un champ de
+ * schéma (OpenAPI + types), à ajouter quand une collection en aura besoin. */
+export const PENDING_MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 
 /** Refus explicite de mise en file : l'appelant garde le formulaire ouvert. */
 export class OutboxLimitError extends Error {
@@ -189,8 +193,13 @@ export async function pendingCount(ownerKey: string): Promise<number> {
 }
 
 export async function purgeExpired(ownerKey: string, now = Date.now()): Promise<number> {
-  const old = (await listEntries(ownerKey)).filter(
-    (e) => e.state === "sent" && now - e.updatedAt > SENT_KEEP_MS,
+  // Un refus (conflict/failed_permanent) compte depuis sa date (updatedAt) : sinon une saisie
+  // de plus de 30 j refusée à l'instant serait purgée au passage suivant, avant d'être vue.
+  const refused = (s: OutboxEntry["state"]) => s === "conflict" || s === "failed_permanent";
+  const old = (await listEntries(ownerKey)).filter((e) =>
+    e.state === "sent"
+      ? now - e.updatedAt > SENT_KEEP_MS
+      : now - (refused(e.state) ? e.updatedAt : e.createdAt) > PENDING_MAX_AGE_MS,
   );
   for (const e of old) await deleteEntry(ownerKey, e.opId);
   return old.length;
@@ -231,9 +240,25 @@ export async function touchKit(ownerKey: string, key: string, now = Date.now()):
   });
 }
 
-/** Déconnexion : les kits partent, la file reste (perdre des saisies de terrain est pire). */
+export async function deleteKit(ownerKey: string, key: string): Promise<void> {
+  await inTx(["kits"], "readwrite", async (tx) => {
+    const store = tx.objectStore("kits");
+    const rec = (await wrap(store.get(key))) as KitRecord | undefined;
+    if (rec && rec.ownerKey === ownerKey) store.delete(key);
+  });
+}
+
 export async function purgeKits(): Promise<void> {
   await inTx(["kits"], "readwrite", async (tx) => {
     tx.objectStore("kits").clear();
   });
+}
+
+/** Déconnexion (ADR 0038 option 3) : les kits partent ; la file du propriétaire aussi si plus
+ * rien n'y attend d'envoi. Sinon elle reste (perdre des saisies de terrain est pire) et `false`. */
+export async function purgeOnSignOut(ownerKey: string | null): Promise<boolean> {
+  await purgeKits();
+  if (!ownerKey || (await pendingCount(ownerKey)) > 0) return false;
+  for (const e of await listEntries(ownerKey)) await deleteEntry(ownerKey, e.opId);
+  return true;
 }

@@ -14,6 +14,7 @@ import { OutboxStorageError } from "../../offline/outbox";
 import { OutboxContext, type OutboxApi } from "../../offline/useOutbox";
 
 beforeEach(() => {
+  localStorage.clear();
   _resetRegistry();
   registerBuiltinWidgets();
 });
@@ -33,13 +34,19 @@ const fields = [
   },
 ];
 
+// ADR 0038 option 4 : la première mise en file d'un appareil passe par l'avertissement.
+const acceptConsent = async () =>
+  userEvent.click(await screen.findByRole("button", { name: "J'ai compris, continuer" }));
+
 function setup(
   enqueue: OutboxApi["enqueue"],
   createFeature = vi.fn().mockResolvedValue({ id: 1 }),
+  getCollectionSchema?: ItemClient["getCollectionSchema"],
 ) {
   const client = {
     createFeature,
     getCollectionPermission: vi.fn().mockResolvedValue(true),
+    ...(getCollectionSchema ? { getCollectionSchema } : {}),
   } as unknown as ItemClient;
   const api: OutboxApi = {
     ownerKey: "t:u",
@@ -82,6 +89,7 @@ test("hors réseau : la création est mise en file (même opId), aucun appel ré
   const { createFeature } = setup(enqueue);
   await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await acceptConsent();
   await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
   // L'écriture IndexedDB n'est pas finie : la saisie est encore à l'écran.
   expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
@@ -99,6 +107,7 @@ test("échec de l'écriture locale : le formulaire reste ouvert avec un message"
   setup(vi.fn().mockRejectedValue(new OutboxStorageError()));
   await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await acceptConsent();
   await screen.findByText(/Impossible d'enregistrer sur cet appareil/);
   expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
 });
@@ -109,7 +118,66 @@ test("en ligne mais cœur injoignable : l'envoi échoue puis la saisie est mise 
   setup(enqueue, createFeature);
   await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await acceptConsent();
   await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
   const key = (createFeature.mock.calls[0][2] as { idempotencyKey: string }).idempotencyKey;
   expect((enqueue.mock.calls[0][0] as { opId: string }).opId).toBe(key);
+});
+
+test("collection interdite hors ligne (ADR 0038 option 5) : aucune mise en file, même hors réseau", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const schema = vi.fn().mockResolvedValue({
+    collection: "incidents",
+    pk: "id",
+    geometry: null,
+    fields: [{ name: "titre", type: "string", required: true }],
+    offline: false,
+  });
+  const createFeature = vi.fn().mockRejectedValue(new CoreUnreachableError());
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  setup(enqueue, createFeature, schema);
+  await waitFor(() => expect(schema).toHaveBeenCalled());
+  await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(createFeature).toHaveBeenCalledTimes(1));
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
+});
+
+test("avertissement hors ligne (ADR 0038 option 4) : refus = rien en file, saisie ouverte ; accord mémorisé, plus de dialogue", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  setup(enqueue);
+  await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Saisies conservées sur cet appareil",
+  });
+  expect(dialog).toContainElement(document.activeElement as HTMLElement); // focus dans le dialogue
+  await userEvent.keyboard("{Escape}"); // refus au clavier
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
+
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await acceptConsent();
+  await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByLabelText("Titre")).toHaveValue(""));
+
+  await userEvent.type(screen.getByLabelText("Titre"), "Deuxième");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("cœur injoignable puis refus de l'avertissement : rien en file, échec d'envoi affiché", async () => {
+  const createFeature = vi.fn().mockRejectedValue(new CoreUnreachableError());
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  setup(enqueue, createFeature);
+  await userEvent.type(screen.getByLabelText("Titre"), "Fuite");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Annuler" }));
+  expect(await screen.findByText("Échec de l'enregistrement.")).toBeTruthy();
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Titre")).toHaveValue("Fuite");
 });

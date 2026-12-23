@@ -24,7 +24,7 @@ from app.quotas.service import (
     max_users_per_tenant,
     usage_for_tenant,
 )
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.users.models import User
 
@@ -47,7 +47,11 @@ class UsageSnapshotResponse(BaseModel):
     maxActiveRuns: int | None
 
 
-@router.get("/admin/usage", response_model=UsageSnapshotResponse)
+@router.get(
+    "/admin/usage",
+    response_model=UsageSnapshotResponse,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def get_usage(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
@@ -58,7 +62,6 @@ def get_usage(
     # décision confirmée à l'exécution du plan plutôt qu'un privilège dédié
     # admin.quotas.view (cf. spec §6) — pas de besoin identifié de séparer
     # la lecture d'usage de la passerelle admin-tools existante.
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     snapshot = usage_for_tenant(session, s3, user.tenant_id)
     return UsageSnapshotResponse(
         itemCount=snapshot.item_count,
@@ -95,14 +98,17 @@ _COLUMNS = {
 }
 
 
-@router.put("/admin/usage/limits", response_model=TenantLimitsBody)
+@router.put(
+    "/admin/usage/limits",
+    response_model=TenantLimitsBody,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_QUOTAS_MANAGE.value))],
+)
 def put_tenant_limits(
     body: TenantLimitsBody,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> TenantLimitsBody:
     """Remplace les plafonds du tenant de l'appelant (PUT complet, audité)."""
-    require_privilege(session, user, Privilege.ADMIN_QUOTAS_MANAGE.value)
     row = session.get(TenantLimits, user.tenant_id)
     if row is None:
         row = TenantLimits(tenant_id=user.tenant_id)

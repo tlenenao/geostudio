@@ -13,6 +13,7 @@ import {
   MAX_PHOTOS_PER_ENTRY,
   OutboxLimitError,
   OutboxStorageError,
+  PENDING_MAX_AGE_MS,
   SENT_KEEP_MS,
   deleteEntry,
   enqueue,
@@ -24,6 +25,7 @@ import {
   pendingCount,
   purgeExpired,
   purgeKits,
+  purgeOnSignOut,
   putKit,
   updateEntry,
 } from "./outbox";
@@ -217,7 +219,7 @@ test("QuotaExceededError : erreur typée, aucune écriture partielle", async () 
   expect(await listBlobs(A, id)).toEqual([]); // le blob écrit avant l'échec a été annulé
 });
 
-test("les saisies `sent` sont purgées après 7 jours, pas avant ; les autres jamais", async () => {
+test("les saisies `sent` sont purgées après 7 jours, pas avant ; les autres pas encore", async () => {
   const t0 = 1_000_000;
   const sent = opId();
   const waiting = opId();
@@ -227,6 +229,55 @@ test("les saisies `sent` sont purgées après 7 jours, pas avant ; les autres ja
   expect(await purgeExpired(A, t0 + SENT_KEEP_MS - 1)).toBe(0);
   expect(await purgeExpired(A, t0 + SENT_KEEP_MS + 1)).toBe(1);
   expect((await listEntries(A)).map((e) => e.opId)).toEqual([waiting]);
+});
+
+test("ADR 0038 option 3 : saisie en attente 30 j après sa création, refusée 30 j après son refus, fichiers compris", async () => {
+  const t0 = 2_000_000;
+  const queued = opId();
+  const conflict = opId();
+  await enqueue(
+    A,
+    {
+      opId: queued,
+      collectionId: "c",
+      payload,
+      blobs: [{ fieldKey: "p", kind: "image", file: photo() }],
+    },
+    t0,
+  );
+  await enqueue(A, { opId: conflict, collectionId: "c", payload }, t0);
+  // Un nouvel essai ne prolonge pas une saisie en attente : seule la création compte.
+  await updateEntry(A, queued, { attempts: 1 }, t0 + PENDING_MAX_AGE_MS);
+  // Un refus, lui, compte depuis sa date : l'utilisateur doit pouvoir le voir et le corriger.
+  await updateEntry(A, conflict, { state: "conflict" }, t0 + PENDING_MAX_AGE_MS);
+  await enqueue(B, { opId: opId(), collectionId: "c", payload }, t0);
+  expect(await purgeExpired(A, t0 + PENDING_MAX_AGE_MS)).toBe(0);
+  expect(await purgeExpired(A, t0 + PENDING_MAX_AGE_MS + 1)).toBe(1);
+  expect(await listBlobs(A, queued)).toEqual([]);
+  expect(await purgeExpired(A, t0 + 2 * PENDING_MAX_AGE_MS)).toBe(0);
+  expect(await purgeExpired(A, t0 + 2 * PENDING_MAX_AGE_MS + 1)).toBe(1);
+  expect(await listEntries(A)).toEqual([]);
+  expect(await listBlobs(A, queued)).toEqual([]);
+  expect(await listEntries(B)).toHaveLength(1); // la file d'autrui n'est pas touchée
+});
+
+test("déconnexion : kits effacés, file effacée si plus rien n'attend, gardée sinon", async () => {
+  await putKit(A, `${A}:c1`, kit());
+  const sent = opId();
+  await enqueue(A, { opId: sent, collectionId: "c", payload });
+  await updateEntry(A, sent, { state: "sent" });
+  const failed = opId();
+  await enqueue(B, { opId: failed, collectionId: "c", payload });
+  await updateEntry(B, failed, { state: "failed_permanent" });
+
+  expect(await purgeOnSignOut(B)).toBe(false); // échec définitif = donnée non envoyée : gardée
+  expect(await listEntries(B)).toHaveLength(1);
+  expect(await getKit(A, `${A}:c1`)).toBeUndefined();
+
+  expect(await purgeOnSignOut(A)).toBe(true);
+  expect(await listEntries(A)).toEqual([]);
+  expect(await listEntries(B)).toHaveLength(1);
+  expect(await purgeOnSignOut(null)).toBe(false);
 });
 
 test("kits : isolés par propriétaire, périmés après 14 jours, purgés sans toucher la file", async () => {

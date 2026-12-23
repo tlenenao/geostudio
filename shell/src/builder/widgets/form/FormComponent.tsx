@@ -15,7 +15,8 @@ import { ConfirmDialog } from "../../../ui/kit/ConfirmDialog";
 import { FeatureHistoryPanel } from "../FeatureHistoryPanel";
 import { RelatedRecordsPanel } from "../RelatedRecordsPanel";
 import { CoreUnreachableError } from "../../../api/CoreUnreachableError";
-import { OutboxLimitError, listBlobs } from "../../../offline/outbox";
+import { listBlobs } from "../../../offline/outbox";
+import { outboxErrorMessage, useOfflineConsent } from "../../../offline/offlineConsent";
 import { blobToFile } from "../../../offline/sync";
 import type { OutboxEntry } from "../../../offline/db";
 import { OutboxList } from "../../../offline/OutboxList";
@@ -63,6 +64,7 @@ export function FormComponent({
   const queuedRef = useRef<{ opId: string; createdAt: number } | null>(null);
   const outbox = useOutbox();
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
+  const consent = useOfflineConsent(outbox?.ownerKey, allFields, !!geometryType);
   const {
     lon,
     lat,
@@ -294,8 +296,9 @@ export function FormComponent({
     return serverErrors[field.name] ?? null;
   }
 
+  /** `false` : avertissement refusé, rien d'écrit, saisie ouverte. */
   async function queueEntry(properties: Record<string, unknown>, geometry: unknown) {
-    if (!outbox) return;
+    if (!outbox || !(await consent.ask())) return false;
     const blobs = Object.entries(pendingFiles)
       .filter((kv): kv is [string, File] => kv[1] != null)
       .map(([fieldKey, file]) => {
@@ -313,22 +316,15 @@ export function FormComponent({
       );
     } catch (err) {
       setGenericError(false);
-      setQueueNotice(
-        err instanceof OutboxLimitError
-          ? err.code === "entries"
-            ? t("outbox.limitEntries")
-            : err.code === "bytes"
-              ? t("outbox.limitBytes")
-              : t("outbox.limitPhotos")
-          : t("outbox.storageError"),
-      );
-      return; // le formulaire reste ouvert : rien n'est perdu
+      setQueueNotice(outboxErrorMessage(err));
+      return true; // le formulaire reste ouvert : rien n'est perdu
     }
     resetTo();
     setQueueNotice(t("outbox.queuedNotice"));
     ctx.bus?.emit(ctx.widgetId ?? "", "submitted", { properties });
     // Demande de stockage persistant (best-effort) : évite l'éviction de la file par le navigateur.
     void navigator.storage?.persist?.();
+    return true;
   }
 
   // Rouvre une saisie de la file (sans fiche serveur) : même opId, même horodatage d'origine.
@@ -391,7 +387,10 @@ export function FormComponent({
     const geometry = geometryNow;
     // L8 : hors réseau, une CRÉATION part dans la file locale (jamais une modification : elle
     // exige l'ETag courant). Le formulaire n'est vidé qu'une fois l'écriture locale réussie.
-    const queueable = editingId === null && outbox !== null;
+    // ADR 0038 option 5 : jamais pour une collection interdite hors ligne.
+    // Limite : schéma inconnu (requête échouée) = file permise, comme avant l'option 5 ;
+    // fermer ce cas exigerait un schéma mis en cache sur l'appareil.
+    const queueable = editingId === null && outbox !== null && schemaQuery.data?.offline !== false;
     if (queueable && navigator.onLine === false) {
       await queueEntry(properties, geometry);
       return;
@@ -417,10 +416,13 @@ export function FormComponent({
         void syncFromServer(editingId, false);
       }
     } catch (err) {
-      if (queueable && err instanceof CoreUnreachableError) {
-        await queueEntry(properties, geometry);
+      // Avertissement refusé : on retombe sur l'échec d'envoi (message générique).
+      if (
+        queueable &&
+        err instanceof CoreUnreachableError &&
+        (await queueEntry(properties, geometry))
+      )
         return;
-      }
       if (err instanceof ApiError && err.status === 412 && editingId !== null) {
         // ARC-04 : modifié ailleurs depuis la lecture — message + rechargement des valeurs.
         setConflict(true);
@@ -561,6 +563,7 @@ export function FormComponent({
           {t("widgetForm.reset")}
         </button>
       </div>
+      {consent.dialog}
       {queueNotice && (
         <p role="status" className="text-xs text-ink-2">
           {queueNotice}

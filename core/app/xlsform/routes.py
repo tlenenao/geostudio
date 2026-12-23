@@ -31,7 +31,7 @@ from app.errors import ApiError
 from app.history import service as history
 from app.history.models import EntityHistory
 from app.mcp.form_app import build_collect_config
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
@@ -44,7 +44,11 @@ router = APIRouter()
 MAX_ENTRIES = 100
 
 
-@router.post("/xlsform/import", status_code=201)
+@router.post(
+    "/xlsform/import",
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 async def import_xlsform(
     response: Response,
     file: UploadFile = File(...),
@@ -56,7 +60,6 @@ async def import_xlsform(
 ):
     # Même garde que POST /collections/empty (DDL) ; la création de l'App est gardée par
     # create_config_service (privilège du kind).
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     content = await file.read(MAX_BYTES + 1)
     try:
         plan = parse_xlsform(content)

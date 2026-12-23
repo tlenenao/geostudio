@@ -7,7 +7,7 @@
 // Joué chaque nuit (nightly.txt).
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { loginOidc, stamp } from "../_fixtures/env";
-import { apiFor, stubBasemap } from "./helpers";
+import { apiFor, conditions, stubBasemap, VIEWPORT } from "./helpers";
 
 const INP_P75_MAX = 200;
 const RUNS = 5;
@@ -81,7 +81,7 @@ async function measure(
   browser: Browser,
   pk: string,
 ): Promise<{ inp: number; observed: number; dispatched: number }> {
-  const context = await browser.newContext({ locale: "fr-FR" });
+  const context = await browser.newContext({ locale: "fr-FR", viewport: VIEWPORT });
   const page = await context.newPage();
   try {
     await installInp(page);
@@ -158,6 +158,14 @@ test.describe("inp-dashboard (V9)", () => {
         `interactions distribuées à la page (eventCounts ; ${r.observed} observées par Event Timing, INP ${r.inp} ms)`,
       ).toBeGreaterThanOrEqual(MIN_INTERACTIONS);
     const v = p75(runs.map((r) => r.inp));
+    testInfo.annotations.push(
+      conditions(browser, {
+        cpu: 4,
+        network: "non bridé",
+        runs: RUNS,
+        data: `gabarit ${TEMPLATE} avec échantillon, ${WIDGETS} widgets`,
+      }),
+    );
     testInfo.annotations.push({
       type: "mesure",
       description: `INP p75=${Math.round(v)} ms (runs ${runs.map((r) => `${Math.round(r.inp)}/${r.observed}`).join(" ")})`,
