@@ -134,7 +134,9 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   [`docs/runbooks/2026-10-18-collecte-hors-ligne.md`](docs/runbooks/2026-10-18-collecte-hors-ligne.md).
   Revoking the Keycloak session of a lost device stops sending, not local reading.
   Unsent entries expire 30 days after creation; signing out on the device
-  clears form kits and, when nothing is waiting to be sent, the local queue.
+  clears form kits and, when nothing is waiting to be sent, the local queue
+  (otherwise it asks for confirmation and keeps it); "Clear local data" in the
+  offline entries list erases them on demand.
   A collection patched with `offlineEnabled: false` (ADR 0038 option 5, meant
   for C3 data) is flagged `offline: false` in its schema and collect kits: the
   shell then never queues an entry nor keeps the kit on the device (an app form

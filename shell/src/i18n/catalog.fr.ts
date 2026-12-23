@@ -116,6 +116,10 @@ export const fr = {
   "account.roleCreator": "Créateur",
   "account.roleReader": "Lecteur",
   "account.signOut": "Déconnexion",
+  "account.signOutUnsentTitle": "Se déconnecter avec des saisies non envoyées ?",
+  "account.signOutUnsentMessage":
+    "Vos saisies hors ligne non envoyées restent sur cet appareil, en clair, jusqu'à votre prochaine connexion ici ou leur expiration à 30 jours. Sur un appareil partagé, synchronisez-les ou effacez-les avant de partir.",
+  "account.signOutUnsentConfirm": "Se déconnecter",
 
   // Notifications (SP-39, chantier 4.19)
   "notifications.bell": "Notifications",

@@ -673,10 +673,24 @@ class AlertChannelWebhook(BaseModel):
     signingSecretName: str | None = None
 
 
+# REV-445 : un seul destinataire (même motif que le writer.email des pipelines), sans
+# virgule, point-virgule, chevron ni saut de ligne (injection d'en-tête).
+_EMAIL_RE = re.compile(r"[^@\s<>,;\"']+@[^@\s<>,;\"']+\.[^@\s<>,;\"']+")
+
+
 class AlertChannelEmail(BaseModel):
     kind: Literal["email"] = "email"
     to: str
     smtpSecretName: str
+
+    @field_validator("to")
+    @classmethod
+    def _single_recipient(cls, v: str, info: ValidationInfo) -> str:
+        # Relecture (`lenient`) : une config stockée avant la garde reste lisible.
+        lenient = (info.context or {}).get("lenient")
+        if not lenient and (len(v) > 254 or not _EMAIL_RE.fullmatch(v)):
+            raise ValueError("to: une seule adresse courriel valide attendue")
+        return v
 
 
 AlertChannel = Annotated[

@@ -229,6 +229,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   4-tuple, `RelatedRecords.features` typed (`id`, `properties`). Report runs now declare the `cancel_requested`/
   `cancelled` statuses they already returned.
 
+- **Offline local data controls (#278, ADR 0038 option 3)**: "Clear local data" in the offline entries list
+  erases the listed entries and their files; signing out with unsent entries asks for confirmation first.
+- **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
+  administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
+  of private items), and the write is audited as `item.unpublish` with `moderation: true`.
+
+### Changed
+
+- **Alert e-mail recipient (REV-445)**: an alert or report e-mail channel now takes exactly one valid address
+  (422 otherwise); stored configs written before stay readable.
+- **Keycloak identity sync (REV-459)**: no database session is held during the Keycloak HTTP calls, and the
+  disabled-users pagination is bounded (the tick fails instead of looping).
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.

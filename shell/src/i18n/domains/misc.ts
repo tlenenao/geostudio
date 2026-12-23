@@ -300,11 +300,16 @@ export const misc = {
   "outbox.limitPhotos": "Trop de fichiers pour une saisie (5 au plus).",
   "outbox.storageError":
     "Impossible d'enregistrer sur cet appareil (stockage plein ou refusé). Votre saisie reste ouverte.",
+  "outbox.clearLocal": "Effacer les données locales",
+  "outbox.clearLocalTitle": "Effacer les saisies de cet appareil ?",
+  "outbox.clearLocalMessage":
+    "Les saisies listées ici et leurs fichiers seront supprimés de ce navigateur ; celles qui n'étaient pas encore parties ne seront jamais envoyées.",
+  "outbox.clearLocalConfirm": "Effacer",
   "outbox.consentTitle": "Saisies conservées sur cet appareil",
   "outbox.consentMessage":
-    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, 30 jours après leur création si elles ne partent pas, et à la déconnexion si rien n'attend d'envoi. Pour les effacer vous-même : « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Révoquer votre session ne vide pas l'appareil : en cas de perte, signalez-la.",
+    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, 30 jours après leur création si elles ne partent pas, et à la déconnexion si rien n'attend d'envoi. Pour les effacer vous-même : « Effacer les données locales » ou « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Révoquer votre session ne vide pas l'appareil : en cas de perte, signalez-la.",
   "outbox.consentMessagePublic":
-    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, ou 30 jours après leur création si elles ne partent pas. Pour les effacer vous-même : « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Sur un appareil partagé, ne laissez pas de saisie en attente.",
+    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, ou 30 jours après leur création si elles ne partent pas. Pour les effacer vous-même : « Effacer les données locales » ou « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Sur un appareil partagé, ne laissez pas de saisie en attente.",
   "outbox.consentAccept": "J'ai compris, continuer",
   "a11yStatement.title": "Déclaration d'accessibilité",
   "a11yStatement.description":

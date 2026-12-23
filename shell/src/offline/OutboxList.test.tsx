@@ -62,6 +62,19 @@ test("abandon : confirmation puis suppression de la saisie", async () => {
   expect(e.opId).toBeTruthy();
 });
 
+test("effacer les données locales : confirmation puis suppression de toutes les saisies listées et de leurs fichiers (ADR 0038 option 3)", async () => {
+  await add(1);
+  await add(2);
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Effacer les données locales" }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Effacer les saisies de cet appareil ?",
+  });
+  expect(dialog).toHaveTextContent(/ne seront jamais envoyées/);
+  await userEvent.click(screen.getByRole("button", { name: "Effacer" }));
+  await waitFor(async () => expect(await listEntries(OWNER)).toEqual([]));
+});
+
 test("conflit : détails d'erreur, export JSON et modification proposés", async () => {
   const e = await add(1);
   const { updateEntry } = await import("./outbox");

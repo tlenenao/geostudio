@@ -28,8 +28,9 @@ Révoquer la session Keycloak (appareil perdu) **ne vide pas** IndexedDB : elle
 empêche l'envoi, pas la lecture locale. La purge locale n'a lieu qu'à une
 déconnexion faite **sur l'appareil** (bouton « Déconnexion ») : kits effacés,
 `gs-collect-owner` oublié, file effacée si plus rien n'attend d'envoi — sinon
-gardée, sans confirmation (suivi : dialogue de confirmation et bouton
-« Effacer les données locales » dans la bannière, chaînes i18n à créer). Une
+gardée, après confirmation (« Se déconnecter avec des saisies non envoyées ? »,
+menu de compte). L'écran « Saisies hors-ligne » propose aussi « Effacer les
+données locales » (saisies listées et leurs fichiers, après confirmation). Une
 déconnexion bornée à 2 s : une base IndexedDB bloquée ne retient pas
 l'utilisateur. Une session ouverte par lien public n'a pas de déconnexion : seul
 le TTL de 30 j s'applique.

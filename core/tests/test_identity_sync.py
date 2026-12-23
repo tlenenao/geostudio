@@ -145,6 +145,53 @@ def test_task_runs_the_full_tick_against_keycloak(env, monkeypatch):
         assert s.get(User, regular_id).disabled_source == "idp"
 
 
+def test_task_holds_no_database_connection_during_keycloak_calls_rev459(env, monkeypatch):
+    """REV-459 : aucune connexion (donc aucun backend PgBouncer épinglé) pendant un appel
+    HTTP ; la synchronisation se fait dans une session rouverte après les appels."""
+    Session, _, regular_id = env
+    engine = Session.kw["bind"]
+    monkeypatch.setenv("CORE_IDENTITY_SYNC_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("CORE_OIDC_JWKS_URL", BASE + "/protocol/openid-connect/certs")
+    monkeypatch.setattr("app.compliance.jobs._session_factory", lambda: Session)
+    inner = _transport([], {"regular-sub"})
+    held = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        held.append(engine.pool.checkedout())
+        return inner.handle_request(request)
+
+    with Session() as s:  # candidat à la vérification d'existence (appel par utilisateur)
+        user = s.get(User, regular_id)
+        user.disabled_source, user.disabled_at = "idp", user.created_at
+        s.commit()
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw)
+    )
+    from app.compliance.jobs import sync_identity_states_task
+
+    sync_identity_states_task(0)
+    assert len(held) >= 3 and set(held) == {0}, held
+    with Session() as s:
+        assert s.get(User, regular_id).disabled_source == "idp"
+
+
+def test_disabled_users_pagination_is_bounded_rev459(monkeypatch):
+    """Un serveur qui renvoie toujours une page pleine ne fait pas boucler la tâche."""
+    monkeypatch.setattr(identity_sync, "PAGE", 1)
+    monkeypatch.setattr(identity_sync, "MAX_PAGES", 3)
+    pages = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pages.append(request.url.params["first"])
+        return httpx.Response(200, json=[{"id": "x", "username": "x", "enabled": False}])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(identity_sync.IdentitySyncError):
+            identity_sync.fetch_disabled_subs(client, BASE, "tok")
+    assert len(pages) == 3
+
+
 def test_admin_disable_of_an_idp_disabled_account_survives_a_keycloak_reenable(env):
     """Revue T11 I1 : désactivé par l'IdP, puis par l'admin, puis réactivé dans Keycloak :
     le compte reste désactivé."""

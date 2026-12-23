@@ -54,6 +54,7 @@ export function OutboxList({
   onEdit?: (entry: OutboxEntry) => void;
 }) {
   const [abandoning, setAbandoning] = useState<OutboxEntry | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const rows = api.entries
     .filter((e) => collectionId === undefined || e.collectionId === collectionId)
     .sort((a, b) => b.createdAt - a.createdAt);
@@ -124,8 +125,8 @@ export function OutboxList({
           );
         })}
       </ul>
-      {waiting && (
-        <div>
+      <div className="flex flex-wrap gap-2">
+        {waiting && (
           <button
             type="button"
             className="rounded border border-rule px-3 py-1.5 text-xs"
@@ -133,8 +134,16 @@ export function OutboxList({
           >
             {t("outbox.syncNow")}
           </button>
-        </div>
-      )}
+        )}
+        {/* ADR 0038 option 3 : purge locale à la main (saisies listées et leurs fichiers). */}
+        <button
+          type="button"
+          className="rounded border border-rule px-3 py-1.5 text-xs text-danger"
+          onClick={() => setConfirmClear(true)}
+        >
+          {t("outbox.clearLocal")}
+        </button>
+      </div>
       <ConfirmDialog
         open={abandoning !== null}
         title={t("outbox.abandonTitle")}
@@ -145,6 +154,19 @@ export function OutboxList({
           const target = abandoning;
           setAbandoning(null);
           if (target) void api.remove(target.opId);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmClear}
+        title={t("outbox.clearLocalTitle")}
+        message={t("outbox.clearLocalMessage")}
+        confirmLabel={t("outbox.clearLocalConfirm")}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          setConfirmClear(false);
+          void (async () => {
+            for (const e of rows) await api.remove(e.opId);
+          })();
         }}
       />
     </section>

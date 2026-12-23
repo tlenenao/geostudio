@@ -96,6 +96,10 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "account.roleCreator": "Creator",
   "account.roleReader": "Reader",
   "account.signOut": "Sign out",
+  "account.signOutUnsentTitle": "Sign out with unsent entries?",
+  "account.signOutUnsentMessage":
+    "Your unsent offline entries stay on this device, unencrypted, until you sign in here again or they expire after 30 days. On a shared device, sync or erase them before leaving.",
+  "account.signOutUnsentConfirm": "Sign out",
 
   "notifications.bell": "Notifications",
   "notifications.empty": "No notifications.",
