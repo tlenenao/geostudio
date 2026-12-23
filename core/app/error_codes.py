@@ -65,6 +65,7 @@ class ErrorCode(StrEnum):
     INVALID_COLUMN_NAME = "invalid_column_name"
     INVALID_PIPELINE_PARAMS = "invalid_pipeline_params"
     INVALID_RASTER_REQUEST = "invalid_raster_request"
+    INVALID_RASTER_REFERENCE = "invalid_raster_reference"
     ZONAL_STATS_BUSY = "zonal_stats_busy"
     ZONAL_STATS_FAILED = "zonal_stats_failed"
     ROUTING_UNAVAILABLE = "routing_unavailable"

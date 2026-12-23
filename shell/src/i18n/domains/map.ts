@@ -331,6 +331,9 @@ export const map = {
   "mapView.localeToggleAttribution": "Afficher les crédits",
   "mapView.localeMapFeedback": "Signaler un problème de carte",
   "mapView.localeLogoTitle": "Logo MapLibre",
+  "mapView.localeCooperativeWindows": "Maintenez Ctrl et faites défiler pour zoomer la carte",
+  "mapView.localeCooperativeMac": "Maintenez ⌘ et faites défiler pour zoomer la carte",
+  "mapView.localeCooperativeMobile": "Utilisez deux doigts pour déplacer la carte",
   "mapView.styleErrorLog": "MapView: MapLibre a signalé une erreur",
   "mapView.deckLoadErrorLog": "MapView: le module deck.gl n'a pas pu être chargé",
 

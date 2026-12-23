@@ -4794,6 +4794,7 @@
           "invalid_pagination_token",
           "invalid_pipeline_node",
           "invalid_pipeline_params",
+          "invalid_raster_reference",
           "invalid_raster_request",
           "invalid_slug",
           "invalid_status",
@@ -11222,6 +11223,53 @@
           "key"
         ],
         "title": "RasterPresignResponse",
+        "type": "object"
+      },
+      "RasterReferenceCreate": {
+        "description": "E08 : COG distant enregistr\u00e9 par r\u00e9f\u00e9rence (aucune copie dans le bucket).",
+        "properties": {
+          "limitCollectionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limitcollectionid"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "title"
+        ],
+        "title": "RasterReferenceCreate",
+        "type": "object"
+      },
+      "RasterReferenceCreated": {
+        "properties": {
+          "itemId": {
+            "title": "Itemid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId"
+        ],
+        "title": "RasterReferenceCreated",
         "type": "object"
       },
       "RasterUploadCreate": {
@@ -30619,6 +30667,95 @@
         ]
       }
     },
+    "/v1/maps/{item_id}/export/gpkg": {
+      "get": {
+        "operationId": "export_map_gpkg_v1_maps__item_id__export_gpkg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geopackage+sqlite3": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Export Map Gpkg",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "get_me_v1_me_get",
@@ -34127,6 +34264,86 @@
         "tags": [
           "public"
         ]
+      }
+    },
+    "/v1/raster/references": {
+      "post": {
+        "description": "E08 : enregistre un COG distant par r\u00e9f\u00e9rence, sans copie ni quota de stockage. Synchrone :\nseuls l'en-t\u00eate et le plus petit aper\u00e7u sont lus (Range), sous d\u00e9lai GDAL born\u00e9.",
+        "operationId": "create_raster_reference_v1_raster_references_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RasterReferenceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RasterReferenceCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Raster Reference",
+        "tags": [
+          "raster"
+        ],
+        "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/uploads": {

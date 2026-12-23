@@ -109,6 +109,7 @@ export const fr = {
   "toast.reportScheduleSaved": "Rapport planifié enregistré",
 
   // AccountMenu
+  "account.installApp": "Installer l'application",
   "account.menu": "Compte",
   "account.roleAdmin": "Administrateur",
   "account.roleAnalyst": "Analyste",

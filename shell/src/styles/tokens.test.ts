@@ -172,6 +172,65 @@ describe("contraste des surfaces teintées et des contours (P33.07, P33.08)", ()
   );
 });
 
+describe("contraste vérifié par jeton (F06)", () => {
+  // Les tests ci-dessus ne couvrent que quelques paires. Ici, chaque jeton qui
+  // sert d'encre est vérifié sur chaque fond où il peut tomber, et chaque
+  // remplissage plein (boutons, pastilles) sous son encre `text-surface`.
+  const AMBIANCES: [string, Map<string, string>][] = [
+    ["ambiance claire", valuesOf(block(":root {"))],
+    ["ambiance sombre", valuesOf(block(':root[data-theme="dark"]'))],
+  ];
+  const INKS = [
+    "ink",
+    "ink-2",
+    "ink-3",
+    "text",
+    "muted",
+    "primary",
+    "accent",
+    "accent-ink",
+    "ai",
+    "ok",
+    "warn",
+    "danger",
+  ];
+  const GROUNDS = [
+    "background",
+    "surface",
+    "raised",
+    "sunken",
+    "accent-soft",
+    "ai-soft",
+    "ok-soft",
+    "warn-soft",
+    "danger-soft",
+  ];
+  const FILLS = ["accent", "primary", "danger", "ok", "ai"];
+
+  it.each(AMBIANCES)("%s : toute encre >= 4.5:1 sur tout fond", (_l, v) => {
+    for (const fg of INKS)
+      for (const bg of GROUNDS) {
+        const r = contrastRatio(v.get(fg) as string, v.get(bg) as string);
+        expect(r, `--gs-${fg} sur --gs-${bg} : ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+
+  it.each(AMBIANCES)("%s : text-surface >= 4.5:1 sur tout remplissage plein", (_l, v) => {
+    for (const bg of FILLS) {
+      const r = contrastRatio(v.get("surface") as string, v.get(bg) as string);
+      expect(r, `--gs-surface sur --gs-${bg} : ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("l'ambiance sombre système porte exactement les valeurs de l'ambiance sombre explicite", () => {
+    // Les contrastes ne sont calculés que sur le bloc explicite : une valeur
+    // qui dériverait dans le bloc système échapperait à toute vérification.
+    expect(Object.fromEntries(valuesOf(block(':root:not([data-theme="light"])')))).toEqual(
+      Object.fromEntries(valuesOf(block(':root[data-theme="dark"]'))),
+    );
+  });
+});
+
 describe("réduction de mouvement (D42, prefers-reduced-motion)", () => {
   it("neutralise globalement animations et transitions quand le visiteur préfère un mouvement réduit", () => {
     const mediaBlock = block("@media (prefers-reduced-motion: reduce)");

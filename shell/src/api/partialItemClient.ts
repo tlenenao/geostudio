@@ -238,6 +238,7 @@ export const ITEM_CLIENT_METHODS = {
   replayWebhookDelivery: "method",
   rotateWebhookSecret: "method",
   importSldPaint: "optional",
+  exportMapGpkg: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

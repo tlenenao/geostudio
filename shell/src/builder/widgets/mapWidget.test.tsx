@@ -44,6 +44,7 @@ vi.mock("../../map/MapView", () => ({
         loadCustomIcon,
         themeColors,
         interactiveTools,
+        cooperativeGestures,
         onReady,
       }: {
         config: MapConfig;
@@ -60,6 +61,7 @@ vi.mock("../../map/MapView", () => ({
         loadCustomIcon?: (iconId: string) => Promise<Blob>;
         themeColors?: unknown;
         interactiveTools?: boolean;
+        cooperativeGestures?: boolean;
         onReady?: () => void;
       },
       ref: React.Ref<{ flyTo: unknown; highlight: unknown; fitBounds: unknown }>,
@@ -94,7 +96,8 @@ vi.mock("../../map/MapView", () => ({
         >
           layers:{config.layers.length} url:{url} renderAs:{renderAs} paint:{paint} symbology:
           {symbology} themeColors:{JSON.stringify(themeColors ?? null)} tools:
-          {String(!!interactiveTools)} loader:{typeof loadCustomIcon}
+          {String(!!interactiveTools)} coop:{String(!!cooperativeGestures)} loader:
+          {typeof loadCustomIcon}
           <button
             type="button"
             data-testid="feature"
@@ -868,6 +871,37 @@ test("la barre mesure/croquis n'est active qu'en dehors du mode édition", async
     ),
   );
   expect((await screen.findByTestId("mapview")).textContent).toContain("tools:true");
+});
+
+// F07 : sur écran tactile, la carte d'un tableau de bord laisse un doigt faire défiler la page.
+test("gestes coopératifs : seulement sur pointeur grossier et hors édition", async () => {
+  const coarse = vi.fn((q: string) => ({ matches: q === "(pointer: coarse)" }));
+  vi.stubGlobal("matchMedia", coarse);
+  try {
+    const Map = getWidget("map")!.Component;
+    const data = state({ url: "https://fs/c/items.json", records: [] });
+    const { rerender } = render(
+      withClient(
+        <Map props={{ dataSourceId: "d" }} ctx={{ mode: "runtime", data } as WidgetContext} />,
+      ),
+    );
+    expect((await screen.findByTestId("mapview")).textContent).toContain("coop:true");
+    rerender(
+      withClient(
+        <Map props={{ dataSourceId: "d" }} ctx={{ mode: "edit", data } as WidgetContext} />,
+      ),
+    );
+    expect((await screen.findByTestId("mapview")).textContent).toContain("coop:false");
+    coarse.mockImplementation(() => ({ matches: false }));
+    rerender(
+      withClient(
+        <Map props={{ dataSourceId: "d" }} ctx={{ mode: "runtime", data } as WidgetContext} />,
+      ),
+    );
+    expect((await screen.findByTestId("mapview")).textContent).toContain("coop:false");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("shows no symbology legend when no encoding is configured", () => {

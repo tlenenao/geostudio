@@ -128,6 +128,9 @@ export const MapView = forwardRef<
     // Monté une fois ; la largeur affichée est calculée par MapLibre depuis la
     // résolution réelle au centre de la carte (mesurée en E2E à ±1 %).
     showScaleBar?: boolean;
+    // F07 : carte insérée dans une page qui défile (widget d'app sur téléphone) — un doigt fait
+    // défiler la page, deux doigts déplacent/zooment la carte. Lu au montage seulement.
+    cooperativeGestures?: boolean;
   }
   // Il n'y a délibérément pas de prop `exprContext` : le gabarit de popup
   // n'a qu'un seul vocabulaire, `record.*` (cf. popupContent.ts). La prop
@@ -152,6 +155,7 @@ export const MapView = forwardRef<
     timeRange,
     popupContext,
     showScaleBar,
+    cooperativeGestures,
   },
   ref,
 ) {
@@ -371,7 +375,11 @@ export const MapView = forwardRef<
         "AttributionControl.ToggleAttribution": t("mapView.localeToggleAttribution"),
         "AttributionControl.MapFeedback": t("mapView.localeMapFeedback"),
         "LogoControl.Title": t("mapView.localeLogoTitle"),
+        "CooperativeGesturesHandler.WindowsHelpText": t("mapView.localeCooperativeWindows"),
+        "CooperativeGesturesHandler.MacHelpText": t("mapView.localeCooperativeMac"),
+        "CooperativeGesturesHandler.MobileHelpText": t("mapView.localeCooperativeMobile"),
       },
+      cooperativeGestures: cooperativeGestures ?? false,
       center: config.view.center,
       zoom: config.view.zoom,
       pitch: config.view.pitch ?? 0,
@@ -679,21 +687,30 @@ export const MapView = forwardRef<
           }
         />
       )}
-      {readyMap && config.layers.some((l) => "popup" in l && l.popup) && (
-        <MapFeatureList
-          map={readyMap}
-          popupLayerIds={config.layers.filter((l) => "popup" in l && l.popup).map((l) => l.id)}
-          onSelect={(it) => {
-            handlePopup(it.layerId, it.properties, it.lngLat, it.id);
-            if (it.id != null) {
-              onFeatureClickRef.current?.({ id: it.id, properties: it.properties, geometry: null });
-            }
-          }}
-        />
-      )}
-      {interactiveTools && readyMap && (
-        <MapMeasureSketchToolbar map={readyMap} onActiveChange={setToolsActive} />
-      )}
+      {/* F07 : une seule rangée en haut à gauche — la liste d'entités et la barre de mesure
+          étaient toutes deux en `absolute left-2 top-2` et se recouvraient ; empilées, elles
+          masqueraient la moitié d'une carte de téléphone. */}
+      <div className="absolute left-2 top-2 z-10 flex flex-wrap items-start gap-1">
+        {readyMap && config.layers.some((l) => "popup" in l && l.popup) && (
+          <MapFeatureList
+            map={readyMap}
+            popupLayerIds={config.layers.filter((l) => "popup" in l && l.popup).map((l) => l.id)}
+            onSelect={(it) => {
+              handlePopup(it.layerId, it.properties, it.lngLat, it.id);
+              if (it.id != null) {
+                onFeatureClickRef.current?.({
+                  id: it.id,
+                  properties: it.properties,
+                  geometry: null,
+                });
+              }
+            }}
+          />
+        )}
+        {interactiveTools && readyMap && (
+          <MapMeasureSketchToolbar map={readyMap} onActiveChange={setToolsActive} />
+        )}
+      </div>
     </div>
   );
 });

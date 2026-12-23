@@ -94,6 +94,24 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "start.browseTemplates": "Start from a template",
   "start.exampleTitle": "Example — territorial dashboard",
   "start.readerEmpty": "Nothing has been shared with you yet.",
+  "tour.start": "Guided tour",
+  "tour.welcomeTitle": "Welcome to GeoStudio",
+  "tour.welcomeBody":
+    "Home gathers your maps, apps and dashboards, plus what others share with you.",
+  "tour.createTitle": "Create",
+  "tour.createBody":
+    "Create a map, or an app from a ready-made template, with sample data if needed.",
+  "tour.dataTitle": "Data",
+  "tour.dataBody":
+    "Import your files (GeoPackage, CSV, Shapefile…): they become collections reusable in your maps and apps.",
+  "tour.searchTitle": "Quick search",
+  "tour.searchBody":
+    "Ctrl+K (⌘K on Mac) opens the palette: navigate and find an item without leaving the keyboard.",
+  "tour.progress": "Step {n} of {total}",
+  "tour.previous": "Previous",
+  "tour.next": "Next",
+  "tour.finish": "Finish",
+  "tour.browseTemplates": "Browse templates",
   "catalog.emptyNoFilterTitle": "No items yet",
   "catalog.resetFilters": "Reset filters",
   "catalog.summaryLabel": "Summary",
@@ -310,4 +328,7 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "notebook.yLabel": "Value of cell {n}",
   "notebook.auto": "Automatic",
   "notebook.noNumericColumn": "No numeric column to plot.",
+  "mapGpkg.export": "Export as GeoPackage",
+  "mapGpkg.savedOnly": "The export covers the saved version of the map.",
+  "mapGpkg.failed": "GeoPackage export failed.",
 };

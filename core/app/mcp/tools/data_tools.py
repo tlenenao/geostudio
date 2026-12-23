@@ -91,7 +91,7 @@ def register(server: FastMCP, session_factory) -> None:
         ctx: Context, collectionId: str, format: str = "geojson", bbox: list[float] | None = None
     ) -> dict:
         """Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet,
-        fgb), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as
+        fgb, pmtiles), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as
         the REST export, same masking of sensitive fields and same size ceiling. Returns
         {"jobId", "statusPath"}; the file is downloaded by a human or an HTTP client from
         statusPath."""

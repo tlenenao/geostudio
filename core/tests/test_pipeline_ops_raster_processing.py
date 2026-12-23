@@ -186,6 +186,9 @@ def test_contracts_and_catalog(monkeypatch):
         "transform.rasterGcpSet",
         "transform.rasterGcpExtract",
         "transform.surfaceDrape",
+        "transform.rasterTerrain",
+        "transform.rasterResample",
+        "transform.rasterToPolygons",
     }
     monkeypatch.setenv("CORE_RASTER_ENABLED", "false")
     assert not OPS & set(ops_catalog())
@@ -866,3 +869,112 @@ def test_masked_value_column_absent_from_input_is_refused(env):
     c.execute("CREATE TABLE src (geometry GEOMETRY)")  # `secret` masqué : absent de la vue
     with pytest.raises(PipelineRuntimeError, match="no 'secret' column"):
         run(env, "transform.vectorOnRaster", {"itemId": a, "valueColumn": "secret"}, conn=c)
+
+
+# ------------------------------------------- E05 : terrain, rééchantillonnage, polygones
+
+# plan incliné en CRS métrique : z = 10 * colonne, cellule 10 m -> pente 45°, exposition ouest
+PLANE = np.tile(np.arange(8) * 10.0, (8, 1))
+_M = {"crs": "EPSG:3857", "res": 10.0, "x0": 0.0, "y0": 1000.0}
+
+
+def _first(env, c):
+    return published(env, rows(c, "SELECT raster_item_id FROM out")[0][0])
+
+
+def test_terrain_slope_aspect_on_a_plane(env):
+    a = env.add("dem", PLANE, **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "slope"}, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 45.0, rtol=1e-6)
+    assert data.mask[0, 3] and data.mask[3, 0] and data.mask[7, 7]  # bords : voisinage incomplet
+    params = {"product": "slope", "slopeUnit": "percent", "zFactor": 2.0}
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", params, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 200.0, rtol=1e-6)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "aspect"}, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 270.0, rtol=1e-6)
+    flat = env.add("flat", np.full((8, 8), 5.0), **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "aspect"}, [flat]))
+    assert data.mask.all()  # exposition indéfinie sur le plat
+
+
+def test_terrain_hillshade_light_direction(env):
+    a = env.add("dem", PLANE, **_M)
+
+    def shade(**kw):
+        params = {"product": "hillshade", **kw}
+        return _first(env, run(env, "transform.rasterTerrain", params, [a]))[0][3, 3]
+
+    assert shade(azimuth=270, altitude=45) == pytest.approx(255.0, abs=1e-3)  # face éclairée
+    assert shade(azimuth=90, altitude=45) == pytest.approx(0.0, abs=1e-3)  # face à l'ombre
+    expected = 255 * (0.5 + np.sqrt(0.5)) / np.sqrt(2)
+    assert shade() == pytest.approx(expected, rel=1e-5)  # défaut 315°/45°
+
+
+def test_terrain_nodata_and_geographic_scaling(env):
+    z = PLANE.copy()
+    z[4, 4] = -9999.0
+    a = env.add("dem", z, **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "slope"}, [a]))
+    assert data.mask[3:6, 3:6].all() and not data.mask[2, 2]  # nodata contamine son voisinage
+    g = env.add("geo", PLANE, res=0.001, y0=45.0)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "slope"}, [g]))
+    lat = 45.0 - 0.0035  # centre de la ligne 3
+    expected = np.degrees(np.arctan(10 / (0.001 * 111320 * np.cos(np.radians(lat)))))
+    assert data[3, 3] == pytest.approx(expected, rel=1e-3)
+    with pytest.raises(ValueError):
+        run(env, "transform.rasterTerrain", {"product": "slope", "zFactor": 0}, [a])
+    with pytest.raises(PipelineRuntimeError, match="bande"):
+        run(env, "transform.rasterTerrain", {"product": "slope", "band": 2}, [a])
+
+
+def test_resample_scale_cell_size_and_cap(env, monkeypatch):
+    a = env.add("a", RAMP)
+    c = run(env, "transform.rasterResample", {"scalePercent": 50, "method": "average"}, [a])
+    assert rows(c, "SELECT raster_width, raster_height FROM out") == [(4, 4)]
+    data, ds, _ = _first(env, c)
+    assert abs(ds.res[0] - 0.02) < 1e-9 and ds.bounds == pytest.approx((2.0, 48.92, 2.08, 49.0))
+    assert data[0, 0] == pytest.approx(RAMP[:2, :2].mean())
+    c = run(env, "transform.rasterResample", {"cellSize": 0.005, "method": "nearest"}, [a])
+    data, ds, _ = _first(env, c)
+    assert data.shape == (16, 16) and data[1, 1] == RAMP[0, 0] and data[15, 15] == RAMP[7, 7]
+    for bad in ({}, {"cellSize": 0.01, "scalePercent": 50}, {"cellSize": -1}):
+        with pytest.raises(ValueError):
+            run(env, "transform.rasterResample", bad, [a])
+    monkeypatch.setattr(r2, "MAX_OUT_PIXELS", 100)
+    with pytest.raises(PipelineRuntimeError, match="trop grand"):
+        run(env, "transform.rasterResample", {"scalePercent": 200}, [a])
+
+
+def test_raster_to_polygons_groups_contiguous_cells(env, monkeypatch):
+    nd = -9999.0
+    a = env.add("a", [[1, 1, 2], [1, 2, 2], [nd, 2, 2]])
+    c = run(env, "transform.rasterToPolygons", {}, [a])
+    assert OPERATIONS["transform.rasterToPolygons"].output_srid({}, op="x", input_srid=0) == 4326
+    got = rows(c, "SELECT source_item_id, value, ST_Area(geometry) FROM out ORDER BY value")
+    assert [(g[0], g[1]) for g in got] == [(a, 1.0), (a, 2.0)]
+    assert got[0][2] == pytest.approx(3e-4) and got[1][2] == pytest.approx(5e-4)
+    m = env.add("m", [[7, 7], [7, 7]], crs="EPSG:3857", res=1000.0, x0=1e6, y0=0.0)
+    c = run(env, "transform.rasterToPolygons", {}, [m])
+    ((xmin, ymax),) = rows(c, "SELECT ST_XMin(geometry), ST_YMax(geometry) FROM out")
+    # 1 000 km à l'est en Web Mercator = 8,9832° de longitude : la sortie est en EPSG:4326
+    assert xmin == pytest.approx(8.983152841, rel=1e-8) and ymax == pytest.approx(0.0, abs=1e-9)
+    monkeypatch.setattr(r2, "MAX_GEOMS", 1)
+    with pytest.raises(PipelineRuntimeError, match="polygones"):
+        run(env, "transform.rasterToPolygons", {}, [a])
+
+
+def test_aspect_and_hillshade_north_south_orientation(env):
+    # z croît vers le sud (lignes vers le bas) : la pente descend vers le NORD -> exposition 0°
+    south_up = np.tile((np.arange(8) * 10.0)[:, None], (1, 8))
+    a = env.add("dem", south_up, **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "aspect"}, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 0.0, atol=1e-6)
+    params = {"product": "hillshade", "azimuth": 0, "altitude": 45}  # lumière du nord
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", params, [a]))
+    assert data[3, 3] == pytest.approx(255.0, abs=1e-3)
+    # jumelle : surfaceDrape partage la convention (exposition 0° ici aussi)
+    c = _conn()
+    c.execute("CREATE TABLE src (geometry GEOMETRY)")
+    c.execute("INSERT INTO src VALUES (ST_Point(35, 965))")  # col 3, ligne 3
+    run(env, "transform.surfaceDrape", {"itemId": a}, conn=c, srid=3857)
+    assert rows(c, "SELECT drape_aspect FROM out")[0][0] == pytest.approx(0.0, abs=1e-6)

@@ -54,6 +54,7 @@ INPUT_FIELDS = {
     ("transform.htmlExtractor", "column"),
     ("transform.explodeList", "column"),
     ("transform.exposeAttributes", "column"),
+    ("transform.demGenerator", "zColumn"),  # altitude lue ; la sortie n'a que z et geometry
 }
 
 # Ops du socle (antérieures au chantier FME) dont la colonne de sortie n'est pas gardée :

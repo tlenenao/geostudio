@@ -1090,6 +1090,8 @@ export interface ItemClient {
     sld: string,
     geometryKind: "point" | "line" | "polygon",
   ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
+  /** E07 : la carte enregistrée en GeoPackage (une table par couche de collection + styles). */
+  exportMapGpkg?(itemId: string): Promise<ExportedFile>;
   listActiveExtensions(): Promise<ExtensionManifest[]>;
   listAllExtensions(): Promise<AdminExtension[]>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;

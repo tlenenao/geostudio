@@ -33,6 +33,15 @@ export function fulfillNoContent(route: Route): Promise<void> {
   return route.fulfill({ status: 204, body: "" });
 }
 
+/** Tuile vectorielle binaire (MVT) : le chemin est vérifié contre l'OpenAPI, le corps n'a pas de schéma JSON. */
+export function fulfillMvtTile<P extends keyof paths & `${string}/tiles/${string}`>(
+  route: Route,
+  _path: P,
+  body: Buffer,
+): Promise<void> {
+  return route.fulfill({ status: 200, contentType: "application/vnd.mapbox-vector-tile", body });
+}
+
 /** Réponse hors contrat JSON de l'OpenAPI (flux SSE, GeoJSON statique, route retirée du cœur). */
 export function fulfillRaw(route: Route, options: Parameters<Route["fulfill"]>[0]): Promise<void> {
   return route.fulfill(options);

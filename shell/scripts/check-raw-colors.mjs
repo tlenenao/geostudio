@@ -42,8 +42,10 @@ import { join, extname, relative } from "node:path";
 
 const ROOT = "src";
 
+// F06 : tous les préfixes de couleur Tailwind, pas seulement text/bg/border
+// (outline-blue-500 du sélecteur de la grille du builder était passé au travers).
 const RAW_COLOR_RE =
-  /\b(text|bg|border)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
+  /\b(text|bg|border|outline|ring|fill|stroke|divide|from|via|to|decoration|caret|placeholder|shadow)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
 
 // Couleurs hexadécimales littérales entre guillemets (dataviz, MapLibre) : à lire
 // depuis un jeton --gs-* (lib/theme.ts readToken) ou à justifier par le pragma.

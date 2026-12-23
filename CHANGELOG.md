@@ -116,6 +116,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (token from `GS_TOKEN` only), `backup` and `restore` through the production `backup` service (restore needs `--yes`).
 - **Python client** (`clients/python`, `geostudio-client`): generated from `core/openapi.json` (one method per
   operation, standard library only), same version as the core, wheel and sdist attached to each GitHub Release.
+- **Shared dashboard on a phone (F07)**: on a touch screen, a map widget of an app or dashboard no longer
+  traps the page scroll — one finger scrolls the dashboard, two fingers pan/zoom the map (MapLibre cooperative
+  gestures, French/English hint). The map's « Entités de la vue » button and measure/sketch toolbar no longer
+  overlap each other (they now sit side by side, leaving the map centre free on a phone).
+- **Cloud-Optimized GeoTIFF by reference (E08)**: `POST /v1/raster/references` registers a remote HTTPS COG as a
+  raster item without copying it (metadata read with range requests; a TIFF that is not a valid COG is refused).
+  Closed by default: only hosts listed in `CORE_RASTER_REFERENCE_ALLOWLIST` are accepted, and the URL is
+  re-validated on every read (new error code `invalid_raster_reference`). Point clouds (COPC) are not covered.
+- **Multi-layer GeoPackage export of a map (E07)**: « Exporter en GeoPackage » in the map editor downloads the
+  saved map as one GeoPackage — a table per collection layer and a QGIS `layer_styles` table carrying each layer's
+  style (QML, applied by QGIS on load, plus SLD 1.1); same read rules as a collection export (sensitive fields
+  masked), synchronous up to `CORE_EXPORT_SYNC_MAX` features.
+- **PMTiles export (E06)**: a collection (or an ArcGIS dataset) exports to PMTiles — vector tiles, zoom 0-12,
+  one `features` layer — for static hosting without a tile server; collection exports in this format always run
+  as a background job, and a selection without geometry is refused (422 `no_geometry`). FlatGeobuf export was
+  already available.
+- **Raster terrain, resampling and vectorisation in pipelines (E05)**: `transform.rasterTerrain` (slope,
+  aspect, hillshade), `transform.rasterResample` and `transform.rasterToPolygons` bring back 5 FME capabilities
+  lost with QGIS, on rasterio/GDAL; `transform.surfaceDrape` aspect now points downhill (north-facing slopes
+  were reported as 180° instead of 0°). `transform.demGenerator` brings back FME DEMGenerator: a regular grid of
+  3D points sampled on a GEOS Delaunay triangulation of points of known altitude (no new dependency).
+- **Installable app (F08, REV-120)**: on Chromium browsers, « Installer l'application » appears in the account menu
+  once the browser allows it; a tab left open now rechecks for a new version when it becomes visible again.
+- **Dashboards on phones (F07, V11)**: on a touch screen, a dashboard map no longer captures the page scroll —
+  one finger scrolls the dashboard, two fingers pan and zoom the map (MapLibre cooperative gestures, French hint).
+- **Guided first-use tour (F05, V11)**: a « Visite guidée » button on the Get started panel walks new creators
+  through Home, Create, Data and Ctrl+K, and ends on the template gallery (`/create`).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
@@ -148,6 +175,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Mutation testing (Q10)**: weekly instead of nightly, now also on gsllm's trust boundaries
   (`sanitize`, `verify`); per-module report in the run summary; floors only warn until
   `enforce_from` (2027-01-20), then fail.
+- **Dark mode contrast checked per token (F06)**: every ink token is checked against every surface and tint in
+  both themes, the system dark theme must match the explicit one value for value, and the raw-colour guard now
+  covers `outline-`/`ring-`/`fill-`/`stroke-`/… (the builder's selection outline now follows the theme accent).
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.

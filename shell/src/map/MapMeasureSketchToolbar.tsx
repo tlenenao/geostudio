@@ -501,7 +501,7 @@ export function MapMeasureSketchToolbar({
     "min-h-6 min-w-6 rounded border border-rule px-2 py-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
   return (
-    <div className="absolute left-2 top-2 z-10 flex flex-col gap-1 rounded-md bg-surface/90 p-2 text-xs text-ink shadow">
+    <div className="flex flex-col gap-1 rounded-md bg-surface/90 p-2 text-xs text-ink shadow">
       <div className="flex flex-wrap gap-1">
         <button
           type="button"

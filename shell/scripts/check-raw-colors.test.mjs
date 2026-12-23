@@ -37,6 +37,21 @@ describe("findOffendersInSource", () => {
       'b.tsx:1: <p className="text-white" />',
     ]);
   });
+
+  // F06 : outline-blue-500 (GridCanvas) échappait au garde-fou, qui ne
+  // connaissait que text/bg/border — et restait bleu vif en ambiance sombre.
+  it.each(["outline-blue-500", "ring-red-600", "fill-white", "stroke-black", "divide-gray-200"])(
+    "signale aussi le préfixe %s",
+    (cls) => {
+      expect(findOffendersInSource(`<p className="${cls}" />`, "c.tsx")).toHaveLength(1);
+    },
+  );
+
+  it("ne confond pas un jeton avec une couleur brute", () => {
+    expect(findOffendersInSource('<p className="outline-accent ring-accent" />', "d.tsx")).toEqual(
+      [],
+    );
+  });
 });
 
 it("map/ est scanné : seul ui/kit/ reste exclu (REV-285 d)", () => {

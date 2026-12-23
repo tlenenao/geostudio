@@ -71,6 +71,23 @@ test("ARC-16 : monte une échelle graphique seulement avec showScaleBar", () => 
   expect(scaleControls()).toHaveLength(1);
 });
 
+test("F07 : gestes coopératifs transmis à MapLibre, aide traduite", () => {
+  type Opts = { cooperativeGestures: boolean; locale: Record<string, string> };
+  const { unmount } = render(<MapView config={config} />);
+  expect((mapInstances[0].opts as unknown as Opts).cooperativeGestures).toBe(false);
+  unmount();
+  mapInstances.length = 0;
+  render(<MapView config={config} cooperativeGestures />);
+  const opts = mapInstances[0].opts as unknown as {
+    cooperativeGestures: boolean;
+    locale: Record<string, string>;
+  };
+  expect(opts.cooperativeGestures).toBe(true);
+  expect(opts.locale["CooperativeGesturesHandler.MobileHelpText"]).toBe(
+    "Utilisez deux doigts pour déplacer la carte",
+  );
+});
+
 test("removes the map on unmount", () => {
   const { unmount } = render(<MapView config={config} />);
   const map = mapInstances[0];

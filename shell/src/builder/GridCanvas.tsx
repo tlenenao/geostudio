@@ -72,10 +72,11 @@ export function GridCanvas({
         return (
           <div
             key={item.id}
+            data-widget-id={item.id}
             data-col={pos.x}
             data-row={pos.y}
             style={styleForPos(pos)}
-            className={`relative rounded ${selected ? "outline outline-2 outline-blue-500" : ""}`}
+            className={`relative rounded ${selected ? "outline outline-2 outline-accent" : ""}`}
           >
             {editable && (
               <button

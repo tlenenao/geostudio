@@ -19,6 +19,7 @@ une allowlist vide n'ajoute aucune restriction d'hôte public.
 | Observabilité OTel | `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces, métriques, journaux techniques | Vide (aucun export) | Laisser vide ou collecteur interne |
 | Moissonnage (STAC, ArcGIS, OGC, CSW, CKAN) | `CORE_HARVEST_EGRESS_ALLOWLIST` | Requêtes de lecture vers les catalogues moissonnés | Sources choisies par l'administrateur | Restreindre l'allowlist, ne pas créer de source |
 | Webhooks d'alerte et sortants | `CORE_ALERTS_EGRESS_ALLOWLIST` | Contenu de l'alerte / de l'événement, signé HMAC | Aucun webhook | Restreindre l'allowlist |
+| COG référencés sans copie (`POST /v1/raster/references`), lus par GDAL et TiTiler | `CORE_RASTER_REFERENCE_ALLOWLIST` | Requêtes Range vers le COG distant (emprise et zoom consultés) | Vide : référencement refusé | Laisser vide |
 | Connecteurs de pipeline (REST, bases, stockage, messagerie) | `CORE_PIPELINES_EGRESS_ALLOWLIST` | Données lues ou écrites par le pipeline | Aucun pipeline | Restreindre l'allowlist |
 | E-mails (canal d'alerte, rapports) | secret SMTP du canal d'alerte | Destinataire et contenu du message | Aucun canal | Ne pas configurer de canal e-mail |
 

@@ -105,6 +105,24 @@ export const misc = {
   "start.browseTemplates": "Partir d'un gabarit",
   "start.exampleTitle": "Exemple — tableau de bord territorial",
   "start.readerEmpty": "Rien n'a encore été partagé avec vous.",
+  "tour.start": "Visite guidée",
+  "tour.welcomeTitle": "Bienvenue dans GeoStudio",
+  "tour.welcomeBody":
+    "L'accueil rassemble vos cartes, apps et tableaux de bord, ainsi que ce que l'on partage avec vous.",
+  "tour.createTitle": "Créer",
+  "tour.createBody":
+    "Créez une carte, ou une app à partir d'un gabarit prêt à l'emploi, avec des données d'exemple si besoin.",
+  "tour.dataTitle": "Données",
+  "tour.dataBody":
+    "Importez vos fichiers (GeoPackage, CSV, Shapefile…) : ils deviennent des collections réutilisables dans vos cartes et apps.",
+  "tour.searchTitle": "Recherche rapide",
+  "tour.searchBody":
+    "Ctrl+K (⌘K sur Mac) ouvre la palette : naviguez et retrouvez un élément sans quitter le clavier.",
+  "tour.progress": "Étape {n} sur {total}",
+  "tour.previous": "Précédent",
+  "tour.next": "Suivant",
+  "tour.finish": "Terminer",
+  "tour.browseTemplates": "Parcourir les gabarits",
   "catalog.emptyNoFilterTitle": "Aucun élément pour l'instant",
   "catalog.resetFilters": "Réinitialiser les filtres",
   "catalog.summaryLabel": "Résumé",
@@ -353,6 +371,10 @@ export const misc = {
   "notebook.yLabel": "Valeur de la cellule {n}",
   "notebook.auto": "Automatique",
   "notebook.noNumericColumn": "Aucune colonne numérique à tracer.",
+  // E07 : export GeoPackage d'une carte
+  "mapGpkg.export": "Exporter en GeoPackage",
+  "mapGpkg.savedOnly": "L'export porte sur la version enregistrée de la carte.",
+  "mapGpkg.failed": "Échec de l'export GeoPackage.",
 } as const;
 
 registerMessages(misc);
