@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
 
+### Fixed
+
+- **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
+  current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
+  owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.
+
 ### Changed
 
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets

@@ -33,7 +33,15 @@ import sys
 
 from sqlalchemy import create_engine, text
 
-EXCLUDED = {"alembic_version", "spatial_ref_sys"}
+EXCLUDED = {
+    "alembic_version",
+    "spatial_ref_sys",
+    # Keycloak v0.2 (dans `gis`) : keycloak-move-db.sh le démarre sur cette base pour l'exporter,
+    # sa découverte de cluster et ses sessions persistées y changent (R02, montée réelle).
+    "jgroups_ping",
+    "offline_user_session",
+    "offline_client_session",
+}
 EXCLUDED_PREFIXES = ("procrastinate_",)  # file de jobs : état de la file, pas de la donnée
 # Tables dont le contenu change légitimement quand la stack tourne : comptage seul (jamais de
 # baisse, sauf PURGED). Chaque entrée est justifiée ; users/tenants/items/collections n'y
