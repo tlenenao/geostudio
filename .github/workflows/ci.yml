@@ -373,6 +373,8 @@ jobs:
           tar -xzf /tmp/oasdiff.tgz -C /tmp oasdiff
           sudo install /tmp/oasdiff /usr/local/bin/oasdiff
       - run: scripts/check_api_breaking.sh
+      # X07 : journal public des changements d'API à jour des tags publiés.
+      - run: python3 scripts/release/api_changelog.py --check
 
   shell:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
