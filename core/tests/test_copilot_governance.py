@@ -200,3 +200,18 @@ def test_settings_routes_reject_internal_url_and_keyless_url(env):
     assert internal.status_code == 422
     keyless = client.put("/v1/copilot/llm-settings", json={"apiUrl": "https://llm.example.org/x"})
     assert keyless.status_code == 422
+
+
+def test_effective_provider_host_covers_native_instance_providers(env, monkeypatch):
+    """REV-542 : un fournisseur d'instance natif (URL par défaut) est affiché comme l'openai."""
+    from app.settings import reset_settings
+
+    _, _, Session, (tenant_id, _, _) = env
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "anthropic")
+    monkeypatch.delenv("CORE_LLM_API_URL", raising=False)
+    reset_settings()
+    try:
+        with Session() as s:
+            assert governance.effective_provider_host(s, tenant_id) == "api.anthropic.com"
+    finally:
+        reset_settings()

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native LLM clients (REV-542)**: `CORE_LLM_PROVIDER` accepts `anthropic` (Messages API), `mistral` and
+  `ollama` (`/api/chat`) besides `openai`, with streaming and tool calls; no new dependency (raw HTTP on the
+  egress-guarded client).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
