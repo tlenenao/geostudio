@@ -30,6 +30,7 @@ from app.configs.schemas import BaseMap, BuilderConfig, DatasetPayload, MapConfi
 from app.features.repository import insert_features
 from app.features.rls import rls_scope
 from app.features.validation import validate_for_write
+from app.history import service as history
 from app.ingestion.parsers import (
     EmptyImportError,
     GeometryMode,
@@ -715,6 +716,9 @@ def run_append(
         if len(batch) >= _APPEND_BATCH:
             flush()
     flush()
+    history.emit_bulk_changed(
+        session, tenant_id=tenant_id, collection_id=col.id, source="import", inserted=inserted
+    )
     write_audit(
         session,
         tenant_id=tenant_id,

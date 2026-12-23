@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
 
+- **Bulk writes notify webhooks (GEO-22, REV-550)**: an append import or a `writer.collection` run now emits one
+  aggregated `feature.changed` (`op: "bulk"`, `fid: null`, `source`, `inserted`/`updated`/`deleted`, `runId`),
+  same creator read filter as per-feature events; nothing when no row changed.
+
 ### Changed
 
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
