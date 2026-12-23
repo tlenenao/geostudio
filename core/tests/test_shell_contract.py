@@ -29,6 +29,8 @@ from app import db
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import Base, make_session_factory, request_scoped_session
 from app.main import create_app
+from app.mapicons.repository import create_icon
+from app.notifications.repository import create_notification
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
@@ -131,6 +133,27 @@ def _violations(route: tuple[str, str, int, list[str] | None], res) -> list[str]
     return [
         f"{where} : {e.json_path} : {e.message[:200]}"
         for e in Draft202012Validator(schema).iter_errors(body)
+    ] + [
+        f"{where} : {k} vide, schéma de l'élément non confronté" for k in _empty_lists(schema, body)
+    ]
+
+
+def _deref(schema: dict) -> dict:
+    ref = schema.get("$ref", "")
+    return SPEC["components"]["schemas"][ref.rsplit("/", 1)[-1]] if ref else schema
+
+
+def _empty_lists(schema: dict, body: object) -> list[str]:
+    """Les tableaux d'objets que le shell itère (corps-tableau, ou propriété de premier niveau
+    tableau de `$ref`) doivent être non vides : `[]` valide tout schéma d'élément par vacuité."""
+    s = _deref(schema)
+    if s.get("type") == "array":
+        return [] if body else ["$"]
+    props = s.get("properties", {})
+    return [
+        f"$.{k}"
+        for k, p in props.items()
+        if p.get("type") == "array" and "$ref" in p.get("items", {}) and not (body or {}).get(k)
     ]
 
 
@@ -207,6 +230,26 @@ def contract_client(core_db, pg_engine, monkeypatch):
             first_name="",
             last_name="",
         )
+        # amorces : `[]` validerait n'importe quel schéma d'élément (cf. `_empty_lists`)
+        create_notification(
+            s,
+            tenant_id=tenant.id,
+            recipient_user_id=admin.id,
+            kind="export",
+            status="succeeded",
+            item_id=None,
+            item_resource_type=None,
+            item_title="Export",
+        )
+        create_icon(
+            s,
+            tenant_id=tenant.id,
+            created_by=admin.id,
+            title="Puits",
+            category="eau",
+            s3_key=f"{tenant.id}/puits.svg",
+            content_type="image/svg+xml",
+        )
         s.commit()
         s.expunge_all()
     app = create_app()
@@ -249,19 +292,19 @@ def test_core_responses_honour_the_contract_the_shell_is_typed_against(contract_
     call("get", "/v1/configs/by-item/{item_id}", f"/v1/configs/by-item/{pk}")
     call("put", "/v1/configs/by-item/{item_id}", f"/v1/configs/by-item/{pk}", json=_MAP)
     call("get", "/v1/items", "/v1/items", params={"page": 1, "pageSize": 12})
-    call("get", "/v1/items/facets", "/v1/items/facets")
     call("get", "/v1/items/{item_id}", f"/v1/items/{pk}")
-    publish = {"title": "Carte", "isPublished": True}
+    publish = {"title": "Carte", "isPublished": True, "keywords": ["eau"]}
     call("patch", "/v1/items/{item_id}", f"/v1/items/{pk}", json=publish)
-    call("get", "/v1/items/{item_id}/sharing", f"/v1/items/{pk}/sharing")
-    sharing = {"public": True, "groups": []}
+    gid = call("post", "/v1/groups", "/v1/groups", json={"name": "Équipe"}).json()["id"]
+    sharing = {"public": True, "groups": [{"groupId": gid, "role": "viewer"}]}
     call("put", "/v1/items/{item_id}/sharing", f"/v1/items/{pk}/sharing", json=sharing)
+    call("get", "/v1/items/{item_id}/sharing", f"/v1/items/{pk}/sharing")
+    call("get", "/v1/items/facets", "/v1/items/facets")
     links = "/v1/items/{item_id}/share-links"
     call("post", links, f"/v1/items/{pk}/share-links", json={"ttlDays": 7})
     call("get", links, f"/v1/items/{pk}/share-links")
     call("get", "/v1/public/items", "/v1/public/items", params={"page": 1, "pageSize": 12})
     call("get", "/v1/public/items/{item_id}", f"/v1/public/items/{pk}")
-    gid = call("post", "/v1/groups", "/v1/groups", json={"name": "Équipe"}).json()["id"]
     members = "/v1/groups/{group_id}/members"
     call("post", members, f"/v1/groups/{gid}/members", json={"userId": other.id})
     call("get", "/v1/groups", "/v1/groups")
