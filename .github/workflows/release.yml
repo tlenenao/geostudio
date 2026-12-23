@@ -426,6 +426,12 @@ jobs:
           # Un SBOM par image publiée (9, cf. matrice de _build-and-push.yml).
           [ "$(find assets -name '*-sbom.cdx.json' | wc -l)" -ge 9 ] || { echo "::error::SBOM manquant (9 attendus)"; exit 1; }
           ls assets/geostudio-*.tgz >/dev/null || { echo "::error::chart Helm absent"; exit 1; }
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - name: Client Python (X02), même version que le cœur
+        # Version vérifiée par check_versions.py dans verify-tag ; roue + sdist jointes à la Release.
+        run: |
+          uv build clients/python --out-dir assets
+          ls assets/geostudio_client-"${GITHUB_REF_NAME#v}"-py3-none-any.whl >/dev/null
       - name: Notes de version
         run: python3 core/scripts/release_notes.py CHANGELOG.md "$GITHUB_REF_NAME" > notes.md
       - name: Crée la Release GitHub

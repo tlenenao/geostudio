@@ -68,6 +68,7 @@ cd core && PYTHONPATH=. \
   CORE_SECRETS_MASTER_KEY="AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" \
   uv run python scripts/export_openapi.py openapi.json
 cd ../shell && npm run gen:api-types   # -> src/api/generated/core-schema.d.ts
+cd .. && python3 core/scripts/gen_python_client.py --write   # -> clients/python (X02)
 ```
 
 All five commands (`npm run test`, `npm run e2e`, `npm run build`, `uv run
