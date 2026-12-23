@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Budget de volume réseau (rx+tx de l'interface de la route par défaut), cumulé entre redémarrages.
+
+  net-budget status          : consommé / plafond (défaut 10 Go)
+  net-budget check           : code 0 si sous le plafond, 75 sinon (utilisé par gs-heavy)
+  net-budget reset [--limit-gb N] : repart de zéro (et fixe le plafond)
+État : $GS_LOCK_DIR/gs-net-budget.json. Le compteur noyau repart à 0 au redémarrage de WSL :
+une lecture plus petite que la précédente compte pour sa valeur entière."""
+
+import argparse
+import fcntl
+import json
+import os
+import sys
+import time
+
+DIR = os.environ.get("GS_LOCK_DIR", "/tmp")
+STATE = f"{DIR}/gs-net-budget.json"
+GB = 1 << 30
+
+
+def iface() -> str:
+    with open("/proc/net/route") as f:
+        for line in f.read().splitlines()[1:]:
+            c = line.split()
+            if c[1] == "00000000":
+                return c[0]
+    return "eth0"
+
+
+def counter() -> int:
+    name = os.environ.get("GS_NET_IFACE") or iface()
+    with open("/proc/net/dev") as f:
+        for line in f:
+            if line.strip().startswith(name + ":"):
+                v = line.split(":", 1)[1].split()
+                return int(v[0]) + int(v[8])
+    return 0
+
+
+def update(limit_gb: float | None = None, reset: bool = False) -> dict:
+    fd = os.open(STATE + ".lock", os.O_CREAT | os.O_RDWR, 0o666)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        try:
+            s = json.load(open(STATE))
+        except (FileNotFoundError, ValueError):
+            s = {"limit": 10 * GB, "used": 0, "last": counter(), "since": time.strftime("%F %T")}
+        cur = counter()
+        s["used"] += cur - s["last"] if cur >= s["last"] else cur
+        s["last"] = cur
+        if reset:
+            s["used"], s["since"] = 0, time.strftime("%F %T")
+        if limit_gb is not None:
+            s["limit"] = int(limit_gb * GB)
+        json.dump(s, open(STATE, "w"))
+        return s
+    finally:
+        os.close(fd)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["status", "check", "reset"])
+    ap.add_argument("--limit-gb", type=float)
+    a = ap.parse_args()
+    s = update(a.limit_gb, a.cmd == "reset")
+    line = f"réseau : {s['used'] / GB:.2f} / {s['limit'] / GB:.0f} Go depuis {s['since']}"
+    if a.cmd == "check" and s["used"] >= s["limit"]:
+        print(f"{line} — PLAFOND ATTEINT : `net-budget reset` pour repartir (décision de Tanguy)", file=sys.stderr)
+        return 75
+    print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

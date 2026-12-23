@@ -10,6 +10,7 @@ ancien (dont le processus vit encore) peut prendre le verrou, qui reste le MÊME
 Usage : scripts/dev/gs-heavy [--lock heavy|docker] [--max-load 18] [--max-wait 1800] -- cmd...
   --max-load : n'entre pas tant que la charge à 5 min dépasse ce seuil (lisser les tempêtes) ;
   --max-wait : au-delà (secondes), entre quand même, pour ne jamais affamer (0 = jamais).
+Refuse de démarrer (code 75) si le budget réseau (scripts/dev/net-budget, 10 Go) est épuisé.
 Code de sortie = celui de la commande. Un ticket mort (processus disparu) est purgé."""
 
 import argparse
@@ -42,6 +43,9 @@ def main() -> int:
     cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
     if not cmd:
         ap.error("commande manquante")
+    nb = subprocess.call([os.path.join(os.path.dirname(os.path.abspath(__file__)), "net-budget"), "check"])
+    if nb:  # plafond de volume réseau atteint : aucune suite lourde (npm ci, pull Docker…) ne démarre
+        return nb
     qdir = f"{LOCK_DIR}/gs-queue-{a.lock}"
     os.makedirs(qdir, exist_ok=True)
     ticket = os.path.join(qdir, f"{time.time_ns():020d}-{os.getpid()}")

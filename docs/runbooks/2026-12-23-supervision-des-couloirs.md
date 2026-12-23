@@ -17,6 +17,10 @@ intermittents).
   les files de verrou, et une alerte de saturation. `LANES_DONE="D E"` marque les couloirs finis ;
   un couloir sans commit ni fichier modifié depuis `STUCK_MIN` (45) minutes et sans processus est
   SUSPECT.
+- `scripts/dev/net-budget status|check|reset [--limit-gb N]` : budget de volume réseau (rx+tx de
+  l'interface de la route par défaut, cumulé entre redémarrages de WSL), **10 Go** par défaut.
+  `gs-heavy` refuse de démarrer (code 75) une fois le plafond atteint (npm ci, pull Docker…) ;
+  `lanes-status.sh` l'affiche. Repartir de zéro ou relever le plafond = décision de Tanguy.
 - `geostudio-plan-harness-v2.js` (scripts de workflow de la session) : un seul script
   paramétré, `Workflow({scriptPath, args: {lanes: {X: [[id, titre, source, effort], …]}}})` ; worktree
   `geostudio-plan-X`, port PostgreSQL `5450 + rang de la lettre`. Les agents consignent une ligne

@@ -41,6 +41,7 @@ for q in heavy docker; do
   holder=$(fuser "/tmp/gs-$q.lock" 2>/dev/null | wc -w)
   echo "verrou $q : ${holder} détenteur(s), ${n} en file équitable"
 done
+"$ROOT/scripts/dev/net-budget" status 2>/dev/null || true
 awk -v l5="$l5" -v m="$mem" 'BEGIN{
   if (l5>14 || m<3) print "ALERTE : saturation (charge5>14 ou RAM<3 Go) — proposer une pause de couloirs";
 }'
