@@ -120,8 +120,12 @@ export function ReportEditPage({
       />
     );
 
-  const noBookmark = !draft.bookmarkItemId;
-  const bookmarkTitle = bookmarks.find((b) => b.pk === draft.bookmarkItemId)?.title;
+  // K04 : un rapport XLSX exporte une collection, un rendu (pdf/png) cible une vue.
+  const isXlsx = draft.format === "xlsx";
+  const noBookmark = isXlsx ? !draft.collectionId : !draft.bookmarkItemId;
+  const bookmarkTitle = isXlsx
+    ? undefined
+    : bookmarks.find((b) => b.pk === draft.bookmarkItemId)?.title;
 
   async function onSave() {
     if (noBookmark) return;
@@ -238,7 +242,9 @@ export function ReportEditPage({
                 </Button>
                 {readOnly && <p className="text-xs text-ink-2">{t("locked.needWrite")}</p>}
                 {noBookmark && !readOnly && (
-                  <p className="text-xs text-ink-2">{t("reportEdit.bookmarkRequired")}</p>
+                  <p className="text-xs text-ink-2">
+                    {t(isXlsx ? "reportEdit.collectionRequired" : "reportEdit.bookmarkRequired")}
+                  </p>
                 )}
                 {saveError && (
                   <p role="alert" className="text-sm text-danger">

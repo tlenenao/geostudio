@@ -10,6 +10,7 @@ aucune fenêtre d'état intermédiaire bloqué à surveiller ; un rendu bloqué 
 lui-même est déjà couvert par export_repo.reclaim_stuck_jobs (SP-17a)."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import croniter
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session, aliased
 from app.clock import utcnow
 from app.configs import repository as configs_repo
 from app.configs.schemas import ReportSchedulePayload
+from app.dataexport import repository as dataexport_repo
 from app.export import repository as export_repo
 from app.items.models import Item
 from app.reports.models import ReportRun
@@ -30,6 +32,7 @@ def create_run(
     tenant_id: str,
     report_item_id: str,
     export_job_id: str | None,
+    data_export_job_id: str | None = None,
 ) -> ReportRun:
     """export_job_id=None = déclenchement échoué (cf. app.reports.jobs.
     _record_trigger_failure) : la ligne n'existe que pour donner à
@@ -39,11 +42,41 @@ def create_run(
         tenant_id=tenant_id,
         report_item_id=report_item_id,
         export_job_id=export_job_id,
+        data_export_job_id=data_export_job_id,
     )
     session.add(run)
     session.flush()
     session.refresh(run)
     return run
+
+
+@dataclass(frozen=True)
+class RunJob:
+    """K04 : vue commune du travail derrière un run — rendu (export_jobs) ou export XLSX de
+    collection (collection_export_jobs). `status` dans le vocabulaire du rendu :
+    pending/running/done/error."""
+
+    status: str
+    result_key: str | None
+    error: str | None
+    filename: str | None = None
+    collection_id: str | None = None
+
+
+def run_job(session: Session, run: ReportRun) -> RunJob | None:
+    """None : aucun travail derrière le run (déclenchement échoué) ou ligne disparue."""
+    if run.data_export_job_id is not None:
+        dx = dataexport_repo.get_job(session, run.data_export_job_id, run.tenant_id)
+        if dx is None:
+            return None
+        status = "error" if dx.status in ("failed", "cancelled") else dx.status
+        return RunJob(status, dx.result_key, dx.error, dx.filename, dx.collection_id)
+    if run.export_job_id is not None:
+        job = export_repo.get_job(session, tenant_id=run.tenant_id, job_id=run.export_job_id)
+        if job is None:
+            return None
+        return RunJob(job.status, job.result_key, job.error)
+    return None
 
 
 def get_run(session: Session, *, tenant_id: str, run_id: str) -> ReportRun | None:
@@ -133,9 +166,9 @@ def _retry_state(
     never = (False, now)
     # Pas de politique de rattrapage : aucune requête (list_due_reports reste en O(1) requête par
     # rapport, GAP-64).
-    if run.export_job_id is None or payload.retry is None or not payload.refreshPolicy.enabled:
+    if payload.retry is None or not payload.refreshPolicy.enabled:
         return never
-    job = export_repo.get_job(session, tenant_id=run.tenant_id, job_id=run.export_job_id)
+    job = run_job(session, run)
     if job is None or job.status != "error":
         return never
     period_start = croniter.croniter(payload.refreshPolicy.cron, now).get_prev(datetime)

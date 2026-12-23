@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Scheduled reports (K04)**: an XLSX format (dry export of a collection, sensitive columns always masked, link
+  given only to readers of the collection), a per-report page layout (A4/A3, portrait/landscape) overriding the
+  app's, and several recipients per report (up to 20 channels).
 - **Guided spatial analysis (K03)**: the Analysis widget gains a spatial join that brings the other dataset's
   fields (intersects, within, contains or within N metres; first, largest overlap or all matches) and isochrones
   (reachable area in N minutes, shown only when routing is configured), as a preview or a new collection.

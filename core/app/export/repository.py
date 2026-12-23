@@ -32,6 +32,7 @@ def create_job(
     page_id: str | None = None,
     ctx: str | None = None,
     scope: str | None = None,
+    layout_override: dict | None = None,
 ) -> ExportJob:
     job = ExportJob(
         id=uuid.uuid4().hex,
@@ -43,6 +44,7 @@ def create_job(
         page_id=page_id,
         ctx=ctx,
         scope=scope,
+        layout_override=layout_override,
     )
     session.add(job)
     session.flush()

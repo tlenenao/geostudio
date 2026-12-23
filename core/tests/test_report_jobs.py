@@ -937,23 +937,26 @@ def test_presigned_url_for_notification_uses_a_seven_day_ttl(monkeypatch):
     # avant d'être lu.
     captured = {}
 
-    def _fake_presign(client, *, bucket, key, expires_in=3600):
-        captured.update({"bucket": bucket, "key": key, "expires_in": expires_in})
+    def _fake_presign(client, *, bucket, key, expires_in=3600, filename=None):
+        captured.update(
+            {"bucket": bucket, "key": key, "expires_in": expires_in, "filename": filename}
+        )
         return "https://s3.test/presigned"
 
     monkeypatch.setattr(report_jobs, "generate_presigned_get_url", _fake_presign)
     monkeypatch.setattr(report_jobs, "s3_client_from_env", lambda: object())
 
-    job = type("_Job", (), {"status": "done", "result_key": "renders/job-1.pdf"})()
+    job = reports_repo.RunJob("done", "renders/job-1.xlsx", None, filename="Parcelles.xlsx")
     assert report_jobs._presigned_url_for_job(job) == "https://s3.test/presigned"
     assert captured["expires_in"] == 604_800
+    assert captured["filename"] == "Parcelles.xlsx"  # K04 : nom lisible du classeur
 
 
 def test_presigned_url_is_none_for_a_job_that_is_not_done(monkeypatch):
     monkeypatch.setattr(
         report_jobs, "s3_client_from_env", lambda: pytest.fail("ne doit pas être appelé")
     )
-    job = type("_Job", (), {"status": "error", "result_key": None})()
+    job = reports_repo.RunJob("error", None, None)
     assert report_jobs._presigned_url_for_job(job) is None
 
 
@@ -1430,3 +1433,215 @@ def test_sweep_report_schedules_task_runs_trigger_then_notify_outside_read_only_
     report_jobs.sweep_report_schedules_task(timestamp=0)
     assert [c[0] for c in called] == ["trigger", "notify"]
     assert called[0][1] is called[1][1]
+
+
+# --- K04 : format XLSX (export sec d'une collection) et mise en page -----------------------
+
+
+def _seed_collection(session, *, tenant_id, owner_id, is_public=False) -> str:
+    from app.collections import repository as collections_repo
+
+    return collections_repo.create_collection(
+        session,
+        tenant_id=tenant_id,
+        owner_id=owner_id,
+        table_name="k04_parcels",
+        title="Parcelles",
+        description="",
+        is_public=is_public,
+        pk_column="id",
+        geometry_column=None,
+        geometry_type=None,
+        srid=None,
+    ).id
+
+
+def _seed_xlsx_report(session, *, tenant_id, owner_id, collection_id) -> str:
+    item = items_repo.create_item(
+        session, tenant_id=tenant_id, owner_id=owner_id, resource_type="report", title="Export"
+    )
+    config = BuilderConfig.model_validate(
+        {
+            "kind": "report",
+            "report": {
+                "format": "xlsx",
+                "collectionId": collection_id,
+                "refreshPolicy": {"enabled": True, "cron": "*/5 * * * *"},
+                "channels": [{"kind": "webhook", "url": "https://example.test/hook"}],
+            },
+        }
+    )
+    configs_repo.create_config(session, config, item_id=item.id, tenant_id=tenant_id)
+    return item.id
+
+
+def _user(s, tenant, sub):
+    return get_or_create_user(
+        s,
+        tenant_id=tenant.id,
+        oidc_sub=sub,
+        username=sub,
+        email=None,
+        first_name="",
+        last_name="",
+    )
+
+
+def test_trigger_xlsx_report_queues_a_masked_collection_export_as_the_owner(core_db, monkeypatch):
+    from app.dataexport import repository as dataexport_repo
+
+    Session = _make_session(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        collection_id = _seed_collection(s, tenant_id=tenant.id, owner_id=owner.id)
+        report_id = _seed_xlsx_report(
+            s, tenant_id=tenant.id, owner_id=owner.id, collection_id=collection_id
+        )
+        s.commit()
+
+    deferred = []
+    monkeypatch.setattr(
+        report_jobs,
+        "run_collection_export",
+        type("_T", (), {"defer": staticmethod(lambda **kw: deferred.append(kw))}),
+    )
+    report_jobs._trigger_due_reports(Session)
+
+    with Session() as s:
+        run = reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id)
+        assert run is not None and run.export_job_id is None
+        job = dataexport_repo.get_job(s, run.data_export_job_id, tenant.id)
+        assert job is not None
+        assert (job.format, job.collection_id) == ("xlsx", collection_id)
+        assert job.requested_by == owner.id
+        # Le fichier part par e-mail/webhook : colonnes sensibles toujours masquées.
+        assert job.masked is True
+        assert job.query == {"reportItemId": report_id}  # pas de double notification
+        # Lien de notification valable 7 jours : le fichier ne doit pas être purgé avant.
+        assert job.expires_at - job.created_at >= timedelta(days=7)
+    assert deferred == [{"job_id": job.id, "tenant_id": tenant.id}]
+
+
+def test_trigger_xlsx_report_fails_when_owner_cannot_read_the_collection(core_db, monkeypatch):
+    Session = _make_session(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        other = _user(s, tenant, "bob")
+        collection_id = _seed_collection(s, tenant_id=tenant.id, owner_id=other.id)
+        report_id = _seed_xlsx_report(
+            s, tenant_id=tenant.id, owner_id=owner.id, collection_id=collection_id
+        )
+        s.commit()
+
+    deferred = []
+    monkeypatch.setattr(
+        report_jobs,
+        "run_collection_export",
+        type("_T", (), {"defer": staticmethod(lambda **kw: deferred.append(kw))}),
+    )
+    report_jobs._trigger_due_reports(Session)
+
+    assert deferred == []
+    with Session() as s:
+        run = reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id)
+        assert run is not None and run.data_export_job_id is None and run.export_job_id is None
+        audit = s.scalars(
+            select(AuditLog).where(AuditLog.action == "report.run", AuditLog.object_id == report_id)
+        ).one()
+        assert audit.payload["error"] == "collection not readable by report owner"
+
+
+def test_trigger_passes_the_report_layout_to_the_render(core_db, monkeypatch):
+    Session = _make_session(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        app_item = items_repo.create_item(
+            s, tenant_id=tenant.id, owner_id=owner.id, resource_type="app", title="Dashboard"
+        )
+        bookmark_id = _seed_bookmark(s, tenant_id=tenant.id, owner_id=owner.id, app_id=app_item.id)
+        report_id = items_repo.create_item(
+            s, tenant_id=tenant.id, owner_id=owner.id, resource_type="report", title="A3"
+        ).id
+        config = BuilderConfig.model_validate(
+            {
+                "kind": "report",
+                "report": {
+                    "bookmarkItemId": bookmark_id,
+                    "layout": {"pageSize": "a3", "orientation": "landscape"},
+                    "refreshPolicy": {"enabled": True, "cron": "*/5 * * * *"},
+                    "channels": [{"kind": "webhook", "url": "https://example.test/hook"}],
+                },
+            }
+        )
+        configs_repo.create_config(s, config, item_id=report_id, tenant_id=tenant.id)
+        s.commit()
+
+    monkeypatch.setattr(
+        report_jobs,
+        "render_export_task",
+        type("_T", (), {"defer": staticmethod(lambda **kw: None)}),
+    )
+    report_jobs._trigger_due_reports(Session)
+
+    with Session() as s:
+        run = reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id)
+        job = export_repo.get_job(s, tenant_id=tenant.id, job_id=run.export_job_id)
+        assert job.layout_override == {"pageSize": "a3", "orientation": "landscape"}
+
+
+def test_notify_xlsx_run_sends_the_file_link_once_the_export_is_done(core_db, monkeypatch):
+    from app.dataexport import repository as dataexport_repo
+
+    Session = _make_session(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        collection_id = _seed_collection(s, tenant_id=tenant.id, owner_id=owner.id)
+        report_id = _seed_xlsx_report(
+            s, tenant_id=tenant.id, owner_id=owner.id, collection_id=collection_id
+        )
+        job = dataexport_repo.create_job(
+            s,
+            tenant_id=tenant.id,
+            collection_id=collection_id,
+            requested_by=owner.id,
+            fmt="xlsx",
+            masked=True,
+        )
+        run = reports_repo.create_run(
+            s,
+            tenant_id=tenant.id,
+            report_item_id=report_id,
+            export_job_id=None,
+            data_export_job_id=job.id,
+        )
+        s.commit()
+
+    sent = []
+    monkeypatch.setattr(
+        report_jobs,
+        "send_webhook",
+        lambda channel, *, payload, **_kw: sent.append(payload),
+    )
+    monkeypatch.setattr(
+        report_jobs,
+        "_presigned_url_for_job",
+        lambda job: f"https://s3.test/{job.filename}" if job.status == "done" else None,
+    )
+    report_jobs._notify_pending_reports(Session)
+    assert sent == []  # export encore en attente : on repassera au tick suivant
+
+    with Session() as s:
+        dataexport_repo.mark_running(s, job.id)
+        dataexport_repo.mark_done(s, job.id, result_key="k.xlsx", filename="Parcelles.xlsx")
+        s.commit()
+    report_jobs._notify_pending_reports(Session)
+
+    assert len(sent) == 1
+    assert sent[0]["status"] == "done"
+    assert sent[0]["resultUrl"] == "https://s3.test/Parcelles.xlsx"
+    with Session() as s:
+        assert reports_repo.get_run(s, tenant_id=tenant.id, run_id=run.id).notified_at is not None

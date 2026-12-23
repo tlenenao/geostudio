@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.clock import utcnow
@@ -29,6 +29,9 @@ class ExportJob(Base):
     # ARC-26/ARC-30 : portée d'un export PDF d'app — "atlas" (une page par
     # entité) ou "entity:<id>" (fiche d'une entité) ; NULL = export ordinaire.
     scope: Mapped[str | None] = mapped_column(String, nullable=True)
+    # K04 (migration 0321) : feuille {pageSize, orientation} d'un rapport planifié, prioritaire
+    # sur la printLayout de l'app ; NULL = celle de l'app (export manuel).
+    layout_override: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(
         String, nullable=False, default="pending", server_default="pending"
     )

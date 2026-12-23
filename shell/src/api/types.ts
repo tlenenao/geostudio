@@ -1986,8 +1986,18 @@ export interface AlertEvaluation {
   createdAt: string;
 }
 
+// K04 : feuille d'un rapport rendu, prioritaire sur la printLayout de l'app visée.
+export interface ReportPageLayout {
+  pageSize: "a4" | "a3";
+  orientation: "portrait" | "landscape";
+}
+
 export interface ReportSchedulePayload {
-  bookmarkItemId: string;
+  // pdf/png : rendu de la vue (bookmark) ; xlsx (K04) : export sec de la collection.
+  format?: "pdf" | "png" | "xlsx";
+  bookmarkItemId?: string | null;
+  collectionId?: string | null;
+  layout?: ReportPageLayout | null;
   refreshPolicy: PipelineRefreshPolicy; // réutilisé tel quel, même forme que la planification pipeline/alerte
   channels: AlertChannel[]; // réutilisé tel quel depuis AlertRule (SP-16b)
   baseVersion?: number; // version serveur lue (REV-271), jamais persistée

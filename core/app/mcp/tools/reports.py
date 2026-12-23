@@ -43,7 +43,9 @@ def register(server: FastMCP, session_factory) -> None:
             )
             return {
                 "title": item.title,
+                "format": payload.format,
                 "bookmarkItemId": payload.bookmarkItemId,
+                "collectionId": payload.collectionId,  # K04 : source d'un rapport XLSX
                 "refreshPolicy": payload.refreshPolicy.model_dump(),
                 "channels": [c.kind for c in payload.channels],
                 "lastRunAt": latest.created_at.isoformat() if latest else None,

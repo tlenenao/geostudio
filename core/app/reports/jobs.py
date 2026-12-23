@@ -12,16 +12,21 @@ rendu) plutôt que de faire planter le sweep ou de rendre silencieusement
 avec des droits élevés."""
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
 from app.alerts.notify import NotifyError, send_email, send_webhook
 from app.audit.writer import write_audit
 from app.auth.dependency import is_export_enabled, is_read_only_mode
+from app.clock import utcnow
+from app.collections.routes import get_collection_for_read
 from app.configs import repository as configs_repo
 from app.configs.schemas import AlertChannelEmail, AlertChannelWebhook
+from app.dataexport import repository as dataexport_repo
+from app.dataexport.jobs import run_collection_export
 from app.db import request_scoped_session
+from app.errors import ApiError
 from app.export import repository as export_repo
 from app.export.jobs import (
     reclaim_and_notify_stuck_exports,
@@ -178,6 +183,53 @@ def _record_trigger_failure(
     _notify(session_factory, tenant_id=tenant_id, item_id=item_id, status="failure", error=error)
 
 
+def _trigger_xlsx(session, *, tenant_id: str, item_id: str, owner: User) -> None:
+    """K04 : rapport XLSX = export sec de la collection (A30) par le worker `dataexport`, sous
+    les droits du propriétaire (revérifiés à l'exécution par run_collection_export). Toujours
+    masqué : le fichier part par e-mail/webhook, jamais de colonne sensible. Un defer raté laisse
+    le job `pending` : sweep_collection_exports_task le redéfère (piège n°14)."""
+    config = configs_repo.get_config_by_item(session, item_id)
+    assert config is not None and config.config.report is not None
+    collection_id = config.config.report.collectionId
+    assert collection_id is not None  # garanti par le schéma (xlsx)
+    try:
+        get_collection_for_read(session, owner, collection_id)
+    except ApiError as exc:
+        raise ReportTriggerError("collection not readable by report owner") from exc
+    job = dataexport_repo.create_job(
+        session,
+        tenant_id=tenant_id,
+        collection_id=collection_id,
+        requested_by=owner.id,
+        fmt="xlsx",
+        masked=True,
+        # Marqueur lu par app.dataexport.jobs._notify (pas de double notification) ; clé
+        # ignorée par les filtres de l'export.
+        query={"reportItemId": item_id},
+    )
+    # Le lien de notification vit 7 jours : le fichier ne doit pas être purgé avant (24 h sinon).
+    job.expires_at = utcnow() + timedelta(seconds=_NOTIFICATION_URL_TTL_SECONDS)
+    run = reports_repo.create_run(
+        session,
+        tenant_id=tenant_id,
+        report_item_id=item_id,
+        export_job_id=None,
+        data_export_job_id=job.id,
+    )
+    write_audit(
+        session,
+        tenant_id=tenant_id,
+        actor_id=owner.id,
+        actor_kind="agent",
+        action="report.run",
+        object_type="report_run",
+        object_id=run.id,
+        payload={"reportItemId": item_id, "dataExportJobId": job.id, "success": True},
+    )
+    session.commit()
+    enqueue(run_collection_export, best_effort=True, job_id=job.id, tenant_id=tenant_id)
+
+
 def _trigger_due_reports(session_factory) -> None:
     with request_scoped_session(session_factory) as session:
         due = reports_repo.list_due_reports(session)
@@ -200,6 +252,11 @@ def _trigger_due_reports(session_factory) -> None:
 
                 owner = _owner_user(session, tenant_id=tenant_id, item_id=item_id)
 
+                if payload.format == "xlsx":
+                    _trigger_xlsx(session, tenant_id=tenant_id, item_id=item_id, owner=owner)
+                    continue
+
+                assert payload.bookmarkItemId is not None  # garanti par le schéma (pdf/png)
                 bookmark_facts = items_repo.get_access_facts(
                     session,
                     tenant_id=tenant_id,
@@ -233,6 +290,7 @@ def _trigger_due_reports(session_factory) -> None:
                     format=payload.format,
                     page_id=bookmark.pageId,
                     ctx=ctx,
+                    layout_override=payload.layout.model_dump() if payload.layout else None,
                 )
                 run = reports_repo.create_run(
                     session,
@@ -312,7 +370,7 @@ def _trigger_due_reports(session_factory) -> None:
 _NOTIFICATION_URL_TTL_SECONDS = 604_800
 
 
-def _presigned_url_for_job(job) -> str | None:
+def _presigned_url_for_job(job: reports_repo.RunJob) -> str | None:
     if job.status != "done" or not job.result_key:
         return None
     bucket = get_settings().s3_exports_bucket
@@ -321,13 +379,14 @@ def _presigned_url_for_job(job) -> str | None:
         bucket=bucket,
         key=job.result_key,
         expires_in=_NOTIFICATION_URL_TTL_SECONDS,
+        filename=job.filename,
     )
 
 
 def _notify_pending_reports(session_factory) -> None:
     with request_scoped_session(session_factory) as session:
         for run in reports_repo.list_unnotified_runs(session):
-            if run.export_job_id is None:
+            if run.export_job_id is None and run.data_export_job_id is None:
                 # Run de déclenchement échoué (cf. _record_trigger_failure,
                 # qui le marque déjà notifié) : aucun rendu n'a jamais été mis
                 # en file, il n'y a rien à notifier. Filet de sécurité au cas
@@ -335,7 +394,7 @@ def _notify_pending_reports(session_factory) -> None:
                 reports_repo.mark_notified(session, run_id=run.id)
                 session.commit()
                 continue
-            job = export_repo.get_job(session, tenant_id=run.tenant_id, job_id=run.export_job_id)
+            job = reports_repo.run_job(session, run)
             if job is None or job.status not in ("done", "error"):
                 continue  # rendu encore en cours — on repassera au tick suivant
             if job.status == "error" and reports_repo.retry_scheduled(session, run):

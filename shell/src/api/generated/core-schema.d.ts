@@ -8275,6 +8275,26 @@ export interface components {
             printable: boolean;
         };
         /**
+         * ReportPageLayout
+         * @description K04 : feuille du rendu planifié, prioritaire sur la `printLayout` de l'app visée. Seuls
+         *     les réglages appliqués par le worker (viewport + page PDF) ; titre, légende et cartouche
+         *     restent ceux de l'app (rendus par le shell).
+         */
+        ReportPageLayout: {
+            /**
+             * Orientation
+             * @default portrait
+             * @enum {string}
+             */
+            orientation: "portrait" | "landscape";
+            /**
+             * Pagesize
+             * @default a4
+             * @enum {string}
+             */
+            pageSize: "a4" | "a3";
+        };
+        /**
          * ReportRetry
          * @description AUD-058 : un rendu en erreur est rejoué (nouveau run) avant le prochain cron, puis
          *     la panne est notifiée une seule fois, après le dernier essai.
@@ -8309,15 +8329,18 @@ export interface components {
         /** ReportSchedulePayload */
         ReportSchedulePayload: {
             /** Bookmarkitemid */
-            bookmarkItemId: string;
+            bookmarkItemId?: string | null;
             /** Channels */
             channels?: (components["schemas"]["AlertChannelWebhook"] | components["schemas"]["AlertChannelEmail"])[];
+            /** Collectionid */
+            collectionId?: string | null;
             /**
              * Format
              * @default pdf
              * @enum {string}
              */
-            format: "pdf" | "png";
+            format: "pdf" | "png" | "xlsx";
+            layout?: components["schemas"]["ReportPageLayout"] | null;
             refreshPolicy: components["schemas"]["PipelineRefreshPolicy"];
             retry?: components["schemas"]["ReportRetry"] | null;
         };

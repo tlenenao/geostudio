@@ -89,6 +89,7 @@ def test_explain_report_schedule_returns_the_schedule_shape(app_client):
 
     assert result["title"] == "Weekly report"
     assert result["bookmarkItemId"] == "bookmark-1"
+    assert (result["format"], result["collectionId"]) == ("pdf", None)
     assert result["channels"] == ["webhook"]
     assert result["refreshPolicy"]["cron"] == "0 8 * * MON"
     assert result["lastRunAt"] is not None

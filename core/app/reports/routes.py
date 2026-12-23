@@ -9,10 +9,10 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
+from app.collections.routes import get_collection_for_read
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.export import repository as export_repo
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
 from app.items import repository as items_repo
@@ -51,6 +51,19 @@ def _require_report_read_access(session: Session, *, user: User, item_id: str) -
         raise ApiError(404, ErrorCode.REPORT_SCHEDULE_NOT_FOUND, "report schedule not found")
 
 
+def _may_download(session: Session, user: User, job: reports_repo.RunJob) -> bool:
+    """K04 : le classeur XLSX contient les lignes brutes de la collection (droits du
+    propriétaire) ; seul un lecteur de la collection reçoit le lien, pas tout lecteur du
+    rapport. Le rendu PDF/PNG d'une vue partagée garde sa règle (lecture du rapport)."""
+    if job.collection_id is None:
+        return True
+    try:
+        get_collection_for_read(session, user, job.collection_id)
+    except ApiError:
+        return False
+    return True
+
+
 @router.get("/reports/{item_id}/runs", response_model=list[ReportRunStatus])
 def get_report_runs_route(
     item_id: str,
@@ -68,10 +81,11 @@ def get_report_runs_route(
     )
     result: list[ReportRunStatus] = []
     for run in runs:
-        if run.export_job_id is None:
+        job = reports_repo.run_job(session, run)
+        if job is None and run.export_job_id is None and run.data_export_job_id is None:
             # Déclenchement échoué (revue finale SP-17b, I2) : la ligne existe
             # uniquement pour que la cadence cron soit mesurable, il n'y a
-            # jamais eu d'export_jobs derrière. Le détail de l'échec est dans
+            # jamais eu de travail derrière. Le détail de l'échec est dans
             # le journal d'audit (action report.run).
             result.append(
                 ReportRunStatus(
@@ -84,15 +98,20 @@ def get_report_runs_route(
                 )
             )
             continue
-        job = export_repo.get_job(session, tenant_id=user.tenant_id, job_id=run.export_job_id)
-        status = job.status if job is not None else "unknown"
         result_url = None
-        if job is not None and job.status == "done" and job.result_key:
-            result_url = generate_presigned_get_url(s3, bucket=bucket, key=job.result_key)
+        if (
+            job is not None
+            and job.status == "done"
+            and job.result_key
+            and _may_download(session, user, job)
+        ):
+            result_url = generate_presigned_get_url(
+                s3, bucket=bucket, key=job.result_key, filename=job.filename
+            )
         result.append(
             ReportRunStatus(
                 id=run.id,
-                status=status,
+                status=job.status if job is not None else "unknown",
                 resultUrl=result_url,
                 error=job.error if job is not None else None,
                 notifiedAt=run.notified_at.isoformat() if run.notified_at else None,

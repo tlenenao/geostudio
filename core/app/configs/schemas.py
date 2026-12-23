@@ -728,22 +728,44 @@ class ReportRetry(BaseModel):
     delayMinutes: int = Field(default=15, ge=1, le=1440)
 
 
+class ReportPageLayout(BaseModel):
+    """K04 : feuille du rendu planifié, prioritaire sur la `printLayout` de l'app visée. Seuls
+    les réglages appliqués par le worker (viewport + page PDF) ; titre, légende et cartouche
+    restent ceux de l'app (rendus par le shell)."""
+
+    pageSize: Literal["a4", "a3"] = "a4"
+    orientation: Literal["portrait", "landscape"] = "portrait"
+
+
 class ReportSchedulePayload(BaseModel):
-    bookmarkItemId: str
+    # pdf/png : rendu d'une vue (bookmark) ; xlsx (K04) : export sec d'une collection (A30).
+    bookmarkItemId: str | None = None
+    collectionId: str | None = None
     # AUD-058 : le rapport n'était que PDF.
-    format: Literal["pdf", "png"] = "pdf"
+    format: Literal["pdf", "png", "xlsx"] = "pdf"
+    layout: ReportPageLayout | None = None
     retry: ReportRetry | None = None
     refreshPolicy: (
         PipelineRefreshPolicy  # réutilisé tel quel, même forme que la planification pipeline/alerte
     )
-    channels: list[AlertChannel] = Field(
-        default_factory=list
-    )  # réutilisé tel quel depuis AlertRule (SP-16b)
+    # Réutilisé tel quel depuis AlertRule (SP-16b) ; un canal par destinataire, borné (anti-spam).
+    channels: list[AlertChannel] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _require_at_least_one_channel(self) -> "ReportSchedulePayload":
         if not self.channels:
             raise ValueError("report schedule requires at least one channel")
+        return self
+
+    @model_validator(mode="after")
+    def _require_source_for_format(self) -> "ReportSchedulePayload":
+        if self.format == "xlsx":
+            if not self.collectionId:
+                raise ValueError("xlsx report requires collectionId")
+            if self.layout is not None:
+                raise ValueError("layout applies to pdf/png reports only")
+        elif not self.bookmarkItemId:
+            raise ValueError(f"{self.format} report requires bookmarkItemId")
         return self
 
 

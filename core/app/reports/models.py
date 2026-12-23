@@ -38,5 +38,8 @@ class ReportRun(Base):
     # respecter son cron. Une telle ligne n'a par construction aucun
     # export_jobs derrière elle.
     export_job_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # K04 (migration 0321) : rapport XLSX = collection_export_jobs.id (même discipline : pas de
+    # FK, relu par id). Exclusif d'export_job_id.
+    data_export_job_id: Mapped[str | None] = mapped_column(String, nullable=True)
     notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

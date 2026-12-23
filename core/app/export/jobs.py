@@ -16,6 +16,7 @@ from urllib.parse import quote, urlparse
 from app.auth.dependency import is_export_enabled
 from app.auth.export_tokens import mint_export_token
 from app.configs import repository as configs_repo
+from app.configs.schemas import PrintLayout
 from app.db import request_scoped_session
 from app.egress_guard import check_url
 from app.export import repository as export_repo
@@ -379,6 +380,7 @@ def render_export_task(job_id: str, tenant_id: str) -> None:
     user_id: str | None = None
     export_format: str | None = None
     page_id = None
+    layout_override: dict | None = None
 
     try:
         with request_scoped_session(factory) as session:
@@ -391,12 +393,16 @@ def render_export_task(job_id: str, tenant_id: str) -> None:
                 return
             item_id, user_id, export_format = job.item_id, job.user_id, job.format
             page_id, ctx, scope = job.page_id, job.ctx, job.scope
+            layout_override = job.layout_override
 
         with request_scoped_session(factory) as session:
             config = configs_repo.get_config_by_item(session, item_id)
             if config is None:
                 raise ValueError(f"export item '{item_id}' not found")
             print_layout = config.config.printLayout
+        if layout_override:
+            # K04 : feuille du rapport planifié, prioritaire ; le reste du gabarit vient de l'app.
+            print_layout = (print_layout or PrintLayout()).model_copy(update=layout_override)
 
         route = "maps" if config.kind == "map" else "apps"
         base = f"{get_settings().required('shell_base_url')}/{route}/{item_id}"
