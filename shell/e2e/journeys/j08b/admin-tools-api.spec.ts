@@ -48,12 +48,14 @@ test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateu
   expect((await admin.send("POST", "/v1/admin-tools/launch/redis")).status).toBe(422);
 });
 
-test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min ; jeton d'un autre outil ou falsifié refusé", async () => {
+test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/ sans Domain (__Host-), 30 min ; jeton d'un autre outil ou falsifié refusé", async () => {
   const s = await session("titiler");
   expect(s.setCookie).toMatch(/HttpOnly/i);
   expect(s.setCookie).toMatch(/Secure/i);
   expect(s.setCookie).toMatch(/SameSite=strict/i);
-  expect(s.setCookie).toMatch(/Path=\/admin/);
+  expect(s.setCookie).toMatch(/^__Host-gs_admin_session=/);
+  expect(s.setCookie).toMatch(/Path=\/(;|$)/);
+  expect(s.setCookie).not.toMatch(/Domain=/i);
   expect(s.setCookie).toMatch(/Max-Age=1800/);
   const launch = await admin.send("POST", "/v1/admin-tools/launch/titiler");
   const wrongTool = (launch.body.url as string).replace("/session/titiler", "/session/grafana");
