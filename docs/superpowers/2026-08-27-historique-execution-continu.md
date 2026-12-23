@@ -9009,7 +9009,8 @@ rédigées contre `main`, 754 commits derrière `dev` : une partie était périm
   `lint:e2e-quarantine` échoue (porte du job `shell`). Décision du propriétaire requise.
 - **Reste ouvert** : #271–#273 (runs de `cold-install`, `upgrade-test`, `mutation` sur `main`), #275, #280 (PVR),
   réglages GitHub/Docker Hub (cf. `docs/revue/2026-12-22-actions-proprietaire.md`), #285/#289 (branche
-  `agent/repo-reviewer-mvp`, workflows reviewer cassés sur `main`/`dev`).
+  `agent/repo-reviewer-mvp`, workflows reviewer cassés sur `main`/`dev`) — **fermées le 2026-12-22** par la pile gsllm (ADR 0041),
+  cf. l'entrée « Clôture du plan gsllm » plus bas.
 - Non vérifié : images `export-worker`/`appexport-standalone` non construites ; suite pytest complète non rejouée ;
   2 échecs locaux `test_martin_is_gone` = dossier root-owned `martin-config.yaml` (artefact Docker, non suivi).
 
@@ -9051,3 +9052,26 @@ Branche `night/A` (worktree éphémère), 23 commits de tâche + la clôture, au
   `purged` (zone C, i18n) ; inventaire l. 202/297 « RLS multi-tenant » à renommer (zone C) ; `app.audit_maintenance`
   levable par le runtime (A17, décision d'archi) ; aucun run vert de cold-install/upgrade-test tant que les images
   v0.6.0 ne sont pas publiées ; workflows modifiés non rejoués sur runner (pas de push ni de dispatch).
+
+## 2026-12-23 — Clôture du plan gsllm (G08, Task 17 : retrait de l'ancien)
+
+Plan `docs/superpowers/plans/2026-12-22-gsllm-stack-automatisation-llm.md`, ADR 0041 (acceptée), runbook
+`docs/runbooks/gsllm.md`. Ligne de `livre.md` déjà posée le 2026-12-22 (pile LLM gsllm).
+
+- **Task 17 constatée faite, sans action de cette session** (vérifiée en lecture seule, `git ls-remote`, `gh`) :
+  les six branches de l'ancienne pile (`agent/repo-reviewer-mvp`, `agent/runtime-reliability-p0-p1`,
+  `agent/fix-thumbnail-upload-bounds`, `automation/engineering-state`, `automation/reviewer-memory`,
+  `automation/reviewer-state`) n'existent plus sur `origin` ; les deux premières restent récupérables par
+  `archive/agent-repo-reviewer-mvp` et `archive/agent-runtime-reliability-p0-p1`. `repo-reviewer.yml` et
+  `provider-check.yml` sont retirés de `main` et `dev` (`11a90310f`). #285 et #289 fermées le 2026-12-22.
+  Secrets : 7, tous consommés par un manifeste et par `gsllm-tick.yml`/`gsllm-challenge.yml`, aucun orphelin ;
+  variables `ENABLE_AI_HORDE_FREE`/`ENABLE_OVH_FREE` absentes.
+- **Suite du plan post-nuit sur `plan/D`** : G01 bilan du dry-run (`gsllm report`, `05f5fce12`), G03 tableau de
+  bord des quotas et constats, G04 surfaces migrations/workflows/ADR avec couverture mesurée, G06 cadence
+  adaptative, G07 rotation et revue trimestrielle des clés dans le runbook ; G05 (aucun jeton d'écriture dans
+  `think`) déjà gardé par les tests existants, constaté sans commit ; G02 en attente de la fin de la fenêtre.
+- **GAP** : aucun `GAP-nn` de `docs/revue/2026-09-04-analyse-gaps.md` ne porte sur cette pile (GAP-02 vise
+  l'egress du copilote du cœur, pas `tools/gsllm`) ; aucune mise à jour d'état. Le `REV-285` du backlog est
+  sans rapport avec l'issue #285 (homonymie de numéro).
+- **Reste ouvert** : Task 16 steps 3-5 — sept jours de dry-run puis `GSLLM_PUBLISH=on` si ≥ 50 % de constats
+  acceptés sur ≥ 20 (G01, G02) ; tant qu'ils ne sont pas faits, le plan gsllm n'est clos que pour son retrait.
