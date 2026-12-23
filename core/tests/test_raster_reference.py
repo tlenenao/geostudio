@@ -175,10 +175,29 @@ def test_reads_go_to_the_revalidated_reference(env, monkeypatch):
     assert cog.status_code == 307 and cog.headers["location"] == PUBLIC
 
 
+def test_ogc_map_and_coverage_read_the_revalidated_reference(env, monkeypatch):
+    """Jumelles OGC Maps/Coverages (I02) des tuiles : la source TiTiler d'un COG référencé
+    est son URL revalidée, jamais `s3://<bucket>/<url>`."""
+    _as_reference(env, PUBLIC)
+    monkeypatch.setenv("CORE_RASTER_REFERENCE_ALLOWLIST", "1.1.1.1")
+    env.httpserver.expect_request(
+        "/cog/bbox/2.0,48.36,2.64,49.0/1024x1024.png",
+        query_string={"url": PUBLIC, "dst_crs": "epsg:4326"},
+    ).respond_with_data(b"\x89PNG-ref-map", content_type="image/png")
+    m = env.client.get(f"/v1/raster/{env.ids.raster}/map")
+    assert m.status_code == 200 and m.content == b"\x89PNG-ref-map"
+    env.httpserver.expect_request(
+        "/cog/bbox/2.0,48.36,2.64,49.0.tif",
+        query_string={"url": PUBLIC, "dst_crs": "epsg:4326", "max_size": "4096"},
+    ).respond_with_data(b"II*-ref", content_type="image/tiff")
+    c = env.client.get(f"/v1/raster/{env.ids.raster}/coverage")
+    assert c.status_code == 200 and c.content == b"II*-ref"
+
+
 def test_reads_refused_when_reference_no_longer_allowed(env, monkeypatch):
     _as_reference(env, PUBLIC)
     monkeypatch.setenv("CORE_RASTER_REFERENCE_ALLOWLIST", "other.example")
-    for path in ("tiles/5/10/12", "point?lon=2.3&lat=48.8"):
+    for path in ("tiles/5/10/12", "point?lon=2.3&lat=48.8", "map", "coverage"):
         r = env.client.get(f"/v1/raster/{env.ids.raster}/{path}")
         assert r.status_code == 502 and r.json()["code"] == "invalid_raster_reference", path
     assert env.httpserver.log == []  # TiTiler jamais appelé

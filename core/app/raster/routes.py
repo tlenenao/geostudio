@@ -502,7 +502,7 @@ def read_raster_map(
     w = width if width is not None else round(height / aspect)  # type: ignore[operator]
     h = height if height is not None else round(w * aspect)
     w, h = (min(max(v, 1), _MAX_IMAGE_SIDE) for v in (w, h))
-    params = {"url": f"s3://{bucket}/{asset.source_key}", "dst_crs": "epsg:4326"}
+    params = {"url": _titiler_source(asset, bucket), "dst_crs": "epsg:4326"}
     params |= _render_params(400, rescale=rescale, colormap_name=colormap_name, bidx=bidx)
     session.commit()  # AUD-056 : on rend la connexion avant l'appel sortant
     content = _raster_image(titiler_url, box, f"/{w}x{h}", f, params)
@@ -544,7 +544,7 @@ def read_raster_coverage(
         raise _bad("width and height go together")
     # rio-tiler (Reader.part) : sans dst_crs, la sortie suit coord_crs (WGS84 par défaut,
     # qui reste celui de la bbox) ; on exige le CRS natif pour que Content-Crs dise vrai.
-    params = {"url": f"s3://{bucket}/{asset.source_key}", "dst_crs": f"epsg:{asset.srid}"}
+    params = {"url": _titiler_source(asset, bucket), "dst_crs": f"epsg:{asset.srid}"}
     if width is None:
         params["max_size"] = str(_MAX_IMAGE_SIDE)
     session.commit()  # AUD-056
