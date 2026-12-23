@@ -1118,7 +1118,7 @@ export interface ItemClient {
     id: string,
     params?: { limit?: number; offset?: number },
   ): Promise<HarvestSourceRecordsPage>;
-  launchAdminTool(tool: AdminToolName): Promise<{ url: string }>;
+  launchAdminTool(tool: AdminToolName): Promise<{ url: string; token: string }>;
   getInstanceStatus(): Promise<InstanceStatus>;
   getJobsBacklog(): Promise<JobsBacklog | null>;
   getCollectionSharing(id: string): Promise<Sharing>;

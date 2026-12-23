@@ -1586,6 +1586,19 @@
         "title": "BigQueryDsnPayload",
         "type": "object"
       },
+      "Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post",
+        "type": "object"
+      },
       "Body_create_map_icon_v1_map_icons_post": {
         "properties": {
           "category": {
@@ -7623,14 +7636,20 @@
         "type": "object"
       },
       "LaunchAdminToolResponse": {
+        "description": "REV-442 (ASVS V14.2.1) : le jeton de lancement n'est jamais dans l'URL\n(journaux du proxy, historique, Referer) ; le shell le POSTe en champ\nde formulaire `token` vers `url`.",
         "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
           "url": {
             "title": "Url",
             "type": "string"
           }
         },
         "required": [
-          "url"
+          "url",
+          "token"
         ],
         "title": "LaunchAdminToolResponse",
         "type": "object"
@@ -13301,7 +13320,7 @@
       "TokenCreate": {
         "properties": {
           "expiresInDays": {
-            "maximum": 365.0,
+            "maximum": 90.0,
             "minimum": 1.0,
             "title": "Expiresindays",
             "type": "integer"
@@ -14772,8 +14791,8 @@
       }
     },
     "/v1/admin-tools/session/{tool}": {
-      "get": {
-        "operationId": "bootstrap_admin_tool_session_v1_admin_tools_session__tool__get",
+      "post": {
+        "operationId": "bootstrap_admin_tool_session_v1_admin_tools_session__tool__post",
         "parameters": [
           {
             "in": "path",
@@ -14787,17 +14806,18 @@
               "title": "Tool",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "_at",
-            "required": true,
-            "schema": {
-              "title": " At",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

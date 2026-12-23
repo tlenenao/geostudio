@@ -62,10 +62,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Bootstrap Admin Tool Session */
-        get: operations["bootstrap_admin_tool_session_v1_admin_tools_session__tool__get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Bootstrap Admin Tool Session */
+        post: operations["bootstrap_admin_tool_session_v1_admin_tools_session__tool__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5000,6 +5000,11 @@ export interface components {
              */
             kind: "bigquery_dsn";
         };
+        /** Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post */
+        Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post: {
+            /** Token */
+            token: string;
+        };
         /** Body_create_map_icon_v1_map_icons_post */
         Body_create_map_icon_v1_map_icons_post: {
             /** Category */
@@ -6895,8 +6900,15 @@ export interface components {
             /** Label */
             label: string;
         };
-        /** LaunchAdminToolResponse */
+        /**
+         * LaunchAdminToolResponse
+         * @description REV-442 (ASVS V14.2.1) : le jeton de lancement n'est jamais dans l'URL
+         *     (journaux du proxy, historique, Referer) ; le shell le POSTe en champ
+         *     de formulaire `token` vers `url`.
+         */
         LaunchAdminToolResponse: {
+            /** Token */
+            token: string;
             /** Url */
             url: string;
         };
@@ -9508,18 +9520,20 @@ export interface operations {
             };
         };
     };
-    bootstrap_admin_tool_session_v1_admin_tools_session__tool__get: {
+    bootstrap_admin_tool_session_v1_admin_tools_session__tool__post: {
         parameters: {
-            query: {
-                _at: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 tool: "titiler" | "grafana";
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

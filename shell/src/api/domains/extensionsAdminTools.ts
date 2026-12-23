@@ -80,8 +80,8 @@ export function createExtensionsAdminToolsMethods(
       await request<void>("DELETE", `/extensions/${encodeURIComponent(id)}`);
     },
 
-    async launchAdminTool(tool: AdminToolName): Promise<{ url: string }> {
-      return request<{ url: string }>("POST", `/admin-tools/launch/${tool}`);
+    async launchAdminTool(tool: AdminToolName): Promise<{ url: string; token: string }> {
+      return request<{ url: string; token: string }>("POST", `/admin-tools/launch/${tool}`);
     },
 
     async getJobsBacklog(): Promise<JobsBacklog | null> {

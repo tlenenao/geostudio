@@ -296,13 +296,13 @@
 |---|---|---|
 | V14.1.1 | partiel | Seule classification : champs sensibles par collection (`core/app/collections/models.py:63`, masquage en `core/app/features/rls.py:14`) ; aucun document ne classe toutes les données traitées (jetons, charge des JWT, audit, saisies hors ligne, secrets) (REV-439) |
 | V14.1.2 | non conforme | Aucune exigence de protection documentée par niveau de sensibilité (chiffrement, rétention, journalisation) (REV-439) |
-| V14.2.1 | partiel | Jetons OIDC et clés d'API dans l'en-tête Authorization (`core/app/auth/dependency.py:239`), SSE par fetch avec en-tête (`shell/src/api/domains/notifications.ts:55`) ; jeton de lancement admin dans la query _at (`core/app/admin_tools/routes.py:61`), jetons de partage et de collecte dans le chemin (`core/app/items/routes.py:351`, `core/app/public_submit/routes.py:79`) (REV-442) |
+| V14.2.1 | conforme | Jetons OIDC et clés d'API dans l'en-tête Authorization (`core/app/auth/dependency.py:239`), SSE par fetch avec en-tête (`shell/src/api/domains/notifications.ts:55`) ; jeton de lancement admin POSTé en formulaire, hors URL (`core/app/admin_tools/routes.py:72`, `shell/src/pages/AdminInfrastructurePage.tsx:49`) ; exception documentée : liens de partage et de collecte, porteurs dans le chemin par conception, révocables, à échéance bornée (30 j `core/app/sharing/share_links.py:21`, 90 j `core/app/public_submit/service.py:34`) et jamais transmis par Referer hors origine (`shell/nginx-security-headers.conf:2`) (REV-442 fermé) |
 | V14.2.2 | conforme | Aucun cache dans Traefik ; réponses dépendant de l'identité en private avec Vary Authorization (`core/app/features/tiles.py:481`, `core/app/features/tiles.py:489`) ; WMS authentifié en private, no-cache (`core/app/ows/wms_routes.py:190`) |
 | V14.2.3 | conforme | Aucun traceur tiers : le shell ne charge que sa configuration et son module (`shell/index.html:13`) ; connect-src limité à 'self' et à l'allowlist calculée (`core/app/security/traefik_render.py:50`) ; fournisseur LLM choisi par l'opérateur et gardé par l'egress (`core/app/settings.py:152`) |
 | V14.2.4 | partiel | Masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:44`), purge de tenant (`core/app/compliance/purge.py:198`) ; sans exigences documentées par niveau (V14.1.2), leur conformité n'est pas vérifiable (REV-439) |
-| V14.3.1 | partiel | À la déconnexion, seuls les historiques SQL et copilote sont purgés (`shell/src/auth/OidcAuthProvider.tsx:50`), jetons en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) ; purgeKits n'a aucun appelant (`shell/src/offline/outbox.ts:235`), éléments récents conservés (`shell/src/shell/recentItems.ts:30`), pas de Clear-Site-Data (REV-440) |
+| V14.3.1 | conforme | À la déconnexion, historiques SQL et copilote et éléments récents purgés (`shell/src/lib/userStorage.ts:15`, appel `shell/src/auth/OidcAuthProvider.tsx:51`), kits hors ligne purgés et saisies envoyées oubliées (`shell/src/offline/outbox.ts:259`), jetons en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) ; file de saisies non envoyées gardée volontairement (ADR 0038), d'où l'absence de Clear-Site-Data, qui la détruirait (REV-440 fermé) |
 | V14.3.2 | partiel | no-store seulement à la création d'une clé d'API (`core/app/apikeys/routes.py:78`) et sur la soumission publique (`core/app/public_submit/routes.py:255`) ; la plupart des réponses JSON authentifiées sans Cache-Control, pièces jointes en private max-age 3600 (`core/app/attachments/routes.py:454`) (REV-441) |
-| V14.3.3 | partiel | Jetons OIDC en mémoire (`shell/src/auth/OidcAuthProvider.tsx:132`) ; localStorage garde l'historique SQL et du copilote (`shell/src/lib/sqlLabHistory.ts:30`, `shell/src/lib/copilotHistory.ts:37`), IndexedDB les saisies de terrain et les kits (`shell/src/offline/db.ts:7`) (REV-440) |
+| V14.3.3 | conforme | Jetons OIDC en mémoire (`shell/src/auth/OidcAuthProvider.tsx:132`) ; localStorage (historiques SQL, copilote, éléments récents) cloisonné par compte et purgé à la déconnexion (`shell/src/lib/userStorage.ts:15`) ; IndexedDB : kits purgés à la déconnexion, seule la file de saisies non envoyées survit (`shell/src/offline/outbox.ts:259`, ADR 0038) (REV-440 fermé) |
 
 ## V15 — Secure Coding and Architecture
 
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 108 |
-| partiel | 92 |
+| conforme | 111 |
+| partiel | 89 |
 | non conforme | 21 |
 | non applicable | 32 |
 | total | 253 |

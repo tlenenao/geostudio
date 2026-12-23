@@ -11,7 +11,12 @@ export function userKey(base: string, ...extra: string[]): string {
   return [base, userId, ...extra].filter(Boolean).join(".");
 }
 
-const HISTORY_PREFIXES = ["geostudio.sqlLab.history", "geostudio.copilot.history"];
+// REV-440 : les éléments récents portent des titres d'items, purgés aussi.
+const HISTORY_PREFIXES = [
+  "geostudio.sqlLab.history",
+  "geostudio.copilot.history",
+  "geostudio.recentItems",
+];
 
 /** Purge tous les historiques locaux (déconnexion), y compris l'ancienne clé non scopée. */
 export function purgeLocalHistories(): void {

@@ -30,7 +30,8 @@ logger = logging.getLogger(__name__)
 TOKEN_PREFIX = "gss_"
 # Jeton = "gss_" + 12 hex (préfixe public, 16 car.) + "_" + secret urlsafe 256 bits.
 _PREFIX_LEN = len(TOKEN_PREFIX) + 12
-MAX_LIFETIME_DAYS = 365
+# REV-442 : jeton porteur dans l'URL, échéance courte (un lien de partage : 30 j).
+MAX_LIFETIME_DAYS = 90
 MAX_PAYLOAD_BYTES = 64 * 1024
 # L8 : plafonds d'une soumission publique (fichiers).
 MAX_FILES = 5
