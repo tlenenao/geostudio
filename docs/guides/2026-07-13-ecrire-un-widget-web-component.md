@@ -30,10 +30,13 @@ point de départ.
 }
 ```
 
-> **Préversion (SDK v1).** Le SDK est ouvert en préversion : le contrat DOM ci-dessous est
-> versionné (`sdkVersion`), mais il peut encore évoluer entre versions mineures de GeoStudio
-> tant que la v1 n'est pas déclarée stable. Un manifeste qui demande une `sdkVersion` que
-> l'instance ne connaît pas est refusé (422). Types TypeScript du contrat :
+> **Préversion (SDK v1).** Le SDK reste en préversion, mais le contrat DOM v1 ci-dessous
+> (`sdkVersion: 1`) est **gelé** : il n'évolue plus que par ajouts (ADR 0031, voir
+> « Sandbox et mode de confiance »). Un manifeste qui demande une `sdkVersion` que
+> l'instance ne connaît pas est refusé (422). Types TypeScript du contrat : le paquet
+> `@geostudio/sdk` (`sdk/` du dépôt), **non publié sur npm** (`"private": true`, décision du
+> 2026-12-22) : installez-le depuis le dépôt (`npm pack` dans `sdk/`, puis
+> `npm i -D ./geostudio-sdk-<version>.tgz`), ou copiez
 > [`examples/external-widget/sdk.d.ts`](https://github.com/tlenenao/geostudio/blob/main/examples/external-widget/sdk.d.ts).
 
 - `id` : identifiant unique de votre widget côté tenant (ex. `acme.gauge`) —

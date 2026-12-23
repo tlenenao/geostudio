@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`@geostudio/sdk` stays private** (X01, REV-549): decided not to publish to npm; install from the repository
+  (`npm pack` in `sdk/`). A test fails if the package gains `publishConfig` or loses `private`.
 - **Static typing (Q11)**: `mypy --strict` now covers `app/collections`, `app/features` and 38 of the 50
   `app/pipelines` modules (the 12 others are excluded by name; that list can only shrink); the
   per-file `mypy app/` baseline drops from 76 to 56 errors.

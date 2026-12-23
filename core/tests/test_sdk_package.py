@@ -25,7 +25,18 @@ def test_sdk_package_is_private():
     # P11 : aucune publication ; `private` bloque un `npm publish` manuel par erreur.
     import json
 
-    assert json.loads((ROOT / "sdk/package.json").read_text())["private"] is True
+    pkg = json.loads((ROOT / "sdk/package.json").read_text())
+    assert pkg["private"] is True
+    # X01 (REV-549, décision 2026-12-22) : le SDK reste privé ; aucune config de publication.
+    assert "publishConfig" not in pkg
+
+
+def test_sdk_docs_state_the_package_is_private():
+    # X01 : si le paquet devient public, ces documents doivent changer en même temps.
+    assert '"private": true' in (ROOT / "sdk/README.md").read_text()
+    guide = (ROOT / "docs/guides/2026-07-13-ecrire-un-widget-web-component.md").read_text()
+    assert "`@geostudio/sdk`" in guide
+    assert "non publié sur npm" in guide
 
 
 def test_ci_builds_and_packs_the_sdk():
