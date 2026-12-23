@@ -4220,6 +4220,19 @@ def test_realm_clients_and_tokens_are_hardened():
     assert all(name in common for name in REV421_SHELL_SCOPES_OUT)
 
 
+def test_realm_records_login_and_admin_events():
+    """REV-430 (ASVS V16.3.1) : événements de connexion (succès, échec) et d'administration
+    conservés 90 jours ; une instance existante les reçoit aussi (sync_realm_hardening).
+    `enabledEventTypes` vide = jeu par défaut de Keycloak (LOGIN, LOGIN_ERROR, LOGOUT… vérifié
+    sur 26.8.2)."""
+    realm = _realm()
+    assert realm["eventsEnabled"] is True and realm["adminEventsEnabled"] is True
+    assert realm["eventsExpiration"] == 90 * 86400
+    assert realm["enabledEventTypes"] == []
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert "-s eventsEnabled=true -s eventsExpiration=7776000 -s adminEventsEnabled=true" in common
+
+
 def test_shipped_realm_requires_otp_by_role_and_maps_amr():
     """S05/REV-419 (ASVS V6.3.3, V6.5.5, V10.3.4) : OTP exigé de geostudio-mfa-required (inclus
     dans geostudio-admin, attribuable à tout rôle ou groupe), référence `otp` sur les deux

@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app import observability
 from app.egress_guard import embedded_ipv4
 from app.net_pin import ValidatedIp, send_pinned
 from app.ratelimit.limiter import PgRateLimiter, make_rate_limiter
@@ -47,7 +48,12 @@ class RoutingError(Exception):
 
 
 class _EgressBlocked(Exception):
-    pass
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        # REV-430 : jumelle de egress_guard.check_url, refus journalisé.
+        observability.security_event(
+            "egress.denied", allowlist="CORE_ROUTING_URL", reason=reason.split(" : ")[0]
+        )
 
 
 def _configured_url() -> str:

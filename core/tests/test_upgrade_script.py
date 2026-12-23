@@ -535,6 +535,7 @@ def test_upgrade_hardens_realm_clients_and_tokens(upgrade_workdir):
     for step in (
         "-s revokeRefreshToken=true -s refreshTokenMaxReuse=0",
         "-s offlineSessionMaxLifespanEnabled=true",
+        "-s eventsEnabled=true -s eventsExpiration=7776000 -s adminEventsEnabled=true",
         "get clients -r geostudio -q clientId=admin-cli",
         '-s redirectUris=["https://geo.example/"]',
         "-s fullScopeAllowed=false",

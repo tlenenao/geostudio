@@ -264,11 +264,13 @@ REALM_PASSWORD_POLICY="length(15) and maxLength(128) and notUsername(undefined) 
 sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm existant.
   local kc="$1"
   # REV-421 : refresh tournés à usage unique (rejeu détecté, V10.4.5), sessions hors ligne bornées
-  # à 60 jours (V7.3.2, V10.4.8).
+  # à 60 jours (V7.3.2, V10.4.8). REV-430 : événements de connexion et d'administration
+  # conservés 90 jours (docs/securite/journalisation.md).
   $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s sslRequired=external \
     -s "passwordPolicy=${REALM_PASSWORD_POLICY}" \
     -s revokeRefreshToken=true -s refreshTokenMaxReuse=0 -s otpPolicyLookAheadWindow=0 \
-    -s offlineSessionMaxLifespanEnabled=true -s offlineSessionMaxLifespan=5184000 >/dev/null
+    -s offlineSessionMaxLifespanEnabled=true -s offlineSessionMaxLifespan=5184000 \
+    -s eventsEnabled=true -s eventsExpiration=7776000 -s adminEventsEnabled=true >/dev/null
   # REV-421 (V6.3.4, V10.4.4) : client intégré admin-cli du realm applicatif sans ROPC (aucun
   # script ne s'en sert : l'administration passe par le realm master).
   local admin_cli

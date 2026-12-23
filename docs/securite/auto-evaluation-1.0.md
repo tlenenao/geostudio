@@ -1,6 +1,6 @@
 # Auto-évaluation de sécurité GeoStudio 1.0
 
-<!-- asvs: conforme=129 partiel=78 non-conforme=14 non-applicable=32 -->
+<!-- asvs: conforme=136 partiel=73 non-conforme=12 non-applicable=32 -->
 
 ## Déclaration
 
@@ -32,8 +32,8 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
 ## Résultats
 
 - ASVS niveau 2 : 253 exigences évaluées, décompte en commentaire de tête de page (recalculé par
-  `core/tests/test_security_self_assessment.py`) : 129 conformes, 78 partielles,
-  14 non conformes, 32 non applicables.
+  `core/tests/test_security_self_assessment.py`) : 136 conformes, 73 partielles,
+  12 non conformes, 32 non applicables.
 - Alertes CodeQL, Dependabot et secret scanning : la porte V7 exige **0 alerte ouverte** au tag ; une alerte
   rejetée l'est avec une justification écrite dans GitHub. État constaté le 2026-12-08 : voir « Écarts
   connus » (deux alertes ouvertes à traiter avant le tag).
@@ -60,8 +60,7 @@ chaque exigence sont dans la [matrice](asvs-l2.md). « post-1.0 » : écart assu
 | non conforme : V15.1.1 ; partiel : V15.2.1 | REV-426 |
 | partiel : V15.1.3 | REV-427 |
 | partiel : V8.1.1, V8.1.2 | REV-428 |
-| non conforme : V16.1.1 ; partiel : V16.2.2, V16.2.3, V16.2.5 | REV-429 |
-| non conforme : V16.3.1 ; partiel : V16.2.1, V16.3.2, V16.3.3, V16.3.4 | REV-430 |
+| partiel : V16.2.1, V16.3.4 | REV-430 |
 | partiel : V15.3.6 | REV-431 |
 | partiel : V3.4.1, V3.4.3, V3.4.4, V3.4.6 | REV-432 |
 | non conforme : V3.3.3 ; partiel : V3.3.1 | REV-433 |

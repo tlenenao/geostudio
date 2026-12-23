@@ -326,16 +326,16 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V16.1.1 | non conforme | Aucun inventaire de journalisation (couches, événements, format, stockage, accès, rétention) ; seule la rétention de l'audit est réglable (`core/app/audit/retention.py:22`) (REV-429) |
-| V16.2.1 | partiel | audit_log porte qui, quoi et quand (`core/app/audit/models.py:28`, `core/app/audit/models.py:35`), logs JSON avec request_id et trace_id (`core/app/observability.py:105`) ; audit_log sans IP source ni request_id de corrélation (REV-430) |
-| V16.2.2 | partiel | audit_log horodaté en UTC (`core/app/audit/models.py:12`) ; logs JSON en heure locale sans fuseau (`core/app/observability.py:101`) ; rien sur la synchronisation d'horloge (REV-429) |
-| V16.2.3 | partiel | Destinations : stdout (`core/app/observability.py:186`), OTLP (`core/app/observability.py:162`), audit_log et seau S3 de conformité (`core/app/audit/store.py:65`) ; aucune n'est consignée dans un inventaire (REV-429) |
+| V16.1.1 | conforme | Inventaire des couches, événements, formats, stockage, accès et rétention (`docs/securite/journalisation.md:6`), rétention de l'audit réglable (`core/app/audit/retention.py:22`) (REV-429) |
+| V16.2.1 | partiel | audit_log porte qui, quoi et quand (`core/app/audit/models.py:28`, `core/app/audit/models.py:35`), événements de sécurité avec acteur, IP et request_id (`core/app/observability.py:54`) ; audit_log toujours sans IP source ni request_id (REV-430) |
+| V16.2.2 | conforme | audit_log horodaté en UTC (`core/app/audit/models.py:12`), logs JSON en UTC ISO 8601 suffixé Z (`core/app/observability.py:138`), synchronisation NTP de l'hôte documentée (`docs/securite/journalisation.md:32`) (REV-429) |
+| V16.2.3 | conforme | Destinations inventoriées (`docs/securite/journalisation.md:6`) : stdout, OTLP, audit_log, seau S3 de conformité, événements Keycloak (REV-429) |
 | V16.2.4 | conforme | Une ligne JSON par log avec trace et requête (`core/app/observability.py:94`), export OTLP vers Loki (`core/app/observability.py:152`) |
-| V16.2.5 | partiel | Entrées soumises non renvoyées dans les erreurs de validation (`core/app/bootstrap/errors.py:43`), DataError journalisée par son type seul (`core/app/bootstrap/errors.py:100`), seule l'empreinte des jetons est conservée (`core/app/apikeys/service.py:65`) ; aucune politique par niveau de protection (REV-429) |
-| V16.3.1 | non conforme | Événements Keycloak désactivés (eventsEnabled et adminEventsEnabled false, `deploy/keycloak/geostudio-realm.json:1463`) ; les 401 du cœur ne sont pas journalisés (`core/app/auth/dependency.py:322`) (REV-430) |
-| V16.3.2 | partiel | Refus MCP audités (`core/app/mcp/tools/harness.py:131`) ; les 403 REST (`core/app/roles/guards.py:28`) ne laissent qu'une ligne de journal d'accès sans acteur (REV-430) |
-| V16.3.3 | partiel | Écritures métier auditées (`core/app/audit/writer.py:8`) ; aucune liste documentée d'événements de sécurité, tentatives de contournement non journalisées (429 du limiteur, `core/app/bootstrap/middleware.py:212`) (REV-430) |
-| V16.3.4 | partiel | Exceptions imprévues journalisées (`core/app/bootstrap/errors.py:145`, `core/app/webhooks/delivery.py:106`) ; refus de la garde d'egress et échecs TLS sortants non journalisés (`core/app/harvest/egress.py:20`) (REV-430) |
+| V16.2.5 | conforme | Données interdites dans les journaux (`docs/securite/journalisation.md:38`), chemin sans query string et URL d'egress réduite à l'hôte (`core/app/observability.py:95`, `core/app/egress_guard.py:65`), empreinte seule des jetons (`core/app/apikeys/service.py:65`) (REV-429) |
+| V16.3.1 | conforme | Événements Keycloak de connexion et d'administration conservés 90 jours (`deploy/keycloak/geostudio-realm.json:1486`, `scripts/lib/common.sh:273`), 401 du cœur journalisés (`core/app/observability.py:86`) (REV-430) |
+| V16.3.2 | conforme | Refus MCP audités (`core/app/mcp/tools/harness.py:131`), 403 REST journalisés avec acteur (`core/app/observability.py:86`, `core/app/observability.py:114`) (REV-430) |
+| V16.3.3 | conforme | Écritures métier auditées (`core/app/audit/writer.py:8`), liste des événements de sécurité documentée (`docs/securite/journalisation.md:16`), 429 journalisés (`core/app/observability.py:47`) (REV-430) |
+| V16.3.4 | partiel | Exceptions imprévues journalisées (`core/app/bootstrap/errors.py:145`, `core/app/webhooks/delivery.py:106`), refus des gardes d'egress journalisés (`core/app/egress_guard.py:65`) ; échecs TLS sortants sans événement dédié (REV-430) |
 | V16.4.1 | conforme | json.dumps échappe sauts de ligne et caractères de contrôle des messages (`core/app/observability.py:111`), request_id amont filtré par regex (`core/app/observability.py:35`) |
 | V16.4.2 | partiel | audit_log append-only par trigger (`core/alembic/versions/0120_audit_log_append_only_chain.py:37`) et chaîné (`core/app/audit/chain.py:53`) ; app.audit_maintenance positionnable par le runtime (`core/app/audit/chain.py:29`) (REV-416) |
 | V16.4.3 | partiel | Export OTLP disponible (`core/app/observability.py:162`) mais le collecteur otel-lgtm fourni tourne dans la même stack (`docker-compose.yml:1027`) ; audit dans la même base et archives dans le MinIO de l'instance (post-1.0) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 129 |
-| partiel | 78 |
-| non conforme | 14 |
+| conforme | 136 |
+| partiel | 73 |
+| non conforme | 12 |
 | non applicable | 32 |
 | total | 253 |
