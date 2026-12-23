@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 import { mockCore, mockMe, mockWowStarter, READER_ME } from "./mocks";
-import { fulfillTyped } from "./typedRoute";
+import { fulfillMvtTile, fulfillTyped } from "./typedRoute";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 
@@ -62,11 +62,7 @@ async function openShared(page: Page) {
   const tiles = new Set<string>();
   await page.route("https://core.test/**/collections/communes/tiles/**", (route) => {
     tiles.add(new URL(route.request().url()).pathname.split("/tiles/")[1]);
-    return route.fulfill({
-      status: 200,
-      contentType: "application/vnd.mapbox-vector-tile",
-      body: TILE,
-    });
+    return fulfillMvtTile(route, "/v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt", TILE);
   });
   await page.route("https://core.test/**/configs/by-item/dash-wow*", (r) =>
     fulfillTyped(r, "/v1/configs/by-item/{item_id}", "get", {
@@ -78,20 +74,18 @@ async function openShared(page: Page) {
     } as never),
   );
   await page.route("https://core.test/**/collections/villes/schema", (route) =>
-    route.fulfill({
-      json: {
-        collection: "villes",
-        pk: "id",
-        geometry: { column: "geometry", type: "Point", srid: 4326 },
-        fields: [
-          { name: "region", type: "string" },
-          { name: "pop", type: "integer" },
-        ],
-      },
+    fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "villes",
+      pk: "id",
+      geometry: { column: "geometry", type: "Point", srid: 4326 },
+      fields: [
+        { name: "region", type: "string" },
+        { name: "pop", type: "integer" },
+      ],
     }),
   );
   await page.route("https://core.test/v1/schemas/widgets", (route) =>
-    route.fulfill({ json: { manifests: {} } }),
+    fulfillTyped(route, "/v1/schemas/widgets", "get", { widgets: {}, manifests: {} }),
   );
   await page.goto("/apps/dash-wow");
   await expect(
