@@ -7,7 +7,6 @@ collection). Modération et gestion des jetons : authentifiées, droit d'écritu
 
 import copy
 import json
-import logging
 import re
 import uuid
 from datetime import UTC, datetime
@@ -28,7 +27,6 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from app import antivirus
 from app.attachments import repository as attachments_repo
 from app.attachments.routes import (
     MAX_ATTACHMENT_BYTES,
@@ -70,7 +68,6 @@ from app.relations import service as relations_service
 from app.sharing.geo_limits import refuse_if_geo_limited
 from app.upload_sniff import HEAD_BYTES, allowed_for_kind, looks_executable, sniff_content_type
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _ACCEPTED = {"status": "pending"}
@@ -301,9 +298,6 @@ def _store_attachment(
     kind = next((f.get("kind") for f in col.attachment_fields if f["key"] == key_name), None)
     if looks_executable(data[:HEAD_BYTES]) or not allowed_for_kind(content_type, kind):
         raise ApiError(415, ErrorCode.TYPE_DE_FICHIER_NON_AUTORIS, "type de fichier non autorisé")
-    if (signature := antivirus.signature_or_503([data])) is not None:  # REV-451 (ADR 0046)
-        logger.warning("soumission publique : fichier infecté refusé (%s)", signature)
-        raise antivirus.malware_error()
     bucket = get_attachments_bucket()
     ensure_uploads_bucket(s3, bucket)
     s3_key = f"{col.tenant_id}/{col.id}/pending-{uuid.uuid4().hex}/{_sanitize_filename(filename)}"

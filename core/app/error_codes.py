@@ -72,8 +72,6 @@ class ErrorCode(StrEnum):
     SECRET_IN_USE = "secret_in_use"
     INVALID_TRIGGER_CONFIG = "invalid_trigger_config"
     INVALID_XLSFORM = "invalid_xlsform"
-    MALWARE_DETECTED = "malware_detected"  # REV-451 (ADR 0046)
-    ANTIVIRUS_UNAVAILABLE = "antivirus_unavailable"
     # BEGIN CODES (zone réécrite par le codemod de migration, triée)
     ADMIN_SESSION_REVOKED = "admin_session_revoked"
     ALERT_RULE_NOT_FOUND = "alert_rule_not_found"

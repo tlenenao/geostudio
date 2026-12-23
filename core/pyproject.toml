@@ -539,7 +539,6 @@ source_modules = [
     "app.ogc_crs",
     "app.api_contract",
     "app.egress_guard",
-    "app.antivirus",
     "app.job_errors",
     "app.jobs.after_commit",
     "app.jobs.engine",

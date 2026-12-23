@@ -14,7 +14,6 @@ volumes:
   # — le seul moyen de pousser une CSP calculée dynamiquement à Traefik
   # sans redémarrer le conteneur à chaque changement d'allowlist.
   csp-dynamic-conf:
-  clamav-db:  # signatures ClamAV (profil `antivirus`, REV-451) : pas de re-téléchargement au redémarrage
   otel-lgtm-data:  # métriques/logs/traces + base Grafana (profil `observability`, AUD-038)
 
 services:
@@ -344,9 +343,6 @@ services:
       # `valhalla` ci-dessous ; mettre CORE_ROUTING_URL=http://valhalla:8002). Vide = routes
       # /v1/routing/* en 503. Le worker en a besoin pour transform.isochrone/route.
       CORE_ROUTING_URL: ${CORE_ROUTING_URL:-}
-      # REV-451 (ADR 0046) : clamd du profil `antivirus` (mettre clamav:3310). Vide = pièces
-      # jointes et soumissions publiques non analysées ; posé mais injoignable = refus en 503.
-      CORE_CLAMAV_ADDRESS: ${CORE_CLAMAV_ADDRESS:-}
       # Allowlists des trois gardes d'egress SSRF (pipelines/harvest/alerts,
       # chacune dupliquée délibérément — cf. leurs docstrings respectives).
       # Trouvées non câblées à AUCUN service par l'élargissement de la règle
@@ -1046,34 +1042,6 @@ services:
       timeout: 10s
       retries: 5
       start_period: 900s
-
-  # ─── Antivirus (REV-451, ADR 0046, profil optionnel éteint par défaut) ──────────
-  # clamd (ClamAV, GPL-2.0) en service séparé, interrogé en TCP (INSTREAM) par le cœur seul :
-  # rien n'est lié ni embarqué. Jamais publié sur l'hôte ni exposé à Traefik. Image multi-arch
-  # (amd64/arm64) ; freshclam met les signatures à jour (accès sortant à database.clamav.net).
-  # Variables CLAMD_CONF_* : réécrites dans clamd.conf par /init de l'image (vérifié en conteneur).
-  clamav:
-    image: clamav/clamav-debian:1.5.1@sha256:c102cd8fffe36fb27808a714f2d9c977e28549b3aae1ea0de7d7ac7814f8ded7
-    profiles: ["antivirus"]
-    restart: unless-stopped
-    mem_limit: ${CLAMAV_MEM_LIMIT:-1536m}
-    cpus: ${CLAMAV_CPUS:-1}
-    pids_limit: ${CLAMAV_PIDS_LIMIT:-256}
-    environment:
-      # Au-dessus du plafond d'une pièce jointe (25 Mio) : le défaut de clamd (25M) est limite.
-      CLAMD_CONF_StreamMaxLength: 32M
-      # Sans lui, le rechargement des signatures double la mémoire le temps de la bascule.
-      CLAMD_CONF_ConcurrentDatabaseReload: "no"
-    volumes:
-      - clamav-db:/var/lib/clamav
-    networks: [gis-net]
-    healthcheck:
-      test: ["CMD-SHELL", "clamdcheck.sh"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      # Premier démarrage : téléchargement des signatures (~ 300 Mo) puis chargement.
-      start_period: 600s
 
   # ─── Observabilité (SP-10b, profil optionnel) ──────────
 

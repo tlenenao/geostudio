@@ -217,20 +217,3 @@ def test_honeypot_and_invalid_token_still_behave(ready):
     assert _post(client, tok["token"], data={"website": "spam"}).status_code == 202
     assert _counts(Session)[0] == 0
     assert _submit(client, "gss_" + "1" * 12 + "_bad").status_code == 404
-
-
-def test_infected_file_among_files_refuses_all_and_cleans_up(ready, monkeypatch):
-    """REV-451 (S13) : un fichier signalé par clamd refuse toute la soumission, rien n'est gardé."""
-    from app import antivirus
-
-    def fake_scan(chunks):
-        return "Eicar-Test-Signature" if b"".join(chunks).endswith(b"EICAR") else None
-
-    monkeypatch.setattr(antivirus, "scan", fake_scan)
-    client, app, _a, Session, s3, tok = ready
-    _anon(app)
-    files = _files(1) + [("files", ("e.png", PNG + b"EICAR", "image/png"))]
-    res = _post(client, tok["token"], files=files)
-    assert res.status_code == 422 and res.json()["code"] == "malware_detected"
-    assert _counts(Session) == (0, 0, 0)
-    assert s3.objects == {}

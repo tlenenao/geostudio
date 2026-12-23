@@ -212,19 +212,3 @@ def test_untyped_field_still_accepts_other_documents(env):
     res = post()
     assert res.status_code == 201
     assert res.json()["contentType"] == "text/csv"
-
-
-def test_infected_confirm_does_not_burn_the_idempotency_key(env, monkeypatch):
-    """REV-451 (S13) : le refus antivirus annule la réservation idempotente ; un rejeu du même
-    clientOpId n'est pas un 409 « opération indisponible » mais un objet introuvable."""
-    from app import antivirus
-
-    monkeypatch.setenv("CORE_CLAMAV_ADDRESS", "clamav:3310")
-    monkeypatch.setattr(antivirus, "scan", lambda chunks: "Eicar-Test-Signature")
-    c, s3, tenant_id, fid, engine = env
-    key, post = _confirm(c, tenant_id, fid, "abc-a.jpg", **{"Idempotency-Key": OP})
-    s3.put(key, JPEG, "image/jpeg")
-    assert post().status_code == 422
-    assert key not in s3.objects
-    assert post().status_code == 404
-    assert _count(engine) == 0

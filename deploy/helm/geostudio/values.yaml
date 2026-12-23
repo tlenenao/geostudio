@@ -133,7 +133,6 @@ config:
   CORE_RASTER_MAX_UPLOAD_BYTES: "2147483648"
   CORE_READ_ONLY_MODE: "false"
   CORE_ROUTING_URL: ""               # vide + valhalla.enabled = service valhalla du release
-  CORE_CLAMAV_ADDRESS: ""            # REV-451 : clamd hôte:port fourni par l'opérateur ; vide = éteint
   CORE_SQL_EXECUTOR_TIMEOUT_S: "60"
   CORE_MCP_STATELESS: "true"           # MCP sans session en mémoire (ARC-32)
   CORE_RATELIMIT_BACKEND: "postgres"   # budget de débit partagé entre réplicas (ARC-32)
