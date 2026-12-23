@@ -16,7 +16,7 @@
 
 Couloirs proposés : **A** = R, O, D · **B** = S, Q · **C** = P, G (C garde le seul Docker lourd quand A ne rejoue pas de drill).
 
-## Lot R — Release et CI (12)
+## Lot R — Release et CI (13)
 
 | # | Tâche | Source | Eff. |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Couloirs proposés : **A** = R, O, D · **B** = S, Q · **C** = P, G (C garde le
 | R10 | Version unique : tag = `pyproject` = `package.json` = Tauri = Helm = `info.version`, vérifiée par la porte de release | V3, #294 | S |
 | R11 | Exécuter `scripts/release/check_gates.py` sur preuves réelles et publier l'état des 13 portes dans `docs/revue/` | feuille de route | M |
 | R12 | Suivre 7 nuits de parcours verts (porte V10) : tableau de suivi généré et alerte sur rouge (#311) | V10, V13 | M |
+| R13 | Rendre les « skipped » d'une PR lisibles et gardés : un job `skip-audit` compare les jobs attendus à ceux réellement exécutés (push ou PR) et échoue si un job est ignoré hors liste blanche commentée (doublons `pull_request` de dev→main, `dco` propriétaire, `publish` main) ; supprimer les doublons ignorés en réutilisant le verdict du run `push` ; résumé « N exécutés / M ignorés par conception » dans la PR | demande de Tanguy 2026-12-23 (#317 : 19 checks sur 58 ignorés) | M |
 
 ## Lot S — Sécurité (ASVS L2 et reliquats) (18)
 
