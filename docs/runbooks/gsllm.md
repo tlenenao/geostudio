@@ -130,6 +130,29 @@ commit) : 1) `gh variable set GSLLM_ENABLED --body false` ; 2) révoquer la clé
 3) chercher l'exposition (`gh run list`, issues, résumés de job) et la supprimer ; 4) nouvelle clé, `gh secret set` ;
 5) `GSLLM_ENABLED=true`. Une clé dans l'historique git est considérée compromise à jamais (cf. SEC-01).
 
+## Revue trimestrielle des clés
+
+Chaque trimestre (avant le 31 mars, 30 juin, 30 septembre, 31 décembre), Tanguy, par clé de fournisseur actif :
+
+1. tourne la clé (procédure « Rotation » ci-dessus : nouvelle clé sur le même compte, `gh secret set`, révocation de
+   l'ancienne, route `prête` dans `status`) ;
+2. vérifie dans la console du fournisseur qu'aucune autre clé active ne traîne et que le montant dû est 0 ;
+3. revérifie l'offre gratuite (porte économique) et la politique `data_use` du manifeste : si l'une a changé,
+   `enabled = false` dans le manifeste jusqu'à décision ;
+4. met à jour la ligne ci-dessous (date ISO, jamais la valeur de la clé) et la commit sur `dev`.
+
+Journal (un test, `tools/gsllm/tests/test_runbook.py`, exige une ligne par fournisseur `enabled = true`, et aucune
+autre) :
+
+| Clé | Fournisseur | Dernière rotation | Prochaine revue |
+|---|---|---|---|
+| `GROQ_API_KEY` | `groq` | aucune consignée | 2027-03-31 |
+| `GEMINI_API_KEY` | `gemini` | aucune consignée | 2027-03-31 |
+| `NVIDIA_API_KEY` | `nvidia` | aucune consignée | 2027-03-31 |
+| `CLOUDFLARE_API_KEY` | `cloudflare` | aucune consignée | 2027-03-31 |
+
+`CLOUDFLARE_ACCOUNT_ID` n'est pas un secret de connexion : il ne tourne pas, seule `CLOUDFLARE_API_KEY` tourne.
+
 ## Premier vrai run : à vérifier (Task 16)
 
 - Login de l'auteur des issues du bot : `gh issue list --json author` doit donner `{"login":"app/github-actions","is_bot":true}`

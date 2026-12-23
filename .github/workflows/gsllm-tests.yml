@@ -5,9 +5,9 @@ name: gsllm tests
 on:
   push:
     branches: [dev]
-    paths: ["tools/gsllm/**", ".github/workflows/gsllm-*.yml"]
+    paths: ["tools/gsllm/**", "docs/runbooks/gsllm.md", ".github/workflows/gsllm-*.yml"]
   pull_request:
-    paths: ["tools/gsllm/**", ".github/workflows/gsllm-*.yml"]
+    paths: ["tools/gsllm/**", "docs/runbooks/gsllm.md", ".github/workflows/gsllm-*.yml"]
 
 permissions:
   contents: read
