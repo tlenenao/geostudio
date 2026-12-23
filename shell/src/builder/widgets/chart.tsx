@@ -21,12 +21,14 @@ import {
 } from "./chartOption";
 import { ExplorerMenu } from "./ExplorerMenu";
 import type { DataRecord, DataSource, DatasetConfig } from "../../api/types";
+import type { WidgetPropsOf } from "../widgetProps";
 import { SourceMissing } from "./SourceMissing";
 import { DataError, errorStatusOf } from "./DataError";
 import { t } from "../../i18n";
 import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import "../../i18n/domains/chart";
 import { qk } from "../../api/queryKeys";
 import { Textarea } from "../../ui/kit/Textarea";
 import { Input } from "../../ui/kit/Input";
@@ -168,6 +170,7 @@ export function registerChartWidget(): void {
     events: ["categorySelected"],
     PropsPanel: ({ props, onChange, dataSources }) => {
       const set = (patch: Record<string, unknown>) => onChange({ ...props, ...patch });
+      const ts = props as WidgetPropsOf<"chart">; // K02 : props typées (SHELL-10)
       const chartType = String(props.chartType ?? "bar");
       const showCompare = chartType === "line" || chartType === "area";
       const showCategoryValue =
@@ -291,7 +294,7 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.tsResampleLabel")}
                 <NativeSelect
-                  value={String(props.tsResample ?? "")}
+                  value={ts.tsResample ?? ""}
                   onChange={(e) => set({ tsResample: e.target.value })}
                 >
                   {TS_GRAINS.map(([v, l]) => (
@@ -304,7 +307,7 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.tsResampleAggLabel")}
                 <NativeSelect
-                  value={String(props.tsResampleAgg ?? "sum")}
+                  value={ts.tsResampleAgg ?? "sum"}
                   onChange={(e) => set({ tsResampleAgg: e.target.value })}
                 >
                   {TS_AGGS.map(([v, l]) => (
@@ -320,7 +323,7 @@ export function registerChartWidget(): void {
                   type="number"
                   min={0}
                   step={1}
-                  value={String(props.tsWindow ?? 0)}
+                  value={ts.tsWindow ?? 0}
                   onChange={(e) =>
                     set({ tsWindow: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
                   }
@@ -329,7 +332,7 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.tsWindowAggLabel")}
                 <NativeSelect
-                  value={String(props.tsWindowAgg ?? "mean")}
+                  value={ts.tsWindowAgg ?? "mean"}
                   onChange={(e) => set({ tsWindowAgg: e.target.value })}
                 >
                   {TS_AGGS.filter(([v]) => v !== "last").map(([v, l]) => (
@@ -345,7 +348,7 @@ export function registerChartWidget(): void {
                   type="number"
                   min={0}
                   step={0.5}
-                  value={String(props.tsAnomalyZ ?? 0)}
+                  value={ts.tsAnomalyZ ?? 0}
                   onChange={(e) => set({ tsAnomalyZ: Math.max(0, Number(e.target.value) || 0) })}
                 />
               </label>

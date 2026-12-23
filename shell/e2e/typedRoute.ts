@@ -42,6 +42,24 @@ export function fulfillMvtTile<P extends keyof paths & `${string}/tiles/${string
   return route.fulfill({ status: 200, contentType: "application/vnd.mapbox-vector-tile", body });
 }
 
+/** Fichier téléchargé (export binaire) : le chemin GET est vérifié contre l'OpenAPI, le corps n'a pas
+ * de schéma JSON (même principe que fulfillMvtTile). */
+export function fulfillDownload<P extends keyof paths>(
+  route: Route,
+  _path: P,
+  file: { contentType: string; filename: string; body: string | Buffer },
+): Promise<void> {
+  return route.fulfill({
+    status: 200,
+    contentType: file.contentType,
+    headers: {
+      "Content-Disposition": `attachment; filename="${file.filename}"`,
+      "Access-Control-Expose-Headers": "Content-Disposition",
+    },
+    body: file.body,
+  });
+}
+
 /** Réponse hors contrat JSON de l'OpenAPI (flux SSE, GeoJSON statique, route retirée du cœur). */
 export function fulfillRaw(route: Route, options: Parameters<Route["fulfill"]>[0]): Promise<void> {
   return route.fulfill(options);

@@ -17,6 +17,7 @@
   "e2e/client-errors.spec.ts": 1,
   "e2e/collect-offline.spec.ts": 11,
   "e2e/compliance-admin.spec.ts": 3,
+  "e2e/copilot-genui.spec.ts": 1,
   "e2e/copilot-sql-lab.spec.ts": 2,
   "e2e/copilot.spec.ts": 1,
   "e2e/dataset-arcgis.spec.ts": 7,
@@ -104,5 +105,6 @@
   "e2e/triptych-narrow.spec.ts": 5,
   "e2e/visible-when-generator.spec.ts": 4,
   "e2e/visual-query-collections.spec.ts": 2,
-  "e2e/visual-query.spec.ts": 12
+  "e2e/visual-query.spec.ts": 12,
+  "e2e/visual-regression.spec.ts": 1
 }

@@ -32,7 +32,7 @@ import { Input } from "../ui/kit/Input";
 // d'offset).
 const EVALUATIONS_PAGE_SIZE = 100;
 
-// K05 : <input type="datetime-local"> parle en heure locale sans fuseau ; le cœur exige un
+// K05 : un champ datetime-local parle en heure locale sans fuseau ; le cœur exige un
 // instant avec fuseau (ISO 8601).
 function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";

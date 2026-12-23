@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // X04 : journal des livraisons filtrable, rejeu, rotation du secret de signature.
 test("un admin consulte le journal d'un webhook, rejoue une livraison et fait tourner le secret", async ({
@@ -22,27 +23,33 @@ test("un admin consulte le journal d'un webhook, rejoue une livraison et fait to
   let replayed = false;
   let rotation: unknown = null;
   // Hôte complet (pas de glob par chemin) : `/admin/webhooks` est aussi la route du shell.
-  await page.route("https://core.test/v1/webhooks", (route) => route.fulfill({ json: [hook] }));
+  await page.route("https://core.test/v1/webhooks", (route) =>
+    fulfillTyped(route, "/v1/webhooks", "get", [hook]),
+  );
   await page.route("https://core.test/v1/webhooks/h1/deliveries*", (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: "e1",
-          eventType: "item.created",
-          payload: { event: "item.created", itemId: "item-42" },
-          status: "failed",
-          attempts: 5,
-          lastError: "livraison échouée : 503",
-          nextAttemptAt: null,
-          createdAt: "2026-12-02T00:00:00+00:00",
-          deliveredAt: null,
-        },
-      ],
-    }),
+    fulfillTyped(route, "/v1/webhooks/{webhook_id}/deliveries", "get", [
+      {
+        id: "e1",
+        eventType: "item.created",
+        payload: { event: "item.created", itemId: "item-42" },
+        status: "failed",
+        attempts: 5,
+        lastError: "livraison échouée : 503",
+        nextAttemptAt: null,
+        createdAt: "2026-12-02T00:00:00+00:00",
+        deliveredAt: null,
+      },
+    ]),
   );
   await page.route("https://core.test/v1/webhooks/h1/deliveries/e1/replay", (route) => {
     replayed = true;
-    return route.fulfill({ status: 202, json: { status: "pending" } });
+    return fulfillTyped(
+      route,
+      "/v1/webhooks/{webhook_id}/deliveries/{event_id}/replay",
+      "post",
+      { status: "pending" },
+      202,
+    );
   });
   await page.route("https://core.test/v1/webhooks/h1/rotate-secret", async (route) => {
     rotation = route.request().postDataJSON();
@@ -51,7 +58,7 @@ test("un admin consulte le journal d'un webhook, rejoue une livraison et fait to
       previousSecretName: "sig",
       previousSecretExpiresAt: "2026-12-24T12:00:00+00:00",
     });
-    await route.fulfill({ json: hook });
+    await fulfillTyped(route, "/v1/webhooks/{webhook_id}/rotate-secret", "post", hook);
   });
 
   await page.goto("/admin/webhooks");

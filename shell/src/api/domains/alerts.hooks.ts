@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
+import { qk } from "../queryKeys";
 import type { AlertRulePayload } from "../types";
 
 export function useAlertRulesForDataset(datasetItemId: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["alert-rules", datasetItemId],
+    queryKey: qk.alertRules(datasetItemId),
     queryFn: () => client.listAlertRulesForDataset(datasetItemId),
     enabled: options?.enabled ?? true,
   });
@@ -28,7 +29,7 @@ export function useAlertEvaluations(
     // explicite du plan) : la fonction API et ce hook relaient bien
     // limit/offset, mais aucun contrôle "Charger plus" n'a pu être câblé
     // dans l'écran sans toucher ce fichier. Documenté, pas corrigé.
-    queryKey: ["alert-evaluations", alertItemId, options?.limit, options?.offset],
+    queryKey: qk.alertEvaluations(alertItemId, options?.limit, options?.offset),
     queryFn: () =>
       client.getAlertEvaluations(alertItemId, {
         limit: options?.limit,
@@ -44,7 +45,7 @@ export function useEvaluateAlertRule() {
   return useMutation({
     mutationFn: (alertItemId: string) => client.evaluateAlertRule(alertItemId),
     onSuccess: (_result, alertItemId) => {
-      void queryClient.invalidateQueries({ queryKey: ["alert-evaluations", alertItemId] });
+      void queryClient.invalidateQueries({ queryKey: qk.alertEvaluations(alertItemId) });
     },
   });
 }
@@ -55,7 +56,7 @@ export function useAcknowledgeAlertRule() {
   return useMutation({
     mutationFn: (alertItemId: string) => client.acknowledgeAlertRule(alertItemId),
     onSuccess: (_result, alertItemId) => {
-      void queryClient.invalidateQueries({ queryKey: ["alert-evaluations", alertItemId] });
+      void queryClient.invalidateQueries({ queryKey: qk.alertEvaluations(alertItemId) });
     },
   });
 }
@@ -68,7 +69,7 @@ export function useCreateAlertRule() {
       client.createAlertRuleItem(input),
     onSuccess: (_item, variables) => {
       void queryClient.invalidateQueries({
-        queryKey: ["alert-rules", variables.alert.datasetItemId],
+        queryKey: qk.alertRules(variables.alert.datasetItemId),
       });
     },
   });
@@ -81,7 +82,7 @@ export function useSaveAlertRule() {
     mutationFn: (input: { itemId: string; datasetItemId: string; payload: AlertRulePayload }) =>
       client.saveAlertRuleConfig(input.itemId, input.payload),
     onSuccess: (_version, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ["alert-rules", variables.datasetItemId] });
+      void queryClient.invalidateQueries({ queryKey: qk.alertRules(variables.datasetItemId) });
     },
   });
 }

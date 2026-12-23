@@ -108,10 +108,10 @@ const PAGES: PageCase[] = [
     setup: async (p) => {
       await mockMe(p, ADMIN_ME);
       await p.route("https://core.test/v1/collections/candidates", (r) =>
-        fulfillRaw(r, { json: { candidates: [] } }),
+        fulfillTyped(r, "/v1/collections/candidates", "get", { candidates: [] }),
       );
       await p.route("https://core.test/v1/collections*", (r) =>
-        fulfillRaw(r, { json: { collections: [mockCollection()] } }),
+        fulfillTyped(r, "/v1/collections", "get", { collections: [mockCollection()] }),
       );
     },
     ready: (p) => p.getByText("Points d'intérêt"),

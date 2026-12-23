@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillDownload } from "./typedRoute";
 
 // E07 : l'éditeur de carte télécharge la carte enregistrée en GeoPackage multi-couches.
 test("map editor downloads the saved map as a GeoPackage", async ({ page }) => {
@@ -8,13 +9,9 @@ test("map editor downloads the saved map as a GeoPackage", async ({ page }) => {
   let calls = 0;
   await page.route("https://core.test/**/maps/77/export/gpkg", (route) => {
     calls += 1;
-    return route.fulfill({
-      status: 200,
+    return fulfillDownload(route, "/v1/maps/{item_id}/export/gpkg", {
       contentType: "application/geopackage+sqlite3",
-      headers: {
-        "Content-Disposition": 'attachment; filename="carte.gpkg"',
-        "Access-Control-Expose-Headers": "Content-Disposition",
-      },
+      filename: "carte.gpkg",
       body: "SQLite format 3\u0000",
     });
   });

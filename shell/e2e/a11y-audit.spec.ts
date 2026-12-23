@@ -574,7 +574,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/webhooks", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      await route.fulfill({ json: [] });
+      await fulfillTyped(route, "/v1/webhooks", "get", []);
     });
     await page.goto("/admin/webhooks");
     await expect(page.getByRole("heading", { name: "Webhooks sortants" })).toBeVisible();
