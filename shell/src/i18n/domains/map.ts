@@ -9,6 +9,8 @@ export const map = {
   "mapFeatureList.empty": "Aucune entité visible dans la vue.",
   "mapFeatureList.unnamed": "Entité sans nom",
   "mapEditor.notFound": "Carte introuvable.",
+  "mapEditor.undo": "Annuler",
+  "mapEditor.redo": "Rétablir",
   "mapEditor.layersLabel": "Couches",
   "mapEditor.mapLabel": "Carte",
   "mapCopilot.label": "Copilote de la carte",

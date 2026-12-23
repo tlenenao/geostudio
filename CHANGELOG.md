@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Undo/redo in the map editor (F03)**: Undo/Redo buttons and Ctrl+Z / Ctrl+Shift+Z, same bounded history
+  (50 steps) as the app builder; camera moves are not history steps and survive undo. In both editors the
+  Undo button is now enabled right after an edit (it used to stay greyed out for 400 ms).
 - **QGIS project import (REV-541)**: `POST /v1/styles/qgs/import` reads a `.qgs` (pure function, defusedxml):
   remote XYZ/WMS backgrounds become raster layers, vector layers keep their symbology (single, categorized,
   graduated) and are attached in the layers panel to the published collection of the same table or title;

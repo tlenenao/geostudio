@@ -114,3 +114,30 @@ test("REV-207 : l'onglet actif de l'éditeur de carte survit à un rechargement 
   await page.reload();
   await expect(page.getByRole("tab", { name: "Couches", selected: true })).toBeVisible();
 });
+
+test("F03 : Annuler retire la couche tout juste ajoutée, Rétablir la remet", async ({ page }) => {
+  await mockCore(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nouveau" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
+  await dialog.getByLabel("Type").selectOption("map");
+  await dialog.getByLabel("Titre").fill("Carte annulable");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page).toHaveURL(/\/maps\/77$/);
+  await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+
+  const undo = page.getByRole("button", { name: "Annuler", exact: true });
+  const redo = page.getByRole("button", { name: "Rétablir", exact: true });
+  await expect(undo).toBeDisabled();
+  await page.getByRole("button", { name: /Communes/ }).click();
+  const remove = page.getByRole("button", { name: /^Retirer .*Communes/ });
+  await expect(remove).toHaveCount(1);
+  await undo.click();
+  await expect(remove).toHaveCount(0);
+  await redo.click();
+  await expect(remove).toHaveCount(1);
+  // Ctrl+Z hors champ de saisie : même effet que le bouton.
+  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press("Control+z");
+  await expect(remove).toHaveCount(0);
+});
