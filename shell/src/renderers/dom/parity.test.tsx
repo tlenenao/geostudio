@@ -110,11 +110,6 @@ async function both(items: WidgetItem[], source: Source) {
   await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull());
   // Chargement React terminé quand aucun indicateur de chargement ne reste.
   await waitFor(() => expect(container.textContent).not.toMatch(/Chargement/));
-  // Écart connu côté React (zone B, builder/widgets/indicator.tsx) : la pastille de seuil porte
-  // `aria-label` sans rôle (axe aria-prohibited-attr) ; le renderer DOM la déclare `img`. Retirer
-  // cette normalisation quand le widget React aura `role="img"`.
-  for (const dot of container.querySelectorAll("span[aria-label]:not([role])"))
-    dot.setAttribute("role", "img");
   const react = [...container.querySelectorAll("[data-col]")].map((cell) => sem(cell));
   unmount();
 
