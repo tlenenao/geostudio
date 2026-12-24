@@ -10,7 +10,7 @@
 -  endpoint added
 
 
-#### GET /v1/admin-tools/session/{tool}
+#### POST /v1/admin-tools/session/{tool}
 -  endpoint added
 
 
@@ -18,17 +18,249 @@
 -  endpoint added
 
 
+#### GET /v1/admin/api-keys
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/admin/api-keys/{key_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/admin/usage
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `rateLimits` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/admin/usage/limits
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/alerts/{item_id}/acknowledge
+-  endpoint added
+
+
+#### POST /v1/alerts/{item_id}/evaluate
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/alerts/{item_id}/evaluations
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  added the optional property `items/acknowledgedAt` to the response with the `200` status
+-  added the optional property `items/acknowledgedBy` to the response with the `200` status
+-  added the optional property `items/conditionMet` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/analysis/tools
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/analytics/sql
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `sql` request property's maxLength was set to `20000`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
 -  the response's body `type` was narrowed from `any` to `object` for status `200`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
 -  added the optional property `asOf` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
 -  added the optional property `lagBytes` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
 -  added the required property `columns` to the response with the `200` status
 -  added the required property `rows` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
 -  added the required property `truncated` to the response with the `200` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/analytics/sql/saved
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/analytics/sql/saved
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/analytics/sql/saved/{query_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/analytics/sql/saved/{query_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/api
 -  endpoint added
+
+
+#### GET /v1/api-keys
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/api-keys
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `scopes/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/api-keys/{key_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/app-exports
@@ -39,9 +271,392 @@
 -  endpoint added
 
 
+#### GET /v1/basemaps
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/basemaps
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/basemaps/{basemap_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `description` request property's maxLength was set to `20000`
+- :warning: the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/candidates
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/collections/empty
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `title` request property's maxLength was set to `4096`
 - :warning: the `srid/anyOf[subschema #1]` request property's max was set to `998999.00`
 - :warning: the `srid/anyOf[subschema #1]` request property's min was set to `1.00`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/collections/{collection_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/collections/{collection_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `attachmentFields/anyOf[subschema #1]/items/key` request property's maxLength was set to `4096`
+- :warning: the `attachmentFields/anyOf[subschema #1]/items/label` request property's maxLength was set to `4096`
+- :warning: the `attributeRules/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `attributeRules/anyOf[subschema #1]/items/id` request property's maxLength was set to `4096`
+- :warning: the `contact/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `description/anyOf[subschema #1]` request property's maxLength was set to `20000`
+- :warning: the `fieldDomains/anyOf[subschema #1]/additionalProperties/labels/anyOf[subschema #1]/additionalProperties` request property's maxLength was set to `4096` (shared schema: `FieldDomain`, also at `subtypes/anyOf[subschema #1: Subtypes]/items/items/domains/additionalProperties/labels/anyOf[subschema #1]/additionalProperties`)
+- :warning: the `fieldDomains/anyOf[subschema #1]/additionalProperties/values/anyOf[subschema #1]/items/anyOf[subschema #1]` request property's maxLength was set to `4096` (shared schema: `FieldDomain`, also at `subtypes/anyOf[subschema #1: Subtypes]/items/items/domains/additionalProperties/values/anyOf[subschema #1]/items/anyOf[subschema #1]`)
+- :warning: the `inspireTheme/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `keywords/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `language/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `license/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `licenseUri/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `lineage/anyOf[subschema #1]` request property's maxLength was set to `20000`
+- :warning: the `producer/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `sensitiveFields/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `subtypes/anyOf[subschema #1: Subtypes]/field` request property's maxLength was set to `4096`
+- :warning: the `subtypes/anyOf[subschema #1: Subtypes]/items/items/label` request property's maxLength was set to `4096`
+- :warning: the `subtypes/anyOf[subschema #1: Subtypes]/items/items/value/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `updateFrequency/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `version/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `offlineEnabled`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/aggregate
+- :warning: removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+- :warning: the `agg` request property's maxLength was set to `4096`
+- :warning: the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  added the new optional request property `dimensions`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/numerator`
+-  added `subschema #1, subschema #2` to the `groupBy` request property `anyOf` list
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/analysis
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `otherCollectionId/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `tool` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/changes
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/collect-kit
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/export
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+- :warning: the `agg` request property's maxLength was set to `4096`
+- :warning: the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `dimensions`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/numerator`
+-  added `subschema #1, subschema #2` to the `groupBy` request property `anyOf` list
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/export/items
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/export/jobs/{job_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/geo-limits
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/impact
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/collections/{collection_id}/indexes
@@ -58,19 +673,487 @@
 
 #### GET /v1/collections/{collection_id}/items
 - :warning: for the `query` request parameter `limit`, the max was set to `1000.00`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
 -  media type `application/json` was changed to a more specific media type `application/geo+json` for the response status `200`
 -  added the non-success response with the status `400`
+-  added the non-success response with the status `401`
 -  removed the non-success response with the status `422`
+
+
+#### POST /v1/collections/{collection_id}/items
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/collections/{collection_id}/items/{fid}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/collections/{collection_id}/items/{fid}
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
 -  media type `application/json` was changed to a more specific media type `application/geo+json` for the response status `200`
 -  added the non-success response with the status `400`
+-  added the non-success response with the status `401`
 -  removed the non-success response with the status `422`
 
 
+#### PUT /v1/collections/{collection_id}/items/{fid}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/attachments
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/items/{fid}/attachments
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `contentType` request property's maxLength was set to `4096`
+- :warning: the `fieldKey` request property's maxLength was set to `4096`
+- :warning: the `filename` request property's maxLength was set to `4096`
+- :warning: the `key` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/items/{fid}/attachments/presign
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `contentType` request property's maxLength was set to `4096`
+- :warning: the `fieldKey` request property's maxLength was set to `4096`
+- :warning: the `filename` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}/file
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/history
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/related/{relation_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  the response property `numberMatched` became required for the status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `features/items/id` to the response with the `200` status
+-  added the required property `features/items/properties` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/lineage
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/metadata
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/my-entries
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### GET /v1/collections/{collection_id}/profile
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
 -  added the optional property `lagBytes` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/quality-checks
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `items/score` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/quality-checks
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `score` to the response with the `202` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/quality-checks/{report_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `score` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/quality-score
+-  endpoint added
+
+
+#### GET /v1/collections/{collection_id}/queryables
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/relations
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/schema
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/sharing
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  the `groups/items/groupId` response property's maxLength was set to `4096` for the response status `200`
+-  the `groups/items/name/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/collections/{collection_id}/sharing
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `groups/items/groupId` request property's maxLength was set to `4096`
+- :warning: the `groups/items/name/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  the `groups/items/groupId` response property's maxLength was set to `4096` for the response status `200`
+-  the `groups/items/name/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/submission-tokens
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/submission-tokens
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `expiresInDays` request property's max was decreased to `90.00`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/collections/{collection_id}/submission-tokens/{token_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/submissions
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/submissions/{submission_id}/approve
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/collections/{collection_id}/submissions/{submission_id}/attachment
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/collections/{collection_id}/submissions/{submission_id}/reject
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/collections/{collection_id}/tiles
@@ -85,6 +1168,82 @@
 -  endpoint added
 
 
+#### GET /v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/compliance/audit
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/compliance/audit/verify
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/compliance/purges/{purge_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `status` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/compliance/tenants/{tenant_id}/purge
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `confirmSlug` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/compliance/users/{user_id}/disable
 -  endpoint added
 
@@ -93,58 +1252,517 @@
 -  endpoint added
 
 
+#### POST /v1/compliance/users/{user_id}/erase
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `confirmUsername` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/compliance/users/{user_id}/export
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/configs
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+- :warning: the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `slug/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `title` request property's maxLength was set to `4096`
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `201`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `201`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `201`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `201`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `201`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations`
+-  added the new optional request property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions`
+-  added the new optional request property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator`
+-  added the new optional request property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil`
+-  added the new optional request property `config/alert/anyOf[subschema #1: AlertRulePayload]/window`
+-  added the new optional request property `config/dataSources/items/live`
+-  added the new optional request property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions`
 -  added the new optional request property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters`
+-  added the new optional request property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator`
+-  added the new optional request property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator`
+-  added the new optional request property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId`
+-  added the new optional request property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout`
 -  added the new optional request property `config/schemaVersion`
+-  added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+-  the request property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable
+-  the request property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional
 -  the `version` request property default value `1.00` was removed
 -  request property `config/version` deprecated
+-  added the new `xlsx` enum value to the request property `config/report/anyOf[subschema #1: ReportSchedulePayload]/format`
+-  request property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `201` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `201` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `201` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `201` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `201` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `201` status
+-  added the optional property `config/dataSources/items/live` to the response with the `201` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `201` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `201` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `201` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `201` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `201` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `201` status
 -  added the optional property `config/schemaVersion` to the response with the `201` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `201`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `201`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `201`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/configs/by-item/{item_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/configs/by-item/{item_id}
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `200` status
+-  added the optional property `config/dataSources/items/live` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `200` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `200` status
 -  added the optional property `config/schemaVersion` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `200`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### PUT /v1/configs/by-item/{item_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: removed `subschema #1, subschema #2` from the `alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+- :warning: the `report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/agg` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/window`
+-  added the new optional request property `dataSources/items/live`
+-  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/dimensions`
 -  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/filters`
+-  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator`
+-  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator`
+-  added the new optional request property `report/anyOf[subschema #1: ReportSchedulePayload]/collectionId`
+-  added the new optional request property `report/anyOf[subschema #1: ReportSchedulePayload]/layout`
 -  added the new optional request property `schemaVersion`
+-  added `subschema #1, subschema #2` to the `alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+-  the request property `report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable
+-  the request property `report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional
 -  the `version` request property default value `1.00` was removed
 -  request property `version` deprecated
+-  added the new `xlsx` enum value to the request property `report/anyOf[subschema #1: ReportSchedulePayload]/format`
+-  request property `report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `200` status
+-  added the optional property `config/dataSources/items/live` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `200` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `200` status
 -  added the optional property `config/schemaVersion` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `200`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/configs/{config_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/configs/{config_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `200` status
+-  added the optional property `config/dataSources/items/live` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `200` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `200` status
 -  added the optional property `config/schemaVersion` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `200`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### PUT /v1/configs/{config_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: removed `subschema #1, subschema #2` from the `alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+- :warning: the `report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/agg` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil`
+-  added the new optional request property `alert/anyOf[subschema #1: AlertRulePayload]/window`
+-  added the new optional request property `dataSources/items/live`
+-  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/dimensions`
 -  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/filters`
+-  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator`
+-  added the new optional request property `dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator`
+-  added the new optional request property `report/anyOf[subschema #1: ReportSchedulePayload]/collectionId`
+-  added the new optional request property `report/anyOf[subschema #1: ReportSchedulePayload]/layout`
 -  added the new optional request property `schemaVersion`
+-  added `subschema #1, subschema #2` to the `alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+-  the request property `report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable
+-  the request property `report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional
 -  the `version` request property default value `1.00` was removed
 -  request property `version` deprecated
+-  added the new `xlsx` enum value to the request property `report/anyOf[subschema #1: ReportSchedulePayload]/format`
+-  request property `report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `200` status
+-  added the optional property `config/dataSources/items/live` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `200` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `200` status
 -  added the optional property `config/schemaVersion` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `200`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/configs/{config_id}/revisions
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/configs/{config_id}/revisions/{version}
+-  endpoint added
 
 
 #### POST /v1/configs/{config_id}/rollback
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `200` status
+-  added the optional property `config/dataSources/items/live` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `200` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `200` status
 -  added the optional property `config/schemaVersion` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `200`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/copilot/llm-settings
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/copilot/llm-settings
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/copilot/llm-settings
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/copilot/turn
@@ -153,6 +1771,154 @@
 
 #### POST /v1/copilot/turn/stream
 -  endpoint added
+
+
+#### GET /v1/copilot/usage
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/datasets/{item_id}/alerts
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/datasets/{item_id}/arcgis/aggregate
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+- :warning: the `agg` request property's maxLength was set to `4096`
+- :warning: the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `dimensions`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/numerator`
+-  added `subschema #1, subschema #2` to the `groupBy` request property `anyOf` list
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/datasets/{item_id}/arcgis/export
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+- :warning: the `agg` request property's maxLength was set to `4096`
+- :warning: the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `filters/additionalProperties` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional request property `dimensions`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/denominator`
+-  added the new optional request property `measures/anyOf[subschema #1]/items/numerator`
+-  added `subschema #1, subschema #2` to the `groupBy` request property `anyOf` list
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/datasets/{item_id}/arcgis/export/items
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/datasets/{item_id}/arcgis/items
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/dcat/catalog
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/dcat/datasets/{collection_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/export
@@ -183,8 +1949,537 @@
 - :warning: endpoint stability level decreased from `stable` to `alpha`
 
 
+#### GET /v1/file-triggers
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/file-triggers
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `pipelineItemId` request property's maxLength was set to `4096`
+- :warning: the `prefix` request property's maxLength was set to `4096`
+- :warning: the `secretName` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/file-triggers/{trigger_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/geocode
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  added the optional property `results/items/score` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/geocode/batch
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `addresses/items` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
 -  endpoint deprecated with sunset date `2027-07-01`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  added the optional property `results/items/corrected` to the response with the `200` status
+-  added the optional property `results/items/score` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/geocode/jobs
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `addresses/items` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  added the optional property `quality` to the response with the `202` status
+-  added the optional property `results/anyOf[subschema #1]/items/corrected` to the response with the `202` status
+-  added the optional property `results/anyOf[subschema #1]/items/score` to the response with the `202` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/geocode/jobs/{job_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  added the optional property `quality` to the response with the `200` status
+-  added the optional property `results/anyOf[subschema #1]/items/corrected` to the response with the `200` status
+-  added the optional property `results/anyOf[subschema #1]/items/score` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/geocode/jobs/{job_id}/results/{index}
+-  endpoint added
+
+
+#### GET /v1/geocode/reverse
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  added the optional property `result/anyOf[subschema #1: GeocodeResult]/score` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/groups
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/groups
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/groups/claim-mappings
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/groups/claim-mappings
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `groupId` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/groups/claim-mappings/{mapping_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/groups/{group_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/groups/{group_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/groups/{group_id}/members
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/groups/{group_id}/members
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `userId` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/groups/{group_id}/members/{member_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/harvest/feature-layers
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/harvest/layers
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/harvest/sources
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/harvest/sources
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/harvest/sources/{source_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/harvest/sources/{source_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/harvest/sources/{source_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/harvest/sources/{source_id}/records
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/harvest/sources/{source_id}/run
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/instance/status
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `items/items/resourceType` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  the `items/items/bbox/anyOf[subschema #1]` response property's maxItems was set to `4` for the response status `200`
+-  the `items/items/bbox/anyOf[subschema #1]` response property's minItems was set to `4` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items/facets
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/items/{item_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items/{item_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `resourceType` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  the `bbox/anyOf[subschema #1]` response property's maxItems was set to `4` for the response status `200`
+-  the `bbox/anyOf[subschema #1]` response property's minItems was set to `4` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/items/{item_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `abstract/anyOf[subschema #1]` request property's maxLength was set to `20000`
+- :warning: the `categories/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `keywords/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `language/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `license/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `slug/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `resourceType` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  the `bbox/anyOf[subschema #1]` response property's maxItems was set to `4` for the response status `200`
+-  the `bbox/anyOf[subschema #1]` response property's minItems was set to `4` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/items/{item_id}/dependencies
@@ -199,16 +2494,405 @@
 -  endpoint added
 
 
+#### GET /v1/items/{item_id}/impact
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items/{item_id}/lineage
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items/{item_id}/metadata
+-  endpoint added
+
+
 #### GET /v1/items/{item_id}/share-links
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
 -  added the optional property `items/allowedOrigins` to the response with the `200` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/items/{item_id}/share-links
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional `header` request parameter `Idempotency-Key`
 -  added the new optional request property `allowedOrigins`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/items/{item_id}/share-links/{link_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items/{item_id}/sharing
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  the `groups/items/groupId` response property's maxLength was set to `4096` for the response status `200`
+-  the `groups/items/name/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/items/{item_id}/sharing
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `groups/items/groupId` request property's maxLength was set to `4096`
+- :warning: the `groups/items/name/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/items/{item_id}/thumbnail
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/items/{item_id}/thumbnail
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/jobs/{job_id}
+-  endpoint added
+
+
+#### GET /v1/jobs/{job_id}/results
+-  endpoint added
+
+
+#### GET /v1/live/collections
+-  endpoint added
+
+
+#### GET /v1/map-icons
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/map-icons
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/map-icons/{icon_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/map-icons/{icon_id}/file
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/maps/{item_id}/export/gpkg
+-  endpoint added
 
 
 #### GET /v1/me
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
 -  added the optional property `copilotProviderHost` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/me/preferences
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  the `timezone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/me/preferences
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `timezone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  the `timezone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/me/sign-out
+-  endpoint added
+
+
+#### GET /v1/metadata-catalog
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/notifications
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `notifications/items/itemResourceType/anyOf[subschema #1]` response property for the response status `200` was restricted to a list of enum values
+-  the `notifications/items/kind` response property for the response status `200` was restricted to a list of enum values
+-  the `notifications/items/status` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/notifications/preference
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/notifications/preference
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `value` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/notifications/read-all
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/notifications/stream
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/notifications/unread-count
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/notifications/{notification_id}/read
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `itemResourceType/anyOf[subschema #1]` response property for the response status `200` was restricted to a list of enum values
+-  the `kind` response property for the response status `200` was restricted to a list of enum values
+-  the `status` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/ows/wfs
@@ -291,11 +2975,194 @@
 -  endpoint added
 
 
+#### GET /v1/processes
+-  endpoint added
+
+
+#### GET /v1/processes/{process_id}
+-  endpoint added
+
+
+#### POST /v1/processes/{process_id}/execution
+-  endpoint added
+
+
 #### GET /v1/public/configs/by-item/{item_id}
+- :warning: added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+- :warning: the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+- :warning: added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+- :warning: response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/condition/forEvaluations` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/dimensions` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/denominator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/numerator` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/silencedUntil` to the response with the `200` status
+-  added the optional property `config/alert/anyOf[subschema #1: AlertRulePayload]/window` to the response with the `200` status
+-  added the optional property `config/dataSources/items/live` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/dimensions` to the response with the `200` status
 -  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/filters` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/denominator` to the response with the `200` status
+-  added the optional property `config/dataset/anyOf[subschema #1: DatasetPayload]/metrics/additionalProperties/numerator` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/collectionId` to the response with the `200` status
+-  added the optional property `config/report/anyOf[subschema #1: ReportSchedulePayload]/layout` to the response with the `200` status
 -  added the optional property `config/schemaVersion` to the response with the `200` status
+-  added the optional property `errors` to the response with the `422` status
+-  removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+-  the response property `detail` became required for the status `422`
 -  the `version` response's property default value `1.00` was removed for the status `200`
 -  response property `config/version` deprecated
+-  the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` response property's maxItems was set to `20` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` response property's maxLength was set to `4096` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/datasets/{collection_id}/social-preview
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/items
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the `items/items/resourceType` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  the `items/items/bbox/anyOf[subschema #1]` response property's maxItems was set to `4` for the response status `200`
+-  the `items/items/bbox/anyOf[subschema #1]` response property's minItems was set to `4` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/items/{item_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the `resourceType` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  the `bbox/anyOf[subschema #1]` response property's maxItems was set to `4` for the response status `200`
+-  the `bbox/anyOf[subschema #1]` response property's minItems was set to `4` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/items/{item_id}/social-preview
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/items/{item_id}/thumbnail
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/sitemap-{n}.xml
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/sites/{slug}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the `resourceType` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  the `bbox/anyOf[subschema #1]` response property's maxItems was set to `4` for the response status `200`
+-  the `bbox/anyOf[subschema #1]` response property's minItems was set to `4` for the response status `200`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/sites/{slug}/social-preview
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/public/submit/{token}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/submit/{token}/challenge
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/public/submit/{token}/kit
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/raster/references
+-  endpoint added
 
 
 #### POST /v1/raster/uploads
@@ -318,6 +3185,14 @@
 -  endpoint added
 
 
+#### GET /v1/raster/{item_id}/coverage
+-  endpoint added
+
+
+#### GET /v1/raster/{item_id}/map
+-  endpoint added
+
+
 #### GET /v1/raster/{item_id}/point
 -  endpoint added
 
@@ -330,8 +3205,179 @@
 -  endpoint added
 
 
+#### GET /v1/records/collections/{catalog_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/records/collections/{catalog_id}/items
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  added the new optional `header` request parameter `X-Share-Link-Token`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/records/collections/{catalog_id}/items/{record_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  added the new optional `header` request parameter `X-Share-Link-Token`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/referentiels/communes
 -  endpoint added
+
+
+#### POST /v1/relations
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `childCollectionId` request property's maxLength was set to `4096`
+- :warning: the `childKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `linkChildKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `linkCollectionId/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `linkParentKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `parentCollectionId` request property's maxLength was set to `4096`
+- :warning: the `parentKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/relations/{relation_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/reports/{item_id}/runs
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the `items/status` response property for the response status `200` was restricted to a list of enum values
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/roles
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/roles
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `privileges/items` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/roles/catalog
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/roles/{role_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/roles/{role_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `privileges/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/routing/isochrone
@@ -370,34 +3416,279 @@
 -  endpoint added
 
 
+#### GET /v1/secrets
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/secrets
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `payload/oneOf[subschema #10: MssqlDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #11: OracleDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #12: DatabricksDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsAccessKeyId` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsSecretAccessKey` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/endpointUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountKey` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountName` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #15: GcsCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #16: MongoDbUriPayload]/uri` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #1: ApiKeyPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #1: ApiKeyPayload]/key` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #1: ApiKeyPayload]/value` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #2: BearerTokenPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #2: BearerTokenPayload]/token` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #3: BasicAuthPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #3: BasicAuthPayload]/password` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #3: BasicAuthPayload]/username` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientId` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientSecret` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/tokenUrl` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientId` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientSecret` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/refreshToken/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/scope/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/tokenUrl` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #6: PostgresDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/fromAddress` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/host` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/password` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/username` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #8: SnowflakeDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #9: BigQueryDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/secrets/{secret_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PUT /v1/secrets/{secret_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `payload/oneOf[subschema #10: MssqlDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #11: OracleDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #12: DatabricksDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsAccessKeyId` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsSecretAccessKey` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #13: S3CredentialsPayload]/endpointUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountKey` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountName` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #15: GcsCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #16: MongoDbUriPayload]/uri` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #1: ApiKeyPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #1: ApiKeyPayload]/key` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #1: ApiKeyPayload]/value` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #2: BearerTokenPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #2: BearerTokenPayload]/token` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #3: BasicAuthPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #3: BasicAuthPayload]/password` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #3: BasicAuthPayload]/username` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientId` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientSecret` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/tokenUrl` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientId` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientSecret` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/refreshToken/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/scope/anyOf[subschema #1]` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #5: OAuth2ClientPayload]/tokenUrl` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #6: PostgresDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/fromAddress` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/host` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/password` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/username` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #8: SnowflakeDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `payload/oneOf[subschema #9: BigQueryDsnPayload]/dsn` request property's maxLength was set to `16384`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/share-links/{token}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/stac
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### GET /v1/stac/collections
 - :warning: `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
 -  the `query` request parameter `limit` became nullable
 -  for the `query` request parameter `limit`, default value `100.00` was removed
 -  for the `query` request parameter `limit`, the min was unset from `1.00`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/stac/collections/{collection_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/stac/collections/{collection_id}/items
 - :warning: `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
 -  the `query` request parameter `limit` became nullable
 -  for the `query` request parameter `limit`, default value `100.00` was removed
 -  for the `query` request parameter `limit`, the min was unset from `1.00`
 -  added the non-success response with the status `400`
+-  added the non-success response with the status `401`
 -  removed the non-success response with the status `422`
+
+
+#### GET /v1/stac/collections/{collection_id}/items/{feature_id}
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### GET /v1/stac/search
 - :warning: `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
 -  the `query` request parameter `limit` became nullable
 -  for the `query` request parameter `limit`, default value `100.00` was removed
 -  for the `query` request parameter `limit`, the min was unset from `1.00`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/stac/search
+- :warning: the `collections/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `datetime/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `ids/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+- :warning: the `token/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  the endpoint scheme security `shareLinkToken` was added to the API
 -  the `limit` request property default value `100.00` was removed
 -  the `limit` request property's min was unset from `1.00`
 -  the `bbox/anyOf[subschema #1]/items` request property `type` was widened from `number` to `any`
 -  the `limit` request property `type` was widened from `integer` to `any`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/styles/qgs/import
+-  endpoint added
+
+
+#### POST /v1/styles/sld
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### POST /v1/styles/sld/import
@@ -432,6 +3723,10 @@
 -  endpoint added
 
 
+#### POST /v1/tileset3d/from-collection
+-  endpoint added
+
+
 #### POST /v1/tileset3d/uploads
 -  endpoint added
 
@@ -452,24 +3747,309 @@
 -  endpoint added
 
 
+#### POST /v1/uploads
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `collectionId/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `collectionTitle` request property's maxLength was set to `4096`
+- :warning: the `key` request property's maxLength was set to `4096`
+- :warning: the `latField/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `layerName/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `lonField/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `wktField/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional `header` request parameter `Idempotency-Key`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/uploads/inspect
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `key` request property's maxLength was set to `4096`
+- :warning: the `layerName/anyOf[subschema #1]` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/uploads/presign
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/uploads/{job_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/uploads/{job_id}/cancel
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/usage/summary
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/usage/tasks
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/users
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/users/directory
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### PATCH /v1/users/{user_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `roleId` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### GET /v1/webhooks
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `items/previousSecretExpiresAt` to the response with the `200` status
+-  added the required property `items/previousSecretName` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
 #### POST /v1/webhooks
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `secretName` request property's maxLength was set to `4096`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
 -  added the new `alert.fired` enum value to the request property `eventTypes/items`
 -  added the new `feature.changed` enum value to the request property `eventTypes/items`
 -  added the new `item.deleted` enum value to the request property `eventTypes/items`
 -  added the new `item.published` enum value to the request property `eventTypes/items`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `previousSecretExpiresAt` to the response with the `201` status
+-  added the required property `previousSecretName` to the response with the `201` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### DELETE /v1/webhooks/{webhook_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
 #### PATCH /v1/webhooks/{webhook_id}
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
 -  added the new `alert.fired` enum value to the request property `eventTypes/anyOf[subschema #1]/items`
 -  added the new `feature.changed` enum value to the request property `eventTypes/anyOf[subschema #1]/items`
 -  added the new `item.deleted` enum value to the request property `eventTypes/anyOf[subschema #1]/items`
 -  added the new `item.published` enum value to the request property `eventTypes/anyOf[subschema #1]/items`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `previousSecretExpiresAt` to the response with the `200` status
+-  added the required property `previousSecretName` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
 
 
+#### GET /v1/webhooks/{webhook_id}/deliveries
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  added the new optional `query` request parameter `status`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `items/payload` to the response with the `200` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+#### POST /v1/webhooks/{webhook_id}/rotate-secret
+-  endpoint added
+
+
+#### POST /v1/xlsform/import
+- :warning: the endpoint no longer allows anonymous access and now only accepts `bearerAuth`
+- :warning: the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+- :warning: deleted the `header` request parameter `authorization`
+-  media type `application/json` was changed to a more specific media type `application/problem+json` for the response status `422`
+-  added the non-success response with the status `401`
+-  added the non-success response with the status `403`
+-  added the optional property `errors` to the response with the `422` status
+-  the response property `detail` became required for the status `422`
+-  added the required property `code` to the response with the `422` status
+-  added the required property `status` to the response with the `422` status
+-  added the required property `title` to the response with the `422` status
+-  added the required property `type` to the response with the `422` status
+
+
+
+
+### Components
+-  removed the schema `HTTPValidationError`
+-  removed the schema `ValidationError`
+-  the component security scheme `adminSession` was added
+-  the component security scheme `pipelineTriggerToken` was added
+-  the component security scheme `shareLinkToken` was added
 
 
 ### Info
 -  the API version changed from `0.1.0` to `0.6.0`
+
+
+### Security
+-  the security scheme `bearerAuth` was removed from the API
 
 ## v0.2.0 (depuis v0.1.0)
 
