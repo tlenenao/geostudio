@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Polices du look Terroir (OFL, auto-hébergées), chargées à la demande avec la feuille du look
+ * (LOOK_SHEETS de src/lib/theme.ts) ; cf. ../fonts.css. */
+/* Terroir : la maquette ne fournit que le jeu latin (pas de latin-ext). */
+@font-face {
+  font-family: "Nunito Sans Variable";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../../assets/fonts/terroir/nunito-sans-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../assets/fonts/terroir/fraunces-latin-wght-normal.woff2") format("woff2");
+}

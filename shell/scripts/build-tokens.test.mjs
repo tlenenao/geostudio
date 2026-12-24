@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildTokens } from "./build-tokens.mjs";
+import { buildTokens, loaderErrors } from "./build-tokens.mjs";
 
 const base = JSON.parse(readFileSync("src/styles/tokens/tokens.json", "utf8"));
 const neutral = base.primitive.color.neutral;
@@ -113,6 +113,31 @@ describe("buildTokens", () => {
     expect(files["geostudio.css"]).not.toContain(":root:not([data-look])");
     expect(buildTokens(base, {}, { defaultLook: "zz" }).errors).toEqual([
       "look par défaut inconnu : zz",
+    ]);
+  });
+});
+
+describe("loaderErrors : câblage des looks à l'exécution", () => {
+  const tokensCss = '@import "./tokens/build/a.css";\n';
+  const themeTs = 'b: () => import("../styles/tokens/build/b.css"),';
+
+  it("défaut dans la feuille initiale, les autres importés par le chargeur : rien à dire", () => {
+    expect(loaderErrors(["a", "b"], tokensCss, themeTs, "a")).toEqual([]);
+  });
+
+  it("look non défaut absent du chargeur, ou importé dans la feuille initiale : refusé", () => {
+    expect(loaderErrors(["a", "b", "c"], tokensCss, themeTs, "a")).toEqual([
+      "look c non importé par le chargeur (src/lib/theme.ts)",
+    ]);
+    expect(
+      loaderErrors(["a", "b"], tokensCss + '@import "./tokens/build/b.css";', themeTs, "a"),
+    ).toEqual(["src/styles/tokens.css importe b (look non défaut : à la demande)"]);
+  });
+
+  it("look par défaut absent de la feuille initiale, ou chargé à la demande : refusé", () => {
+    expect(loaderErrors(["a"], "", 'import("../styles/tokens/build/a.css")', "a")).toEqual([
+      "src/styles/tokens.css n'importe pas le look par défaut a",
+      "src/lib/theme.ts charge à la demande le look par défaut a",
     ]);
   });
 });

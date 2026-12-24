@@ -7,17 +7,19 @@
 //   node scripts/build-tokens.mjs --check    n'écrit rien ; échoue si build/ est périmé
 //                                            (câblé dans npm run lint, comme la dérive OpenAPI)
 //
-// Entrées : src/styles/tokens/tokens.json (look par défaut « geostudio ») + themes/*.json
+// Entrées : src/styles/tokens/tokens.json (look de base « geostudio ») + themes/*.json
 // (surcharges partielles). Sorties dans src/styles/tokens/build/ :
-//   <look>.css           un fichier par look : clair + sombre (système et explicite), valeurs résolues
+//   <look>.css           un fichier par look : clair + sombre (système et explicite), valeurs résolues ;
+//                        le défaut entre dans la feuille initiale, les autres sont chargés à la demande
 //   modes.css            densité, mouvement, cible tactile (indépendants du look)
 //   tailwind-theme.css   @theme inline : ne change PAS quand on ajoute un look
 //   resolved.json        valeurs résolues par look et par mode (tests, MapLibre, cœur…)
 // Échoue si : jeton sémantique/composant inconnu dans un look (faute de frappe), contrat
 // incomplet (jeton sémantique non déclaré, ou sans valeur sombre), palette primitive surchargée
 // à moitié, référence cassée ou circulaire, contraste WCAG sous le seuil, look par défaut
-// inconnu ; avec --check aussi : sortie périmée, fichier orphelin dans build/, look non
-// importé par src/styles/tokens.css.
+// inconnu, look mal câblé (loaderErrors : le défaut dans src/styles/tokens.css, les autres
+// importés dynamiquement par src/lib/theme.ts) ; avec --check aussi : sortie périmée, fichier
+// orphelin dans build/.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -290,6 +292,29 @@ export function buildTokens(base, themes = {}, { defaultLook = "geostudio" } = {
   return { files, errors, resolved };
 }
 
+/**
+ * Câblage des looks à l'exécution : le look par défaut dans la feuille initiale (tokens.css), les
+ * autres chargés à la demande par le chargeur (LOOK_SHEETS de src/lib/theme.ts), jamais les deux
+ * (un look non défaut dans tokens.css regonflerait le bundle initial ; absent du chargeur, il
+ * n'existerait pas à l'exécution).
+ */
+export function loaderErrors(looks, tokensCss, themeTs, defaultLook = DEFAULT_LOOK) {
+  const errors = [];
+  for (const look of looks) {
+    const initial = tokensCss.includes(`@import "./tokens/build/${look}.css";`);
+    const lazy = themeTs.includes(`import("../styles/tokens/build/${look}.css")`);
+    if (look === defaultLook) {
+      if (!initial) errors.push(`src/styles/tokens.css n'importe pas le look par défaut ${look}`);
+      if (lazy) errors.push(`src/lib/theme.ts charge à la demande le look par défaut ${look}`);
+    } else {
+      if (initial)
+        errors.push(`src/styles/tokens.css importe ${look} (look non défaut : à la demande)`);
+      if (!lazy) errors.push(`look ${look} non importé par le chargeur (src/lib/theme.ts)`);
+    }
+  }
+  return errors;
+}
+
 export function main(argv = process.argv.slice(2)) {
   const shell = join(dirname(fileURLToPath(import.meta.url)), "..");
   const dir = join(shell, "src/styles/tokens");
@@ -302,11 +327,13 @@ export function main(argv = process.argv.slice(2)) {
   const { files, errors, resolved } = buildTokens(readJson(join(dir, "tokens.json")), themes, {
     defaultLook: DEFAULT_LOOK,
   });
-  // Un look généré mais non importé par tokens.css n'existerait pas à l'exécution.
-  const tokensCss = readFileSync(join(shell, "src/styles/tokens.css"), "utf8");
-  for (const look of Object.keys(resolved))
-    if (!tokensCss.includes(`@import "./tokens/build/${look}.css";`))
-      errors.push(`src/styles/tokens.css n'importe pas tokens/build/${look}.css`);
+  errors.push(
+    ...loaderErrors(
+      Object.keys(resolved),
+      readFileSync(join(shell, "src/styles/tokens.css"), "utf8"),
+      readFileSync(join(shell, "src/lib/theme.ts"), "utf8"),
+    ),
+  );
   if (errors.length) {
     console.error(`✗ ${errors.length} erreur(s) :\n  ` + errors.join("\n  "));
     return 1;

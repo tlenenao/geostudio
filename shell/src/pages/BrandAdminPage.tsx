@@ -29,6 +29,8 @@ import { NativeSelect } from "../ui/kit/NativeSelect";
 import { PageTitle } from "../ui/kit/PageTitle";
 import { Banner } from "../ui/kit/Banner";
 import "../i18n/domains/misc";
+// Aperçu de la police IBM Plex Sans (hors feuille initiale, cf. styles/fonts.css).
+import "../styles/fonts/plex-sans.css";
 
 type Palette = Record<string, string>;
 const primitive = (name: "brand" | "neutral"): Palette =>

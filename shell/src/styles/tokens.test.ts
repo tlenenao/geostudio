@@ -99,8 +99,16 @@ describe("contrat des jetons", () => {
   it("tokens.css ne déclare plus aucune valeur : il importe la sortie générée", () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/--gs-[a-z0-9-]+\s*:/);
-    for (const f of [...LOOKS.map(([l]) => `${l}.css`), "modes.css", "tailwind-theme.css"])
+    for (const f of [`${DEFAULT_LOOK}.css`, "modes.css", "tailwind-theme.css"])
       expect(css).toContain(`@import "./tokens/build/${f}"`);
+  });
+
+  it("seul le look par défaut est dans la feuille initiale ; les autres, chargés à la demande", () => {
+    const theme = read("../lib/theme.ts");
+    for (const [look] of LOOKS.filter(([l]) => l !== DEFAULT_LOOK)) {
+      expect(css, look).not.toContain(`tokens/build/${look}.css`);
+      expect(theme, look).toContain(`import("../styles/tokens/build/${look}.css")`);
+    }
   });
 });
 

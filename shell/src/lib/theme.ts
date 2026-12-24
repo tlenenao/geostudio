@@ -87,7 +87,65 @@ export function readPreference<K extends PreferenceKind>(kind: K): Preferences[K
   }
 }
 
+// --- Feuilles des looks -----------------------------------------------------------------------
+// Seul le look par défaut est dans la feuille initiale (styles/tokens.css) ; les autres sont des
+// chunks CSS séparés, chargés à la demande (filet de taille du bundle initial). Comme la marque du
+// tenant, un look n'est posé sur <html> qu'une fois sa feuille (et ses polices, fonts/<look>.css)
+// CHARGÉE : data-look ne désigne jamais un look sans jetons, un lecteur de getComputedStyle
+// (carte, pont d'extensions) lit toujours des valeurs résolues ; un échec de chargement ne
+// bascule rien. Chaque look non défaut doit figurer ici : build-tokens.mjs --check le vérifie.
+const LOOK_SHEETS: Record<Exclude<Look, "bento">, () => Promise<unknown>> = {
+  geostudio: () => import("../styles/tokens/build/geostudio.css"),
+  nordique: () =>
+    Promise.all([
+      import("../styles/tokens/build/nordique.css"),
+      import("../styles/fonts/nordique.css"),
+    ]),
+  terroir: () =>
+    Promise.all([
+      import("../styles/tokens/build/terroir.css"),
+      import("../styles/fonts/terroir.css"),
+    ]),
+};
+const lookLoads = new Map<string, Promise<boolean>>();
+const readyLooks = new Set<string>();
+const sheetOf = (look: string) =>
+  (LOOK_SHEETS as Record<string, (() => Promise<unknown>) | undefined>)[look];
+
+/** Feuille du look disponible (toujours vrai pour le défaut et la marque du tenant). */
+export function isLookReady(look: string): boolean {
+  return !sheetOf(look) || readyLooks.has(look);
+}
+
+/** Charge la feuille d'un look ; résout à true quand ses jetons sont disponibles, false sur échec
+ *  (une nouvelle tentative reste possible). */
+export function loadLook(look: string): Promise<boolean> {
+  const load = sheetOf(look);
+  if (!load) return Promise.resolve(true);
+  let p = lookLoads.get(look);
+  if (!p) {
+    p = load().then(
+      () => (readyLooks.add(look), true),
+      () => (lookLoads.delete(look), false),
+    );
+    lookLoads.set(look, p);
+  }
+  return p;
+}
+
+// Dernier look demandé : un chargement plus lent qu'un choix suivant ne l'écrase pas.
+let wantedLook: unknown = null;
+
 export function applyPreference<K extends PreferenceKind>(kind: K, value: Preferences[K]): void {
+  if (kind === "look") {
+    wantedLook = value;
+    if (!isLookReady(value)) {
+      void loadLook(value).then((ok) => {
+        if (ok && wantedLook === value) applyPreference(kind, value);
+      });
+      return;
+    }
+  }
   const attr = `data-${kind}`;
   const shown = value === TENANT_LOOK ? (tenantId ? `tenant-${tenantId}` : null) : value;
   if (shown === null || value === SPECS[kind].fallback || !isValid(kind, value))
@@ -106,8 +164,12 @@ export function savePreference<K extends PreferenceKind>(kind: K, value: Prefere
 }
 
 /** Pose tous les réglages enregistrés — avant le premier rendu React (main.tsx). La feuille du
- *  tenant vue à la session précédente est redemandée aussitôt (sans attendre /me). */
-export function applyStoredPreferences(): void {
+ *  tenant vue à la session précédente est redemandée aussitôt (sans attendre /me).
+ *  Résout quand la feuille du look enregistré est chargée (immédiat pour le look par défaut) :
+ *  main.tsx l'attend avant le premier rendu, donc pas de flash du look par défaut ; compromis :
+ *  un aller-retour réseau (une petite feuille) de plus avant ce rendu, pour ces utilisateurs-là
+ *  seulement. Échec : repli silencieux sur le défaut, le réglage enregistré est conservé. */
+export function applyStoredPreferences(): Promise<void> {
   for (const kind of KINDS) applyPreference(kind, readPreference(kind));
   try {
     const m = TENANT_HREF.exec(localStorage.getItem(TENANT_STORAGE) ?? "");
@@ -115,6 +177,7 @@ export function applyStoredPreferences(): void {
   } catch {
     /* stockage indisponible : la marque arrivera avec /me */
   }
+  return loadLook(readPreference("look")).then(() => undefined);
 }
 
 // --- Marque du tenant (T14) ---------------------------------------------------------------------
@@ -163,6 +226,10 @@ export function loadTenantLook(coreUrl: string, id: string | null, refresh = fal
   }
   const href = `${coreUrl.replace(/\/+$/, "")}/v1/looks/tenant-${id}.css`;
   if (!refresh && links().some((l) => l.dataset.gsTenantLook === href)) return;
+  // Police de la liste blanche des marques hors feuille initiale (styles/fonts.css) ; un
+  // @font-face ne télécharge rien tant que la marque ne l'utilise pas.
+  // i18n-ok: chemin de module, pas du français
+  void import("../styles/fonts/plex-sans.css").catch(() => {});
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.dataset.gsTenantLook = href;

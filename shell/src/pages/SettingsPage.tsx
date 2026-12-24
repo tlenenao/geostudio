@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useMe, useNotificationPreference, useUpdateNotificationPreference } from "../api/hooks";
 import type { NotificationPreferenceValue } from "../api/types";
 import { roleLabel } from "../auth/roleLabel";
@@ -14,6 +14,8 @@ import { getLocale, setLocalePreference, t, type Locale, type MessageKey } from 
 import {
   LOOKS,
   TENANT_LOOK,
+  isLookReady,
+  loadLook,
   readPreference,
   savePreference,
   subscribeTenantLook,
@@ -140,12 +142,13 @@ const LOOK_LABEL: Record<Look, MessageKey> = {
 
 // Aperçu rendu PAR le look : les feuilles générées résolvent les jetons sur tout élément qui
 // porte data-look (cf. build-tokens.mjs), pas seulement sur <html>. data-theme suit le réglage
-// explicite, sinon le sous-arbre prendrait l'ambiance du système.
+// explicite, sinon le sous-arbre prendrait l'ambiance du système. Un look non défaut n'est posé
+// qu'une fois sa feuille chargée (cf. LOOK_SHEETS de lib/theme.ts) : jamais d'aperçu sans jetons.
 function LookPreview({ look, theme }: { look: string; theme: ThemePreference }) {
   return (
     <span
       aria-hidden
-      data-look={look}
+      data-look={isLookReady(look) ? look : undefined}
       data-theme={theme === "auto" ? undefined : theme}
       className="ml-2 inline-flex items-center gap-1.5 rounded-card border border-rule bg-background px-2 py-1 align-middle font-display text-ink shadow-card"
     >
@@ -165,6 +168,10 @@ function AppearanceSection() {
   const look = readPreference("look");
   // T14 : la marque du tenant (quand le cœur en sert une) est un choix, et le défaut.
   const tenantId = useSyncExternalStore(subscribeTenantLook, tenantLookId);
+  // Les aperçus sont rendus par les looks eux-mêmes : charger leurs feuilles (à la demande).
+  useEffect(() => {
+    void Promise.all(LOOKS.map(loadLook)).then(() => rerender((n) => n + 1));
+  }, []);
   const lookOptions: Option<LookChoice>[] = LOOKS.map((l) => [
     l,
     <>

@@ -9,9 +9,10 @@
 // Cliquet : BASELINE fige le nombre de fuites par propriété. Une hausse échoue (régression) ;
 // une baisse échoue aussi tant que BASELINE n'est pas abaissée (le cliquet ne recule pas).
 // Falsification : GS_EXTRA=bg-red-500,rounded-xl node scripts/check-compiled-css.mjs → code 1.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_LOOK } from "./build-tokens.mjs";
 
 // Relevé du 2026-12-24 après T5. Fuites motivées par un pragma gs-raw-color-ok côté source :
 // - color/background-color : `text-white`/`bg-white`/`bg-black` (impression, texte posé sur
@@ -86,7 +87,17 @@ async function compileShellCss() {
         ? [{ base: shell, pattern: "**/*", negated: false }]
         : [{ ...compiler.root, negated: false }];
   const candidates = new Scanner({ sources: [...root, ...compiler.sources] }).scan();
-  return compiler.build([...candidates, ...(process.env.GS_EXTRA?.split(",") ?? [])]);
+  // Les looks non défaut (et leurs polices) sont hors de index.css, chargés à la demande par
+  // src/lib/theme.ts : audités aussi, sinon une fuite y échapperait au cliquet.
+  const lazy = readdirSync(join(src, "styles/tokens/build"))
+    .filter((f) => f.endsWith(".css") && !["modes.css", "tailwind-theme.css"].includes(f))
+    .filter((f) => f !== `${DEFAULT_LOOK}.css`)
+    .map((f) => join(src, "styles/tokens/build", f))
+    .concat(readdirSync(join(src, "styles/fonts")).map((f) => join(src, "styles/fonts", f)));
+  return (
+    compiler.build([...candidates, ...(process.env.GS_EXTRA?.split(",") ?? [])]) +
+    lazy.map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n")
+  );
 }
 
 export async function main() {

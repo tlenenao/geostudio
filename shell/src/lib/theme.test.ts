@@ -6,6 +6,8 @@ import {
   LOOKS,
   TENANT_LOOK,
   applyStoredPreferences,
+  isLookReady,
+  loadLook,
   loadTenantLook,
   tenantLookId,
   onThemeChange,
@@ -31,8 +33,54 @@ test("LOOKS = exactement les looks générés (resolved.json), le défaut en fai
   expect(LOOKS).toContain(DEFAULT_LOOK);
 });
 
+// --- Looks non défaut : feuilles chargées à la demande ---
+
+test("look non défaut enregistré : data-look posé seulement une fois sa feuille chargée", async () => {
+  localStorage.setItem("gs-look", "nordique");
+  const ready = applyStoredPreferences();
+  expect(html.hasAttribute("data-look")).toBe(false); // jamais un look sans ses jetons
+  await ready; // main.tsx attend cette promesse avant le premier rendu : pas de flash
+  expect(isLookReady("nordique")).toBe(true);
+  expect(html.dataset.look).toBe("nordique");
+  // Le look chargé, il s'applique désormais sans attente.
+  savePreference("look", DEFAULT_LOOK);
+  savePreference("look", "nordique");
+  expect(html.dataset.look).toBe("nordique");
+});
+
+test("le défaut et la marque du tenant n'ont pas de feuille à charger", async () => {
+  expect(isLookReady(DEFAULT_LOOK)).toBe(true);
+  expect(isLookReady("tenant-t1")).toBe(true);
+  await expect(loadLook(DEFAULT_LOOK)).resolves.toBe(true);
+});
+
+test("chargement plus lent qu'un choix suivant : le dernier choix gagne", async () => {
+  savePreference("look", "terroir");
+  savePreference("look", "geostudio");
+  await Promise.all([loadLook("terroir"), loadLook("geostudio")]);
+  expect(html.dataset.look).toBe("geostudio");
+});
+
+test("échec de chargement : repli silencieux sur le défaut, réglage enregistré conservé", async () => {
+  vi.resetModules();
+  vi.doMock("../styles/tokens/build/terroir.css", () => {
+    throw new Error("404");
+  });
+  try {
+    const fresh = await import("./theme");
+    localStorage.setItem("gs-look", "terroir");
+    await fresh.applyStoredPreferences();
+    expect(html.hasAttribute("data-look")).toBe(false);
+    expect(localStorage.getItem("gs-look")).toBe("terroir");
+    expect(fresh.isLookReady("terroir")).toBe(false);
+  } finally {
+    vi.doUnmock("../styles/tokens/build/terroir.css");
+    vi.resetModules();
+  }
+});
+
 test("défauts : aucun attribut posé, rien en stockage", () => {
-  applyStoredPreferences();
+  void applyStoredPreferences();
   for (const a of ATTRS) expect(html.hasAttribute(a), a).toBe(false);
   expect(readPreference("theme")).toBe("auto");
   expect(readPreference("look")).toBe(DEFAULT_LOOK);
@@ -45,7 +93,7 @@ test("chaque réglage est persisté et réappliqué au rechargement", () => {
   savePreference("density", "compact");
   savePreference("motion", "reduced");
   for (const a of ATTRS) html.removeAttribute(a); // simule un nouveau chargement
-  applyStoredPreferences();
+  void applyStoredPreferences();
   expect(html.dataset.theme).toBe("dark");
   expect(html.dataset.density).toBe("compact");
   expect(html.dataset.motion).toBe("reduced");
@@ -62,7 +110,7 @@ test("revenir au défaut efface le stockage ET l'attribut", () => {
 test("une valeur stockée inconnue (look retiré, stockage altéré) retombe au défaut", () => {
   localStorage.setItem("gs-look", "aurore");
   localStorage.setItem("gs-motion", "<script>");
-  applyStoredPreferences();
+  void applyStoredPreferences();
   expect(readPreference("look")).toBe(DEFAULT_LOOK);
   expect(html.hasAttribute("data-look")).toBe(false);
   expect(html.hasAttribute("data-motion")).toBe(false);
@@ -155,8 +203,9 @@ test("marque du tenant : posée seulement une fois la feuille chargée, puis dé
   expect(tenantLinks()).toHaveLength(1);
 });
 
-test("marque du tenant absente (404) : aucun look tenant, le look courant reste", () => {
+test("marque du tenant absente (404) : aucun look tenant, le look courant reste", async () => {
   savePreference("look", "nordique");
+  await loadLook("nordique");
   loadTenantLook(CORE, "t1");
   fire("error");
   expect(tenantLinks()).toHaveLength(0);
@@ -186,11 +235,11 @@ test("identifiant de tenant ou URL du cœur douteux : aucune feuille demandée",
 
 test("au démarrage, la feuille du tenant vue la dernière fois est redemandée ; stockage altéré ignoré", () => {
   localStorage.setItem("gs-tenant-look", TENANT_CSS);
-  applyStoredPreferences();
+  void applyStoredPreferences();
   expect(tenantLinks().map((l) => (l as HTMLLinkElement).href)).toEqual([TENANT_CSS]);
   loadTenantLook(CORE, null);
   localStorage.setItem("gs-tenant-look", "https://evil.example/x.css");
-  applyStoredPreferences();
+  void applyStoredPreferences();
   expect(tenantLinks()).toHaveLength(0);
 });
 

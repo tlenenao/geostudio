@@ -7,6 +7,8 @@
 // Toujours (CI comprise) : le look est bien appliqué (jetons calculés = build/resolved.json,
 // police du look effectivement chargée et AUCUNE police d'un autre look téléchargée), et
 // axe-core ne trouve aucune violation critical/serious (contraste compris) dans aucun look.
+// Les looks non défaut sont chargés à la demande (src/lib/theme.ts, LOOK_SHEETS) : leur feuille est
+// attendue avant le premier rendu React (pas de flash du look par défaut), vérifié ici aussi.
 //
 // Captures de référence : `GS_VISUAL=1 npx playwright test e2e/looks-gallery.spec.ts` compare au
 // pixel les captures stockées dans looks-gallery.spec.ts-snapshots/ (--update-snapshots pour
@@ -46,6 +48,16 @@ async function openWithLook(page: Page, look: string, mode: string, path: string
     },
     [look, mode],
   );
+  // data-look au moment où React peuple #root pour la première fois : un look enregistré non
+  // défaut doit déjà y être (sa feuille attendue avant le premier rendu, pas de flash).
+  await page.addInitScript(() => {
+    new MutationObserver((_, obs) => {
+      if (!document.getElementById("root")?.firstChild) return;
+      document.documentElement.dataset.lookAtFirstRender =
+        document.documentElement.getAttribute("data-look") ?? "";
+      obs.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
   const fonts: string[] = [];
   page.on("request", (r) => {
     if (r.resourceType() === "font") fonts.push(r.url());
@@ -76,6 +88,8 @@ for (const look of LOOKS)
       }) => {
         const fonts = await openWithLook(page, look, mode, "/");
         await expect(page.getByRole("button", { name: "Nouveau" })).toBeVisible();
+        const shown = look === "bento" ? "" : look;
+        await expect(page.locator("html")).toHaveAttribute("data-look-at-first-render", shown);
         const computed = await page.evaluate(() => {
           const s = getComputedStyle(document.documentElement);
           return {
@@ -157,4 +171,22 @@ test("changer de look dans les préférences restyle la page sans rechargement",
       ),
     )
     .toBe(resolved.terroir.light["--gs-accent"]);
+});
+
+test("feuille d'un look enregistré introuvable : repli silencieux sur Bento, réglage conservé", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("gs-look", "terroir"));
+  await page.route(/\/assets\/terroir-[\w-]+\.css$/, (r) => r.abort());
+  await mockCore(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Nouveau" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.hasAttribute("data-look"))).toBe(false);
+  expect(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--gs-accent").trim(),
+    ),
+  ).toBe(resolved.bento.light["--gs-accent"]);
+  expect(await page.evaluate(() => localStorage.getItem("gs-look"))).toBe("terroir");
 });
