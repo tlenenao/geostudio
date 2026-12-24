@@ -126,7 +126,7 @@ def _new_job(factory, ids, **kw):
             tenant_id=ids[0],
             collection_id=kw.pop("collection_id", "villes"),
             requested_by=ids[1],
-            fmt="geojson",
+            fmt=kw.pop("fmt", "geojson"),
             masked=kw.pop("masked", True),
             **kw,
         )
@@ -154,6 +154,26 @@ def test_job_done_uploads_pages_and_notifies(env):
     with factory() as s:
         n = s.scalars(select(Notification)).one()
     assert (n.kind, n.status, n.item_id) == ("data_export", "success", None)
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx"])  # flux (csv) et en mémoire (xlsx)
+def test_job_export_keeps_the_primary_key_column(env, fmt):
+    """#334 : relu depuis l'objet téléversé, le fichier porte les 5 clés primaires."""
+    import csv
+    import io
+
+    from openpyxl import load_workbook
+
+    factory, ids, s3, _repo = env
+    job_id = _new_job(factory, ids, fmt=fmt)
+    dx_jobs.run_collection_export(job_id, ids[0])
+    body, _ = s3.objects[("geostudio-exports", _job(factory, ids, job_id).result_key)]
+    if fmt == "csv":
+        rows = [list(r) for r in csv.reader(io.StringIO(body.decode()))]
+    else:
+        rows = [list(r) for r in load_workbook(io.BytesIO(body)).active.iter_rows(values_only=True)]
+    assert rows[0] == ["id", "region", "geometry"]
+    assert [str(r[0]) for r in rows[1:]] == ["1", "2", "3", "4", "5"]
 
 
 def test_report_triggered_export_does_not_write_a_data_export_notification(env):

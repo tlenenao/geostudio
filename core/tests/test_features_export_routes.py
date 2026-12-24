@@ -316,7 +316,7 @@ def test_export_items_csv_flattens_properties(env):
     app, client, admin, _r, tmp_path, tenant_id, _Session = env
     col = _register(app, client, admin, public=True)
     _as(app, admin)
-    client.post(
+    created = client.post(
         f"/v1/collections/{col['id']}/items",
         json={
             "type": "Feature",
@@ -327,6 +327,9 @@ def test_export_items_csv_flattens_properties(env):
     resp = client.get(f"/v1/collections/{col['id']}/export/items?format=csv")
     assert resp.status_code == 200
     assert "Nord" in resp.text
+    # #334 : la clé primaire en première colonne, relue depuis le fichier.
+    header, row = (line.split(",") for line in resp.text.splitlines()[:2])
+    assert header[0] == "id" and row[0] == str(created.json()["id"])
     # P29.07 : la géométrie part en WKT au lieu d'être perdue en silence.
     assert resp.text.splitlines()[0].split(",")[-1].strip() == "geometry"
     assert "POINT (0 0)" in resp.text
