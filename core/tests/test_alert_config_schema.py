@@ -256,6 +256,7 @@ def test_alert_strings_are_bounded_at_write(overrides):
     from app.configs.document_validation import validate_document
     from app.errors import ApiError
 
-    config = BuilderConfig.model_validate(_base_alert(**overrides))  # relecture : lisible
+    # relecture (contexte lenient, comme configs/repository.py) : lisible
+    config = BuilderConfig.model_validate(_base_alert(**overrides), context={"lenient": True})
     with pytest.raises(ApiError, match="at most"):
         validate_document(config)
