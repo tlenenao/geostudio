@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -188,5 +188,34 @@ test("AUD-019 : choisir English mémorise la préférence et recharge", async ()
   } finally {
     Object.defineProperty(window, "location", { configurable: true, value: original });
     localStorage.removeItem("gs.locale");
+  }
+});
+
+test("refonte UI T8 : look, ambiance, densité et animations s'appliquent et se mémorisent", async () => {
+  mockMe();
+  mockPreference("all");
+  renderPage();
+  const html = document.documentElement;
+  try {
+    const looks = await screen.findByRole("radiogroup", { name: "Look" });
+    // Un aperçu par look, rendu par le look lui-même (data-look sur le sous-arbre).
+    for (const radio of within(looks).getAllByRole("radio"))
+      expect(looks.querySelector(`[data-look="${radio.getAttribute("value")}"]`)).not.toBeNull();
+    expect(within(looks).getByRole("radio", { name: "GeoStudio classique" })).toBeChecked();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Sombre" }));
+    expect(html.dataset.theme).toBe("dark");
+    await userEvent.click(screen.getByRole("radio", { name: "Compacte" }));
+    expect(html.dataset.density).toBe("compact");
+    expect(localStorage.getItem("gs-density")).toBe("compact");
+    await userEvent.click(screen.getByRole("radio", { name: "Réduites" }));
+    expect(html.dataset.motion).toBe("reduced");
+    // Revenir au défaut retire l'attribut (la feuille générée reprend la main).
+    await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
+    expect(html.hasAttribute("data-density")).toBe(false);
+  } finally {
+    localStorage.clear();
+    for (const a of ["data-look", "data-theme", "data-density", "data-motion"])
+      html.removeAttribute(a);
   }
 });

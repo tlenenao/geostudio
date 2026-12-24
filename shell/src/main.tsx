@@ -3,10 +3,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import { applyThemePreference, readThemePreference } from "./lib/theme";
+import { applyStoredPreferences } from "./lib/theme";
 
-// P33.20 : le réglage de thème est posé avant le premier rendu React.
-applyThemePreference(readThemePreference());
+// P33.20 : les réglages d'affichage (look, ambiance, densité, mouvement) sont posés avant le
+// premier rendu React : aucun flash du look par défaut.
+applyStoredPreferences();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

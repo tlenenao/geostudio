@@ -11,13 +11,13 @@
     --gs-touch-min: 44px;
   }
 }
-[data-density="compact"] {
+:root[data-density="compact"] {
   --gs-density: 0.85;
 }
-[data-density="spacious"] {
+:root[data-density="spacious"] {
   --gs-density: 1.2;
 }
-[data-motion="reduced"] {
+:root[data-motion="reduced"] {
   --gs-motion: 0;
 }
 @media (prefers-reduced-motion: reduce) {

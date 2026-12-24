@@ -191,6 +191,9 @@ export function buildTokens(base, themes = {}) {
       `${expDark} {\n  color-scheme: dark;\n${decls(darkOnly)}\n}\n`;
   }
 
+  // Densité et mouvement : sur <html> SEULEMENT. Les dérivés (--gs-control-h, --gs-duration-*)
+  // se calculent là où ils sont déclarés (:root / [data-look]) : un data-density posé sur un
+  // sous-arbre sans data-look n'y changerait rien, on ne prétend donc pas le gérer.
   files["modes.css"] =
     HEADER +
     `:root {
@@ -203,13 +206,13 @@ export function buildTokens(base, themes = {}) {
     --gs-touch-min: 44px;
   }
 }
-[data-density="compact"] {
+:root[data-density="compact"] {
   --gs-density: 0.85;
 }
-[data-density="spacious"] {
+:root[data-density="spacious"] {
   --gs-density: 1.2;
 }
-[data-motion="reduced"] {
+:root[data-motion="reduced"] {
   --gs-motion: 0;
 }
 @media (prefers-reduced-motion: reduce) {

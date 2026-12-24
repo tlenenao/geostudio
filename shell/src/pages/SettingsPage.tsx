@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMe, useNotificationPreference, useUpdateNotificationPreference } from "../api/hooks";
 import type { NotificationPreferenceValue } from "../api/types";
 import { roleLabel } from "../auth/roleLabel";
@@ -10,8 +10,14 @@ import { Banner } from "../ui/kit/Banner";
 import { Radio } from "../ui/kit/Radio";
 import { SettingsNav } from "../shell/chrome/SettingsNav";
 import { TriptychLayout } from "../shell/chrome/TriptychLayout";
-import { getLocale, setLocalePreference, t, type Locale } from "../i18n";
-import { readThemePreference, saveThemePreference, type ThemePreference } from "../lib/theme";
+import { getLocale, setLocalePreference, t, type Locale, type MessageKey } from "../i18n";
+import {
+  LOOKS,
+  readPreference,
+  savePreference,
+  type Look,
+  type ThemePreference,
+} from "../lib/theme";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { PageTitle } from "../ui/kit/PageTitle";
 
@@ -94,23 +100,117 @@ function NotificationsSection() {
   );
 }
 
-function AppearanceSection() {
-  const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
+type Option<V extends string> = [V, ReactNode];
+
+function PreferenceGroup<V extends string>({
+  title,
+  value,
+  options,
+  onChange,
+}: {
+  title: string;
+  value: V;
+  options: Option<V>[];
+  onChange: (value: V) => void;
+}) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold text-ink">{t("settings.appearanceTitle")}</h2>
-      <Radio.Group
-        aria-label={t("settings.appearanceTitle")}
-        value={theme}
-        onValueChange={(value) => {
-          setTheme(value as ThemePreference);
-          saveThemePreference(value as ThemePreference);
-        }}
-      >
-        <Radio.Item value="auto">{t("settings.appearanceAuto")}</Radio.Item>
-        <Radio.Item value="light">{t("settings.appearanceLight")}</Radio.Item>
-        <Radio.Item value="dark">{t("settings.appearanceDark")}</Radio.Item>
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium text-ink-2">{title}</h3>
+      <Radio.Group aria-label={title} value={value} onValueChange={(v) => onChange(v as V)}>
+        {options.map(([v, label]) => (
+          <Radio.Item key={v} value={v}>
+            {label}
+          </Radio.Item>
+        ))}
       </Radio.Group>
+    </div>
+  );
+}
+
+const LOOK_LABEL: Record<Look, MessageKey> = {
+  geostudio: "settings.lookGeostudio",
+};
+
+// Aperçu rendu PAR le look : les feuilles générées résolvent les jetons sur tout élément qui
+// porte data-look (cf. build-tokens.mjs), pas seulement sur <html>. data-theme suit le réglage
+// explicite, sinon le sous-arbre prendrait l'ambiance du système.
+function LookPreview({ look, theme }: { look: Look; theme: ThemePreference }) {
+  return (
+    <span
+      aria-hidden
+      data-look={look}
+      data-theme={theme === "auto" ? undefined : theme}
+      className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-rule bg-background px-2 py-1 align-middle font-display text-ink shadow-sm"
+    >
+      <span className="text-sm font-semibold">Aa</span>
+      <span className="h-3 w-6 rounded-md bg-accent" />
+      <span className="h-3 w-3 rounded-md border border-control bg-surface" />
+    </span>
+  );
+}
+
+function AppearanceSection() {
+  const [look, setLook] = useState(() => readPreference("look"));
+  const [theme, setTheme] = useState(() => readPreference("theme"));
+  const [density, setDensity] = useState(() => readPreference("density"));
+  const [motion, setMotion] = useState(() => readPreference("motion"));
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-base font-semibold text-ink">{t("settings.appearanceTitle")}</h2>
+      <PreferenceGroup
+        title={t("settings.lookTitle")}
+        value={look}
+        options={LOOKS.map((l) => [
+          l,
+          <>
+            {t(LOOK_LABEL[l])}
+            <LookPreview look={l} theme={theme} />
+          </>,
+        ])}
+        onChange={(v) => {
+          setLook(v);
+          savePreference("look", v);
+        }}
+      />
+      <PreferenceGroup
+        title={t("settings.colorSchemeTitle")}
+        value={theme}
+        options={[
+          ["auto", t("settings.appearanceAuto")],
+          ["light", t("settings.appearanceLight")],
+          ["dark", t("settings.appearanceDark")],
+        ]}
+        onChange={(v) => {
+          setTheme(v);
+          savePreference("theme", v);
+        }}
+      />
+      <PreferenceGroup
+        title={t("settings.densityTitle")}
+        value={density}
+        options={[
+          ["standard", t("settings.densityStandard")],
+          ["compact", t("settings.densityCompact")],
+          ["spacious", t("settings.densitySpacious")],
+        ]}
+        onChange={(v) => {
+          setDensity(v);
+          savePreference("density", v);
+        }}
+      />
+      <PreferenceGroup
+        title={t("settings.motionTitle")}
+        value={motion}
+        options={[
+          ["auto", t("settings.motionAuto")],
+          ["reduced", t("settings.motionReduced")],
+          ["full", t("settings.motionFull")],
+        ]}
+        onChange={(v) => {
+          setMotion(v);
+          savePreference("motion", v);
+        }}
+      />
     </section>
   );
 }
