@@ -592,3 +592,28 @@ test("getWidgetManifests() reads the manifests of GET /v1/schemas/widgets", asyn
   );
   expect(await makeClient().getWidgetManifests?.()).toEqual({ chart: manifest });
 });
+
+test("look de l'app : relu (authentifié et public) et renvoyé à l'enregistrement", async () => {
+  const config = {
+    kind: "app",
+    layout: { type: "grid", breakpoints: {}, items: [] },
+    look: "terroir",
+  };
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/9", () => HttpResponse.json({ config })),
+    http.get("https://core.test/v1/public/configs/by-item/9", () => HttpResponse.json({ config })),
+  );
+  const read = await makeClient().getAppConfig("9");
+  expect(read.look).toBe("terroir");
+  expect((await makeClient().getPublicAppConfig("9")).look).toBe("terroir");
+
+  let putBody: Record<string, unknown> | null = null;
+  server.use(
+    http.put("https://core.test/v1/configs/by-item/9", async ({ request }) => {
+      putBody = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({});
+    }),
+  );
+  await makeClient().saveAppConfig("9", { ...read, look: "nordique" });
+  expect(putBody!.look).toBe("nordique");
+});

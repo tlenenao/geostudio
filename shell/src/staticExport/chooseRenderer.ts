@@ -4,8 +4,9 @@
 // `AppRenderer`, inchangé. Décision pure, prise avant tout rendu : jamais de repli silencieux.
 import type { AppConfig, DataSource, ItemClient } from "../api/types";
 import { hasExprBinding } from "../builder/exprBindings";
-import { themeToCssVars, themeToShellTokens } from "../builder/theme";
+import { appLookAttr, canvasLookAttrs, canvasStyle } from "../builder/theme";
 import { getLocale } from "../i18n";
+import { loadLook } from "../lib/theme";
 import { DOM_MANIFESTS } from "../renderers/dom/manifests";
 import { DOM_SUBSET, renderDocument, type DomSourceState } from "../renderers/dom/renderDocument";
 
@@ -96,23 +97,33 @@ export async function renderDomExport(
   config: AppConfig,
   client: Pick<ItemClient, "queryDataSource" | "queryDataSourcePage">,
 ): Promise<void> {
-  applyDomDocument(container, config, await loadDomSources(config, client));
+  await applyDomDocument(container, config, await loadDomSources(config, client));
 }
 
-/** Thème du document posé sur le conteneur, puis rendu par `renderDocument`. */
-export function applyDomDocument(
+/** Thème (ou look propre à l'app, comme AppRenderer) posé sur le conteneur, puis rendu par
+ *  `renderDocument`. Résout quand la feuille du look est chargée (la capture d'un rapport
+ *  l'attend) ; échec de chargement : le conteneur garde le look de la page. */
+export async function applyDomDocument(
   container: HTMLElement,
   config: AppConfig,
   data: Record<string, DomSourceState>,
   { grid = false }: { grid?: boolean } = {},
-): void {
-  const style = { ...themeToShellTokens(config.theme), ...themeToCssVars(config.theme) };
+): Promise<void> {
+  const look = appLookAttr(config.look);
+  const style = canvasStyle(config.theme, look !== null);
+  // setProperty attend le nom CSS : `fontFamily` (objet React) → `font-family`.
   for (const [name, value] of Object.entries(style))
-    container.style.setProperty(name, String(value));
+    container.style.setProperty(
+      name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
+      String(value),
+    );
   renderDocument(container, config, {
     manifests: DOM_MANIFESTS,
     data,
     locale: getLocale(),
     grid,
   });
+  if (look && (await loadLook(look)))
+    for (const [name, value] of Object.entries(canvasLookAttrs(look)))
+      container.setAttribute(name, value);
 }

@@ -12,16 +12,18 @@ shell.csp si des fonds de carte ou extensions externes sont utilisés (config.CO
 {{- $mode := .Values.config.CORE_CSP_MODE | default "enforce" -}}
 {{- if not (has $mode (list "enforce" "report-only")) }}{{ fail "config.CORE_CSP_MODE : enforce ou report-only" }}{{ end -}}
 {{- $cspHeader := ternary "Content-Security-Policy" "Content-Security-Policy-Report-Only" (eq $mode "enforce") -}}
-{{- /* Le shell appelle le cœur (apiHost, VITE_CORE_URL) et l'autorité OIDC : origines distinctes de la sienne en Helm, ajoutées à connect-src. */ -}}
-{{- $origins := list -}}
-{{- if and .Values.ingress.enabled .Values.ingress.apiHost }}{{ $origins = append $origins (printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tlsSecretName))) .Values.ingress.apiHost) }}{{ end -}}
-{{- range $u := list (.Values.shell.env.VITE_CORE_URL | default "") (.Values.shell.env.VITE_OIDC_AUTHORITY | default .Values.config.CORE_OIDC_ISSUER | default "") }}
-{{- $p := urlParse $u }}{{ if and $p.scheme $p.host }}{{ $origins = append $origins (printf "%s://%s" $p.scheme $p.host) }}{{ end }}
-{{- end -}}
+{{- /* Le shell appelle le cœur (apiHost, VITE_CORE_URL) et l'autorité OIDC : origines distinctes de la sienne en Helm, ajoutées à connect-src.
+Le cœur seul l'est aussi à style-src : feuille du look du tenant (`<cœur>/v1/looks/tenant-<id>.css`, `<link>`, sans url() ni police, app/looks/brand.py). */ -}}
+{{- $coreOrigins := list -}}
+{{- if and .Values.ingress.enabled .Values.ingress.apiHost }}{{ $coreOrigins = append $coreOrigins (printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tlsSecretName))) .Values.ingress.apiHost) }}{{ end -}}
+{{- $p := urlParse (.Values.shell.env.VITE_CORE_URL | default "") }}{{ if and $p.scheme $p.host }}{{ $coreOrigins = append $coreOrigins (printf "%s://%s" $p.scheme $p.host) }}{{ end -}}
+{{- $origins := $coreOrigins -}}
+{{- $p = urlParse (.Values.shell.env.VITE_OIDC_AUTHORITY | default .Values.config.CORE_OIDC_ISSUER | default "") }}{{ if and $p.scheme $p.host }}{{ $origins = append $origins (printf "%s://%s" $p.scheme $p.host) }}{{ end -}}
 {{- /* REV-573 : fonds de carte intégrés du shell (app/security/service.py::BUILTIN_BASEMAP_ORIGINS), actifs par défaut (IGN) : img-src et connect-src, sauf si l'instance coupe les fonds externes (AUD-122). */ -}}
 {{- $basemaps := list -}}
 {{- if ne (toString .Values.config.CORE_EXTERNAL_BASEMAPS_ENABLED) "false" }}{{ $basemaps = list "https://data.geopf.fr" "https://basemaps.cartocdn.com" "https://*.basemaps.cartocdn.com" "https://demotiles.maplibre.org" }}{{ end -}}
 {{- $csp := replace "connect-src 'self'" (join " " (prepend (concat (uniq $origins) $basemaps) "connect-src 'self'")) .Values.shell.csp -}}
+{{- $csp = replace "style-src 'self'" (join " " (prepend (uniq $coreOrigins) "style-src 'self'")) $csp -}}
 {{- $csp = replace "img-src 'self'" (join " " (prepend $basemaps "img-src 'self'")) $csp -}}
 {{- $shellOrigin := printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tlsSecretName))) (.Values.ingress.host | default "localhost") -}}
 {{- $common := printf "add_header X-Content-Type-Options nosniff always;\nadd_header Referrer-Policy strict-origin-when-cross-origin always;\nadd_header Permissions-Policy \"camera=(), microphone=(), payment=(), usb=()\" always;\nadd_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;\n" -}}

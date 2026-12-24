@@ -1089,7 +1089,7 @@ services:
   # (accès sortant à database.clamav.net requis, start_period large) puis les met à jour.
   # Plafonds au moins égaux à CORE_UPLOAD_MAX_BYTES (512 Mio par défaut) : au-delà de
   # StreamMaxLength, clamd répond ERROR et le cœur refuse en 413 `file_too_large` (REV-599 :
-  rasters et terrains plafonnés à 2 Gio ; relever StreamMaxLength/MaxFileSize ici pour les accepter).
+  # rasters et terrains plafonnés à 2 Gio ; relever StreamMaxLength/MaxFileSize ici pour les accepter).
   # Jamais exposé : réseau interne seulement, le cœur et le worker sont ses seuls clients.
   clamav:
     image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4

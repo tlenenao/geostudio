@@ -333,6 +333,28 @@ test("les variables --gs-* résolues partent dans init, puis à chaud quand le l
   root.removeAttribute("data-look");
 });
 
+test("le look propre à la toile de l'app part aussi à chaud (data-look sur la toile)", async () => {
+  const Host = makeSandboxHost(MANIFEST);
+  const canvas = document.createElement("div");
+  canvas.setAttribute("data-gs-app-canvas", "");
+  document.body.append(canvas);
+  render(<Host props={{}} ctx={{ mode: "runtime" }} />, { container: canvas });
+  const win = (screen.getByTitle("Jauge") as HTMLIFrameElement).contentWindow!;
+  const post = vi.spyOn(win, "postMessage");
+  window.dispatchEvent(
+    new MessageEvent("message", { data: { gs: 1, type: "hello" }, source: win }),
+  );
+  await act(async () => {
+    canvas.style.setProperty("--gs-accent", "#4fb3bc");
+    canvas.setAttribute("data-look", "terroir");
+    await Promise.resolve();
+  });
+  const last = post.mock.calls.at(-1)![0] as { type: string; state: { cssVars: object } };
+  expect(last.type).toBe("state");
+  expect(last.state.cssVars).toEqual({ "--gs-accent": "#4fb3bc" });
+  canvas.remove();
+});
+
 test("setFilter à requête égale est ignoré, et le débit est plafonné (suivi revue t14)", () => {
   const setFilter = vi.fn();
   const { fromFrame } = setup({ setFilter });

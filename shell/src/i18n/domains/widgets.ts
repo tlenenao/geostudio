@@ -692,6 +692,10 @@ export const widgets = {
   "themePanel.colorBorder": "Couleur de bordure",
   "themePanel.lowContrast":
     "Contraste insuffisant : « {label} » sur la couleur de fond ({ratio}:1, minimum recommandé 4,5:1).",
+  "themePanel.lookLabel": "Look de l'app",
+  "themePanel.lookCustom": "Thème personnalisé",
+  "themePanel.lookHint":
+    "Le look s'applique à cette app seulement, pour tous ceux qui l'ouvrent ; l'interface autour garde le look de chacun.",
   "themePanel.fontLabel": "Police",
   "themePanel.radiusFieldLabel": "Arrondi",
   "themePanel.spaceLabel": "Espacement",

@@ -9,7 +9,7 @@
  * schéma de sortie le rend requis via son défaut) : le schéma serveur est plus lâche (`type: string`, `pitch: null`).
  */
 import type { components } from "./generated/core-schema";
-import type { DataSource, MapConfig, MapLayer } from "./types";
+import type { AppConfig, DataSource, MapConfig, MapLayer } from "./types";
 
 type G = components["schemas"];
 type AssertAssignable<_A extends B, B> = true;
@@ -19,4 +19,8 @@ export type _MapLayerSent = AssertAssignable<MapLayer, G["MapLayer"]>;
 export type _DataSourceSent = AssertAssignable<
   DataSource,
   NonNullable<G["BuilderConfig"]["dataSources"]>[number]
+>;
+export type _AppLookSent = AssertAssignable<
+  NonNullable<AppConfig["look"]>,
+  NonNullable<G["BuilderConfig"]["look"]>
 >;

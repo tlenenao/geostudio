@@ -932,6 +932,13 @@ ConfigKind = Literal[
 ]
 
 
+# Look propre à une app publiée : un look généré par le shell (shell/src/lib/theme.ts, LOOKS) ou
+# `tenant`, la marque blanche du tenant (app.looks). Absent = l'app garde son thème d'auteur sur le
+# look de celui qui la regarde. Liste fermée contrôlée à l'ÉCRITURE (document_validation) : un look
+# retiré plus tard laisse la config lisible (avertissement), le shell retombe sur le défaut.
+APP_LOOKS: tuple[str, ...] = ("bento", "nordique", "terroir", "geostudio", "tenant")
+
+
 class BuilderConfig(BaseModel):
     # Un seul schéma publié (pas de scission -Input/-Output due à `version` exclu des dumps) :
     # le contrat garde `version` marqué déprécié, jamais émis (ADR 0030).
@@ -957,6 +964,21 @@ class BuilderConfig(BaseModel):
     itemId: str | None = None
     kind: ConfigKind
     theme: dict = Field(default_factory=dict)
+    look: Annotated[
+        str | None,
+        WithJsonSchema(
+            {
+                "anyOf": [{"type": "string", "enum": list(APP_LOOKS)}, {"type": "null"}],
+                "title": "Look",
+            }
+        ),
+    ] = Field(
+        default=None,
+        description=(
+            "Look de l'app (palette et forme), appliqué à sa seule toile ; `tenant` = marque "
+            "blanche du tenant. Absent : thème d'auteur sur le look de l'utilisateur."
+        ),
+    )
     dataSources: list[DataSource] = Field(default_factory=list)
     layout: Layout | None = None
     messages: list[Message] = Field(default_factory=list)

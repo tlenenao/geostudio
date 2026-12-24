@@ -47,6 +47,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
           navigationMode?: "tabs" | "story";
           interactions?: "auto" | "manual";
           printLayout?: PrintLayoutConfig | null;
+          look?: AppConfig["look"];
         };
       }>("GET", `/configs/by-item/${pk}${qs}`);
       const c = data.config;
@@ -67,6 +68,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
         navigationMode: c.navigationMode,
         interactions: c.interactions,
         printLayout: c.printLayout ?? null,
+        look: c.look ?? null,
         baseVersion: data.version,
         ...(data.warnings?.length ? { warnings: data.warnings } : {}),
       };
@@ -86,6 +88,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
           interactions?: "auto" | "manual";
           map?: PublicMapConfig;
           dataset?: { source?: string; collectionId?: string | null };
+          look?: AppConfig["look"];
         };
       }>("GET", `/public/configs/by-item/${encodeURIComponent(pk)}`);
       const c = data.config;
@@ -109,6 +112,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
         layout: c.layout,
         navigationMode: c.navigationMode,
         interactions: c.interactions,
+        look: c.look ?? null,
       };
     },
 
@@ -128,6 +132,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
           navigationMode: config.navigationMode,
           interactions: config.interactions,
           printLayout: config.printLayout ?? null,
+          look: config.look ?? null,
         },
         undefined,
         ifMatchHeader(config.baseVersion),

@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Theme } from "../api/types";
+import { useSyncExternalStore } from "react";
+import type { AppConfig, Theme } from "../api/types";
+import type { MessageKey } from "../i18n";
+import {
+  LOOKS,
+  subscribeTenantLook,
+  TENANT_LOOK,
+  tenantLookId,
+  type Look,
+  type LookChoice,
+} from "../lib/theme";
 import {
   DEFAULT_THEME_COLORS,
   DEFAULT_FONT,
@@ -40,6 +50,13 @@ const COLOR_FIELDS: [keyof NonNullable<Theme["colors"]>, string][] = [
   ["border", t("themePanel.colorBorder")],
 ];
 
+const LOOK_LABEL: Record<Look, MessageKey> = {
+  bento: "settings.lookBento",
+  nordique: "settings.lookNordique",
+  terroir: "settings.lookTerroir",
+  geostudio: "settings.lookGeostudio",
+};
+
 // REV-284(e) : paires vérifiées contre le fond — le texte courant et la
 // couleur atténuée (texte secondaire) ; seuil AA texte normal.
 const MIN_CONTRAST = 4.5;
@@ -48,10 +65,16 @@ const CONTRAST_CHECKED: (keyof NonNullable<Theme["colors"]>)[] = ["text", "muted
 export function ThemePanel({
   theme,
   onChange,
+  look = null,
+  onLookChange,
 }: {
   theme: Theme;
   onChange: (theme: Theme) => void;
+  /** Look propre à l'app (AppConfig.look) ; sous un look, seul l'espacement reste réglable. */
+  look?: AppConfig["look"];
+  onLookChange?: (look: LookChoice | null) => void;
 }) {
+  const tenantId = useSyncExternalStore(subscribeTenantLook, tenantLookId);
   function setColor(key: keyof NonNullable<Theme["colors"]>, value: string) {
     onChange({ ...theme, colors: { ...theme.colors, [key]: value } });
   }
@@ -63,51 +86,79 @@ export function ThemePanel({
     const label = COLOR_FIELDS.find(([k]) => k === key)?.[1] ?? key;
     return [{ key, label, ratio }];
   });
+  const lookOptions: [string, string][] = [
+    ["", t("themePanel.lookCustom")],
+    ...LOOKS.map((l): [string, string] => [l, t(LOOK_LABEL[l])]),
+    ...(tenantId || look === TENANT_LOOK
+      ? [[TENANT_LOOK, t("settings.lookTenant")] as [string, string]]
+      : []),
+  ];
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {COLOR_FIELDS.map(([key, label]) => (
-        <div key={key} className="flex items-center justify-between gap-2">
-          <span>{label}</span>
-          <ColorField
-            aria-label={label}
-            value={theme.colors?.[key] ?? DEFAULT_THEME_COLORS[key]}
-            onValueChange={(v) => setColor(key, v)}
-          />
-        </div>
-      ))}
-      {lowContrast.map(({ key, label, ratio }) => (
-        <p key={key} role="status" className="text-xs text-warn">
-          {t("themePanel.lowContrast", { label, ratio: formatNumber(ratio, 1) })}
-        </p>
-      ))}
-      <label className="flex flex-col gap-1">
-        {t("themePanel.fontLabel")}
-        <NativeSelect
-          className="w-auto"
-          value={theme.font ?? DEFAULT_FONT}
-          onChange={(e) => onChange({ ...theme, font: e.target.value })}
-        >
-          {FONTS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+      {onLookChange && (
+        <label className="flex flex-col gap-1">
+          {t("themePanel.lookLabel")}
+          <NativeSelect
+            className="w-auto"
+            value={look ?? ""}
+            onChange={(e) => onLookChange((e.target.value || null) as LookChoice | null)}
+          >
+            {lookOptions.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+          <span className="text-xs text-ink-2">{t("themePanel.lookHint")}</span>
+        </label>
+      )}
+      {!look && (
+        <>
+          {COLOR_FIELDS.map(([key, label]) => (
+            <div key={key} className="flex items-center justify-between gap-2">
+              <span>{label}</span>
+              <ColorField
+                aria-label={label}
+                value={theme.colors?.[key] ?? DEFAULT_THEME_COLORS[key]}
+                onValueChange={(v) => setColor(key, v)}
+              />
+            </div>
           ))}
-        </NativeSelect>
-      </label>
-      <label className="flex flex-col gap-1">
-        {t("themePanel.radiusFieldLabel")}
-        <NativeSelect
-          className="w-auto"
-          value={theme.radius ?? DEFAULT_RADIUS}
-          onChange={(e) => onChange({ ...theme, radius: e.target.value })}
-        >
-          {RADII.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+          {lowContrast.map(({ key, label, ratio }) => (
+            <p key={key} role="status" className="text-xs text-warn">
+              {t("themePanel.lowContrast", { label, ratio: formatNumber(ratio, 1) })}
+            </p>
           ))}
-        </NativeSelect>
-      </label>
+          <label className="flex flex-col gap-1">
+            {t("themePanel.fontLabel")}
+            <NativeSelect
+              className="w-auto"
+              value={theme.font ?? DEFAULT_FONT}
+              onChange={(e) => onChange({ ...theme, font: e.target.value })}
+            >
+              {FONTS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("themePanel.radiusFieldLabel")}
+            <NativeSelect
+              className="w-auto"
+              value={theme.radius ?? DEFAULT_RADIUS}
+              onChange={(e) => onChange({ ...theme, radius: e.target.value })}
+            >
+              {RADII.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        </>
+      )}
       <label className="flex flex-col gap-1">
         {t("themePanel.spaceLabel")}
         <NativeSelect

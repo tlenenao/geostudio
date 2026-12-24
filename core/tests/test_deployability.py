@@ -4643,3 +4643,32 @@ def test_stack_smoke_probes_trace_and_cl_te_framing():
     smoke = (REPO / "scripts/ci/stack-smoke.sh").read_text()
     assert "-X TRACE" in smoke and "(405 attendu)" in smoke
     assert "Transfer-Encoding: chunked" in smoke and "(400 attendu)" in smoke
+
+
+def test_tenant_look_stylesheet_and_look_fonts_are_allowed_by_the_prod_csp():
+    """Marque blanche (T14) et look d'app `tenant` : `<VITE_CORE_URL>/v1/looks/tenant-<id>.css` est
+    chargé en `<link>` sous la CSP `csp-dynamic` (style-src 'self'), et les polices des looks
+    (IBM Plex Sans de la marque comprise) sous `default-src 'self'` faute de font-src. Tenu tant
+    que le cœur est servi sur l'origine du shell (`/api`) et que ces feuilles ne pointent jamais
+    ailleurs ; Helm (deux origines) : test_helm_chart, style-src élargi au seul cœur."""
+    from app.security.service import CspAllowlist
+    from app.security.traefik_render import build_csp_value
+
+    prod = services(PROD)
+    host = "Host(`${GEOSTUDIO_PUBLIC_HOST}`)"
+    assert prod["shell"]["environment"]["VITE_CORE_URL"] == "https://${GEOSTUDIO_PUBLIC_HOST}/api"
+    core_rule = _traefik_labels(prod["core"])["traefik.http.routers.core.rule"]
+    assert core_rule == f"{host} && PathPrefix(`/api`)"
+    assert _traefik_labels(prod["shell"])["traefik.http.routers.shell.rule"] == host
+    empty = CspAllowlist()
+    csp = dict(
+        d.strip().split(" ", 1) for d in build_csp_value(empty, frame_ancestors=True).split(";")
+    )
+    assert csp["default-src"] == "'self'" and "font-src" not in csp
+    assert "'self'" in csp["style-src"].split()
+    # Polices auto-hébergées : aucune feuille de polices ne référence une autre origine.
+    fonts = [REPO / "shell/src/styles/fonts.css", *(REPO / "shell/src/styles/fonts").glob("*.css")]
+    assert any(f.name == "plex-sans.css" for f in fonts)
+    for sheet in fonts:
+        for url in re.findall(r"url\(([^)]+)\)", sheet.read_text(encoding="utf-8")):
+            assert not re.match(r"""["']?(https?:)?//""", url), (sheet.name, url)
