@@ -268,7 +268,7 @@ test("le champ « bucket et préfixe » est relié à son aide par aria-describe
   renderSelect({ kindFilter: "s3_credentials" });
   await userEvent.click(screen.getByText("Créer un secret"));
   const input = screen.getByLabelText("Bucket et préfixe");
-  expect(input).toHaveClass("h-9");
+  expect(input).toHaveClass("h-control");
   expect(input).not.toHaveAttribute("aria-label");
   const helpId = input.getAttribute("aria-describedby")!;
   expect(document.getElementById(helpId)).toHaveTextContent(t("secretParamSelect.bucketUrlHelp"));

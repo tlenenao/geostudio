@@ -31,5 +31,5 @@ test("variant danger applique la classe bg-danger", () => {
 
 test("size icon est carrée", () => {
   render(<Button size="icon">×</Button>);
-  expect(screen.getByRole("button")).toHaveClass("w-9", "h-9");
+  expect(screen.getByRole("button")).toHaveClass("w-control", "h-control");
 });

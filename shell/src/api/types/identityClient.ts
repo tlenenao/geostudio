@@ -22,6 +22,7 @@ import type {
   RolePatchInput,
   ShareLinkInfo,
   Sharing,
+  TenantBrand,
   UsageSummary,
   UsageTask,
   UserSummary,
@@ -87,6 +88,9 @@ export interface IdentityClient {
   getLlmSettings(): Promise<LlmSettings>;
   putLlmSettings(body: LlmSettingsWrite): Promise<LlmSettings>;
   deleteLlmSettings(): Promise<void>;
+  getTenantBrand(): Promise<TenantBrand | null>; // T14 : null = pas de marque (404)
+  saveTenantBrand(brand: TenantBrand): Promise<TenantBrand>;
+  deleteTenantBrand(): Promise<void>;
   listUsageTasks(params: {
     page: number;
     pageSize: number;

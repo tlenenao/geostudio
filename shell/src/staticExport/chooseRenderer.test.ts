@@ -131,7 +131,7 @@ describe("renderDomExport", () => {
     ]);
     expect(client.queryDataSource).toHaveBeenCalledWith(c.dataSources[0]);
     expect(root.querySelectorAll("li")).toHaveLength(2);
-    expect(root.style.getPropertyValue("--gs-color-primary")).toBe("#ff0000");
+    expect(root.style.getPropertyValue("--gs-primary")).toBe("#ff0000");
   });
 
   it("source en erreur : message d'erreur du widget, pas de rejet", async () => {

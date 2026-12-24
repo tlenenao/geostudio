@@ -842,6 +842,11 @@
     "stream_collection_versions"
    ],
    [
+    "/v1/looks/tenant-{tenant_id}.css",
+    "GET",
+    "get_tenant_look_css"
+   ],
+   [
     "/v1/map-icons",
     "GET",
     "list_map_icons"
@@ -1250,6 +1255,21 @@
     "/v1/templates/{template_id}/instances",
     "POST",
     "post_template_instance"
+   ],
+   [
+    "/v1/tenant/brand",
+    "DELETE",
+    "delete_tenant_brand"
+   ],
+   [
+    "/v1/tenant/brand",
+    "GET",
+    "get_tenant_brand"
+   ],
+   [
+    "/v1/tenant/brand",
+    "PUT",
+    "put_tenant_brand"
    ],
    [
     "/v1/tileMatrixSets",
@@ -2285,6 +2305,11 @@
     "stream_collection_versions"
    ],
    [
+    "/v1/looks/tenant-{tenant_id}.css",
+    "GET",
+    "get_tenant_look_css"
+   ],
+   [
     "/v1/map-icons",
     "GET",
     "list_map_icons"
@@ -2838,6 +2863,21 @@
     "/v1/templates/{template_id}/instances",
     "POST",
     "post_template_instance"
+   ],
+   [
+    "/v1/tenant/brand",
+    "DELETE",
+    "delete_tenant_brand"
+   ],
+   [
+    "/v1/tenant/brand",
+    "GET",
+    "get_tenant_brand"
+   ],
+   [
+    "/v1/tenant/brand",
+    "PUT",
+    "put_tenant_brand"
    ],
    [
     "/v1/terrain3d/uploads",

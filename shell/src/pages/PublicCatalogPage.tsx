@@ -81,7 +81,7 @@ export function PublicCatalogPage() {
         <label className="flex flex-col gap-1 text-sm text-ink">
           {t("publicCatalog.typeLabel")}
           <NativeSelect
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+            className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
             value={type ?? ""}
             onChange={(e) => setParam("type", e.target.value)}
           >

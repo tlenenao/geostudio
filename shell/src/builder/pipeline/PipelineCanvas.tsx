@@ -94,7 +94,7 @@ function PipelineNodeBox({ data, selected }: NodeProps) {
             ),
             { count: node.errorCount },
           )}
-          className="absolute -left-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-2xs text-surface"
+          className="absolute -left-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-2xs text-on-danger"
         >
           !
         </span>

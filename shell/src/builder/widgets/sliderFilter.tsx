@@ -88,14 +88,12 @@ export function registerSliderFilterWidget(): void {
       });
 
       if (!datasetId || !field) {
-        return (
-          <p className="text-xs text-[var(--gs-color-muted)]">{t("widgetSliderFilter.unbound")}</p>
-        );
+        return <p className="text-xs text-muted">{t("widgetSliderFilter.unbound")}</p>;
       }
       if (query.isLoading) return <LoadingState />;
       if (query.isError || !query.data) {
         return (
-          <p role="alert" className="text-xs text-[var(--gs-color-muted)]">
+          <p role="alert" className="text-xs text-muted">
             {t("widgetSliderFilter.loadBoundsError")}
           </p>
         );
@@ -125,7 +123,7 @@ export function registerSliderFilterWidget(): void {
       }
 
       return (
-        <div className="flex flex-col gap-1 text-sm text-[var(--gs-color-text)]">
+        <div className="flex flex-col gap-1 text-sm text-text">
           <span>
             {String(props.label ?? "Filtrer")} ({from} – {to})
           </span>

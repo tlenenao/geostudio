@@ -1,6 +1,14 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 @import "tailwindcss";
 
+/* Tailwind scanne tout shell/ : les tests, e2e/ et scripts/ y injectaient leurs classes de
+ * fixture (bg-red-500, rounded-[6px]…) dans le CSS de production. Jamais rendus : exclus. */
+@source not "./**/*.test.ts";
+@source not "./**/*.test.tsx";
+@source not "../e2e";
+@source not "../e2e-oidc";
+@source not "../scripts";
+
 /* Fontes empaquetées avec l'application : le shell est réempaqueté en
  * conteneur autoporté (SP-18c) et rendu hors ligne par le worker d'export
  * (SP-17a). Un CDN tiers y serait inaccessible. */
@@ -8,6 +16,8 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "@fontsource-variable/source-serif-4";
+/* Polices des looks Bento, Nordique, Terroir : chargées pour le look actif seulement. */
+@import "./styles/fonts.css";
 
 @import "./styles/tokens.css";
 
@@ -24,15 +34,5 @@
   }
 }
 
-/* Widgets natifs (barres de défilement, <select>, date) suivent l'ambiance. */
-:root {
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
+/* Widgets natifs (barres de défilement, <select>, date) suivent l'ambiance :
+ * `color-scheme` est posé par le look généré (styles/tokens/build/<look>.css). */

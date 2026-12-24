@@ -307,8 +307,30 @@ test("l'état envoyé est du JSON pur", () => {
     props: { a: 1 },
     data: { loading: false },
     variables: {},
+    cssVars: {},
     mode: "runtime",
   });
+});
+
+test("les variables --gs-* résolues partent dans init, puis à chaud quand le look change", async () => {
+  const root = document.documentElement;
+  root.style.setProperty("--gs-accent", "#0b6e77");
+  root.style.setProperty("--secret", "x"); // hors liste blanche
+  const { win, fromFrame } = setup();
+  const post = vi.spyOn(win, "postMessage");
+  fromFrame({ gs: 1, type: "hello" });
+  const init = post.mock.calls[0][0] as { state: { cssVars: Record<string, string> } };
+  expect(init.state.cssVars).toEqual({ "--gs-accent": "#0b6e77" });
+  await act(async () => {
+    root.style.setProperty("--gs-accent", "#4fb3bc");
+    root.setAttribute("data-look", "sombre");
+    await Promise.resolve();
+  });
+  const last = post.mock.calls.at(-1)![0] as { type: string; state: { cssVars: object } };
+  expect(last.type).toBe("state");
+  expect(last.state.cssVars).toEqual({ "--gs-accent": "#4fb3bc" });
+  root.removeAttribute("style");
+  root.removeAttribute("data-look");
 });
 
 test("setFilter à requête égale est ignoré, et le débit est plafonné (suivi revue t14)", () => {

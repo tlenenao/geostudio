@@ -45,7 +45,73 @@
     );
   }
 
+  // Liste blanche des variables CSS relayées ; identique à SANDBOX_CSS_VARS de protocol.ts.
+  var CSS_VARS = [
+    // Thème d'app de l'auteur (historique) ; --gs-color-* = alias dépréciés.
+    "--gs-color-primary",
+    "--gs-color-background",
+    "--gs-color-surface",
+    "--gs-color-text",
+    "--gs-color-muted",
+    "--gs-color-border",
+    "--gs-font",
+    "--gs-radius",
+    "--gs-space",
+    // Couleurs sémantiques (look, ambiance, marque du tenant, thème d'app).
+    "--gs-background",
+    "--gs-surface",
+    "--gs-raised",
+    "--gs-sunken",
+    "--gs-ink",
+    "--gs-ink-2",
+    "--gs-ink-3",
+    "--gs-rule",
+    "--gs-rule-2",
+    "--gs-control",
+    "--gs-accent",
+    "--gs-accent-soft",
+    "--gs-accent-ink",
+    "--gs-on-accent",
+    "--gs-focus",
+    "--gs-ai",
+    "--gs-ai-soft",
+    "--gs-ok",
+    "--gs-ok-soft",
+    "--gs-warn",
+    "--gs-warn-soft",
+    "--gs-danger",
+    "--gs-danger-soft",
+    "--gs-on-danger",
+    "--gs-primary",
+    "--gs-text",
+    "--gs-muted",
+    "--gs-border",
+    // Forme : rayons, ombres, polices.
+    "--gs-radius-sm",
+    "--gs-radius-md",
+    "--gs-radius-lg",
+    "--gs-radius-pill",
+    "--gs-shadow-sm",
+    "--gs-shadow-md",
+    "--gs-shadow-lg",
+    "--gs-font-ui",
+    "--gs-font-display",
+    "--gs-font-mono",
+  ];
+  // Valeur sûre : courte, sans séparateur de déclaration, bloc, commentaire, url() ni @.
+  var SAFE_VALUE = /^[^;{}<>\\@]{0,200}$/;
+  function applyCssVars(vars) {
+    if (!isObject(vars)) return;
+    CSS_VARS.forEach(function (name) {
+      var v = vars[name];
+      if (typeof v !== "string" || !SAFE_VALUE.test(v) || /url\(|\/\*|expression/i.test(v)) return;
+      // CSSOM : autorisé par la CSP (seuls les attributs style="" sont filtrés).
+      document.documentElement.style.setProperty(name, v);
+    });
+  }
+
   function applyState(state) {
+    applyCssVars(state.cssVars);
     el.props = state.props || {};
     el.data = state.data;
     el.user = state.user;
@@ -100,6 +166,7 @@
   function init(m, state) {
     manifest = m;
     pending = state;
+    applyCssVars(state.cssVars);
     var meta = document.createElement("meta");
     meta.httpEquiv = "Content-Security-Policy";
     meta.content = csp(m);
@@ -165,7 +232,10 @@
         return;
       }
       if (el) applyState(d.state);
-      else pending = d.state;
+      else {
+        pending = d.state;
+        applyCssVars(d.state.cssVars);
+      }
     } else if (d.type === "action" && el && (manifest.actions || []).indexOf(d.name) >= 0) {
       if (typeof el[d.name] === "function") el[d.name](d.payload);
     }

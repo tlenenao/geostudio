@@ -112,7 +112,7 @@ export function registerHeroWidget(): void {
                   backgroundSize: "cover",
                   backgroundPosition: "center",
                 }
-              : { backgroundColor: "var(--gs-color-primary)" }
+              : { backgroundColor: "var(--gs-primary)" }
           }
         >
           <h1 className="text-3xl font-bold">{props.title ?? ""}</h1>
@@ -122,7 +122,7 @@ export function registerHeroWidget(): void {
             // fixe pour un bouton lu sur le même fond variable que ci-dessus.
             <button
               type="button"
-              className="mt-2 w-fit rounded-[var(--gs-radius)] bg-white px-4 py-2 text-sm font-medium text-[var(--gs-color-primary)]" // gs-raw-color-ok: cf. commentaire ci-dessus
+              className="mt-2 w-fit rounded-[var(--gs-radius)] bg-white px-4 py-2 text-sm font-medium text-primary" // gs-raw-color-ok: cf. commentaire ci-dessus
               onClick={() => {
                 ctx.bus?.emit(ctx.widgetId ?? "", "cta", { widgetId: ctx.widgetId });
                 const href = props.ctaHref ?? "";

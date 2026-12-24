@@ -226,7 +226,7 @@ function LayerTimeFieldEditor({
   return (
     <NativeSelect
       aria-label={t("layersPanel.timeFieldAria")}
-      className="h-9 rounded border border-rule bg-surface text-xs w-auto"
+      className="h-control rounded border border-rule bg-surface text-xs w-auto"
       value={layer.timeField ?? ""}
       onChange={(e) => {
         const { timeField: _drop, ...rest } = layer;

@@ -211,3 +211,40 @@ test("ne vole pas le focus à un champ que la nouvelle page a déjà focalisé",
   await userEvent.click(screen.getByRole("link", { name: "go" }));
   expect(screen.getByLabelText("champ")).toHaveFocus();
 });
+
+test("T14 : la feuille de marque du tenant de /me est demandée au cœur (look posé au chargement)", async () => {
+  const { ConfigProvider } = await import("../ConfigContext");
+  const { loadTenantLook } = await import("../lib/theme");
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
+  render(
+    <ConfigProvider
+      config={{
+        coreUrl: "https://core.test",
+        oidcAuthority: "",
+        oidcClientId: "",
+        oidcRedirectUri: "",
+        authMode: "mock",
+      }}
+    >
+      <QueryClientProvider client={queryClient}>
+        <ItemClientProvider client={client}>
+          <MemoryRouter>
+            <AppLayout>
+              <div>content</div>
+            </AppLayout>
+          </MemoryRouter>
+        </ItemClientProvider>
+      </QueryClientProvider>
+    </ConfigProvider>,
+  );
+  try {
+    await vi.waitFor(() =>
+      expect(document.head.querySelector<HTMLLinkElement>("link[data-gs-tenant-look]")?.href).toBe(
+        "https://core.test/v1/looks/tenant-t1.css",
+      ),
+    );
+  } finally {
+    loadTenantLook("https://core.test", null);
+  }
+});

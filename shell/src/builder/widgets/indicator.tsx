@@ -426,9 +426,7 @@ export function registerIndicatorWidget(): void {
             hasGeometry={data.hasGeometry}
           />
           <div className="flex items-center gap-1">
-            <span className="text-2xl font-semibold text-[var(--gs-color-text)]">
-              {displayValue(value)}
-            </span>
+            <span className="text-2xl font-semibold text-text">{displayValue(value)}</span>
             {level && (
               <span
                 role="img"
@@ -441,11 +439,11 @@ export function registerIndicatorWidget(): void {
               />
             )}
           </div>
-          <span className="text-xs text-[var(--gs-color-muted)]">{String(props.label ?? "")}</span>
-          {badge && <span className="text-xs text-[var(--gs-color-muted)]">{badge}</span>}
+          <span className="text-xs text-muted">{String(props.label ?? "")}</span>
+          {badge && <span className="text-xs text-muted">{badge}</span>}
           {agg !== "count" && !exact && <SampleBadge data={data} />}
           {totalUnknown && (
-            <p role="status" className="text-xs text-[var(--gs-color-muted)]">
+            <p role="status" className="text-xs text-muted">
               {t("widgetData.sampledUnknownTotal", { count: data.records.length })}
             </p>
           )}

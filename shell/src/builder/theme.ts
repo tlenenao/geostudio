@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { CSSProperties } from "react";
 import type { Theme, ThemeColors } from "../api/types";
+import { bento as defaultLookTokens } from "../styles/tokens/build/resolved.json";
 
 // gs-raw-color-ok-begin: couleurs par défaut du thème d'APP (choisies par l'auteur, pas l'ambiance du studio)
 export const DEFAULT_THEME_COLORS: Required<ThemeColors> = {
@@ -20,52 +21,40 @@ export const DEFAULT_SPACE = "0.5rem";
 // Maps a sparse Theme onto the fixed set of --gs-* custom properties the
 // renderer applies on its root container, filling any absent field with its
 // documented default so widgets can always resolve every variable.
+// T15 : les couleurs d'auteur portent les noms sémantiques du contrat (--gs-primary, --gs-text…),
+// lus par les utilitaires Tailwind (bg-primary, text-text…). Les --gs-color-* restent posés comme
+// alias dépréciés du contrat SDK v1 (extensions tierces) ; plus aucun code du shell ne les lit
+// (gsColorGuard.test.ts).
 export function themeToCssVars(theme: Theme): CSSProperties {
   const colors = { ...DEFAULT_THEME_COLORS, ...theme.colors };
+  const names = Object.keys(DEFAULT_THEME_COLORS) as (keyof ThemeColors)[];
+  const semantic = Object.fromEntries(names.map((n) => [`--gs-${n}`, colors[n]]));
+  const legacy = Object.fromEntries(names.map((n) => [`--gs-color-${n}`, colors[n]]));
   return {
-    "--gs-color-primary": colors.primary,
-    "--gs-color-background": colors.background,
-    "--gs-color-surface": colors.surface,
-    "--gs-color-text": colors.text,
-    "--gs-color-muted": colors.muted,
-    "--gs-color-border": colors.border,
+    ...semantic,
+    ...legacy,
     "--gs-font": theme.font ?? DEFAULT_FONT,
     "--gs-radius": theme.radius ?? DEFAULT_RADIUS,
     "--gs-space": theme.space ?? DEFAULT_SPACE,
   } as CSSProperties;
 }
 
-// AUD-126 : les états ok/warn/danger/accent/ai suivent le fond de l'APP, pas l'ambiance du studio
-// (valeurs de styles/tokens.css, blocs clair et sombre) — sinon en studio sombre un message
-// d'erreur rose pâle tombait sur fond blanc (~2,6:1).
-// gs-raw-color-ok-begin: jetons sémantiques recopiés de tokens.css pour la toile d'app
-const SEMANTIC_LIGHT = {
-  "--gs-accent": "#0b6e77",
-  "--gs-accent-soft": "#d9ebec",
-  "--gs-accent-ink": "#07545b",
-  "--gs-ai": "#6a4c93",
-  "--gs-ai-soft": "#eae3f4",
-  "--gs-ok": "#2a6a50",
-  "--gs-ok-soft": "#ddeee5",
-  "--gs-warn": "#85600f",
-  "--gs-warn-soft": "#f7ebd1",
-  "--gs-danger": "#9a2c45",
-  "--gs-danger-soft": "#f7e1e6",
-};
-const SEMANTIC_DARK = {
-  "--gs-accent": "#4fb3bc",
-  "--gs-accent-soft": "#0f3238",
-  "--gs-accent-ink": "#7fd2d9",
-  "--gs-ai": "#ab8fd4",
-  "--gs-ai-soft": "#241a33",
-  "--gs-ok": "#63c295",
-  "--gs-ok-soft": "#11291f",
-  "--gs-warn": "#d9a441",
-  "--gs-warn-soft": "#2c2311",
-  "--gs-danger": "#e58098",
-  "--gs-danger-soft": "#2f161c",
-};
-// gs-raw-color-ok-end
+// AUD-126 : les états ok/warn/danger/accent/ai (et le texte qui s'y pose, l'anneau de focus)
+// suivent le fond de l'APP, pas l'ambiance du studio — sinon en studio sombre un message
+// d'erreur rose pâle tombait sur fond blanc (~2,6:1). Valeurs lues dans la sortie du générateur
+// (T10 : fin des 22 hex recopiés), pour le look par défaut : le look de la toile ne dépend pas
+// du réglage de l'utilisateur qui la regarde. Import nommé (en tête) : seul ce look entre dans le
+// bundle ; theme.test vérifie qu'il reste DEFAULT_LOOK.
+
+const APP_SEMANTIC = [
+  ...["accent", "accent-soft", "accent-ink", "on-accent", "focus"],
+  ...["ai", "ai-soft", "ok", "ok-soft", "warn", "warn-soft"],
+  ...["danger", "danger-soft", "on-danger"],
+].map((n) => `--gs-${n}` as const);
+const pick = (mode: Record<string, string>) =>
+  Object.fromEntries(APP_SEMANTIC.map((n) => [n, mode[n]]));
+const SEMANTIC_LIGHT = pick(defaultLookTokens.light);
+const SEMANTIC_DARK = pick(defaultLookTokens.dark);
 
 // P33.02 : la toile d'une app porte son propre thème (clair par défaut) ; les
 // classes sémantiques du shell (text-ink-2, bg-surface…) qui s'y trouvent

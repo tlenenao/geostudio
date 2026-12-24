@@ -83,3 +83,15 @@ test("D48 : le focus revient sur le déclencheur externe après une fermeture au
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(document.activeElement).toBe(trigger);
 });
+
+test("entrée animée sur les jetons de mouvement (T6), sans animation de sortie", () => {
+  render(
+    <Dialog open onOpenChange={() => {}} title="T">
+      <p>corps</p>
+    </Dialog>,
+  );
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveClass("data-[state=open]:animate-gs-enter");
+  // Pas de data-[state=closed]:animate-* : Radix Presence démonte alors sans attendre animationend.
+  expect(dialog.className).not.toMatch(/state=closed\]:animate/);
+});

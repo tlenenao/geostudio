@@ -110,7 +110,7 @@ export function Combobox({
           // ce menu déroulant simple reste ancré sous le champ sans se
           // replier au bord de la fenêtre — acceptable pour un premier jet.
           avoidCollisions={false}
-          className="w-[var(--radix-popover-trigger-width)] rounded-md border border-rule bg-raised p-1 shadow-md"
+          className="w-[var(--radix-popover-trigger-width)] rounded-md border border-rule bg-raised p-1 shadow-md data-[state=open]:animate-gs-enter"
         >
           {filtered.length === 0 ? (
             <p className="px-2 py-1.5 text-sm text-ink-3">{t("combobox.noResults")}</p>

@@ -24,5 +24,8 @@
     "lucide-static",
     // Dépendance transitive de maplibre-gl, importée par 3 tests (types de style).
     "@maplibre/maplibre-gl-style-spec",
+    // Dépendances de @tailwindcss/vite, importées par scripts/check-compiled-css.mjs (refonte UI).
+    "@tailwindcss/node",
+    "@tailwindcss/oxide",
   ],
 }

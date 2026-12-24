@@ -2,6 +2,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useMe } from "../api/hooks";
+import { useOptionalConfig } from "../ConfigContext";
+import { loadTenantLook } from "../lib/theme";
 import { TopBar } from "./chrome/TopBar";
 import { DomainBar } from "./chrome/DomainBar";
 import { BottomNav } from "./chrome/BottomNav";
@@ -31,6 +33,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const readOnly = capabilities?.readOnly === true;
   const tileset3dEnabled = capabilities?.tileset3dEnabled === true;
   const isExportRender = useIsExportRender();
+  // T14 : marque blanche du tenant (look `tenant-<id>` servi par le cœur) ; 404 = pas de marque.
+  const coreUrl = useOptionalConfig()?.coreUrl;
+  const tenantId = meQuery.data?.tenantId;
+  useEffect(() => {
+    if (coreUrl && tenantId) loadTenantLook(coreUrl, tenantId);
+  }, [coreUrl, tenantId]);
   const narrow = useNarrowViewport();
   const [paletteOpen, setPaletteOpen] = useState(false);
 

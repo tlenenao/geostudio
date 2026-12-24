@@ -208,6 +208,11 @@ PARITY: dict[str, tuple[str, object]] = {
     "health": ("excluded", "sonde d'infrastructure"),
     "instance": ("excluded", "configuration d'instance, lue par le shell"),
     "map-icons": ("excluded", "téléversement binaire : pas de canal MCP"),
+    "tenant": (
+        "excluded",
+        "marque blanche du tenant (T13) : réglage d'administration humain, pas un levier agent",
+    ),
+    "looks": ("excluded", "CSS statique de marque servi au navigateur (T13), pas une donnée"),
     "basemaps": (
         "excluded",
         "administration de fonds de carte par API ; lecture via le shell, pas de besoin agent",

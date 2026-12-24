@@ -86,6 +86,8 @@ export type LlmSettings = components["schemas"]["LlmSettingsRead"];
 
 /** `apiKey` absent = conserver la clé existante. */
 export type LlmSettingsWrite = components["schemas"]["LlmSettingsWrite"];
+/** Marque blanche du tenant (refonte UI T13/T14). */
+export type TenantBrand = components["schemas"]["TenantBrand"];
 
 export type UsageTask = components["schemas"]["UsageTaskRead"];
 

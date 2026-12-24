@@ -99,7 +99,7 @@ export function registerGalleryWidget(): void {
       }
       const items = query.data?.items ?? [];
       if (items.length === 0) {
-        return <p className="text-sm text-[var(--gs-color-muted)]">{t("widgetGallery.empty")}</p>;
+        return <p className="text-sm text-muted">{t("widgetGallery.empty")}</p>;
       }
       return (
         <div
@@ -110,7 +110,7 @@ export function registerGalleryWidget(): void {
             <a
               key={item.pk}
               href={`/public/items/${item.pk}`}
-              className="flex flex-col overflow-hidden rounded-[var(--gs-radius)] border border-[var(--gs-color-border)] bg-[var(--gs-color-surface)] text-inherit no-underline"
+              className="flex flex-col overflow-hidden rounded-[var(--gs-radius)] border border-border bg-surface text-inherit no-underline"
             >
               {item.thumbnailUrl ? (
                 <img
@@ -123,17 +123,17 @@ export function registerGalleryWidget(): void {
                   className="h-32 w-full object-cover"
                 />
               ) : (
-                <div className="h-32 w-full bg-[var(--gs-color-background)]" />
+                <div className="h-32 w-full bg-background" />
               )}
               <div className="flex flex-col gap-1 p-3">
-                <h3 className="text-sm font-semibold text-[var(--gs-color-text)]">{item.title}</h3>
-                <p className="text-xs text-[var(--gs-color-muted)]">{item.abstract}</p>
+                <h3 className="text-sm font-semibold text-text">{item.title}</h3>
+                <p className="text-xs text-muted">{item.abstract}</p>
                 {(item.keywords ?? []).length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {(item.keywords ?? []).map((k) => (
                       <span
                         key={k}
-                        className="rounded-full bg-[var(--gs-color-background)] px-2 py-0.5 text-xs text-[var(--gs-color-muted)]"
+                        className="rounded-full bg-background px-2 py-0.5 text-xs text-muted"
                       >
                         {k}
                       </span>

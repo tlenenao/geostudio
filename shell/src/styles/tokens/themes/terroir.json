@@ -1,0 +1,572 @@
+{
+  "$description": "Look « Terroir » (maquette p06-terroir) : sauge, sable et ocre, boutons pilule, grands rayons, titres Fraunces sur Nunito Sans.",
+  "primitive": {
+    "color": {
+      "terroir": {
+        "paper": {
+          "$value": "#fffcf6"
+        },
+        "sand-100": {
+          "$value": "#f6f1e6"
+        },
+        "sand-200": {
+          "$value": "#ede5d2"
+        },
+        "sand-250": {
+          "$value": "#ece4d0"
+        },
+        "sand-300": {
+          "$value": "#ddd2b8"
+        },
+        "sand-500": {
+          "$value": "#8a8063"
+        },
+        "ink-900": {
+          "$value": "#232a20"
+        },
+        "ink-700": {
+          "$value": "#3c4536"
+        },
+        "ink-600": {
+          "$value": "#566050"
+        },
+        "night-950": {
+          "$value": "#11160f"
+        },
+        "night-900": {
+          "$value": "#181f17"
+        },
+        "night-850": {
+          "$value": "#1f271d"
+        },
+        "night-800": {
+          "$value": "#283326"
+        },
+        "night-700": {
+          "$value": "#34412f"
+        },
+        "night-500": {
+          "$value": "#7d8a70"
+        },
+        "bone": {
+          "$value": "#ede8d8"
+        },
+        "bone-2": {
+          "$value": "#cfd2c0"
+        },
+        "bone-muted": {
+          "$value": "#adb8a2"
+        },
+        "sage-50": {
+          "$value": "#f1f5ec"
+        },
+        "sage-100": {
+          "$value": "#e2ebd8"
+        },
+        "sage-200": {
+          "$value": "#c8d8b8"
+        },
+        "sage-300": {
+          "$value": "#a6c093"
+        },
+        "sage-600": {
+          "$value": "#46693b"
+        },
+        "sage-700": {
+          "$value": "#3c5a35"
+        },
+        "sage-800": {
+          "$value": "#2e452a"
+        },
+        "sage-900": {
+          "$value": "#1f2f1d"
+        },
+        "sage-soft-d": {
+          "$value": "#2a3826"
+        },
+        "moss-300": {
+          "$value": "#9cc28a"
+        },
+        "ocre-100": {
+          "$value": "#f7e7c3"
+        },
+        "ocre-300": {
+          "$value": "#e8c070"
+        },
+        "ocre-700": {
+          "$value": "#7f5310"
+        },
+        "ocre-soft-d": {
+          "$value": "#352c18"
+        },
+        "clay-100": {
+          "$value": "#f4dcd0"
+        },
+        "clay-300": {
+          "$value": "#e0a58b"
+        },
+        "clay-700": {
+          "$value": "#8a3d26"
+        },
+        "clay-soft-d": {
+          "$value": "#3a2620"
+        },
+        "clay-ink-d": {
+          "$value": "#2a140c"
+        },
+        "water-100": {
+          "$value": "#d6eaf0"
+        },
+        "water-300": {
+          "$value": "#8cc0d2"
+        },
+        "water-500": {
+          "$value": "#3f8aa6"
+        },
+        "water-700": {
+          "$value": "#265f79"
+        },
+        "water-soft-d": {
+          "$value": "#1b3340"
+        },
+        "map-land": {
+          "$value": "#ebe4cf"
+        },
+        "map-alt": {
+          "$value": "#cfdcba"
+        },
+        "map-water": {
+          "$value": "#a9cfdc"
+        },
+        "map-road": {
+          "$value": "#fffcf6"
+        },
+        "map-land-d": {
+          "$value": "#202a1e"
+        },
+        "map-alt-d": {
+          "$value": "#2c3f2a"
+        },
+        "map-water-d": {
+          "$value": "#25475a"
+        },
+        "map-road-d": {
+          "$value": "#4a5844"
+        }
+      }
+    },
+    "font": {
+      "nunito-sans": {
+        "$value": "\"Nunito Sans Variable\", \"Segoe UI\", system-ui, sans-serif"
+      },
+      "fraunces": {
+        "$value": "\"Fraunces Variable\", \"Iowan Old Style\", Georgia, serif"
+      }
+    },
+    "duration": {
+      "150": {
+        "$value": "150ms"
+      },
+      "220": {
+        "$value": "220ms"
+      },
+      "360": {
+        "$value": "360ms"
+      }
+    },
+    "easing": {
+      "terroir-standard": {
+        "$value": "cubic-bezier(0.3, 0.7, 0.2, 1)"
+      },
+      "terroir-emphasized": {
+        "$value": "cubic-bezier(0.34, 1.45, 0.5, 1)"
+      }
+    }
+  },
+  "semantic": {
+    "color": {
+      "background": {
+        "$value": "{primitive.color.terroir.sand-100}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-900}"
+          }
+        }
+      },
+      "surface": {
+        "$value": "{primitive.color.terroir.paper}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-850}"
+          }
+        }
+      },
+      "raised": {
+        "$value": "{primitive.color.terroir.paper}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-800}"
+          }
+        }
+      },
+      "sunken": {
+        "$value": "{primitive.color.terroir.sand-250}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-950}"
+          }
+        }
+      },
+      "ink": {
+        "$value": "{primitive.color.terroir.ink-900}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.bone}"
+          }
+        }
+      },
+      "ink-2": {
+        "$value": "{primitive.color.terroir.ink-700}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.bone-2}"
+          }
+        }
+      },
+      "ink-3": {
+        "$value": "{primitive.color.terroir.ink-600}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.bone-muted}"
+          }
+        }
+      },
+      "rule": {
+        "$value": "{primitive.color.terroir.sand-300}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-700}"
+          }
+        }
+      },
+      "rule-2": {
+        "$value": "{primitive.color.terroir.sand-200}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-800}"
+          }
+        }
+      },
+      "control": {
+        "$value": "{primitive.color.terroir.sand-500}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-500}"
+          }
+        }
+      },
+      "accent": {
+        "$value": "{primitive.color.terroir.sage-700}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.sage-300}"
+          }
+        }
+      },
+      "accent-soft": {
+        "$value": "{primitive.color.terroir.sage-100}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.sage-soft-d}"
+          }
+        }
+      },
+      "accent-ink": {
+        "$value": "{primitive.color.terroir.sage-800}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.sage-200}"
+          }
+        }
+      },
+      "on-accent": {
+        "$value": "{primitive.color.terroir.paper}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.sage-900}"
+          }
+        }
+      },
+      "focus": {
+        "$value": "{primitive.color.terroir.water-500}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.ocre-300}"
+          }
+        }
+      },
+      "scrim": {
+        "$value": "{primitive.color.terroir.ink-900}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.night-950}"
+          }
+        }
+      },
+      "ai": {
+        "$value": "{primitive.color.terroir.water-700}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.water-300}"
+          }
+        }
+      },
+      "ai-soft": {
+        "$value": "{primitive.color.terroir.water-100}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.water-soft-d}"
+          }
+        }
+      },
+      "ok": {
+        "$value": "{primitive.color.terroir.sage-600}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.moss-300}"
+          }
+        }
+      },
+      "ok-soft": {
+        "$value": "{primitive.color.terroir.sage-50}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.sage-900}"
+          }
+        }
+      },
+      "warn": {
+        "$value": "{primitive.color.terroir.ocre-700}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.ocre-300}"
+          }
+        }
+      },
+      "warn-soft": {
+        "$value": "{primitive.color.terroir.ocre-100}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.ocre-soft-d}"
+          }
+        }
+      },
+      "danger": {
+        "$value": "{primitive.color.terroir.clay-700}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.clay-300}"
+          }
+        }
+      },
+      "danger-soft": {
+        "$value": "{primitive.color.terroir.clay-100}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.clay-soft-d}"
+          }
+        }
+      },
+      "on-danger": {
+        "$value": "{primitive.color.terroir.paper}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.clay-ink-d}"
+          }
+        }
+      },
+      "map-land": {
+        "$value": "{primitive.color.terroir.map-land}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.map-land-d}"
+          }
+        }
+      },
+      "map-alt": {
+        "$value": "{primitive.color.terroir.map-alt}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.map-alt-d}"
+          }
+        }
+      },
+      "map-water": {
+        "$value": "{primitive.color.terroir.map-water}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.map-water-d}"
+          }
+        }
+      },
+      "map-road": {
+        "$value": "{primitive.color.terroir.map-road}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.terroir.map-road-d}"
+          }
+        }
+      }
+    },
+    "shadow": {
+      "sm": {
+        "$value": "0 1px 2px rgba(60, 70, 40, 0.1), 0 4px 12px -4px rgba(60, 70, 40, 0.14)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -4px rgba(0, 0, 0, 0.4)"
+          }
+        }
+      },
+      "md": {
+        "$value": "0 2px 4px rgba(60, 70, 40, 0.08), 0 14px 32px -10px rgba(60, 70, 40, 0.26)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 32px -10px rgba(0, 0, 0, 0.55)"
+          }
+        }
+      },
+      "lg": {
+        "$value": "0 24px 56px -16px rgba(60, 70, 40, 0.4)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 24px 56px -16px rgba(0, 0, 0, 0.7)"
+          }
+        }
+      }
+    },
+    "radius": {
+      "sm": {
+        "$value": "8px"
+      },
+      "md": {
+        "$value": "12px"
+      },
+      "lg": {
+        "$value": "18px"
+      },
+      "pill": {
+        "$value": "999px"
+      }
+    },
+    "font": {
+      "ui": {
+        "$value": "{primitive.font.nunito-sans}"
+      },
+      "display": {
+        "$value": "{primitive.font.fraunces}"
+      },
+      "mono": {
+        "$value": "{primitive.font.plex-mono}"
+      },
+      "prose": {
+        "$value": "{primitive.font.fraunces}"
+      }
+    },
+    "type": {
+      "text-2xs": {
+        "$value": "0.6875rem"
+      },
+      "text-xs": {
+        "$value": "0.75rem"
+      },
+      "text-sm": {
+        "$value": "0.875rem"
+      },
+      "text-base": {
+        "$value": "1rem"
+      },
+      "text-lg": {
+        "$value": "1.1875rem"
+      },
+      "text-xl": {
+        "$value": "1.5rem"
+      },
+      "text-2xl": {
+        "$value": "2rem"
+      },
+      "heading-weight": {
+        "$value": "600"
+      },
+      "heading-tracking": {
+        "$value": "-0.01em"
+      },
+      "label-case": {
+        "$value": "none"
+      }
+    },
+    "motion": {
+      "duration-fast": {
+        "$value": "{primitive.duration.150}"
+      },
+      "duration-base": {
+        "$value": "{primitive.duration.220}"
+      },
+      "duration-slow": {
+        "$value": "{primitive.duration.360}"
+      },
+      "ease-standard": {
+        "$value": "{primitive.easing.terroir-standard}"
+      },
+      "ease-emphasized": {
+        "$value": "{primitive.easing.terroir-emphasized}"
+      }
+    },
+    "density": {
+      "control-h": {
+        "$value": "2.5rem"
+      },
+      "control-px": {
+        "$value": "1.125rem"
+      },
+      "gap": {
+        "$value": "1rem"
+      },
+      "panel-pad": {
+        "$value": "1.5rem"
+      }
+    },
+    "border": {
+      "width": {
+        "$value": "1px"
+      }
+    }
+  },
+  "component": {
+    "button": {
+      "radius": {
+        "$value": "{semantic.radius.pill}"
+      }
+    },
+    "field": {
+      "radius": {
+        "$value": "{semantic.radius.md}"
+      }
+    },
+    "card": {
+      "radius": {
+        "$value": "26px"
+      },
+      "shadow": {
+        "$value": "{semantic.shadow.sm}"
+      }
+    },
+    "dialog": {
+      "radius": {
+        "$value": "26px"
+      },
+      "shadow": {
+        "$value": "{semantic.shadow.lg}"
+      }
+    }
+  }
+}

@@ -432,7 +432,7 @@ export function AlertRuleEditor({
           <PercentileInput
             label={t("alertRule.percentileLabel")}
             value={p}
-            className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink"
+            className="h-control rounded border border-control bg-surface px-2 text-xs text-ink"
             onCommit={setP}
           />
         )}

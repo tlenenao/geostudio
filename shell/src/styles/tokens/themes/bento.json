@@ -1,0 +1,568 @@
+{
+  "$description": "Look « Bento » (maquette p05-bento) : tuiles très arrondies, ombres en couches avec filet, accent cobalt unique, Inter. Look par défaut.",
+  "primitive": {
+    "color": {
+      "bento": {
+        "0": {
+          "$value": "#ffffff"
+        },
+        "25": {
+          "$value": "#f3f3f6"
+        },
+        "50": {
+          "$value": "#ececf0"
+        },
+        "75": {
+          "$value": "#ebebf0"
+        },
+        "100": {
+          "$value": "#e2e2e8"
+        },
+        "500": {
+          "$value": "#80808e"
+        },
+        "600": {
+          "$value": "#5a5a66"
+        },
+        "700": {
+          "$value": "#3f3f4a"
+        },
+        "900": {
+          "$value": "#17171a"
+        },
+        "d0": {
+          "$value": "#0b0b0e"
+        },
+        "d25": {
+          "$value": "#101013"
+        },
+        "d50": {
+          "$value": "#17171b"
+        },
+        "d75": {
+          "$value": "#1e1e23"
+        },
+        "d100": {
+          "$value": "#222228"
+        },
+        "d200": {
+          "$value": "#2a2a31"
+        },
+        "d500": {
+          "$value": "#7a7a88"
+        },
+        "d600": {
+          "$value": "#a3a3af"
+        },
+        "d700": {
+          "$value": "#c9c9d3"
+        },
+        "d900": {
+          "$value": "#f3f3f5"
+        },
+        "accent": {
+          "$value": "#2a55d6"
+        },
+        "accent-hover": {
+          "$value": "#2047bb"
+        },
+        "accent-soft": {
+          "$value": "#e8eeff"
+        },
+        "accent-d": {
+          "$value": "#93acff"
+        },
+        "accent-hover-d": {
+          "$value": "#aabdff"
+        },
+        "accent-soft-d": {
+          "$value": "#1d2646"
+        },
+        "on-accent-d": {
+          "$value": "#0b1230"
+        },
+        "scrim": {
+          "$value": "#0f0f19"
+        },
+        "danger": {
+          "$value": "#b3261e"
+        },
+        "danger-soft": {
+          "$value": "#fdecea"
+        },
+        "danger-d": {
+          "$value": "#ff9a92"
+        },
+        "danger-soft-d": {
+          "$value": "#3a1714"
+        },
+        "on-danger-d": {
+          "$value": "#2a0907"
+        },
+        "ok": {
+          "$value": "#17693a"
+        },
+        "ok-soft": {
+          "$value": "#e3f4e8"
+        },
+        "ok-d": {
+          "$value": "#86d9a4"
+        },
+        "ok-soft-d": {
+          "$value": "#15281c"
+        },
+        "warn": {
+          "$value": "#7f4b00"
+        },
+        "warn-soft": {
+          "$value": "#fbf1e1"
+        },
+        "warn-d": {
+          "$value": "#f0c36f"
+        },
+        "warn-soft-d": {
+          "$value": "#2c2212"
+        },
+        "ai": {
+          "$value": "#59389f"
+        },
+        "ai-soft": {
+          "$value": "#f0ebfa"
+        },
+        "ai-d": {
+          "$value": "#bfa8f3"
+        },
+        "ai-soft-d": {
+          "$value": "#221a34"
+        },
+        "map-land": {
+          "$value": "#eef0e8"
+        },
+        "map-alt": {
+          "$value": "#e1e3da"
+        },
+        "map-water": {
+          "$value": "#bcd8ee"
+        },
+        "map-road": {
+          "$value": "#ffffff"
+        },
+        "map-land-d": {
+          "$value": "#1a1d1b"
+        },
+        "map-alt-d": {
+          "$value": "#232724"
+        },
+        "map-water-d": {
+          "$value": "#1d3447"
+        },
+        "map-road-d": {
+          "$value": "#34383a"
+        }
+      }
+    },
+    "font": {
+      "inter": {
+        "$value": "\"Inter Variable\", ui-sans-serif, system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif"
+      }
+    },
+    "duration": {
+      "150": {
+        "$value": "150ms"
+      },
+      "200": {
+        "$value": "200ms"
+      },
+      "250": {
+        "$value": "250ms"
+      }
+    },
+    "easing": {
+      "bento-standard": {
+        "$value": "cubic-bezier(0.22, 1, 0.36, 1)"
+      },
+      "bento-emphasized": {
+        "$value": "cubic-bezier(0.34, 1.45, 0.64, 1)"
+      }
+    }
+  },
+  "semantic": {
+    "color": {
+      "background": {
+        "$value": "{primitive.color.bento.25}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d0}"
+          }
+        }
+      },
+      "surface": {
+        "$value": "{primitive.color.bento.0}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d50}"
+          }
+        }
+      },
+      "raised": {
+        "$value": "{primitive.color.bento.0}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d75}"
+          }
+        }
+      },
+      "sunken": {
+        "$value": "{primitive.color.bento.50}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d25}"
+          }
+        }
+      },
+      "ink": {
+        "$value": "{primitive.color.bento.900}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d900}"
+          }
+        }
+      },
+      "ink-2": {
+        "$value": "{primitive.color.bento.700}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d700}"
+          }
+        }
+      },
+      "ink-3": {
+        "$value": "{primitive.color.bento.600}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d600}"
+          }
+        }
+      },
+      "rule": {
+        "$value": "{primitive.color.bento.100}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d200}"
+          }
+        }
+      },
+      "rule-2": {
+        "$value": "{primitive.color.bento.75}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d100}"
+          }
+        }
+      },
+      "control": {
+        "$value": "{primitive.color.bento.500}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.d500}"
+          }
+        }
+      },
+      "accent": {
+        "$value": "{primitive.color.bento.accent}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.accent-d}"
+          }
+        }
+      },
+      "accent-soft": {
+        "$value": "{primitive.color.bento.accent-soft}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.accent-soft-d}"
+          }
+        }
+      },
+      "accent-ink": {
+        "$value": "{primitive.color.bento.accent-hover}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.accent-hover-d}"
+          }
+        }
+      },
+      "on-accent": {
+        "$value": "{primitive.color.bento.0}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.on-accent-d}"
+          }
+        }
+      },
+      "scrim": {
+        "$value": "{primitive.color.bento.scrim}"
+      },
+      "ai": {
+        "$value": "{primitive.color.bento.ai}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.ai-d}"
+          }
+        }
+      },
+      "ai-soft": {
+        "$value": "{primitive.color.bento.ai-soft}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.ai-soft-d}"
+          }
+        }
+      },
+      "ok": {
+        "$value": "{primitive.color.bento.ok}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.ok-d}"
+          }
+        }
+      },
+      "ok-soft": {
+        "$value": "{primitive.color.bento.ok-soft}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.ok-soft-d}"
+          }
+        }
+      },
+      "warn": {
+        "$value": "{primitive.color.bento.warn}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.warn-d}"
+          }
+        }
+      },
+      "warn-soft": {
+        "$value": "{primitive.color.bento.warn-soft}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.warn-soft-d}"
+          }
+        }
+      },
+      "danger": {
+        "$value": "{primitive.color.bento.danger}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.danger-d}"
+          }
+        }
+      },
+      "danger-soft": {
+        "$value": "{primitive.color.bento.danger-soft}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.danger-soft-d}"
+          }
+        }
+      },
+      "on-danger": {
+        "$value": "{primitive.color.bento.0}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.on-danger-d}"
+          }
+        }
+      },
+      "map-land": {
+        "$value": "{primitive.color.bento.map-land}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.map-land-d}"
+          }
+        }
+      },
+      "map-alt": {
+        "$value": "{primitive.color.bento.map-alt}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.map-alt-d}"
+          }
+        }
+      },
+      "map-water": {
+        "$value": "{primitive.color.bento.map-water}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.map-water-d}"
+          }
+        }
+      },
+      "map-road": {
+        "$value": "{primitive.color.bento.map-road}",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "{primitive.color.bento.map-road-d}"
+          }
+        }
+      }
+    },
+    "shadow": {
+      "sm": {
+        "$value": "0 0 0 1px #e2e2e8, 0 1px 1px rgba(20, 20, 40, 0.04), 0 2px 4px rgba(20, 20, 40, 0.04), 0 8px 20px -8px rgba(20, 20, 40, 0.07)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 0 0 1px #2a2a31, 0 1px 1px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.35), 0 8px 20px -8px rgba(0, 0, 0, 0.45)"
+          }
+        }
+      },
+      "md": {
+        "$value": "0 0 0 1px #e2e2e8, 0 2px 2px rgba(20, 20, 40, 0.04), 0 6px 12px rgba(20, 20, 40, 0.04), 0 18px 36px -10px rgba(20, 20, 40, 0.12)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 0 0 1px #2a2a31, 0 2px 2px rgba(0, 0, 0, 0.35), 0 6px 12px rgba(0, 0, 0, 0.35), 0 18px 36px -10px rgba(0, 0, 0, 0.6)"
+          }
+        }
+      },
+      "lg": {
+        "$value": "0 0 0 1px #e2e2e8, 0 2px 4px rgba(20, 20, 40, 0.04), 0 12px 24px rgba(20, 20, 40, 0.07), 0 32px 64px -16px rgba(20, 20, 40, 0.12)",
+        "$extensions": {
+          "org.geostudio": {
+            "dark": "0 0 0 1px #2a2a31, 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 24px rgba(0, 0, 0, 0.45), 0 32px 64px -16px rgba(0, 0, 0, 0.6)"
+          }
+        }
+      }
+    },
+    "radius": {
+      "sm": {
+        "$value": "8px"
+      },
+      "md": {
+        "$value": "12px"
+      },
+      "lg": {
+        "$value": "20px"
+      },
+      "pill": {
+        "$value": "999px"
+      }
+    },
+    "font": {
+      "ui": {
+        "$value": "{primitive.font.inter}"
+      },
+      "display": {
+        "$value": "{primitive.font.inter}"
+      },
+      "mono": {
+        "$value": "{primitive.font.plex-mono}"
+      },
+      "prose": {
+        "$value": "{primitive.font.source-serif}"
+      }
+    },
+    "type": {
+      "text-2xs": {
+        "$value": "0.6875rem"
+      },
+      "text-xs": {
+        "$value": "0.75rem"
+      },
+      "text-sm": {
+        "$value": "0.8125rem"
+      },
+      "text-base": {
+        "$value": "0.9375rem"
+      },
+      "text-lg": {
+        "$value": "1.0625rem"
+      },
+      "text-xl": {
+        "$value": "1.375rem"
+      },
+      "text-2xl": {
+        "$value": "1.875rem"
+      },
+      "heading-weight": {
+        "$value": "680"
+      },
+      "heading-tracking": {
+        "$value": "-0.022em"
+      },
+      "label-case": {
+        "$value": "none"
+      }
+    },
+    "motion": {
+      "duration-fast": {
+        "$value": "{primitive.duration.150}"
+      },
+      "duration-base": {
+        "$value": "{primitive.duration.200}"
+      },
+      "duration-slow": {
+        "$value": "{primitive.duration.250}"
+      },
+      "ease-standard": {
+        "$value": "{primitive.easing.bento-standard}"
+      },
+      "ease-emphasized": {
+        "$value": "{primitive.easing.bento-emphasized}"
+      }
+    },
+    "density": {
+      "control-h": {
+        "$value": "2.5rem"
+      },
+      "control-px": {
+        "$value": "1rem"
+      },
+      "gap": {
+        "$value": "1rem"
+      },
+      "panel-pad": {
+        "$value": "1.25rem"
+      }
+    },
+    "border": {
+      "width": {
+        "$value": "1px"
+      }
+    }
+  },
+  "component": {
+    "button": {
+      "radius": {
+        "$value": "{semantic.radius.md}"
+      },
+      "weight": {
+        "$value": "550"
+      }
+    },
+    "field": {
+      "radius": {
+        "$value": "{semantic.radius.md}"
+      }
+    },
+    "card": {
+      "radius": {
+        "$value": "24px"
+      },
+      "shadow": {
+        "$value": "{semantic.shadow.sm}"
+      },
+      "border-width": {
+        "$value": "0px"
+      }
+    },
+    "dialog": {
+      "radius": {
+        "$value": "24px"
+      },
+      "shadow": {
+        "$value": "{semantic.shadow.lg}"
+      }
+    }
+  }
+}

@@ -155,6 +155,7 @@ uv run lint-imports                      # contrat de couches
 uv run python scripts/check_coverage.py coverage.xml .coverage-threshold
 cd ../shell
 npm run lint && npm run format:check
+npm run tokens                           # régénère styles/tokens/build/ (jetons, looks)
 node scripts/check-coverage.mjs coverage/coverage-summary.json \
   .coverage-threshold                    # nettoyer dist/ + dist-export/ avant
 uvx pre-commit run --all-files
@@ -193,11 +194,20 @@ Une ligne par chantier, **dans [`docs/superpowers/livre.md`](docs/superpowers/li
 
 ### Conventions tranchées (2026-09-01)
 
-- **Hauteur des contrôles de formulaire** : `h-9` par défaut (aligné
-  `Button size="default"`, `ui/kit/Input`/`Select`) ; `h-8` réservé aux
-  contextes explicitement denses, **gardé par `shell/src/test/hGuard.test.ts`**
-  (liste blanche : `Button` `sm`, `Avatar`, `indicator.tsx`) —
-  tout nouveau `h-8` hors liste fait échouer vitest (REV-285 b).
+- **Hauteur des contrôles de formulaire** (amendé 2026-12-24, refonte UI T7) : jeton
+  **`h-control`** (`--gs-control-h` : 36 px en densité normale, multiplié par
+  `data-density`, 44 px minimum sous `pointer: coarse`), carrés en `h-control w-control` ;
+  **`h-9` littéral interdit**, `h-8` réservé aux contextes explicitement denses — les deux
+  gardés par `shell/src/test/hGuard.test.ts`. Les échelles nommées générées (`control`,
+  `control-x`, `panel`, `stack`, formes) sont déclarées à tailwind-merge dans `cn()`
+  (`src/lib/utils.ts`) ; toute nouvelle échelle s'y ajoute.
+- **Jetons de design** : source unique `shell/src/styles/tokens/tokens.json` +
+  `themes/*.json` (Bento par défaut, Nordique, Terroir, geostudio hérité) ; `npm run tokens`
+  génère `styles/tokens/build/` ; ne jamais éditer `build/` ni écrire de valeur dans
+  `tokens.css` ; `npm run lint` refuse une sortie périmée (`build-tokens.mjs --check`), toute
+  fuite de style dans le CSS compilé (`check-compiled-css.mjs`, cliquet) et les `style={{}}`
+  littéraux (`eslint-rules/no-literal-style`). Marque blanche par tenant : `core/app/looks`,
+  `/admin/brand`.
 - **`<button>` natif vs `Button` du kit** : `Button` pour toute action
   autonome (variant selon son rôle) ; `<button>` natif réservé à un lien
   inline dans une phrase, ou une action répétée par ligne dans une liste

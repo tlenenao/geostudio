@@ -29,7 +29,7 @@
 // l'occurrence, ou sur la ligne immédiatement précédente. 6 fichiers du
 // dépôt portent une exception délibérée déjà revue en Tâche 31 (chrome
 // d'export/impression figé en blanc quel que soit le thème ; texte/bouton
-// à contraste fixe sur `--gs-color-primary`, la couleur configurable par
+// à contraste fixe sur `--gs-primary` (toile d'app), la couleur configurable par
 // l'auteur d'app, pas l'ambiance du studio) — le pragma y est déjà posé.
 //
 // REV-285(d) : les `.ts` sont scannés aussi (palettes de dataviz, thème
@@ -42,14 +42,19 @@ import { join, extname, relative } from "node:path";
 
 const ROOT = "src";
 
-// F06 : tous les préfixes de couleur Tailwind, pas seulement text/bg/border
-// (outline-blue-500 du sélecteur de la grille du builder était passé au travers).
+// F06 + G3 (refonte UI, 2026-12-24) : tous les préfixes qui prennent une couleur, pas seulement
+// text/bg/border — `outline-blue-500` passait jusque-là.
 const RAW_COLOR_RE =
-  /\b(text|bg|border|outline|ring|fill|stroke|divide|from|via|to|decoration|caret|placeholder|shadow)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
+  /\b(text|bg|border|outline|ring-offset|ring|shadow|fill|stroke|divide|from|via|to|decoration|caret|accent|placeholder)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|fuchsia|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
 
 // Couleurs hexadécimales littérales entre guillemets (dataviz, MapLibre) : à lire
 // depuis un jeton --gs-* (lib/theme.ts readToken) ou à justifier par le pragma.
 const HEX_COLOR_RE = /["'`]#[0-9a-fA-F]{3,8}["'`]/;
+
+// G3 : style arbitraire qui court-circuite les jetons (couleur, rayon, ombre, mouvement).
+// `rounded-[var(--gs-…)]` et `shadow-[var(--gs-…)]` restent permis : ils lisent un jeton.
+const ARBITRARY_STYLE_RE =
+  /-\[#[0-9a-fA-F]|\brounded(-[a-z]+)?-\[(?!var\()|\bshadow-\[(?!var\()|\bduration-\d|\bease-\[/;
 
 // (?!-) : les marqueurs de région -begin/-end ne sont pas des pragmas de ligne.
 const PRAGMA_RE = /gs-raw-color-ok(?!-)/;
@@ -112,7 +117,8 @@ export function findOffendersInSource(content, file) {
       return;
     }
     if (regionStart >= 0) return;
-    if (!RAW_COLOR_RE.test(line) && !HEX_COLOR_RE.test(line)) return;
+    if (!RAW_COLOR_RE.test(line) && !HEX_COLOR_RE.test(line) && !ARBITRARY_STYLE_RE.test(line))
+      return;
     const coveredBySameLine = PRAGMA_RE.test(line);
     const prevLineTrimmed = index > 0 ? lines[index - 1].trim() : "";
     const coveredByPrecedingLine =
@@ -142,7 +148,7 @@ export function main() {
     );
     offenders.forEach((o) => console.error(`  ${o}`));
     console.error(
-      "\nUtiliser un token sémantique (--gs-color-*) au lieu d'une classe littérale, ou " +
+      "\nUtiliser un token sémantique (--gs-*) au lieu d'une classe littérale, ou " +
         "documenter l'exception avec `// gs-raw-color-ok: <raison>` sur la même ligne " +
         "ou la ligne précédente si l'exception est délibérée et revue.",
     );

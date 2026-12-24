@@ -45,7 +45,7 @@ export function CreateHarvestSourcePanel({ onClose }: { onClose: () => void }) {
         <label className="flex flex-col gap-1 text-sm text-ink">
           {t("catalog.typeLabel")}
           <NativeSelect
-            className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+            className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
             value={type}
             onChange={(e) => {
               const next = e.target.value as HarvestSourceType;
@@ -71,7 +71,7 @@ export function CreateHarvestSourcePanel({ onClose }: { onClose: () => void }) {
         <label className="flex flex-col gap-1 text-sm text-ink">
           {t("harvest.columnMode")}
           <NativeSelect
-            className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+            className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
             value={mode}
             onChange={(e) => setMode(e.target.value as "reference" | "copy")}
           >

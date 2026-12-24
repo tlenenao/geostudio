@@ -59,7 +59,7 @@ export default function LayerSldImport({
         {!known && (
           <NativeSelect
             aria-label={t("layersPanel.sldGeometryAria")}
-            className="h-9 w-auto rounded border border-rule bg-surface text-xs"
+            className="h-control w-auto rounded border border-rule bg-surface text-xs"
             value={chosen}
             onChange={(e) => setChosen(e.target.value as GeometryKind)}
           >

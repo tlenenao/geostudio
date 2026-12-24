@@ -12,6 +12,7 @@ import { useVariableDefs } from "../VariablesContext";
 import {
   frameManifest,
   parseFrameMessage,
+  SANDBOX_CSS_VARS,
   SANDBOX_FRAME_PATH,
   sandboxProtocol,
   type FrameState,
@@ -33,10 +34,23 @@ function frameData(d: WidgetContext["data"]) {
   return { loading, error, records, total, stale };
 }
 
-/** `crossFilter` n'est passé qu'au protocole v2 (P08) : l'état v1 reste celui du contrat gelé. */
+/** Valeurs résolues (look, thème de l'app, mode) des variables de la liste blanche, lues sur
+ *  l'élément de l'iframe : elles héritent de la racine de la toile et du document. */
+export function readCssVars(from: Element): Record<string, string> {
+  const cs = getComputedStyle(from);
+  const out: Record<string, string> = {};
+  for (const name of SANDBOX_CSS_VARS) {
+    const v = cs.getPropertyValue(name).trim();
+    if (v) out[name] = v;
+  }
+  return out;
+}
+
 export function toFrameState(
   props: Record<string, unknown>,
   ctx: WidgetContext,
+  cssVars: Record<string, string> = {},
+  /** Passé au protocole v2 seulement (P08) : l'état v1 reste celui du contrat gelé. */
   crossFilter?: unknown,
 ): FrameState {
   return JSON.parse(
@@ -46,6 +60,7 @@ export function toFrameState(
       user: ctx.user,
       variables: ctx.variables ?? {},
       theme: ctx.theme,
+      cssVars,
       mode: ctx.mode,
       breakpoint: ctx.breakpoint,
       ...(crossFilter === undefined ? {} : { crossFilter }),
@@ -125,6 +140,8 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
       recent.push(now);
       return true;
     };
+    const liveVars = () => (frameRef.current ? readCssVars(frameRef.current) : {});
+    const [, setLookTick] = useState(0);
     const mountTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [failed, setFailed] = useState(false);
 
@@ -146,7 +163,12 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             clearTimeout(mountTimer.current);
             mountTimer.current = setTimeout(() => setFailed(true), MOUNT_TIMEOUT_MS);
             {
-              const state = toFrameState(live.current.props, c, live.current.crossFilter);
+              const state = toFrameState(
+                live.current.props,
+                c,
+                liveVars(),
+                live.current.crossFilter,
+              );
               lastState.current = JSON.stringify(state);
               win.postMessage({ gs, type: "init", manifest: shape, state }, "*");
             }
@@ -213,10 +235,27 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
       };
     }, []);
 
+    // Changement de look/thème/densité (attributs ou style de la racine) : renvoi à chaud.
+    useEffect(() => {
+      const observer = new MutationObserver(() => setLookTick((n) => n + 1));
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: [
+          "data-theme",
+          "data-look",
+          "data-density",
+          "data-motion",
+          "class",
+          "style",
+        ],
+      });
+      return () => observer.disconnect();
+    }, []);
+
     useEffect(() => {
       const win = frameRef.current?.contentWindow;
       if (initedRef.current && win) {
-        const state = toFrameState(props, ctx, crossFilter);
+        const state = toFrameState(props, ctx, liveVars(), crossFilter);
         const serialized = JSON.stringify(state);
         if (serialized === lastState.current) return;
         lastState.current = serialized;

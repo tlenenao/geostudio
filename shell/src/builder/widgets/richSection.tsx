@@ -37,17 +37,12 @@ export function registerRichSectionWidget(): void {
       const markdown = props.markdown ?? "";
       if (!markdown.trim()) {
         return ctx.mode === "edit" ? (
-          <p className="text-xs text-[var(--gs-color-muted)]">
-            {t("widgetRichSection.emptyState")}
-          </p>
+          <p className="text-xs text-muted">{t("widgetRichSection.emptyState")}</p>
         ) : null;
       }
       const html = sanitizeMarkdown(markdown);
       return (
-        <div
-          className="prose max-w-none text-[var(--gs-color-text)]"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
+        <div className="prose max-w-none text-text" dangerouslySetInnerHTML={{ __html: html }} />
       );
     },
   });

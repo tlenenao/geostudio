@@ -219,6 +219,7 @@ COMPARED_TABLES = {
     "submission_tokens",
     "submissions",
     "tenant_basemaps",
+    "tenant_brands",
     "tenant_limits",
     "tenant_llm_settings",
     "tenants",

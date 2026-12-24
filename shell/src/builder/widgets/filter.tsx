@@ -36,10 +36,10 @@ export function registerFilterWidget(): void {
     Component: ({ props, ctx }) => {
       const field = String(props.field ?? "");
       return (
-        <label className="flex flex-col gap-1 text-sm text-[var(--gs-color-text)]">
+        <label className="flex flex-col gap-1 text-sm text-text">
           {String(props.label ?? "Filtrer")}
           <Input
-            className="border-[var(--gs-color-border)]"
+            className="border-border"
             onChange={(e) => {
               const value = e.target.value;
               ctx.bus?.emit(ctx.widgetId ?? "", "changed", field ? { [field]: value } : {});

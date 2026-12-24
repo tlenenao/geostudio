@@ -14,7 +14,7 @@ import "../../i18n/domains/misc";
 // i18n-ok: identifiant de gabarit, pas un texte
 const EXAMPLE_TEMPLATE = "tableau-de-bord-territorial";
 const LINK_CLASS =
-  "inline-flex h-9 items-center justify-center rounded-md border border-control px-3 text-sm text-ink";
+  "inline-flex h-control items-center justify-center rounded-md border border-control px-3 text-sm text-ink";
 
 export function StartPanel() {
   const navigate = useNavigate();

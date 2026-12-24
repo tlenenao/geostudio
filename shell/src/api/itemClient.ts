@@ -14,6 +14,7 @@ import { createImpactMethods } from "./domains/impact";
 import { createDatasetsMethods } from "./domains/datasets";
 import { createIdentityMethods } from "./domains/identity";
 import { createApiKeysMethods } from "./domains/apiKeys";
+import { createTenantBrandMethods } from "./domains/tenantBrand";
 import { createLlmGovernanceMethods } from "./domains/llmGovernance";
 import { createNotificationsMethods } from "./domains/notifications";
 import { createLiveMethods } from "./domains/live";
@@ -42,6 +43,7 @@ export function createItemClient(opts: {
   return {
     ...createIdentityMethods(base),
     ...createApiKeysMethods(base),
+    ...createTenantBrandMethods(base),
     ...createLlmGovernanceMethods(base),
     ...createNotificationsMethods(base),
     ...createLiveMethods(base),

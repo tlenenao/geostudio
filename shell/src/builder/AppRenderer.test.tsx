@@ -229,9 +229,11 @@ test("applies theme CSS variables on the root container, falling back to default
   const cfg: AppConfig = { ...config, theme: { colors: { primary: "#ff0000" } } };
   const { container } = render(<AppRenderer config={cfg} mode="runtime" />, { wrapper: Wrapper });
   const root = container.firstChild as HTMLElement;
+  expect(root.style.getPropertyValue("--gs-primary")).toBe("#ff0000");
+  expect(root.style.getPropertyValue("--gs-background")).toBe("#ffffff"); // default, untouched
+  // alias déprécié du contrat SDK v1, toujours posé pour les extensions tierces
   expect(root.style.getPropertyValue("--gs-color-primary")).toBe("#ff0000");
-  expect(root.style.getPropertyValue("--gs-color-background")).toBe("#ffffff"); // default, untouched
-  expect(root).toHaveClass("bg-[var(--gs-color-background)]");
+  expect(root).toHaveClass("bg-background");
   expect(root).toHaveClass("font-[var(--gs-font)]");
 });
 

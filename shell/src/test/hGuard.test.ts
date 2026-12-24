@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+// Refonte UI (T7, 2026-12-24) : la hauteur par défaut d'un contrôle est le jeton `h-control`
+// (--gs-control-h : 36 px en densité normale, multiplié par data-density, 44 px minimum au
+// doigt). `h-9` littéral est interdit : il ignorerait densité et cible tactile.
 // REV-285(b) : `h-8` réservé aux contextes denses documentés (convention CLAUDE.md 2026-09-01).
 // REV-323 (lot C) : le garde couvre aussi les `.ts` (classes composées en code) et
 // l'allowlist ne dispense plus un fichier entier mais UN fragment précis par fichier.
@@ -36,4 +39,9 @@ test("chaque dispense documente un fragment réellement présent (pas de dispens
     ([file, fragment]) => !readFileSync(file, "utf8").includes(fragment),
   );
   expect(dead).toEqual([]);
+});
+
+test("aucun h-9 littéral : les contrôles lisent le jeton h-control (T7)", () => {
+  const offenders = walk("src").filter((f) => /\bh-9\b/.test(readFileSync(f, "utf8")));
+  expect(offenders).toEqual([]);
 });

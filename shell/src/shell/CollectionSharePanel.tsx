@@ -90,7 +90,7 @@ export function CollectionSharePanel({
                 </label>
                 <NativeSelect
                   aria-label={t("sharePanel.roleAria", { group: g.title })}
-                  className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+                  className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
                   disabled={!roles[g.id]}
                   value={roles[g.id] ?? "viewer"}
                   onChange={(e) => setRoles((r) => ({ ...r, [g.id]: e.target.value as ShareRole }))}

@@ -41,6 +41,7 @@ export const DECLARATION = {
     "/admin/webhooks",
     "/admin/compliance",
     "/admin/copilot",
+    "/admin/brand",
     "/collect/:token",
     "/embed/:token",
     "/public",

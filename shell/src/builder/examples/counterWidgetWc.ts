@@ -14,6 +14,8 @@ export class GsCounter extends LitElement {
     count: { state: true },
   };
 
+  // T12 : uniquement des variables du contrat public (SANDBOX_CSS_VARS), sans repli codé en dur :
+  // le shell les définit toujours (look à la racine, thème d'app sur la toile).
   static styles = css`
     :host {
       display: flex;
@@ -22,19 +24,20 @@ export class GsCounter extends LitElement {
       align-items: center;
       justify-content: center;
       gap: 0.25rem;
-      font-family: var(--gs-font, system-ui, sans-serif);
+      font-family: var(--gs-font);
     }
     span {
       font-size: 1.5rem;
       font-weight: 600;
-      color: var(--gs-color-text, #0f172a);
+      color: var(--gs-text);
     }
     button {
-      border: 1px solid var(--gs-color-border, #cbd5e1);
-      border-radius: var(--gs-radius, 0.375rem);
+      border: 1px solid var(--gs-border);
+      border-radius: var(--gs-radius);
       padding: 0.25rem 0.5rem;
       font-size: 0.875rem;
-      background: var(--gs-color-surface, #f8fafc);
+      background: var(--gs-surface);
+      color: inherit;
       cursor: pointer;
     }
   `;

@@ -93,7 +93,7 @@ test("positions items at the active breakpoint and exposes data hooks", () => {
 
 test("the canvas backdrop uses the surface theme token", () => {
   const { container } = renderCanvas();
-  expect(container.firstChild).toHaveClass("bg-[var(--gs-color-surface)]");
+  expect(container.firstChild).toHaveClass("bg-surface");
 });
 
 test("the move handle nudges the item left, down and up by one cell", async () => {
@@ -176,4 +176,10 @@ test("REV-285 h : supprimer le 1er widget ne renumérote pas le suivant (nom acc
     />,
   );
   expect(screen.getByRole("button", { name: "Sélectionner text 2" })).toBeInTheDocument();
+});
+
+test("le contour de sélection suit l'accent du thème, pas une couleur de palette (G3)", () => {
+  const { container } = renderCanvas({ selectedId: "a" });
+  expect(container.querySelector('[data-col="0"]')).toHaveClass("outline-accent");
+  expectTokenizedClasses(container as HTMLElement);
 });

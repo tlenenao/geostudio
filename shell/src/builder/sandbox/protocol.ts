@@ -17,6 +17,65 @@ export function sandboxProtocol(m: { sdkVersion?: number }): SandboxProtocol {
 }
 export const SANDBOX_FRAME_PATH = "sandbox/frame.html";
 
+/** Contrat CSS public du SDK (T12) : les seules variables `--gs-*` garanties aux extensions, de
+ *  confiance (héritées à travers le shadow DOM) comme isolées (relayées à la frame : les variables
+ *  ne traversent pas une iframe, le pont les repose sur son `:root`). Versionné avec le contrat DOM
+ *  (`SDK_VERSION`) : ajout seulement, tout retrait ou changement de sens ouvre une v2. Documenté
+ *  dans docs/guides/2026-07-13-ecrire-un-widget-web-component.md. cssContract.test.ts vérifie la parité
+ *  avec `CSS_VARS` de bridge.js, avec resolved.json (tout jeton est classé) et avec le guide. */
+export const SANDBOX_CSS_VARS = [
+  // Thème d'app de l'auteur (historique) ; --gs-color-* = alias dépréciés.
+  "--gs-color-primary",
+  "--gs-color-background",
+  "--gs-color-surface",
+  "--gs-color-text",
+  "--gs-color-muted",
+  "--gs-color-border",
+  "--gs-font",
+  "--gs-radius",
+  "--gs-space",
+  // Couleurs sémantiques (look, ambiance, marque du tenant, thème d'app).
+  "--gs-background",
+  "--gs-surface",
+  "--gs-raised",
+  "--gs-sunken",
+  "--gs-ink",
+  "--gs-ink-2",
+  "--gs-ink-3",
+  "--gs-rule",
+  "--gs-rule-2",
+  "--gs-control",
+  "--gs-accent",
+  "--gs-accent-soft",
+  "--gs-accent-ink",
+  "--gs-on-accent",
+  "--gs-focus",
+  "--gs-ai",
+  "--gs-ai-soft",
+  "--gs-ok",
+  "--gs-ok-soft",
+  "--gs-warn",
+  "--gs-warn-soft",
+  "--gs-danger",
+  "--gs-danger-soft",
+  "--gs-on-danger",
+  "--gs-primary",
+  "--gs-text",
+  "--gs-muted",
+  "--gs-border",
+  // Forme : rayons, ombres, polices.
+  "--gs-radius-sm",
+  "--gs-radius-md",
+  "--gs-radius-lg",
+  "--gs-radius-pill",
+  "--gs-shadow-sm",
+  "--gs-shadow-md",
+  "--gs-shadow-lg",
+  "--gs-font-ui",
+  "--gs-font-display",
+  "--gs-font-mono",
+] as const;
+
 export type FrameManifest = {
   moduleUrl: string;
   integrity: string | null;
@@ -33,6 +92,8 @@ export type FrameState = {
   user?: { name: string };
   variables: Record<string, unknown>;
   theme?: unknown;
+  /** Valeurs résolues des variables de SANDBOX_CSS_VARS (additif, protocole v1). */
+  cssVars?: Record<string, string>;
   mode: "edit" | "preview" | "runtime";
   breakpoint?: string;
   /** v2 seulement : filtrage croisé courant, déjà soumis à `selection.consumes`. */

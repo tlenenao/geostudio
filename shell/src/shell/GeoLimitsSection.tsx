@@ -79,7 +79,7 @@ export function GeoLimitsSection({ collectionId }: { collectionId: string }) {
       <label className="flex flex-col gap-1 text-sm text-ink">
         {t("geoLimits.groupLabel")}
         <NativeSelect
-          className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+          className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
           value={groupId}
           onChange={(e) => setGroupId(e.target.value)}
         >
