@@ -30,8 +30,8 @@ from pydantic import (
 Mode = Literal["light", "dark"]
 Resolved = dict[str, dict[str, str]]
 
-# ponytail: copie figée du look par défaut ; à régénérer depuis resolved.json du shell quand
-# le générateur y aura migré (T1) — test_looks_brand.py vérifie déjà la parité avec tokens.css.
+# Copie du look `geostudio` de shell/src/styles/tokens/build/resolved.json (le cœur ne lit pas
+# l'arbre du shell à l'exécution) ; test_looks_brand.py garde la parité exacte.
 BASE: Resolved = json.loads((Path(__file__).parent / "base_look.json").read_text("utf-8"))
 
 
@@ -69,6 +69,7 @@ class NeutralPalette(BaseModel):
     s300: HexColor = Field(alias="300")
     s400: HexColor = Field(alias="400")
     s500: HexColor = Field(alias="500")
+    s550: HexColor = Field(alias="550")
     s600: HexColor = Field(alias="600")
     s700: HexColor = Field(alias="700")
     s800: HexColor = Field(alias="800")
@@ -159,7 +160,7 @@ NEUTRAL_MAP: dict[str, tuple[str, str]] = {
     "ink-3": ("s600", "s400"),
     "rule": ("s200", "s800"),
     "rule-2": ("s150", "s820"),
-    "control": ("s500", "s500"),
+    "control": ("s500", "s550"),
     "on-accent": ("s0", "s1000"),
     "scrim": ("s950", "s950"),
     "on-danger": ("s0", "s1000"),

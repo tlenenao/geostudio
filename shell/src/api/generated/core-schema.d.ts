@@ -7554,6 +7554,8 @@ export interface components {
             400: string;
             /** 500 */
             500: string;
+            /** 550 */
+            550: string;
             /** 600 */
             600: string;
             /** 700 */

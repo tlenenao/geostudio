@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Marque blanche (T13) : schéma typé, contraste AA, CSS déterministe, refus d'injection."""
 
-import re
+import json
 from pathlib import Path
 
 import pytest
@@ -9,38 +9,12 @@ from pydantic import ValidationError
 
 from app.looks.brand import BASE, TenantBrand, contrast_failures, render_css, resolve
 
-TOKENS_CSS = Path(__file__).resolve().parents[2] / "shell" / "src" / "styles" / "tokens.css"
+TOKENS = Path(__file__).resolve().parents[2] / "shell" / "src" / "styles" / "tokens"
+_PRIMITIVES = json.loads((TOKENS / "tokens.json").read_text("utf-8"))["primitive"]["color"]
 
 # Palettes du look par défaut (tokens.json du shell) : une marque qui les reprend = le défaut.
-GEOSTUDIO_ACCENT = {
-    "100": "#d9ebec",
-    "300": "#7fd2d9",
-    "400": "#4fb3bc",
-    "600": "#0b6e77",
-    "700": "#07545b",
-    "900": "#0f3238",
-}
-GEOSTUDIO_NEUTRAL = {
-    "0": "#ffffff",
-    "25": "#fbfcfb",
-    "50": "#eff2f1",
-    "75": "#e7eeec",
-    "100": "#e4e9e7",
-    "150": "#e2e8e6",
-    "200": "#cfd8d6",
-    "300": "#afc0c2",
-    "400": "#8a9ca1",
-    "500": "#76868c",
-    "600": "#56666c",
-    "700": "#3b4c54",
-    "800": "#243339",
-    "820": "#1a272c",
-    "840": "#182629",
-    "860": "#16232a",
-    "900": "#101a1e",
-    "950": "#0e1a20",
-    "1000": "#0a1316",
-}
+GEOSTUDIO_ACCENT = {k: v["$value"] for k, v in _PRIMITIVES["brand"].items()}
+GEOSTUDIO_NEUTRAL = {k: v["$value"] for k, v in _PRIMITIVES["neutral"].items()}
 # Cobalt (look « Cadastre » du prototype), contrasté sur les neutres par défaut.
 COBALT = {
     "100": "#dde5fb",
@@ -61,23 +35,10 @@ def test_default_palettes_and_scales_reproduce_the_base_look_exactly():
     assert resolve(doc) == BASE
 
 
-def test_base_look_matches_shell_tokens_css():
-    """Dérive : la copie figée du cœur suit les couleurs réelles du shell (tokens.css)."""
-    css = TOKENS_CSS.read_text("utf-8")
-    light = dict(
-        re.findall(r"(--gs-[\w-]+):\s*(#[0-9a-f]{6});", css.split(":root {")[1].split("}")[0])
-    )
-    dark = dict(
-        re.findall(
-            r"(--gs-[\w-]+):\s*(#[0-9a-f]{6});",
-            css.split(':root[data-theme="dark"] {')[1].split("}")[0],
-        )
-    )
-    assert len(light) >= 29 and len(dark) >= 29
-    assert {k: BASE["light"][k] for k in light} == light
-    # Seul écart assumé (étude d'abstraction §2, règle 2) : --gs-control sombre.
-    assert dark.pop("--gs-control") == "#667a80" and BASE["dark"]["--gs-control"] == "#76868c"
-    assert {k: BASE["dark"][k] for k in dark} == dark
+def test_base_look_matches_shell_resolved_json():
+    """Dérive : la copie du cœur est exactement le look `geostudio` résolu par le shell."""
+    resolved = json.loads((TOKENS / "build" / "resolved.json").read_text("utf-8"))
+    assert BASE == resolved["geostudio"]
 
 
 def test_brand_overrides_accent_and_shape_tokens():
