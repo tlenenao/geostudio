@@ -170,6 +170,23 @@ def test_jobs_budget_is_shared_with_rest_under_postgres(one_job_per_minute, monk
     assert "[429]" in err
 
 
+@pytest.fixture()
+def one_discovery_per_minute(monkeypatch):
+    from app.ratelimit import limiter
+
+    monkeypatch.setitem(
+        limiter._BUDGETS, "discovery", 1
+    )  # avant `app_client` (copie à la création)
+
+
+def test_search_stac_is_rate_limited_on_the_discovery_budget(one_discovery_per_minute, app_client):  # noqa: F811
+    """REV-571 : sans consume_budget l'outil MCP contournait le budget de GET /stac/search."""
+    with app_client:
+        call_tool(app_client, "search_stac", {"limit": 1})
+        err = call_tool_expecting_error(app_client, "search_stac", {"limit": 1})
+    assert "[429]" in err
+
+
 def test_search_stac_includes_the_raster_collection_when_enabled(app_client, monkeypatch):  # noqa: F811
     """Suivi revue t10 : comme GET /stac/search, la source raster est interrogée si la
     capacité est active (aucun raster ici : la recherche aboutit, rien de plus)."""
