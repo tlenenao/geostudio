@@ -1,7 +1,8 @@
-# ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition)
+# ADR 0047 — Registre local d'extensions et signature des manifestes tiers
 
-- Statut : **proposée** (2026-12-23), à arbitrer par Tanguy. Ne change aucun code. Les questions ouvertes sont
-  listées en fin de document.
+- Statut : **acceptée (2026-12-24, décision de Tanguy)**. Proposée le 2026-12-23. Les questions ouvertes sont
+  tranchées en fin de document (« Questions tranchées »), ainsi que les précisions apportées à l'écriture de la spec
+  `docs/superpowers/specs/2026-12-24-sp-registre-extensions-design.md`. Ne change aucun code par lui-même.
 - Source : ADR 0042 § 8 (« place de marché ou registre public de composants », « signature des manifestes tiers »,
   renvoyés hors C0) ; tâche P09 du plan `docs/superpowers/plans/2026-12-22-post-nuit-consolidation-v1.md`.
 - Complète l'ADR 0031 (sandbox, réseau, mode de confiance, SRI), dont les points 1 à 4 restent en vigueur, et
@@ -88,7 +89,7 @@ Le navigateur continue de vérifier le SRI. Le cœur enregistre l'identifiant de
 « signé » est **recalculé à la lecture** contre la liste courante de l'opérateur, sur le patron
 d'`effective_isolation` : une clé retirée rend aussitôt la ligne « non signée ».
 
-## Décision proposée
+## Décision (proposée le 2026-12-23, acceptée le 2026-12-24 avec les précisions de fin de document)
 
 1. **R1 + S1**, publiés en préversion (`x-experimental`, comme `/v1/extensions*`, ADR 0030).
 2. **Paquet** : `POST /v1/extensions/packages` (multipart) avec `manifest` (le JSON d'`ExtensionCreate`, sans
@@ -108,7 +109,7 @@ d'`effective_isolation` : une clé retirée rend aussitôt la ligne « non sign�
    cette origine, ce qui revient à faire confiance à **tous** les paquets téléversés. Le guide le dit.
 5. **Affichage** : l'admin des extensions et le panneau de montage `compose_ui` affichent « éditeur vérifié : <nom> »
    ou « non signé », à côté de « accessibilité non vérifiée » (ADR 0042 § 7).
-6. **Outil d'éditeur** : un script `scripts/extensions/sign_package.py` (génération de clé, signature), avec la même
+6. **Outil d'éditeur** : un script (chemin précisé en fin de document : `core/scripts/sign_extension_package.py`) (génération de clé, signature), avec la même
    canonisation que le cœur et un test croisé. Pas de CLI publiée à part.
 7. **Exclus** : R2 et R3 (aucun éditeur tiers n'existe ; à rouvrir quand il y en aura), S2 (dépendance nouvelle sans
    besoin démontré), quotas CPU/mémoire (ADR 0031 § 6), migration des lignes existantes vers le registre (l'admin
@@ -116,14 +117,17 @@ d'`effective_isolation` : une clé retirée rend aussitôt la ligne « non sign�
 
 ## Conséquences
 
-- **Contrat** : une route et trois réglages ajoutés, aucun retrait. Le modèle de réponse gagne `publisher`
+- **Contrat** : trois routes (`POST /v1/extensions/packages`, `GET /v1/extensions/modules/{name}` anonyme,
+  `GET /v1/extensions/registry`), un champ `signature` en entrée et quatre réglages (dont `S3_EXTENSIONS_BUCKET`)
+  ajoutés, aucun retrait. Le modèle de réponse gagne `publisher`
   (`string | null`) et `signed` (calculé). `/v1/extensions` reste alpha. À l'implémentation : régénérer l'OpenAPI et
   les types, inventorier la route (`docs/revue/inventaire-fonctionnalites.jsonl`), documenter les réglages dans
   `.env.example` et les câbler dans le compose **et** dans Helm (piège 2, `test_deployability.py`).
-- **Migration** : une colonne nullable `extensions.publisher_key_id` (et éventuellement `module_object_key`). Elle
-  doit être testée sur une base non vide dans les deux sens (piège 8).
-- **Stockage** : un préfixe dans le bucket existant ; servi par l'origine dédiée (Traefik : routeur et en-têtes ;
-  Helm : ingress dédié). Le balayage des orphelins S3 (`REV-268`) doit couvrir ce préfixe.
+- **Migration** : trois colonnes nullables `extensions.publisher_key_id`, `extensions.signature` et
+  `extensions.module_object_key` (précisées par la spec). Elles doivent être testées sur une base non vide dans
+  les deux sens (piège 8).
+- **Stockage** : un bucket dédié (précisé en fin de document) ; servi par l'origine dédiée (Traefik : routeur et en-têtes ;
+  Helm : ingress dédié). Le balayage des orphelins S3 (`REV-268`) doit couvrir ce bucket.
 - **CSP** : l'origine du registre entre dans `sandbox_script_hosts` comme toute origine d'extension isolée. Elle
   n'entre **jamais** dans la CSP du shell, sauf si l'opérateur la déclare de confiance (point 4).
 - **Jumelles à garder** (piège 14) : enregistrement par URL et par paquet ; PATCH qui change le module (il passe
@@ -134,11 +138,60 @@ d'`effective_isolation` : une clé retirée rend aussitôt la ligne « non sign�
 - **Effort estimé** : M pour le cœur (route, stockage, vérification, réglages, tests), S pour le shell (badge,
   formulaire de téléversement), S pour le déploiement (origine dédiée Traefik et Helm).
 
-## Questions ouvertes (Tanguy)
+## Questions tranchées (2026-12-24)
 
-1. Lancer R1 + S1 en 1.x, ou garder l'étude en réserve tant qu'aucun éditeur tiers n'existe ?
-2. Politique par défaut : `warn` (proposé, aucune rupture pour les lignes existantes) ou `require` (plus fermé,
-   mais toute extension existante non signée ne pourrait plus être réactivée) ?
-3. Origine du registre : sous-domaine derrière Traefik (proposé), ou point d'accès public du stockage objet ?
-4. Faut-il exiger une signature pour qu'une extension soit `composable` (ADR 0043), indépendamment de la politique
-   globale ?
+Tanguy a accepté l'ADR ; les quatre questions ouvertes ont été tranchées à l'écriture de la spec, avec le défaut
+le plus sobre compatible avec les ADR 0014, 0031, 0037, 0040, 0042, 0043 et les arbitrages § 8 de la feuille de
+route (« marketplace, sandbox dure, signature sigstore » restent différés : R2, R3 et S2 restent exclus).
+
+1. **Lancer R1 + S1 en 1.x : oui**, en préversion (`x-experimental`), **éteint par défaut** : sans
+   `CORE_EXTENSIONS_REGISTRY_ORIGIN`, le registre répond 404 ; sans `CORE_EXTENSIONS_PUBLISHER_KEYS`, aucune
+   signature n'est reconnue. *Raison* : l'acceptation de l'ADR vaut lancement ; l'extinction par défaut garde le
+   contrat « fermé et gratuit par défaut » et ne change rien aux instances existantes.
+2. **Politique par défaut : `warn`.** *Raison* : aucun éditeur tiers n'existe ; `require` par défaut rendrait
+   impossible la réactivation de toute extension existante (aucune n'est signée) et casserait les instances à la
+   mise à jour. `require` reste un choix explicite de l'opérateur.
+3. **Origine du registre : sous-domaine dédié derrière le reverse-proxy (Traefik en compose, Ingress en Helm),
+   servi par le cœur** (route anonyme `GET /v1/extensions/modules/{sha384}.js`, lecture S3 côté cœur), **pas** le
+   point d'accès public du stockage objet. *Raisons* : (a) aucun bucket en lecture anonyme (une politique publique
+   sur MinIO exposerait plus que le seul préfixe voulu et ne se teste pas en CI) ; (b) les en-têtes imposés
+   (`Content-Type`, `nosniff`, `Access-Control-Allow-Origin: *`, `Cache-Control: immutable`) sont posés par le cœur
+   et vérifiés par pytest ; (c) même mécanisme en compose et en Helm. Le cœur étant aussi joignable sous l'origine
+   du shell (`/api`), la route **refuse (404) toute requête dont l'en-tête `Host` n'est pas celui de l'origine du
+   registre** : le module n'est jamais servi depuis l'origine du shell (point dur de R1).
+4. **Pas de signature exigée pour `composable`** en plus de la politique globale. *Raisons* : un seul réglage de
+   confiance à expliquer ; l'ADR 0043 § 2 exige déjà une liste blanche explicite de l'admin ; sous `require`, une
+   extension non signée est de toute façon inactive, donc hors de `compose_ui`. Le panneau de montage affiche
+   l'éditeur vérifié (point 5 de la décision).
+
+### Précisions apportées par la spec (sans changer la décision)
+
+- **Ce qui est signé** : le contexte `geostudio-extension-manifest-v1` suivi du JSON canonique (clés triées, sans
+  espace, UTF-8) des champs `id, tag, label, props, events, actions, defaultSize, permissions, sdkVersion,
+  integrity, connectHosts, imgHosts, capabilities`, **dans leur forme normalisée par le cœur** (valeurs par défaut
+  remplies). `moduleUrl` est **exclu** en plus de `enabled`, `composable`, `isolation` : il dépend de l'instance
+  (origine du registre) et l'intégrité couvre déjà les octets du module.
+- **Signature aussi par URL** : `POST /v1/extensions` et `PATCH` acceptent un champ `signature` facultatif ; une
+  extension hébergée chez son auteur peut donc être signée (sinon `require` interdirait toute extension par URL).
+- **Identité de clé et rotation** : `CORE_EXTENSIONS_PUBLISHER_KEYS` accepte **plusieurs clés par éditeur**
+  (`nom=clé,nom=clé2`). L'identifiant stocké est `nom/` suivi des 16 premiers caractères hexadécimaux du SHA-256 de
+  la clé publique : la rotation consiste à ajouter la nouvelle clé, re-signer, puis retirer l'ancienne ; retirer une
+  clé ne « blanchit » jamais les lignes signées par elle avec une autre clé du même éditeur.
+- **Signature conservée** : la colonne `extensions.signature` garde la signature ; à chaque PATCH, elle est
+  revérifiée contre l'état final (un manifeste renvoyé inchangé par l'éditeur JSON garde son statut).
+- **Politiques** : `off` = la fonction est éteinte (une signature fournie est ignorée, rien n'est affiché ni
+  exigé ; une signature déjà stockée reste revérifiée à chaque modification, pour ne jamais devenir périmée) ; `warn` = une
+  signature fournie doit être valide (422 sinon), l'absence de signature est permise et affichée ; `require` = en
+  plus, une extension non signée ne peut être ni créée, ni activée, et **une extension déjà active dont la clé est
+  retirée est traitée comme désactivée à la lecture** (liste publique, CSP, catalogue de widgets, liste blanche
+  `compose_ui`), sur le patron d'`effective_isolation`, sans réécriture en base. Sans cela, la révocation n'aurait
+  aucun effet sous `require`.
+- **Stockage** : un **bucket dédié** `geostudio-extensions` (`S3_EXTENSIONS_BUCKET`, sauvegardé), clé
+  `{tenant_id}/{sha384 hex}.js`, plutôt qu'un préfixe d'un bucket existant : les buckets existants sont balayés
+  clé entière par le ramasse-orphelins (REV-268) et `uploads` expire à 7 jours ; un préfixe étranger y serait
+  supprimé. Le ramasse-orphelins couvre ce bucket.
+- **Outil d'éditeur** : `core/scripts/sign_extension_package.py` (et non `scripts/extensions/`) : il importe la
+  normalisation et la canonisation du cœur au lieu de les recopier (aucune dérive possible) ; il se lance comme
+  `export_openapi.py` (`cd core && PYTHONPATH=. uv run python scripts/…`). Toujours pas de CLI publiée.
+- **Aucun outil MCP nouveau** : l'enregistrement reste une action d'administration REST ; `compose_ui` expose
+  seulement `publisher` dans chaque entrée `mounts`.
