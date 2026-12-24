@@ -3,6 +3,7 @@
 l'échéance, borné en mémoire, sans entraîner ses voisins."""
 
 import os
+import signal
 import threading
 import time
 
@@ -51,7 +52,8 @@ def test_memory_hog_fails_alone_while_a_sibling_run_succeeds(tmp_path):
     for t in threads:
         t.join()
     assert results["hog"].reason == "memory"
-    assert results["hog"].exitcode == isolation.EXIT_OUT_OF_MEMORY
+    # MemoryError -> code 86 ; ou SIGSEGV dans l'allocation refusée (cf. test sigsegv ci-dessous)
+    assert results["hog"].exitcode in (isolation.EXIT_OUT_OF_MEMORY, -signal.SIGSEGV)
     assert results["sibling"].reason == "ok"
     assert marker.read_text() == "done"
 
@@ -95,6 +97,16 @@ def test_sigabrt_is_memory_only_when_a_cap_is_set():
     capped = isolation.run_in_subprocess(targets.sigabrt_self, (), timeout_s=30, memory_mb=4096)
     assert (capped.reason, capped.exitcode) == ("memory", -6)
     uncapped = isolation.run_in_subprocess(targets.sigabrt_self, (), timeout_s=30)
+    assert uncapped.reason == "error"
+
+
+def test_sigsegv_is_memory_only_when_a_cap_is_set():
+    """Sous plafond RLIMIT_DATA, une allocation refusée meurt parfois en SIGSEGV (-11) au lieu
+    de MemoryError : core d'un hog sous charge, faute en 0x2910 dans bytearray___init__ ->
+    libc, cœur à 267 Mo pour un plafond de 256 Mo. Sans plafond, -11 reste une erreur."""
+    capped = isolation.run_in_subprocess(targets.sigsegv_self, (), timeout_s=30, memory_mb=4096)
+    assert (capped.reason, capped.exitcode) == ("memory", -11)
+    uncapped = isolation.run_in_subprocess(targets.sigsegv_self, (), timeout_s=30)
     assert uncapped.reason == "error"
 
 

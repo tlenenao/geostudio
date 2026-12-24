@@ -88,6 +88,12 @@ def sigabrt_self() -> None:
     os.kill(os.getpid(), signal.SIGABRT)
 
 
+def sigsegv_self() -> None:
+    """Échec d'allocation sous RLIMIT_DATA non converti en MemoryError : déréférencement
+    quasi nul dans l'allocation (core analysé : bytearray___init__ -> libc, adresse 0x2910)."""
+    os.kill(os.getpid(), signal.SIGSEGV)
+
+
 def sync_pool_then_oom(marker: str) -> None:
     """Pool SYNC ouvert dans l'enfant (un `defer`) puis OOM : le pool doit être fermé avant
     `os._exit`, qui saute l'atexit."""

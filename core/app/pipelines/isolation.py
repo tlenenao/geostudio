@@ -147,8 +147,11 @@ def run_in_subprocess(
         reason: Reason = "ok"
     elif code in (EXIT_OUT_OF_MEMORY, -signal.SIGKILL):
         reason = "memory"
-    elif code == -signal.SIGABRT and memory_mb > 0:
-        # std::terminate d'une lib C++ (DuckDB, GEOS) sur bad_alloc sous RLIMIT_DATA
+    elif code in (-signal.SIGABRT, -signal.SIGSEGV) and memory_mb > 0:
+        # Sous RLIMIT_DATA, une allocation refusée ne lève pas toujours MemoryError :
+        # std::terminate d'une lib C++ (DuckDB, GEOS) sur bad_alloc (-6), ou déréférencement
+        # quasi nul dans l'allocation elle-même (-11 ; core d'un enfant sous charge : faute en
+        # 0x2910 dans bytearray___init__ -> libc, au plafond). Le code reste dans `exitcode`.
         reason = "memory"
     else:
         reason = "error"
