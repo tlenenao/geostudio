@@ -109,3 +109,21 @@ def test_erasing_the_account_erases_the_ip_but_keeps_the_trace(env):
         row = s.scalars(select(AuditLog).where(AuditLog.action == "user.sign_out")).one()
         assert row.ip is None
         assert row.request_id == "r2"
+
+
+def test_the_ip_is_the_one_rewritten_by_the_inner_proxy_middleware():
+    """ProxyHeadersMiddleware est plus interne que RequestIdMiddleware : l'IP doit se lire à la
+    demande, pas à l'entrée (sinon l'audit porterait l'IP du proxy)."""
+    import asyncio
+
+    from app import observability
+
+    seen = []
+
+    async def inner(scope, receive, send):
+        scope["client"] = ("203.0.113.7", 1)  # ce que fait ProxyHeadersMiddleware
+        seen.append(observability.current_client_ip())
+
+    scope = {"type": "http", "headers": [], "client": ("10.0.0.1", 9)}
+    asyncio.run(observability.RequestIdMiddleware(inner)(scope, None, None))
+    assert seen == ["203.0.113.7"]
