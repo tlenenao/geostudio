@@ -402,6 +402,10 @@ sync_shell_client() { # sync_shell_client <kc> <hôte public> : client du shell 
     echo "{\"attributes\":{\"post.logout.redirect.uris\":\"https://${host}/\"}}" \
       | $COMPOSE exec -T keycloak "$kc" update "clients/${id}" -r geostudio -f - >/dev/null || return 1
   fi
+  # REV-423 : Keycloak notifie le cœur (réseau interne du compose) d'une déconnexion faite hors du
+  # shell ; le cœur révoque alors les jetons du sujet (POST /v1/auth/backchannel-logout).
+  echo '{"attributes":{"backchannel.logout.url":"http://core:8200/v1/auth/backchannel-logout"}}' \
+    | $COMPOSE exec -T keycloak "$kc" update "clients/${id}" -r geostudio -f - >/dev/null || return 1
   # V10.4.11 : portées optionnelles que le shell ne demande jamais.
   for scope in $($COMPOSE exec -T keycloak "$kc" get "clients/${id}/optional-client-scopes" -r geostudio \
     | jq -r "$SHELL_SCOPES_OUT_FILTER"); do
