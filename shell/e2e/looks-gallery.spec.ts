@@ -68,6 +68,17 @@ async function openWithLook(page: Page, look: string, mode: string, path: string
 }
 
 async function expectNoSeriousAxe(page: Page) {
+  // axe lit la couleur rendue : pendant l'entrée d'un tiroir ou d'un dialogue (fondu), elle est
+  // mélangée au fond (#287980 mesuré en CI pour un bouton dont aucun jeton n'a cette valeur).
+  // On attend donc la fin des animations finies avant de mesurer le contraste.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page }).analyze();
   const serious = results.violations.filter(
     (v) => v.impact === "critical" || v.impact === "serious",
