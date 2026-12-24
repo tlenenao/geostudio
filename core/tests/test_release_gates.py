@@ -681,3 +681,14 @@ def test_v13_combines_persona_journeys_nights_and_ratings(tmp_path):
     assert G["gate_v13"](short).status == "attente"
     _results(tmp_path, scenarios, 6)
     assert G["gate_v13"](ctx).status == "rouge"
+
+
+def test_gh_cli_missing_binary_is_a_gh_error_not_a_crash(monkeypatch, tmp_path):
+    """REV-596 : sans `gh` dans le PATH, la porte devient rouge (GhError), sans crash."""
+    monkeypatch.setenv("PATH", str(tmp_path))
+    try:
+        G["gh_cli"](["run", "list", "--json"])
+    except G["GhError"] as exc:
+        assert "impossible" in str(exc)
+    else:
+        raise AssertionError("GhError attendu")

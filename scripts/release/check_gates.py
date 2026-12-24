@@ -62,7 +62,10 @@ class GhError(Exception):
 
 
 def gh_cli(args: list[str]) -> Any:
-    proc = subprocess.run(["gh", *args], capture_output=True, text=True)
+    try:
+        proc = subprocess.run(["gh", *args], capture_output=True, text=True)
+    except OSError as exc:  # gh absent du PATH : la porte concernée devient rouge, pas un crash
+        raise GhError(f"gh {' '.join(args[:3])} impossible : {exc}") from exc
     if proc.returncode:
         raise GhError(f"gh {' '.join(args[:3])} a échoué : {proc.stderr.strip()}")
     return json.loads(proc.stdout) if proc.stdout.strip() else None
