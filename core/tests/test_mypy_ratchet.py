@@ -67,7 +67,14 @@ PIPELINES_NOT_YET_STRICT = {
     "ops/gdal_readers",
     "ops/geometry",
     "ops/messaging",
-    "ops/raster_processing",
+    "ops/raster_processing/__init__",
+    "ops/raster_processing/bands",
+    "ops/raster_processing/base",
+    "ops/raster_processing/cells",
+    "ops/raster_processing/georef",
+    "ops/raster_processing/imagery",
+    "ops/raster_processing/overlay",
+    "ops/raster_processing/terrain",
     "ops/srid_join_topojson",
 }
 
