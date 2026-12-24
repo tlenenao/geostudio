@@ -9,7 +9,9 @@ import logging
 import os
 import shutil
 import tempfile
+from pathlib import Path
 
+from app.antivirus import AntivirusUnavailable, InfectedFile, scan_file
 from app.audit.writer import write_audit
 from app.db import request_scoped_session
 from app.ingestion.storage import make_s3_client
@@ -106,6 +108,10 @@ def run_ingest(session_factory, s3, *, job_id: str, tenant_id: str) -> None:
                 f"fichier trop volumineux ({length} > {_max_upload_bytes()} octets)"
             )
         download_to_file(s3, bucket=bucket, key=source_key, dest_path=raw_path)
+        try:  # REV-451 : analyse avant GDAL ; le brut est purgé par le `finally`
+            scan_file(Path(raw_path))
+        except (InfectedFile, AntivirusUnavailable) as exc:
+            raise ingest.RasterIngestError(str(exc)) from exc
         ingest.to_cog(raw_path, cog_path, timeout_seconds=_conversion_timeout_seconds())
         meta = ingest.read_metadata(cog_path)
         size_bytes = os.path.getsize(cog_path)
