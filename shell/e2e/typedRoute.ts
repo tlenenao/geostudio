@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // QDC-06 : réponse mockée vérifiée contre le contrat généré (src/api/generated/core-schema.d.ts).
 import type { Route } from "@playwright/test";
-import type { paths } from "../src/api/generated/core-schema";
+import type { components, paths } from "../src/api/generated/core-schema";
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
 type Responses<P extends keyof paths, M extends Method> = paths[P][M] extends {
@@ -36,4 +36,27 @@ export function fulfillNoContent(route: Route): Promise<void> {
 /** Réponse hors contrat JSON de l'OpenAPI (flux SSE, GeoJSON statique, route retirée du cœur). */
 export function fulfillRaw(route: Route, options: Parameters<Route["fulfill"]>[0]): Promise<void> {
   return route.fulfill(options);
+}
+
+/** Erreur RFC 7807 vérifiée contre le `ProblemDetails` du contrat (code d'erreur catalogué). */
+export function fulfillProblem(
+  route: Route,
+  body: components["schemas"]["ProblemDetails"],
+): Promise<void> {
+  return route.fulfill({
+    status: body.status,
+    contentType: "application/problem+json",
+    json: body,
+  });
+}
+
+type CssPath = {
+  [P in keyof paths]: Responses<P, "get"> extends { 200: { content: { "text/css": string } } }
+    ? P
+    : never;
+}[keyof paths];
+
+/** Feuille CSS d'une route dont le contrat déclare `text/css` (ex. look du tenant, T14). */
+export function fulfillCss(route: Route, _path: CssPath, css: string): Promise<void> {
+  return route.fulfill({ status: 200, contentType: "text/css; charset=utf-8", body: css });
 }

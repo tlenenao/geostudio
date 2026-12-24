@@ -136,3 +136,20 @@ def test_tampered_value_is_caught_by_the_output_belt(monkeypatch):
     monkeypatch.setitem(mod.FONTS, "archivo", "x;}*{background:url(//evil)}")
     with pytest.raises(ValueError, match="unsafe css value"):
         render_css("acme", brand())
+
+
+def test_shell_brand_scales_mirror_the_core_tables():
+    """L'aperçu en direct de l'éditeur de marque (shell, T14) résout avec les mêmes tables."""
+    from app.looks import brand as mod
+
+    shell = json.loads(
+        (Path(__file__).resolve().parents[2] / "shell/src/lib/brandScales.json").read_text("utf-8")
+    )
+    assert shell["radius"] == {k: list(v) for k, v in mod.RADIUS.items()}
+    assert shell["shadow"] == {k: {m: list(t) for m, t in v.items()} for k, v in mod.SHADOW.items()}
+    assert shell["density"] == {k: list(v) for k, v in mod.DENSITY.items()}
+    assert shell["motion"] == {k: list(v) for k, v in mod.MOTION.items()}
+    assert shell["fonts"] == mod.FONTS
+    assert shell["neutralMap"] == {k: [s[1:] for s in v] for k, v in mod.NEUTRAL_MAP.items()}
+    assert shell["accentMap"] == {k: [s[1:] for s in v] for k, v in mod.ACCENT_MAP.items()}
+    assert shell["aliases"] == mod.ALIASES

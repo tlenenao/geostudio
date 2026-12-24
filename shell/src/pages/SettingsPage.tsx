@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useMe, useNotificationPreference, useUpdateNotificationPreference } from "../api/hooks";
 import type { NotificationPreferenceValue } from "../api/types";
 import { roleLabel } from "../auth/roleLabel";
@@ -13,9 +13,13 @@ import { TriptychLayout } from "../shell/chrome/TriptychLayout";
 import { getLocale, setLocalePreference, t, type Locale, type MessageKey } from "../i18n";
 import {
   LOOKS,
+  TENANT_LOOK,
   readPreference,
   savePreference,
+  subscribeTenantLook,
+  tenantLookId,
   type Look,
+  type LookChoice,
   type ThemePreference,
 } from "../lib/theme";
 import { LoadingState } from "../ui/kit/LoadingState";
@@ -137,7 +141,7 @@ const LOOK_LABEL: Record<Look, MessageKey> = {
 // Aperçu rendu PAR le look : les feuilles générées résolvent les jetons sur tout élément qui
 // porte data-look (cf. build-tokens.mjs), pas seulement sur <html>. data-theme suit le réglage
 // explicite, sinon le sous-arbre prendrait l'ambiance du système.
-function LookPreview({ look, theme }: { look: Look; theme: ThemePreference }) {
+function LookPreview({ look, theme }: { look: string; theme: ThemePreference }) {
   return (
     <span
       aria-hidden
@@ -153,26 +157,39 @@ function LookPreview({ look, theme }: { look: Look; theme: ThemePreference }) {
 }
 
 function AppearanceSection() {
-  const [look, setLook] = useState(() => readPreference("look"));
   const [theme, setTheme] = useState(() => readPreference("theme"));
   const [density, setDensity] = useState(() => readPreference("density"));
   const [motion, setMotion] = useState(() => readPreference("motion"));
+  // Lu à chaque rendu (pas d'état local) : suit la marque du tenant quand elle arrive.
+  const [, rerender] = useState(0);
+  const look = readPreference("look");
+  // T14 : la marque du tenant (quand le cœur en sert une) est un choix, et le défaut.
+  const tenantId = useSyncExternalStore(subscribeTenantLook, tenantLookId);
+  const lookOptions: Option<LookChoice>[] = LOOKS.map((l) => [
+    l,
+    <>
+      {t(LOOK_LABEL[l])}
+      <LookPreview look={l} theme={theme} />
+    </>,
+  ]);
+  if (tenantId)
+    lookOptions.unshift([
+      TENANT_LOOK,
+      <>
+        {t("settings.lookTenant")}
+        <LookPreview look={`tenant-${tenantId}`} theme={theme} />
+      </>,
+    ]);
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-base font-semibold text-ink">{t("settings.appearanceTitle")}</h2>
       <PreferenceGroup
         title={t("settings.lookTitle")}
         value={look}
-        options={LOOKS.map((l) => [
-          l,
-          <>
-            {t(LOOK_LABEL[l])}
-            <LookPreview look={l} theme={theme} />
-          </>,
-        ])}
+        options={lookOptions}
         onChange={(v) => {
-          setLook(v);
           savePreference("look", v);
+          rerender((n) => n + 1);
         }}
       />
       <PreferenceGroup

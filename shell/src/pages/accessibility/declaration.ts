@@ -40,6 +40,7 @@ export const DECLARATION = {
     "/admin/harvest",
     "/admin/compliance",
     "/admin/copilot",
+    "/admin/brand",
     "/collect/:token",
     "/embed/:token",
     "/public",

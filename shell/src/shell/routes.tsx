@@ -94,6 +94,9 @@ const AdminExtensionsPage = lazy(() =>
 const AdminInfrastructurePage = lazy(() =>
   import("../pages/AdminInfrastructurePage").then((m) => ({ default: m.AdminInfrastructurePage })),
 );
+const BrandAdminPage = lazy(() =>
+  import("../pages/BrandAdminPage").then((m) => ({ default: m.BrandAdminPage })),
+);
 const CollectionsAdminPage = lazy(() =>
   import("../pages/CollectionsAdminPage").then((m) => ({ default: m.CollectionsAdminPage })),
 );
@@ -429,6 +432,14 @@ function routeElements() {
               deniedMessage={t("routes.adminOnly")}
             >
               <AdminInfrastructurePage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/admin/brand"
+          element={
+            <RequirePrivilege privilege="tenant.brand.manage" deniedMessage={t("routes.adminOnly")}>
+              <BrandAdminPage />
             </RequirePrivilege>
           }
         />

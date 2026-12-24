@@ -4,7 +4,10 @@ import resolved from "../styles/tokens/build/resolved.json";
 import {
   DEFAULT_LOOK,
   LOOKS,
+  TENANT_LOOK,
   applyStoredPreferences,
+  loadTenantLook,
+  tenantLookId,
   onThemeChange,
   readPreference,
   savePreference,
@@ -12,8 +15,13 @@ import {
 
 const html = document.documentElement;
 const ATTRS = ["data-look", "data-theme", "data-density", "data-motion"];
+const CORE = "https://core.test";
+const TENANT_CSS = "https://core.test/v1/looks/tenant-t1.css";
+const tenantLinks = () => [...document.head.querySelectorAll("link[data-gs-tenant-look]")];
+const fire = (type: "load" | "error") => tenantLinks().at(-1)!.dispatchEvent(new Event(type));
 
 afterEach(() => {
+  loadTenantLook(CORE, null); // retire la marque éventuelle (état de module)
   localStorage.clear();
   for (const a of ATTRS) html.removeAttribute(a);
 });
@@ -130,4 +138,69 @@ test("onThemeChange : suit prefers-color-scheme en « auto » et se désabonne (
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+// --- Marque du tenant (T14) ---
+
+test("marque du tenant : posée seulement une fois la feuille chargée, puis défaut du tenant", () => {
+  loadTenantLook(CORE, "t1");
+  expect(tenantLinks().map((l) => (l as HTMLLinkElement).href)).toEqual([TENANT_CSS]);
+  expect(html.hasAttribute("data-look")).toBe(false); // pas d'attribut orphelin avant chargement
+  fire("load");
+  expect(tenantLookId()).toBe("t1");
+  expect(html.dataset.look).toBe("tenant-t1");
+  expect(readPreference("look")).toBe(TENANT_LOOK);
+  expect(localStorage.getItem("gs-tenant-look")).toBe(TENANT_CSS);
+  loadTenantLook(CORE, "t1"); // /me rejoué : pas de second <link>
+  expect(tenantLinks()).toHaveLength(1);
+});
+
+test("marque du tenant absente (404) : aucun look tenant, le look courant reste", () => {
+  savePreference("look", "nordique");
+  loadTenantLook(CORE, "t1");
+  fire("error");
+  expect(tenantLinks()).toHaveLength(0);
+  expect(tenantLookId()).toBeNull();
+  expect(html.dataset.look).toBe("nordique");
+});
+
+test("un choix explicite de l'utilisateur prime sur la marque ; la choisir efface le stockage", () => {
+  loadTenantLook(CORE, "t1");
+  fire("load");
+  savePreference("look", DEFAULT_LOOK);
+  expect(localStorage.getItem("gs-look")).toBe(DEFAULT_LOOK); // défaut du tenant ≠ DEFAULT_LOOK
+  expect(html.hasAttribute("data-look")).toBe(false);
+  savePreference("look", TENANT_LOOK);
+  expect(localStorage.getItem("gs-look")).toBeNull();
+  expect(html.dataset.look).toBe("tenant-t1");
+});
+
+test("identifiant de tenant ou URL du cœur douteux : aucune feuille demandée", () => {
+  for (const id of ['x"]{}', "a/b", "", "x".repeat(65)]) {
+    loadTenantLook(CORE, id);
+    expect(tenantLinks(), id).toHaveLength(0);
+  }
+  loadTenantLook("javascript:alert(1)", "t1");
+  expect(tenantLinks()).toHaveLength(0);
+});
+
+test("au démarrage, la feuille du tenant vue la dernière fois est redemandée ; stockage altéré ignoré", () => {
+  localStorage.setItem("gs-tenant-look", TENANT_CSS);
+  applyStoredPreferences();
+  expect(tenantLinks().map((l) => (l as HTMLLinkElement).href)).toEqual([TENANT_CSS]);
+  loadTenantLook(CORE, null);
+  localStorage.setItem("gs-tenant-look", "https://evil.example/x.css");
+  applyStoredPreferences();
+  expect(tenantLinks()).toHaveLength(0);
+});
+
+test("rechargement après enregistrement : nouvelle feuille, l'ancienne retirée au chargement", () => {
+  loadTenantLook(CORE, "t1");
+  fire("load");
+  loadTenantLook(CORE, "t1", true);
+  expect(tenantLinks()).toHaveLength(2);
+  expect((tenantLinks()[1] as HTMLLinkElement).href).toMatch(/tenant-t1\.css\?v=\d+$/);
+  fire("load");
+  expect(tenantLinks()).toHaveLength(1);
+  expect(html.dataset.look).toBe("tenant-t1");
 });

@@ -177,11 +177,10 @@ export type Me = {
   role: RoleSummary;
   privileges: string[];
   version: string;
-  // GAP-65 (1/3) : GET /me sert ce profil de capacités depuis longtemps
-  // (MeResponse, core/app/auth/routes.py) — doublon délibéré de GET
-  // /instance (InstanceInfo, même forme exacte), gardé identique par un
-  // test dédié côté cœur. getInstanceInfo()/useInstanceInfo() ne sont pas
-  // retirés, cette lecture s'ajoute sans migrer leurs consommateurs.
+  // GAP-65 (1/3) : GET /me sert ce profil de capacités depuis longtemps (MeResponse,
+  // core/app/auth/routes.py) — doublon délibéré de GET /instance (InstanceInfo, même forme
+  // exacte), gardé identique par un test dédié côté cœur. getInstanceInfo()/useInstanceInfo()
+  // ne sont pas retirés, cette lecture s'ajoute sans migrer leurs consommateurs.
   capabilities: InstanceInfo;
   // SEC-22 : hôte du fournisseur LLM effectif du copilote (null = aucun fournisseur réel).
   copilotProviderHost?: string | null;
@@ -692,9 +691,8 @@ export type MapConfig = {
   printLayout?: PrintLayoutConfig | null;
   terrain?: MapTerrainConfig | null;
   timePlayer?: MapTimePlayerConfig | null;
-  // Version serveur lue au chargement (REV-271) : renvoyée en `If-Match` à
-  // l'enregistrement pour que le cœur refuse (412) une écriture périmée.
-  // Jamais persistée dans le corps de la config.
+  // Version serveur lue au chargement (REV-271) : renvoyée en `If-Match` à l'enregistrement
+  // pour que le cœur refuse (412) une écriture périmée. Jamais persistée dans la config.
   baseVersion?: number;
 };
 
@@ -887,11 +885,11 @@ export type MapIconOut = {
 /** Fond de carte partagé du tenant (`GET /v1/basemaps`, REV-367 i). */
 export type TenantBasemapOut = { id: string; label: string; style: string };
 
-// Pagination générique pour les endpoints déjà paginés côté serveur mais dont
-// les fonctions shell n'envoyaient jusqu'ici jamais `limit`/`offset` (SP-50,
-// constat non corrigé côté shell) : GET /collections, GET /reports/{id}/runs,
-// GET /pipelines/{id}/runs, GET /alerts/{id}/evaluations.
+// Pagination générique pour les endpoints déjà paginés côté serveur mais dont les fonctions
+// shell n'envoyaient jusqu'ici jamais `limit`/`offset` (SP-50, constat non corrigé côté shell) :
+// GET /collections, GET /reports/{id}/runs, GET /pipelines/{id}/runs, GET /alerts/{id}/evaluations.
 export type PageParams = { limit?: number; offset?: number };
+export type TenantBrand = components["schemas"]["TenantBrand"];
 
 export interface Submission {
   id: string;
@@ -993,6 +991,9 @@ export interface ItemClient {
   getLlmSettings(): Promise<LlmSettings>;
   putLlmSettings(body: LlmSettingsWrite): Promise<LlmSettings>;
   deleteLlmSettings(): Promise<void>;
+  getTenantBrand(): Promise<TenantBrand | null>; // T14 : null = pas de marque (404)
+  saveTenantBrand(brand: TenantBrand): Promise<TenantBrand>;
+  deleteTenantBrand(): Promise<void>;
   listUsageTasks(params: {
     page: number;
     pageSize: number;
@@ -1043,10 +1044,9 @@ export interface ItemClient {
   uploadThumbnail(pk: string, file: File): Promise<void>;
   deleteItem(pk: string): Promise<void>;
   listGroups(q?: string): Promise<Group[]>;
-  // GAP-42/65 : POST /groups + POST /groups/{id}/members existaient et
-  // étaient testés côté cœur, mais aucune UI/MCP ne les exposait —
-  // ShareForm.tsx ne pouvait qu'afficher des groupes déjà créés hors
-  // produit. addGroupMember réserve le succès au créateur du groupe
+  // GAP-42/65 : POST /groups + POST /groups/{id}/members existaient et étaient testés côté
+  // cœur, mais aucune UI/MCP ne les exposait — ShareForm.tsx ne pouvait qu'afficher des groupes
+  // déjà créés hors produit. addGroupMember réserve le succès au créateur du groupe
   // (404 côté cœur si non — comportement délibéré, message clair ici plutôt que masqué).
   createGroup(name: string): Promise<Group>;
   addGroupMember(groupId: string, userId: string): Promise<void>;

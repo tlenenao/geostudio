@@ -35,6 +35,7 @@ export const SETTINGS_LINKS: readonly {
     labelKey: "extensions.linkCopilot",
     privilege: "settings.instance.manage",
   },
+  { to: "/admin/brand", labelKey: "brand.navLink", privilege: "tenant.brand.manage" },
   { to: "/admin/roles", labelKey: "extensions.linkRoles", privilege: "admin.roles.manage" },
   { to: "/admin/users", labelKey: "extensions.linkUsers", privilege: "admin.users.manage" },
   {

@@ -12,13 +12,17 @@
 export const LOOKS = ["bento", "nordique", "terroir", "geostudio"] as const;
 export type Look = (typeof LOOKS)[number];
 export const DEFAULT_LOOK: Look = "bento";
+/** Choix « marque de mon organisation » (T14) : look `tenant-<id>` servi par le cœur. Disponible
+ *  seulement quand la feuille du tenant est chargée ; c'est alors le défaut. */
+export const TENANT_LOOK = "tenant";
+export type LookChoice = Look | typeof TENANT_LOOK;
 
 export type ThemePreference = "auto" | "light" | "dark";
 export type DensityPreference = "standard" | "compact" | "spacious";
 export type MotionPreference = "auto" | "reduced" | "full";
 
 interface Preferences {
-  look: Look;
+  look: LookChoice;
   theme: ThemePreference;
   density: DensityPreference;
   motion: MotionPreference;
@@ -28,7 +32,7 @@ export type PreferenceKind = keyof Preferences;
 const SPECS: {
   [K in PreferenceKind]: { values: readonly Preferences[K][]; fallback: Preferences[K] };
 } = {
-  look: { values: LOOKS, fallback: DEFAULT_LOOK },
+  look: { values: [...LOOKS, TENANT_LOOK], fallback: DEFAULT_LOOK },
   theme: { values: ["auto", "light", "dark"], fallback: "auto" },
   density: { values: ["standard", "compact", "spacious"], fallback: "standard" },
   motion: { values: ["auto", "reduced", "full"], fallback: "auto" },
@@ -38,6 +42,9 @@ const KINDS = Object.keys(SPECS) as PreferenceKind[];
 const storageKey = (kind: PreferenceKind) => `gs-${kind}`;
 const isValid = (kind: PreferenceKind, v: unknown) =>
   (SPECS[kind].values as readonly unknown[]).includes(v);
+// Le défaut du look est la marque du tenant quand elle est chargée, sinon DEFAULT_LOOK.
+const fallbackOf = <K extends PreferenceKind>(kind: K): Preferences[K] =>
+  (kind === "look" && tenantId ? TENANT_LOOK : SPECS[kind].fallback) as Preferences[K];
 
 /**
  * Valeur courante d'un jeton `--gs-*` (MapLibre/canvas ne savent pas lire
@@ -73,22 +80,24 @@ export function onThemeChange(cb: () => void): () => void {
 export function readPreference<K extends PreferenceKind>(kind: K): Preferences[K] {
   try {
     const v = localStorage.getItem(storageKey(kind));
-    return isValid(kind, v) ? (v as Preferences[K]) : SPECS[kind].fallback;
+    if (kind === "look" && v === TENANT_LOOK && !tenantId) return fallbackOf(kind);
+    return isValid(kind, v) ? (v as Preferences[K]) : fallbackOf(kind);
   } catch {
-    return SPECS[kind].fallback; // stockage indisponible (navigation privée, politique)
+    return fallbackOf(kind); // stockage indisponible (navigation privée, politique)
   }
 }
 
 export function applyPreference<K extends PreferenceKind>(kind: K, value: Preferences[K]): void {
   const attr = `data-${kind}`;
-  if (value === SPECS[kind].fallback || !isValid(kind, value))
+  const shown = value === TENANT_LOOK ? (tenantId ? `tenant-${tenantId}` : null) : value;
+  if (shown === null || value === SPECS[kind].fallback || !isValid(kind, value))
     document.documentElement.removeAttribute(attr);
-  else document.documentElement.setAttribute(attr, value);
+  else document.documentElement.setAttribute(attr, shown);
 }
 
 export function savePreference<K extends PreferenceKind>(kind: K, value: Preferences[K]): void {
   try {
-    if (value === SPECS[kind].fallback) localStorage.removeItem(storageKey(kind));
+    if (value === fallbackOf(kind)) localStorage.removeItem(storageKey(kind));
     else localStorage.setItem(storageKey(kind), value);
   } catch {
     /* le réglage reste appliqué pour la session */
@@ -96,7 +105,76 @@ export function savePreference<K extends PreferenceKind>(kind: K, value: Prefere
   applyPreference(kind, value);
 }
 
-/** Pose tous les réglages enregistrés — avant le premier rendu React (main.tsx). */
+/** Pose tous les réglages enregistrés — avant le premier rendu React (main.tsx). La feuille du
+ *  tenant vue à la session précédente est redemandée aussitôt (sans attendre /me). */
 export function applyStoredPreferences(): void {
   for (const kind of KINDS) applyPreference(kind, readPreference(kind));
+  try {
+    const m = TENANT_HREF.exec(localStorage.getItem(TENANT_STORAGE) ?? "");
+    if (m) loadTenantLook(m[1], m[2]);
+  } catch {
+    /* stockage indisponible : la marque arrivera avec /me */
+  }
+}
+
+// --- Marque du tenant (T14) ---------------------------------------------------------------------
+// Feuille statique servie par le cœur (`GET /v1/looks/tenant-<id>.css`, style-src 'self' derrière
+// Traefik). Le look n'est posé qu'une fois la feuille CHARGÉE : un 404 (pas de marque) ou une
+// erreur réseau laisse le look courant, sans attribut orphelin qui viderait tous les jetons.
+const TENANT_STORAGE = "gs-tenant-look";
+const SAFE_TENANT = /^[A-Za-z0-9_-]{1,64}$/; // même motif que le cœur (is_safe_tenant_id)
+const TENANT_HREF = /^(https?:\/\/[^\s"'<>]+?)\/v1\/looks\/tenant-([A-Za-z0-9_-]{1,64})\.css$/;
+let tenantId: string | null = null;
+const tenantListeners = new Set<() => void>();
+
+/** Identifiant du tenant dont la marque est chargée (null : aucune). */
+export function tenantLookId(): string | null {
+  return tenantId;
+}
+
+/** Abonnement aux changements de disponibilité de la marque du tenant (useSyncExternalStore). */
+export function subscribeTenantLook(cb: () => void): () => void {
+  tenantListeners.add(cb);
+  return () => tenantListeners.delete(cb);
+}
+
+function setTenant(id: string | null, href: string | null): void {
+  tenantId = id;
+  try {
+    if (href) localStorage.setItem(TENANT_STORAGE, href);
+    else localStorage.removeItem(TENANT_STORAGE);
+  } catch {
+    /* sans persistance : la marque arrivera avec /me au prochain chargement */
+  }
+  applyPreference("look", readPreference("look"));
+  tenantListeners.forEach((cb) => cb());
+}
+
+/**
+ * Charge (ou recharge, `refresh` après un enregistrement) la marque du tenant `id`, servie par le
+ * cœur à `coreUrl` (sans /v1). `id` null ou invalide : retire la marque.
+ */
+export function loadTenantLook(coreUrl: string, id: string | null, refresh = false): void {
+  const links = () => [...document.querySelectorAll<HTMLLinkElement>("link[data-gs-tenant-look]")];
+  if (!id || !SAFE_TENANT.test(id) || !/^https?:\/\//.test(coreUrl)) {
+    links().forEach((l) => l.remove());
+    if (tenantId) setTenant(null, null);
+    return;
+  }
+  const href = `${coreUrl.replace(/\/+$/, "")}/v1/looks/tenant-${id}.css`;
+  if (!refresh && links().some((l) => l.dataset.gsTenantLook === href)) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.dataset.gsTenantLook = href;
+  // Rechargement : URL distincte, sinon le navigateur réutilise la feuille déjà analysée.
+  link.href = refresh ? `${href}?v=${Date.now()}` : href;
+  link.addEventListener("load", () => {
+    links().forEach((l) => l !== link && l.remove());
+    setTenant(id, href);
+  });
+  link.addEventListener("error", () => {
+    links().forEach((l) => l.remove());
+    setTenant(null, null);
+  });
+  document.head.append(link);
 }

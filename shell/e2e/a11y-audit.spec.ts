@@ -650,6 +650,16 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "LlmGovernancePage");
   });
 
+  test("BrandAdminPage (famille Administration — marque de l'organisation, T14)", async ({
+    page,
+  }) => {
+    await mockCore(page); // GET /v1/tenant/brand : 404 par défaut (pas encore de marque)
+    await mockMe(page, ADMIN_ME);
+    await page.goto("/admin/brand");
+    await expect(page.getByRole("button", { name: "Enregistrer la marque" })).toBeVisible();
+    await runAxeAudit(page, "BrandAdminPage");
+  });
+
   test("SettingsPage (Paramètres, profil courant)", async ({ page }) => {
     await mockCore(page);
     // Seule route que mockCore() ne fournit pas par défaut pour cette page
