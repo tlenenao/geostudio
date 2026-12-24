@@ -7,7 +7,8 @@ dans le guide de travail du dépôt).
 
 ## Contexte
 
-GeoStudio est conçu dès le départ comme un produit multi-tenant, et comme un
+GeoStudio est conçu dès le départ « tenant-ready » (le schéma porte `tenant_id` ; l'exécution
+reste une instance = un tenant, cf. ADR 0037), et comme un
 produit dont chaque écriture doit pouvoir être auditée (conformité, RGPD,
 débogage d'incident). Introduire ces deux colonnes après coup sur un schéma
 déjà peuplé est un chantier de migration lourd et risqué (rétro-affectation
