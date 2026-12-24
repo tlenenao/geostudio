@@ -13,6 +13,7 @@ from app.genui.adapter import (
     MAX_DEPTH,
     MAX_SOURCE_CHARS,
     MAX_WIDGETS,
+    TRANSLATORS,
     Refusal,
     RefusedNode,
     Translation,
@@ -176,19 +177,19 @@ def test_text_without_template_token_is_kept() -> None:
     assert out == doc
 
 
-def test_real_translators_refuse_template_tokens() -> None:
-    import json
+def test_real_translator_refuses_template_tokens() -> None:
+    import app.genui  # noqa: F401 - enregistre openui et jsonforms
 
-    import app.genui  # noqa: F401 - enregistre a2ui et openui
-    from app.genui.a2ui import BASIC_CATALOG_ID
+    out = translate("openui", 'root = TextContent("{{var:k}}")', validate=_ok)
+    assert isinstance(out, Refusal)
+    assert [n.reason for n in out.nodes] == ["binding"]
 
-    text = {"id": "root", "component": "Text", "text": "{{var:k}}"}
-    create = {"surfaceId": "s", "catalogId": BASIC_CATALOG_ID, "components": [text]}
-    a2ui = [{"version": "1.0", "createSurface": create}]
-    for fmt, src in (
-        ("a2ui", json.dumps(a2ui)),
-        ("openui", 'root = TextContent("{{var:k}}")'),
-    ):
-        out = translate(fmt, src, validate=_ok)
-        assert isinstance(out, Refusal), fmt
-        assert [n.reason for n in out.nodes] == ["binding"], fmt
+
+def test_a2ui_is_no_longer_a_registered_format() -> None:
+    # ADR 0040 (amendement 2026-12-24) : traducteur A2UI retiré ; refus typé, pas d'exception.
+    import app.genui  # noqa: F401
+
+    assert "a2ui" not in TRANSLATORS
+    out = translate("a2ui", "[]", validate=_ok)
+    assert isinstance(out, Refusal)
+    assert [(n.type, n.reason) for n in out.nodes] == [("a2ui", "unsupported_format")]

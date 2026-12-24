@@ -185,12 +185,6 @@ def test_extension_contacting_hosts_requires_a_confirmed_mount(app_client):  # n
 
 # --- Descriptions étrangères traduites (ADR 0043 § 2 et § 7 ; tâche B15) ----------------------
 
-_A2UI = (
-    '[{"version": "1.0", "createSurface": {"surfaceId": "s", '
-    '"catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json", '
-    '"components": [{"id": "root", "component": "Text", "text": "Bonjour", "variant": "body"}]}}]'
-)
-
 
 def test_translates_an_openui_source(app_client):  # noqa: F811
     with app_client:
@@ -206,11 +200,12 @@ def test_translates_an_openui_source(app_client):  # noqa: F811
     assert len(result["uiSha256"]) == 64
 
 
-def test_translates_an_a2ui_source(app_client):  # noqa: F811
+def test_a2ui_is_refused_as_an_unsupported_format(app_client):  # noqa: F811
     with app_client:
-        result = call_tool(app_client, "compose_ui", {"format": "a2ui", "source": _A2UI})
-    [item] = result["document"]["layout"]["items"]
-    assert (item["widget"], item["props"]["text"]) == ("text", "Bonjour")
+        text = call_tool_expecting_error(
+            app_client, "compose_ui", {"format": "a2ui", "source": "[]"}
+        )
+    assert "compose_ui: refused" in text and "unsupported_format" in text
 
 
 def test_refused_translation_lists_the_unsupported_nodes(app_client):  # noqa: F811

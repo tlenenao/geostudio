@@ -1,15 +1,14 @@
 # Écrire un traducteur GenUI
 
 Un traducteur GenUI convertit une description d'interface produite par un agent dans un format
-étranger (A2UI, OpenUI…) en **document éphémère** GeoStudio : un `AppConfig` restreint, rendu
+étranger (OpenUI, JSON Forms…) en **document éphémère** GeoStudio : un `AppConfig` restreint, rendu
 par le même `AppRenderer` que les applications (ADR 0043 § 7). Ce guide s'adresse aux
 contributeurs du cœur ; il décrit le contrat de `core/app/genui/` tel qu'il est codé.
 
-Trois traducteurs existent et servent de modèles :
+Deux traducteurs existent et servent de modèles :
 
 | Format | Module | Enregistrement | Entrée |
 | --- | --- | --- | --- |
-| A2UI 1.0, catalogue de base | `core/app/genui/a2ui.py` | `TRANSLATORS["a2ui"]` | liste JSON de messages `createSurface` puis `updateComponents` |
 | OpenUI Lang 1.x | `core/app/genui/openui.py` | `TRANSLATORS["openui"]` | programme texte `nom = Expression`, entrée `root` |
 | JSON Forms 3.x (UI schema) | `core/app/genui/jsonforms.py` | `TRANSLATORS["jsonforms"]` | objet JSON `{uischema, schema?, data?}` |
 
@@ -97,8 +96,8 @@ Les traducteurs existants produisent une page `dashboard` en grille de 12 colonn
 (colonne, ligne, carte, pile) sont **aplatis** : un empilement vertical incrémente `y`, une
 ligne partage les 12 colonnes (au prorata d'un poids s'il existe) et refuse en `limit` s'il y a
 plus d'enfants que de colonnes. Seuls les nœuds de présentation deviennent des widgets natifs
-(`text`, `richSection`, `tabs`). Réutilisez `GRID_COLUMNS`, `TEXT_HEIGHT` et `_item` de
-`core/app/genui/a2ui.py` plutôt que de les redéfinir.
+(`text`, `richSection`, `tabs`). Réutilisez `GRID_COLUMNS`, `TEXT_HEIGHT` et `grid_item` de
+`core/app/genui/adapter.py` plutôt que de les redéfinir.
 
 Les ids de widget doivent être stables et uniques : id du nœud source quand il en a un, sinon un
 chemin dérivé de la position.
@@ -106,7 +105,7 @@ chemin dérivé de la position.
 ## Tester
 
 Chaque traducteur a son fichier `core/tests/test_genui_<format>.py`, sur le modèle de
-`test_genui_a2ui.py` :
+`test_genui_openui.py` :
 
 - une **table de cas par nœud** : aller simple vers le document attendu, et refus attendu
   (`(path, type, reason)`) pour chaque nœud hors table ;
@@ -121,8 +120,7 @@ Chaque traducteur a son fichier `core/tests/test_genui_<format>.py`, sur le mod�
 Le format doit aussi entrer dans le **corpus de conformité** `core/tests/fixtures/genui_conformance.json`,
 rejoué par `test_genui_conformance.py` contre le vrai validateur `ephemeral_ui_errors` : au moins un
 cas par nœud de la table du spike (porte de complétude), chaque motif de refus du traducteur
-atteint, une paire `equivalences` par structure partagée avec les autres formats (même UI, même
-document), et toute source du corpus donnée sous un autre format doit être refusée.
+atteint ; un format retiré (A2UI, ADR 0040 amendement du 2026-12-24) doit être refusé en `unsupported_format`.
 
 Portes : `uv run ruff check . && uv run ruff format --check .`, `uv run mypy --strict app/genui`
 et `uv run lint-imports` (`app.genui` est un module feuille : il n'importe aucun paquet de
