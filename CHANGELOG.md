@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-24
+
 ### Breaking
 
 - **Error code catalogue (`ErrorCode`)**: `brand_not_found` is a new value of the `code` property of every RFC 7807
@@ -1748,7 +1750,8 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.1
 [0.6.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.0
 [0.2.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.1.0
