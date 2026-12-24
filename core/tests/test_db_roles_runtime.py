@@ -169,6 +169,28 @@ def test_definer_functions_never_resolve_names_in_a_writable_schema(fresh_instal
     assert [f for f, cfg in rows if "search_path=pg_catalog, pg_temp" not in cfg] == []
 
 
+def test_definer_functions_are_not_executable_by_public(fresh_install):
+    """#274 : une fonction SECURITY DEFINER s'exécute avec les droits de son propriétaire ; son
+    EXECUTE ne doit donc pas rester au défaut PUBLIC (ACL NULL ou `=X/…`). Seule exception : une
+    fonction de déclencheur (RETURNS trigger), non appelable directement par un utilisateur
+    (« trigger functions can only be called as triggers »)."""
+    sb = fresh_install
+    with psycopg.connect(sb.admin_url) as conn:
+        rows = conn.execute(
+            "SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.prosecdef "
+            "AND p.prorettype <> 'trigger'::regtype "
+            "AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') "
+            "AND (p.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a "
+            "WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'))"
+        ).fetchall()
+        guarded = conn.execute(
+            "SELECT count(*) FROM pg_proc p "
+            "WHERE p.prosecdef AND p.prorettype <> 'trigger'::regtype"
+        ).fetchone()
+    assert guarded and guarded[0] >= 1, "geostudio_pitr_ages attendue (garde non vide)"
+    assert [r[0] for r in rows] == []
+
+
 def test_privilege_matrix_negatives(fresh_install):
     """#274 §5 : chaque rôle n'a que ce dont son processus a besoin (matrice du runbook)."""
     sb = fresh_install

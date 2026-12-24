@@ -66,3 +66,8 @@ def test_feature_inventory_states_single_tenant_as_assumed():
         encoding="utf-8"
     )
     assert "(proposition)" not in adr.splitlines()[0]
+
+
+def test_feature_inventory_does_not_promise_multi_tenant_rls():
+    inventory = (REPO / "docs/revue/inventaire-fonctionnalites.jsonl").read_text(encoding="utf-8")
+    assert not re.search(r"RLS multi-tenant", inventory), "promesse multi-tenant (ADR 0037, #277)"

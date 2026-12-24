@@ -974,3 +974,45 @@ def test_gsllm_challenge_and_tests_guards_detect_each_defect():
     t = copy.deepcopy(real_t)
     t["jobs"]["tests"]["steps"][1]["env"] = {"K": "${{ toJSON(secrets) }}"}
     assert "tests : aucun secret ni variable" in gsllm_tests_violations(t)
+
+
+def scorecard_violations(wf: dict) -> list[str]:
+    """#276 : le workflow Scorecard reste informatif, sans tiers et à droits minimaux."""
+    bad = []
+    triggers = _on(wf)
+    if "schedule" not in triggers or "main" not in (triggers.get("push") or {}).get("branches", []):
+        bad.append("doit être planifié et déclenché par push sur main")
+    if "pull_request" in triggers or "pull_request_target" in triggers:
+        bad.append("ne doit pas tourner sur pull_request")
+    if wf.get("permissions") != {"contents": "read"}:
+        bad.append("permissions de haut niveau != contents: read")
+    for jid, job in wf.get("jobs", {}).items():
+        if job.get("permissions", {}) not in ({"contents": "read", "security-events": "write"},):
+            bad.append(f"{jid}: permissions de job hors contents:read + security-events:write")
+        for s in job.get("steps") or []:
+            use = s.get("uses", "")
+            if use and not re.fullmatch(r"[^@\s]+@[0-9a-f]{40}", use):
+                bad.append(f"{jid}: action non épinglée {use}")
+            if (
+                use.startswith("ossf/scorecard-action@")
+                and (s.get("with") or {}).get("publish_results") is not False
+            ):
+                bad.append(f"{jid}: publish_results doit être false (aucun envoi à un tiers)")
+    return bad
+
+
+def test_scorecard_workflow_is_informative_pinned_and_minimal():
+    wf = _load(ROOT / ".github" / "workflows" / "scorecard.yml")
+    assert scorecard_violations(wf) == []
+
+
+def test_scorecard_rule_detects_each_defect():
+    wf = _load(ROOT / ".github" / "workflows" / "scorecard.yml")
+    step = wf["jobs"]["analysis"]["steps"][1]
+    step["with"]["publish_results"] = True
+    assert any("publish_results" in v for v in scorecard_violations(wf))
+    step["with"]["publish_results"] = False
+    wf["jobs"]["analysis"]["permissions"]["id-token"] = "write"
+    assert any("permissions de job" in v for v in scorecard_violations(wf))
+    step["uses"] = "ossf/scorecard-action@v2.6.0"
+    assert any("non épinglée" in v for v in scorecard_violations(wf))
