@@ -21,15 +21,18 @@ export const DEFAULT_SPACE = "0.5rem";
 // Maps a sparse Theme onto the fixed set of --gs-* custom properties the
 // renderer applies on its root container, filling any absent field with its
 // documented default so widgets can always resolve every variable.
+// T15 : les couleurs d'auteur portent les noms sémantiques du contrat (--gs-primary, --gs-text…),
+// lus par les utilitaires Tailwind (bg-primary, text-text…). Les --gs-color-* restent posés comme
+// alias dépréciés du contrat SDK v1 (extensions tierces) ; plus aucun code du shell ne les lit
+// (gsColorGuard.test.ts).
 export function themeToCssVars(theme: Theme): CSSProperties {
   const colors = { ...DEFAULT_THEME_COLORS, ...theme.colors };
+  const names = Object.keys(DEFAULT_THEME_COLORS) as (keyof ThemeColors)[];
+  const semantic = Object.fromEntries(names.map((n) => [`--gs-${n}`, colors[n]]));
+  const legacy = Object.fromEntries(names.map((n) => [`--gs-color-${n}`, colors[n]]));
   return {
-    "--gs-color-primary": colors.primary,
-    "--gs-color-background": colors.background,
-    "--gs-color-surface": colors.surface,
-    "--gs-color-text": colors.text,
-    "--gs-color-muted": colors.muted,
-    "--gs-color-border": colors.border,
+    ...semantic,
+    ...legacy,
     "--gs-font": theme.font ?? DEFAULT_FONT,
     "--gs-radius": theme.radius ?? DEFAULT_RADIUS,
     "--gs-space": theme.space ?? DEFAULT_SPACE,

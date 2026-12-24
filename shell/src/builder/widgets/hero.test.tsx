@@ -46,7 +46,7 @@ test("hero without backgroundImageUrl falls back to a theme color flat backgroun
   const Hero = getWidget("hero")!.Component;
   render(<Hero props={{ title: "Bienvenue" }} ctx={{ mode: "runtime" } as WidgetContext} />);
   const container = screen.getByText("Bienvenue").parentElement!;
-  expect(container).toHaveStyle({ backgroundColor: "var(--gs-color-primary)" });
+  expect(container).toHaveStyle({ backgroundColor: "var(--gs-primary)" });
 });
 
 test("hero with backgroundImageUrl renders it as a CSS background-image", () => {

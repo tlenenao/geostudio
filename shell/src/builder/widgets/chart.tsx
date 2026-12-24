@@ -433,7 +433,7 @@ export function registerChartWidget(): void {
       if (!data || data.loading) return <LoadingState />;
       if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
       if (data.records.length === 0)
-        return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
+        return <p className="text-xs text-muted">{t("common.noData")}</p>;
       const option = buildOption(props as unknown as ChartProps, data.records);
       function handleClick(params: ClickParams) {
         const resolved = resolveClickFilter(chartType, props as unknown as ChartProps, params);

@@ -270,16 +270,12 @@ test("list item uses the theme border/surface/text tokens", () => {
     data: state({ records: [{ id: 1, properties: { nom: "Parc A" } }] }),
   } as WidgetContext;
   render(<List props={{ titleField: "nom" }} ctx={ctx} />);
-  expect(screen.getByText("Parc A")).toHaveClass(
-    "border-[var(--gs-color-border)]",
-    "text-[var(--gs-color-text)]",
-    "hover:bg-[var(--gs-color-surface)]",
-  );
+  expect(screen.getByText("Parc A")).toHaveClass("border-border", "text-text", "hover:bg-surface");
 });
 
 test("table uses the shared DataTable's semantic theme tokens", () => {
   // Depuis la migration sur DataTable (Tâche 24, SP-B11e), le thème n'est
-  // plus porté par des classes littérales `var(--gs-color-*)` posées ici,
+  // plus porté par des classes arbitraires de thème d'app posées ici,
   // mais par les tokens déjà sémantiques du composant partagé
   // (`ui/kit/Table.tsx` : "text-ink", "border-rule-2") — plus de couleur
   // Tailwind brute, mais un vocabulaire de tokens différent.

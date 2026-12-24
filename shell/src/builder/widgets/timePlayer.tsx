@@ -128,25 +128,21 @@ export function registerTimePlayerWidget(): void {
       }
 
       if (!from || !to) {
-        return (
-          <p className="text-xs text-[var(--gs-color-text)]">
-            {t("widgetTimePlayer.notConfigured")}
-          </p>
-        );
+        return <p className="text-xs text-text">{t("widgetTimePlayer.notConfigured")}</p>;
       }
       const shown = windowAt(from, to, stepDays, windowDays, index);
       return (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--gs-color-text)]">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-text">
           <button
             type="button"
-            className="h-control rounded-md border border-[var(--gs-color-border)] px-3"
+            className="h-control rounded-md border border-border px-3"
             onClick={() => (playing ? pause() : play())}
           >
             {playing ? t("widgetTimePlayer.pause") : t("widgetTimePlayer.play")}
           </button>
           <NativeSelect
             aria-label={t("widgetTimePlayer.speed")}
-            className="border-[var(--gs-color-border)] w-auto"
+            className="border-border w-auto"
             value={String(speed)}
             onChange={(e) => setSpeed(Number(e.target.value))}
           >

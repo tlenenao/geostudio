@@ -46,6 +46,6 @@ test("filter widget declares a changed event and edits its field", async () => {
 test("filter label and input use the theme text/border tokens", () => {
   const Filter = getWidget("filter")!.Component;
   render(<Filter props={{ label: "Rechercher" }} ctx={{ mode: "runtime" } as WidgetContext} />);
-  expect(screen.getByText("Rechercher")).toHaveClass("text-[var(--gs-color-text)]");
-  expect(screen.getByLabelText("Rechercher")).toHaveClass("border-[var(--gs-color-border)]");
+  expect(screen.getByText("Rechercher")).toHaveClass("text-text");
+  expect(screen.getByLabelText("Rechercher")).toHaveClass("border-border");
 });

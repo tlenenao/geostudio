@@ -49,7 +49,7 @@ export function GridCanvas({
   };
   return (
     <div
-      className="grid h-full w-full gap-1 bg-[var(--gs-color-surface)]"
+      className="grid h-full w-full gap-1 bg-surface"
       data-breakpoint={breakpoint}
       style={{ gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`, gridAutoRows: "40px" }}
       // role="presentation" : ce conteneur de mise en page ne porte aucune

@@ -93,7 +93,7 @@ test("positions items at the active breakpoint and exposes data hooks", () => {
 
 test("the canvas backdrop uses the surface theme token", () => {
   const { container } = renderCanvas();
-  expect(container.firstChild).toHaveClass("bg-[var(--gs-color-surface)]");
+  expect(container.firstChild).toHaveClass("bg-surface");
 });
 
 test("the move handle nudges the item left, down and up by one cell", async () => {

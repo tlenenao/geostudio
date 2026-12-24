@@ -136,7 +136,7 @@ export function registerDataWidgets(): void {
       if (!data || data.loading) return <LoadingState />;
       if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
       if (data.records.length === 0)
-        return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
+        return <p className="text-xs text-muted">{t("common.noData")}</p>;
       const field = String(props.titleField || firstField(data.records) || "");
 
       function selectRecord(r: DataRecord) {
@@ -171,7 +171,7 @@ export function registerDataWidgets(): void {
                     souris. */}
                 <button
                   type="button"
-                  className="w-full cursor-pointer truncate border-b border-[var(--gs-color-border)] py-0.5 text-left text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
+                  className="w-full cursor-pointer truncate border-b border-border py-0.5 text-left text-text hover:bg-surface"
                   onClick={() => selectRecord(r)}
                 >
                   {String(r.properties[field] ?? r.id)}
@@ -368,7 +368,7 @@ export function registerDataWidgets(): void {
       if (data.error || (serverMode && serverPage.isError))
         return <p className="text-xs text-danger">{t("common.dataError")}</p>;
       if (data.records.length === 0)
-        return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
+        return <p className="text-xs text-muted">{t("common.noData")}</p>;
       const rawColumns = (props.columns as TableColumn[] | undefined) ?? [];
       const columns: TableColumn[] = rawColumns.length
         ? rawColumns
@@ -451,7 +451,7 @@ export function registerDataWidgets(): void {
             onRowClick={selectRecord}
           />
           {serverMode ? (
-            <p role="status" className="pt-1 text-xs text-[var(--gs-color-muted)]">
+            <p role="status" className="pt-1 text-xs text-muted">
               {t(lowerBound ? "widgetData.serverTotalLowerBound" : "widgetData.serverTotal", {
                 count: formatNumber(serverTotal, 0),
               })}
@@ -459,16 +459,16 @@ export function registerDataWidgets(): void {
           ) : (
             data.total != null &&
             data.total > data.records.length && (
-              <p role="status" className="pt-1 text-xs text-[var(--gs-color-muted)]">
+              <p role="status" className="pt-1 text-xs text-muted">
                 {t("widgetData.truncated", { count: data.records.length, total: data.total })}
               </p>
             )
           )}
           {pageCount > 1 && (
-            <div className="mt-auto flex items-center justify-between pt-1 text-xs text-[var(--gs-color-muted)]">
+            <div className="mt-auto flex items-center justify-between pt-1 text-xs text-muted">
               <button
                 type="button"
-                className="rounded border border-[var(--gs-color-border)] px-1 disabled:opacity-40"
+                className="rounded border border-border px-1 disabled:opacity-40"
                 disabled={current === 0}
                 onClick={() => setPage(current - 1)}
               >
@@ -477,7 +477,7 @@ export function registerDataWidgets(): void {
               <span>{t("widgetData.pageOf", { page: current + 1, totalPages: pageCount })}</span>
               <button
                 type="button"
-                className="rounded border border-[var(--gs-color-border)] px-1 disabled:opacity-40"
+                className="rounded border border-border px-1 disabled:opacity-40"
                 disabled={current >= pageCount - 1}
                 onClick={() => setPage(current + 1)}
               >

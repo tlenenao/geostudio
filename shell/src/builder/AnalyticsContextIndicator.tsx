@@ -10,8 +10,7 @@ import { useDatasets } from "./DataContext";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
 
-const chipCls =
-  "flex items-center gap-1 rounded-full border border-[var(--gs-color-border)] px-2 py-1";
+const chipCls = "flex items-center gap-1 rounded-full border border-border px-2 py-1";
 
 function formatCrossFilterValue(value: CrossFilterValue): string {
   if (Array.isArray(value)) return value.join(", ");
@@ -40,7 +39,7 @@ export function AnalyticsContextIndicator() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-[var(--gs-color-border)] bg-[var(--gs-color-surface)] p-2 text-xs text-[var(--gs-color-text)]">
+    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface p-2 text-xs text-text">
       {ctx.timeRange && (
         <span className={chipCls}>
           {t("analyticsContext.periodLabel", { from: ctx.timeRange.from, to: ctx.timeRange.to })}
@@ -77,7 +76,7 @@ export function AnalyticsContextIndicator() {
           <span key={`${datasetId}:${entry.originSourceId}`} className={chipCls}>
             {entry.field} : {formatCrossFilterValue(entry.value)}
             {propagatesTo.length > 0 && (
-              <span className="text-[var(--gs-color-muted)]"> → {propagatesTo.join(", ")}</span>
+              <span className="text-muted"> → {propagatesTo.join(", ")}</span>
             )}
             <button
               type="button"

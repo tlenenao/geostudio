@@ -71,7 +71,7 @@ test("text leaves unknown tokens empty and offers a source binding", () => {
 test("text uses the text color theme token", () => {
   const Text = getWidget("text")!.Component;
   render(<Text props={{ text: "Salut" }} ctx={{ mode: "runtime" } as WidgetContext} />);
-  expect(screen.getByText("Salut")).toHaveClass("text-[var(--gs-color-text)]");
+  expect(screen.getByText("Salut")).toHaveClass("text-text");
 });
 
 test("text resolves {{var:nom}} directly from ctx.variables, independent of a bound source", () => {

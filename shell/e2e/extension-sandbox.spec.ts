@@ -153,7 +153,7 @@ test("le thème de l'app et le look de l'hôte atteignent les variables --gs-* d
       (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(),
       name,
     );
-  await expect.poll(() => read("--gs-color-primary")).toBe("#123456");
+  await expect.poll(() => read("--gs-primary")).toBe("#123456");
   // Mise à chaud : l'hôte change une variable de la racine (look/thème), la frame suit.
   await page.evaluate(() => {
     document.documentElement.style.setProperty("--gs-shadow-lg", "#abcdef");

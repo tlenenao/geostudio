@@ -29,7 +29,7 @@
 // l'occurrence, ou sur la ligne immédiatement précédente. 6 fichiers du
 // dépôt portent une exception délibérée déjà revue en Tâche 31 (chrome
 // d'export/impression figé en blanc quel que soit le thème ; texte/bouton
-// à contraste fixe sur `--gs-color-primary`, la couleur configurable par
+// à contraste fixe sur `--gs-primary` (toile d'app), la couleur configurable par
 // l'auteur d'app, pas l'ambiance du studio) — le pragma y est déjà posé.
 //
 // REV-285(d) : les `.ts` sont scannés aussi (palettes de dataviz, thème
@@ -148,7 +148,7 @@ export function main() {
     );
     offenders.forEach((o) => console.error(`  ${o}`));
     console.error(
-      "\nUtiliser un token sémantique (--gs-color-*) au lieu d'une classe littérale, ou " +
+      "\nUtiliser un token sémantique (--gs-*) au lieu d'une classe littérale, ou " +
         "documenter l'exception avec `// gs-raw-color-ok: <raison>` sur la même ligne " +
         "ou la ligne précédente si l'exception est délibérée et revue.",
     );

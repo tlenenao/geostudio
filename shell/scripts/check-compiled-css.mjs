@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 // Relevé du 2026-12-24 après T5. Fuites motivées par un pragma gs-raw-color-ok côté source :
 // - color/background-color : `text-white`/`bg-white`/`bg-black` (impression, texte posé sur
-//   --gs-color-primary, couleur d'auteur d'app et non ambiance du studio) ;
+//   --gs-primary de la toile, couleur d'auteur d'app et non ambiance du studio) ;
 export const BASELINE = {
   "background-color": 2,
   color: 2,

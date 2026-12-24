@@ -105,9 +105,9 @@ export function ExplorerDrawer() {
   }
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-[var(--gs-color-border)] bg-[var(--gs-color-background)] shadow-lg">
-      <div className="flex items-center justify-between border-b border-[var(--gs-color-border)] p-2">
-        <h2 className="text-sm font-medium text-[var(--gs-color-text)]">
+    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-border bg-background shadow-lg">
+      <div className="flex items-center justify-between border-b border-border p-2">
+        <h2 className="text-sm font-medium text-text">
           {t("explorerDrawer.heading", {
             value: String(
               dataset
@@ -121,7 +121,7 @@ export function ExplorerDrawer() {
         <button
           type="button"
           aria-label={t("explorerDrawer.closeAria")}
-          className="text-lg text-[var(--gs-color-muted)]"
+          className="text-lg text-muted"
           onClick={close}
         >
           ×
@@ -151,11 +151,9 @@ export function ExplorerDrawer() {
           !recordsQuery.isLoading &&
           !datasetQuery.isError &&
           !recordsQuery.isError &&
-          records.length === 0 && (
-            <p className="text-[var(--gs-color-muted)]">{t("explorerDrawer.empty")}</p>
-          )}
+          records.length === 0 && <p className="text-muted">{t("explorerDrawer.empty")}</p>}
         {records.length >= EXPLORER_LIMIT && (
-          <p className="mb-2 text-[var(--gs-color-muted)]">
+          <p className="mb-2 text-muted">
             {t("explorerDrawer.limitMessage", { limit: EXPLORER_LIMIT })}
           </p>
         )}
@@ -164,7 +162,7 @@ export function ExplorerDrawer() {
             <thead>
               <tr>
                 {columns.map((c) => (
-                  <th key={c} className="border-b border-[var(--gs-color-border)] p-1 font-medium">
+                  <th key={c} className="border-b border-border p-1 font-medium">
                     {dataset?.columns[c]?.label ?? c}
                   </th>
                 ))}
@@ -174,7 +172,7 @@ export function ExplorerDrawer() {
               {shown.map((r) => (
                 <tr
                   key={String(r.id)}
-                  className={`cursor-pointer hover:bg-[var(--gs-color-surface)] ${selectedId === r.id ? "bg-[var(--gs-color-surface)]" : ""}`}
+                  className={`cursor-pointer hover:bg-surface ${selectedId === r.id ? "bg-surface" : ""}`}
                   role="button"
                   tabIndex={0}
                   aria-label={t("explorerDrawer.viewRecordAria", {
@@ -189,7 +187,7 @@ export function ExplorerDrawer() {
                   }}
                 >
                   {columns.map((c) => (
-                    <td key={c} className="border-b border-[var(--gs-color-border)] p-1">
+                    <td key={c} className="border-b border-border p-1">
                       {String(r.properties[c] ?? "")}
                     </td>
                   ))}
@@ -199,11 +197,11 @@ export function ExplorerDrawer() {
           </table>
         )}
         {pageCount > 1 && (
-          <div className="mt-auto flex items-center justify-between pt-2 text-xs text-[var(--gs-color-muted)]">
+          <div className="mt-auto flex items-center justify-between pt-2 text-xs text-muted">
             <button
               type="button"
               aria-label={t("explorerDrawer.prevPageAria")}
-              className="rounded border border-[var(--gs-color-border)] px-1 disabled:opacity-40"
+              className="rounded border border-border px-1 disabled:opacity-40"
               disabled={current === 0}
               onClick={() => setPage(current - 1)}
             >
@@ -213,7 +211,7 @@ export function ExplorerDrawer() {
             <button
               type="button"
               aria-label={t("explorerDrawer.nextPageAria")}
-              className="rounded border border-[var(--gs-color-border)] px-1 disabled:opacity-40"
+              className="rounded border border-border px-1 disabled:opacity-40"
               disabled={current >= pageCount - 1}
               onClick={() => setPage(current + 1)}
             >

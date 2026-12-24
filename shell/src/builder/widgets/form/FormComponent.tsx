@@ -498,7 +498,7 @@ export function FormComponent({
         setLat={setLat}
       />
       {editingId !== null && (
-        <p className="text-xs text-[var(--gs-color-muted)]">
+        <p className="text-xs text-muted">
           {t("widgetForm.editingRecord", { id: String(editingId) })}
           <button type="button" className="ml-2 text-xs underline" onClick={resetTo}>
             {t("widgetForm.cancel")}
@@ -550,7 +550,7 @@ export function FormComponent({
           <button
             type="submit"
             disabled={write.isPending || etagLoading}
-            className="rounded-[var(--gs-radius)] bg-[var(--gs-color-primary)] px-3 py-1.5 text-sm text-white disabled:opacity-50" // gs-raw-color-ok: cf. commentaire ci-dessus
+            className="rounded-[var(--gs-radius)] bg-primary px-3 py-1.5 text-sm text-white disabled:opacity-50" // gs-raw-color-ok: cf. commentaire ci-dessus
           >
             {String(props.submitLabel ?? t("widgetForm.submitDefault"))}
           </button>

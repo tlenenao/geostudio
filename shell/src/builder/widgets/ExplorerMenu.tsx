@@ -117,7 +117,7 @@ export function ExplorerMenu({
       <button
         type="button"
         aria-label={t("explorerMenu.trigger")}
-        className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-[var(--gs-color-muted)] hover:bg-[var(--gs-color-surface)]"
+        className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-muted hover:bg-surface"
         {...menu.triggerProps}
         onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
       >
@@ -126,12 +126,12 @@ export function ExplorerMenu({
       {menuOpen && (
         <div
           {...menu.panelProps}
-          className="absolute right-0 top-full mt-1 whitespace-nowrap rounded border border-[var(--gs-color-border)] bg-[var(--gs-color-background)] shadow-sm"
+          className="absolute right-0 top-full mt-1 whitespace-nowrap rounded border border-border bg-background shadow-sm"
         >
           <button
             type="button"
             aria-label={t("explorerMenu.viewRecords")}
-            className="block min-h-6 w-full px-2 py-1 text-left text-xs text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
+            className="block min-h-6 w-full px-2 py-1 text-left text-xs text-text hover:bg-surface"
             onClick={() => {
               closeMenu();
               open({ datasetId, dataSourceId });
@@ -144,7 +144,7 @@ export function ExplorerMenu({
               key={format}
               type="button"
               aria-label={t("explorerMenu.exportFormat", { format: format.toUpperCase() })}
-              className="block min-h-6 w-full px-2 py-1 text-left text-xs text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
+              className="block min-h-6 w-full px-2 py-1 text-left text-xs text-text hover:bg-surface"
               onClick={() => void handleExport(format)}
             >
               {t("explorerMenu.exportFormat", { format: format.toUpperCase() })}
@@ -155,7 +155,7 @@ export function ExplorerMenu({
       {exportJob && (
         <button
           type="button"
-          className="mt-1 block min-h-6 whitespace-nowrap rounded border border-[var(--gs-color-border)] bg-[var(--gs-color-background)] px-2 py-1 text-xs text-[var(--gs-color-text)] shadow-sm"
+          className="mt-1 block min-h-6 whitespace-nowrap rounded border border-border bg-background px-2 py-1 text-xs text-text shadow-sm"
           onClick={() => void cancelExport()}
         >
           {t("explorerMenu.cancelExport")}
@@ -164,7 +164,7 @@ export function ExplorerMenu({
       {exportNotice && (
         <p
           role="status"
-          className="mt-1 whitespace-normal rounded border border-[var(--gs-color-border)] bg-[var(--gs-color-background)] px-2 py-1 text-xs shadow-sm"
+          className="mt-1 whitespace-normal rounded border border-border bg-background px-2 py-1 text-xs shadow-sm"
         >
           {exportNotice}
         </p>
@@ -172,7 +172,7 @@ export function ExplorerMenu({
       {exportError && (
         <p
           role="alert"
-          className="mt-1 whitespace-normal rounded border border-[var(--gs-color-border)] bg-[var(--gs-color-background)] px-2 py-1 text-xs text-danger shadow-sm"
+          className="mt-1 whitespace-normal rounded border border-border bg-background px-2 py-1 text-xs text-danger shadow-sm"
         >
           {exportError}
         </p>
