@@ -7,7 +7,11 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
+
 from app import egress_guard
+
+ENV = "CORE_PIPELINES_EGRESS_ALLOWLIST"
 
 PROBE = """
 import pytest, sys
@@ -55,3 +59,14 @@ def test_loopback_egress_opens_loopback_only(loopback_egress):
     assert not egress_guard.is_internal(ipaddress.ip_address("127.0.0.1"))
     assert egress_guard.is_internal(ipaddress.ip_address("10.0.0.1"))
     assert egress_guard.is_internal(ipaddress.ip_address("169.254.169.254"))
+
+
+def test_loopback_egress_opens_only_declared_test_service_ports(monkeypatch, request):
+    """REV-437 : MinIO (9000), GeoServer (8080)… n'écoutent pas sur 80/443."""
+    monkeypatch.setenv("CORE_TEST_S3_ENDPOINT", "http://localhost:9000")
+    monkeypatch.setenv("CORE_TEST_MSSQL_URL", "mssql+pymssql://sa:x@localhost:1433/master")
+    request.getfixturevalue("loopback_egress")
+    assert egress_guard.check_url("http://localhost:9000/b", allowlist_env=ENV, error=ValueError)
+    for url in ("http://localhost:1433/", "http://localhost:6379/", "http://10.0.0.1:9000/"):
+        with pytest.raises(ValueError):
+            egress_guard.check_url(url, allowlist_env=ENV, error=ValueError)
