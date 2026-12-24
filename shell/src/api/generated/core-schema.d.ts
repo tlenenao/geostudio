@@ -4927,25 +4927,7 @@ export interface components {
             forEvaluations: number;
         };
         /** AlertRulePayload */
-        "AlertRulePayload-Input": {
-            /** Channels */
-            channels?: (components["schemas"]["AlertChannelWebhook"] | components["schemas"]["AlertChannelEmail"])[];
-            condition: components["schemas"]["AlertCondition"];
-            /** Datasetitemid */
-            datasetItemId: string;
-            /**
-             * Messagetemplate
-             * @default Alert {ruleName}: value={value} ({state})
-             */
-            messageTemplate: string;
-            query: components["schemas"]["AggregateRequestBody"];
-            refreshPolicy: components["schemas"]["PipelineRefreshPolicy"];
-            /** Silenceduntil */
-            silencedUntil?: string | null;
-            window?: components["schemas"]["AlertWindow"] | null;
-        };
-        /** AlertRulePayload */
-        "AlertRulePayload-Output": {
+        AlertRulePayload: {
             /** Channels */
             channels?: (components["schemas"]["AlertChannelWebhook"] | components["schemas"]["AlertChannelEmail"])[];
             condition: components["schemas"]["AlertCondition"];
@@ -5520,7 +5502,7 @@ export interface components {
         };
         /** BuilderConfig */
         BuilderConfig: {
-            alert?: components["schemas"]["AlertRulePayload-Input"] | null;
+            alert?: components["schemas"]["AlertRulePayload"] | null;
             bookmark?: components["schemas"]["BookmarkPayload"] | null;
             /** Datasources */
             dataSources?: components["schemas"]["DataSource"][];
@@ -10184,7 +10166,7 @@ export interface components {
         };
         /** BuilderConfig */
         BuilderConfigInput: {
-            alert?: components["schemas"]["AlertRulePayload-InputInput"] | null;
+            alert?: components["schemas"]["AlertRulePayloadInput"] | null;
             bookmark?: components["schemas"]["BookmarkPayloadInput"] | null;
             /** Datasources */
             dataSources?: components["schemas"]["DataSourceInput"][];
@@ -10232,7 +10214,7 @@ export interface components {
             version?: number;
         };
         /** AlertRulePayload */
-        "AlertRulePayload-InputInput": {
+        AlertRulePayloadInput: {
             /** Channels */
             channels?: (components["schemas"]["AlertChannelWebhookInput"] | components["schemas"]["AlertChannelEmailInput"])[];
             condition: components["schemas"]["AlertConditionInput"];

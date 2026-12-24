@@ -528,7 +528,7 @@
         "title": "AlertCondition",
         "type": "object"
       },
-      "AlertRulePayload-Input": {
+      "AlertRulePayload": {
         "properties": {
           "channels": {
             "items": {
@@ -573,78 +573,6 @@
             "anyOf": [
               {
                 "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Silenceduntil"
-          },
-          "window": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AlertWindow"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "datasetItemId",
-          "query",
-          "condition",
-          "refreshPolicy"
-        ],
-        "title": "AlertRulePayload",
-        "type": "object"
-      },
-      "AlertRulePayload-Output": {
-        "properties": {
-          "channels": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "email": "#/components/schemas/AlertChannelEmail",
-                  "webhook": "#/components/schemas/AlertChannelWebhook"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/AlertChannelWebhook"
-                },
-                {
-                  "$ref": "#/components/schemas/AlertChannelEmail"
-                }
-              ]
-            },
-            "title": "Channels",
-            "type": "array"
-          },
-          "condition": {
-            "$ref": "#/components/schemas/AlertCondition"
-          },
-          "datasetItemId": {
-            "title": "Datasetitemid",
-            "type": "string"
-          },
-          "messageTemplate": {
-            "default": "Alert {ruleName}: value={value} ({state})",
-            "title": "Messagetemplate",
-            "type": "string"
-          },
-          "query": {
-            "$ref": "#/components/schemas/AggregateRequestBody"
-          },
-          "refreshPolicy": {
-            "$ref": "#/components/schemas/PipelineRefreshPolicy"
-          },
-          "silencedUntil": {
-            "anyOf": [
-              {
                 "type": "string"
               },
               {
@@ -2153,7 +2081,7 @@
           "alert": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AlertRulePayload-Input"
+                "$ref": "#/components/schemas/AlertRulePayload"
               },
               {
                 "type": "null"

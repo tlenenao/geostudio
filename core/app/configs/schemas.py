@@ -733,6 +733,10 @@ class AlertWindow(BaseModel):
 
 
 class AlertRulePayload(BaseModel):
+    # Un seul schéma publié : le field_serializer de silencedUntil (str en sortie) scinderait
+    # sinon le composant en -Input/-Output, rupture de nom sans rupture de forme (ADR 0030).
+    model_config = ConfigDict(json_schema_mode_override="validation")
+
     datasetItemId: str
     query: AggregateRequestBody
     condition: AlertCondition
