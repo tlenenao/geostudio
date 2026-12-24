@@ -296,3 +296,25 @@ def test_convert_marks_error_when_the_scratch_dir_cannot_be_created(env, monkeyp
         job = repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
         assert job.status == "error"
         assert job.error_message
+
+
+def test_convert_rejects_an_infected_upload_before_gdal(env, monkeypatch, fake_clamd):
+    """REV-451 (jumelle terrain3d) : analyse avant GDAL ; positif = erreur, brut purgé."""
+    from tests.conftest import EICAR
+
+    Session, tenant, alice = env
+    key = f"{tenant.id}/x/dem.tif"
+    fake_s3 = _FakeS3Client({(BUCKET, key): b"II*\x00" + EICAR})
+    monkeypatch.setattr(terrain3d_jobs, "s3_client_from_env", lambda: fake_s3)
+    monkeypatch.setattr(terrain3d_jobs, "_session_factory", lambda: Session)
+    monkeypatch.setattr(
+        terrain3d_jobs, "convert_to_cog", lambda *a, **k: pytest.fail("GDAL avant analyse")
+    )
+    job_id = _make_job(Session, tenant, alice, source_key=key)
+    terrain3d_jobs.convert_terrain3d_task(job_id=job_id, tenant_id=tenant.id)
+    with Session() as s:
+        job = repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
+        assert job.status == "error" and job.item_id is None
+        assert "antivirus" in job.error_message
+    assert fake_s3.deleted == [(BUCKET, key)]
+    assert fake_clamd.streams == [b"II*\x00" + EICAR]

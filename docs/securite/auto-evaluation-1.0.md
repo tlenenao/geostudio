@@ -65,7 +65,7 @@ chaque exigence sont dans la [matrice](asvs-l2.md). « post-1.0 » : écart assu
 | partiel : V1.3.6, V13.2.4, V13.2.5 | REV-437 |
 | partiel : V1.3.11 | REV-445 |
 | partiel : V2.3.2 | REV-447 |
-| partiel : V5.4.3 | REV-451 |
+| partiel : V5.4.3 | REV-451, REV-598, REV-599, REV-600 |
 | non conforme : V12.3.3, V12.3.4, V13.2.1 ; partiel : V1.1.1, V3.3.1, V3.4.6, V3.5.4, V8.4.1, V10.1.1, V10.4.2, V12.3.1, V13.3.1, V14.3.2, V16.4.3 | post-1.0 |
 
 ### Alertes de sécurité ouvertes (constat du 2026-12-08)
