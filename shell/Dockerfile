@@ -19,6 +19,9 @@ ENV VITE_CORE_URL=$VITE_CORE_URL \
 RUN npm run build && rm -rf dist/.vite dist/fixtures
 
 FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+# SEC-11 : brotli-libs 1.2.0-r0 (CVE-2026-111497, corrigé en 1.2.1-r0) est livré par l'image de
+# base ; retirer cette ligne quand le digest ci-dessus embarque déjà >= 1.2.1-r0.
+RUN apk upgrade --no-cache brotli-libs
 # P10/SEC-17 : gabarit rendu par l'envsubst de l'entrypoint officiel (20-envsubst-on-templates.sh)
 # dans /etc/nginx/conf.d (d'où le chown ci-dessous) ; 15-local-resolvers.envsh exporte
 # NGINX_LOCAL_RESOLVERS quand NGINX_ENTRYPOINT_LOCAL_RESOLVERS est posé. Défauts = compose.
