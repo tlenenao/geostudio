@@ -4,6 +4,7 @@ import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from "@xyf
 import type { PipelineOpsCatalog } from "../../api/types";
 import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
 import { t } from "../../i18n";
+import "../../i18n/domains/automation";
 
 export type InsertEdgeData = {
   role?: string;
