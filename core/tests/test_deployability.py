@@ -2062,6 +2062,24 @@ def test_shell_nginx_serves_the_sandbox_without_framing_headers():
     assert "/etc/nginx/snippets/security-headers-sandbox.conf" in dockerfile
 
 
+def test_embed_location_only_matches_jwt_shaped_tokens_and_closes_on_core_failure():
+    """REV-570 : le jeton est un JWT (3 segments base64url) ; `.` et `..` ne matchent pas.
+    REV-569 : un statut inattendu du cœur (auth_request => 500) tombe sur une page fermée."""
+    conf = (REPO / "shell" / "nginx.conf").read_text()
+    m = re.search(r"location ~ \^/embed/\(\?<gs_embed_token>(.+?)\)/\?\$ \{", conf)
+    assert m, "location regex de /embed/ introuvable"
+    jwt = re.compile(m.group(1))
+    assert jwt.fullmatch("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_x")
+    for bad in (".", "..", "a.b", "a..c", "...", "a.b.c.d", "a.b.c~"):
+        assert not jwt.fullmatch(bad), bad
+    embed = conf[conf.index("location ~ ^/embed/") :]
+    embed = embed[: embed.index("\n  }\n")]
+    assert "error_page 500 = @embed_closed;" in embed
+    closed = conf.split("location @embed_closed {")[1].split("}")[0]
+    assert "frame-ancestors 'none'" in closed and "X-Frame-Options DENY" in closed
+    assert "return 503;" in closed
+
+
 def test_embed_csp_comes_from_the_core_through_nginx():
     """P10/SEC-17 : `location` de /embed/:token → `auth_request` vers la route
     `frame-policy` du cœur ; frame-ancestors du lien en CSP séparée (toujours
@@ -2385,6 +2403,8 @@ def test_shell_nginx_conf_no_longer_hardcodes_its_own_csp():
     # Suivi revue t15 : + repli FERMÉ, constant, pour /embed/ hors alphabet du jeton.
     assert csp_lines == [
         "add_header Content-Security-Policy $gs_embed_frame_ancestors always;",
+        "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
+        # REV-569 : même page fermée pour @embed_closed (échec du cœur).
         "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
     ]
 
@@ -4605,3 +4625,21 @@ def test_shell_bundle_carries_no_gcp_service_account_literal():
         if re.search(r'"type":\s*"service_account"', p.read_text()) and "test" not in p.name
     ]
     assert offenders == [], offenders
+
+
+def test_keycloak_move_script_hands_the_data_volume_back_to_uid_1000():
+    """REV-458 : `run -u 0` monte keycloak-data ; ce que root y crée doit être rendu à 1000:0
+    sur toute sortie (trap EXIT), sinon keycloak ne relit plus son volume."""
+    script = (REPO / "scripts/keycloak-move-db.sh").read_text()
+    assert "-u 0" in script
+    trap = next(ln for ln in script.splitlines() if ln.startswith("trap "))
+    assert "fix_owner" in trap and "EXIT" in trap
+    body = script.split("fix_owner() {")[1].split("\n}\n")[0]
+    assert "chown 1000:0" in body and "/opt/keycloak/data" in body and "-writable" in body
+
+
+def test_stack_smoke_probes_trace_and_cl_te_framing():
+    """REV-436 : TRACE -> 405 et Content-Length + Transfer-Encoding -> 400 sur shell et cœur."""
+    smoke = (REPO / "scripts/ci/stack-smoke.sh").read_text()
+    assert "-X TRACE" in smoke and "(405 attendu)" in smoke
+    assert "Transfer-Encoding: chunked" in smoke and "(400 attendu)" in smoke

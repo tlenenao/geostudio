@@ -1,0 +1,55 @@
+{{- /*
+REV-437 : isolement réseau optionnel (networkPolicy.enabled). Ingress : pods du release entre eux ;
+depuis l'extérieur, seulement shell (8300) et core (8200) — les workers n'écoutent rien.
+Egress (networkPolicy.egress.enabled) : DNS + pods du release + règles fournies par l'opérateur
+(base, S3, OIDC : hors chart, donc inconnus d'ici). Les sondes kubelet ne sont pas filtrées.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+{{- $fn := include "geostudio.fullname" . }}
+{{- $release := dict "app.kubernetes.io/name" .Chart.Name "app.kubernetes.io/instance" .Release.Name }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-ingress
+  labels:
+    {{- include "geostudio.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{ toYaml $release | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{ toYaml $release | nindent 14 }}
+    - ports:
+        - {protocol: TCP, port: 8300}
+        - {protocol: TCP, port: 8200}
+      {{- with .Values.networkPolicy.ingressControllerSelector }}
+      from:
+        - namespaceSelector: {{ toYaml . | nindent 12 }}
+      {{- end }}
+{{- if .Values.networkPolicy.egress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-egress
+  labels:
+    {{- include "geostudio.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{ toYaml $release | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels: {{ toYaml $release | nindent 14 }}
+    {{- if not .Values.networkPolicy.egress.to }}{{ fail "networkPolicy.egress.to est obligatoire quand networkPolicy.egress.enabled (base, S3, OIDC...)" }}{{ end }}
+    {{- toYaml .Values.networkPolicy.egress.to | nindent 4 }}
+{{- end }}
+{{- end }}

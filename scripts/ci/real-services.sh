@@ -14,7 +14,11 @@ mkdir -p "$DIR"
 PREFIX=gs-rs
 
 certs() {
-  openssl x509 -checkend 3600 -noout -in "$DIR/server.pem" >/dev/null 2>&1 && return 0
+  # REV-579 : un cache issu d'une version antérieure du script (CA sans keyUsage, refusée en
+  # VERIFY_X509_STRICT) n'est pas réutilisable même s'il n'est pas expiré.
+  openssl x509 -checkend 3600 -noout -in "$DIR/server.pem" >/dev/null 2>&1 \
+    && openssl x509 -noout -ext keyUsage -in "$DIR/ca.pem" 2>/dev/null | grep -q "Certificate Sign" \
+    && return 0
   # Python ≥ 3.13 vérifie en VERIFY_X509_STRICT : la CA doit porter basicConstraints et keyUsage.
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=geostudio-test-ca" \
     -addext "basicConstraints=critical,CA:TRUE" \
