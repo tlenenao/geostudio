@@ -52,6 +52,15 @@ updates:
         update-types: ["version-update:semver-minor"]
       - dependency-name: "react-dom"
         update-types: ["version-update:semver-minor"]
+      # @playwright/test 1.66 : e2e/collect-offline.spec.ts (collecte publique, PoW) échoue
+      # dans le fichier complet (≥ 2 essais sur 4 ; 1.62.1 : 4/4 verts). Image du job
+      # shell-visual épinglée sur la même version (check-visual-image.test.mjs).
+      - dependency-name: "@playwright/test"
+        update-types: ["version-update:semver-minor"]
+      # @axe-core/playwright 4.14.1 embarque playwright-core 1.66 : les types de Page divergent
+      # de @playwright/test 1.62 (tsc -p e2e). À relever avec @playwright/test.
+      - dependency-name: "@axe-core/playwright"
+        update-types: ["version-update:semver-patch", "version-update:semver-minor"]
       # maplibre-gl 6.22 porte le chunk vendor-map à 1051 Ko pour un budget de 956 Ko.
       - dependency-name: "maplibre-gl"
         update-types: ["version-update:semver-minor"]
