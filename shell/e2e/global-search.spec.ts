@@ -16,7 +16,11 @@ test.beforeEach(async ({ page }) => {
     await fulfillTyped(route, "/v1/users", "get", { users, total: users.length });
   });
   await page.goto("/");
+  // Le raccourci n'est écouté qu'une fois AppLayout monté (RequireAuth async) : sans cette
+  // attente, Ctrl+K pouvait partir avant le listener et la palette ne s'ouvrait jamais.
+  await expect(page.getByRole("button", { name: /^Rechercher/ })).toBeVisible();
   await page.keyboard.press("Control+k");
+  await expect(page.getByRole("combobox", { name: /Rechercher/ })).toBeVisible();
 });
 
 test("trouve une collection et l'ouvre", async ({ page }) => {
