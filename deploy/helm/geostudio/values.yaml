@@ -272,3 +272,12 @@ ingress:
   host: ""                          # shell
   apiHost: ""                       # core (VITE_CORE_URL / CORE_BASE_URL doivent y pointer)
   tlsSecretName: ""
+
+# REV-437 : NetworkPolicy, DÉSACTIVÉES par défaut (le chart ne connaît ni la base, ni S3, ni Keycloak :
+# les activer à l'aveugle couperait l'accès à ceux-ci). Exige un CNI qui les applique (Calico, Cilium...).
+networkPolicy:
+  enabled: false                    # ingress : les pods du release se parlent ; de l'extérieur, seuls shell (8300) et core (8200)
+  ingressControllerSelector: {}     # namespaceSelector de l'ingress controller (ex. {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}) ; vide = toute origine sur ces deux ports
+  egress:
+    enabled: false                  # restreint aussi les sorties : DNS + pods du release + `to` ci-dessous
+    to: []                          # OBLIGATOIRE si egress.enabled : règles NetworkPolicyEgressRule (Postgres, S3, Keycloak/OIDC, SMTP, hôtes HTTPS sortants du cœur : géocodage, fonds, moissonnage...)

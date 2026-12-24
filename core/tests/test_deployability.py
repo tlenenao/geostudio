@@ -2404,6 +2404,8 @@ def test_shell_nginx_conf_no_longer_hardcodes_its_own_csp():
     assert csp_lines == [
         "add_header Content-Security-Policy $gs_embed_frame_ancestors always;",
         "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
+        # REV-569 : même page fermée pour @embed_closed (échec du cœur).
+        "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
     ]
 
 
