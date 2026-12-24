@@ -2,10 +2,13 @@
 """REV-457 : le DAST attaque aussi la validation OIDC réelle (nocturne, jetons forgés)."""
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import pathlib
 import re
+import struct
 import subprocess
 import sys
 import threading
@@ -57,6 +60,30 @@ def test_dast_dry_run_uses_the_given_token():
 # --- Sondes contre un faux Keycloak et un faux cœur --------------------------------------
 
 
+def _seeded(pattern: str) -> str:
+    m = re.search(pattern, (REPO / "scripts/audit/seed-personas.sh").read_text())
+    assert m, pattern
+    return m.group(1)
+
+
+# Source de vérité : ce que seed-personas.sh pose dans Keycloak.
+_PASSWORD = _seeded(r"AUDIT_PASSWORD='([^']+)'")
+_OTP_SECRET = _seeded(r'AUDIT_OTP_SECRET="([^"]+)"')
+
+
+def _totp(secret: str, now: float) -> str:
+    """RFC 6238 (SHA-1, 6 chiffres, 30 s), clé = octets du secret comme dans Keycloak."""
+    mac = hmac.new(secret.encode(), struct.pack(">Q", int(now // 30)), hashlib.sha1).digest()
+    off = mac[-1] & 15
+    return f"{(struct.unpack('>I', mac[off : off + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def test_journey_fixtures_use_the_seeded_credentials():
+    env = (REPO / "shell/e2e/journeys/_fixtures/env.ts").read_text()
+    assert re.findall(r'password: "([^"]+)"', env) == [_PASSWORD] * 4
+    assert f'AUDIT_OTP_SECRET = "{_OTP_SECRET}"' in env
+
+
 def _b64(obj: dict) -> str:
     return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
 
@@ -78,6 +105,14 @@ class _Fake:
                 form = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
                 client = form["client_id"][0]
                 now = int(time.time())
+                # Comme Keycloak : identifiants de la persona seedée, et code OTP courant
+                # (audit-admin a un OTP enrôlé, sans quoi le cœur le refuse : S05).
+                # Fenêtre précédente tolérée : bascule de pas entre calcul et réception.
+                codes = {_totp(_OTP_SECRET, now), _totp(_OTP_SECRET, now - 30)}
+                pw, code = form.get("password", [""])[0], form.get("totp", [""])[0]
+                if pw != _PASSWORD or code not in codes:
+                    self._send(401, b'{"error":"invalid_grant"}')
+                    return
                 claims = {
                     "iss": f"http://{self.headers['Host']}/realms/geostudio",
                     "aud": [] if client.endswith("noaud") else ["geostudio-core"],
@@ -141,3 +176,7 @@ def test_probes_fail_when_the_core_accepts_alg_none():
     res = _Fake(accept=lambda tok: tok.endswith(".")).run()
     assert res.returncode == 1
     assert "KO  alg none" in res.stdout
+
+
+def test_totp_matches_the_rfc_6238_vector():
+    assert _totp("12345678901234567890", 59) == "287082"

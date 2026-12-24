@@ -8,7 +8,7 @@ realm (clients `geostudio-dast*` créés par scripts/audit/seed-personas.sh) : i
 attaquent la vérification de la revendication, pas seulement la signature.
 
 Stdlib seule. Variables : CORE_URL, KC_URL, KC_ALT_URL (même Keycloak, autre hôte, donc
-autre `iss` quand le hostname n'est pas figé), DAST_USER, DAST_PASSWORD.
+autre `iss` quand le hostname n'est pas figé), DAST_USER, DAST_PASSWORD, DAST_OTP_SECRET.
 Sortie 0 si tous les cas tiennent ; imprime le jeton valide sur fd 3 si --emit-token.
 """
 
@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import json
 import os
+import struct
 import sys
 import time
 import urllib.error
@@ -29,7 +30,10 @@ CORE = os.environ.get("CORE_URL", "http://localhost:8200")
 KC = os.environ.get("KC_URL", "http://localhost:8180")
 KC_ALT = os.environ.get("KC_ALT_URL", "http://127.0.0.1:8180")
 USER = os.environ.get("DAST_USER", "audit-admin")
-PASSWORD = os.environ.get("DAST_PASSWORD", "Demo1234!Audit")  # mot de passe de fixture d'audit
+# Fixtures d'audit de scripts/audit/seed-personas.sh (concordance : core/tests/test_dast_oidc.py).
+PASSWORD = os.environ.get("DAST_PASSWORD", "Demo1234!Audit-15")
+# S05 : audit-admin a un OTP enrôlé, le cœur refuse un administrateur sans `amr` otp.
+OTP_SECRET = os.environ.get("DAST_OTP_SECRET", "geostudio-audit-admin-otp")
 AUDIENCE = "geostudio-core"
 
 
@@ -41,10 +45,18 @@ def unb64(part: str) -> dict:
     return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
 
 
+def totp(secret: str) -> str:
+    """RFC 6238 (SHA-1, 6 chiffres, 30 s), clé = octets du secret comme dans Keycloak."""
+    step = struct.pack(">Q", int(time.time() // 30))
+    mac = hmac.new(secret.encode(), step, hashlib.sha1).digest()
+    off = mac[-1] & 15
+    return f"{(struct.unpack('>I', mac[off : off + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
 def token(client_id: str, kc: str = KC) -> str:
-    body = urllib.parse.urlencode(
-        {"grant_type": "password", "client_id": client_id, "username": USER, "password": PASSWORD}
-    ).encode()
+    form = {"grant_type": "password", "client_id": client_id, "username": USER}
+    form |= {"password": PASSWORD, "totp": totp(OTP_SECRET)}
+    body = urllib.parse.urlencode(form).encode()
     url = f"{kc}/realms/geostudio/protocol/openid-connect/token"
     with urllib.request.urlopen(url, body, timeout=30) as r:
         return json.load(r)["access_token"]
