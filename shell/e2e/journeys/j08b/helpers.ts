@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CORE_URL } from "../_fixtures/env";
-import { apiFor as apiForPersona } from "../j03/api";
+import { apiFor as apiForPersona, token } from "../j03/api";
 import type { Api } from "../j03/api";
 import { apiWithToken, makeUser, tokenFor, psql, PASSWORD, roleIdBySlug } from "../j08/helpers";
 
@@ -73,9 +73,9 @@ export async function waitQuotaCore(): Promise<void> {
   throw new Error("audit-core-quota ne démarre pas");
 }
 
+// Jeton de persona (OTP compris pour audit-admin, S05) présenté au cœur à quotas.
 export function quotaApi(persona: "admin" | "creator"): Api {
-  const username = persona === "admin" ? "audit-admin" : "audit-creator";
-  return apiOn(QUOTA_URL, () => tokenFor(username));
+  return apiOn(QUOTA_URL, () => token(persona));
 }
 
 export function apiOn(base: string, getToken: () => Promise<string>): Api {

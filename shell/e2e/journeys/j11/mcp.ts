@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON-RPC/REST du cœur, forme libre */
-import { CORE_URL, PERSONAS, stamp, type PersonaName, E2E_CLIENT_ID } from "../_fixtures/env";
+import { CORE_URL, passwordGrant, stamp, type PersonaName } from "../_fixtures/env";
 import { apiFor, type Api } from "../j03/api";
 import { psql } from "../j02/helpers";
 
@@ -11,17 +11,10 @@ const KC = process.env.KC_URL ?? "http://localhost:8180";
 // Jeton d'audience MCP (`geostudio-mcp`) obtenu par grant password avec le
 // client-scope optionnel geostudio-mcp-audience, comme le fait useMcpToken.ts.
 export async function mcpToken(persona: PersonaName, scope = "openid geostudio-mcp-audience") {
-  const { username, password } = PERSONAS[persona];
   const r = await fetch(`${KC}/realms/geostudio/protocol/openid-connect/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "password",
-      client_id: E2E_CLIENT_ID,
-      username,
-      password,
-      scope,
-    }),
+    body: passwordGrant(persona, { scope }),
   });
   if (!r.ok) throw new Error(`token ${persona}: ${r.status}`);
   return ((await r.json()) as { access_token: string }).access_token;
