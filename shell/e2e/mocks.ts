@@ -463,6 +463,15 @@ export async function mockCore(page: Page) {
       ? fulfillTyped(route, "/v1/map-icons", "get", [])
       : route.fallback(),
   );
+  // Section « Clés d'API » des préférences : sans mock, la requête partait vers le vrai DNS
+  // (ERR_NAME_NOT_RESOLVED -> CoreUnreachableError) et levait PAR INTERMITTENCE la bannière
+  // d'injoignabilité sur /settings (capture instable de looks-gallery). Une spec qui en a besoin
+  // (api-keys.spec.ts) pose sa propre route, consultée avant celle-ci.
+  await page.route("https://core.test/v1/api-keys", (route) =>
+    route.request().method() === "GET"
+      ? fulfillTyped(route, "/v1/api-keys", "get", [])
+      : route.fallback(),
+  );
   await page.route("https://core.test/v1/notifications**", (route) => {
     const url = route.request().url();
     // Flux SSE indisponible par défaut : le shell retombe sur le sondage.
