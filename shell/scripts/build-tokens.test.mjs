@@ -66,23 +66,3 @@ describe("buildTokens", () => {
     expect(css).not.toMatch(/--gs-(neutral|brand|terrain)-/);
   });
 });
-
-describe("look geostudio = tokens.css historique (lot 0 : aucun changement visuel)", () => {
-  const css = readFileSync("src/styles/tokens.css", "utf8");
-  const values = (sel) => {
-    const start = css.indexOf("{", css.indexOf(sel));
-    const body = css.slice(start, css.indexOf("}", start));
-    return Object.fromEntries(
-      [...body.matchAll(/(--gs-[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
-    );
-  };
-  const { resolved } = buildTokens(base);
-  it.each([
-    ["light", ":root {"],
-    ["dark", ':root[data-theme="dark"]'],
-  ])("%s : chaque --gs-* historique garde sa valeur", (mode, sel) => {
-    const legacy = values(sel);
-    expect(Object.keys(legacy).length).toBeGreaterThan(30);
-    for (const [k, v] of Object.entries(legacy)) expect(resolved.geostudio[mode][k], k).toBe(v);
-  });
-});

@@ -1,180 +1,141 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Contrat des tokens : tout token défini dans une ambiance doit l'être dans
- * les trois blocs.
+ * Contrat des jetons, vérifié sur la sortie du générateur (`tokens/build/resolved.json`,
+ * cf. scripts/build-tokens.mjs) pour CHAQUE look.
  *
- * Le bug classique d'une page à deux thèmes est un token défini uniquement
- * dans le bloc sombre : la page rend alors du texte d'une ambiance sur le fond
- * de l'autre. Ce test l'interdit mécaniquement, plutôt que de compter sur la
- * relecture.
+ * Le bug classique d'une page à deux thèmes est un jeton défini dans une seule ambiance : la
+ * page rend alors du texte d'une ambiance sur le fond de l'autre. Le générateur émet les mêmes
+ * jetons dans les trois blocs par construction ; ce test le garde mécaniquement, avec le
+ * contraste WCAG (REV-176, P33.07, P33.08), plutôt que de compter sur la relecture.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import resolvedJson from "./tokens/build/resolved.json";
 
-// NOTE : ne pas résoudre ce chemin via `new URL("./tokens.css", import.meta.url)`.
-// Sous l'environnement `jsdom` de ce dépôt (vitest.config), Vitest substitue à
-// tout `URL` importé de "node:url" une classe compatible JSDOM dont le
-// constructeur à 2 arguments ignore la base `file://` et résout la référence
-// relative contre l'URL de document par défaut de jsdom
-// (`http://localhost:3000`) — `fileURLToPath` lève alors "must be of scheme
-// file", y compris une fois `tokens.css` créé. `fileURLToPath(import.meta.url)`
-// seul n'est pas affecté : on construit le chemin avec `node:path` à la place.
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "tokens.css"), "utf8");
+// NOTE : ne pas résoudre ces chemins via `new URL("./x", import.meta.url)` : sous jsdom, Vitest
+// substitue à `URL` une classe qui résout contre `http://localhost:3000` (fileURLToPath lève).
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (p: string) => readFileSync(join(here, p), "utf8");
+const css = read("tokens.css");
 
-function block(selector: string): string {
-  const start = css.indexOf(selector);
-  expect(start, `bloc introuvable : ${selector}`).toBeGreaterThan(-1);
-  const open = css.indexOf("{", start);
-  let depth = 0;
-  for (let i = open; i < css.length; i += 1) {
-    if (css[i] === "{") depth += 1;
-    if (css[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return css.slice(open + 1, i);
-    }
-  }
-  throw new Error(`bloc non fermé : ${selector}`);
-}
+type Mode = Record<string, string>;
+const resolved = resolvedJson as Record<string, { light: Mode; dark: Mode }>;
+const LOOKS = Object.entries(resolved);
 
-function tokensOf(source: string): Set<string> {
-  return new Set([...source.matchAll(/--gs-([a-z0-9-]+)\s*:/g)].map((m) => m[1]));
-}
-
-// Valeurs hex des tokens d'un bloc, pour le calcul de contraste WCAG ci-dessous
-// (tokensOf ci-dessus ne garde que les noms). Les tokens de ce fichier sont
-// tous des littéraux hex #rrggbb (cf. le test "ne déclare aucune couleur en
-// dur hors des trois blocs d'ambiance" plus bas, qui le garantit).
-function valuesOf(source: string): Map<string, string> {
-  return new Map(
-    [...source.matchAll(/--gs-([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]),
-  );
-}
-
-// Luminance relative et ratio de contraste WCAG 2.x (formule standard :
-// https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).
 function relativeLuminance(hex: string): number {
   const [r, g, b] = [hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)].map(
     (h) => parseInt(h, 16) / 255,
   );
   const linearize = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  const [rl, gl, bl] = [linearize(r), linearize(g), linearize(b)];
-  return 0.2126 * rl + 0.7152 * gl + 0.0722 * bl;
+  return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
 }
 
-function contrastRatio(hexA: string, hexB: string): number {
-  const [lA, lB] = [relativeLuminance(hexA), relativeLuminance(hexB)];
-  const [lighter, darker] = lA >= lB ? [lA, lB] : [lB, lA];
-  return (lighter + 0.05) / (darker + 0.05);
+function contrastRatio(a: string, b: string): number {
+  const [lA, lB] = [relativeLuminance(a), relativeLuminance(b)];
+  const [hi, lo] = lA >= lB ? [lA, lB] : [lB, lA];
+  return (hi + 0.05) / (lo + 0.05);
 }
 
-const AA_NORMAL_TEXT_MIN_CONTRAST = 4.5;
+function block(source: string, selector: string): string {
+  const start = source.indexOf(selector);
+  expect(start, `bloc introuvable : ${selector}`).toBeGreaterThan(-1);
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, i);
+    }
+  }
+  throw new Error(`bloc non fermé : ${selector}`);
+}
 
-const LIGHT = tokensOf(block(":root {"));
-const SYSTEM_DARK = tokensOf(block(':root:not([data-theme="light"])'));
-const EXPLICIT_DARK = tokensOf(block(':root[data-theme="dark"]'));
+const names = (source: string) =>
+  new Set([...source.matchAll(/(--gs-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
 
-describe("contrat des tokens", () => {
-  it("définit une palette claire non vide", () => {
-    expect(LIGHT.size).toBeGreaterThan(20);
+describe("contrat des jetons", () => {
+  it("le look par défaut « geostudio » existe et porte une palette non vide", () => {
+    expect(Object.keys(resolved.geostudio.light).length).toBeGreaterThan(20);
   });
 
-  it("redéfinit exactement les mêmes tokens dans l'ambiance sombre système", () => {
-    expect([...SYSTEM_DARK].sort()).toEqual([...LIGHT].sort());
+  it.each(LOOKS)("%s : les deux ambiances déclarent exactement les mêmes jetons", (_l, v) => {
+    expect(Object.keys(v.dark).sort()).toEqual(Object.keys(v.light).sort());
   });
 
-  it("redéfinit exactement les mêmes tokens dans l'ambiance sombre explicite", () => {
-    expect([...EXPLICIT_DARK].sort()).toEqual([...LIGHT].sort());
+  it("le CSS du look par défaut redéfinit en sombre (système ET explicite) chaque jeton qui change", () => {
+    const generated = read("tokens/build/geostudio.css");
+    const { light, dark } = resolved.geostudio;
+    const changed = Object.keys(dark).filter((k) => dark[k] !== light[k]);
+    expect(changed.length).toBeGreaterThan(20);
+    const lightNames = names(block(generated, ":root:not([data-look]),"));
+    const system = names(block(generated, ':root:not([data-look]):not([data-theme="light"])'));
+    const explicit = names(block(generated, ':root:not([data-look])[data-theme="dark"]'));
+    expect([...lightNames].sort()).toEqual(Object.keys(light).sort());
+    expect([...system].sort()).toEqual(changed.sort());
+    expect([...explicit].sort()).toEqual(changed.sort());
   });
 
-  it("porte les six noms du contrat partagé avec le Theme des apps", () => {
+  it("porte les six noms du contrat partagé avec le Theme des apps, la carte et l'élévation", () => {
     // spec §5.1 — c'est ce qui rend la marque blanche possible sans second système
-    for (const name of ["primary", "background", "surface", "text", "muted", "border"]) {
-      expect(LIGHT.has(name), `token du contrat partagé absent : --gs-${name}`).toBe(true);
-    }
+    const required = [
+      ...["primary", "background", "surface", "text", "muted", "border"],
+      ...["map-land", "map-alt", "map-water", "map-road"],
+      ...["shadow-sm", "shadow-md", "shadow-lg"],
+    ];
+    for (const [look, v] of LOOKS)
+      for (const name of required)
+        expect(v.light[`--gs-${name}`], `${look} : --gs-${name} absent`).toBeDefined();
   });
 
-  it("expose les tokens de carte, qui ne peuvent pas être dérivés", () => {
-    for (const name of ["map-land", "map-alt", "map-water", "map-road"]) {
-      expect(LIGHT.has(name), `token de carte absent : --gs-${name}`).toBe(true);
-    }
-  });
-
-  it("expose les tokens d'élévation", () => {
-    for (const name of ["shadow-sm", "shadow-md", "shadow-lg"]) {
-      expect(LIGHT.has(name), `token d'élévation absent : --gs-${name}`).toBe(true);
-    }
-  });
-
-  it("ne déclare aucune couleur en dur hors des trois blocs d'ambiance", () => {
-    const outside = css
-      .replace(block(":root {"), "")
-      .replace(block(':root:not([data-theme="light"])'), "")
-      .replace(block(':root[data-theme="dark"]'), "");
-    expect(outside).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  it("tokens.css ne déclare plus aucune valeur : il importe la sortie générée", () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/--gs-[a-z0-9-]+\s*:/);
+    for (const f of ["geostudio.css", "modes.css", "tailwind-theme.css"])
+      expect(css).toContain(`@import "./tokens/build/${f}"`);
   });
 });
 
-describe("contraste WCAG AA (texte normal, seuil 4.5)", () => {
-  // REV-176 (--gs-ink-3 assombri en ambiance claire) a montré que ce contrat
-  // n'était pas outillé : un token d'encre peut redevenir illisible sur le
-  // fond sans qu'aucun test ne le remarque. Ce bloc le vérifie mécaniquement
-  // pour les trois niveaux d'encre, dans les deux ambiances.
-  const LIGHT_VALUES = valuesOf(block(":root {"));
-  const EXPLICIT_DARK_VALUES = valuesOf(block(':root[data-theme="dark"]'));
-
-  it.each([
-    ["ambiance claire", LIGHT_VALUES],
-    ["ambiance sombre", EXPLICIT_DARK_VALUES],
-  ])("%s : ink/ink-2/ink-3 sur background >= 4.5:1", (_label, values) => {
-    const background = values.get("background");
-    expect(background).toBeDefined();
-    for (const name of ["ink", "ink-2", "ink-3"]) {
-      const ink = values.get(name);
-      expect(ink, `token --gs-${name} introuvable`).toBeDefined();
-      const ratio = contrastRatio(ink as string, background as string);
-      expect(
-        ratio,
-        `--gs-${name} sur --gs-background : contraste ${ratio.toFixed(2)}:1, sous le seuil AA`,
-      ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT_MIN_CONTRAST);
-    }
-  });
-});
-
-describe("contraste des surfaces teintées et des contours (P33.07, P33.08)", () => {
-  const AMBIANCES: [string, Map<string, string>][] = [
-    ["ambiance claire", valuesOf(block(":root {"))],
-    ["ambiance sombre", valuesOf(block(':root[data-theme="dark"]'))],
+describe.each(LOOKS)("contraste WCAG — look %s", (_look, v) => {
+  const AMBIANCES: [string, Mode][] = [
+    ["clair", v.light],
+    ["sombre", v.dark],
   ];
-  const SURFACES = ["background", "surface", "raised", "sunken", "accent-soft"];
-  const TINTS = ["warn-soft", "danger-soft", "ok-soft", "ai-soft"];
+  const ratio = (m: Mode, fg: string, bg: string) =>
+    contrastRatio(m[`--gs-${fg}`], m[`--gs-${bg}`]);
+  const SURFACES = ["background", "surface", "raised", "sunken"];
 
-  it.each(AMBIANCES)(
-    "%s : ink-3 et warn >= 4.5:1 sur toutes les surfaces où ils servent",
-    (_l, v) => {
-      for (const fg of ["ink-3", "warn"])
-        for (const bg of [...SURFACES, ...(fg === "warn" ? ["warn-soft"] : TINTS)]) {
-          const r = contrastRatio(v.get(fg) as string, v.get(bg) as string);
-          expect(r, `--gs-${fg} sur --gs-${bg} : ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
-        }
-    },
-  );
+  it.each(AMBIANCES)("%s : ink/ink-2/ink-3 >= 4.5:1 sur toutes les surfaces", (_a, m) => {
+    for (const fg of ["ink", "ink-2", "ink-3"])
+      for (const bg of SURFACES)
+        expect(ratio(m, fg, bg), `--gs-${fg} sur --gs-${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
 
-  it.each(AMBIANCES)(
-    "%s : le contour des champs (--gs-control) >= 3:1 sur background/surface/raised/sunken",
-    (_l, v) => {
-      for (const bg of ["background", "surface", "raised", "sunken"]) {
-        const r = contrastRatio(v.get("control") as string, v.get(bg) as string);
-        expect(r, `--gs-control sur --gs-${bg} : ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(3);
-      }
-    },
-  );
+  it.each(AMBIANCES)("%s : ink-3 et warn >= 4.5:1 sur les surfaces teintées", (_a, m) => {
+    for (const fg of ["ink-3", "warn"])
+      for (const bg of [
+        "accent-soft",
+        ...(fg === "warn" ? ["warn-soft"] : ["warn-soft", "danger-soft", "ok-soft", "ai-soft"]),
+      ])
+        expect(ratio(m, fg, bg), `--gs-${fg} sur --gs-${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(AMBIANCES)("%s : texte sur accent/danger (on-accent, on-danger) >= 4.5:1", (_a, m) => {
+    expect(ratio(m, "on-accent", "accent")).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(m, "on-danger", "danger")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(AMBIANCES)("%s : contour des champs (--gs-control) >= 3:1 sur les surfaces", (_a, m) => {
+    for (const bg of SURFACES)
+      expect(ratio(m, "control", bg), `--gs-control sur --gs-${bg}`).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe("réduction de mouvement (D42, prefers-reduced-motion)", () => {
   it("neutralise globalement animations et transitions quand le visiteur préfère un mouvement réduit", () => {
-    const mediaBlock = block("@media (prefers-reduced-motion: reduce)");
+    const mediaBlock = block(css, "@media (prefers-reduced-motion: reduce)");
     expect(mediaBlock).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
     expect(mediaBlock).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
   });
@@ -182,7 +143,7 @@ describe("réduction de mouvement (D42, prefers-reduced-motion)", () => {
 
 describe("contraste forcé", () => {
   it("rétablit un contour de focus visible sous forced-colors: active", () => {
-    const forced = block("@media (forced-colors: active)");
+    const forced = block(css, "@media (forced-colors: active)");
     expect(forced).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid Highlight/);
   });
 });
