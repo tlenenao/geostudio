@@ -260,7 +260,7 @@ export function CommandPalette({
         id={listId}
         role="listbox"
         aria-label={t("commandPalette.title")}
-        className="mt-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto"
+        className="mt-2 flex max-h-[min(20rem,40dvh)] flex-col gap-0.5 overflow-y-auto"
       >
         {sections.map((sec) => {
           const offset = filtered.indexOf(sec.entries[0]);

@@ -95,3 +95,17 @@ test("entrée animée sur les jetons de mouvement (T6), sans animation de sortie
   // Pas de data-[state=closed]:animate-* : Radix Presence démonte alors sans attendre animationend.
   expect(dialog.className).not.toMatch(/state=closed\]:animate/);
 });
+
+// #337 (WCAG 1.4.10 / 2.4.11) : centré par translation sans plafond de hauteur, un dialogue plus
+// haut que la fenêtre (zoom 400 %, paysage téléphone) débordait en haut et en bas, inatteignable.
+// Miroir de Drawer.test.tsx (`overflow-y-auto`). La preuve en vrai navigateur est dans
+// e2e/dialog-reflow.spec.ts.
+test("#337 : hauteur plafonnée à la fenêtre dynamique et contenu défilant", () => {
+  render(
+    <Dialog open onOpenChange={() => {}} title="T">
+      <p>corps</p>
+    </Dialog>,
+  );
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto");
+});

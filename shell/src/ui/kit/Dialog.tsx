@@ -43,10 +43,15 @@ export function Dialog({
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+        {/* #337 (WCAG 1.4.10 / 2.4.11) : hauteur plafonnée à la fenêtre dynamique (dvh suit la barre
+            d'URL mobile) et contenu défilant, sinon le centrage par translation faisait déborder un
+            dialogue haut (zoom 400 %, paysage téléphone) hors écran, sans retour possible. Le titre et
+            les actions restent atteignables en défilant ; un élément qui prend le focus y est ramené
+            par le navigateur. Les menus/popovers du kit sont en portail : pas clippés par l'overflow. */}
         <DialogPrimitive.Content
           onCloseAutoFocus={onCloseAutoFocus}
           {...(alert ? { role: "alertdialog" } : {})}
-          className={`fixed left-1/2 top-1/2 z-50 w-full ${SIZE_CLASSES[size]} -translate-x-1/2 -translate-y-1/2 rounded-dialog border border-rule bg-raised p-6 shadow-dialog data-[state=open]:animate-gs-enter`}
+          className={`fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-full ${SIZE_CLASSES[size]} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-dialog border border-rule bg-raised p-6 shadow-dialog data-[state=open]:animate-gs-enter`}
         >
           <DialogPrimitive.Title className="mb-4 text-lg font-semibold text-ink">
             {title}
