@@ -51,9 +51,6 @@ async function openWithLook(page: Page, look: string, mode: string, path: string
     if (r.resourceType() === "font") fonts.push(r.url());
   });
   await mockCore(page);
-  await page.route("https://core.test/v1/notifications/preference", (route) =>
-    route.fulfill({ json: { value: "all" } }),
-  );
   await page.goto(path);
   return fonts;
 }
@@ -146,9 +143,6 @@ test("le look par défaut est Bento, sans attribut ni stockage", async ({ page }
 
 test("changer de look dans les préférences restyle la page sans rechargement", async ({ page }) => {
   await mockCore(page);
-  await page.route("https://core.test/v1/notifications/preference", (route) =>
-    route.fulfill({ json: { value: "all" } }),
-  );
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/settings");
   await page

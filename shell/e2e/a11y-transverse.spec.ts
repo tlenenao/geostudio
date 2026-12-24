@@ -240,9 +240,6 @@ test.describe("réglage de thème", () => {
     page,
   }) => {
     await mockCore(page);
-    await page.route("https://core.test/v1/notifications/preference", (route) =>
-      route.fulfill({ json: { value: "all" } }),
-    );
     await page.goto("/settings");
     const html = page.locator("html");
     const height = () =>
