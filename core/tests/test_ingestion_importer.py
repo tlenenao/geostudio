@@ -873,3 +873,45 @@ def test_out_of_wgs84_or_empty_geometry_creates_nothing(env, filename, content, 
             )
             == []
         )
+
+
+def test_import_bounds_names_to_63_bytes_and_dedupes_case_insensitively(env):
+    """REV-576 : « ID » réservé hors casse, noms bornés à 63 octets, « Nom »/« nom » uniques."""
+    import json
+
+    Session, tenant, user = env
+    long_a, long_b = "x" * 70, "x" * 70 + "y"
+    props = {"ID": 1, "Nom": "a", "nom": "b", long_a: 1, long_b: 2}
+    feat = {
+        "type": "Feature",
+        "properties": props,
+        "geometry": {"type": "Point", "coordinates": [1.0, 45.0]},
+    }
+    content = json.dumps({"type": "FeatureCollection", "features": [feat]}).encode()
+    with Session() as s:
+        result = run_import(
+            s,
+            tenant_id=tenant.id,
+            created_by=user.id,
+            filename="n.geojson",
+            content=content,
+            collection_title="N",
+            lat_field=None,
+            lon_field=None,
+        )
+        s.commit()
+        cols = [
+            r[0]
+            for r in s.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = :t AND column_name <> 'tenant_id'"
+                ),
+                {"t": result.collection_id},
+            )
+        ]
+    lowered = [c.lower() for c in cols]
+    assert len(lowered) == len(set(lowered))
+    assert all(len(c.encode()) <= 63 for c in cols)
+    assert "geojson_ID" in cols or "geojson_id" in lowered
+    assert "nom" in lowered and "nom_2" in lowered

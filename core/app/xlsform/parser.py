@@ -18,6 +18,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from app.cell_safety import unsanitize_cell
 from app.collections.domains import cel_syntax_error
 from app.i18n_core import normalize_locale
+from app.sql_ident import is_reserved_column
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_UNCOMPRESSED = 30 * 1024 * 1024
@@ -87,7 +88,6 @@ _METADATA = {
     "email",
     "audit",
 }
-_RESERVED = {"id", "tenant_id", "geom"}
 _UNSUPPORTED_COLS = (
     "appearance",
     "choice_filter",
@@ -371,7 +371,7 @@ def _sanitize_name(raw: str) -> str:
     n = re.sub(r"[^A-Za-z0-9_]", "_", raw)
     if not n or n[0].isdigit():
         n = "q_" + n
-    if n in _RESERVED:
+    if is_reserved_column(n):
         n += "_q"
     return n[:_MAX_NAME]
 
@@ -432,10 +432,10 @@ def parse_xlsform(content: bytes) -> XlsFormPlan:
                 continue
         n = _sanitize_name(raw)
         base, k = n, 2
-        while n in used:
+        while n.lower() in used:
             n = f"{base[: _MAX_NAME - 3]}_{k}"
             k += 1
-        used.add(n)
+        used.add(n.lower())
         names[raw] = n
         if typ == "calculate":
             calcs[raw] = (expr, sql)

@@ -457,3 +457,10 @@ def test_translations_kept_in_form_field():
     assert field["labels"] == {"en": "Name"}
     assert field["hints"] == {"en": "Your name"}
     assert any(r.code == "ignored" and "label::de" in r.message for r in plan.report)
+
+
+def test_reserved_names_are_case_insensitive_and_names_unique_ignoring_case():
+    survey = [HEAD, ("text", "ID", "A", *[None] * 5), ("text", "x", "B", *[None] * 5)]
+    survey.append(("text", "X", "C", *[None] * 5))
+    names = [c["name"] for c in parse_xlsform(_book(survey)).columns]
+    assert names == ["ID_q", "x", "X_2"]
