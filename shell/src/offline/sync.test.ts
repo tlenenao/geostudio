@@ -227,7 +227,7 @@ test("verrou multi-onglets : si un autre onglet tient `gs-sync`, rien n'est envo
     env: { ...env, locks: { request } },
   });
   expect(await busy.syncNow()).toMatchObject({ skipped: true, sent: 0 });
-  expect(request).toHaveBeenCalledWith("gs-sync", { ifAvailable: true }, expect.any(Function));
+  expect(request).toHaveBeenCalledWith(`gs-sync:${A}`, { ifAvailable: true }, expect.any(Function));
   expect(s.rows.size).toBe(0);
   const free = createSyncEngine({
     ownerKey: A,
@@ -235,6 +235,36 @@ test("verrou multi-onglets : si un autre onglet tient `gs-sync`, rien n'est envo
     env: { ...env, locks: { request: async (_n, _o, cb) => cb({ name: "gs-sync" }) } },
   });
   expect((await free.syncNow()).sent).toBe(1);
+});
+
+test("verrou par propriétaire : la file publique n'est pas exclue par celle de l'utilisateur connecté", async () => {
+  // Cause racine du flake collect-offline : sur /collect/:token, deux moteurs (utilisateur du shell
+  // + lien public) se disputaient le même verrou `gs-sync` ; le perdant « skipped » ne reprogramme
+  // rien et sa saisie restait en file jusqu'au prochain événement.
+  const held = new Set<string>();
+  const locks: NonNullable<SyncEnv["locks"]> = {
+    request: async (name, _o, cb) => {
+      if (held.has(name)) return cb(null);
+      held.add(name);
+      try {
+        return await cb({ name });
+      } finally {
+        held.delete(name);
+      }
+    },
+  };
+  const s = fakeServer();
+  await add({ mine: true });
+  await add({ pub: true }, [], "public:tok");
+  const a = createSyncEngine({ ownerKey: A, transport: s.transport, env: { ...env, locks } });
+  const b = createSyncEngine({
+    ownerKey: "public:tok",
+    transport: s.transport,
+    env: { ...env, locks },
+  });
+  const [ra, rb] = await Promise.all([a.syncNow(), b.syncNow()]);
+  expect([ra.skipped, rb.skipped]).toEqual([undefined, undefined]);
+  expect(s.rows.size).toBe(2);
 });
 
 test("isolation : le moteur d'un propriétaire n'envoie jamais la file d'un autre", async () => {
