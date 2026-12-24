@@ -2,7 +2,6 @@
   "src/api/base.ts": 619,
   "src/builder/pipeline/PipelineCanvas.tsx": 617,
   "src/builder/pipeline/SecretParamSelect.tsx": 651,
-  "src/builder/widgets/mapSymbology.ts": 825,
   "src/i18n/domains/widgets.ts": 816,
   "src/i18n/en/widgets.ts": 749,
   "src/map/LayersPanel.tsx": 721,
