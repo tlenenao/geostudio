@@ -32,6 +32,10 @@ test("un import sans Received<X,/Sent<X, n'est pas une preuve de parité", () =>
   const src = `import type { A, B } from "./types";\nexport type _A = Received<A, G["A"]>;\nexport type _B = Sent<\n  Other,\n  G["B"]\n>;`;
   assert.deepEqual(verifiedTypes(src), ["A"]);
 });
+test("un générique quelconque (Record<X,, Array<X,) n'est pas une preuve ; Omit<X, dans une assertion l'est", () => {
+  const src = `import type { A, B, C } from "./types";\nexport type _A = Record<A, string>;\nexport type _B = Sent<Omit<B, "x">, G["B"]>;\nexport type _C = Array<C, 1>;`;
+  assert.deepEqual(verifiedTypes(src), ["B"]);
+});
 test("le plafond maxPending interdit d'allonger pending", () => {
   const [v] = dtoParityViolations({ ...base, maxPending: 0 });
   assert.match(v, /maxPending 0/);
