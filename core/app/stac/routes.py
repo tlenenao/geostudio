@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import ConfigDict
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -159,7 +159,7 @@ def conformance():
 def list_collections(
     request: Request,
     limit: str | None = None,
-    offset: int = Query(0, ge=0),
+    offset: str | None = None,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
     introspect=Depends(get_introspector),
@@ -168,11 +168,12 @@ def list_collections(
     raster=Depends(get_raster_catalog),
 ):
     lim = _parse_limit(limit)
+    off = _parse_offset(offset)
     entries = [c for c in _visible_collections(session, user)]
     if raster:
         entries.append(None)  # None = la collection raster, toujours la dernière
     total = len(entries)
-    cols_page = entries[offset : offset + lim]
+    cols_page = entries[off : off + lim]
     docs = []
     for col in cols_page:
         if col is None:
@@ -194,12 +195,12 @@ def list_collections(
         },
         {"rel": "root", "type": "application/json", "href": f"{_base(request)}/stac"},
     ]
-    if offset + len(cols_page) < total:
+    if off + len(cols_page) < total:
         links.append(
             {
                 "rel": "next",
                 "type": "application/json",
-                "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
+                "href": str(request.url.include_query_params(limit=lim, offset=off + lim)),
             }
         )
     return {
@@ -255,6 +256,19 @@ def _parse_bbox(raw: str | None):
         ) from None
 
 
+def _parse_offset(raw: str | None) -> int:
+    """STAC API : offset invalide (non entier, négatif) = 400, comme `limit`."""
+    if raw is None:
+        return 0
+    try:
+        value = int(raw, 10)
+    except ValueError:
+        value = -1
+    if value < 0:
+        raise ApiError(400, ErrorCode.BAD_REQUEST, "offset must be a non-negative integer")
+    return value
+
+
 def _parse_limit(raw: str | int | None) -> int:
     """STAC API : limit invalide = 400 (jamais le 422 de Pydantic) ; au-delà du plafond, borné."""
     if raw is None:
@@ -273,7 +287,7 @@ def list_items(
     collection_id: str,
     request: Request,
     limit: str | None = None,
-    offset: int = Query(0, ge=0),
+    offset: str | None = None,
     bbox: str | None = None,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
@@ -285,6 +299,7 @@ def list_items(
     guest: GuestActor | None = Depends(get_share_link_actor),
     limits=Depends(get_request_geo_limits),
 ):
+    off = _parse_offset(offset)
     if raster is not None and collection_id == RASTER_COLLECTION_ID:
         lim = _parse_limit(limit)
         r_items, matched = raster.items(
@@ -296,18 +311,18 @@ def list_items(
             bbox=_parse_bbox(bbox),
             ids=None,
             limit=lim,
-            offset=offset,
+            offset=off,
         )
         r_links = [
             {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
             {"rel": "root", "type": "application/json", "href": f"{_base(request)}/stac"},
         ]
-        if offset + len(r_items) < matched:
+        if off + len(r_items) < matched:
             r_links.append(
                 {
                     "rel": "next",
                     "type": "application/geo+json",
-                    "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
+                    "href": str(request.url.include_query_params(limit=lim, offset=off + lim)),
                 }
             )
         return serializers.item_collection(items=r_items, links=r_links, number_matched=matched)
@@ -327,7 +342,7 @@ def list_items(
     parsed_bbox = _parse_bbox(bbox)
     with rls(session, col.tenant_id, masked=masked):
         page = repo.select_features(
-            session, info, limit=lim, offset=offset, bbox=parsed_bbox, filters=None
+            session, info, limit=lim, offset=off, bbox=parsed_bbox, filters=None
         )
     dtv, dte = _item_datetimes(col)
     base = _base(request)
@@ -341,12 +356,12 @@ def list_items(
         {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
         {"rel": "root", "type": "application/json", "href": f"{base}/stac"},
     ]
-    if offset + page.number_returned < page.number_matched:
+    if off + page.number_returned < page.number_matched:
         links.append(
             {
                 "rel": "next",
                 "type": "application/geo+json",
-                "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
+                "href": str(request.url.include_query_params(limit=lim, offset=off + lim)),
             }
         )
     return serializers.item_collection(items=items, links=links, number_matched=page.number_matched)

@@ -14,6 +14,7 @@ from app.catalog.metadata import (
     validate_license_id,
 )
 from app.input_model import LONG_TEXT_MAX_LENGTH, InputModel
+from app.sql_ident import is_reserved_column
 
 _EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
@@ -26,6 +27,16 @@ class CollectionCreate(InputModel):
     title: str | None = None
     description: str = Field(default="", max_length=LONG_TEXT_MAX_LENGTH)
     isPublic: bool = False
+
+    @field_validator("tableName")
+    @classmethod
+    def _reject_reserved_table_name(cls, v: str) -> str:
+        # Id de la collection STAC des rasters (app.stac.serializers.RASTER_COLLECTION_ID,
+        # recopié : app.collections ne peut pas importer app.stac) ; une vraie collection
+        # homonyme serait masquée par elle sur /stac/collections/{id}.
+        if v.lower() == "geostudio-rasters":
+            raise ValueError("table name 'geostudio-rasters' is reserved")
+        return v
 
 
 class CollectionPermissions(BaseModel):
@@ -292,8 +303,7 @@ class EmptyCollectionColumn(InputModel):
         # (id serial PRIMARY KEY, tenant_id text NOT NULL, geom geometry(...))
         # — une collision produirait un DBAPIError Postgres non catché (500)
         # plutôt qu'un 422 propre.
-        # Casse ignorée : DuckDB (lac, SQL Lab) l'ignore, « ID » y collisionnerait avec id.
-        if v.lower() in {"id", "tenant_id", "geom"}:
+        if is_reserved_column(v):
             raise ValueError(f"column name '{v}' is reserved")
         # NUL/contrôles : refusés par Postgres ou illisibles ; 63 octets = NAMEDATALEN - 1
         # (au-delà Postgres tronque, et deux noms tronqués peuvent collisionner).

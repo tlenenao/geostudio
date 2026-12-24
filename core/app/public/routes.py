@@ -148,7 +148,7 @@ def _sitemap_slice(session: Session, n: int) -> tuple[list[ItemRead], list[str],
 
 
 def _xml(body: str) -> Response:
-    return Response(content=body, media_type="application/xml", headers=_CACHE)
+    return Response(content=body, media_type="application/xml; charset=utf-8", headers=_CACHE)
 
 
 @router.get("/sitemap.xml", response_class=Response)

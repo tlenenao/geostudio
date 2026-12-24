@@ -90,7 +90,7 @@ def test_sitemap_contains_only_published_sites(client):
     del client.app.dependency_overrides[get_current_user]
     response = client.get("/v1/public/sitemap.xml")
     assert response.status_code == 200
-    assert response.headers["content-type"].startswith("application/xml")
+    assert response.headers["content-type"] == "application/xml; charset=utf-8"
     body = response.text
     assert f"{_PUBLIC_BASE_URL}/sites/portail-public" in body
     assert "brouillon" not in body

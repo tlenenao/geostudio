@@ -58,3 +58,26 @@ def test_quote_ident_round_trips_a_reserved_word_column(core_db):
         col = quote_ident(session, "select")
         value = session.execute(text(f"SELECT {col} FROM t")).scalar_one()
         assert value == "ok"
+
+
+def test_fit_column_name_bounds_bytes_and_dedupes_case_insensitively():
+    from app.sql_ident import fit_column_name, is_reserved_column
+
+    used: set[str] = set()
+    assert fit_column_name("Nom", used) == "Nom"
+    assert fit_column_name("nom", used) == "nom_2"
+    long = fit_column_name("é" * 40, used)  # 80 octets -> coupé sans casser un caractère
+    assert len(long.encode()) <= 63 and set(long) == {"é"}
+    assert is_reserved_column("ID") and not is_reserved_column("ident")
+
+
+def test_collection_create_refuses_the_reserved_raster_collection_id():
+    import pytest
+    from pydantic import ValidationError
+
+    from app.collections.schemas import CollectionCreate
+    from app.stac.serializers import RASTER_COLLECTION_ID
+
+    with pytest.raises(ValidationError, match="reserved"):
+        CollectionCreate(tableName=RASTER_COLLECTION_ID)
+    CollectionCreate(tableName="roads")
