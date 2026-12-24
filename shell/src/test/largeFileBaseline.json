@@ -6,7 +6,6 @@
   "src/i18n/en/widgets.ts": 749,
   "src/map/LayersPanel.tsx": 721,
   "src/map/MapMeasureSketchToolbar.tsx": 648,
-  "src/map/MapSymbologyEditor.tsx": 859,
   "src/map/MapView.tsx": 694,
   "src/map/mapApplyLayers.ts": 646,
   "src/pages/AppBuilderPage.tsx": 703,
