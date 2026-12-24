@@ -213,16 +213,18 @@ def _parse_jsonlines_rows(
             continue
         try:
             row = json.loads(line)
+            if not isinstance(row, dict):
+                raise IngestionParseError(f"ligne {i} : chaque ligne doit être un objet JSON")
+            # Le ré-encodage est aussi récursif, et sa marge de pile n'est pas celle du
+            # décodage (Python 3.14 : loads passe, dumps déborde) : même garde pour les deux.
+            row = {
+                k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)
+                for k, v in row.items()
+            }
         except json.JSONDecodeError as exc:
             raise IngestionParseError(f"ligne {i} : JSON invalide ({exc})") from exc
         except RecursionError as exc:
             raise IngestionParseError(f"ligne {i} : {_JSON_TOO_DEEP}") from exc
-        if not isinstance(row, dict):
-            raise IngestionParseError(f"ligne {i} : chaque ligne doit être un objet JSON")
-        row = {
-            k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)
-            for k, v in row.items()
-        }
         row = _rename_reserved_property_keys(row, "jsonl")
         if effective_mode is None:
             effective_mode = _resolve_latlon_mode_from_fields(mode, list(row.keys()))

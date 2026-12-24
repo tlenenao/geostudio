@@ -234,6 +234,18 @@ def test_fuzz_jsonlines(data):
         pass
 
 
+def test_jsonlines_reencoding_too_deep_is_a_parse_error(monkeypatch):
+    """Décodage réussi mais ré-encodage qui déborde (Python 3.14, pile CI de 16 Mo) :
+    simulé ici pour ne pas dépendre de la taille de pile de la machine."""
+
+    def _overflow(*_args, **_kwargs):
+        raise RecursionError("Stack overflow while encoding a JSON object")
+
+    monkeypatch.setattr(json, "dumps", _overflow)
+    with pytest.raises(IngestionParseError, match="trop profondément"):
+        list(parse_jsonlines(b'{"lat": 1, "lon": 2, "nom": {"a": [1]}}\n', AUTO))
+
+
 # --- KML / KMZ / GPX (pilotes GDAL) -----------------------------------------------------
 
 _KML_SEED = b"""<?xml version="1.0" encoding="UTF-8"?>
