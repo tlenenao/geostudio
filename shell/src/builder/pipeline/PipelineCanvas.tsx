@@ -164,14 +164,22 @@ function CanvasNoteBox({ data }: NodeProps) {
   );
 }
 
+// Mesure DOM d'un nœud, renvoyée par React Flow (changement "dimensions"). Nos nœuds sont
+// reconstruits à chaque rendu : sans `measured` reporté, React Flow les repasse non mesurés
+// (`visibility:hidden`) à chaque rendu parent, et si l'unique observation initiale du
+// ResizeObserver tombe dans ce créneau, plus rien ne les re-mesure (flake CI main 2026-12-24).
+type Measured = { width: number; height: number };
+
 function toFlowNoteNode(
   n: PipelineCanvasNote,
   onLabelChange: (id: string, label: string) => void,
   readOnly?: boolean,
+  measured?: Measured,
 ): Node {
   return {
     id: n.id,
     position: { x: n.x, y: n.y },
+    measured,
     data: { ...n, onLabelChange, readOnly } as unknown as Record<string, unknown>,
     type: "canvasNote",
     zIndex: -1,
@@ -271,10 +279,12 @@ function toFlowNode(
     onStartConnect: (nodeId: string) => void;
     isConnectingSource: boolean;
   },
+  measured?: Measured,
 ): Node {
   return {
     id: n.id,
     position: { x: n.x, y: n.y },
+    measured,
     data: { ...n, ...extra } as unknown as Record<string, unknown>,
     type: "pipelineNode",
     selected,
@@ -369,6 +379,7 @@ function PipelineCanvasInner({
     [nodes, edges, onEdgesChange, readOnly],
   );
 
+  const [measured, setMeasured] = useState<Record<string, Measured>>({});
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
       // D55 : en lecture seule, `nodesDraggable={false}` (cf. <ReactFlow>
@@ -383,6 +394,13 @@ function PipelineCanvasInner({
         : changes;
       let nextNodes = nodes;
       let nextNotes = notes;
+      const measuredChanges = effectiveChanges.filter((c) => c.type === "dimensions");
+      if (measuredChanges.length)
+        setMeasured((cur) => {
+          const next = { ...cur };
+          for (const c of measuredChanges) if (c.dimensions) next[c.id] = c.dimensions;
+          return next;
+        });
       for (const change of effectiveChanges) {
         if (change.type === "position" && change.position) {
           const isNote = change.id.startsWith("note-");
@@ -533,15 +551,20 @@ function PipelineCanvasInner({
       <ReactFlow
         nodes={[
           ...nodes.map((n) =>
-            toFlowNode(n, n.id === selectedNodeId, {
-              acceptsSecondaryInput: opsCatalog[n.op]?.acceptsSecondaryInput ?? false,
-              nodeStat: nodeStats?.[n.id],
-              isNext: n.id === nextNodeId,
-              errorCount: nodeErrors?.[n.id]?.length ?? 0,
-              onDelete: deleteNode,
-              onStartConnect: (id) => setConnectingFromId(id),
-              isConnectingSource: n.id === connectingFromId,
-            }),
+            toFlowNode(
+              n,
+              n.id === selectedNodeId,
+              {
+                acceptsSecondaryInput: opsCatalog[n.op]?.acceptsSecondaryInput ?? false,
+                nodeStat: nodeStats?.[n.id],
+                isNext: n.id === nextNodeId,
+                errorCount: nodeErrors?.[n.id]?.length ?? 0,
+                onDelete: deleteNode,
+                onStartConnect: (id) => setConnectingFromId(id),
+                isConnectingSource: n.id === connectingFromId,
+              },
+              measured[n.id],
+            ),
           ),
           ...notes.map((n) =>
             toFlowNoteNode(
@@ -556,6 +579,7 @@ function PipelineCanvasInner({
                 onNotesChange(notes.map((x) => (x.id === id ? { ...x, label } : x)));
               },
               readOnly,
+              measured[n.id],
             ),
           ),
         ]}
