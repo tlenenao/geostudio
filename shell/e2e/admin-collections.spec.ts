@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, mockCollection, ADMIN_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("un admin gère le cycle de vie complet d'une collection depuis le shell", async ({ page }) => {
   await mockCore(page);
@@ -171,16 +172,14 @@ test("un admin crée puis supprime un index d'attribut depuis l'onglet Index (RE
   let deletedIndexId: string | null = null;
 
   await page.route("https://core.test/v1/collections*", (route) =>
-    route.fulfill({ json: { collections: [mockCollection()] } }),
+    fulfillTyped(route, "/v1/collections", "get", { collections: [mockCollection()] }),
   );
   await page.route("https://core.test/v1/collections/points_interet/schema*", (route) =>
-    route.fulfill({
-      json: {
-        collection: "points_interet",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "nom", type: "string", required: false }],
-      },
+    fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "points_interet",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "nom", type: "string", required: false }],
     }),
   );
   await page.route("https://core.test/v1/collections/points_interet/indexes**", async (route) => {
@@ -196,16 +195,22 @@ test("un admin crée puis supprime un index d'attribut depuis l'onglet Index (RE
         createdAt: "2026-12-24T10:00:00Z",
       };
       indexes = [idx];
-      await route.fulfill({ status: 201, json: idx });
+      await fulfillTyped(route, "/v1/collections/{collection_id}/indexes", "post", idx, 201);
       return;
     }
     if (method === "DELETE") {
       deletedIndexId = new URL(route.request().url()).pathname.split("/").pop() ?? null;
+      const [gone] = indexes;
       indexes = [];
-      await route.fulfill({ json: { id: "ix1" } });
+      await fulfillTyped(
+        route,
+        "/v1/collections/{collection_id}/indexes/{index_id}",
+        "delete",
+        gone,
+      );
       return;
     }
-    await route.fulfill({ json: { indexes } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/indexes", "get", { indexes });
   });
 
   await page.goto("/admin/collections");
