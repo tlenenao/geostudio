@@ -48,6 +48,20 @@ _V2_WIDGET_KEYS: dict[str, frozenset[str]] = {
 }
 
 
+# Sous-formes à extra=forbid (widget_props.py) au gel v0.6 : mêmes clés, FIGÉES (un modèle qui
+# évolue plus tard se migre par une étape 2→3, pas en relisant le modèle courant).
+_FORM_FIELD_KEYS = frozenset(
+    "name type label order hidden required maxLength values min max pattern hint labels hints "
+    "visibleWhen options multiple kind".split()
+)
+_V2_SUBFORM_KEYS: dict[tuple[str, str], frozenset[str]] = {
+    ("form", "fields"): _FORM_FIELD_KEYS,
+    ("table", "columns"): frozenset({"label", "expr"}),  # CalculatedColumn (les str restent)
+    ("tabs", "tabs"): frozenset({"id", "label", "items"}),
+}
+_OPTION_KEYS = frozenset({"value", "label"})
+
+
 def _widget_dicts(doc: dict[str, Any]) -> list[dict[str, Any]]:
     """Nœuds widget des layouts réels (layout, pages[].layout, puis props.items des
     tiroirs/modales et props.tabs[].items) : jamais un dict libre (paramètre de pipeline, prop
@@ -85,7 +99,21 @@ def _v1_to_v2(doc: dict[str, Any]) -> dict[str, Any]:
         keys = _V2_WIDGET_KEYS.get(node["widget"])
         props = node.get("props")
         if keys is not None and isinstance(props, dict):
-            node["props"] = {k: v for k, v in props.items() if k in keys}
+            node["props"] = props = {k: v for k, v in props.items() if k in keys}
+            for (widget, prop), sub_keys in _V2_SUBFORM_KEYS.items():
+                found = props.get(prop) if node["widget"] == widget else None
+                entries: list[Any] = found if isinstance(found, list) else []
+                for i, entry in enumerate(entries):
+                    if isinstance(entry, dict):
+                        entries[i] = entry = {k: v for k, v in entry.items() if k in sub_keys}
+                        options = entry.get("options")
+                        if prop == "fields" and isinstance(options, list):
+                            entry["options"] = [
+                                {k: v for k, v in o.items() if k in _OPTION_KEYS}
+                                if isinstance(o, dict)
+                                else o
+                                for o in options
+                            ]
     return doc
 
 

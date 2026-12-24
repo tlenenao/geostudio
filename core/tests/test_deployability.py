@@ -2062,6 +2062,24 @@ def test_shell_nginx_serves_the_sandbox_without_framing_headers():
     assert "/etc/nginx/snippets/security-headers-sandbox.conf" in dockerfile
 
 
+def test_embed_location_only_matches_jwt_shaped_tokens_and_closes_on_core_failure():
+    """REV-570 : le jeton est un JWT (3 segments base64url) ; `.` et `..` ne matchent pas.
+    REV-569 : un statut inattendu du cœur (auth_request => 500) tombe sur une page fermée."""
+    conf = (REPO / "shell" / "nginx.conf").read_text()
+    m = re.search(r"location ~ \^/embed/\(\?<gs_embed_token>(.+?)\)/\?\$ \{", conf)
+    assert m, "location regex de /embed/ introuvable"
+    jwt = re.compile(m.group(1))
+    assert jwt.fullmatch("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_x")
+    for bad in (".", "..", "a.b", "a..c", "...", "a.b.c.d", "a.b.c~"):
+        assert not jwt.fullmatch(bad), bad
+    embed = conf[conf.index("location ~ ^/embed/") :]
+    embed = embed[: embed.index("\n  }\n")]
+    assert "error_page 500 = @embed_closed;" in embed
+    closed = conf.split("location @embed_closed {")[1].split("}")[0]
+    assert "frame-ancestors 'none'" in closed and "X-Frame-Options DENY" in closed
+    assert "return 503;" in closed
+
+
 def test_embed_csp_comes_from_the_core_through_nginx():
     """P10/SEC-17 : `location` de /embed/:token → `auth_request` vers la route
     `frame-policy` du cœur ; frame-ancestors du lien en CSP séparée (toujours
@@ -2385,6 +2403,8 @@ def test_shell_nginx_conf_no_longer_hardcodes_its_own_csp():
     # Suivi revue t15 : + repli FERMÉ, constant, pour /embed/ hors alphabet du jeton.
     assert csp_lines == [
         "add_header Content-Security-Policy $gs_embed_frame_ancestors always;",
+        "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
+        # REV-569 : même page fermée pour @embed_closed (échec du cœur).
         "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
     ]
 
@@ -4605,3 +4625,50 @@ def test_shell_bundle_carries_no_gcp_service_account_literal():
         if re.search(r'"type":\s*"service_account"', p.read_text()) and "test" not in p.name
     ]
     assert offenders == [], offenders
+
+
+def test_keycloak_move_script_hands_the_data_volume_back_to_uid_1000():
+    """REV-458 : `run -u 0` monte keycloak-data ; ce que root y crée doit être rendu à 1000:0
+    sur toute sortie (trap EXIT), sinon keycloak ne relit plus son volume."""
+    script = (REPO / "scripts/keycloak-move-db.sh").read_text()
+    assert "-u 0" in script
+    trap = next(ln for ln in script.splitlines() if ln.startswith("trap "))
+    assert "fix_owner" in trap and "EXIT" in trap
+    body = script.split("fix_owner() {")[1].split("\n}\n")[0]
+    assert "chown 1000:0" in body and "/opt/keycloak/data" in body and "-writable" in body
+
+
+def test_stack_smoke_probes_trace_and_cl_te_framing():
+    """REV-436 : TRACE refusé (404 ou 405) et Content-Length + Transfer-Encoding -> 400 sur shell et cœur."""
+    smoke = (REPO / "scripts/ci/stack-smoke.sh").read_text()
+    assert "-X TRACE" in smoke and "(404 ou 405 attendu)" in smoke
+    assert "Transfer-Encoding: chunked" in smoke and "(400 attendu)" in smoke
+
+
+def test_tenant_look_stylesheet_and_look_fonts_are_allowed_by_the_prod_csp():
+    """Marque blanche (T14) et look d'app `tenant` : `<VITE_CORE_URL>/v1/looks/tenant-<id>.css` est
+    chargé en `<link>` sous la CSP `csp-dynamic` (style-src 'self'), et les polices des looks
+    (IBM Plex Sans de la marque comprise) sous `default-src 'self'` faute de font-src. Tenu tant
+    que le cœur est servi sur l'origine du shell (`/api`) et que ces feuilles ne pointent jamais
+    ailleurs ; Helm (deux origines) : test_helm_chart, style-src élargi au seul cœur."""
+    from app.security.service import CspAllowlist
+    from app.security.traefik_render import build_csp_value
+
+    prod = services(PROD)
+    host = "Host(`${GEOSTUDIO_PUBLIC_HOST}`)"
+    assert prod["shell"]["environment"]["VITE_CORE_URL"] == "https://${GEOSTUDIO_PUBLIC_HOST}/api"
+    core_rule = _traefik_labels(prod["core"])["traefik.http.routers.core.rule"]
+    assert core_rule == f"{host} && PathPrefix(`/api`)"
+    assert _traefik_labels(prod["shell"])["traefik.http.routers.shell.rule"] == host
+    empty = CspAllowlist()
+    csp = dict(
+        d.strip().split(" ", 1) for d in build_csp_value(empty, frame_ancestors=True).split(";")
+    )
+    assert csp["default-src"] == "'self'" and "font-src" not in csp
+    assert "'self'" in csp["style-src"].split()
+    # Polices auto-hébergées : aucune feuille de polices ne référence une autre origine.
+    fonts = [REPO / "shell/src/styles/fonts.css", *(REPO / "shell/src/styles/fonts").glob("*.css")]
+    assert any(f.name == "plex-sans.css" for f in fonts)
+    for sheet in fonts:
+        for url in re.findall(r"url\(([^)]+)\)", sheet.read_text(encoding="utf-8")):
+            assert not re.match(r"""["']?(https?:)?//""", url), (sheet.name, url)

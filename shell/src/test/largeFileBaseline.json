@@ -10,7 +10,7 @@
   "src/map/MapSymbologyEditor.tsx": 859,
   "src/map/MapView.tsx": 694,
   "src/map/mapApplyLayers.ts": 646,
-  "src/pages/AppBuilderPage.tsx": 716,
+  "src/pages/AppBuilderPage.tsx": 703,
   "src/pages/PipelineBuilderPage.tsx": 685,
   "src/pages/VisualQueryWizardPage.tsx": 686,
   "src/shell/ImportFileButton.tsx": 705

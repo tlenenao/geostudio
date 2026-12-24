@@ -40,7 +40,7 @@ actifs) s'applique en plus à chaque dépôt.
 Aucune analyse antivirus n'est faite par défaut (ClamAV en profil optionnel : REV-451). Posée, elle
 couvre import, pièces jointes, soumission publique, vignettes, icônes, XLSForm, rasters et terrains ;
 les tilesets 3D (REV-598) et les sources distantes (COG par référence, moissonnage, référentiels,
-lecteurs de pipeline : REV-600) ne sont pas analysés. Les fichiers
+lecteurs de pipeline : REV-600, exclusion décidée le 2026-12-24, ADR 0045) ne sont pas analysés. Les fichiers
 servis en retour portent un nom assaini et un `Content-Disposition` d'attachement
 (`core/app/attachments/routes.py`). Règle pour l'exploitant : un fichier déposé par un tiers n'est
 pas digne de confiance tant qu'il n'a pas été ouvert dans un outil à jour ; GeoStudio n'exécute

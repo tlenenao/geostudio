@@ -47,6 +47,7 @@ from app.roles.guards import RequirePrivilege, has_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.settings import get_settings
+from app.sql_ident import is_reserved_column
 from app.users.models import User
 
 router = APIRouter()
@@ -403,7 +404,7 @@ _GEOM_MULTI = {
     "MULTIPOLYGON": "MultiPolygon",
 }
 # Colonnes posées par create_empty_collection elle-même (ou la géométrie, portée à part).
-_RESERVED_TARGET_COLUMNS = {"geometry", "id", "tenant_id", "geom"}
+_RESERVED_TARGET_COLUMNS = {"geometry"}
 
 
 class TargetCollectionRequest(InputModel):
@@ -461,7 +462,7 @@ def create_pipeline_target_collection_route(
         columns = [
             EmptyCollectionColumn(name=n, sqlType=_DUCKDB_TO_SQL.get(t.split("(")[0], "text"))
             for n, t in schema.columns
-            if n not in _RESERVED_TARGET_COLUMNS
+            if n.lower() not in _RESERVED_TARGET_COLUMNS and not is_reserved_column(n)
         ]
     except ValueError as exc:  # nom de colonne trop long ou réservé
         raise ApiError(400, ErrorCode.INVALID_COLUMN_NAME, str(exc)) from exc

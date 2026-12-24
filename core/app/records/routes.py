@@ -270,7 +270,7 @@ def get_item_iso_metadata(
         record_url=f"{base}/records/collections/{serializers.CATALOG_ID}/items/{item.pk}",
         publisher=_resolve_tenant(session, user).name,
     )
-    return Response(xml, media_type="application/xml")
+    return Response(xml, media_type="application/xml; charset=utf-8")
 
 
 @router.get("/collections/{collection_id}/metadata")
@@ -308,4 +308,4 @@ def get_iso_metadata(
         items_url=f"{_base(request)}/collections/{col.id}/items",
         publisher=publisher,
     )
-    return Response(xml, media_type="application/xml")
+    return Response(xml, media_type="application/xml; charset=utf-8")

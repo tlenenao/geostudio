@@ -23,6 +23,8 @@ export const map = {
   "mapCopilot.unknownLayer": "Couche inconnue : {id}",
   "mapCopilot.layerNotStylable": "Couche non stylable : {id}",
   "mapCopilot.missingField": "Champ manquant",
+  "mapCopilot.schemaPending":
+    "Schéma de la collection pas encore chargé : réessayez dans un instant.",
   "mapCopilot.unknownField": "Champ inconnu dans la collection : {field}",
   "mapCopilot.domainFailed":
     "Style appliqué sans couleurs : valeurs de « {field} » indisponibles (recalculer dans la symbologie).",

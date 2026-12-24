@@ -88,9 +88,12 @@ export function MapEditorPage({ pk }: { pk: string }) {
   // → onglet « map » par défaut.
   const [tabParam, setTabParam] = useUrlSyncedState<string>("tab", null);
   const activeTab = tabParam !== null && MAP_TABS.includes(tabParam) ? tabParam : "map";
-  const updateDraft = (next: MapConfig | null | ((prev: MapConfig | null) => MapConfig | null)) => {
+  const updateDraft = (
+    next: MapConfig | null | ((prev: MapConfig | null) => MapConfig | null),
+    opts?: { record?: boolean },
+  ) => {
     setHasUnsavedChanges(true);
-    setDraft(next);
+    setDraft(next, opts);
   };
   const updateView = (fn: (view: MapCamera) => MapCamera) => {
     setHasUnsavedChanges(true);
@@ -361,8 +364,8 @@ export function MapEditorPage({ pk }: { pk: string }) {
               {!readOnly && (
                 <MapCopilotPanel
                   config={draft}
-                  onChange={(next) =>
-                    updateDraft(typeof next === "function" ? (d) => (d ? next(d) : d) : next)
+                  onChange={(next, opts) =>
+                    updateDraft(typeof next === "function" ? (d) => (d ? next(d) : d) : next, opts)
                   }
                 />
               )}

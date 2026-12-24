@@ -9,7 +9,10 @@ from sqlalchemy.orm import Session
 from app.clock import utcnow
 from app.harvest.models import HarvestRecord, HarvestSource
 from app.harvest.schemas import normalize_source_url
+from app.items import repository as items_repo
 from app.items.models import Item
+from app.outbox.emit import emit
+from app.sharing.emit_filter import creator_can_read
 from app.users.models import User
 
 _RUNNING_RECLAIM_MINUTES = 60
@@ -106,6 +109,19 @@ def delete_source(session: Session, source: HarvestSource) -> int:
             )
         ).all()
     )
+    live_ids = [i for i in item_ids if i is not None]  # jointure sur Item.id : jamais None
+    # Comme _delete_config_and_item : émis AVANT la suppression pour que `can()` lise l'item.
+    for item_id in live_ids:
+        emit(
+            session,
+            tenant_id=source.tenant_id,
+            event_type="item.deleted",
+            payload={"itemId": item_id},
+            only_if=creator_can_read(
+                session,
+                items_repo.get_access_facts(session, tenant_id=source.tenant_id, item_id=item_id),
+            ),
+        )
     session.delete(source)
     session.flush()
     if item_ids:

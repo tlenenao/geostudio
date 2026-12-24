@@ -56,6 +56,7 @@ describe("MapCopilotPanel", () => {
   });
 
   it("signale l'échec du calcul du domaine", async () => {
+    env.schemas = [{ data: { fields: [{ name: "f" }] } }];
     render(<MapCopilotPanel config={base} onChange={vi.fn()} />);
     ops!([{ op: "setLayerCategoricalStyle", args: { layerId: "l1", field: "f" } }]);
     await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
@@ -103,6 +104,45 @@ describe("MapCopilotPanel — cas limites", () => {
     // Style retiré entre-temps (brouillon sans symbologie) : le domaine n'est pas posé.
     const other = (onChange.mock.calls[1][0] as (c: MapConfig) => MapConfig)(styled);
     expect(other.layers[0]).toBe(styled.layers[0]);
+  });
+
+  it("REV-469 : schéma non chargé, op de style refusée sans rien appliquer", () => {
+    env.schemas = [{ data: undefined }];
+    render(<MapCopilotPanel config={styled} onChange={vi.fn()} />);
+    const results = ops!([
+      { op: "setLayerCategoricalStyle", args: { layerId: "l1", field: "f" } },
+    ]) as unknown[];
+    expect(typeof results[0]).toBe("string");
+  });
+
+  it("REV-470 : domaine écrit hors historique, ignoré si computedAt déjà posé", async () => {
+    env.schemas = [{ data: { fields: [{ name: "f" }] } }];
+    env.query = () => Promise.resolve([{ id: "a", properties: {} }]);
+    const onChange = vi.fn();
+    render(<MapCopilotPanel config={styled} onChange={onChange} />);
+    ops!([{ op: "setLayerCategoricalStyle", args: { layerId: "l1", field: "f" } }]);
+    const styledDraft = (onChange.mock.calls[0][0] as (c: MapConfig) => MapConfig)(styled);
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+    expect(onChange.mock.calls[0][1]).toBeUndefined();
+    expect(onChange.mock.calls[1][1]).toEqual({ record: false });
+    const fill = onChange.mock.calls[1][0] as (c: MapConfig) => MapConfig;
+    const recomputed = {
+      ...styledDraft,
+      layers: styledDraft.layers.map((l, i) =>
+        i === 0
+          ? {
+              ...l,
+              symbology: {
+                color: {
+                  ...(l as { symbology: { color: object } }).symbology.color,
+                  computedAt: "2026-01-01",
+                },
+              },
+            }
+          : l,
+      ),
+    } as unknown as MapConfig;
+    expect(fill(recomputed).layers[0]).toBe(recomputed.layers[0]);
   });
 
   it("addCollectionLayer : seule une source déjà listée peut être ajoutée", () => {

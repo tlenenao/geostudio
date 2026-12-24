@@ -42,3 +42,28 @@ def quote_ident_duckdb(identifier: str) -> str:
     SQL standard, guillemets internes doublés) — aucune Session, aucun
     dialecte : DuckDB n'a pas de notion de dialecte SQLAlchemy ici."""
     return '"' + identifier.replace('"', '""') + '"'
+
+
+# Colonnes fixes posées par create_empty_collection / run_import (id serial, tenant_id, geom).
+RESERVED_COLUMN_NAMES = frozenset({"id", "tenant_id", "geom"})
+# NAMEDATALEN - 1 : au-delà Postgres tronque, et deux noms tronqués peuvent collisionner.
+MAX_COLUMN_BYTES = 63
+
+
+def is_reserved_column(name: str) -> bool:
+    """Casse ignorée : DuckDB (lac, SQL Lab) l'ignore, « ID » y collisionnerait avec id."""
+    return name.lower() in RESERVED_COLUMN_NAMES
+
+
+def fit_column_name(name: str, used_lower: set[str]) -> str:
+    """Borne à 63 octets UTF-8 (sans couper un caractère) et rend le nom unique
+    sans tenir compte de la casse ; enregistre le résultat dans `used_lower`."""
+    base = name.encode("utf-8", "surrogatepass")[:MAX_COLUMN_BYTES].decode("utf-8", "ignore")
+    out, k = base, 2
+    while out.lower() in used_lower:
+        suffix = f"_{k}"
+        room = MAX_COLUMN_BYTES - len(suffix)
+        out = base.encode("utf-8", "surrogatepass")[:room].decode("utf-8", "ignore") + suffix
+        k += 1
+    used_lower.add(out.lower())
+    return out

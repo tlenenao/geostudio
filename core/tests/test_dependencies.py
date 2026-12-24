@@ -980,3 +980,20 @@ def test_rendered_dependencies_exclude_non_render_upstream(world):
     upstream = {n["id"] for n in rep["nodes"] if n["direction"] == "upstream"}
     assert {p, "brute", ds} <= upstream
     assert [r["id"] for r in rep["renderedDependencies"]] == [ds]
+
+
+def test_removals_of_one_consumer_are_a_single_config_write(world):
+    """REV-507 : deux références mortes d'une carte = une révision, un audit."""
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", valid_map("morte1", "parcelles", "morte2"))
+        s.commit()
+    fixes = [f"unref:{m}:morte1", f"unref:{m}:morte2"]
+    assert apply(world, "alice", m, fixes) == {"applied": fixes, "skipped": []}
+    with world["Session"]() as s:
+        cfg = get_config_by_item(s, m)
+    assert cfg.version == 2 and [ly.collectionId for ly in cfg.config.map.layers] == ["parcelles"]
+    assert last_audit(world, "config.update").payload == {
+        "fixedFrom": m,
+        "removedRefs": ["morte1", "morte2"],
+    }

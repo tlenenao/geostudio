@@ -171,9 +171,44 @@ def test_me_exposes_the_copilot_provider_host_at_top_level(client, monkeypatch):
     monkeypatch.setenv("CORE_LLM_PROVIDER", "openai")
     monkeypatch.setenv("CORE_LLM_API_URL", "https://api.mistral.ai/v1/chat/completions")
     reset_settings()  # get_settings est mis en cache
+    assert _me_host_as(client, ["settings.instance.manage"]) == "api.mistral.ai"
     body = client.get("/v1/me").json()
-    assert body["copilotProviderHost"] == "api.mistral.ai"
     assert "copilotProviderHost" not in body["capabilities"]  # capacités : booléens seulement
     monkeypatch.setenv("CORE_LLM_PROVIDER", "")
     reset_settings()
     assert client.get("/v1/me").json()["copilotProviderHost"] is None
+
+
+def _me_host_as(client, privileges):
+    """REV-574 : `/me` pour un rôle portant exactement `privileges`."""
+    from app.roles.repository import create_role
+
+    app = client.app
+    user = app.dependency_overrides[get_current_user]()
+    session = next(app.dependency_overrides[db.get_session]())
+    role = create_role(
+        session, tenant_id=user.tenant_id, name="r-" + "-".join(privileges), privileges=privileges
+    )
+    session.commit()
+    user.role_id = role.id
+    app.dependency_overrides[get_current_user] = lambda: user
+    return client.get("/v1/me").json()["copilotProviderHost"]
+
+
+def test_me_masks_the_copilot_provider_host_without_instance_settings_privilege(
+    client, monkeypatch
+):
+    """REV-574 : l'hôte n'est montré qu'à qui peut configurer le copilote
+    (`settings.instance.manage`, privilège des routes /admin/copilot)."""
+    from app.settings import reset_settings
+
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("CORE_LLM_API_URL", "https://api.mistral.ai/v1/chat/completions")
+    reset_settings()
+    assert _me_host_as(client, ["settings.instance.manage"]) == "api.mistral.ai"
+    assert _me_host_as(client, ["catalog.read"]) is None
+
+
+def test_me_requires_authentication_so_anonymous_never_sees_the_host(client):
+    client.app.dependency_overrides.pop(get_current_user)
+    assert client.get("/v1/me").status_code == 401

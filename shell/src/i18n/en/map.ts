@@ -20,6 +20,7 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapCopilot.unknownLayer": "Unknown layer: {id}",
   "mapCopilot.layerNotStylable": "Layer cannot be styled: {id}",
   "mapCopilot.missingField": "Missing field",
+  "mapCopilot.schemaPending": "Collection schema not loaded yet: try again in a moment.",
   "mapCopilot.unknownField": "Unknown field in the collection: {field}",
   "mapCopilot.domainFailed":
     'Style applied without colors: values of "{field}" unavailable (recompute in the symbology).',

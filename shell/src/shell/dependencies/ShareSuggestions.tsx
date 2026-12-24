@@ -126,7 +126,7 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
         <Button
           type="button"
           size="sm"
-          disabled={chosen.length === 0 || apply.isPending}
+          disabled={chosen.length === 0 || apply.isPending || result !== null}
           onClick={() => void submit()}
         >
           {t("deps.suggestApply", { n: chosen.length })}

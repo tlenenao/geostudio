@@ -17,6 +17,7 @@ import type { ItemClientBase, RawMapLayer } from "../base";
 import { ensureOk, parseErrorResponse, requestBlob, toFrontLayer } from "../base";
 import { ifMatchHeader } from "../ifMatch";
 import { ApiError } from "../ApiError";
+import { ANALYTICS_TIMEOUT_MS } from "../timeouts";
 import { defaultBasemapStyle } from "../../map/basemaps";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 
@@ -180,6 +181,7 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
         "POST",
         `/collections/${collectionId}/aggregate`,
         { field, sample: limit },
+        ANALYTICS_TIMEOUT_MS,
       );
       return data.rows.map((r) => Number(r.value));
     },

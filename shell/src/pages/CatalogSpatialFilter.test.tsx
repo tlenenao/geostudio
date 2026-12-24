@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { mapInstances } from "../test/MockMaplibreMap";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import type { ItemClient } from "../api/types";
-import { DEFAULT_BASEMAP, resolveBasemapStyle } from "../map/basemaps";
+import { BLANK_BASEMAP, DEFAULT_BASEMAP, resolveBasemapStyle } from "../map/basemaps";
 
 vi.mock("maplibre-gl", async () => {
   const { MockMap } = await import("../test/MockMaplibreMap");
@@ -99,9 +99,26 @@ test("le rectangle suit la bascule d'ambiance (REV-285 e)", async () => {
   }
 });
 
-test("AUD-122 : instance sans fond externe -> fond vierge, rectangle dessine conserve", async () => {
+test("AUD-122 / REV-566 : instance souveraine -> fond vierge d'emblée, jamais de bascule", async () => {
   const client = {
     getInstanceInfo: () => Promise.resolve({ externalBasemapsEnabled: false }),
+  } as unknown as ItemClient;
+  render(
+    <ItemClientProvider client={client}>
+      <CatalogSpatialFilter onChange={() => {}} />
+    </ItemClientProvider>,
+  );
+  const map = mapInstances[0] as unknown as { opts: { style: string }; setStyle: () => void };
+  const setStyle = vi.fn();
+  map.setStyle = setStyle;
+  expect(map.opts.style).toEqual(resolveBasemapStyle(BLANK_BASEMAP.style));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(setStyle).not.toHaveBeenCalled();
+});
+
+test("AUD-122 : fond tiers autorisé -> bascule après /instance, rectangle dessine conserve", async () => {
+  const client = {
+    getInstanceInfo: () => Promise.resolve({ externalBasemapsEnabled: true }),
   } as unknown as ItemClient;
   const setStyle = vi.fn();
   render(
@@ -111,10 +128,10 @@ test("AUD-122 : instance sans fond externe -> fond vierge, rectangle dessine con
   );
   const map = mapInstances[0] as unknown as { opts: { style: string }; setStyle: typeof setStyle };
   map.setStyle = setStyle;
-  expect(map.opts.style).toEqual(resolveBasemapStyle(DEFAULT_BASEMAP.style));
+  expect(map.opts.style).toEqual(resolveBasemapStyle(BLANK_BASEMAP.style));
   await vi.waitFor(() => expect(setStyle).toHaveBeenCalledTimes(1));
   const [style, { transformStyle }] = setStyle.mock.calls[0];
-  expect(style).toMatchObject({ version: 8, sources: {} });
+  expect(style).toEqual(resolveBasemapStyle(DEFAULT_BASEMAP.style));
   const rect = { type: "geojson", data: {} };
   const prev = {
     sources: { "catalog-spatial-filter-rect": rect, other: {} },

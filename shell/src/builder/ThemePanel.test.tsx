@@ -52,3 +52,28 @@ test("REV-284(e) : aucun avertissement avec le thème par défaut", () => {
   render(<ThemePanel theme={{}} onChange={vi.fn()} />);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
+
+test("look de l'app : liste fermée, choix émis ; sous un look, seul l'espacement reste", async () => {
+  const onLookChange = vi.fn();
+  const { rerender } = render(
+    <ThemePanel theme={{}} onChange={vi.fn()} look={null} onLookChange={onLookChange} />,
+  );
+  const select = screen.getByLabelText(/Look de l'app/);
+  expect([...(select as HTMLSelectElement).options].map((o) => o.value)).toEqual([
+    "",
+    "bento",
+    "nordique",
+    "terroir",
+    "geostudio",
+  ]); // marque du tenant proposée seulement quand elle est chargée
+  await userEvent.selectOptions(select, "nordique");
+  expect(onLookChange).toHaveBeenLastCalledWith("nordique");
+  rerender(
+    <ThemePanel theme={{}} onChange={vi.fn()} look="nordique" onLookChange={onLookChange} />,
+  );
+  expect(screen.queryByLabelText("Couleur primaire")).toBeNull();
+  expect(screen.queryByLabelText("Police")).toBeNull();
+  expect(screen.getByLabelText("Espacement")).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText(/Look de l'app/), "");
+  expect(onLookChange).toHaveBeenLastCalledWith(null);
+});

@@ -5571,6 +5571,11 @@ export interface components {
              */
             kind: "app" | "dashboard" | "map" | "site" | "dataset" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d";
             layout?: components["schemas"]["Layout"] | null;
+            /**
+             * Look
+             * @description Look de l'app (palette et forme), appliqué à sa seule toile ; `tenant` = marque blanche du tenant. Absent : thème d'auteur sur le look de l'utilisateur.
+             */
+            look?: ("bento" | "nordique" | "terroir" | "geostudio" | "tenant") | null;
             map?: components["schemas"]["MapConfig"] | null;
             /** Messages */
             messages?: components["schemas"]["Message"][];
@@ -10325,6 +10330,11 @@ export interface components {
              */
             kind: "app" | "dashboard" | "map" | "site" | "dataset" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d";
             layout?: components["schemas"]["LayoutInput"] | null;
+            /**
+             * Look
+             * @description Look de l'app (palette et forme), appliqué à sa seule toile ; `tenant` = marque blanche du tenant. Absent : thème d'auteur sur le look de l'utilisateur.
+             */
+            look?: ("bento" | "nordique" | "terroir" | "geostudio" | "tenant") | null;
             map?: components["schemas"]["MapConfigInput"] | null;
             /** Messages */
             messages?: components["schemas"]["MessageInput"][];
@@ -26517,7 +26527,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: string | null;
-                offset?: number;
+                offset?: number | string;
             };
             header?: {
                 "X-Share-Link-Token"?: string | null;
@@ -26620,7 +26630,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: string | null;
-                offset?: number;
+                offset?: number | string;
                 bbox?: string | null;
             };
             header?: {

@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-24
+
 ### Breaking
 
 - **Error code catalogue (`ErrorCode`)**: `brand_not_found` is a new value of the `code` property of every RFC 7807
   error response (404 of `GET/DELETE /v1/tenant/brand` and of the look sheet when a tenant has no brand). A client
   that switches exhaustively on `code` must handle it; oasdiff flags the addition on all 985 error responses, each
   listed in `core/api-breaking-accepted.txt` until the next tag.
+- **`ErrorCode` is now published as `x-extensible-enum`** instead of a closed `enum` (ADR 0030, amended): adding an
+  error code is no longer a contract break; removing one stays forbidden by the catalogue snapshot. The switch itself
+  is flagged by oasdiff against v0.6.0 (`response-property-became-not-enum`) and listed in
+  `core/api-breaking-accepted.txt` until the next tag. Generated TypeScript types are unchanged.
 
 ### Added
 
@@ -41,6 +47,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Antivirus coverage (REV-598, REV-599)**: 3D tileset archives are scanned entry by entry; a file above clamd's
+  `StreamMaxLength` is refused with `413 file_too_large` instead of a misleading 503; rasters and terrains are
+  scanned before GDAL. Remote sources stay out of scope (ADR 0045, REV-600).
+- **Security**: the LLM provider host (`copilotProviderHost` of `GET /v1/me`) is only exposed to holders of
+  `settings.instance.manage` (REV-574), so the copilot destination notice no longer appears to other roles; MCP
+  `search_stac` is subject to the `discovery` rate budget (REV-571); `users.disabled_source` has a CHECK
+  constraint (migration 0333, REV-597; the upgrade fails if an existing row holds another value).
+- **Imports and styles**: reserved column names (`id`, `tenant_id`, `geom`) are compared case-insensitively, names
+  are capped at 63 bytes and made unique ignoring case (`_2` suffix); `geostudio-rasters` is refused as a
+  collection `tableName`; imported SLD no longer produces invalid MapLibre `match`/`step` expressions (REV-576,
+  REV-494, REV-568). XML responses (ISO 19139, sitemap, SLD, WFS/GML) declare `charset=utf-8` (REV-435). STAC
+  `offset` invalid values answer 400 instead of 422, the OpenAPI parameter stays an integer (REV-491).
+  Deleting a harvest source emits `item.deleted` for its external items (REV-572). Dependency fixes are applied
+  per consumer in one write and the `config.update` audit carries `removedRefs` when several references go
+  (REV-507). Legacy v1 configs drop dead form/column/tab keys on migration (REV-530).
+- **Shell**: no external basemap is requested before `/instance` answers (REV-566); copilot map styles are refused
+  until the collection schema is loaded and the computed domain adds no extra undo entry (REV-469, REV-470);
+  aggregates, profile, pipeline preview, zonal and reference import have client timeouts aligned on the server
+  bounds (REV-427, partial); `/embed` shows the accessibility statement link (REV-467 d).
+- **Per-app look**: an app can carry its own look (`look` in the app config: bento, nordique, terroir, geostudio,
+  tenant), applied on its canvas only, in the editor, runtime, static export, embed and reports; the author's font
+  choice is now honoured on the canvas (it was silently ignored).
+- **Helm chart**: optional `NetworkPolicy` (`networkPolicy.enabled`, off by default); the shell CSP allows the
+  built-in basemap origins while external basemaps are enabled and the core origin for the tenant look stylesheet
+  (`style-src`); `/embed/<token>` only accepts JWT-shaped tokens and a core outage answers a closed 503 page
+  (REV-437, REV-573, REV-569, REV-570).
+- **CI and tooling**: the nightly journeys enrol `audit-admin` in OTP (S05) and the DAST probes use the seeded
+  credentials; cold install ignores a tag without published images; Trivy gate (SEC-11) fixed at the source
+  (shell, postgis, minio, backup, titiler images; no exception added; minio and mc are rebuilt with patched Go
+  dependencies, licence notices updated); the `real-geo` job no longer downloads the Monaco extract at run time;
+  OpenSSF Scorecard workflow (informative); `dependabot.yml` ignores Node/Python majors and pinned minors.
+- **Documentation**: component-platform decision note (#283, #281).
 - **WFS/Features axis order follows the CRS identifier form (#320)**: `CRS84` (urn, URI, `CRS:84`) is read and
   written as lon,lat; `urn:ogc:def:crs:EPSG::4326` and the EPSG URI as lat,lon; the short form `EPSG:4326` is
   lon,lat in the Features API, WFS and WMS 1.1.1 (lat,lon only in WMS 1.3.0). A WFS client that sent a short
@@ -1712,7 +1750,8 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.1
 [0.6.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.0
 [0.2.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.1.0

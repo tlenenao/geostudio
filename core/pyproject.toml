@@ -1,6 +1,6 @@
 [project]
 name = "geostudio-core"
-version = "0.6.0"
+version = "0.6.1"
 description = "GeoStudio Builder Service — stores and versions App/Dashboard configs"
 requires-python = ">=3.12"
 dependencies = [

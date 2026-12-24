@@ -527,21 +527,24 @@ def _apply_grant(
 
 
 def _apply_remove(
-    session: Session, user: User, root_id: str, issue: dict[str, Any], actor_kind: str
+    session: Session, user: User, root_id: str, consumer_id: str, refs: list[str], actor_kind: str
 ) -> None:
-    cid, ref = issue["consumer"]["id"], issue["ref"]
-    record = configs_repo.get_config_by_item(session, cid)
+    """Retire toutes les références mortes `refs` d'un consommateur en UNE écriture de config."""
+    record = configs_repo.get_config_by_item(session, consumer_id)
     if record is None:
         raise ApiError(404, ErrorCode.NOT_FOUND, "not found")
     raw = record.config.model_dump(mode="json", by_alias=True)
+    for ref in refs:
+        raw = _strip(record.kind, raw, ref)
     save_config_by_item(
         session,
         user=user,
-        item_id=cid,
-        config=BuilderConfig.model_validate(_strip(record.kind, raw, ref)),
+        item_id=consumer_id,
+        config=BuilderConfig.model_validate(raw),
         if_match=f'"{record.version}"',
         actor_kind=actor_kind,
-        extra_payload={"fixedFrom": root_id, "removedRef": ref},
+        extra_payload={"fixedFrom": root_id}
+        | ({"removedRef": refs[0]} if len(refs) == 1 else {"removedRefs": refs}),
     )
 
 
@@ -556,9 +559,9 @@ def apply_fixes(
     allow_broader: bool = True,
 ) -> dict[str, Any]:
     """Applique les correctifs ENCORE proposés à l'acteur (l'analyse est recalculée : un id forgé
-    ou périmé est `not_offered`). Un savepoint par correctif ; chaque écriture passe par le service
-    de sa route (mêmes gardes, audit + `fixedFrom`). Jamais de retrait de partage.
-    `allow_broader=False` (MCP sans `allowBroader`) saute les correctifs `broader`."""
+    ou périmé est `not_offered`). Un savepoint par correctif (retraits : un par consommateur) ;
+    chaque écriture passe par le service de sa route (mêmes gardes, audit + `fixedFrom`). Jamais
+    de retrait de partage. `allow_broader=False` (MCP sans `allowBroader`) saute les `broader`."""
     rep = dependency_report(session, user, ("item", root_id), graph=graph)
     # Les issues tenant et anonyme d'une même dépendance partagent l'id `…:anonymous` : on retient
     # celle dont l'audience est celle de l'id (jamais l'ordre de la liste).
@@ -570,30 +573,50 @@ def apply_fixes(
         own = i.get("audience") and fix["id"].endswith(f":{_audience_key(i['audience'])}")
         if own or fix["id"] not in offered:
             offered[fix["id"]] = i
-    applied: list[str] = []
-    skipped: list[dict[str, str]] = []
+    outcome: dict[str, str] = {}  # fix_id -> "applied" | motif de saut (ordre de `fix_ids`)
+    removals: dict[str, list[tuple[str, str]]] = {}  # consommateur -> [(fix_id, ref)]
     for fix_id in dict.fromkeys(fix_ids):
         issue = offered.get(fix_id)
         if issue is None:
-            skipped.append({"fixId": fix_id, "reason": "not_offered"})
+            outcome[fix_id] = "not_offered"
             continue
         if not issue["fix"]["allowed"]:
-            skipped.append({"fixId": fix_id, "reason": issue["fix"]["reason"]})
+            outcome[fix_id] = issue["fix"]["reason"]
             continue
         if issue["fix"]["broader"] and not allow_broader:
-            skipped.append({"fixId": fix_id, "reason": "broader_not_allowed"})
+            outcome[fix_id] = "broader_not_allowed"
+            continue
+        if issue["fix"]["kind"] != "grant":
+            outcome[fix_id] = (
+                "applied"  # provisoire : rétrogradé en "rejected" si l'écriture échoue
+            )
+            removals.setdefault(issue["consumer"]["id"], []).append((fix_id, issue["ref"]))
             continue
         try:
             with session.begin_nested():
-                if issue["fix"]["kind"] == "grant":
-                    _apply_grant(session, user, root_id, issue, actor_kind)
-                else:
-                    _apply_remove(session, user, root_id, issue, actor_kind)
+                _apply_grant(session, user, root_id, issue, actor_kind)
         except (ApiError, ValidationError, IntegrityError):
             # ValidationError : config stockée antérieure au schéma strict (« stricte à l'écriture
             # seulement ») ; IntegrityError : course d'écriture. Le savepoint annule CE correctif,
             # les autres restent appliqués (jamais de 500 qui défait tout le lot).
-            skipped.append({"fixId": fix_id, "reason": "rejected"})
+            outcome[fix_id] = "rejected"
             continue
-        applied.append(fix_id)
-    return {"applied": applied, "skipped": skipped}
+        outcome[fix_id] = "applied"
+    for consumer_id, fixes in removals.items():
+        try:
+            with session.begin_nested():
+                _apply_remove(
+                    session,
+                    user,
+                    root_id,
+                    consumer_id,
+                    list(dict.fromkeys(r for _, r in fixes)),
+                    actor_kind,
+                )
+        except (ApiError, ValidationError, IntegrityError):
+            for fix_id, _ in fixes:
+                outcome[fix_id] = "rejected"
+    return {
+        "applied": [f for f, o in outcome.items() if o == "applied"],
+        "skipped": [{"fixId": f, "reason": o} for f, o in outcome.items() if o != "applied"],
+    }

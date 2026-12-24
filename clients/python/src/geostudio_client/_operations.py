@@ -4,7 +4,7 @@
 # ruff: noqa: E501
 from typing import Any
 
-__version__ = '0.6.0'
+__version__ = '0.6.1'
 
 
 class Operations:
@@ -769,7 +769,7 @@ class Operations:
         """GET /v1/collections : List Collections"""
         return self._request('GET', '/v1/collections', query={'q': q, 'limit': limit, 'offset': offset}, header={'X-Share-Link-Token': x_share_link_token})
 
-    def list_collections_v1_stac_collections_get(self, *, limit: str | None = None, offset: int | None = None, x_share_link_token: str | None = None) -> Any:
+    def list_collections_v1_stac_collections_get(self, *, limit: str | None = None, offset: int | str | None = None, x_share_link_token: str | None = None) -> Any:
         """GET /v1/stac/collections : List Collections"""
         return self._request('GET', '/v1/stac/collections', query={'limit': limit, 'offset': offset}, header={'X-Share-Link-Token': x_share_link_token})
 
@@ -813,7 +813,7 @@ class Operations:
         """GET /v1/items : List Items"""
         return self._request('GET', '/v1/items', query={'q': q, 'type': type, 'scope': scope, 'page': page, 'pageSize': page_size, 'sort': sort, 'owner': owner, 'keyword': keyword, 'bbox': bbox, 'status': status})
 
-    def list_items_v1_stac_collections__collection_id__items_get(self, collection_id: str, *, limit: str | None = None, offset: int | None = None, bbox: str | None = None, x_share_link_token: str | None = None) -> Any:
+    def list_items_v1_stac_collections__collection_id__items_get(self, collection_id: str, *, limit: str | None = None, offset: int | str | None = None, bbox: str | None = None, x_share_link_token: str | None = None) -> Any:
         """GET /v1/stac/collections/{collection_id}/items : List Items"""
         return self._request('GET', '/v1/stac/collections/{collection_id}/items', path={'collection_id': collection_id}, query={'limit': limit, 'offset': offset, 'bbox': bbox}, header={'X-Share-Link-Token': x_share_link_token})
 

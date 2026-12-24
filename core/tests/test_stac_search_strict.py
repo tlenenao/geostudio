@@ -80,3 +80,11 @@ def test_collections_bad_limit_is_400(env, limit):  # noqa: F811
 def test_post_non_numeric_limit_or_bbox_is_400(env, body):  # noqa: F811
     _app, client = env
     assert client.post("/v1/stac/search", json=body).status_code == 400
+
+
+@pytest.mark.parametrize("offset", ["-1", "abc", "1.5"])
+def test_bad_offset_is_400_not_422(env, offset):  # noqa: F811
+    _app, client = env
+    assert client.get("/v1/stac/collections", params={"offset": offset}).status_code == 400
+    r = client.get("/v1/stac/collections/roads/items", params={"offset": offset})
+    assert r.status_code == 400

@@ -27,7 +27,7 @@ def test_iso19139_metadata(env):  # noqa: F811
         },
     )
     r = client.get("/v1/collections/incidents/metadata")
-    assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/xml; charset=utf-8"
     root = ET.fromstring(r.content)
     assert root.tag == "{http://www.isotc211.org/2005/gmd}MD_Metadata"
     assert root.findtext("gmd:fileIdentifier/gco:CharacterString", namespaces=NS) == "incidents"

@@ -10,6 +10,7 @@ import type {
   PipelineWebhookToken,
 } from "../types";
 import type { ItemClientBase } from "../base";
+import { PIPELINE_PREVIEW_TIMEOUT_MS } from "../timeouts";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { ifMatchHeader } from "../ifMatch";
 
@@ -157,6 +158,7 @@ export function createPipelinesMethods(base: ItemClientBase): PipelinesMethods {
         "POST",
         `${path}?upTo=${encodeURIComponent(upToNodeId)}`,
         draft !== undefined ? { pipeline: withoutBaseVersion(draft) } : undefined,
+        PIPELINE_PREVIEW_TIMEOUT_MS,
       );
     },
 

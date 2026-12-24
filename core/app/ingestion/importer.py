@@ -62,7 +62,7 @@ from app.relations.service import check_rows
 from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
-from app.sql_ident import quote_ident
+from app.sql_ident import fit_column_name, quote_ident
 
 # Doit rester identique à IGN_PLAN_STYLE de shell/src/map/basemaps.ts (SEC-19, D2).
 IGN_PLAN_STYLE = (
@@ -314,14 +314,22 @@ def _open_rows(
             "xml_generic": lambda: parse_xml_generic(content, mode),
         }[fmt]
 
+    # Noms bornés à 63 octets et uniques hors casse (REV-576), mémorisés (2 passes).
+    names: dict[str, str] = {}
+    used: set[str] = set()
+
     def normalized() -> Iterator[tuple[BaseGeometry | None, dict]]:
         # REV-350 : id/tenant_id/geom entreraient en collision avec les colonnes fixes de
         # la table ; un seul point pour tous les formats. REV-351 : colonnes créées en 2D,
         # une coordonnée Z ferait échouer l'INSERT (import comme ajout).
         for geom, props in parse():
+            renamed = _rename_reserved_property_keys(props, fmt)
+            for k in renamed:
+                if k not in names:
+                    names[k] = fit_column_name(k, used)
             yield (
                 None if geom is None else force_2d(geom),
-                _rename_reserved_property_keys(props, fmt),
+                {names[k]: v for k, v in renamed.items()},
             )
 
     decimal_comma = False

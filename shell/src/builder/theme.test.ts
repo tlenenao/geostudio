@@ -122,3 +122,34 @@ test("parité : états sémantiques de la toile = resolved.json du look par déf
     expect(dark[n], n).toBe(tokens[DEFAULT_LOOK].dark[n]);
   }
 });
+
+// --- Look propre à l'app ---
+
+test("appLookAttr : look connu tel quel, inconnu ignoré, marque absente → look par défaut", async () => {
+  const { appLookAttr } = await import("./theme");
+  expect(appLookAttr("nordique")).toBe("nordique");
+  expect(appLookAttr("bento")).toBe("bento");
+  expect(appLookAttr(null)).toBeNull();
+  expect(appLookAttr(undefined)).toBeNull();
+  expect(appLookAttr("aurore" as never)).toBeNull();
+  expect(appLookAttr("tenant")).toBe(DEFAULT_LOOK);
+});
+
+test("canvasStyle sous un look : aucun jeton masqué, variables d'app rebranchées sur le look", async () => {
+  const { canvasStyle, effectiveTheme } = await import("./theme");
+  const theme = { colors: { primary: "#ff0000", background: "#000000" }, space: "1rem" };
+  const style = canvasStyle(theme, true) as Record<string, string>;
+  for (const masked of ["--gs-primary", "--gs-background", "--gs-ink", "--gs-accent"])
+    expect(style).not.toHaveProperty(masked);
+  expect(style).toMatchObject({
+    "--gs-color-primary": "var(--gs-primary)",
+    "--gs-font": "var(--gs-font-ui)",
+    "--gs-radius": "var(--gs-radius-md)",
+    "--gs-space": "1rem",
+    color: "var(--gs-ink)",
+  });
+  expect(effectiveTheme(theme, true)).toEqual({ space: "1rem" });
+  // Sans look : thème d'auteur inchangé.
+  expect(canvasStyle(theme, false)).toMatchObject({ "--gs-primary": "#ff0000" });
+  expect(effectiveTheme(theme, false)).toBe(theme);
+});

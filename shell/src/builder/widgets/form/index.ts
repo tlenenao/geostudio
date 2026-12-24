@@ -6,7 +6,14 @@ import "../../../i18n/domains/misc";
 import { FormComponent } from "./FormComponent";
 import { FormPropsPanel } from "./FormPropsPanel";
 
-export * from "./formLogic";
+export {
+  applyDomains,
+  isFieldVisible,
+  localizeField,
+  mediaAttrs,
+  validateField,
+  type FormField,
+} from "./formLogic";
 export { MultiChoiceInput, FieldInput } from "./fieldInputs";
 
 export function registerFormWidget(): void {

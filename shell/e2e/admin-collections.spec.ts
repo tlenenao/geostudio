@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, mockCollection, ADMIN_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("un admin gère le cycle de vie complet d'une collection depuis le shell", async ({ page }) => {
   await mockCore(page);
@@ -150,6 +151,83 @@ test("un admin gère le cycle de vie complet d'une collection depuis le shell", 
   // not just the DELETE request having been sent).
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("cell", { name: "POI (édité)" })).not.toBeVisible();
+});
+
+test("un admin crée puis supprime un index d'attribut depuis l'onglet Index (REV-496)", async ({
+  page,
+}) => {
+  await mockCore(page);
+  await mockMe(page, ADMIN_ME);
+
+  type Idx = {
+    id: string;
+    field: string;
+    kind: "btree" | "trgm";
+    status: "ready";
+    error: null;
+    createdAt: string;
+  };
+  let indexes: Idx[] = [];
+  let created: unknown = null;
+  let deletedIndexId: string | null = null;
+
+  await page.route("https://core.test/v1/collections*", (route) =>
+    fulfillTyped(route, "/v1/collections", "get", { collections: [mockCollection()] }),
+  );
+  await page.route("https://core.test/v1/collections/points_interet/schema*", (route) =>
+    fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "points_interet",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "nom", type: "string", required: false }],
+    }),
+  );
+  await page.route("https://core.test/v1/collections/points_interet/indexes**", async (route) => {
+    const method = route.request().method();
+    if (method === "POST") {
+      created = route.request().postDataJSON();
+      const body = created as { field: string; kind: "btree" | "trgm" };
+      const idx: Idx = {
+        id: "ix1",
+        ...body,
+        status: "ready",
+        error: null,
+        createdAt: "2026-12-24T10:00:00Z",
+      };
+      indexes = [idx];
+      await fulfillTyped(route, "/v1/collections/{collection_id}/indexes", "post", idx, 201);
+      return;
+    }
+    if (method === "DELETE") {
+      deletedIndexId = new URL(route.request().url()).pathname.split("/").pop() ?? null;
+      const [gone] = indexes;
+      indexes = [];
+      await fulfillTyped(
+        route,
+        "/v1/collections/{collection_id}/indexes/{index_id}",
+        "delete",
+        gone,
+      );
+      return;
+    }
+    await fulfillTyped(route, "/v1/collections/{collection_id}/indexes", "get", { indexes });
+  });
+
+  await page.goto("/admin/collections");
+  await page.getByRole("button", { name: "Éditer" }).click();
+  await page.getByRole("tab", { name: "Index" }).click();
+  const section = page.getByRole("region", { name: "Index d'attribut" });
+  await expect(section.getByText("Aucun index déclaré.")).toBeVisible();
+
+  await section.getByLabel("Champ").selectOption("nom");
+  await section.getByRole("button", { name: "Créer l'index" }).click();
+  await expect.poll(() => created).toEqual({ field: "nom", kind: "btree" });
+  await expect(section.getByRole("cell", { name: "Prêt" })).toBeVisible();
+
+  await section.getByRole("button", { name: "Supprimer l'index nom" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect.poll(() => deletedIndexId).toBe("ix1");
+  await expect(section.getByText("Aucun index déclaré.")).toBeVisible();
 });
 
 test("un utilisateur non-admin ne voit pas le lien Collections et une navigation forcée affiche un message d'accès refusé", async ({

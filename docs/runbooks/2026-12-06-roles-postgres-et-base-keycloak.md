@@ -56,6 +56,11 @@ Dérogations assumées :
   `CREATE` sur `public`, toute fonction DEFINER doit donc figer `search_path = pg_catalog, pg_temp`
   et qualifier ses tables (migration 0311 ; avant elle, le runtime pouvait faire exécuter un
   opérateur à lui en migrateur — CVE-2018-1058). Garde : `test_definer_functions_never_resolve_names_in_a_writable_schema`.
+  EXECUTE : `geostudio_pitr_ages` est retirée à PUBLIC et accordée au seul `geostudio_monitor`
+  (`db_roles.py`) ; `app_bump_tile_version` (RETURNS trigger, non appelable directement) garde
+  l'EXECUTE PUBLIC par défaut, exception assumée. Garde :
+  `test_definer_functions_are_not_executable_by_public` (toute autre fonction DEFINER doit être
+  retirée à PUBLIC).
 
 ## Montée de version depuis v0.2
 

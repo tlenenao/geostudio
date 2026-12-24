@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Documents d'application (AppConfig) : widgets, pages, variables, sources de données, datasets, signets, thèmes.
 import type { components } from "../generated/core-schema";
+import type { LookChoice } from "../../lib/theme";
 import type { PrintLayoutConfig } from "./maps";
 
 export type RenderMode = "edit" | "preview" | "runtime";
@@ -180,6 +181,9 @@ export type AppConfig = {
   navigationMode?: "tabs" | "story";
   interactions?: "auto" | "manual"; // absent = "manual"
   printLayout?: PrintLayoutConfig | null;
+  // Look propre à l'app, posé sur sa seule toile (builder/theme.ts, useAppLook) ; absent = thème
+  // d'auteur sur le look de l'utilisateur.
+  look?: LookChoice | null;
   // Version serveur lue au chargement (P09.05) : renvoyée en `If-Match` à
   // l'enregistrement pour que le cœur refuse (412) une écriture périmée.
   // Jamais persistée dans le corps de la config.

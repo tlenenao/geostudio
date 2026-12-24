@@ -142,13 +142,22 @@ def rules_to_paint(
         fallback = next((s["color"] for t, s in parsed if t[0] == "else"), keyed[0][1]["color"])
         if all(t[0] == "eq" for t, _ in keyed):
             pairs: list[Any] = []
+            seen: set[Any] = set()
             for t, s in keyed:
+                if t[2] in seen:  # étiquette dupliquée : MapLibre refuse, la première gagne
+                    continue
+                seen.add(t[2])
                 pairs += [t[2], s["color"]]
             color = ["match", ["to-string", ["get", field]], *pairs, fallback]
         elif all(t[0] == "range" for t, _ in keyed):
             ordered = sorted(keyed, key=lambda ts: float("-inf") if ts[0][2] is None else ts[0][2])
             color = ["step", ["to-number", ["get", field]], ordered[0][1]["color"]]
+            last = None
             for t, s in ordered[1:]:
+                # seuils strictement croissants exigés par MapLibre ; borne basse absente ignorée
+                if t[2] is None or (last is not None and t[2] <= last):
+                    continue
+                last = t[2]
                 color += [t[2], s["color"]]
         else:
             skipped.append("filtres mixtes : couleur de la première règle")

@@ -102,7 +102,10 @@ def test_experimental_is_exactly_flag_gated_plus_declared_previews(core_db, monk
 def test_error_catalogue_is_part_of_the_contract(core_db):
     published = _contract_schema()["components"]["schemas"]["ErrorCode"]
     assert published["type"] == "string"
-    assert published["enum"] == sorted(code.value for code in ErrorCode)
+    # ADR 0030 : enum EXTENSIBLE (oasdiff ne signale pas l'ajout d'un code) ; un `enum` fermé
+    # réintroduirait une rupture à chaque nouveau code.
+    assert "enum" not in published
+    assert published["x-extensible-enum"] == sorted(code.value for code in ErrorCode)
 
 
 def test_deprecated_operations_announce_their_sunset(core_db):

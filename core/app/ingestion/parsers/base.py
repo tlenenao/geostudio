@@ -18,6 +18,8 @@ from shapely.geometry import Point
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
+from app.sql_ident import is_reserved_column
+
 
 class IngestionParseError(Exception):
     """Message affiché tel quel comme ingestion_jobs.error_message."""
@@ -268,7 +270,6 @@ def _native_value(value):
 # de table ("column id specified more than once"), pas seulement un cas
 # limite de nommage utilisateur. Renommé plutôt que supprimé pour ne pas
 # perdre l'attribut id du Placemark quand il est renseigné.
-_RESERVED_PROPERTY_NAMES = {"id", "tenant_id", "geom"}
 
 
 def _rename_reserved_property_keys(props: dict, prefix: str) -> dict:
@@ -280,6 +281,6 @@ def _rename_reserved_property_keys(props: dict, prefix: str) -> dict:
     par l'appelant : parse_kml (préfixe "kml", inchangé), parse_gml
     ("gml"), parse_jsonlines ("jsonl"), parse_xml_generic ("xml")."""
     return {
-        (f"{prefix}_{key}" if key in _RESERVED_PROPERTY_NAMES else key): value
+        (f"{prefix}_{key}" if is_reserved_column(key) else key): value
         for key, value in props.items()
     }

@@ -1532,3 +1532,12 @@ def test_geoparquet_empty_geometry_rejected(tmp_path):
     gdf.to_parquet(path)
     with pytest.raises(IngestionParseError, match="entité 1 : géométrie vide"):
         list(parse_geoparquet(path.read_bytes()))
+
+
+def test_rename_reserved_property_keys_ignores_case():
+    from app.ingestion.parsers import _rename_reserved_property_keys
+
+    assert _rename_reserved_property_keys({"ID": 1, "Geom": 2}, "kml") == {
+        "kml_ID": 1,
+        "kml_Geom": 2,
+    }

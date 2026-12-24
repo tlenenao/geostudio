@@ -8,6 +8,7 @@ import { integrations } from "./integrations";
 import { automation } from "./automation";
 import { secrets } from "./secrets";
 import { map } from "./map";
+import { look } from "./look";
 import { misc } from "./misc";
 import { widgets } from "./widgets";
 import { chart } from "./chart";
@@ -19,6 +20,7 @@ export const allMessages = {
   ...automation,
   ...secrets,
   ...map,
+  ...look,
   ...misc,
   ...widgets,
   ...chart,

@@ -34,6 +34,7 @@ from app.errors import ApiError
 from app.input_model import InputModel
 from app.roles.guards import (
     RequirePrivilege,
+    has_privilege,
     require_privileges_within_ceiling,
     require_sharing_privilege,
 )
@@ -91,6 +92,8 @@ class MeResponse(BaseModel):
     capabilities: MeCapabilities
     # SEC-22 : hôte du fournisseur LLM effectif (null = copilote sans fournisseur réel).
     # Au premier niveau : les capacités restent des booléens égaux à `GET /instance`.
+    # REV-574 : masqué (null) sans `settings.instance.manage`, le privilège des routes
+    # /admin/copilot — l'hôte (et donc le fournisseur retenu) n'est montré qu'à qui configure.
     copilotProviderHost: str | None = None
 
 
@@ -137,7 +140,11 @@ def get_me(
             externalBasemapsEnabled=is_external_basemaps_enabled(),
             experimentalOpsEnabled=is_pipeline_experimental_ops_enabled(),
         ),
-        copilotProviderHost=provider_host(session, user.tenant_id),
+        copilotProviderHost=(
+            provider_host(session, user.tenant_id)
+            if has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
+            else None
+        ),
     )
 
 

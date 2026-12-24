@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+// REV-427 : délais client des traitements synchrones dont la borne serveur dépasse 15 s
+// (docs/securite/flux-et-donnees.md) : borne serveur + 5 s de marge, par type d'appel.
+/** Agrégats et profil : PostGIS jusqu'à 60 s (CORE_DB_API_STATEMENT_TIMEOUT_MS). */
+export const ANALYTICS_TIMEOUT_MS = 65_000;
+/** Aperçu de pipeline : CORE_PIPELINES_PREVIEW_TIMEOUT_S (30 s). */
+export const PIPELINE_PREVIEW_TIMEOUT_MS = 35_000;
+/** Calcul zonal : 20 s côté cœur (core/app/raster/zonal.py). */
+export const ZONAL_TIMEOUT_MS = 25_000;
+/** Import de référentiel : téléchargement amont 30 s (core/app/referentiels/service.py). */
+export const REFERENTIEL_TIMEOUT_MS = 35_000;

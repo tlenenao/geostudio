@@ -17,7 +17,7 @@ un contrat gelé : il faut dire ce qui est gelé, comment on le change, et l'out
 | Surface | Contrat | Outil |
 |---|---|---|
 | REST `/v1` | `core/openapi.json`, exporté avec **toutes** les capacités allumées | `scripts/check_api_breaking.sh` (oasdiff), job CI `api-breaking` |
-| Codes d'erreur | `components.schemas.ErrorCode` + `core/tests/fixtures/error_codes.txt` | oasdiff (enum) + test du catalogue |
+| Codes d'erreur | `components.schemas.ErrorCode` + `core/tests/fixtures/error_codes.txt` | oasdiff (`x-extensible-enum`, voir ci-dessous) + test du catalogue |
 | Documents déclaratifs | `schemaVersion` (`app/configs/document_migrations.py`) ; JSON Schema par kind à livrer (tâche 5 du couloir v0.6-H) | `test_document_migrations.py` ; corpus 0.2 à livrer (tâche 5) |
 | MCP `/mcp` | noms d'outils, schémas d'entrée, resources `schema://…` | `test_mcp_catalog_doc.py` |
 | Webhooks sortants | corps JSON et en-têtes `X-GeoStudio-*` | `test_webhook_signing.py` |
@@ -55,6 +55,18 @@ Précisions :
 
 Tout ce qu'oasdiff classe `ERR` sur une surface non expérimentale : retrait d'une route, d'un champ de
 réponse ou d'une valeur d'enum ; champ de requête devenu obligatoire ; type resserré. Ajouter est libre.
+
+### Le catalogue d'erreurs est une enum extensible (amendement du 2026-12-24)
+
+`ErrorCode` est publié en `x-extensible-enum` (`app/api_contract.py`), sans `enum` fermé : oasdiff 1.42
+signalait chaque nouveau code comme rupture (`response-property-enum-value-added`, une ligne par
+opération et statut, soit 985 pour `brand_not_found`). Avec l'extension, ajouter un code est libre
+(prouvé : valeur factice ajoutée, aucune rupture signalée). Retirer un code n'est plus vu par oasdiff
+mais reste interdit : `tests/test_error_codes.py` compare au catalogue figé (`fixtures/error_codes.txt`).
+`strip-openapi-extensions.mjs` rend l'enum à openapi-typescript : l'union TS du shell est inchangée.
+Le passage `enum` → `x-extensible-enum` est lui-même vu comme rupture face à v0.6.0
+(`response-property-became-not-enum`) : ses lignes, comme celle de `brand_not_found`, restent dans
+`core/api-breaking-accepted.txt` jusqu'au tag suivant, qui vide le fichier.
 
 ### Changer le contrat
 

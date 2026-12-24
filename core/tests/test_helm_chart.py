@@ -355,6 +355,64 @@ def test_shell_csp_connect_src_allows_the_core_and_oidc_origins():
         assert {"'self'", "https://api.example", "https://sso.example"} <= set(connect), connect
 
 
+def test_shell_csp_allows_the_builtin_basemaps_unless_external_basemaps_are_off():
+    """REV-573 : le fond IGN par défaut (data.geopf.fr) est actif en Helm ; sa CSP doit l'autoriser
+    (img-src + connect-src), et plus rien quand l'instance coupe les fonds externes (AUD-122)."""
+
+    def csp(*sets: str) -> str:
+        docs = render(*sets)
+        (cm,) = [d for d in docs if d["metadata"]["name"] == "rel-geostudio-shell-headers"]
+        return cm["data"]["security-headers.conf"]
+
+    on = csp()
+    for directive in ("img-src", "connect-src"):
+        sources = set(re.search(rf"{directive} ([^;]+);", on).group(1).split())
+        assert {"https://data.geopf.fr"} <= sources
+    off = csp("config.CORE_EXTERNAL_BASEMAPS_ENABLED=false")
+    assert "geopf" not in off and "cartocdn" not in off
+
+
+def _policies(*sets: str) -> dict[str, dict]:
+    return {d["metadata"]["name"]: d for d in render(*sets) if d["kind"] == "NetworkPolicy"}
+
+
+def test_network_policies_are_off_by_default_and_scoped_when_on():
+    """REV-437 : désactivées par défaut (le chart ignore base/S3/OIDC) ; activées, l'ingress ne laisse
+    entrer de l'extérieur que shell (8300) et core (8200), l'egress exige les cibles de l'opérateur."""
+    assert _policies() == {}
+    pol = _policies(
+        "networkPolicy.enabled=true", "networkPolicy.ingressControllerSelector.matchLabels.x=y"
+    )
+    assert set(pol) == {"rel-geostudio-ingress"}
+    spec = pol["rel-geostudio-ingress"]["spec"]
+    assert spec["policyTypes"] == ["Ingress"]
+    assert spec["podSelector"]["matchLabels"]["app.kubernetes.io/instance"] == "rel"
+    external = [r for r in spec["ingress"] if "ports" in r]
+    assert [p["port"] for r in external for p in r["ports"]] == [8300, 8200]
+    assert external[0]["from"] == [{"namespaceSelector": {"matchLabels": {"x": "y"}}}]
+    # Sans sélecteur : pas de `from` => toute origine sur ces deux ports seulement.
+    open_rule = [
+        r
+        for r in _policies("networkPolicy.enabled=true")["rel-geostudio-ingress"]["spec"]["ingress"]
+        if "ports" in r
+    ]
+    assert "from" not in open_rule[0]
+
+
+def test_network_policy_egress_needs_operator_targets_and_keeps_dns():
+    with pytest.raises(subprocess.CalledProcessError):
+        _policies("networkPolicy.enabled=true", "networkPolicy.egress.enabled=true")
+    pol = _policies(
+        "networkPolicy.enabled=true",
+        "networkPolicy.egress.enabled=true",
+        "networkPolicy.egress.to[0].ports[0].port=5432",
+    )
+    eg = pol["rel-geostudio-egress"]["spec"]
+    assert eg["policyTypes"] == ["Egress"]
+    assert {"protocol": "UDP", "port": 53} in eg["egress"][0]["ports"]
+    assert eg["egress"][-1] == {"ports": [{"port": 5432}]}
+
+
 def _bytes(size: str) -> int:
     """'512MB', '2Gi', '2GB' -> octets (préfixes binaires dans les deux cas)."""
     m = re.fullmatch(r"(\d+)\s*([A-Za-z]*)", size.strip())
@@ -666,3 +724,24 @@ def test_http_pods_drain_before_sigterm(docs, suffix):
         "terminationGracePeriodSeconds", 30
     )
     assert grace > int(cmd[1])
+
+
+def test_shell_csp_style_src_allows_the_core_origin_for_the_tenant_look():
+    """Marque blanche (T14) et look d'app `tenant` : le shell charge `<cœur>/v1/looks/tenant-<id>.css`
+    en `<link>`. En Helm le cœur est sur `ingress.apiHost`, une autre origine : `style-src 'self'`
+    seul bloquait la feuille en mode enforce. Seule l'origine du cœur est ajoutée (pas l'autorité
+    OIDC) ; les polices des looks restent servies par le shell (`default-src 'self'`)."""
+    docs = render(
+        "ingress.enabled=true",
+        "ingress.host=geo.example",
+        "ingress.apiHost=api.example",
+        "ingress.tlsSecretName=tls",
+        "shell.env.VITE_CORE_URL=https://api.example",
+        "config.CORE_OIDC_ISSUER=https://sso.example/realms/geostudio",
+    )
+    (cm,) = [d for d in docs if d["metadata"]["name"] == "rel-geostudio-shell-headers"]
+    for name in ("security-headers.conf", "security-headers-embed.conf"):
+        conf = cm["data"][name]
+        style = re.search(r"style-src ([^;]+);", conf).group(1).split()
+        assert set(style) == {"'self'", "'unsafe-inline'", "https://api.example"}, (name, style)
+        assert "default-src 'self'" in conf and "font-src" not in conf, name

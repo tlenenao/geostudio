@@ -35,11 +35,11 @@ export function LiveDomDocument({
     let cancelled = false;
     // Le signal « prêt » du worker d'export attend la fin du rendu DOM.
     const release = trackExportTask();
-    void loadDomSources(config, client).then((data) => {
+    void loadDomSources(config, client).then(async (data) => {
       if (cancelled) return;
       const next = chooseLiveRenderer(config, data);
-      if (next === "dom") applyDomDocument(container, config, data, { grid });
-      setChoice(next);
+      if (next === "dom") await applyDomDocument(container, config, data, { grid });
+      if (!cancelled) setChoice(next);
       release();
     });
     return () => {

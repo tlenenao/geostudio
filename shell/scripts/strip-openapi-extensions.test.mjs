@@ -2,7 +2,11 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { dropInputOnlyDefaults, stripOperationExtensions } from "./strip-openapi-extensions.mjs";
+import {
+  dropInputOnlyDefaults,
+  restoreExtensibleEnums,
+  stripOperationExtensions,
+} from "./strip-openapi-extensions.mjs";
 
 describe("stripOperationExtensions", () => {
   it("retire x-required-privilege des opérations, garde le reste", () => {
@@ -76,5 +80,15 @@ describe("dropInputOnlyDefaults (REV-464)", () => {
     assert.deepEqual(s.Both.properties.e, ref("Both"));
     assert.deepEqual(s.BothInput.discriminator.mapping, { b: ref("BothInput").$ref });
     assert.equal(s.InInput, undefined);
+  });
+});
+
+describe("restoreExtensibleEnums", () => {
+  it("rend ErrorCode à openapi-typescript sous forme d'enum", () => {
+    const doc = { components: { schemas: { E: { type: "string", "x-extensible-enum": ["a"] } } } };
+    assert.deepEqual(restoreExtensibleEnums(doc).components.schemas.E, {
+      type: "string",
+      enum: ["a"],
+    });
   });
 });
