@@ -262,7 +262,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   same creator read filter as per-feature events; nothing when no row changed.
 - **Tenant white-label brand (UI overhaul T13, core side)**: a typed brand document (complete accent palette,
   optional complete neutral palette, radius/shadow/density/motion scales, fonts from an allowlist, WCAG AA
-  contrast checked in light and dark) stored per tenant (migration 0321, audited), `GET/PUT/DELETE
+  contrast checked in light and dark) stored per tenant (migration 0332, audited), `GET/PUT/DELETE
   /v1/tenant/brand` (writes under the new `tenant.brand.manage` privilege) and a static, deterministic
   `GET /v1/looks/tenant-{id}.css` (public, ETag/304, `style-src 'self'`; no free-form value reaches the CSS).
 - **Tenant brand editor (UI overhaul T14)**: `/admin/brand` (`tenant.brand.manage`) edits the brand with a

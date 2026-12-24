@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Migration 0321 (T13) : table tenant_brands, sur base NON vide, dans les deux sens (piège n°8)."""
+"""Migration 0332 (T13 ; 0321 avant la fusion dans dev) : table tenant_brands, sur base NON
+vide, dans les deux sens (piège n°8)."""
 
 import pytest
 import sqlalchemy as sa
@@ -11,7 +12,7 @@ from tests.test_migrations_p09 import throwaway_database_url as _throwaway
 
 pytestmark = pytest.mark.postgis
 throwaway_database_url = _throwaway
-PREVIOUS = "0320"
+PREVIOUS = "0331"
 
 
 def _tables(url: str) -> list[str]:
@@ -22,7 +23,7 @@ def _tables(url: str) -> list[str]:
         eng.dispose()
 
 
-def test_0321_round_trips_on_a_populated_base(throwaway_database_url, monkeypatch):
+def test_0332_round_trips_on_a_populated_base(throwaway_database_url, monkeypatch):
     url = throwaway_database_url
     monkeypatch.delenv("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", raising=False)
     command.upgrade(_cfg(), PREVIOUS)
@@ -30,7 +31,7 @@ def test_0321_round_trips_on_a_populated_base(throwaway_database_url, monkeypatc
     with eng.begin() as conn:
         _seed_base(conn)
     eng.dispose()
-    command.upgrade(_cfg(), "0321")
+    command.upgrade(_cfg(), "0332")
     eng = sa.create_engine(url)
     with eng.begin() as conn:
         conn.execute(
@@ -49,6 +50,6 @@ def test_0321_round_trips_on_a_populated_base(throwaway_database_url, monkeypatc
     command.downgrade(_cfg(), PREVIOUS)
     assert "tenant_brands" not in _tables(url)
     assert _scalar(url, "SELECT count(*) FROM users") == 1  # la base préexistante est intacte
-    command.upgrade(_cfg(), "0321")
+    command.upgrade(_cfg(), "0332")
     assert "tenant_brands" in _tables(url)
     assert _scalar(url, "SELECT count(*) FROM tenant_brands") == 0
