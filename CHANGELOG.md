@@ -76,6 +76,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `HTTPValidationError`/`ValidationError` are gone. Every operation gains a `default` error response, 401 when
   it accepts a token and 403 when it requires one. Runtime behaviour is unchanged.
 
+### Fixed
+
+- **Import geometry checks (#322)**: every import and append format (GeoJSON, CSV/XLSX/JSON Lines/XML/Parquet
+  WKT, GeoPackage/Shapefile/FileGDB/FlatGeobuf/KML/GML, GeoParquet) now refuses empty geometries and
+  coordinates outside the WGS84 extent after any declared reprojection, naming the entity/line and the likely
+  CRS (e.g. Lambert-93 labelled EPSG:4326); WKT is repaired like GeoJSON (AUD-129). A GeoJSON `crs` member
+  (`type: name`) is now honoured and reprojected. Files that used to import silently wrong now fail.
+
 ### Added
 
 - **Key management (REV-424)**: cryptographic inventory and key lifecycle policy in

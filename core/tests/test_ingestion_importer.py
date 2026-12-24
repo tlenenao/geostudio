@@ -835,3 +835,41 @@ def test_filegdb_zip_import_end_to_end(env, tmp_path):
         s.commit()
         n = s.execute(text(f"SELECT count(*) FROM public.{result.collection_id}")).scalar()
     assert n == 1
+
+
+@pytest.mark.parametrize(
+    "filename, content, kwargs",
+    [
+        (
+            "l93.geojson",
+            b'{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},'
+            b'"geometry":{"type":"Point","coordinates":[652000,6862000]}}]}',
+            {},
+        ),
+        ("vide.csv", b"wkt,nom\nPOINT EMPTY,a\n", {"geometry_mode": "wkt", "wkt_field": "wkt"}),
+    ],
+)
+def test_out_of_wgs84_or_empty_geometry_creates_nothing(env, filename, content, kwargs):
+    """#322 : refus au passage d'analyse, avant toute table/collection."""
+    Session, tenant, user = env
+    with Session() as s:
+        with pytest.raises(IngestionParseError, match="WGS84|géométrie vide"):
+            run_import(
+                s,
+                tenant_id=tenant.id,
+                created_by=user.id,
+                filename=filename,
+                content=content,
+                collection_title="Refus",
+                lat_field=None,
+                lon_field=None,
+                **kwargs,
+            )
+        s.rollback()
+    with Session() as s:
+        assert (
+            collections_repo.list_visible_collections(
+                s, tenant_id=tenant.id, user_id=user.id, can_see_all=True
+            )
+            == []
+        )

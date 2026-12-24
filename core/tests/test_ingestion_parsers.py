@@ -1297,3 +1297,238 @@ def test_parsers_split_by_format_into_small_modules():
     sizes = {f.name: len(f.read_text().splitlines()) for f in files}
     assert len(sizes) >= 6 and max(sizes.values()) <= 400, sizes
     assert not hasattr(parsers, "_BATCH_ROWS")
+
+
+# --- #322 : étendue WGS84, géométries vides, WKT invalide, membre crs GeoJSON ---------
+
+_L93 = (652_000.0, 6_862_000.0)  # Paris en Lambert-93 (EPSG:2154)
+_OUT_OF_WGS84 = "hors de l'étendue WGS84"
+_WKT = GeometryMode(kind="wkt", wkt_field="wkt")
+
+
+def _pt(x, y):
+    return {"type": "Point", "coordinates": [x, y]}
+
+
+def _l93_of(lon, lat):
+    import pyproj
+
+    return pyproj.Transformer.from_crs(4326, 2154, always_xy=True).transform(lon, lat)
+
+
+def test_geojson_lambert93_labelled_wgs84_rejected_with_probable_crs():
+    with pytest.raises(IngestionParseError) as exc:
+        list(parse_geojson(_fc(_pt(2.35, 48.85), _pt(*_L93))))
+    msg = str(exc.value)
+    assert msg.startswith("feature 1 : ") and _OUT_OF_WGS84 in msg
+    assert "Lambert-93 (EPSG:2154)" in msg and "EPSG:4326" in msg
+
+
+@pytest.mark.parametrize(
+    "geometry",
+    [
+        {"type": "Point", "coordinates": []},
+        {"type": "LineString", "coordinates": []},
+        {"type": "Polygon", "coordinates": []},
+        {"type": "MultiPolygon", "coordinates": []},
+        {"type": "GeometryCollection", "geometries": []},
+    ],
+)
+def test_geojson_empty_geometry_rejected(geometry):
+    with pytest.raises(IngestionParseError, match="feature 0 : géométrie vide"):
+        list(parse_geojson(_fc(geometry)))
+
+
+@pytest.mark.parametrize(
+    "geometry",
+    [
+        _pt(180, 90),
+        _pt(-180, -90),
+        {"type": "LineString", "coordinates": [[179.5, 10], [180, 10]]},
+        {"type": "LineString", "coordinates": [[-180, -10], [-179.5, -10]]},
+        {"type": "MultiLineString", "coordinates": [[[170, 0], [180, 0]], [[-180, 0], [-170, 0]]]},
+        {
+            "type": "Polygon",
+            "coordinates": [[[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]]],
+        },
+    ],
+)
+def test_geojson_bounds_inclusive_and_antimeridian_accepted(geometry):
+    assert len(list(parse_geojson(_fc(geometry)))) == 1
+
+
+@pytest.mark.parametrize(
+    "x, y", [(180.000001, 0), (-180.000001, 0), (0, 90.000001), (0, -90.000001)]
+)
+def test_geojson_just_outside_bounds_rejected(x, y):
+    with pytest.raises(IngestionParseError, match=_OUT_OF_WGS84):
+        list(parse_geojson(_fc(_pt(x, y))))
+
+
+def test_geojson_swapped_lat_lon_hint():
+    with pytest.raises(IngestionParseError, match="inversées"):
+        list(parse_geojson(_fc(_pt(48.85, 120.0))))
+
+
+def test_geojson_web_mercator_hint():
+    with pytest.raises(IngestionParseError, match="EPSG:3857"):
+        list(parse_geojson(_fc(_pt(-8_238_310.0, 4_970_072.0))))  # New York, EPSG:3857
+
+
+def _fc_crs(crs, *geoms, crs_last=False):
+    fc = {"type": "FeatureCollection"}
+    feats = [{"type": "Feature", "properties": {}, "geometry": g} for g in geoms]
+    if crs_last:
+        fc["features"], fc["crs"] = feats, crs
+    else:
+        fc["crs"], fc["features"] = crs, feats
+    return json.dumps(fc).encode()
+
+
+def _named(name):
+    return {"type": "name", "properties": {"name": name}}
+
+
+@pytest.mark.parametrize("name", ["urn:ogc:def:crs:EPSG::2154", "EPSG:2154"])
+def test_geojson_declared_crs_member_is_reprojected(name):
+    ((geom, _),) = parse_geojson(_fc_crs(_named(name), _pt(*_l93_of(2.35, 48.85))))
+    assert (geom.x, geom.y) == pytest.approx((2.35, 48.85), abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    "crs",
+    [
+        _named("urn:ogc:def:crs:OGC:1.3:CRS84"),
+        _named("urn:ogc:def:crs:EPSG::4326"),
+        _named("EPSG:4326"),
+        None,
+    ],
+)
+def test_geojson_wgs84_crs_member_keeps_lon_lat_order(crs):
+    ((geom, _),) = parse_geojson(_fc_crs(crs, _pt(2.35, 48.85)))
+    assert (geom.x, geom.y) == (2.35, 48.85)
+
+
+def test_geojson_declared_crs_after_features_is_still_honoured():
+    # crs projeté placé après features, coordonnées petites (dans les bornes) : sans
+    # garde, elles entreraient telles quelles comme des degrés.
+    with pytest.raises(IngestionParseError, match="crs.*avant.*features"):
+        list(parse_geojson(_fc_crs(_named("EPSG:2154"), _pt(10.0, 10.0), crs_last=True)))
+
+
+@pytest.mark.parametrize(
+    "crs",
+    [
+        _named("EPSG:999999"),
+        {"type": "link", "properties": {"href": "http://x/crs", "type": "proj4"}},
+        "EPSG:2154",
+    ],
+)
+def test_geojson_unrecognised_crs_member_rejected(crs):
+    with pytest.raises(IngestionParseError, match="CRS"):
+        list(parse_geojson(_fc_crs(crs, _pt(2.35, 48.85))))
+
+
+def _wkt_csv(*wkts):
+    return b"wkt,nom\n" + b"".join(json.dumps(w).encode() + b",a\n" for w in wkts)
+
+
+@pytest.mark.parametrize(
+    "wkt", ["POINT EMPTY", "POLYGON EMPTY", "GEOMETRYCOLLECTION EMPTY", "MULTIPOINT EMPTY"]
+)
+def test_wkt_empty_geometry_rejected_with_line(wkt):
+    with pytest.raises(IngestionParseError, match=r"ligne 2 : .*géométrie vide"):
+        list(parse_csv_latlon(_wkt_csv("POINT (1 1)", wkt), _WKT))
+
+
+def test_wkt_bowtie_repaired_like_geojson():
+    ((geom, _),) = parse_csv_latlon(_wkt_csv("POLYGON ((0 0, 2 2, 2 0, 0 2, 0 0))"), _WKT)
+    assert geom.is_valid and geom.area == pytest.approx(2.0)
+
+
+def test_wkt_lambert93_rejected_with_probable_crs():
+    with pytest.raises(IngestionParseError, match=r"ligne 1 : .*Lambert-93 \(EPSG:2154\)"):
+        list(parse_csv_latlon(_wkt_csv(f"POINT ({_L93[0]} {_L93[1]})"), _WKT))
+
+
+def test_wkt_bounds_inclusive_accepted():
+    rows = list(parse_csv_latlon(_wkt_csv("POINT (180 90)", "LINESTRING (-180 -90, 180 90)"), _WKT))
+    assert len(rows) == 2
+
+
+def test_jsonlines_wkt_empty_rejected():
+    data = b'{"wkt": "POINT (1 1)"}\n{"wkt": "POINT EMPTY"}\n'
+    with pytest.raises(IngestionParseError, match=r"ligne 2 : .*géométrie vide"):
+        list(parse_jsonlines(data, _WKT))
+
+
+@pytest.mark.parametrize("lat, lon", [("90", "180"), ("-90", "-180"), ("0", "180"), ("90", "0")])
+def test_latlon_bounds_inclusive_accepted(lat, lon):
+    rows = list(parse_csv_latlon(f"lat,lon\n{lat},{lon}\n".encode(), GeometryMode(kind="latlon")))
+    assert len(rows) == 1
+
+
+def test_gpkg_lambert93_declared_wgs84_rejected(tmp_path):
+    content = _gpkg_bytes(tmp_path, crs="EPSG:4326", points=[(2.35, 48.85), _L93])
+    with pytest.raises(IngestionParseError, match=r"entité 1 : .*Lambert-93"):
+        list(parse_gpkg(content, "entites"))
+
+
+def test_shapefile_prj_wgs84_with_projected_coords_rejected(tmp_path):
+    shp = tmp_path / "faux.shp"
+    pyogrio_write(
+        str(shp),
+        geometry=shapely.to_wkb(np.array([Point(*_L93)], dtype=object)),
+        field_data=[np.array(["A"], dtype=object)],
+        fields=["nom"],
+        geometry_type="Point",
+        crs="EPSG:4326",
+    )
+    zip_path = tmp_path / "faux.zip"
+    with zipfile.ZipFile(zip_path, "w") as z:
+        for p in tmp_path.glob("faux.*"):
+            if p.suffix != ".zip":
+                z.write(p, arcname=p.name)
+    with pytest.raises(IngestionParseError, match=_OUT_OF_WGS84):
+        list(parse_shapefile_zip(zip_path.read_bytes()))
+
+
+def test_gpkg_empty_geometry_rejected(tmp_path):
+    path = tmp_path / "vide.gpkg"
+    pyogrio_write(
+        str(path),
+        geometry=shapely.to_wkb(np.array([Point(1, 1), shapely.from_wkt("POINT EMPTY")])),
+        field_data=[np.array(["A", "B"], dtype=object)],
+        fields=["nom"],
+        layer="entites",
+        geometry_type="Point",
+        crs="EPSG:4326",
+    )
+    with pytest.raises(IngestionParseError, match="entité 1 : géométrie vide"):
+        list(parse_gpkg(path.read_bytes(), "entites"))
+
+
+def test_kml_out_of_range_coordinates_rejected():
+    with pytest.raises(IngestionParseError, match=_OUT_OF_WGS84):
+        list(parse_kml(_kml_bytes(lon=_L93[0], lat=_L93[1])))
+
+
+def test_geoparquet_lambert93_labelled_wgs84_rejected(tmp_path):
+    import geopandas as gpd
+
+    path = tmp_path / "faux.parquet"
+    gpd.GeoDataFrame({"n": [1]}, geometry=[Point(*_L93)], crs="EPSG:4326").to_parquet(path)
+    with pytest.raises(IngestionParseError, match=r"entité 0 : .*Lambert-93"):
+        list(parse_geoparquet(path.read_bytes()))
+
+
+def test_geoparquet_empty_geometry_rejected(tmp_path):
+    import geopandas as gpd
+
+    path = tmp_path / "vide.parquet"
+    gdf = gpd.GeoDataFrame(
+        {"n": [1, 2]}, geometry=[Point(1, 1), shapely.from_wkt("POINT EMPTY")], crs="EPSG:4326"
+    )
+    gdf.to_parquet(path)
+    with pytest.raises(IngestionParseError, match="entité 1 : géométrie vide"):
+        list(parse_geoparquet(path.read_bytes()))
