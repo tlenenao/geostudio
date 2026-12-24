@@ -110,14 +110,26 @@ def test_only_whitelisted_jobs_carry_a_condition():
             assert any(w == workflow and j == job_id for w, j, _ in sa.BY_DESIGN), (name, job_id)
 
 
-def test_helm_chart_pr_skip_is_declared_by_design():
-    """R04 : helm-chart.yml saute ses jobs sur la PR dev -> main (même condition que ci.yml) ;
-    skip_audit doit donc connaître chacun d'eux, sinon il les signale « ignoré sans raison »."""
-    jobs = _load("helm-chart.yml")["jobs"]
-    skipped = {j for j, job in jobs.items() if "github.head_ref == 'dev'" in str(job.get("if", ""))}
-    assert skipped == {"lint-and-render", "kind-smoke"}
-    declared = {j for w, j, ev in sa.BY_DESIGN if w == "Helm chart" and ev == "pull_request"}
-    assert declared == skipped
+def test_pr_dev_skip_is_declared_by_design():
+    """R04 : tout workflow dont un job saute sur la PR dev -> main du même dépôt (condition
+    `github.head_ref == 'dev'`) doit déclarer ce job dans la liste blanche de skip_audit, sinon
+    il est signalé « ignoré sans raison »."""
+    workflows = {"helm-chart.yml": "Helm chart", "gsllm-tests.yml": "gsllm tests"}
+    for name, workflow in workflows.items():
+        jobs = _load(name)["jobs"]
+        skipped = {
+            j for j, job in jobs.items() if "github.head_ref == 'dev'" in str(job.get("if", ""))
+        }
+        assert skipped, name
+        declared = {j for w, j, ev in sa.BY_DESIGN if w == workflow and ev == "pull_request"}
+        assert declared == skipped, name
+    # Aucun autre workflow ne porte la condition sans figurer ici.
+    carrying = {
+        p.name
+        for p in (REPO / ".github" / "workflows").glob("*.yml")
+        if "github.head_ref == 'dev'" in p.read_text()
+    }
+    assert carrying == set(workflows)
 
 
 def test_dev_pr_to_main_has_no_duplicate_run():

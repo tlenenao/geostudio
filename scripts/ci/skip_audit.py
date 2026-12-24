@@ -27,6 +27,9 @@ BY_DESIGN = {
     ("Helm chart", "kind-smoke", "pull_request"): (
         "PR dev -> main du même dépôt : le run push de dev a déjà jugé ce SHA (R04, 8f3855f03)"
     ),
+    ("gsllm tests", "tests", "pull_request"): (
+        "PR dev -> main du même dépôt : le run push de dev a déjà jugé ce SHA (R04, 8f3855f03)"
+    ),
     ("gsllm challenge", "challenge", "pull_request"): (
         "PR de fork ou de Dependabot, ou GSLLM_ENABLED éteint : pas de revue adverse"
     ),
