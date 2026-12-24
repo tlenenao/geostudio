@@ -20,7 +20,7 @@
     "build:export-runtime": "vite build --config vite.export.config.ts",
     "build:desktop-runtime": "vite build --config vite.desktop.config.ts",
     "typecheck:e2e": "tsc -p e2e --noEmit",
-    "lint": "eslint . && node scripts/build-tokens.mjs --check && npm run lint:i18n-unused && npm run lint:colors && npm run lint:no-window-confirm && npm run lint:arbitrary-text-size && npm run lint:e2e-quarantine && npm run lint:e2e-waits && node scripts/check-nightly-journeys.mjs && node scripts/check-dto-parity.mjs && node scripts/check-persona-gates.mjs && npm run typecheck:e2e",
+    "lint": "eslint . && node scripts/build-tokens.mjs --check && node scripts/check-compiled-css.mjs && npm run lint:i18n-unused && npm run lint:colors && npm run lint:no-window-confirm && npm run lint:arbitrary-text-size && npm run lint:e2e-quarantine && npm run lint:e2e-waits && node scripts/check-nightly-journeys.mjs && node scripts/check-dto-parity.mjs && node scripts/check-persona-gates.mjs && npm run typecheck:e2e",
     "tokens": "node scripts/build-tokens.mjs",
     "lint:e2e-quarantine": "node scripts/check-e2e-quarantine.mjs",
     "lint:e2e-waits": "node scripts/check-e2e-waits.mjs",
