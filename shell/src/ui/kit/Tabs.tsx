@@ -23,7 +23,7 @@ export function Tabs({
           <TabsPrimitive.Trigger
             key={tab.value}
             value={tab.value}
-            className="border-b-2 border-transparent px-3 py-2 text-sm text-ink data-[state=active]:border-accent data-[state=active]:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="border-b-2 border-transparent px-3 py-2 text-sm text-ink data-[state=active]:border-accent data-[state=active]:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {tab.label}
           </TabsPrimitive.Trigger>

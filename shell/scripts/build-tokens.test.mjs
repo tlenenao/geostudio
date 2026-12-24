@@ -65,4 +65,10 @@ describe("buildTokens", () => {
     const css = buildTokens(base).files["geostudio.css"];
     expect(css).not.toMatch(/--gs-(neutral|brand|terrain)-/);
   });
+
+  it("rebranche le `shadow` nu et les rayons sur les jetons", () => {
+    const tw = buildTokens(base).files["tailwind-theme.css"];
+    expect(tw).toMatch(/--shadow: var\(--gs-shadow-sm\);/);
+    expect(tw).toMatch(/--radius: var\(--gs-radius-md\);/);
+  });
 });

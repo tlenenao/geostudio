@@ -9,7 +9,7 @@ import "../i18n/domains/widgets";
 // Commandes d'un widget sélectionné : 24 px minimum (WCAG 2.5.8), 44 px sur
 // pointeur grossier (P31.07).
 const CTL =
-  "min-h-6 min-w-6 px-1 text-xs text-surface pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  "min-h-6 min-w-6 px-1 text-xs text-on-accent pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 export function GridCanvas({
   items,

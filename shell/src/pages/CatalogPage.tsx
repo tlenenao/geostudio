@@ -313,7 +313,7 @@ export function CatalogPage({
                         type="button"
                         aria-pressed={selectedKeywords.includes(k.keyword)}
                         onClick={() => toggleKeyword(k.keyword)}
-                        className="rounded-full border border-control bg-surface px-3 py-1 text-xs text-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-surface"
+                        className="rounded-full border border-control bg-surface px-3 py-1 text-xs text-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
                       >
                         {k.keyword} ({k.count})
                       </button>

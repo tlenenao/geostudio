@@ -40,6 +40,7 @@
   --radius-sm: var(--gs-radius-sm);
   --radius-md: var(--gs-radius-md);
   --radius-lg: var(--gs-radius-lg);
+  --shadow: var(--gs-shadow-sm);
   --shadow-sm: var(--gs-shadow-sm);
   --shadow-md: var(--gs-shadow-md);
   --shadow-lg: var(--gs-shadow-lg);

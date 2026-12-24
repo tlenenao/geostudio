@@ -125,7 +125,7 @@ export function DependencyGraph({
 
   const chip = (k: string) =>
     cn(
-      "inline-block rounded border px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+      "inline-block rounded border px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
       k === rootKey ? "border-accent font-semibold text-ink" : "border-rule text-accent",
     );
 

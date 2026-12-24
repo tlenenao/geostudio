@@ -234,6 +234,8 @@ export function buildTokens(base, themes = {}) {
       "",
       line("--radius", "var(--gs-radius-md)"),
       ...["sm", "md", "lg"].map((s) => line(`--radius-${s}`, `var(--gs-radius-${s})`)),
+      // `shadow` nu : ombre Tailwind par défaut (noire, aveugle au mode sombre) -> jeton sm.
+      line("--shadow", "var(--gs-shadow-sm)"),
       ...["sm", "md", "lg"].map((s) => line(`--shadow-${s}`, `var(--gs-shadow-${s})`)),
       ...["ui", "display", "mono", "prose"].map((s) => line(`--font-${s}`, `var(--gs-font-${s})`)),
       ...["2xs", "xs", "sm", "base", "lg", "xl", "2xl"].map((s) =>

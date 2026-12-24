@@ -13,14 +13,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Relevé du 2026-12-24 après T4. Fuites motivées par un pragma gs-raw-color-ok côté source :
+// Relevé du 2026-12-24 après T5. Fuites motivées par un pragma gs-raw-color-ok côté source :
 // - color/background-color : `text-white`/`bg-white`/`bg-black` (impression, texte posé sur
 //   --gs-color-primary, couleur d'auteur d'app et non ambiance du studio) ;
-// - --tw-shadow : `shadow` nu (ombre Tailwind par défaut), à rebrancher au lot 1.
 export const BASELINE = {
   "background-color": 2,
   color: 2,
-  "--tw-shadow": 1,
 };
 
 const WATCHED =
