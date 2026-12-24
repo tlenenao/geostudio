@@ -83,3 +83,18 @@ test("AUD-126 : états sémantiques de l'app, contraste >= 4,5 sur son propre fo
   expect(contrastRatio(dark["--gs-danger"], "#0b0f14")).toBeGreaterThan(4.5);
   expect(contrastRatio(dark["--gs-ok"], "#0b0f14")).toBeGreaterThan(4.5);
 });
+
+// Revue T1-T7 : on-accent, on-danger et focus héritaient de l'ambiance du STUDIO (ou de l'OS
+// en export statique) — studio sombre + app claire : bouton 3,14:1, anneau de focus 2,47:1.
+test.each([
+  ["app claire", {}, DEFAULT_THEME_COLORS.surface],
+  ["app sombre", { colors: { background: "#0b0f14", surface: "#111827" } }, "#111827"],
+])(
+  "%s : texte sur accent/danger et anneau de focus suivent l'app, pas le studio",
+  (_label, theme, surface) => {
+    const v = themeToShellTokens(theme) as Record<string, string>;
+    expect(contrastRatio(v["--gs-on-accent"], v["--gs-accent"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(v["--gs-on-danger"], v["--gs-danger"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(v["--gs-focus"], surface)).toBeGreaterThanOrEqual(3);
+  },
+);

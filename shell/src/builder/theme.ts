@@ -51,6 +51,9 @@ const SEMANTIC_LIGHT = {
   "--gs-warn-soft": "#f7ebd1",
   "--gs-danger": "#9a2c45",
   "--gs-danger-soft": "#f7e1e6",
+  "--gs-on-accent": "#ffffff",
+  "--gs-on-danger": "#ffffff",
+  "--gs-focus": "#0b6e77",
 };
 const SEMANTIC_DARK = {
   "--gs-accent": "#4fb3bc",
@@ -64,6 +67,9 @@ const SEMANTIC_DARK = {
   "--gs-warn-soft": "#2c2311",
   "--gs-danger": "#e58098",
   "--gs-danger-soft": "#2f161c",
+  "--gs-on-accent": "#0a1316",
+  "--gs-on-danger": "#0a1316",
+  "--gs-focus": "#4fb3bc",
 };
 // gs-raw-color-ok-end
 
