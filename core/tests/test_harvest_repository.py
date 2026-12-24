@@ -464,6 +464,50 @@ def test_delete_source_removes_external_items_it_created(session, tenant_and_use
     assert session.get(Item, item.id) is None
 
 
+def test_delete_source_emits_item_deleted_for_external_items(session, tenant_and_user):
+    # REV-572 : comme _delete_config_and_item, les webhooks voient la suppression.
+    from sqlalchemy import select
+
+    from app.outbox.models import OutboundWebhook, OutboxEvent
+
+    tenant, user = tenant_and_user
+    session.add(
+        OutboundWebhook(
+            id="hk",
+            tenant_id=tenant.id,
+            url="https://example.invalid/h",
+            event_types=["item.deleted"],
+            secret_name="x",
+            created_by=user.id,
+        )
+    )
+    source = repo.create_source(
+        session,
+        tenant_id=tenant.id,
+        owner_id=user.id,
+        type="stac",
+        url="https://a",
+        mode="reference",
+        enabled=True,
+        interval_minutes=None,
+    )
+    item = items_repo.create_item(
+        session, tenant_id=tenant.id, owner_id=user.id, resource_type="external", title="t"
+    )
+    repo.create_record(
+        session,
+        tenant_id=tenant.id,
+        source_id=source.id,
+        external_id="e1",
+        item_id=item.id,
+        collection_id=None,
+        content_hash="h",
+    )
+    repo.delete_source(session, source)
+    events = session.scalars(select(OutboxEvent).where(OutboxEvent.event_type == "item.deleted"))
+    assert [e.payload["itemId"] for e in events] == [item.id]
+
+
 def test_delete_source_keeps_copied_dataset_items(session, tenant_and_user):
     # Revue finale P19 : seuls les items `external` sont retirés, jamais ceux d'une copie.
     from app.items.models import Item
