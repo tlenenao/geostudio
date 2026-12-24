@@ -61,7 +61,7 @@ export function registerDateRangeFilterWidget(): void {
       }
 
       return (
-        <div className="flex flex-col gap-1 text-sm text-[var(--gs-color-text)]">
+        <div className="flex flex-col gap-1 text-sm text-text">
           <span>{props.label ?? t("widgetDateRangeFilter.periodDefault")}</span>
           <div
             role="group"
@@ -72,7 +72,7 @@ export function registerDateRangeFilterWidget(): void {
               <button
                 key={p}
                 type="button"
-                className="min-h-6 rounded-md border border-[var(--gs-color-border)] px-2 text-xs hover:bg-[var(--gs-color-surface)]"
+                className="min-h-6 rounded-md border border-border px-2 text-xs hover:bg-surface"
                 onClick={() => {
                   const r = presetRange(p, new Date());
                   update(r.from, r.to);
@@ -86,14 +86,14 @@ export function registerDateRangeFilterWidget(): void {
             <Input
               type="date"
               aria-label={t("widgetDateRangeFilter.startDate")}
-              className="border-[var(--gs-color-border)]"
+              className="border-border"
               value={shownFrom}
               onChange={(e) => update(e.target.value, shownTo)}
             />
             <Input
               type="date"
               aria-label={t("widgetDateRangeFilter.endDate")}
-              className="border-[var(--gs-color-border)]"
+              className="border-border"
               value={shownTo}
               onChange={(e) => update(shownFrom, e.target.value)}
             />

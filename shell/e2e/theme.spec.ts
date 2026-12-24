@@ -11,7 +11,7 @@ test("setting a theme color in the editor applies it in the runtime", async ({ p
   await page.getByRole("button", { name: "Créer" }).click();
   await expect(page).toHaveURL(/\/apps\/9\/edit$/);
 
-  // Add a Bouton widget (its background is driven by --gs-color-primary).
+  // Add a Bouton widget (its background is driven by --gs-primary).
   await page.getByRole("button", { name: "Bouton" }).click();
 
   // Set the theme's primary color to a distinctive value.

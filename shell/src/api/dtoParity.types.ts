@@ -7,6 +7,7 @@
  */
 import type { components } from "./generated/core-schema";
 import type {
+  TenantBrand,
   AlertCondition,
   ReportPageLayout,
   AppExportJobStatus,
@@ -165,6 +166,8 @@ export type _UsageTask = Received<UsageTask, G["UsageTaskRead"]>;
 export type _UsageActorStat = Received<UsageActorStat, G["UsageActorStatRead"]>;
 export type _UsageResourceStat = Received<UsageResourceStat, G["UsageResourceStatRead"]>;
 export type _LlmSettings = Received<LlmSettings, G["LlmSettingsRead"]>;
+export type _TenantBrand = Received<TenantBrand, G["TenantBrand"]>;
+export type _TenantBrandSent = Sent<TenantBrand, G["TenantBrand"]>;
 export type _LlmSettingsWrite = Sent<LlmSettingsWrite, G["LlmSettingsWrite"]>;
 export type _SavedSqlQuery = Received<SavedSqlQuery, G["SavedQueryRead"]>;
 export type _MetadataCatalog = Received<MetadataCatalog, G["MetadataCatalog"]>;

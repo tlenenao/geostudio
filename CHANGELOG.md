@@ -260,6 +260,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bulk writes notify webhooks (GEO-22, REV-550)**: an append import or a `writer.collection` run now emits one
   aggregated `feature.changed` (`op: "bulk"`, `fid: null`, `source`, `inserted`/`updated`/`deleted`, `runId`),
   same creator read filter as per-feature events; nothing when no row changed.
+- **Tenant white-label brand (UI overhaul T13, core side)**: a typed brand document (complete accent palette,
+  optional complete neutral palette, radius/shadow/density/motion scales, fonts from an allowlist, WCAG AA
+  contrast checked in light and dark) stored per tenant (migration 0321, audited), `GET/PUT/DELETE
+  /v1/tenant/brand` (writes under the new `tenant.brand.manage` privilege) and a static, deterministic
+  `GET /v1/looks/tenant-{id}.css` (public, ETag/304, `style-src 'self'`; no free-form value reaches the CSS).
+- **Tenant brand editor (UI overhaul T14)**: `/admin/brand` (`tenant.brand.manage`) edits the brand with a
+  live CSSOM preview in light and dark, lists the contrast pairs the core refuses, and deletes the brand. The
+  shell loads `/v1/looks/tenant-<id>.css` once `/me` is known (and at the next boot), applies the
+  `tenant-<id>` look only once the sheet has loaded, and offers it, as the default, in the look preferences.
+  IBM Plex Sans (OFL) is self-hosted for the brand font allowlist.
+- **Public `--gs-*` CSS contract of the SDK (UI overhaul T12)**: `SANDBOX_CSS_VARS` lists the variables
+  guaranteed to extensions (semantic colours incl. `--gs-on-accent`/`--gs-on-danger`/`--gs-focus`, radii,
+  shadows, fonts), versioned with the DOM contract and documented in the widget guide; the sandbox bridge
+  relays them all.
 
 ### Fixed
 
@@ -342,6 +356,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Publish check (REV-500, REV-508)**: `GET /v1/items/{id}/dependencies?audience=anonymous` simulates the
   anonymous audience before publishing; the publish dialog lists the other dependencies (datasets, transitive)
   an anonymous visitor could not read. Re-saving an item's or a collection's sharing keeps each share's expiry.
+- **App canvas tokens (UI overhaul T15)**: app themes now set the semantic names (`--gs-primary`, `--gs-text`,
+  `--gs-border`…) read by the generated utilities; `--gs-color-*` remain as deprecated aliases for
+  third-party extensions.
+- **No hard-coded styles (UI overhaul T16)**: ESLint rule `geostudio/no-literal-style` rejects literal
+  colours, radii, shadows, fonts and durations in `style={{…}}`.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
 ### Fixed

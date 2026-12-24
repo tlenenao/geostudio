@@ -65,16 +65,14 @@ export function registerDatasetCardWidget(): void {
       });
 
       if (!collectionId) {
-        return (
-          <p className="text-xs text-[var(--gs-color-muted)]">{t("widgetDatasetCard.noSource")}</p>
-        );
+        return <p className="text-xs text-muted">{t("widgetDatasetCard.noSource")}</p>;
       }
       if (query.isLoading) {
         return <LoadingState />;
       }
       if (query.isError || !query.data) {
         return (
-          <p role="alert" className="text-xs text-[var(--gs-color-muted)]">
+          <p role="alert" className="text-xs text-muted">
             {t("widgetDatasetCard.notFound")}
           </p>
         );
@@ -82,12 +80,10 @@ export function registerDatasetCardWidget(): void {
       const col = query.data;
       const showDownload = props.showDownload !== false;
       return (
-        <div className="flex h-full flex-col gap-2 rounded-[var(--gs-radius)] border border-[var(--gs-color-border)] bg-[var(--gs-color-surface)] p-4">
-          <h3 className="text-sm font-semibold text-[var(--gs-color-text)]">
-            {props.title || col.title}
-          </h3>
-          <p className="text-xs text-[var(--gs-color-muted)]">{col.description}</p>
-          <p className="text-xs text-[var(--gs-color-muted)]">
+        <div className="flex h-full flex-col gap-2 rounded-[var(--gs-radius)] border border-border bg-surface p-4">
+          <h3 className="text-sm font-semibold text-text">{props.title || col.title}</h3>
+          <p className="text-xs text-muted">{col.description}</p>
+          <p className="text-xs text-muted">
             {(() => {
               const n = col.featureCount ?? 0;
               return t(
@@ -101,7 +97,7 @@ export function registerDatasetCardWidget(): void {
             })()}
           </p>
           <a
-            className="text-sm font-medium text-[var(--gs-color-primary)] underline"
+            className="text-sm font-medium text-primary underline"
             href={`/public/datasets/${collectionId}`}
           >
             {t("widgetDatasetCard.viewLink")}

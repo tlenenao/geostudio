@@ -46,7 +46,7 @@ export function registerNavigationWidget(): void {
             <button
               key={p.id}
               type="button"
-              className="rounded-[var(--gs-radius)] border border-[var(--gs-color-border)] px-2 py-1 text-sm text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
+              className="rounded-[var(--gs-radius)] border border-border px-2 py-1 text-sm text-text hover:bg-surface"
               onClick={() => ctx.navigate?.(p.id)}
             >
               {p.name}

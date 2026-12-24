@@ -200,25 +200,25 @@ export function AppRenderer({
   return (
     <div
       ref={containerRef}
-      className="flex h-full w-full flex-col bg-[var(--gs-color-background)] font-[var(--gs-font)]"
+      className="flex h-full w-full flex-col bg-background font-[var(--gs-font)]"
       style={{ ...themeToShellTokens(config.theme), ...themeToCssVars(config.theme) }}
     >
       {storyMode && (
-        <nav className="flex items-center gap-2 border-b border-[var(--gs-color-border)] p-2 text-sm">
+        <nav className="flex items-center gap-2 border-b border-border p-2 text-sm">
           <button
             type="button"
-            className="rounded-[var(--gs-radius)] border border-[var(--gs-color-border)] px-2 py-1 disabled:opacity-30"
+            className="rounded-[var(--gs-radius)] border border-border px-2 py-1 disabled:opacity-30"
             disabled={chapterIndex <= 0}
             onClick={() => handleNavigate(pages[chapterIndex - 1].id)}
           >
             {t("appRenderer.prevButton")}
           </button>
-          <span className="text-[var(--gs-color-muted)]">
+          <span className="text-muted">
             {t("appRenderer.chapterLabel", { n: chapterIndex + 1, total: pages.length })}
           </span>
           <button
             type="button"
-            className="rounded-[var(--gs-radius)] border border-[var(--gs-color-border)] px-2 py-1 disabled:opacity-30"
+            className="rounded-[var(--gs-radius)] border border-border px-2 py-1 disabled:opacity-30"
             disabled={chapterIndex >= pages.length - 1}
             onClick={() => handleNavigate(pages[chapterIndex + 1].id)}
           >

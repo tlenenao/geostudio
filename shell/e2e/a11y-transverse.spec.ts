@@ -223,17 +223,42 @@ test.describe("réglage de thème", () => {
     const html = page.locator("html");
     await expect(html).not.toHaveAttribute("data-theme", /.+/);
     await page
-      .getByRole("radiogroup", { name: "Apparence" })
+      .getByRole("radiogroup", { name: "Ambiance" })
       .getByRole("radio", { name: "Sombre" })
       .click();
     await expect(html).toHaveAttribute("data-theme", "dark");
     await page.reload();
     await expect(html).toHaveAttribute("data-theme", "dark");
     await page
-      .getByRole("radiogroup", { name: "Apparence" })
+      .getByRole("radiogroup", { name: "Ambiance" })
       .getByRole("radio", { name: /Automatique/ })
       .click();
     await expect(html).not.toHaveAttribute("data-theme", /.+/);
+  });
+
+  test("refonte UI T8 : densité et animations persistantes, posées avant le premier rendu", async ({
+    page,
+  }) => {
+    await mockCore(page);
+    await page.goto("/settings");
+    const html = page.locator("html");
+    const height = () =>
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--gs-control-h").trim(),
+      );
+    const before = await height();
+    await page
+      .getByRole("radiogroup", { name: "Densité" })
+      .getByRole("radio", { name: "Compacte" })
+      .click();
+    await page
+      .getByRole("radiogroup", { name: "Animations" })
+      .getByRole("radio", { name: "Réduites" })
+      .click();
+    await page.reload();
+    await expect(html).toHaveAttribute("data-density", "compact");
+    await expect(html).toHaveAttribute("data-motion", "reduced");
+    expect(await height()).not.toBe(before);
   });
 });
 

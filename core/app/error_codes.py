@@ -111,6 +111,7 @@ class ErrorCode(StrEnum):
     BBOX_AND_INTERSECTS_ARE_MUTUALLY_EXCLUSIVE = "bbox_and_intersects_are_mutually_exclusive"
     BBOX_MUST_BE_MINX_MINY_MAXX_MAXY = "bbox_must_be_minx_miny_maxx_maxy"
     BOOKMARK_NOT_FOUND = "bookmark_not_found"
+    BRAND_NOT_FOUND = "brand_not_found"
     BUCKET_SPLIT_BINS_ARE_NOT_SUPPORTED_FOR_ARCGIS_SOURCED_DATASETS = (
         "bucket_split_bins_are_not_supported_for_arcgis_sourced_datasets"
     )

@@ -32,7 +32,7 @@ export function Popover({
           // navigateur — acceptable pour un premier jet, aucune alternative
           // test-only crédible trouvée.
           avoidCollisions={false}
-          className="rounded-md border border-rule bg-raised p-3 text-sm text-ink shadow-md"
+          className="rounded-md border border-rule bg-raised p-3 text-sm text-ink shadow-md data-[state=open]:animate-gs-enter"
         >
           {children}
         </PopoverPrimitive.Content>

@@ -131,8 +131,8 @@ test("indicator sums a field when agg=sum (unchanged, no new props)", () => {
 
 test("indicator uses the theme text/muted tokens", () => {
   renderIndicator({ label: "Total" }, { data: state({ records: [{ id: 1, properties: {} }] }) });
-  expect(screen.getByText("1")).toHaveClass("text-[var(--gs-color-text)]");
-  expect(screen.getByText("Total")).toHaveClass("text-[var(--gs-color-muted)]");
+  expect(screen.getByText("1")).toHaveClass("text-text");
+  expect(screen.getByText("Total")).toHaveClass("text-muted");
 });
 
 test("shows an explorer menu when bound to a dataset and interactions are auto", async () => {

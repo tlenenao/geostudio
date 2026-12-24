@@ -35,7 +35,7 @@ test("button uses the primary color and radius theme tokens", () => {
   const Button = getWidget("button")!.Component;
   render(<Button props={{ label: "Go" }} ctx={{ mode: "runtime" } as WidgetContext} />);
   expect(screen.getByRole("button", { name: "Go" })).toHaveClass(
-    "bg-[var(--gs-color-primary)]",
+    "bg-primary",
     "rounded-[var(--gs-radius)]",
   );
 });

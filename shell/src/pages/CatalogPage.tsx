@@ -216,7 +216,7 @@ export function CatalogPage({
                 <label className="flex flex-col gap-1 text-sm text-ink">
                   {t("catalog.typeLabel")}
                   <NativeSelect
-                    className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                    className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={type}
                     onChange={(e) => setType(e.target.value as ResourceTypeFilter | "")}
                   >
@@ -232,7 +232,7 @@ export function CatalogPage({
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("catalog.scopeLabel")}
                 <NativeSelect
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                  className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                   value={scope}
                   onChange={(e) => {
                     setScope(e.target.value as ItemScope);
@@ -249,7 +249,7 @@ export function CatalogPage({
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("catalog.sortByLabel")}
                 <NativeSelect
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                  className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                   value={sort}
                   onChange={(e) => {
                     setSortChoice(e.target.value as ItemSort);
@@ -266,7 +266,7 @@ export function CatalogPage({
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("catalog.ownerLabel")}
                 <NativeSelect
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                  className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                   value={ownerFilter}
                   onChange={(e) => {
                     setOwnerFilter(e.target.value);
@@ -284,7 +284,7 @@ export function CatalogPage({
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("catalog.statusLabel")}
                 <NativeSelect
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                  className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                   value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(e.target.value as ContentStatus | "");
@@ -313,7 +313,7 @@ export function CatalogPage({
                         type="button"
                         aria-pressed={selectedKeywords.includes(k.keyword)}
                         onClick={() => toggleKeyword(k.keyword)}
-                        className="rounded-full border border-control bg-surface px-3 py-1 text-xs text-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-surface"
+                        className="rounded-full border border-control bg-surface px-3 py-1 text-xs text-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
                       >
                         {k.keyword} ({k.count})
                       </button>

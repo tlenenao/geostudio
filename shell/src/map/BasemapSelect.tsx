@@ -16,7 +16,7 @@ export function BasemapSelect({
     <label className="flex flex-col gap-1 text-sm">
       {t("basemapSelect.label")}
       <NativeSelect
-        className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+        className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >

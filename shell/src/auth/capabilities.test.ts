@@ -43,6 +43,7 @@ const admin: Profile = {
     "admin.extensions.manage",
     "admin.secrets.manage",
     "settings.instance.manage",
+    "tenant.brand.manage",
   ]),
   capabilities: ALL_ON,
 };

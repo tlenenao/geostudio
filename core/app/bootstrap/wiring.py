@@ -48,6 +48,7 @@ from app.ingestion import routes as ingestion_routes
 from app.instance import routes as instance_routes
 from app.items import routes as items_routes
 from app.lineage import routes as lineage_routes
+from app.looks import routes as looks_routes
 from app.mapicons import routes as mapicons_routes
 from app.notifications import routes as notifications_routes
 from app.ows import routes as ows_routes
@@ -98,6 +99,7 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(secrets_routes.router)
     v1_router.include_router(roles_routes.router)
     v1_router.include_router(mapicons_routes.router)
+    v1_router.include_router(looks_routes.router)  # T13 : marque blanche du tenant
     v1_router.include_router(instance_routes.router)
     v1_router.include_router(items_routes.router)
     v1_router.include_router(security_routes.router)  # P10 : CSP de /embed/:token

@@ -100,7 +100,7 @@ export function ApiKeysSection() {
             onChange={(e) => setDays(e.target.value)}
           />
         </Field>
-        <label className="flex h-9 items-center gap-2 text-sm text-ink">
+        <label className="flex h-control items-center gap-2 text-sm text-ink">
           <Checkbox checked={readOnly} onCheckedChange={(checked) => setReadOnly(checked)} />
           {t("settings.apiKeyReadOnly")}
         </label>

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import resolved from "../styles/tokens/build/resolved.json";
+import { DEFAULT_LOOK } from "../lib/theme";
 import { expect, test } from "vitest";
 import {
   themeToCssVars,
@@ -13,12 +15,12 @@ import {
 test("an empty theme resolves to all documented defaults", () => {
   const vars = themeToCssVars({});
   expect(vars).toMatchObject({
-    "--gs-color-primary": DEFAULT_THEME_COLORS.primary,
-    "--gs-color-background": DEFAULT_THEME_COLORS.background,
-    "--gs-color-surface": DEFAULT_THEME_COLORS.surface,
-    "--gs-color-text": DEFAULT_THEME_COLORS.text,
-    "--gs-color-muted": DEFAULT_THEME_COLORS.muted,
-    "--gs-color-border": DEFAULT_THEME_COLORS.border,
+    "--gs-primary": DEFAULT_THEME_COLORS.primary,
+    "--gs-background": DEFAULT_THEME_COLORS.background,
+    "--gs-surface": DEFAULT_THEME_COLORS.surface,
+    "--gs-text": DEFAULT_THEME_COLORS.text,
+    "--gs-muted": DEFAULT_THEME_COLORS.muted,
+    "--gs-border": DEFAULT_THEME_COLORS.border,
     "--gs-font": DEFAULT_FONT,
     "--gs-radius": DEFAULT_RADIUS,
     "--gs-space": DEFAULT_SPACE,
@@ -28,8 +30,8 @@ test("an empty theme resolves to all documented defaults", () => {
 test("a partial theme overrides only the fields it sets", () => {
   const vars = themeToCssVars({ colors: { primary: "#ff0000" }, radius: "1rem" });
   expect(vars).toMatchObject({
-    "--gs-color-primary": "#ff0000",
-    "--gs-color-background": DEFAULT_THEME_COLORS.background, // untouched
+    "--gs-primary": "#ff0000",
+    "--gs-background": DEFAULT_THEME_COLORS.background, // untouched
     "--gs-radius": "1rem",
     "--gs-space": DEFAULT_SPACE, // untouched
   });
@@ -50,15 +52,22 @@ test("a fully specified theme is passed through verbatim", () => {
     space: "1rem",
   };
   expect(themeToCssVars(theme)).toEqual({
+    "--gs-primary": "#111111",
+    "--gs-background": "#222222",
+    "--gs-surface": "#333333",
+    "--gs-text": "#444444",
+    "--gs-muted": "#555555",
+    "--gs-border": "#666666",
+    "--gs-font": "Georgia, serif",
+    "--gs-radius": "0px",
+    "--gs-space": "1rem",
+    // T15 : alias dépréciés du contrat SDK, mêmes valeurs que les noms sémantiques.
     "--gs-color-primary": "#111111",
     "--gs-color-background": "#222222",
     "--gs-color-surface": "#333333",
     "--gs-color-text": "#444444",
     "--gs-color-muted": "#555555",
     "--gs-color-border": "#666666",
-    "--gs-font": "Georgia, serif",
-    "--gs-radius": "0px",
-    "--gs-space": "1rem",
   });
 });
 
@@ -82,4 +91,34 @@ test("AUD-126 : états sémantiques de l'app, contraste >= 4,5 sur son propre fo
   const dark = themeToShellTokens({ colors: { background: "#0b0f14" } }) as Record<string, string>;
   expect(contrastRatio(dark["--gs-danger"], "#0b0f14")).toBeGreaterThan(4.5);
   expect(contrastRatio(dark["--gs-ok"], "#0b0f14")).toBeGreaterThan(4.5);
+});
+
+// Revue T1-T7 : on-accent, on-danger et focus héritaient de l'ambiance du STUDIO (ou de l'OS
+// en export statique) — studio sombre + app claire : bouton 3,14:1, anneau de focus 2,47:1.
+test.each([
+  ["app claire", {}, DEFAULT_THEME_COLORS.surface],
+  ["app sombre", { colors: { background: "#0b0f14", surface: "#111827" } }, "#111827"],
+])(
+  "%s : texte sur accent/danger et anneau de focus suivent l'app, pas le studio",
+  (_label, theme, surface) => {
+    const v = themeToShellTokens(theme) as Record<string, string>;
+    expect(contrastRatio(v["--gs-on-accent"], v["--gs-accent"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(v["--gs-on-danger"], v["--gs-danger"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(v["--gs-focus"], surface)).toBeGreaterThanOrEqual(3);
+  },
+);
+
+// T10 : les jetons sémantiques de la toile viennent de la sortie du générateur (look par défaut),
+// plus de copie en dur qui dériverait.
+test("parité : états sémantiques de la toile = resolved.json du look par défaut, clair et sombre", () => {
+  const light = themeToShellTokens({}) as Record<string, string>;
+  const dark = themeToShellTokens({ colors: { background: "#0b0f14" } }) as Record<string, string>;
+  const names = ["accent", "accent-soft", "accent-ink", "on-accent", "focus", "ai", "ai-soft"]
+    .concat(["ok", "ok-soft", "warn", "warn-soft", "danger", "danger-soft", "on-danger"])
+    .map((n) => `--gs-${n}`);
+  const tokens = resolved as Record<string, Record<"light" | "dark", Record<string, string>>>;
+  for (const n of names) {
+    expect(light[n], n).toBe(tokens[DEFAULT_LOOK].light[n]);
+    expect(dark[n], n).toBe(tokens[DEFAULT_LOOK].dark[n]);
+  }
 });

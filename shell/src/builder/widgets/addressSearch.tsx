@@ -27,7 +27,7 @@ export function registerAddressSearchWidget(): void {
     Component: ({ ctx }) =>
       // En édition, aucun appel réseau : simple repère visuel.
       ctx.mode === "edit" ? (
-        <p className="text-sm text-[var(--gs-color-text)]">{t("widgetAddressSearch.editHint")}</p>
+        <p className="text-sm text-text">{t("widgetAddressSearch.editHint")}</p>
       ) : (
         <Suspense fallback={null}>
           <AddressSearch

@@ -23,7 +23,7 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       className={cn(
-        "relative h-5 w-9 rounded-full bg-sunken data-[state=checked]:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50",
+        "relative h-5 w-9 rounded-full bg-sunken data-[state=checked]:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

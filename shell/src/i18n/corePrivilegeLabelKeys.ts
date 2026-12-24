@@ -28,4 +28,5 @@ export const CORE_PRIVILEGE_LABEL_KEYS = [
   "roles.privilege.itemsPublish",
   "roles.privilege.adminQuotasManage",
   "roles.privilege.adminItemsModerate",
+  "roles.privilege.tenantBrandManage",
 ] as const;

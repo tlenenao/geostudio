@@ -527,7 +527,7 @@ export function ImportFileButton() {
                 <label className="flex flex-col gap-1 text-sm text-ink">
                   {t("importFile.latColumn")}
                   <NativeSelect
-                    className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                    className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={latField}
                     onChange={(e) => setLatField(e.target.value)}
                   >
@@ -542,7 +542,7 @@ export function ImportFileButton() {
                 <label className="flex flex-col gap-1 text-sm text-ink">
                   {t("importFile.lonColumn")}
                   <NativeSelect
-                    className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                    className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={lonField}
                     onChange={(e) => setLonField(e.target.value)}
                   >
@@ -560,7 +560,7 @@ export function ImportFileButton() {
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("importFile.wktColumn")}
                 <NativeSelect
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                  className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                   value={wktField}
                   onChange={(e) => setWktField(e.target.value)}
                 >
@@ -587,7 +587,7 @@ export function ImportFileButton() {
             <label className="flex flex-col gap-1 text-sm text-ink">
               {t("importFile.layerColumn")}
               <NativeSelect
-                className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                 value={layerName}
                 onChange={(e) => setLayerName(e.target.value)}
               >
@@ -633,7 +633,7 @@ export function ImportFileButton() {
                 <label className="flex flex-col gap-1 text-sm text-ink">
                   {t("importFile.latColumn")}
                   <NativeSelect
-                    className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                    className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={latField}
                     onChange={(e) => setLatField(e.target.value)}
                   >
@@ -648,7 +648,7 @@ export function ImportFileButton() {
                 <label className="flex flex-col gap-1 text-sm text-ink">
                   {t("importFile.lonColumn")}
                   <NativeSelect
-                    className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
+                    className="h-control rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={lonField}
                     onChange={(e) => setLonField(e.target.value)}
                   >

@@ -101,7 +101,7 @@ export function registerBuiltinWidgets(): void {
     Component: ({ props, ctx }) => {
       const raw = String(props.text ?? "");
       const text = interpolate(raw, ctx.data?.records[0], ctx.variables ?? {});
-      return <p className="whitespace-pre-wrap text-[var(--gs-color-text)]">{text}</p>;
+      return <p className="whitespace-pre-wrap text-text">{text}</p>;
     },
   });
 
@@ -181,12 +181,12 @@ export function registerBuiltinWidgets(): void {
     Component: ({ props, ctx }) => (
       // gs-raw-color-ok (SP-B12c grounding) : text-white reste ici volontairement — cette
       // classe est le contraste fixe d'un bouton dont le fond est la
-      // couleur "primary" de l'app auteur (bg-[var(--gs-color-primary)],
+      // couleur "primary" de l'app auteur (bg-primary,
       // arbitraire par app, pas l'ambiance studio) ; même convention que
       // form.tsx (bouton d'envoi) et tabs.tsx (onglet actif).
       <button
         type="button"
-        className="rounded-[var(--gs-radius)] bg-[var(--gs-color-primary)] px-3 py-1.5 text-sm text-white" // gs-raw-color-ok: cf. commentaire ci-dessus
+        className="rounded-[var(--gs-radius)] bg-primary px-3 py-1.5 text-sm text-white" // gs-raw-color-ok: cf. commentaire ci-dessus
         onClick={() => {
           ctx.bus?.emit(ctx.widgetId ?? "", "clicked", { widgetId: ctx.widgetId });
           const href = String(props.href ?? "");

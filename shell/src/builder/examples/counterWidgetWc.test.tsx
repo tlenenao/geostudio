@@ -70,3 +70,13 @@ test("declares the events/actions the ActionsPanel needs to wire it", () => {
   expect(getWidget("example.counter-wc")!.events).toEqual(["changed"]);
   expect(getWidget("example.counter-wc")!.actions).toEqual(["reset"]);
 });
+
+test("T12 : styles sur le seul contrat --gs-*, sans repli codé en dur", async () => {
+  const { GsCounter } = await import("./counterWidgetWc");
+  const { SANDBOX_CSS_VARS } = await import("../sandbox/protocol");
+  const css = (GsCounter.styles as { cssText: string }).cssText;
+  expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+  const uses = [...css.matchAll(/var\(([^)]*)\)/g)].map((m) => m[1].trim());
+  expect(uses.length).toBeGreaterThan(0);
+  for (const u of uses) expect(SANDBOX_CSS_VARS as readonly string[]).toContain(u);
+});

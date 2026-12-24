@@ -31,7 +31,7 @@ test.describe("cohérence visuelle entre pages similaires (creator)", () => {
   });
   test.afterAll(async () => s?.ctx.close());
 
-  test("les champs du kit du catalogue mesurent 36 px (h-9, convention du 2026-09-01)", async () => {
+  test("les champs du kit du catalogue mesurent 36 px (h-control = --gs-control-h, densité normale)", async () => {
     await go(s.page, "/");
     const hs = await controlHeights(s);
     expect(hs.length).toBeGreaterThan(3);

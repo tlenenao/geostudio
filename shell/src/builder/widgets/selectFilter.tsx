@@ -85,14 +85,12 @@ export function registerSelectFilterWidget(): void {
       });
 
       if (!datasetId || !field) {
-        return (
-          <p className="text-xs text-[var(--gs-color-muted)]">{t("widgetSelectFilter.unbound")}</p>
-        );
+        return <p className="text-xs text-muted">{t("widgetSelectFilter.unbound")}</p>;
       }
       if (query.isLoading) return <LoadingState />;
       if (query.isError || !query.data) {
         return (
-          <p role="alert" className="text-xs text-[var(--gs-color-muted)]">
+          <p role="alert" className="text-xs text-muted">
             {t("widgetSelectFilter.loadOptionsError")}
           </p>
         );
@@ -109,7 +107,7 @@ export function registerSelectFilterWidget(): void {
       }
 
       return (
-        <fieldset className="flex flex-col gap-1 text-sm text-[var(--gs-color-text)]">
+        <fieldset className="flex flex-col gap-1 text-sm text-text">
           <legend>{String(props.label ?? "Filtrer")}</legend>
           {query.data.map((opt) => (
             <label key={opt.value} className="flex items-center gap-2">
