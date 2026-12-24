@@ -62,6 +62,7 @@ USER_REFERENCES: dict[str, str] = {
     "submission_tokens.created_by": REVOKE,
     "submissions.moderated_by": KEEP,
     "tenant_basemaps.created_by": KEEP,
+    "tenant_brands.updated_by": KEEP,  # T13 : dernier auteur de la marque du tenant (traçabilité)
     "terrain3d_jobs.created_by": KEEP,
     "tileset3d_jobs.created_by": KEEP,
 }
