@@ -14,6 +14,7 @@ import type {
   ItemClient,
 } from "../types";
 import type { ItemClientBase } from "../base";
+import { ANALYTICS_TIMEOUT_MS } from "../base";
 import { requestBlob, type ExportedFile, type ExportJobHandler } from "../base";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { applyDatasetFilters, resolveDatasetQuery } from "../../lib/datasetMetrics";
@@ -214,7 +215,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         rows: Record<string, unknown>[];
         asOf?: string | null;
         pending?: boolean;
-      }>("POST", `/collections/${resolved.layer}/aggregate`, body);
+      }>("POST", `/collections/${resolved.layer}/aggregate`, body, ANALYTICS_TIMEOUT_MS);
       // AUD-061 : le retard du lac (réplication CDC) remonte jusqu'au widget.
       return {
         ...asPage(
@@ -365,6 +366,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         "POST",
         `/collections/${collectionId}/aggregate`,
         Object.keys(filters).length ? { field, sample: limit, filters } : { field, sample: limit },
+        ANALYTICS_TIMEOUT_MS,
       );
       return data.rows.map((r) => Number(r.value));
     },
@@ -422,7 +424,12 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     },
 
     async getCollectionProfile(collectionId: string): Promise<CollectionProfile> {
-      return request<CollectionProfile>("GET", `/collections/${collectionId}/profile`);
+      return request<CollectionProfile>(
+        "GET",
+        `/collections/${collectionId}/profile`,
+        undefined,
+        ANALYTICS_TIMEOUT_MS,
+      );
     },
   };
 }

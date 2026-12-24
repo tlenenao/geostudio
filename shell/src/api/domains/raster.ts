@@ -2,6 +2,7 @@
 // ARC-33 : rasters COG hébergés — mêmes routes que le cœur (`/raster/*`), jumelles de tiles3d.ts.
 import type { ItemClient, RasterInfo } from "../types";
 import type { ItemClientBase } from "../base";
+import { ZONAL_TIMEOUT_MS } from "../base";
 
 type RasterMethods = Pick<
   ItemClient,
@@ -51,7 +52,7 @@ export function createRasterMethods(base: ItemClientBase): RasterMethods {
     },
 
     async rasterZonalStats(itemId, body) {
-      return request("POST", `/raster/${itemId}/zonal-stats`, body);
+      return request("POST", `/raster/${itemId}/zonal-stats`, body, ZONAL_TIMEOUT_MS);
     },
   };
 }
