@@ -216,6 +216,8 @@ export class MockMap {
     // MapMeasureSketchToolbar ne lit que `style.cursor`.
     return { style: {} as Record<string, string> };
   }
+  /** Changement de fond (CatalogSpatialFilter) : sans effet, le style n'est pas rendu en jsdom. */
+  setStyle(_style?: unknown, _options?: unknown) {}
   addControl(control: unknown) {
     this.controls.push(control);
     return this;
