@@ -102,11 +102,13 @@ uv run pytest        # doit être entièrement vert, couverture ≥ seuil
                      # 2-3 sessions concurrentes sur le même postgis-test partagé
                      # produisent des collisions (UniqueViolation, DuplicateTable)
                      # sans rapport avec le code sous revue — rejouer en isolation
-                     # avant de s'imputer une régression (piège SP-49). 2 échecs
-                     # INTERMITTENTS déjà documentés, à vérifier avant de
-                     # s'imputer une régression : test_features_rls.py::
-                     # test_scope_preserves_original_sql_error ;
+                     # avant de s'imputer une régression (piège SP-49). 1 échec
+                     # INTERMITTENT encore documenté (non reproduit en 30 essais,
+                     # 2026-12-24), à vérifier avant de s'imputer une régression :
                      # test_deployability.py::test_every_compose_substitution_is_documented.
+                     # test_features_rls::test_scope_preserves_original_sql_error est
+                     # corrigé à la source (db.psycopg_url : le pilote psycopg3 est
+                     # forcé, sqlstate n'existe pas en psycopg2).
 
 # portes de qualité (mêmes invocations qu'en CI — cf. .github/workflows/ci.yml)
 cd core
