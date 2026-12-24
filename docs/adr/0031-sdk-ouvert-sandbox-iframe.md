@@ -83,6 +83,17 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.
   `event.source` est le parent est accepté (l'origine opaque rend `event.origin` inutilisable).
   La liste est dupliquée dans `bridge.js` (comme la CSP) ; `bridge.test.ts` vérifie la parité.
 
+- **Contrat CSS public du SDK (T12, 2026-12-24).** `SANDBOX_CSS_VARS` est **le** contrat des variables
+  `--gs-*` garanties aux extensions, de confiance (héritées à travers le shadow DOM) comme isolées
+  (relayées par le pont) : couleurs sémantiques (dont `--gs-on-accent`, `--gs-on-danger`, `--gs-focus`),
+  rayons, ombres, polices, forme du thème d'app (`--gs-font`, `--gs-radius`, `--gs-space`) et, en alias
+  dépréciés, les six `--gs-color-*` (la toile d'app pose désormais les noms sémantiques, T15). Versionné
+  avec le contrat DOM (`sdkVersion` 1) : ajout seulement ; tout retrait ou changement de sens ouvre une v2.
+  Tout autre `--gs-*` (typographie, mouvement, densité, couche composant, carte) est hors contrat. Liste,
+  garanties et exemple : guide `docs/guides/2026-07-13-ecrire-un-widget-web-component.md`.
+  `cssContract.test.ts` vérifie la parité avec `bridge.js` (ordre compris), que tout jeton de
+  `resolved.json` est classé (contrat ou exclusion motivée) et que le guide cite chaque variable.
+
 ## Conséquences
 
 - Rupture : les extensions existantes passent en sandbox (migration 0282) ; un widget qui lisait le DOM

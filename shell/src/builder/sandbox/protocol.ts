@@ -6,10 +6,14 @@ import type { ExtensionManifest } from "../../api/types";
 export const SANDBOX_PROTOCOL = 1;
 export const SANDBOX_FRAME_PATH = "sandbox/frame.html";
 
-/** Variables CSS `--gs-*` relayées à la frame (liste blanche, contrat public versionné avec le
- *  protocole). Les variables ne traversent pas une iframe : le pont les repose sur son `:root`.
- *  Doit rester identique à `CSS_VARS` de bridge.js (bridge.test.ts le vérifie). */
+/** Contrat CSS public du SDK (T12) : les seules variables `--gs-*` garanties aux extensions, de
+ *  confiance (héritées à travers le shadow DOM) comme isolées (relayées à la frame : les variables
+ *  ne traversent pas une iframe, le pont les repose sur son `:root`). Versionné avec le contrat DOM
+ *  (`SDK_VERSION`) : ajout seulement, tout retrait ou changement de sens ouvre une v2. Documenté
+ *  dans docs/guides/2026-07-13-ecrire-un-widget-web-component.md. cssContract.test.ts vérifie la parité
+ *  avec `CSS_VARS` de bridge.js, avec resolved.json (tout jeton est classé) et avec le guide. */
 export const SANDBOX_CSS_VARS = [
+  // Thème d'app de l'auteur (historique) ; --gs-color-* = alias dépréciés.
   "--gs-color-primary",
   "--gs-color-background",
   "--gs-color-surface",
@@ -19,9 +23,22 @@ export const SANDBOX_CSS_VARS = [
   "--gs-font",
   "--gs-radius",
   "--gs-space",
+  // Couleurs sémantiques (look, ambiance, marque du tenant, thème d'app).
+  "--gs-background",
+  "--gs-surface",
+  "--gs-raised",
+  "--gs-sunken",
+  "--gs-ink",
+  "--gs-ink-2",
+  "--gs-ink-3",
+  "--gs-rule",
+  "--gs-rule-2",
+  "--gs-control",
   "--gs-accent",
   "--gs-accent-soft",
   "--gs-accent-ink",
+  "--gs-on-accent",
+  "--gs-focus",
   "--gs-ai",
   "--gs-ai-soft",
   "--gs-ok",
@@ -30,23 +47,22 @@ export const SANDBOX_CSS_VARS = [
   "--gs-warn-soft",
   "--gs-danger",
   "--gs-danger-soft",
-  "--gs-ink",
-  "--gs-ink-2",
-  "--gs-ink-3",
+  "--gs-on-danger",
   "--gs-primary",
-  "--gs-background",
-  "--gs-surface",
-  "--gs-raised",
-  "--gs-sunken",
   "--gs-text",
   "--gs-muted",
   "--gs-border",
-  "--gs-rule",
-  "--gs-rule-2",
-  "--gs-control",
+  // Forme : rayons, ombres, polices.
+  "--gs-radius-sm",
+  "--gs-radius-md",
+  "--gs-radius-lg",
+  "--gs-radius-pill",
   "--gs-shadow-sm",
   "--gs-shadow-md",
   "--gs-shadow-lg",
+  "--gs-font-ui",
+  "--gs-font-display",
+  "--gs-font-mono",
 ] as const;
 
 export type FrameManifest = {

@@ -46,6 +46,7 @@
 
   // Liste blanche des variables CSS relayées ; identique à SANDBOX_CSS_VARS de protocol.ts.
   var CSS_VARS = [
+    // Thème d'app de l'auteur (historique) ; --gs-color-* = alias dépréciés.
     "--gs-color-primary",
     "--gs-color-background",
     "--gs-color-surface",
@@ -55,9 +56,22 @@
     "--gs-font",
     "--gs-radius",
     "--gs-space",
+    // Couleurs sémantiques (look, ambiance, marque du tenant, thème d'app).
+    "--gs-background",
+    "--gs-surface",
+    "--gs-raised",
+    "--gs-sunken",
+    "--gs-ink",
+    "--gs-ink-2",
+    "--gs-ink-3",
+    "--gs-rule",
+    "--gs-rule-2",
+    "--gs-control",
     "--gs-accent",
     "--gs-accent-soft",
     "--gs-accent-ink",
+    "--gs-on-accent",
+    "--gs-focus",
     "--gs-ai",
     "--gs-ai-soft",
     "--gs-ok",
@@ -66,23 +80,22 @@
     "--gs-warn-soft",
     "--gs-danger",
     "--gs-danger-soft",
-    "--gs-ink",
-    "--gs-ink-2",
-    "--gs-ink-3",
+    "--gs-on-danger",
     "--gs-primary",
-    "--gs-background",
-    "--gs-surface",
-    "--gs-raised",
-    "--gs-sunken",
     "--gs-text",
     "--gs-muted",
     "--gs-border",
-    "--gs-rule",
-    "--gs-rule-2",
-    "--gs-control",
+    // Forme : rayons, ombres, polices.
+    "--gs-radius-sm",
+    "--gs-radius-md",
+    "--gs-radius-lg",
+    "--gs-radius-pill",
     "--gs-shadow-sm",
     "--gs-shadow-md",
     "--gs-shadow-lg",
+    "--gs-font-ui",
+    "--gs-font-display",
+    "--gs-font-mono",
   ];
   // Valeur sûre : courte, sans séparateur de déclaration, bloc, commentaire, url() ni @.
   var SAFE_VALUE = /^[^;{}<>\\@]{0,200}$/;

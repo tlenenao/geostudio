@@ -126,16 +126,53 @@ reset() {
 }
 ```
 
-## Le thème
+## Le thème : le contrat `--gs-*`
 
-GeoStudio pose des variables CSS `--gs-*` (couleurs, police…) sur un
-ancêtre de votre widget. Elles s'héritent à travers un shadow DOM (les
-propriétés personnalisées traversent la frontière) ; un fond explicite reste à
-votre charge. Consommez-les directement, rien à initialiser :
+GeoStudio pose des variables CSS `--gs-*` sur un ancêtre de votre widget : le look choisi par
+l'utilisateur (ou la marque de son tenant), l'ambiance claire/sombre, puis le thème de l'app sur la
+toile. Elles s'héritent à travers un shadow DOM (les propriétés personnalisées traversent la
+frontière) ; en sandbox, le pont les repose sur le `:root` de l'iframe. Un fond explicite reste à
+votre charge. Consommez-les directement, rien à initialiser, **sans valeur de repli codée en dur** :
+une couleur de repli ne suivrait ni le look, ni le mode sombre, ni la marque du tenant.
 
 ```js
-span.style.color = "var(--gs-color-text, #0f172a)";
+span.style.color = "var(--gs-text)";
+button.style.cssText =
+  "background:var(--gs-accent);color:var(--gs-on-accent);border-radius:var(--gs-radius-md)";
 ```
+
+**Variables stables** (contrat versionné avec le contrat DOM, `sdkVersion` 1). La liste fait foi
+dans `SANDBOX_CSS_VARS` (`shell/src/builder/sandbox/protocol.ts`) ; un test vérifie que ce guide la
+reprend en entier.
+
+| Famille | Variables |
+|---|---|
+| Surfaces | `--gs-background`, `--gs-surface`, `--gs-raised`, `--gs-sunken` |
+| Texte | `--gs-ink`, `--gs-ink-2`, `--gs-ink-3` |
+| Filets et contrôles | `--gs-rule`, `--gs-rule-2`, `--gs-control` |
+| Accent | `--gs-accent`, `--gs-accent-soft`, `--gs-accent-ink`, `--gs-on-accent`, `--gs-focus` |
+| États | `--gs-ok`, `--gs-ok-soft`, `--gs-warn`, `--gs-warn-soft`, `--gs-danger`, `--gs-danger-soft`, `--gs-on-danger`, `--gs-ai`, `--gs-ai-soft` |
+| Thème d'app (alias) | `--gs-primary`, `--gs-text`, `--gs-muted`, `--gs-border` |
+| Rayons | `--gs-radius-sm`, `--gs-radius-md`, `--gs-radius-lg`, `--gs-radius-pill` |
+| Ombres | `--gs-shadow-sm`, `--gs-shadow-md`, `--gs-shadow-lg` |
+| Polices | `--gs-font-ui`, `--gs-font-display`, `--gs-font-mono` |
+| Forme du thème d'app | `--gs-font`, `--gs-radius`, `--gs-space` |
+| Dépréciés | `--gs-color-primary`, `--gs-color-background`, `--gs-color-surface`, `--gs-color-text`, `--gs-color-muted`, `--gs-color-border` |
+
+Sur la toile d'une app, `--gs-primary`, `--gs-background`, `--gs-surface`, `--gs-text`,
+`--gs-muted` et `--gs-border` portent les couleurs choisies par l'auteur de l'app ; ailleurs, celles
+du look. Les `--gs-color-*` sont des alias dépréciés de ces six noms : toujours posés (aucune rupture
+en v1), à remplacer par les noms sémantiques.
+
+**Garanties.** Dans le contrat v1, une variable de la liste est toujours définie, garde son sens
+(une couleur reste une couleur, une ombre une ombre) et n'est jamais retirée ; seules ses valeurs
+changent avec le look, l'ambiance et la marque. Une couleur de premier plan (`--gs-ink*`,
+`--gs-accent`, `--gs-danger`…) respecte un contraste AA de 4,5:1 sur les quatre surfaces, et
+`--gs-on-accent`/`--gs-on-danger` sur leur fond. Tout ajout est additif ; un retrait ou un
+changement de sens ouvre un contrat v2 (`sdkVersion: 2`). **Hors contrat** : tout autre `--gs-*`
+(échelles typographiques, durées, densité, couche composant comme `--gs-button-radius`, couleurs de
+carte), qui peut changer sans préavis, et les primitives de palette, qui n'existent pas côté
+navigateur.
 
 ## Hébergement et CORS
 
