@@ -1,0 +1,69 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
+      "startServerReadyPattern": "127.0.0.1:4173",
+      "startServerReadyTimeout": 60000,
+      "numberOfRuns": 3,
+      "url": [
+        "http://127.0.0.1:4173/",
+        "http://127.0.0.1:4173/maps/lhci",
+        "http://127.0.0.1:4173/apps/lhci/edit",
+        "http://127.0.0.1:4173/apps/lhci"
+      ],
+      "settings": {
+        "formFactor": "mobile",
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate",
+        "onlyCategories": ["performance"],
+        "chromeFlags": "--no-sandbox --headless=new"
+      }
+    },
+    "assert": {
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": ".*",
+          "assertions": {
+            "largest-contentful-paint": [
+              "error",
+              { "maxNumericValue": 2500, "aggregationMethod": "median" }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              { "maxNumericValue": 0.1, "aggregationMethod": "median" }
+            ],
+            "total-blocking-time": [
+              "error",
+              { "maxNumericValue": 300, "aggregationMethod": "median" }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/$",
+          "assertions": {
+            "resource-summary:script:size": ["error", { "maxNumericValue": 1800000 }]
+          }
+        },
+        {
+          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/(maps/lhci|apps/lhci/edit)$",
+          "assertions": {
+            "resource-summary:script:size": ["error", { "maxNumericValue": 3500000 }]
+          }
+        },
+        {
+          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/apps/lhci$",
+          "assertions": {
+            "resource-summary:script:size": ["error", { "maxNumericValue": 2500000 }]
+          }
+        }
+      ]
+    },
+    "upload": { "target": "filesystem", "outputDir": ".lighthouseci" }
+  }
+}
