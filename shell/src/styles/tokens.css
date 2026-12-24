@@ -19,7 +19,12 @@
  * sombre ni un autre look n'auraient d'effet. Rayons, polices et tailles de
  * texte y sont rebranchés sur des `var(--gs-*)`.
  */
+/* Un fichier par look (build-tokens --check refuse un look généré mais non importé). Le
+ * look par défaut (Bento) porte aussi :root:not([data-look]). */
+@import "./tokens/build/bento.css";
 @import "./tokens/build/geostudio.css";
+@import "./tokens/build/nordique.css";
+@import "./tokens/build/terroir.css";
 @import "./tokens/build/modes.css";
 @import "./tokens/build/tailwind-theme.css";
 

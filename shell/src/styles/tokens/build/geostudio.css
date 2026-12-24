@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  * GÉNÉRÉ par scripts/build-tokens.mjs — ne pas éditer : modifier
  * src/styles/tokens/tokens.json ou themes/*.json puis lancer `npm run tokens`. */
-:root:not([data-look]),
 [data-look="geostudio"] {
   color-scheme: light;
   --gs-background: #eff2f1;
@@ -84,7 +83,6 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-look]):not([data-theme="light"]),
   [data-look="geostudio"]:not([data-theme="light"]) {
     color-scheme: dark;
     --gs-background: #0a1316;
@@ -128,7 +126,6 @@
   }
 }
 
-:root:not([data-look])[data-theme="dark"],
 [data-look="geostudio"][data-theme="dark"] {
   color-scheme: dark;
   --gs-background: #0a1316;

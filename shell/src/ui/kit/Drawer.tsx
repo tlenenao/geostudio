@@ -34,7 +34,7 @@ export function Drawer({
           id={id}
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
-            "fixed top-0 z-50 h-full w-full max-w-sm overflow-y-auto border-rule bg-raised p-4 shadow-lg data-[state=open]:animate-gs-enter",
+            "fixed top-0 z-50 h-full w-full max-w-sm overflow-y-auto border-rule bg-raised p-4 shadow-dialog data-[state=open]:animate-gs-enter",
             side === "right" ? "right-0 border-l" : "left-0 border-r",
           )}
         >

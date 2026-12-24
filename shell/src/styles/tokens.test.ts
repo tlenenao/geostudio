@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import resolvedJson from "./tokens/build/resolved.json";
+import { DEFAULT_LOOK } from "../lib/theme";
 
 // NOTE : ne pas résoudre ces chemins via `new URL("./x", import.meta.url)` : sous jsdom, Vitest
 // substitue à `URL` une classe qui résout contre `http://localhost:3000` (fileURLToPath lève).
@@ -57,8 +58,9 @@ const names = (source: string) =>
   new Set([...source.matchAll(/(--gs-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
 
 describe("contrat des jetons", () => {
-  it("le look par défaut « geostudio » existe et porte une palette non vide", () => {
-    expect(Object.keys(resolved.geostudio.light).length).toBeGreaterThan(20);
+  it("le look par défaut existe, l'héritage « geostudio » reste disponible", () => {
+    expect(Object.keys(resolved[DEFAULT_LOOK].light).length).toBeGreaterThan(20);
+    expect(resolved.geostudio).toBeDefined();
   });
 
   it.each(LOOKS)("%s : les deux ambiances déclarent exactement les mêmes jetons", (_l, v) => {
@@ -66,8 +68,12 @@ describe("contrat des jetons", () => {
   });
 
   it("le CSS du look par défaut redéfinit en sombre (système ET explicite) chaque jeton qui change", () => {
-    const generated = read("tokens/build/geostudio.css");
-    const { light, dark } = resolved.geostudio;
+    // DEFAULT_LOOK de lib/theme.ts et celui du générateur doivent coïncider : seul le CSS du
+    // look par défaut porte :root:not([data-look]).
+    const generated = read(`tokens/build/${DEFAULT_LOOK}.css`);
+    for (const other of Object.keys(resolved).filter((l) => l !== DEFAULT_LOOK))
+      expect(read(`tokens/build/${other}.css`)).not.toContain(":root:not([data-look])");
+    const { light, dark } = resolved[DEFAULT_LOOK];
     const changed = Object.keys(dark).filter((k) => dark[k] !== light[k]);
     expect(changed.length).toBeGreaterThan(20);
     const lightNames = names(block(generated, ":root:not([data-look]),"));
@@ -93,7 +99,7 @@ describe("contrat des jetons", () => {
   it("tokens.css ne déclare plus aucune valeur : il importe la sortie générée", () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/--gs-[a-z0-9-]+\s*:/);
-    for (const f of ["geostudio.css", "modes.css", "tailwind-theme.css"])
+    for (const f of [...LOOKS.map(([l]) => `${l}.css`), "modes.css", "tailwind-theme.css"])
       expect(css).toContain(`@import "./tokens/build/${f}"`);
   });
 });

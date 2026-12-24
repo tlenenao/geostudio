@@ -5,6 +5,13 @@ import { buildTokens } from "./build-tokens.mjs";
 
 const base = JSON.parse(readFileSync("src/styles/tokens/tokens.json", "utf8"));
 const neutral = base.primitive.color.neutral;
+const deepMerge = (a, b) => {
+  for (const [k, v] of Object.entries(b))
+    a[k] = v && typeof v === "object" && a[k] ? deepMerge(a[k], v) : v;
+  return a;
+};
+// Un look qui respecte le contrat strict (toute la couche sémantique), plus une surcharge.
+const full = (extra = {}) => deepMerge(structuredClone({ semantic: base.semantic }), extra);
 
 describe("buildTokens", () => {
   it("le look par défaut se construit sans erreur", () => {
@@ -54,7 +61,7 @@ describe("buildTokens", () => {
   it("tailwind-theme.css ne dépend pas du nombre de looks", () => {
     const one = buildTokens(base).files["tailwind-theme.css"];
     const two = buildTokens(base, {
-      x: { semantic: { radius: { md: { $value: "{primitive.radius.lg}" } } } },
+      x: full({ semantic: { radius: { md: { $value: "{primitive.radius.lg}" } } } }),
     });
     expect(two.errors).toEqual([]);
     expect(two.files["tailwind-theme.css"]).toBe(one);
@@ -70,5 +77,42 @@ describe("buildTokens", () => {
     const tw = buildTokens(base).files["tailwind-theme.css"];
     expect(tw).toMatch(/--shadow: var\(--gs-shadow-sm\);/);
     expect(tw).toMatch(/--radius: var\(--gs-radius-md\);/);
+  });
+
+  it("contrat strict : refuse un look qui n'a pas déclaré toute la couche sémantique", () => {
+    const { errors } = buildTokens(base, { x: full() });
+    expect(errors).toEqual([]);
+    const partial = full();
+    delete partial.semantic.motion["ease-standard"];
+    delete partial.semantic.radius.lg;
+    const msg = buildTokens(base, { x: partial }).errors.join("\n");
+    expect(msg).toMatch(/x : contrat incomplet, semantic\.motion\.ease-standard non déclaré/);
+    expect(msg).toMatch(/x : contrat incomplet, semantic\.radius\.lg non déclaré/);
+  });
+
+  it("contrat strict : une couleur ou une ombre sans valeur sombre est refusée", () => {
+    const look = full({ semantic: { color: { accent: { $value: "#123456" } } } });
+    delete look.semantic.color.accent.$extensions;
+    delete look.semantic.shadow.md.$extensions;
+    const msg = buildTokens(base, { x: look }).errors.join("\n");
+    expect(msg).toMatch(/x : semantic\.color\.accent sans valeur sombre/);
+    expect(msg).toMatch(/x : semantic\.shadow\.md sans valeur sombre/);
+  });
+
+  it("les alias purs (focus, primary…) restent optionnels", () => {
+    const look = full();
+    delete look.semantic.color.focus;
+    delete look.semantic.color.primary;
+    expect(buildTokens(base, { x: look }).errors).toEqual([]);
+  });
+
+  it("le look par défaut porte :root:not([data-look]) ; les autres seulement leur attribut", () => {
+    const { files, errors } = buildTokens(base, { x: full() }, { defaultLook: "x" });
+    expect(errors).toEqual([]);
+    expect(files["x.css"]).toMatch(/^:root:not\(\[data-look\]\),\n\[data-look="x"\] \{/m);
+    expect(files["geostudio.css"]).not.toContain(":root:not([data-look])");
+    expect(buildTokens(base, {}, { defaultLook: "zz" }).errors).toEqual([
+      "look par défaut inconnu : zz",
+    ]);
   });
 });

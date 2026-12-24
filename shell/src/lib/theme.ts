@@ -9,9 +9,9 @@
 // La valeur par défaut de chaque réglage = pas d'attribut et rien dans le stockage.
 
 /** Looks générés par scripts/build-tokens.mjs (clés de build/resolved.json, vérifié par test). */
-export const LOOKS = ["geostudio"] as const;
+export const LOOKS = ["bento", "nordique", "terroir", "geostudio"] as const;
 export type Look = (typeof LOOKS)[number];
-export const DEFAULT_LOOK: Look = "geostudio";
+export const DEFAULT_LOOK: Look = "bento";
 
 export type ThemePreference = "auto" | "light" | "dark";
 export type DensityPreference = "standard" | "compact" | "spacious";

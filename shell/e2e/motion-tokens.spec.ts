@@ -17,12 +17,13 @@ const animation = (page: Page) =>
     return { name: s.animationName, duration: s.animationDuration };
   });
 
-test("le dialogue entre avec gs-enter sur la durée de base (160ms) et se ferme", async ({
+test("le dialogue entre avec gs-enter sur la durée de base du look par défaut (Bento : 200ms) et se ferme", async ({
   page,
 }) => {
   const dialog = await openNewItemDialog(page);
   await expect(dialog).toBeVisible();
-  expect(await animation(page)).toEqual({ name: "gs-enter", duration: "0.16s" });
+  // T9 : Bento devient le défaut, sa durée de base est 200ms (GeoStudio classique : 160ms).
+  expect(await animation(page)).toEqual({ name: "gs-enter", duration: "0.2s" });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });

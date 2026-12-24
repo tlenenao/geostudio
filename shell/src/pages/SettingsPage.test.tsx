@@ -201,7 +201,14 @@ test("refonte UI T8 : look, ambiance, densité et animations s'appliquent et se 
     // Un aperçu par look, rendu par le look lui-même (data-look sur le sous-arbre).
     for (const radio of within(looks).getAllByRole("radio"))
       expect(looks.querySelector(`[data-look="${radio.getAttribute("value")}"]`)).not.toBeNull();
-    expect(within(looks).getByRole("radio", { name: "GeoStudio classique" })).toBeChecked();
+    expect(within(looks).getAllByRole("radio")).toHaveLength(4);
+    expect(within(looks).getByRole("radio", { name: "Bento (par défaut)" })).toBeChecked();
+    await userEvent.click(within(looks).getByRole("radio", { name: "Terroir" }));
+    expect(html.dataset.look).toBe("terroir");
+    expect(localStorage.getItem("gs-look")).toBe("terroir");
+    // L'héritage reste sélectionnable.
+    await userEvent.click(within(looks).getByRole("radio", { name: "GeoStudio classique" }));
+    expect(html.dataset.look).toBe("geostudio");
 
     await userEvent.click(screen.getByRole("radio", { name: "Sombre" }));
     expect(html.dataset.theme).toBe("dark");

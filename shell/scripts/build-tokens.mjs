@@ -13,11 +13,18 @@
 //   modes.css            densité, mouvement, cible tactile (indépendants du look)
 //   tailwind-theme.css   @theme inline : ne change PAS quand on ajoute un look
 //   resolved.json        valeurs résolues par look et par mode (tests, MapLibre, cœur…)
-// Échoue si : jeton sémantique/composant inconnu dans un look (faute de frappe), palette
-// primitive surchargée à moitié, référence cassée ou circulaire, contraste WCAG sous le seuil.
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+// Échoue si : jeton sémantique/composant inconnu dans un look (faute de frappe), contrat
+// incomplet (jeton sémantique non déclaré, ou sans valeur sombre), palette primitive surchargée
+// à moitié, référence cassée ou circulaire, contraste WCAG sous le seuil, look par défaut
+// inconnu ; avec --check aussi : sortie périmée, fichier orphelin dans build/, look non
+// importé par src/styles/tokens.css.
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Look appliqué sans attribut data-look (premier rendu, réglage par défaut). Doit rester égal à
+// DEFAULT_LOOK de src/lib/theme.ts (vérifié par src/lib/theme.test.ts sur la sortie générée).
+export const DEFAULT_LOOK = "bento";
 
 const isLeaf = (n) => n && typeof n === "object" && "$value" in n;
 
@@ -104,6 +111,7 @@ export const CONTRAST_PAIRS = [
   ...[...SURFACES, "accent-soft", "warn-soft"].map((bg) => ["warn", bg, 4.5]),
   ["accent-ink", "accent-soft", 4.5],
   ["on-accent", "accent", 4.5],
+  ["on-accent", "accent-ink", 4.5], // survol du bouton principal (hover:bg-accent-ink)
   ["on-danger", "danger", 4.5],
   ["ok", "ok-soft", 4.5],
   ["danger", "danger-soft", 4.5],
@@ -123,11 +131,25 @@ const HEADER =
  * @param themes { [look]: surcharge } ; « geostudio » est la base elle-même
  * @returns {{ files: Record<string, string>, errors: string[], resolved: object }}
  */
-export function buildTokens(base, themes = {}) {
+export function buildTokens(base, themes = {}, { defaultLook = "geostudio" } = {}) {
   const errors = [];
   const looks = { geostudio: base };
+  const baseFlat = flatten(base);
   for (const [name, patch] of Object.entries(themes).sort(([a], [b]) => a.localeCompare(b))) {
     if (name === "geostudio") continue;
+    // Contrat strict : un look déclare TOUTE la couche sémantique (palette clair ET sombre,
+    // ombres, rayons, polices, tailles, casse, durées, courbes, densité, bordure). Sinon il
+    // hériterait en silence d'une partie du look de base : un look hybride (§8.2 de l'étude).
+    // Seuls les alias purs ({semantic.*} dans la base : focus, primary, text…) sont optionnels.
+    const patchFlat = flatten(patch);
+    for (const [path, leaf] of baseFlat) {
+      if (!path.startsWith("semantic.") || /^\{semantic\.[^}]+\}$/.test(leaf.$value)) continue;
+      const own = patchFlat.get(path);
+      if (!own) errors.push(`${name} : contrat incomplet, ${path} non déclaré`);
+      else if (leaf.$extensions?.["org.geostudio"]?.dark !== undefined)
+        if (own.$extensions?.["org.geostudio"]?.dark === undefined)
+          errors.push(`${name} : ${path} sans valeur sombre (hériterait du look de base)`);
+    }
     const tree = structuredClone(base);
     // Une palette primitive surchargée doit l'être EN ENTIER : sinon le look hérite en silence
     // de teintes du look par défaut (vécu sur le prototype : carte sarcelle dans un look sombre).
@@ -166,6 +188,7 @@ export function buildTokens(base, themes = {}) {
           );
       }
 
+  if (!resolved[defaultLook]) errors.push(`look par défaut inconnu : ${defaultLook}`);
   if (errors.length) return { files: {}, errors, resolved };
 
   const decls = (obj, pad = "  ") =>
@@ -175,7 +198,7 @@ export function buildTokens(base, themes = {}) {
   const files = {};
   for (const [look, { light, dark }] of Object.entries(resolved)) {
     const sel = `[data-look="${look}"]`;
-    const isDefault = look === "geostudio";
+    const isDefault = look === defaultLook;
     const lightSel = isDefault ? `:root:not([data-look]),\n${sel}` : sel;
     const darkOnly = Object.fromEntries(Object.entries(dark).filter(([k, v]) => light[k] !== v));
     const sysDark = isDefault
@@ -240,7 +263,16 @@ export function buildTokens(base, themes = {}) {
       // `shadow` nu : ombre Tailwind par défaut (noire, aveugle au mode sombre) -> jeton sm.
       line("--shadow", "var(--gs-shadow-sm)"),
       ...["sm", "md", "lg"].map((s) => line(`--shadow-${s}`, `var(--gs-shadow-${s})`)),
+      // Couche composant : la forme qu'un look peut faire diverger (boutons pilule de Terroir,
+      // cartes de 24 px de Bento…). rounded-button, rounded-field, rounded-card, shadow-card…
+      ...["button", "field", "card", "dialog"].map((c) =>
+        line(`--radius-${c}`, `var(--gs-${c}-radius)`),
+      ),
+      ...["card", "dialog"].map((c) => line(`--shadow-${c}`, `var(--gs-${c}-shadow)`)),
       ...["ui", "display", "mono", "prose"].map((s) => line(`--font-${s}`, `var(--gs-font-${s})`)),
+      // Titres : graisse et approche du look (font-heading, tracking-heading).
+      line("--font-weight-heading", "var(--gs-heading-weight)"),
+      line("--tracking-heading", "var(--gs-heading-tracking)"),
       ...["2xs", "xs", "sm", "base", "lg", "xl", "2xl"].map((s) =>
         line(`--text-${s}`, `var(--gs-text-${s})`),
       ),
@@ -267,7 +299,14 @@ export function main(argv = process.argv.slice(2)) {
       .filter((f) => f.endsWith(".json"))
       .map((f) => [f.replace(/\.json$/, ""), readJson(join(dir, "themes", f))]),
   );
-  const { files, errors, resolved } = buildTokens(readJson(join(dir, "tokens.json")), themes);
+  const { files, errors, resolved } = buildTokens(readJson(join(dir, "tokens.json")), themes, {
+    defaultLook: DEFAULT_LOOK,
+  });
+  // Un look généré mais non importé par tokens.css n'existerait pas à l'exécution.
+  const tokensCss = readFileSync(join(shell, "src/styles/tokens.css"), "utf8");
+  for (const look of Object.keys(resolved))
+    if (!tokensCss.includes(`@import "./tokens/build/${look}.css";`))
+      errors.push(`src/styles/tokens.css n'importe pas tokens/build/${look}.css`);
   if (errors.length) {
     console.error(`✗ ${errors.length} erreur(s) :\n  ` + errors.join("\n  "));
     return 1;
@@ -287,6 +326,12 @@ export function main(argv = process.argv.slice(2)) {
     if (check) stale.push(name);
     else writeFileSync(join(out, name), content);
   }
+  // Orphelin (look supprimé ou renommé) : servi par erreur ou importé en silence.
+  for (const name of readdirSync(out))
+    if (!(name in files)) {
+      if (check) stale.push(`${name} (orphelin)`);
+      else rmSync(join(out, name));
+    }
   if (stale.length) {
     console.error(`✗ build/ périmé : ${stale.join(", ")} — lancer npm run tokens`);
     return 1;

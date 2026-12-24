@@ -128,6 +128,9 @@ function PreferenceGroup<V extends string>({
 }
 
 const LOOK_LABEL: Record<Look, MessageKey> = {
+  bento: "settings.lookBento",
+  nordique: "settings.lookNordique",
+  terroir: "settings.lookTerroir",
   geostudio: "settings.lookGeostudio",
 };
 
@@ -140,11 +143,11 @@ function LookPreview({ look, theme }: { look: Look; theme: ThemePreference }) {
       aria-hidden
       data-look={look}
       data-theme={theme === "auto" ? undefined : theme}
-      className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-rule bg-background px-2 py-1 align-middle font-display text-ink shadow-sm"
+      className="ml-2 inline-flex items-center gap-1.5 rounded-card border border-rule bg-background px-2 py-1 align-middle font-display text-ink shadow-card"
     >
-      <span className="text-sm font-semibold">Aa</span>
-      <span className="h-3 w-6 rounded-md bg-accent" />
-      <span className="h-3 w-3 rounded-md border border-control bg-surface" />
+      <span className="text-sm font-heading">Aa</span>
+      <span className="h-3 w-6 rounded-button bg-accent" />
+      <span className="h-3 w-3 rounded-field border border-control bg-surface" />
     </span>
   );
 }

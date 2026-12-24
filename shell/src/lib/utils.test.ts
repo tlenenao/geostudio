@@ -12,6 +12,14 @@ test.each([
   ["px-control-x px-3", "px-3"],
   ["p-panel p-2", "p-2"],
   ["gap-stack gap-1", "gap-1"],
+  // T9 : couche composant et titres
+  ["rounded-button rounded-full", "rounded-full"],
+  ["rounded-none rounded-card", "rounded-card"],
+  ["shadow-card shadow-none", "shadow-none"],
+  ["shadow-sm shadow-dialog", "shadow-dialog"],
+  ["font-heading font-bold", "font-bold"],
+  ["font-display font-heading", "font-display font-heading"], // famille ≠ graisse
+  ["tracking-heading tracking-wide", "tracking-wide"],
 ])("cn(%s) -> %s", (input, out) => {
   expect(cn(input)).toBe(out);
 });

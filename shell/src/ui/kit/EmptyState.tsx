@@ -9,7 +9,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-rule p-8 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-rule p-8 text-center">
       <p className="text-sm font-medium text-ink">{title}</p>
       {description && <p className="text-sm text-ink-3">{description}</p>}
       {action}

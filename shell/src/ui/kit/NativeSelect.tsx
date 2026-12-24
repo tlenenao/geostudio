@@ -13,7 +13,7 @@ export const NativeSelect = forwardRef<
     <select
       ref={ref}
       className={cn(
-        "h-control w-full rounded-md border border-control bg-surface px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50",
+        "h-control w-full rounded-field border border-control bg-surface px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

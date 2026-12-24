@@ -8,7 +8,7 @@ export function Panel({
 }: React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode }) {
   return (
     <div
-      className={cn("rounded-lg border border-rule bg-raised p-4 shadow-md", className)}
+      className={cn("rounded-card border border-rule bg-raised p-4 shadow-card", className)}
       {...rest}
     >
       {children}
