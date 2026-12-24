@@ -9075,3 +9075,33 @@ Plan `docs/superpowers/plans/2026-12-22-gsllm-stack-automatisation-llm.md`, ADR 
   sans rapport avec l'issue #285 (homonymie de numéro).
 - **Reste ouvert** : Task 16 steps 3-5 — sept jours de dry-run puis `GSLLM_PUBLISH=on` si ≥ 50 % de constats
   acceptés sur ≥ 20 (G01, G02) ; tant qu'ils ne sont pas faits, le plan gsllm n'est clos que pour son retrait.
+
+## 2026-12-24 — Refonte UI par jetons (T1 à T16) fusionnée sur `dev` (branche `ui/final`)
+
+Livrables de cadrage dans `docs/design/2026-12-24-refonte/` (branche `design/refonte`) ; exécution sur
+`ui/lots-0-1` (fusion de `ui/t11-pont-extensions` et `ui/t13-marque-coeur`), construite sur `c511761eb`, puis
+fusionnée dans `dev` (`c979f5d6a`, ~290 commits d'avance) sur la branche `ui/final`.
+
+- **Livré** : jetons à trois couches (`shell/src/styles/tokens/tokens.json` + `themes/*.json`, générateur
+  `build-tokens.mjs` qui vérifie 352 paires de contraste et refuse une sortie périmée) ; looks Bento (défaut),
+  Nordique, Terroir, geostudio hérité ; réglages de look, densité et mouvement dans les préférences ;
+  `h-control` (CLAUDE.md amendé, hGuard étendu à `h-9`, échelles déclarées à tailwind-merge) ; mouvement sur
+  jetons ; `--gs-on-accent`/`--gs-on-danger`/`--gs-focus` ; toile d'app sur les noms sémantiques
+  (`--gs-color-*` dépréciés) ; contrat CSS `--gs-*` du SDK versionné et relayé par le pont sandbox (T11/T12) ;
+  marque blanche par tenant (T13 cœur : `core/app/looks`, privilège `tenant.brand.manage`, CSS statique
+  déterministe ; T14 shell : `/admin/brand`, aperçu CSSOM) ; gardes CI : audit du CSS compilé (cliquet),
+  couleurs brutes sur tous les préfixes, règle ESLint `geostudio/no-literal-style`.
+- **Revue indépendante** : la toile d'app ne rebranchait ni `on-accent` ni `focus` (texte sur accent et anneau
+  de focus illisibles sous un thème d'app sombre, corrigé `141810d23`) ; les gardes de couleurs ne voyaient
+  qu'une partie des préfixes Tailwind (`outline-`, `ring-offset-`, `accent-`… corrigé `f385d8031`).
+- **Fusion dans `dev`** : la migration `tenant_brands` (0321 sur `c511761eb`, en collision avec
+  `0321_report_xlsx_layout`) devient **0332** (tête unique après 0331) et reçoit la RLS `tenant_isolation`
+  de 0330 (garde `test_every_platform_table_with_a_tenant_has_rls`) ; la graine figée de 0030 (T13) rend
+  inutile la régénération de l'instantané v0.2.0 faite par `dev` pour `admin.items.moderate` (`1ef0363aa`),
+  annulée ; le test F06 de contraste par jeton de `dev` (écrit contre l'ancien `tokens.css`) est porté sur
+  `resolved.json` pour chaque look et trouve `--gs-ok` de Terroir à 4,32:1 sur `danger-soft` (assombri) ;
+  `api/types.ts`, découpé par `dev`, reçoit `TenantBrand` dans `types/identity.ts`.
+- **GAP** : aucun `GAP-nn` ne porte sur le thème ou la marque blanche ; aucune mise à jour d'état.
+- **Reste ouvert** : look propre à chaque app publiée (non fait) ; écart de teinte entre accent et danger sur
+  certains looks ; CSP du look tenant (`style-src 'self'`) à vérifier derrière Traefik sur un vrai
+  déploiement ; parcours `e2e/journeys/j12` (tactile 360 px) à rejouer sur stack réelle.
