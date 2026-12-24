@@ -58,6 +58,7 @@ function OidcBridge({
   children: React.ReactNode;
 }) {
   const oidc = useOidcAuth();
+  const renewingRef = useRef<Promise<string | undefined> | null>(null);
   const claimsError = oidc.user
     ? idTokenClaimsError(oidc.user.profile, config.oidcAuthority, config.oidcClientId)
     : null;
@@ -107,13 +108,19 @@ function OidcBridge({
         state: { returnTo: currentReturnTo(window.location) },
       });
     },
-    renewToken: async () => {
-      try {
-        return (await oidc.signinSilent({ nonce: newNonce() }))?.access_token ?? undefined;
-      } catch {
-        return undefined;
-      }
-    },
+    // Un seul renouvellement en vol pour tout le shell : le refresh est à usage unique
+    // (refreshTokenMaxReuse: 0, REV-421) et un refresh rejoué fait révoquer la session par Keycloak.
+    // Le partage vit ici (un ref survit au rendu) et non dans l'ItemClient, recréé à chaque rendu.
+    renewToken: () =>
+      (renewingRef.current ??= oidc
+        .signinSilent({ nonce: newNonce() })
+        .then(
+          (u) => u?.access_token ?? undefined,
+          () => undefined,
+        )
+        .finally(() => {
+          renewingRef.current = null;
+        })),
   };
   // Connexion demandée depuis l'état anonyme (ex. /public) : le fournisseur
   // vient d'être chargé, on enchaîne sur la redirection.
