@@ -150,4 +150,7 @@ n_app="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
   "SELECT count(*) FROM pg_stat_activity WHERE usename = 'geostudio_app'")"
 [ "$n_app" -gt 0 ] || fail "aucune connexion du rôle runtime geostudio_app"
 
+# api-bench.sh réutilise les données amorcées ici (collection, carte) plutôt que de les recréer.
+[ -z "${SMOKE_STATE:-}" ] || printf 'COLL=%s\nMAP_ITEM=%s\n' "$COLL" "$MAP_ITEM" > "$SMOKE_STATE"
+
 step "OK"

@@ -121,7 +121,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (baselinePath) {
     let problems;
     if (!existsSync(baselinePath))
-      problems = [`référence absente (${baselinePath}) ; proposée d'après ce run :\n${proposed}`];
+      problems = [
+        `référence absente (${baselinePath}) : la comparaison n'est pas armée, ce run ne prouve rien. ` +
+          `Lancer le workflow « Perf baseline » (workflow_dispatch), télécharger l'artefact ` +
+          `perf-baseline et le committer à ${baselinePath}. ` +
+          `Ne jamais y coller la mesure d'un poste de dev ni celle de ce run (proposition : perf-baseline.proposed.json).`,
+      ];
     else problems = regressions(metrics, JSON.parse(readFileSync(baselinePath, "utf-8")));
     if (unreadable) problems.push("rapport illisible : régression non vérifiable");
     process.stdout.write(

@@ -1,0 +1,47 @@
+name: Lighthouse
+
+# T2.2 / G6 : budgets Lighthouse (LCP, CLS, TBT, poids JS) sur 4 pages du shell servies par
+# `vite preview` sur le build (shell/.lighthouserc.json). Dispatch seulement : à promouvoir dans ci.yml
+# une fois les budgets confirmés sur runner. Pas de cœur derrière : mesure la charge du shell.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: lighthouse
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  lhci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: shell
+    env:
+      VITE_AUTH_MODE: mock
+      VITE_CORE_URL: http://127.0.0.1:8200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # @lhci/cli 0.18.0 : version vérifiée sur le registre npm (engines node >=22.19), épinglée exacte.
+      - name: Lighthouse CI (budgets de shell/.lighthouserc.json)
+        run: npx --yes @lhci/cli@0.18.0 autorun --config=.lighthouserc.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse
+          path: shell/.lighthouseci/
+          if-no-files-found: warn
+          retention-days: 30
