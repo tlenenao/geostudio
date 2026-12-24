@@ -109,6 +109,8 @@ def rows_from_archive(records: Iterable[dict[str, Any]]) -> list[AuditLog]:
             object_type=r["objectType"],
             object_id=r["objectId"],
             payload=r.get("payload"),
+            request_id=r.get("requestId"),  # absent des archives d'avant REV-430
+            ip=r.get("ip"),
             created_at=datetime.fromisoformat(r["createdAt"]),
             chain_seq=r["chainSeq"],
             prev_hash=r["prevHash"],

@@ -34,6 +34,8 @@ _original_record_factory = logging.getLogRecordFactory()
 # est sûr à recopier dans un en-tête/log, sinon généré.
 _request_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
 _REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
+# REV-430 : IP du client de la requête en cours (celle déjà journalisée avec les 401/403/429).
+_client_ip: contextvars.ContextVar[str | None] = contextvars.ContextVar("client_ip", default=None)
 
 
 # REV-430 : acteur de la requête, rempli par get_current_user. Un dict mutable posé par le
@@ -49,6 +51,10 @@ _SECURITY_STATUSES = {401: "auth.unauthenticated", 403: "authz.forbidden", 429: 
 
 def current_request_id() -> str | None:
     return _request_id.get()
+
+
+def current_client_ip() -> str | None:
+    return _client_ip.get()
 
 
 def security_event(event: str, **fields: Any) -> None:
@@ -94,6 +100,10 @@ class RequestIdMiddleware:
             candidate = ""
         rid = candidate if _REQUEST_ID_RE.fullmatch(candidate) else uuid.uuid4().hex
         _request_id.set(rid)
+        # scope["client"] : ProxyHeadersMiddleware (plus interne) l'a déjà remplacé par l'IP
+        # réelle d'un client derrière un proxy de confiance.
+        client = scope.get("client")
+        _client_ip.set(client[0] if client else None)
         _actor.set({})
         trace.get_current_span().set_attribute("http.request_id", rid)
 
@@ -101,15 +111,12 @@ class RequestIdMiddleware:
             if message["type"] == "http.response.start":
                 event = _SECURITY_STATUSES.get(message["status"])
                 if event:
-                    # scope["client"] lu ici : ProxyHeadersMiddleware (plus interne) l'a déjà
-                    # remplacé par l'IP réelle d'un client derrière un proxy de confiance.
-                    client = scope.get("client")
                     security_event(
                         event,
                         status=message["status"],
                         method=scope["method"],
                         path=_route_template(scope),
-                        ip=client[0] if client else None,
+                        ip=_client_ip.get(),
                     )
                 headers = [(k, v) for k, v in message.get("headers", []) if k != b"x-request-id"]
                 headers.append((b"x-request-id", rid.encode("ascii")))
