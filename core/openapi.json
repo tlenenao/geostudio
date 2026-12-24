@@ -39184,12 +39184,13 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "integer"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
+              "default": 0,
               "title": "Offset"
             }
           },
@@ -39386,12 +39387,13 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "integer"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
+              "default": 0,
               "title": "Offset"
             }
           },

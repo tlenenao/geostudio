@@ -26517,7 +26517,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: string | null;
-                offset?: string | null;
+                offset?: number | string;
             };
             header?: {
                 "X-Share-Link-Token"?: string | null;
@@ -26620,7 +26620,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: string | null;
-                offset?: string | null;
+                offset?: number | string;
                 bbox?: string | null;
             };
             header?: {

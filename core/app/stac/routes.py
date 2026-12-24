@@ -159,7 +159,7 @@ def conformance():
 def list_collections(
     request: Request,
     limit: str | None = None,
-    offset: str | None = None,
+    offset: int | str = 0,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
     introspect=Depends(get_introspector),
@@ -256,12 +256,15 @@ def _parse_bbox(raw: str | None):
         ) from None
 
 
-def _parse_offset(raw: str | None) -> int:
-    """STAC API : offset invalide (non entier, négatif) = 400, comme `limit`."""
-    if raw is None:
-        return 0
+def _parse_offset(raw: int | str) -> int:
+    """STAC API : offset invalide (non entier, négatif) = 400, comme `limit`.
+
+    Déclaré `int | str` pour que le contrat OpenAPI reste un sur-ensemble de `integer`
+    (un client qui envoie un entier ne voit aucun changement) tout en laissant la valeur
+    mal formée atteindre ce contrôle plutôt que la validation 422 de FastAPI.
+    """
     try:
-        value = int(raw, 10)
+        value = int(raw)
     except ValueError:
         value = -1
     if value < 0:
@@ -287,7 +290,7 @@ def list_items(
     collection_id: str,
     request: Request,
     limit: str | None = None,
-    offset: str | None = None,
+    offset: int | str = 0,
     bbox: str | None = None,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
