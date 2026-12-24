@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 import { useOptionalItemClient } from "../api/ItemClientProvider";
 import { BASEMAPS, allowedBasemaps, type Basemap } from "./basemaps";
 
-/** AUD-122 : l'instance autorise-t-elle les fonds tiers ? Sans client, sans réponse ou champ
- * absent : oui (comportement historique). ponytail: `true` jusqu'à la réponse de /instance —
- * un widget sans fond configuré peut tenter un fond tiers une fois ; les cartes créées
- * (createMapItem, import) portent déjà le bon fond, choisi côté requête. */
+/** AUD-122 / REV-566 : l'instance autorise-t-elle les fonds tiers ? Faux tant que /instance n'a
+ * pas répondu (et en cas d'échec) : en mode souverain, aucune requête sortante ne doit partir
+ * avant la réponse. Sans client ou sans `getInstanceInfo` (rien à attendre) : oui. Champ absent :
+ * oui (comportement historique). */
 export function useExternalBasemapsEnabled(): boolean {
   const client = useOptionalItemClient();
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(!client?.getInstanceInfo);
   useEffect(() => {
     let cancelled = false;
     if (!client?.getInstanceInfo) return;
