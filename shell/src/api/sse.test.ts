@@ -39,3 +39,23 @@ it("reconnecte, attend plus longtemps après chaque erreur, et repart de zéro a
   );
   expect(waits).toEqual([10_000, 20_000, 1_000, 10_000, 1_000]);
 });
+
+it("coupure provoquée par l'abandon : sortie immédiate, sans attente de reconnexion", async () => {
+  const ac = new AbortController();
+  const waits: number[] = [];
+  let calls = 0;
+  await keepStreaming(
+    () => {
+      calls += 1;
+      ac.abort(); // le fetch abandonné rejette : ce n'est pas une panne à temporiser
+      return Promise.reject(new DOMException("aborted", "AbortError"));
+    },
+    ac.signal,
+    (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+  );
+  expect(calls).toBe(1);
+  expect(waits).toEqual([]);
+});

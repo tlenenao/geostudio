@@ -204,6 +204,25 @@ describe("OidcAuthProvider -> useAuth", () => {
     expect(await result.current.renewToken?.()).toBeUndefined();
   });
 
+  it("un seul signinSilent pour des renouvellements concurrents, même d'un rendu à l'autre", async () => {
+    // Le refresh est à usage unique (refreshTokenMaxReuse: 0) : deux refresh parallèles avec le
+    // même jeton font révoquer la session par Keycloak. Chaque rendu recrée renewToken, donc
+    // l'ItemClient (App.tsx) : le partage doit survivre au rendu, pas vivre dans un client.
+    const { result, rerender } = renderAuth();
+    let release: (u: { access_token: string }) => void = () => {};
+    oidc.signinSilent.mockReturnValueOnce(new Promise((res) => (release = res)));
+    const first = result.current.renewToken!();
+    rerender();
+    const second = result.current.renewToken!();
+    release({ access_token: "tok-3" });
+    expect(await Promise.all([first, second])).toEqual(["tok-3", "tok-3"]);
+    expect(oidc.signinSilent).toHaveBeenCalledTimes(1);
+    // Terminé : le renouvellement suivant repart bien vers Keycloak.
+    oidc.signinSilent.mockResolvedValueOnce({ access_token: "tok-4" });
+    expect(await result.current.renewToken!()).toBe("tok-4");
+    expect(oidc.signinSilent).toHaveBeenCalledTimes(2);
+  });
+
   it("reauthenticate force une connexion complète, au plus une fois par 5 minutes (S05)", () => {
     sessionStorage.clear();
     const { result } = renderAuth();
