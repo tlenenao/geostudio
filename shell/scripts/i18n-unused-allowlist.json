@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "prefix": "rasterUpload.",
+    "reason": "ConvertedUploadButton résout `${i18nPrefix}.${k}` avec un préfixe passé en prop (RasterUploadButton)"
+  },
+  {
+    "prefix": "terrain3dUpload.",
+    "reason": "ConvertedUploadButton résout `${i18nPrefix}.${k}` avec un préfixe passé en prop (Terrain3DUploadButton)"
+  }
+]

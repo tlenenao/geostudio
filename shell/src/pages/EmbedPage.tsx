@@ -14,6 +14,7 @@ import { CoreUnreachableError } from "../api/CoreUnreachableError";
 import { resolveShareLink } from "./embed/resolveShareLink";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
+import { AccessibilityLink } from "./accessibility/AccessibilityLink";
 import "../i18n/domains/widgets";
 
 registerBuiltinWidgets();
@@ -66,14 +67,20 @@ function EmbedAppRenderer({ itemId, title }: { itemId: string; title: string }) 
     );
   }
   return (
-    <main className="h-screen w-screen">
+    <main className="flex h-screen w-screen flex-col">
       {/* REV-284(b) : titre résolu par le lien de partage (AppConfig n'en porte pas). */}
       <h1 className="sr-only">{title}</h1>
       {/* P07 : document du sous-ensemble -> renderer DOM, sinon AppRenderer inchangé. */}
-      <LiveDomDocument
-        config={query.data}
-        fallback={<AppRenderer config={query.data} mode="runtime" />}
-      />
+      <div className="min-h-0 flex-1">
+        <LiveDomDocument
+          config={query.data}
+          fallback={<AppRenderer config={query.data} mode="runtime" />}
+        />
+      </div>
+      {/* REV-467 (d) : lien vers la déclaration RGAA, comme /sites et /collect. */}
+      <p className="px-2">
+        <AccessibilityLink />
+      </p>
     </main>
   );
 }

@@ -213,9 +213,7 @@ export const misc = {
   "configHistory.confirmMessage":
     "Restaurer la version {version} ? Les modifications non enregistrées seront perdues.",
   "resourceType.app": "App",
-  "resourceType.dashboard": "Tableau de bord",
   "resourceType.map": "Carte",
-  "resourceType.site": "Site",
   "resourceType.dataset": "Jeu de données",
   "resourceType.bookmark": "Vue enregistrée",
   "resourceType.pipeline": "Pipeline",

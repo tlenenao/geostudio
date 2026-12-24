@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
-import { catalogKeys, dynamicPrefixes, findUnusedKeys } from "./check-i18n-unused.mjs";
+import {
+  catalogKeys,
+  dynamicPrefixes,
+  findUnusedKeys,
+  isCatalogFile,
+} from "./check-i18n-unused.mjs";
 
 describe("check-i18n-unused", () => {
   it("lit les clés du catalogue, valeur sur la même ligne ou la suivante", () => {
@@ -35,5 +40,12 @@ describe("check-i18n-unused", () => {
 
   it("une sous-chaîne d'une autre clé ne compte pas comme citation", () => {
     expect(findUnusedKeys(["a.b"], 't("a.bc")')).toEqual(["a.b"]);
+  });
+
+  it("les catalogues fr, domaines et en sont hors corpus (REV-587)", () => {
+    expect(isCatalogFile("src/i18n/en/admin.ts")).toBe(true);
+    expect(isCatalogFile("src/i18n/domains/core.ts")).toBe(true);
+    expect(isCatalogFile("src/i18n/catalog.fr.ts")).toBe(true);
+    expect(isCatalogFile("src/i18n/index.ts")).toBe(false);
   });
 });
