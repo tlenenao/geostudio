@@ -18,6 +18,7 @@ import { join, extname } from "node:path";
 const ROOT = "src";
 const CATALOG = "src/i18n/catalog.fr.ts";
 const DOMAINS_DIR = "src/i18n/domains";
+const EN_DIR = "src/i18n/en";
 const ALLOWLIST = "scripts/i18n-unused-allowlist.json";
 
 export function catalogKeys(src) {
@@ -40,6 +41,13 @@ export function findUnusedKeys(keys, source, allowPrefixes = []) {
   );
 }
 
+// Le catalogue anglais cite chaque clé entre guillemets : il doit être exclu du corpus,
+// sinon aucune clé n'est jamais « morte » (REV-587).
+export function isCatalogFile(path) {
+  const p = path.replaceAll("\\", "/");
+  return p === CATALOG || p.startsWith(DOMAINS_DIR + "/") || p.startsWith(EN_DIR + "/");
+}
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
@@ -48,8 +56,7 @@ function walk(dir, out = []) {
       [".ts", ".tsx"].includes(extname(full)) &&
       !/\.test\.tsx?$/.test(entry) &&
       !entry.endsWith(".d.ts") &&
-      full.replaceAll("\\", "/") !== CATALOG &&
-      !full.replaceAll("\\", "/").startsWith(DOMAINS_DIR + "/")
+      !isCatalogFile(full)
     )
       out.push(full);
   }
