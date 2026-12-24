@@ -1292,7 +1292,7 @@
 <p>Fichier <strong>généré</strong> par <code>core/scripts/gen_reference_docs.py</code> — ne pas l'éditer ; <code>core/tests/test_reference_docs.py</code> échoue s'il est périmé.</p>
 </blockquote>
 <p>Source : <code>x-required-privilege</code> de <code>core/openapi.json</code>. <strong>Authentification</strong> : schémas acceptés (<code>bearerAuth</code> = jeton OIDC, clé d'API ou jeton d'export ; <code>anonyme</code> = appel sans jeton accepté). <strong>Privilège</strong> : privilège de rôle exigé avant le handler ; « dans le handler » = contrôle conditionnel fait par le handler ou par le service partagé avec le MCP ; « — » = aucun privilège déclaré à l'export : la porte d'objet <code>can()</code> (propriétaire, partage, publication) décide, et le handler peut encore exiger un privilège qui dépend de l'objet (privilège du type d'item à l'écriture, <code>require_kind_privilege</code>). La porte d'objet s'ajoute partout où un objet est lu ou écrit.</p>
-<p>317 opérations.</p>
+<p>318 opérations.</p>
 <table>
 <thead>
 <tr>
@@ -1445,6 +1445,12 @@
 <td>GET</td>
 <td><code>/v1/app-exports/jobs/{job_id}</code></td>
 <td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/auth/backchannel-logout</code></td>
+<td>anonyme</td>
 <td>—</td>
 </tr>
 <tr>

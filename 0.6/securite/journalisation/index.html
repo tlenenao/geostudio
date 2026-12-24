@@ -1370,7 +1370,7 @@ Le code fait foi : chaque ligne cite le fichier qui la réalise.</p>
 </tr>
 <tr>
 <td><code>audit_log</code> (base du cœur)</td>
-<td>écritures métier et refus MCP : qui (utilisateur, tenant), quoi (action, objet), quand</td>
+<td>écritures métier et refus MCP : qui (utilisateur, tenant), quoi (action, objet), quand, depuis où (<code>request_id</code> et IP de la requête, NULL hors requête ; hors du hachage de la chaîne, IP effacée avec le compte)</td>
 <td>ligne SQL</td>
 <td>PostgreSQL</td>
 <td>lecture par <code>GET /v1/compliance/audit</code> (privilège <code>compliance.manage</code>, <code>core/app/compliance/routes.py</code>)</td>
@@ -1444,9 +1444,8 @@ des identifiants : seul l'hôte est journalisé), e-mail ou nom d'utilisateur (i
 seulement). Les clés d'API ne sont conservées qu'en empreinte (<code>core/app/apikeys/service.py</code>).</p>
 <h2 id="limites-connues">Limites connues</h2>
 <ul>
-<li><code>audit_log</code> ne porte ni IP source ni <code>request_id</code> (corrélation par horodatage et acteur) : REV-430.</li>
 <li>Les échecs TLS sortants ne sont pas des événements de sécurité dédiés (erreur du job seulement) :
-  REV-430.</li>
+  REV-430 (V16.3.4).</li>
 </ul>
 
 

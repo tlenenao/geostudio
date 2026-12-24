@@ -1336,10 +1336,10 @@
 
 <h1 id="écrire-un-traducteur-genui">Écrire un traducteur GenUI</h1>
 <p>Un traducteur GenUI convertit une description d'interface produite par un agent dans un format
-étranger (A2UI, OpenUI…) en <strong>document éphémère</strong> GeoStudio : un <code>AppConfig</code> restreint, rendu
+étranger (OpenUI, JSON Forms…) en <strong>document éphémère</strong> GeoStudio : un <code>AppConfig</code> restreint, rendu
 par le même <code>AppRenderer</code> que les applications (ADR 0043 § 7). Ce guide s'adresse aux
 contributeurs du cœur ; il décrit le contrat de <code>core/app/genui/</code> tel qu'il est codé.</p>
-<p>Trois traducteurs existent et servent de modèles :</p>
+<p>Deux traducteurs existent et servent de modèles :</p>
 <table>
 <thead>
 <tr>
@@ -1350,12 +1350,6 @@ contributeurs du cœur ; il décrit le contrat de <code>core/app/genui/</code> t
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>A2UI 1.0, catalogue de base</td>
-<td><code>core/app/genui/a2ui.py</code></td>
-<td><code>TRANSLATORS["a2ui"]</code></td>
-<td>liste JSON de messages <code>createSurface</code> puis <code>updateComponents</code></td>
-</tr>
 <tr>
 <td>OpenUI Lang 1.x</td>
 <td><code>core/app/genui/openui.py</code></td>
@@ -1489,13 +1483,13 @@ silencieuse. Motifs disponibles (<code>RefusalReason</code>) :</p>
 (colonne, ligne, carte, pile) sont <strong>aplatis</strong> : un empilement vertical incrémente <code>y</code>, une
 ligne partage les 12 colonnes (au prorata d'un poids s'il existe) et refuse en <code>limit</code> s'il y a
 plus d'enfants que de colonnes. Seuls les nœuds de présentation deviennent des widgets natifs
-(<code>text</code>, <code>richSection</code>, <code>tabs</code>). Réutilisez <code>GRID_COLUMNS</code>, <code>TEXT_HEIGHT</code> et <code>_item</code> de
-<code>core/app/genui/a2ui.py</code> plutôt que de les redéfinir.</p>
+(<code>text</code>, <code>richSection</code>, <code>tabs</code>). Réutilisez <code>GRID_COLUMNS</code>, <code>TEXT_HEIGHT</code> et <code>grid_item</code> de
+<code>core/app/genui/adapter.py</code> plutôt que de les redéfinir.</p>
 <p>Les ids de widget doivent être stables et uniques : id du nœud source quand il en a un, sinon un
 chemin dérivé de la position.</p>
 <h2 id="tester">Tester</h2>
 <p>Chaque traducteur a son fichier <code>core/tests/test_genui_&lt;format&gt;.py</code>, sur le modèle de
-<code>test_genui_a2ui.py</code> :</p>
+<code>test_genui_openui.py</code> :</p>
 <ul>
 <li>une <strong>table de cas par nœud</strong> : aller simple vers le document attendu, et refus attendu
   (<code>(path, type, reason)</code>) pour chaque nœud hors table ;</li>
@@ -1510,8 +1504,7 @@ chemin dérivé de la position.</p>
 <p>Le format doit aussi entrer dans le <strong>corpus de conformité</strong> <code>core/tests/fixtures/genui_conformance.json</code>,
 rejoué par <code>test_genui_conformance.py</code> contre le vrai validateur <code>ephemeral_ui_errors</code> : au moins un
 cas par nœud de la table du spike (porte de complétude), chaque motif de refus du traducteur
-atteint, une paire <code>equivalences</code> par structure partagée avec les autres formats (même UI, même
-document), et toute source du corpus donnée sous un autre format doit être refusée.</p>
+atteint ; un format retiré (A2UI, ADR 0040 amendement du 2026-12-24) doit être refusé en <code>unsupported_format</code>.</p>
 <p>Portes : <code>uv run ruff check . &amp;&amp; uv run ruff format --check .</code>, <code>uv run mypy --strict app/genui</code>
 et <code>uv run lint-imports</code> (<code>app.genui</code> est un module feuille : il n'importe aucun paquet de
 domaine).</p>

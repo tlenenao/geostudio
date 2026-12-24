@@ -25,7 +25,7 @@
     
     
       
-        <title>ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition) - GeoStudio</title>
+        <title>ADR 0047 — Registre local d'extensions et signature des manifestes tiers - GeoStudio</title>
       
     
     
@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#adr-0047--registre-local-dextensions-et-signature-des-manifestes-tiers-étude-puis-proposition" class="md-skip">
+        <a href="#adr-0047--registre-local-dextensions-et-signature-des-manifestes-tiers" class="md-skip">
           Aller au contenu
         </a>
       
@@ -106,7 +106,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition)
+              ADR 0047 — Registre local d'extensions et signature des manifestes tiers
             
           </span>
         </div>
@@ -1332,10 +1332,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#décision-proposée" class="md-nav__link">
+  <a href="#décision-proposée-le-2026-12-23-acceptée-le-2026-12-24-avec-les-précisions-de-fin-de-document" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Décision proposée
+        Décision (proposée le 2026-12-23, acceptée le 2026-12-24 avec les précisions de fin de document)
       
     </span>
   </a>
@@ -1354,13 +1354,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#questions-ouvertes-tanguy" class="md-nav__link">
+  <a href="#questions-tranchées-2026-12-24" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Questions ouvertes (Tanguy)
+        Questions tranchées (2026-12-24)
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Questions tranchées (2026-12-24)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#précisions-apportées-par-la-spec-sans-changer-la-décision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Précisions apportées par la spec (sans changer la décision)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1384,10 +1401,11 @@
   
 
 
-<h1 id="adr-0047--registre-local-dextensions-et-signature-des-manifestes-tiers-étude-puis-proposition">ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition)</h1>
+<h1 id="adr-0047--registre-local-dextensions-et-signature-des-manifestes-tiers">ADR 0047 — Registre local d'extensions et signature des manifestes tiers</h1>
 <ul>
-<li>Statut : <strong>proposée</strong> (2026-12-23), à arbitrer par Tanguy. Ne change aucun code. Les questions ouvertes sont
-  listées en fin de document.</li>
+<li>Statut : <strong>acceptée (2026-12-24, décision de Tanguy)</strong>. Proposée le 2026-12-23. Les questions ouvertes sont
+  tranchées en fin de document (« Questions tranchées »), ainsi que les précisions apportées à l'écriture de la spec
+  <code>docs/superpowers/specs/2026-12-24-sp-registre-extensions-design.md</code>. Ne change aucun code par lui-même.</li>
 <li>Source : ADR 0042 § 8 (« place de marché ou registre public de composants », « signature des manifestes tiers »,
   renvoyés hors C0) ; tâche P09 du plan <code>docs/superpowers/plans/2026-12-22-post-nuit-consolidation-v1.md</code>.</li>
 <li>Complète l'ADR 0031 (sandbox, réseau, mode de confiance, SRI), dont les points 1 à 4 restent en vigueur, et
@@ -1523,7 +1541,7 @@ des décisions de l'éditeur.</p>
 Le navigateur continue de vérifier le SRI. Le cœur enregistre l'identifiant de la clé qui a vérifié. Le statut
 « signé » est <strong>recalculé à la lecture</strong> contre la liste courante de l'opérateur, sur le patron
 d'<code>effective_isolation</code> : une clé retirée rend aussitôt la ligne « non signée ».</p>
-<h2 id="décision-proposée">Décision proposée</h2>
+<h2 id="décision-proposée-le-2026-12-23-acceptée-le-2026-12-24-avec-les-précisions-de-fin-de-document">Décision (proposée le 2026-12-23, acceptée le 2026-12-24 avec les précisions de fin de document)</h2>
 <ol>
 <li><strong>R1 + S1</strong>, publiés en préversion (<code>x-experimental</code>, comme <code>/v1/extensions*</code>, ADR 0030).</li>
 <li><strong>Paquet</strong> : <code>POST /v1/extensions/packages</code> (multipart) avec <code>manifest</code> (le JSON d'<code>ExtensionCreate</code>, sans
@@ -1543,7 +1561,7 @@ d'<code>effective_isolation</code> : une clé retirée rend aussitôt la ligne �
    cette origine, ce qui revient à faire confiance à <strong>tous</strong> les paquets téléversés. Le guide le dit.</li>
 <li><strong>Affichage</strong> : l'admin des extensions et le panneau de montage <code>compose_ui</code> affichent « éditeur vérifié : <nom> »
    ou « non signé », à côté de « accessibilité non vérifiée » (ADR 0042 § 7).</li>
-<li><strong>Outil d'éditeur</strong> : un script <code>scripts/extensions/sign_package.py</code> (génération de clé, signature), avec la même
+<li><strong>Outil d'éditeur</strong> : un script (chemin précisé en fin de document : <code>core/scripts/sign_extension_package.py</code>) (génération de clé, signature), avec la même
    canonisation que le cœur et un test croisé. Pas de CLI publiée à part.</li>
 <li><strong>Exclus</strong> : R2 et R3 (aucun éditeur tiers n'existe ; à rouvrir quand il y en aura), S2 (dépendance nouvelle sans
    besoin démontré), quotas CPU/mémoire (ADR 0031 § 6), migration des lignes existantes vers le registre (l'admin
@@ -1551,14 +1569,17 @@ d'<code>effective_isolation</code> : une clé retirée rend aussitôt la ligne �
 </ol>
 <h2 id="conséquences">Conséquences</h2>
 <ul>
-<li><strong>Contrat</strong> : une route et trois réglages ajoutés, aucun retrait. Le modèle de réponse gagne <code>publisher</code>
+<li><strong>Contrat</strong> : trois routes (<code>POST /v1/extensions/packages</code>, <code>GET /v1/extensions/modules/{name}</code> anonyme,
+  <code>GET /v1/extensions/registry</code>), un champ <code>signature</code> en entrée et quatre réglages (dont <code>S3_EXTENSIONS_BUCKET</code>)
+  ajoutés, aucun retrait. Le modèle de réponse gagne <code>publisher</code>
   (<code>string | null</code>) et <code>signed</code> (calculé). <code>/v1/extensions</code> reste alpha. À l'implémentation : régénérer l'OpenAPI et
   les types, inventorier la route (<code>docs/revue/inventaire-fonctionnalites.jsonl</code>), documenter les réglages dans
   <code>.env.example</code> et les câbler dans le compose <strong>et</strong> dans Helm (piège 2, <code>test_deployability.py</code>).</li>
-<li><strong>Migration</strong> : une colonne nullable <code>extensions.publisher_key_id</code> (et éventuellement <code>module_object_key</code>). Elle
-  doit être testée sur une base non vide dans les deux sens (piège 8).</li>
-<li><strong>Stockage</strong> : un préfixe dans le bucket existant ; servi par l'origine dédiée (Traefik : routeur et en-têtes ;
-  Helm : ingress dédié). Le balayage des orphelins S3 (<code>REV-268</code>) doit couvrir ce préfixe.</li>
+<li><strong>Migration</strong> : trois colonnes nullables <code>extensions.publisher_key_id</code>, <code>extensions.signature</code> et
+  <code>extensions.module_object_key</code> (précisées par la spec). Elles doivent être testées sur une base non vide dans
+  les deux sens (piège 8).</li>
+<li><strong>Stockage</strong> : un bucket dédié (précisé en fin de document) ; servi par l'origine dédiée (Traefik : routeur et en-têtes ;
+  Helm : ingress dédié). Le balayage des orphelins S3 (<code>REV-268</code>) doit couvrir ce bucket.</li>
 <li><strong>CSP</strong> : l'origine du registre entre dans <code>sandbox_script_hosts</code> comme toute origine d'extension isolée. Elle
   n'entre <strong>jamais</strong> dans la CSP du shell, sauf si l'opérateur la déclare de confiance (point 4).</li>
 <li><strong>Jumelles à garder</strong> (piège 14) : enregistrement par URL et par paquet ; PATCH qui change le module (il passe
@@ -1569,15 +1590,63 @@ d'<code>effective_isolation</code> : une clé retirée rend aussitôt la ligne �
 <li><strong>Effort estimé</strong> : M pour le cœur (route, stockage, vérification, réglages, tests), S pour le shell (badge,
   formulaire de téléversement), S pour le déploiement (origine dédiée Traefik et Helm).</li>
 </ul>
-<h2 id="questions-ouvertes-tanguy">Questions ouvertes (Tanguy)</h2>
+<h2 id="questions-tranchées-2026-12-24">Questions tranchées (2026-12-24)</h2>
+<p>Tanguy a accepté l'ADR ; les quatre questions ouvertes ont été tranchées à l'écriture de la spec, avec le défaut
+le plus sobre compatible avec les ADR 0014, 0031, 0037, 0040, 0042, 0043 et les arbitrages § 8 de la feuille de
+route (« marketplace, sandbox dure, signature sigstore » restent différés : R2, R3 et S2 restent exclus).</p>
 <ol>
-<li>Lancer R1 + S1 en 1.x, ou garder l'étude en réserve tant qu'aucun éditeur tiers n'existe ?</li>
-<li>Politique par défaut : <code>warn</code> (proposé, aucune rupture pour les lignes existantes) ou <code>require</code> (plus fermé,
-   mais toute extension existante non signée ne pourrait plus être réactivée) ?</li>
-<li>Origine du registre : sous-domaine derrière Traefik (proposé), ou point d'accès public du stockage objet ?</li>
-<li>Faut-il exiger une signature pour qu'une extension soit <code>composable</code> (ADR 0043), indépendamment de la politique
-   globale ?</li>
+<li><strong>Lancer R1 + S1 en 1.x : oui</strong>, en préversion (<code>x-experimental</code>), <strong>éteint par défaut</strong> : sans
+   <code>CORE_EXTENSIONS_REGISTRY_ORIGIN</code>, le registre répond 404 ; sans <code>CORE_EXTENSIONS_PUBLISHER_KEYS</code>, aucune
+   signature n'est reconnue. <em>Raison</em> : l'acceptation de l'ADR vaut lancement ; l'extinction par défaut garde le
+   contrat « fermé et gratuit par défaut » et ne change rien aux instances existantes.</li>
+<li><strong>Politique par défaut : <code>warn</code>.</strong> <em>Raison</em> : aucun éditeur tiers n'existe ; <code>require</code> par défaut rendrait
+   impossible la réactivation de toute extension existante (aucune n'est signée) et casserait les instances à la
+   mise à jour. <code>require</code> reste un choix explicite de l'opérateur.</li>
+<li><strong>Origine du registre : sous-domaine dédié derrière le reverse-proxy (Traefik en compose, Ingress en Helm),
+   servi par le cœur</strong> (route anonyme <code>GET /v1/extensions/modules/{sha384}.js</code>, lecture S3 côté cœur), <strong>pas</strong> le
+   point d'accès public du stockage objet. <em>Raisons</em> : (a) aucun bucket en lecture anonyme (une politique publique
+   sur MinIO exposerait plus que le seul préfixe voulu et ne se teste pas en CI) ; (b) les en-têtes imposés
+   (<code>Content-Type</code>, <code>nosniff</code>, <code>Access-Control-Allow-Origin: *</code>, <code>Cache-Control: immutable</code>) sont posés par le cœur
+   et vérifiés par pytest ; (c) même mécanisme en compose et en Helm. Le cœur étant aussi joignable sous l'origine
+   du shell (<code>/api</code>), la route <strong>refuse (404) toute requête dont l'en-tête <code>Host</code> n'est pas celui de l'origine du
+   registre</strong> : le module n'est jamais servi depuis l'origine du shell (point dur de R1).</li>
+<li><strong>Pas de signature exigée pour <code>composable</code></strong> en plus de la politique globale. <em>Raisons</em> : un seul réglage de
+   confiance à expliquer ; l'ADR 0043 § 2 exige déjà une liste blanche explicite de l'admin ; sous <code>require</code>, une
+   extension non signée est de toute façon inactive, donc hors de <code>compose_ui</code>. Le panneau de montage affiche
+   l'éditeur vérifié (point 5 de la décision).</li>
 </ol>
+<h3 id="précisions-apportées-par-la-spec-sans-changer-la-décision">Précisions apportées par la spec (sans changer la décision)</h3>
+<ul>
+<li><strong>Ce qui est signé</strong> : le contexte <code>geostudio-extension-manifest-v1</code> suivi du JSON canonique (clés triées, sans
+  espace, UTF-8) des champs <code>id, tag, label, props, events, actions, defaultSize, permissions, sdkVersion,
+  integrity, connectHosts, imgHosts, capabilities</code>, <strong>dans leur forme normalisée par le cœur</strong> (valeurs par défaut
+  remplies). <code>moduleUrl</code> est <strong>exclu</strong> en plus de <code>enabled</code>, <code>composable</code>, <code>isolation</code> : il dépend de l'instance
+  (origine du registre) et l'intégrité couvre déjà les octets du module.</li>
+<li><strong>Signature aussi par URL</strong> : <code>POST /v1/extensions</code> et <code>PATCH</code> acceptent un champ <code>signature</code> facultatif ; une
+  extension hébergée chez son auteur peut donc être signée (sinon <code>require</code> interdirait toute extension par URL).</li>
+<li><strong>Identité de clé et rotation</strong> : <code>CORE_EXTENSIONS_PUBLISHER_KEYS</code> accepte <strong>plusieurs clés par éditeur</strong>
+  (<code>nom=clé,nom=clé2</code>). L'identifiant stocké est <code>nom/</code> suivi des 16 premiers caractères hexadécimaux du SHA-256 de
+  la clé publique : la rotation consiste à ajouter la nouvelle clé, re-signer, puis retirer l'ancienne ; retirer une
+  clé ne « blanchit » jamais les lignes signées par elle avec une autre clé du même éditeur.</li>
+<li><strong>Signature conservée</strong> : la colonne <code>extensions.signature</code> garde la signature ; à chaque PATCH, elle est
+  revérifiée contre l'état final (un manifeste renvoyé inchangé par l'éditeur JSON garde son statut).</li>
+<li><strong>Politiques</strong> : <code>off</code> = la fonction est éteinte (une signature fournie est ignorée, rien n'est affiché ni
+  exigé ; une signature déjà stockée reste revérifiée à chaque modification, pour ne jamais devenir périmée) ; <code>warn</code> = une
+  signature fournie doit être valide (422 sinon), l'absence de signature est permise et affichée ; <code>require</code> = en
+  plus, une extension non signée ne peut être ni créée, ni activée, et <strong>une extension déjà active dont la clé est
+  retirée est traitée comme désactivée à la lecture</strong> (liste publique, CSP, catalogue de widgets, liste blanche
+  <code>compose_ui</code>), sur le patron d'<code>effective_isolation</code>, sans réécriture en base. Sans cela, la révocation n'aurait
+  aucun effet sous <code>require</code>.</li>
+<li><strong>Stockage</strong> : un <strong>bucket dédié</strong> <code>geostudio-extensions</code> (<code>S3_EXTENSIONS_BUCKET</code>, sauvegardé), clé
+  <code>{tenant_id}/{sha384 hex}.js</code>, plutôt qu'un préfixe d'un bucket existant : les buckets existants sont balayés
+  clé entière par le ramasse-orphelins (REV-268) et <code>uploads</code> expire à 7 jours ; un préfixe étranger y serait
+  supprimé. Le ramasse-orphelins couvre ce bucket.</li>
+<li><strong>Outil d'éditeur</strong> : <code>core/scripts/sign_extension_package.py</code> (et non <code>scripts/extensions/</code>) : il importe la
+  normalisation et la canonisation du cœur au lieu de les recopier (aucune dérive possible) ; il se lance comme
+  <code>export_openapi.py</code> (<code>cd core &amp;&amp; PYTHONPATH=. uv run python scripts/…</code>). Toujours pas de CLI publiée.</li>
+<li><strong>Aucun outil MCP nouveau</strong> : l'enregistrement reste une action d'administration REST ; <code>compose_ui</code> expose
+  seulement <code>publisher</code> dans chaque entrée <code>mounts</code>.</li>
+</ul>
 
 
 

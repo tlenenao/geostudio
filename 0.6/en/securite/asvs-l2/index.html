@@ -2416,7 +2416,7 @@
 <tr>
 <td>V7.2.4</td>
 <td>partiel</td>
-<td>Chaque connexion refait un échange de code et produit de nouveaux jetons (<code>shell/src/auth/OidcAuthProvider.tsx:167</code>, response_type code) ; la déconnexion purge le stockage en mémoire et fait refuser par le cœur tout jeton émis avant elle (<code>core/app/auth/dependency.py:241</code>) ; mais une ré-authentification (prompt=login) ne met pas fin au jeton d'accès précédent, accepté jusqu'à son expiration (REV-423)</td>
+<td>Chaque connexion refait un échange de code et produit de nouveaux jetons (<code>shell/src/auth/OidcAuthProvider.tsx:167</code>, response_type code) ; la déconnexion purge le stockage en mémoire et fait refuser par le cœur tout jeton émis avant elle (<code>core/app/auth/dependency.py:241</code>) ; mais une ré-authentification (prompt=login) ne met pas fin au jeton d'accès précédent, accepté jusqu'à son expiration (REV-423) ; la déconnexion faite hors du shell est vue par le cœur (back-channel logout, <code>core/app/auth/backchannel.py:72</code>)</td>
 </tr>
 <tr>
 <td>V7.3.1</td>
@@ -2696,8 +2696,8 @@
 </tr>
 <tr>
 <td>V10.5.5</td>
-<td>non applicable</td>
-<td>Pas de déconnexion back-channel OIDC côté RP : aucune URL backchannel.logout.url sur geostudio-shell (<code>deploy/keycloak/geostudio-realm.json:724</code>) ni dans le cœur</td>
+<td>conforme</td>
+<td>Déconnexion back-channel OIDC prise en charge : Keycloak notifie <code>POST /v1/auth/backchannel-logout</code> (<code>deploy/keycloak/geostudio-realm.json:738</code>, <code>scripts/lib/common.sh:379</code>) ; le cœur vérifie signature RS256, iss, aud, events, absence de nonce, iat récent et sub avant de révoquer (<code>core/app/auth/backchannel.py:35</code>) ; <code>core/tests/test_backchannel_logout.py</code> (REV-423)</td>
 </tr>
 <tr>
 <td>V10.6.1</td>
@@ -3093,8 +3093,8 @@
 </tr>
 <tr>
 <td>V16.2.1</td>
-<td>partiel</td>
-<td>audit_log porte qui, quoi et quand (<code>core/app/audit/models.py:28</code>, <code>core/app/audit/models.py:35</code>), événements de sécurité avec acteur, IP et request_id (<code>core/app/observability.py:54</code>) ; audit_log toujours sans IP source ni request_id (REV-430)</td>
+<td>conforme</td>
+<td>audit_log porte qui, quoi et quand (<code>core/app/audit/models.py:28</code>, <code>core/app/audit/models.py:35</code>), ainsi que le request_id et l'IP de la requête d'origine (<code>core/app/audit/writer.py:29</code>, colonnes de la migration 0334), hors hachage et effacés avec le compte (IP) ; événements de sécurité avec acteur, IP et request_id (<code>core/app/observability.py:54</code>) ; <code>core/tests/test_audit_request_context.py</code> (REV-430)</td>
 </tr>
 <tr>
 <td>V16.2.2</td>
@@ -3226,11 +3226,11 @@
 <tbody>
 <tr>
 <td>conforme</td>
-<td>179</td>
+<td>181</td>
 </tr>
 <tr>
 <td>partiel</td>
-<td>39</td>
+<td>38</td>
 </tr>
 <tr>
 <td>non conforme</td>
@@ -3238,7 +3238,7 @@
 </tr>
 <tr>
 <td>non applicable</td>
-<td>32</td>
+<td>31</td>
 </tr>
 <tr>
 <td>total</td>
