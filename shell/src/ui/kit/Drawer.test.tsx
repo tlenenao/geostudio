@@ -76,3 +76,14 @@ test("D48 : le focus revient sur le déclencheur externe après une fermeture au
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(document.activeElement).toBe(trigger);
 });
+
+test("entrée animée sur les jetons de mouvement (T6)", () => {
+  render(
+    <Drawer open onOpenChange={() => {}} title="Explorateur">
+      <p>Contenu</p>
+    </Drawer>,
+  );
+  expect(screen.getByRole("dialog", { name: "Explorateur" })).toHaveClass(
+    "data-[state=open]:animate-gs-enter",
+  );
+});

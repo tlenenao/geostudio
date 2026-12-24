@@ -55,6 +55,8 @@
   --text-lg: var(--gs-text-lg);
   --text-xl: var(--gs-text-xl);
   --text-2xl: var(--gs-text-2xl);
+  --default-transition-duration: var(--gs-duration-base);
+  --default-transition-timing-function: var(--gs-ease-standard);
   --spacing-control: var(--gs-control-h); /* h-control */
   --spacing-control-x: var(--gs-control-px); /* px-control-x */
   --spacing-panel: var(--gs-panel-pad); /* p-panel */

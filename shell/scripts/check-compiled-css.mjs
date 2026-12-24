@@ -24,12 +24,12 @@ export const BASELINE = {
 const WATCHED =
   /^(color|background-color|border(-[a-z]+)*-color|outline-color|fill|stroke|--tw-shadow|border(-[a-z]+)*-radius|font-family|transition-duration|--tw-duration|transition-timing-function|--tw-ease)$/;
 // Accepté : un jeton --gs-*, une couleur Tailwind rebranchée sur un --gs-*, la mécanique interne
-// de Tailwind, un mot-clé neutre, color-mix() d'un --gs-* (modificateur d'opacité /40).
+// de Tailwind, un mot-clé neutre (0.01ms = plancher du mouvement réduit), color-mix() d'un --gs-* (modificateur d'opacité /40).
 const GS_COLORS =
   "primary|background|surface|raised|sunken|ink|rule|control|accent|on-accent|focus|scrim|ai|ok|warn|danger|on-danger|map|text|muted|border";
 const OK = new RegExp(
   `^(var\\(--(gs-|tw-|default-|font-)|color-mix\\(in oklab, currentcolor|var\\(--color-(${GS_COLORS})\\b|color-mix\\(in oklab, var\\(--(gs-|color-(${GS_COLORS})\\b))` +
-    `|^(inherit|currentcolor|transparent|none|0|initial|unset|calc\\(infinity \\* 1px\\))$`,
+    `|^(inherit|currentcolor|transparent|none|0|0\\.01ms|initial|unset|calc\\(infinity \\* 1px\\))$`,
   "i",
 );
 

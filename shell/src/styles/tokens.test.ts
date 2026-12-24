@@ -139,6 +139,22 @@ describe("réduction de mouvement (D42, prefers-reduced-motion)", () => {
     expect(mediaBlock).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
     expect(mediaBlock).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
   });
+
+  it("le choix explicite data-motion l'emporte sur l'OS dans les deux sens (T6)", () => {
+    expect(block(css, "@media (prefers-reduced-motion: reduce)")).toContain(
+      ':root:not([data-motion="full"])',
+    );
+    expect(block(css, ':root[data-motion="reduced"] *')).toMatch(
+      /animation-duration:\s*0\.01ms\s*!important/,
+    );
+  });
+
+  it("l'entrée animée et la transition par défaut lisent les jetons de mouvement", () => {
+    expect(css).toMatch(/--animate-gs-enter:\s*gs-enter var\(--gs-duration-base\)/);
+    const tw = read("tokens/build/tailwind-theme.css");
+    expect(tw).toContain("--default-transition-duration: var(--gs-duration-base);");
+    expect(tw).toContain("--default-transition-timing-function: var(--gs-ease-standard);");
+  });
 });
 
 describe("contraste forcé", () => {

@@ -241,6 +241,9 @@ export function buildTokens(base, themes = {}) {
       ...["2xs", "xs", "sm", "base", "lg", "xl", "2xl"].map((s) =>
         line(`--text-${s}`, `var(--gs-text-${s})`),
       ),
+      // `transition`, `transition-colors`… sans durée explicite suivent le mouvement du look.
+      line("--default-transition-duration", "var(--gs-duration-base)"),
+      line("--default-transition-timing-function", "var(--gs-ease-standard)"),
       line("--spacing-control", "var(--gs-control-h)") + " /* h-control */",
       line("--spacing-control-x", "var(--gs-control-px)") + " /* px-control-x */",
       line("--spacing-panel", "var(--gs-panel-pad)") + " /* p-panel */",

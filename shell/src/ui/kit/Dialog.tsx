@@ -46,7 +46,7 @@ export function Dialog({
         <DialogPrimitive.Content
           onCloseAutoFocus={onCloseAutoFocus}
           {...(alert ? { role: "alertdialog" } : {})}
-          className={`fixed left-1/2 top-1/2 z-50 w-full ${SIZE_CLASSES[size]} -translate-x-1/2 -translate-y-1/2 rounded-lg border border-rule bg-raised p-6 shadow-lg`}
+          className={`fixed left-1/2 top-1/2 z-50 w-full ${SIZE_CLASSES[size]} -translate-x-1/2 -translate-y-1/2 rounded-lg border border-rule bg-raised p-6 shadow-lg data-[state=open]:animate-gs-enter`}
         >
           <DialogPrimitive.Title className="mb-4 text-lg font-semibold text-ink">
             {title}

@@ -23,26 +23,42 @@
 @import "./tokens/build/modes.css";
 @import "./tokens/build/tailwind-theme.css";
 
-/* D42 (Vague C, SP-C2) : neutralise globalement animations/transitions pour
- * tout visiteur ayant activé "réduire les animations" côté système —
- * couvre les 7 sites `animate-*`/`transition-transform` du dépôt
- * (PipelineCanvas.tsx, LoadingState.tsx, Skeleton.tsx, Spinner.tsx,
- * Switch.tsx, Tree.tsx, Progress.tsx) sans modifier un seul de ces
- * fichiers — la cascade CSS suffit. Aucun Dialog/Drawer/Toast/Popover/Menu/
- * Select/Combobox/Tooltip n'a de transition d'ouverture à exempter (vérifié,
- * grep sur ui/kit/).
+/* Mouvement (refonte UI, T6). Entrée animée des surfaces superposées (Dialog, Drawer,
+ * Popover) sur les jetons : sa durée vaut 0.01ms sous mouvement réduit (--gs-motion = 0,
+ * cf. tokens/build/modes.css). Aucune animation de SORTIE, volontairement : Radix Presence
+ * démonte alors immédiatement, sans attendre un `animationend`. */
+@theme inline {
+  --animate-gs-enter: gs-enter var(--gs-duration-base) var(--gs-ease-emphasized);
+  @keyframes gs-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+}
+
+/* D42 (Vague C, SP-C2) : neutralise globalement animations/transitions pour tout visiteur
+ * ayant activé « réduire les animations » côté système, sans modifier un seul composant (la
+ * cascade suffit) — sauf choix explicite `data-motion="full"`. `data-motion="reduced"` donne
+ * le même effet quel que soit l'OS. 0.01ms et non 0 : une durée nulle n'émet pas
+ * `transitionend`/`animationend`, et le code qui les attend resterait bloqué.
  *
- * Insuffisant pour la carte : maplibre-gl `flyTo`/`fitBounds` sont pilotés
- * en JS, invisibles à une media query CSS — cf. MapView.tsx, bascule dédiée
- * sur `window.matchMedia`.
+ * Insuffisant pour la carte : maplibre-gl `flyTo`/`fitBounds` sont pilotés en JS, invisibles à
+ * une media query CSS — cf. MapView.tsx, bascule dédiée sur `window.matchMedia`.
  */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }
 
 /*
