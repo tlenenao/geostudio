@@ -37,6 +37,19 @@ def test_make_engine_disables_psycopg_autoprepare_on_postgres(monkeypatch):
     assert captured["connect_args"] == {"prepare_threshold": None}
 
 
+def test_psycopg_url_pins_psycopg3_driver():
+    """Pilote unique : `postgresql://` (psycopg2 par défaut sous SQLAlchemy) n'expose pas
+    `sqlstate` et faisait masquer l'erreur SQL d'origine dans rls_scope."""
+    import pytest
+
+    from app.db import psycopg_url
+
+    assert psycopg_url("postgresql://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert psycopg_url("postgresql+psycopg://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    with pytest.raises(ValueError, match="psycopg 3"):
+        psycopg_url("postgresql+psycopg2://u:p@h/db")
+
+
 def test_core_db_schema_is_present_and_usable(core_db):
     """Le schéma du cœur est posé par `_core_schema` (init_db n'écrit jamais de schéma)."""
     engine = make_engine(core_db)
