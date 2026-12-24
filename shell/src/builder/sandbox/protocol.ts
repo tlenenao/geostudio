@@ -6,6 +6,49 @@ import type { ExtensionManifest } from "../../api/types";
 export const SANDBOX_PROTOCOL = 1;
 export const SANDBOX_FRAME_PATH = "sandbox/frame.html";
 
+/** Variables CSS `--gs-*` relayées à la frame (liste blanche, contrat public versionné avec le
+ *  protocole). Les variables ne traversent pas une iframe : le pont les repose sur son `:root`.
+ *  Doit rester identique à `CSS_VARS` de bridge.js (bridge.test.ts le vérifie). */
+export const SANDBOX_CSS_VARS = [
+  "--gs-color-primary",
+  "--gs-color-background",
+  "--gs-color-surface",
+  "--gs-color-text",
+  "--gs-color-muted",
+  "--gs-color-border",
+  "--gs-font",
+  "--gs-radius",
+  "--gs-space",
+  "--gs-accent",
+  "--gs-accent-soft",
+  "--gs-accent-ink",
+  "--gs-ai",
+  "--gs-ai-soft",
+  "--gs-ok",
+  "--gs-ok-soft",
+  "--gs-warn",
+  "--gs-warn-soft",
+  "--gs-danger",
+  "--gs-danger-soft",
+  "--gs-ink",
+  "--gs-ink-2",
+  "--gs-ink-3",
+  "--gs-primary",
+  "--gs-background",
+  "--gs-surface",
+  "--gs-raised",
+  "--gs-sunken",
+  "--gs-text",
+  "--gs-muted",
+  "--gs-border",
+  "--gs-rule",
+  "--gs-rule-2",
+  "--gs-control",
+  "--gs-shadow-sm",
+  "--gs-shadow-md",
+  "--gs-shadow-lg",
+] as const;
+
 export type FrameManifest = {
   moduleUrl: string;
   integrity: string | null;
@@ -22,6 +65,8 @@ export type FrameState = {
   user?: { name: string };
   variables: Record<string, unknown>;
   theme?: unknown;
+  /** Valeurs résolues des variables de SANDBOX_CSS_VARS (additif, protocole v1). */
+  cssVars?: Record<string, string>;
   mode: "edit" | "preview" | "runtime";
   breakpoint?: string;
 };

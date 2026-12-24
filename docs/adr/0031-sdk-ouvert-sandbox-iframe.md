@@ -72,6 +72,17 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.
   shell servi en **http** hors `localhost`, `bridge.js` est refusé en `enforce` (le pont ne démarre pas,
   placeholder « Extension indisponible ») ; servi en https, `https:` le couvre.
 
+- **Thème et look (T11, 2026-12-24).** Les variables CSS ne traversent pas une iframe : l'hôte lit les
+  valeurs résolues des variables `--gs-*` de la liste blanche `SANDBOX_CSS_VARS`
+  (`shell/src/builder/sandbox/protocol.ts`) sur l'élément de l'iframe (thème de l'app, look, mode
+  clair/sombre hérités) et les envoie dans `state.cssVars` (champ additif, protocole v1) ; le pont les pose
+  sur `:root` par CSSOM (`style.setProperty`, que la CSP `style-src` ne filtre pas). Valeurs refusées si
+  elles contiennent `; { } < > \ @`, `url(`, `/*` ou `expression`, ou dépassent 200 caractères. Un
+  `MutationObserver` sur la racine du shell renvoie un `state` quand `data-theme`, `data-look`,
+  `data-density`, `data-motion`, `class` ou `style` changent. Origine : seul le message dont
+  `event.source` est le parent est accepté (l'origine opaque rend `event.origin` inutilisable).
+  La liste est dupliquée dans `bridge.js` (comme la CSP) ; `bridge.test.ts` vérifie la parité.
+
 ## Conséquences
 
 - Rupture : les extensions existantes passent en sandbox (migration 0282) ; un widget qui lisait le DOM
