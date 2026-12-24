@@ -69,6 +69,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "160ad905b9902c26": {
+    "finding": {
+      "claim": "Le test de version vérifie l'alignement avec le shell, mais le fichier index.d.ts généré est ignoré par Git, ce qui rend le test dépendant de l'état local du système de fichiers plutôt que du dépôt.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 1,
+          "line_start": 1,
+          "path": "sdk/.gitignore",
+          "quote": "index.d.ts"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Supprimer index.d.ts, exécuter les tests : le test GEO-21 passera car il appelle build(), mais le fichier reste ignoré par le contrôle de version.",
+      "severity": "medium"
+    },
+    "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "220dfd0cb2ec7799": {
     "finding": {
       "claim": "issue n°280 : valid",
@@ -178,6 +205,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "57085d5e249881a1": {
+    "finding": {
+      "claim": "Le test j08b-008 vérifie la présence d'un message d'alerte de quota, mais le code de test utilise une regex qui semble ne pas correspondre aux libellés attendus ou aux conditions réelles d'affichage.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 78,
+          "line_start": 78,
+          "path": "shell/e2e/journeys/j08b/quotas-ui.spec.ts",
+          "quote": "await expect(page.getByText(/Seuil d'alerte atteint|quota atteint/i).first()).toBeVisible();"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Exécuter le test j08b-008 dans shell/e2e/journeys/j08b/quotas-ui.spec.ts",
+      "severity": "low"
+    },
+    "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "590b916d4f6ce65d": {
     "finding": {
       "claim": "issue n°283 : valid",
@@ -232,6 +286,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "6b74ee84b65006ac": {
+    "finding": {
+      "claim": "issue n°334 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "75238a0222251df4": {
     "finding": {
       "claim": "issue n°277 : valid",
@@ -260,6 +332,51 @@
       "severity": "low"
     },
     "first_seen": 1797965567.8155026,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "7de6b084ca0da0b4": {
+    "finding": {
+      "claim": "Le test j09-012 vérifie l'affichage de l'état d'une règle d'alerte, mais le test contient une assertion négative qui semble contradictoire avec le comportement attendu (ne pas contenir 'firing' alors que la règle est configurée pour déclencher).",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 44,
+          "line_start": 44,
+          "path": "shell/e2e/journeys/j09/alerts-ui.spec.ts",
+          "quote": "await expect(row).not.toContainText(\"firing\");"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Exécuter le test j09-012 dans shell/e2e/journeys/j09/alerts-ui.spec.ts",
+      "severity": "low"
+    },
+    "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "7f889e21061b708a": {
+    "finding": {
+      "claim": "issue n°273 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798123933.0914438,
     "human": null,
     "models": [],
     "notes": [
@@ -396,6 +513,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "bf168abd13268aa0": {
+    "finding": {
+      "claim": "issue n°272 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "cd326ac7a272626e": {
     "finding": {
       "claim": "issue n°322 : valid",
@@ -410,6 +545,34 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "cd455ab4d9545e01": {
+    "finding": {
+      "claim": "Le drill de restauration hebdomadaire est en échec constant (5 échecs consécutifs).",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 17,
+          "line_start": 17,
+          "path": "docs/revue/analyse-v1.0/06-deploiement-ops.md",
+          "quote": "| Drill de restauration hebdo | **5 échecs planifiés consécutifs** (02/11 → 30/11), dernier vert = dispatch manuel du 30/10 | `gh run list --workflow restore-drill.yml` |"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "gh run list --workflow restore-drill.yml",
+      "severity": "low"
+    },
+    "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"
