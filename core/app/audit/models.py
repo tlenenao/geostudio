@@ -30,6 +30,10 @@ class AuditLog(Base):
     object_id: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # REV-430 : contexte de la requête d'origine (NULL hors requête : jobs, CLI). Hors du hachage,
+    # comme le payload : l'IP est une donnée personnelle effacée avec le compte.
+    request_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
     # AUD-092 : chaîne de hachage par tenant, posée par app.audit.chain.seal (jamais à
     # l'écriture). Le hachage couvre qui/quoi/quand, PAS le payload (texte libre effaçable
     # au titre du RGPD, cf. compliance.service.anonymize_user).

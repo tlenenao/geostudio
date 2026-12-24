@@ -1839,6 +1839,17 @@
         "title": "BigQueryDsnPayload",
         "type": "object"
       },
+      "Body_backchannel_logout_v1_auth_backchannel_logout_post": {
+        "properties": {
+          "logout_token": {
+            "default": "",
+            "title": "Logout Token",
+            "type": "string"
+          }
+        },
+        "title": "Body_backchannel_logout_v1_auth_backchannel_logout_post",
+        "type": "object"
+      },
       "Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post": {
         "properties": {
           "token": {
@@ -18172,6 +18183,56 @@
         ],
         "x-experimental": true,
         "x-stability-level": "alpha"
+      }
+    },
+    "/v1/auth/backchannel-logout": {
+      "post": {
+        "description": "REV-423 : OIDC Back-Channel Logout 1.0. Appel\u00e9e par Keycloak (jamais par le shell), sans\njeton d'acc\u00e8s : seule la signature du `logout_token` fait foi. Inexistante en mode mock.",
+        "operationId": "backchannel_logout_v1_auth_backchannel_logout_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_backchannel_logout_v1_auth_backchannel_logout_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [],
+        "summary": "Backchannel Logout",
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/v1/basemaps": {

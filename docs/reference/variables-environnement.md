@@ -85,6 +85,7 @@ Source : `core/app/settings.py` (types, défauts) et `.env.example` (description
 | `CORE_NOTIFICATIONS_READ_RETENTION_DAYS` | `int` | `90` | Z02 : rétention (jours) des notifications in-app lues. Purge quotidienne à 03:57 ; 0 = sans limite. |
 | `CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS` | `int` | `365` | Z02 : rétention (jours) de toutes les notifications, lues ou non ; 0 = sans limite. |
 | `CORE_OIDC_AUDIENCE` | `str \| None` | `` | (non documentée) |
+| `CORE_OIDC_BACKCHANNEL_AUDIENCES` | `str` | `geostudio-shell` | REV-423 : clients Keycloak dont le cœur accepte les logout tokens (back-channel logout), virgules. |
 | `CORE_OIDC_GROUPS_CLAIM` | `str` | `groups` | Claim du jeton OIDC portant les groupes de l'annuaire (liste de chaînes), lu pour alimenter l'appartenance aux groupes du cœur via le mapping administré (ARC-24, ADR 0022). |
 | `CORE_OIDC_ISSUER` | `str \| None` | `` | (non documentée) |
 | `CORE_OIDC_JWKS_URL` | `str \| None` | `` | JWKS fetched from inside the core container, via the internal docker network — deliberately different from CORE_OIDC_ISSUER (which must match what a real browser's token actually carries as `iss`, i.e. the externally published port). |

@@ -4,7 +4,7 @@
 
 Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : schémas acceptés (`bearerAuth` = jeton OIDC, clé d'API ou jeton d'export ; `anonyme` = appel sans jeton accepté). **Privilège** : privilège de rôle exigé avant le handler ; « dans le handler » = contrôle conditionnel fait par le handler ou par le service partagé avec le MCP ; « — » = aucun privilège déclaré à l'export : la porte d'objet `can()` (propriétaire, partage, publication) décide, et le handler peut encore exiger un privilège qui dépend de l'objet (privilège du type d'item à l'écriture, `require_kind_privilege`). La porte d'objet s'ajoute partout où un objet est lu ou écrit.
 
-317 opérations.
+318 opérations.
 
 | Méthode | Chemin | Authentification | Privilège |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | DELETE | `/v1/api-keys/{key_id}` | bearerAuth | — |
 | POST | `/v1/app-exports` | bearerAuth | — |
 | GET | `/v1/app-exports/jobs/{job_id}` | bearerAuth | — |
+| POST | `/v1/auth/backchannel-logout` | anonyme | — |
 | GET | `/v1/basemaps` | bearerAuth | — |
 | POST | `/v1/basemaps` | bearerAuth | `settings.instance.manage` |
 | DELETE | `/v1/basemaps/{basemap_id}` | bearerAuth | `settings.instance.manage` |

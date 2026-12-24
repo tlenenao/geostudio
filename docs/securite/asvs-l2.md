@@ -168,7 +168,7 @@
 | V7.2.1 | conforme | Le cœur vérifie chaque jeton côté serveur : signature JWKS, aud, iss (`core/app/auth/dependency.py:310`) ; clés d'API vérifiées par condensat en base (`core/app/apikeys/service.py:142`) |
 | V7.2.2 | conforme | Sessions portées par des jetons OIDC émis à chaque connexion (`core/app/auth/dependency.py:304`) ; les clés d'API (`core/app/apikeys/service.py:58`) sont des accès de service expirables et révocables, pas des sessions interactives |
 | V7.2.3 | conforme | Seul jeton de référence, la clé d'API : secrets.token_urlsafe(32), 256 bits (`core/app/apikeys/service.py:58`), préfixe unique (`core/app/apikeys/models.py:26`) |
-| V7.2.4 | partiel | Chaque connexion refait un échange de code et produit de nouveaux jetons (`shell/src/auth/OidcAuthProvider.tsx:167`, response_type code) ; la déconnexion purge le stockage en mémoire et fait refuser par le cœur tout jeton émis avant elle (`core/app/auth/dependency.py:241`) ; mais une ré-authentification (prompt=login) ne met pas fin au jeton d'accès précédent, accepté jusqu'à son expiration (REV-423) |
+| V7.2.4 | partiel | Chaque connexion refait un échange de code et produit de nouveaux jetons (`shell/src/auth/OidcAuthProvider.tsx:167`, response_type code) ; la déconnexion purge le stockage en mémoire et fait refuser par le cœur tout jeton émis avant elle (`core/app/auth/dependency.py:241`) ; mais une ré-authentification (prompt=login) ne met pas fin au jeton d'accès précédent, accepté jusqu'à son expiration (REV-423) ; la déconnexion faite hors du shell est vue par le cœur (back-channel logout, `core/app/auth/backchannel.py:72`) |
 | V7.3.1 | conforme | Inactivité bornée à 1800 s (`deploy/keycloak/geostudio-realm.json:10`), jeton d'accès de 300 s ; décision et justification dans `docs/securite/authentification-et-sessions.md` |
 | V7.3.2 | conforme | Durée absolue bornée à 36000 s par ssoSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:11`), sessions hors ligne bornées à 60 jours (`deploy/keycloak/geostudio-realm.json:16`), réglages réappliqués aux instances existantes (`scripts/lib/common.sh:264`) (REV-421 fermé) |
 | V7.4.1 | conforme | La déconnexion termine la session Keycloak (signoutRedirect) après POST /v1/me/sign-out (`shell/src/auth/OidcAuthProvider.tsx:91`, `core/app/auth/routes.py:173`), qui pose users.tokens_valid_after : tout jeton dont iat est antérieur, ou sans iat, est refusé en 401 sur l'API REST (`core/app/auth/dependency.py:391`) et sur /mcp (`core/app/mcp/tools/identity.py:90`) ; `core/tests/test_auth.py` (REV-423) |
@@ -232,7 +232,7 @@
 | V10.5.2 | conforme | Le shell identifie l'utilisateur par le sub du profil (`shell/src/auth/OidcAuthProvider.tsx:20`), le cœur par sub (`core/app/auth/dependency.py:329`) |
 | V10.5.3 | conforme | authority préconfigurée ; le shell refuse un ID Token dont iss n'est pas l'autorité (`shell/src/auth/OidcAuthProvider.tsx:36`) ; le cœur vérifie iss du jeton d'accès (`core/app/auth/dependency.py:368`) (REV-422) |
 | V10.5.4 | conforme | Le shell refuse un ID Token dont aud ne contient pas client_id (`shell/src/auth/OidcAuthProvider.tsx:38`) : la session n'est alors pas authentifiée (`shell/src/auth/OidcAuthProvider.tsx:73`) (REV-422) |
-| V10.5.5 | non applicable | Pas de déconnexion back-channel OIDC côté RP : aucune URL backchannel.logout.url sur geostudio-shell (`deploy/keycloak/geostudio-realm.json:724`) ni dans le cœur |
+| V10.5.5 | conforme | Déconnexion back-channel OIDC prise en charge : Keycloak notifie `POST /v1/auth/backchannel-logout` (`deploy/keycloak/geostudio-realm.json:738`, `scripts/lib/common.sh:379`) ; le cœur vérifie signature RS256, iss, aud, events, absence de nonce, iat récent et sub avant de révoquer (`core/app/auth/backchannel.py:35`) ; `core/tests/test_backchannel_logout.py` (REV-423) |
 | V10.6.1 | conforme | Flux implicite désactivé (implicitFlowEnabled false, `deploy/keycloak/geostudio-realm.json:718`), le shell n'utilise que response_type code (`shell/src/auth/OidcAuthProvider.tsx:110`) |
 | V10.6.2 | conforme | oidc-client-ts envoie id_token_hint à signoutRedirect (`shell/src/auth/OidcAuthProvider.tsx:51`), redirections après déconnexion listées (`deploy/keycloak/geostudio-realm.json:728`) ; sans indice, Keycloak 26 demande confirmation |
 | V10.7.1 | partiel | Consentement imposé aux clients enregistrés dynamiquement (`deploy/keycloak/geostudio-realm.json:1509`), pas au client de première partie geostudio-shell (REV-415) |
@@ -327,7 +327,7 @@
 | Exigence | Statut | Preuve |
 |---|---|---|
 | V16.1.1 | conforme | Inventaire des couches, événements, formats, stockage, accès et rétention (`docs/securite/journalisation.md:6`), rétention de l'audit réglable (`core/app/audit/retention.py:22`) (REV-429) |
-| V16.2.1 | partiel | audit_log porte qui, quoi et quand (`core/app/audit/models.py:28`, `core/app/audit/models.py:35`), événements de sécurité avec acteur, IP et request_id (`core/app/observability.py:54`) ; audit_log toujours sans IP source ni request_id (REV-430) |
+| V16.2.1 | conforme | audit_log porte qui, quoi et quand (`core/app/audit/models.py:28`, `core/app/audit/models.py:35`), ainsi que le request_id et l'IP de la requête d'origine (`core/app/audit/writer.py:29`, colonnes de la migration 0334), hors hachage et effacés avec le compte (IP) ; événements de sécurité avec acteur, IP et request_id (`core/app/observability.py:54`) ; `core/tests/test_audit_request_context.py` (REV-430) |
 | V16.2.2 | conforme | audit_log horodaté en UTC (`core/app/audit/models.py:12`), logs JSON en UTC ISO 8601 suffixé Z (`core/app/observability.py:138`), synchronisation NTP de l'hôte documentée (`docs/securite/journalisation.md:32`) (REV-429) |
 | V16.2.3 | conforme | Destinations inventoriées (`docs/securite/journalisation.md:6`) : stdout, OTLP, audit_log, seau S3 de conformité, événements Keycloak (REV-429) |
 | V16.2.4 | conforme | Une ligne JSON par log avec trace et requête (`core/app/observability.py:94`), export OTLP vers Loki (`core/app/observability.py:152`) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 179 |
-| partiel | 39 |
+| conforme | 181 |
+| partiel | 38 |
 | non conforme | 3 |
-| non applicable | 32 |
+| non applicable | 31 |
 | total | 253 |

@@ -4372,6 +4372,11 @@ def test_realm_clients_and_tokens_are_hardened():
         assert "*" not in client.get("attributes", {}).get("post.logout.redirect.uris", "")
     shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
     assert shell["redirectUris"] == ["http://localhost:8300/"]
+    # REV-423 : Keycloak notifie le cœur (réseau interne) des déconnexions hors du shell.
+    assert (
+        shell["attributes"]["backchannel.logout.url"]
+        == "http://core:8200/v1/auth/backchannel-logout"
+    )
     assert not REV421_SHELL_SCOPES_OUT & set(shell["optionalClientScopes"])
     common = (REPO / "scripts/lib/common.sh").read_text()
     for knob in (

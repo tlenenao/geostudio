@@ -119,6 +119,9 @@ class Settings(BaseSettings):
     core_oidc_issuer: str | None = None
     core_oidc_audience: str | None = None
     core_oidc_jwks_url: str | None = None
+    # REV-423 : `aud` accepté d'un logout token (OIDC Back-Channel Logout 1.0) = clients dont
+    # Keycloak notifie la déconnexion (liste séparée par des virgules).
+    core_oidc_backchannel_audiences: str = "geostudio-shell"
     core_identity_sync_client_secret: str | None = None  # SEC-05 : vide = synchro coupée
     core_oidc_groups_claim: str = "groups"
     core_mcp_audience: str = "geostudio-mcp"

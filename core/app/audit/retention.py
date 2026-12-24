@@ -33,6 +33,8 @@ def row_to_dict(row: AuditLog) -> dict:
         "objectType": row.object_type,
         "objectId": row.object_id,
         "payload": row.payload,
+        "requestId": row.request_id,
+        "ip": row.ip,
         "createdAt": row.created_at.isoformat(),
         "chainSeq": row.chain_seq,
         "prevHash": row.prev_hash,
