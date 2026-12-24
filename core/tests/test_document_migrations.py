@@ -178,3 +178,56 @@ def test_free_dicts_shaped_like_widgets_are_not_pruned():
     )
     assert doc["layout"]["items"][0]["props"] == {}
     assert doc["params"] == free and doc["extension"]["props"]["nested"] == free
+
+
+def test_legacy_dead_subform_keys_are_dropped():
+    """REV-530 : FormField/CalculatedColumn/Tab/option à extra=forbid, clés mortes retirées."""
+    layout = {
+        "type": "grid",
+        "items": [
+            {
+                "id": "f1",
+                "widget": "form",
+                "x": 0,
+                "y": 0,
+                "w": 2,
+                "h": 2,
+                "props": {
+                    "fields": [
+                        {
+                            "name": "a",
+                            "type": "text",
+                            "legacy": 1,
+                            "options": [{"value": "x", "label": "X", "old": 1}],
+                        }
+                    ]
+                },
+            },
+            {
+                "id": "t1",
+                "widget": "table",
+                "x": 0,
+                "y": 2,
+                "w": 2,
+                "h": 2,
+                "props": {"columns": ["c", {"label": "L", "expr": "1", "old": 1}]},
+            },
+            {
+                "id": "k1",
+                "widget": "tabs",
+                "x": 0,
+                "y": 4,
+                "w": 2,
+                "h": 2,
+                "props": {"tabs": [{"id": "a", "label": "A", "items": [], "old": 1}]},
+            },
+        ],
+    }
+    out = upgrade_document({"kind": "app", "layout": layout})
+    f, t, k = out["layout"]["items"]
+    assert f["props"]["fields"] == [
+        {"name": "a", "type": "text", "options": [{"value": "x", "label": "X"}]}
+    ]
+    assert t["props"]["columns"] == ["c", {"label": "L", "expr": "1"}]
+    assert k["props"]["tabs"] == [{"id": "a", "label": "A", "items": []}]
+    BuilderConfig.model_validate(out)
