@@ -132,7 +132,15 @@ else
   fi
   rc=0
   backup_out="$(mktemp)"
-  docker compose run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
+  # Le script de sauvegarde est celui de CE checkout (déjà approuvé par l'opérateur qui lance la
+  # montée), monté sur l'image N-1 qui n'embarque que l'ancien : celui de v0.2.x exige
+  # KEYCLOAK_ADMIN (retiré du compose, S02) et ignore le client `geostudio-automation`.
+  # Les outils (pg_dump, mc, age, jq, curl) sont ceux de l'image N-1 ; pas d'image N tirée avant
+  # la vérification cosign.
+  docker compose run --rm --no-deps \
+    -v "$PWD/deploy/backup/backup.sh:/usr/local/bin/backup.sh:ro" \
+    -v "$PWD/deploy/backup/buckets.sh:/usr/local/bin/buckets.sh:ro" \
+    --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
   BACKUP_NAME="$(sed -n 's|.*archive chiffrée: .*/||p' "$backup_out" | tail -n 1)"
   rm -f "$backup_out"
   : "${BACKUP_NAME:=inconnue}"
