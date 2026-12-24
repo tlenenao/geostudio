@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // SHELL-10 : une prop de widget se lit typée (WidgetPropsOf<"x">), pas par coercition. Le nombre
-// de `String(props.`/`Number(props.`/`Boolean(props.` par fichier ne peut ni croître ni apparaître.
+// de `String(props.`/`Number(props.`/`Boolean(props.` par fichier ne peut ni croître ni apparaître
+// (REV-467 a : tout shell/src, plus seulement builder/widgets ; renderers/dom lit des props non typées
+// par nature, il est donc sous cliquet à son niveau actuel).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
-const DIR = "src/builder/widgets";
+const DIR = "src";
 function counts(): Record<string, number> {
   const out: Record<string, number> = {};
-  // récursif : le widget formulaire vit dans widgets/form/ (SHELL-16)
   for (const e of readdirSync(DIR, { recursive: true, encoding: "utf8" })) {
-    if (!e.endsWith(".tsx") || e.endsWith(".test.tsx")) continue;
+    if (!/\.tsx?$/.test(e) || /\.test\.tsx?$/.test(e) || e.startsWith("api/generated/")) continue;
     const f = join(DIR, e).replaceAll("\\", "/");
     const n = (readFileSync(f, "utf8").match(/\b(String|Number|Boolean)\(props(\?\.|\.|\[)/g) ?? [])
       .length;
