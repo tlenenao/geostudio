@@ -215,6 +215,23 @@ def _capture(core_db, tables: list[str]) -> dict[str, list[dict]]:
                 text("DELETE FROM pg_statistic WHERE starelid = ANY(CAST(:t AS regclass[]))"),
                 {"t": [f'"{t}"' for t in tables]},
             )
+            # create_all pose les index d'une table dans l'ordre d'un set (variable d'un process à
+            # l'autre) ; à coût égal (deux index au même préfixe), le planificateur départage par
+            # OID : le plan dépendait de la base. Index recréés par ordre de nom, même transaction.
+            indexes = conn.execute(
+                text(
+                    "SELECT i.indexrelid::regclass::text, pg_get_indexdef(i.indexrelid) "
+                    "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                    "WHERE i.indrelid = ANY(CAST(:t AS regclass[])) AND NOT EXISTS "
+                    "(SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid) "
+                    "ORDER BY c.relname"
+                ),
+                {"t": [f'"{t}"' for t in tables]},
+            ).all()
+            for name, _ in indexes:
+                conn.exec_driver_sql(f"DROP INDEX {name}")
+            for _, ddl in indexes:
+                conn.exec_driver_sql(ddl)
             ctx = _seed(s)
             conn.execute(text("ANALYZE"))
             conn.execute(text("SET LOCAL enable_seqscan = off"))
