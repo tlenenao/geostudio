@@ -30,7 +30,7 @@ RUN git clone --depth 1 --branch "${MC_RELEASE}" https://github.com/minio/mc . \
     && CGO_ENABLED=0 GOARCH="${TARGETARCH}" go build -trimpath -tags kqueue \
          --ldflags "$(go run buildscripts/gen-ldflags.go)" -o /out/mc
 
-FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache postgresql16-client age curl jq bash tzdata python3
 COPY --from=mc-build /out/mc /usr/local/bin/mc
 RUN /usr/local/bin/mc --version
