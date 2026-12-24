@@ -73,8 +73,8 @@ du code.
 
 | Sous-point | Verdict |
 |---|---|
-| (a) cliquet de coercions limité à `builder/widgets/` | rattaché : Q06 (parité DTO, resserrage des types) et Q11 côté cœur. |
-| (b) regex de `check-dto-parity.mjs` trop large | rattaché : Q06. |
+| (a) cliquet de coercions limité à `builder/widgets/` | **fermé 2026-12-25** (lot 3) : cliquet étendu à tout `shell/src` ; reste Q11 côté cœur, sans objet pour ce point. |
+| (b) regex de `check-dto-parity.mjs` trop large | **fermé 2026-12-25** (lot 3) : limitée aux assertions nommées. |
 | (c) repli `unsupported()` local à `DesktopItemClient` | fermé pour la factorisation (`partialItemClient`, SHELL-08) ; **corrigé Q16** pour le message : `desktop.unsupported` traduit (il restait en français codé en dur). |
 | (d) lien RGAA absent de `/sites`, `/embed`, `/collect` | **corrigé Q16** pour `/sites/:slug` et `/collect/:token` (`AccessibilityLink`) ; **rejeté** pour `/embed` : page rendue dans l'iframe d'un site tiers, dont la déclaration d'accessibilité couvre la page hôte ; un lien y naviguerait dans l'iframe. **Décision à valider par Tanguy.** |
 
