@@ -4625,3 +4625,21 @@ def test_shell_bundle_carries_no_gcp_service_account_literal():
         if re.search(r'"type":\s*"service_account"', p.read_text()) and "test" not in p.name
     ]
     assert offenders == [], offenders
+
+
+def test_keycloak_move_script_hands_the_data_volume_back_to_uid_1000():
+    """REV-458 : `run -u 0` monte keycloak-data ; ce que root y crée doit être rendu à 1000:0
+    sur toute sortie (trap EXIT), sinon keycloak ne relit plus son volume."""
+    script = (REPO / "scripts/keycloak-move-db.sh").read_text()
+    assert "-u 0" in script
+    trap = next(ln for ln in script.splitlines() if ln.startswith("trap "))
+    assert "fix_owner" in trap and "EXIT" in trap
+    body = script.split("fix_owner() {")[1].split("\n}\n")[0]
+    assert "chown 1000:0" in body and "/opt/keycloak/data" in body and "-writable" in body
+
+
+def test_stack_smoke_probes_trace_and_cl_te_framing():
+    """REV-436 : TRACE -> 405 et Content-Length + Transfer-Encoding -> 400 sur shell et cœur."""
+    smoke = (REPO / "scripts/ci/stack-smoke.sh").read_text()
+    assert "-X TRACE" in smoke and "(405 attendu)" in smoke
+    assert "Transfer-Encoding: chunked" in smoke and "(400 attendu)" in smoke
