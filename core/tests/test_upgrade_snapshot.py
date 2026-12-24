@@ -252,6 +252,11 @@ def test_cli_exit_codes_and_versioned_exemptions(pg_engine, schema, tmp_path, te
     allow.write_text(json.dumps({"tables": {"items": {"version": "v1", "reason": "migration"}}}))
     assert us.load_exemptions(allow, "v1") == {"items"}
     assert us.load_exemptions(allow, "v2") == set()
+    allow.write_text(json.dumps({"tables": {"items": {"version": ["v1", "edge"], "reason": "m"}}}))
+    assert us.load_exemptions(allow, "edge") == {"items"}
+    assert us.load_exemptions(allow, "v1") == {"items"}
+    assert us.load_exemptions(allow, "v2") == set()
+    allow.write_text(json.dumps({"tables": {"items": {"version": "v1", "reason": "migration"}}}))
     r = subprocess.run(
         [sys.executable, script, "verify", dsn, str(tmp_path / "b.json"), "--allow", str(allow)],
         capture_output=True, text=True, cwd=cwd,
