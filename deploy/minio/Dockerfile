@@ -17,6 +17,12 @@ FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:ea47ee45f1284d60f9cc0
 ARG MINIO_RELEASE
 ARG MINIO_COMMIT
 ARG TARGETARCH
+# SEC-11 : la release 2025-10-15 (dernière publiée, vérifié) embarque grpc 1.72.0 (CVE-2026-33186,
+# corrigé en 1.79.3) et amqp091-go 1.10.0 (CVE-2026-77405/77408/77411, corrigés en 1.13.0). Aucune
+# release amont ne les corrige : on relève ces deux modules avant compilation. À retirer dès qu'une
+# release MinIO les embarque.
+ARG GRPC_VERSION=1.79.3
+ARG AMQP091_VERSION=1.13.0
 WORKDIR /src
 # MINIO_RELEASE=RELEASE (variable d'environnement lue par
 # buildscripts/gen-ldflags.go, distincte de l'ARG Docker de même nom
@@ -30,6 +36,8 @@ WORKDIR /src
 # buildscripts/gen-ldflags.go.
 RUN git clone --depth 1 --branch "${MINIO_RELEASE}" https://github.com/minio/minio . \
     && test "$(git rev-parse HEAD)" = "${MINIO_COMMIT}" \
+    && go get google.golang.org/grpc@v${GRPC_VERSION} \
+               github.com/rabbitmq/amqp091-go@v${AMQP091_VERSION} \
     && MINIO_RELEASE=RELEASE CGO_ENABLED=0 GOARCH="${TARGETARCH}" \
        go build -tags kqueue -trimpath \
        --ldflags "$(MINIO_RELEASE=RELEASE go run buildscripts/gen-ldflags.go)" \
