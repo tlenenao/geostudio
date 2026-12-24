@@ -2062,6 +2062,24 @@ def test_shell_nginx_serves_the_sandbox_without_framing_headers():
     assert "/etc/nginx/snippets/security-headers-sandbox.conf" in dockerfile
 
 
+def test_embed_location_only_matches_jwt_shaped_tokens_and_closes_on_core_failure():
+    """REV-570 : le jeton est un JWT (3 segments base64url) ; `.` et `..` ne matchent pas.
+    REV-569 : un statut inattendu du cœur (auth_request => 500) tombe sur une page fermée."""
+    conf = (REPO / "shell" / "nginx.conf").read_text()
+    m = re.search(r"location ~ \^/embed/\(\?<gs_embed_token>(.+?)\)/\?\$ \{", conf)
+    assert m, "location regex de /embed/ introuvable"
+    jwt = re.compile(m.group(1))
+    assert jwt.fullmatch("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_x")
+    for bad in (".", "..", "a.b", "a..c", "...", "a.b.c.d", "a.b.c~"):
+        assert not jwt.fullmatch(bad), bad
+    embed = conf[conf.index("location ~ ^/embed/") :]
+    embed = embed[: embed.index("\n  }\n")]
+    assert "error_page 500 = @embed_closed;" in embed
+    closed = conf.split("location @embed_closed {")[1].split("}")[0]
+    assert "frame-ancestors 'none'" in closed and "X-Frame-Options DENY" in closed
+    assert "return 503;" in closed
+
+
 def test_embed_csp_comes_from_the_core_through_nginx():
     """P10/SEC-17 : `location` de /embed/:token → `auth_request` vers la route
     `frame-policy` du cœur ; frame-ancestors du lien en CSP séparée (toujours
