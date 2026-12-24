@@ -158,6 +158,8 @@ it("annonce les correctifs ignorés au lieu de fermer en silence", async () => {
   const onDone = renderIt(client);
   await userEvent.click(await screen.findByRole("button", { name: "Appliquer (1)" }));
   expect(await screen.findByRole("status")).toHaveTextContent(/1 ignoré/);
+  // REV-506 : le résultat est affiché, un second clic ne doit pas réappliquer.
+  expect(screen.getByRole("button", { name: /Appliquer/ })).toBeDisabled();
   expect(onDone).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
   expect(onDone).toHaveBeenCalled();
