@@ -43,3 +43,13 @@ test("lève pour text-black isolée", () => {
   div.innerHTML = '<button class="text-black">non</button>';
   expect(() => expectTokenizedClasses(div)).toThrow(/codée en dur/);
 });
+
+// G3 (refonte UI) : jumelle de check-raw-colors — `outline-blue-500` (GridCanvas) passait.
+test.each(["outline-blue-500", "divide-gray-200", "placeholder-slate-400", "accent-teal-600"])(
+  "lève pour %s isolée",
+  (cls) => {
+    const div = document.createElement("div");
+    div.innerHTML = `<div class="${cls}">non</div>`;
+    expect(() => expectTokenizedClasses(div)).toThrow(/codée en dur/);
+  },
+);

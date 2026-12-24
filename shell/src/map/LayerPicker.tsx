@@ -252,7 +252,7 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
           />
           <NativeSelect
             aria-label={t("layerPicker.deckTypeAria")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+            className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
             value={deckType}
             onChange={(e) => setDeckType(e.target.value as "heatmap" | "hexbin" | "column")}
           >

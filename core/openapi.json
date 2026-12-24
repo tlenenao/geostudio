@@ -33,6 +33,64 @@
         "title": "A11y",
         "type": "object"
       },
+      "AccentPalette": {
+        "additionalProperties": false,
+        "description": "Palette d'accent compl\u00e8te (primitive `brand` du contrat).",
+        "properties": {
+          "100": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "100",
+            "type": "string"
+          },
+          "300": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "300",
+            "type": "string"
+          },
+          "400": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "400",
+            "type": "string"
+          },
+          "600": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "600",
+            "type": "string"
+          },
+          "700": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "700",
+            "type": "string"
+          },
+          "900": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "900",
+            "type": "string"
+          }
+        },
+        "required": [
+          "100",
+          "300",
+          "400",
+          "600",
+          "700",
+          "900"
+        ],
+        "title": "AccentPalette",
+        "type": "object"
+      },
       "AddMemberRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4900,6 +4958,7 @@
           "bbox_must_be_minx_miny_maxx_maxy",
           "body_too_large",
           "bookmark_not_found",
+          "brand_not_found",
           "bucket_split_bins_are_not_supported_for_arcgis_sourced_datasets",
           "cannot_disable_your_own_account",
           "cannot_grant_privileges_you_do_not_hold",
@@ -9933,6 +9992,176 @@
         "title": "NavWidgetProps",
         "type": "object"
       },
+      "NeutralPalette": {
+        "additionalProperties": false,
+        "description": "Palette neutre compl\u00e8te (primitive `neutral`) : surfaces, encres, filets.",
+        "properties": {
+          "0": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "0",
+            "type": "string"
+          },
+          "100": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "100",
+            "type": "string"
+          },
+          "1000": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "1000",
+            "type": "string"
+          },
+          "150": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "150",
+            "type": "string"
+          },
+          "200": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "200",
+            "type": "string"
+          },
+          "25": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "25",
+            "type": "string"
+          },
+          "300": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "300",
+            "type": "string"
+          },
+          "400": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "400",
+            "type": "string"
+          },
+          "50": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "50",
+            "type": "string"
+          },
+          "500": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "500",
+            "type": "string"
+          },
+          "550": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "550",
+            "type": "string"
+          },
+          "600": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "600",
+            "type": "string"
+          },
+          "700": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "700",
+            "type": "string"
+          },
+          "75": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "75",
+            "type": "string"
+          },
+          "800": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "800",
+            "type": "string"
+          },
+          "820": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "820",
+            "type": "string"
+          },
+          "840": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "840",
+            "type": "string"
+          },
+          "860": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "860",
+            "type": "string"
+          },
+          "900": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "900",
+            "type": "string"
+          },
+          "950": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "950",
+            "type": "string"
+          }
+        },
+        "required": [
+          "0",
+          "25",
+          "50",
+          "75",
+          "100",
+          "150",
+          "200",
+          "300",
+          "400",
+          "500",
+          "550",
+          "600",
+          "700",
+          "800",
+          "820",
+          "840",
+          "860",
+          "900",
+          "950",
+          "1000"
+        ],
+        "title": "NeutralPalette",
+        "type": "object"
+      },
       "NextRunResponse": {
         "properties": {
           "nextRun": {
@@ -14221,6 +14450,96 @@
           "title"
         ],
         "title": "TemplateInstanceRequest",
+        "type": "object"
+      },
+      "TenantBrand": {
+        "additionalProperties": false,
+        "description": "Document d\u00e9claratif de marque d'un tenant (sous-ensemble typ\u00e9 du contrat de look).",
+        "properties": {
+          "accent": {
+            "$ref": "#/components/schemas/AccentPalette"
+          },
+          "density": {
+            "default": "standard",
+            "enum": [
+              "compact",
+              "standard",
+              "spacious"
+            ],
+            "title": "Density",
+            "type": "string"
+          },
+          "fontDisplay": {
+            "default": "archivo",
+            "enum": [
+              "archivo",
+              "plex-sans",
+              "plex-mono",
+              "system-sans",
+              "system-serif",
+              "system-rounded"
+            ],
+            "title": "Fontdisplay",
+            "type": "string"
+          },
+          "fontUi": {
+            "default": "archivo",
+            "enum": [
+              "archivo",
+              "plex-sans",
+              "plex-mono",
+              "system-sans",
+              "system-serif",
+              "system-rounded"
+            ],
+            "title": "Fontui",
+            "type": "string"
+          },
+          "motion": {
+            "default": "standard",
+            "enum": [
+              "brisk",
+              "standard",
+              "gentle"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "neutral": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeutralPalette"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radius": {
+            "default": "standard",
+            "enum": [
+              "sharp",
+              "standard",
+              "rounded"
+            ],
+            "title": "Radius",
+            "type": "string"
+          },
+          "shadow": {
+            "default": "standard",
+            "enum": [
+              "flat",
+              "standard",
+              "pronounced"
+            ],
+            "title": "Shadow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accent"
+        ],
+        "title": "TenantBrand",
         "type": "object"
       },
       "TenantLimitsBody": {
@@ -31409,6 +31728,62 @@
         ]
       }
     },
+    "/v1/looks/tenant-{tenant_id}.css": {
+      "get": {
+        "operationId": "get_tenant_look_css_v1_looks_tenant__tenant_id__css_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [],
+        "summary": "Get Tenant Look Css",
+        "tags": [
+          "looks"
+        ]
+      }
+    },
     "/v1/map-icons": {
       "get": {
         "operationId": "list_map_icons_v1_map_icons_get",
@@ -39805,6 +40180,205 @@
         "tags": [
           "templates"
         ]
+      }
+    },
+    "/v1/tenant/brand": {
+      "delete": {
+        "operationId": "delete_tenant_brand_v1_tenant_brand_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete Tenant Brand",
+        "tags": [
+          "tenant"
+        ],
+        "x-required-privilege": "tenant.brand.manage"
+      },
+      "get": {
+        "operationId": "get_tenant_brand_v1_tenant_brand_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantBrand"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Tenant Brand",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "put": {
+        "operationId": "put_tenant_brand_v1_tenant_brand_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantBrand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantBrand"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Put Tenant Brand",
+        "tags": [
+          "tenant"
+        ],
+        "x-required-privilege": "tenant.brand.manage"
       }
     },
     "/v1/terrain3d/uploads": {

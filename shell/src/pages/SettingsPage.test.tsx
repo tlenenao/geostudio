@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -11,6 +11,7 @@ import { ItemClientProvider } from "../api/ItemClientProvider";
 import { ConfigProvider } from "../ConfigContext";
 import type { AppConfig } from "../config";
 import { SettingsPage } from "./SettingsPage";
+import { loadTenantLook } from "../lib/theme";
 
 // Radix (kit : Checkbox) appelle ResizeObserver, absent de jsdom : stub local au fichier.
 beforeEach(() => {
@@ -188,5 +189,73 @@ test("AUD-019 : choisir English mémorise la préférence et recharge", async ()
   } finally {
     Object.defineProperty(window, "location", { configurable: true, value: original });
     localStorage.removeItem("gs.locale");
+  }
+});
+
+test("refonte UI T8 : look, ambiance, densité et animations s'appliquent et se mémorisent", async () => {
+  mockMe();
+  mockPreference("all");
+  renderPage();
+  const html = document.documentElement;
+  try {
+    const looks = await screen.findByRole("radiogroup", { name: "Look" });
+    // Un aperçu par look, rendu par le look lui-même (data-look sur le sous-arbre), une fois sa
+    // feuille chargée à la demande (lib/theme.ts, LOOK_SHEETS).
+    await waitFor(() => {
+      for (const radio of within(looks).getAllByRole("radio"))
+        expect(looks.querySelector(`[data-look="${radio.getAttribute("value")}"]`)).not.toBeNull();
+    });
+    expect(within(looks).getAllByRole("radio")).toHaveLength(4);
+    expect(within(looks).getByRole("radio", { name: "Bento (par défaut)" })).toBeChecked();
+    await userEvent.click(within(looks).getByRole("radio", { name: "Terroir" }));
+    expect(html.dataset.look).toBe("terroir");
+    expect(localStorage.getItem("gs-look")).toBe("terroir");
+    // L'héritage reste sélectionnable.
+    await userEvent.click(within(looks).getByRole("radio", { name: "GeoStudio classique" }));
+    expect(html.dataset.look).toBe("geostudio");
+
+    await userEvent.click(screen.getByRole("radio", { name: "Sombre" }));
+    expect(html.dataset.theme).toBe("dark");
+    await userEvent.click(screen.getByRole("radio", { name: "Compacte" }));
+    expect(html.dataset.density).toBe("compact");
+    expect(localStorage.getItem("gs-density")).toBe("compact");
+    await userEvent.click(screen.getByRole("radio", { name: "Réduites" }));
+    expect(html.dataset.motion).toBe("reduced");
+    // Revenir au défaut retire l'attribut (la feuille générée reprend la main).
+    await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
+    expect(html.hasAttribute("data-density")).toBe(false);
+  } finally {
+    localStorage.clear();
+    for (const a of ["data-look", "data-theme", "data-density", "data-motion"])
+      html.removeAttribute(a);
+  }
+});
+
+test("T14 : la marque du tenant, une fois chargée, est un choix du look et le défaut", async () => {
+  mockMe();
+  mockPreference("all");
+  renderPage();
+  const html = document.documentElement;
+  try {
+    const looks = await screen.findByRole("radiogroup", { name: "Look" });
+    expect(within(looks).queryByRole("radio", { name: /Marque de l'organisation/ })).toBeNull();
+    act(() => {
+      loadTenantLook("https://core.test", "t1");
+      document.head.querySelector("link[data-gs-tenant-look]")!.dispatchEvent(new Event("load"));
+    });
+    const tenant = within(looks).getByRole("radio", { name: /Marque de l'organisation/ });
+    expect(tenant).toBeChecked();
+    expect(looks.querySelector('[data-look="tenant-t1"]')).not.toBeNull();
+    expect(html.dataset.look).toBe("tenant-t1");
+    await userEvent.click(within(looks).getByRole("radio", { name: "Nordique" }));
+    expect(html.dataset.look).toBe("nordique");
+    await userEvent.click(tenant);
+    expect(html.dataset.look).toBe("tenant-t1");
+    expect(localStorage.getItem("gs-look")).toBeNull();
+  } finally {
+    act(() => loadTenantLook("https://core.test", null));
+    localStorage.clear();
+    for (const a of ["data-look", "data-theme", "data-density", "data-motion"])
+      html.removeAttribute(a);
   }
 });

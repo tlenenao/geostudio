@@ -33,6 +33,7 @@ const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/admin/compliance", "docTitle.adminCompliance"],
   ["/admin/infrastructure", "docTitle.adminInfrastructure"],
   ["/admin/copilot", "docTitle.adminCopilot"],
+  ["/admin/brand", "docTitle.adminBrand"],
   ["/internal/kit-gallery", "docTitle.kitGallery"],
   ["/activity", "docTitle.activity"],
   ["/settings", "docTitle.settings"],

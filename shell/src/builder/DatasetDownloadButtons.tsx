@@ -12,14 +12,12 @@ import {
 import { t } from "../i18n";
 import "../i18n/domains/admin";
 
-// Tokens sémantiques --gs-* globaux (tokens.css, importé sans condition
-// par index.css) — pas les variables --gs-color-* propres au Theme d'une
-// app (builder/theme.ts, posées uniquement sur le conteneur racine
-// d'AppRenderer). Ce composant est réutilisé à la fois dans un
+// Tokens sémantiques --gs-* (définis par le look à la racine du document, et
+// rebranchés sur le Theme de l'app par builder/theme.ts sur le conteneur
+// racine d'AppRenderer). Ce composant est réutilisé à la fois dans un
 // AppRenderer thémé (widget DatasetCard) et hors de toute racine de thème
-// (chrome de DatasetPage) : ces deux jeux de variables sont distincts et
-// ne se recouvrent pas, donc les tokens sémantiques du studio (text-ink-2,
-// border-rule, bg-sunken…) résolvent correctement dans les deux contextes.
+// (chrome de DatasetPage) : les tokens sémantiques (text-ink-2, border-rule,
+// bg-sunken…) résolvent correctement dans les deux contextes.
 export function DatasetDownloadButtons({
   collectionId,
   featureCount,

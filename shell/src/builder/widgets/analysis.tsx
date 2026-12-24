@@ -243,7 +243,7 @@ export function registerAnalysisWidget(): void {
     Component: ({ ctx }) =>
       // En édition, aucun appel réseau : simple repère visuel.
       ctx.mode === "edit" ? (
-        <p className="text-sm text-[var(--gs-color-text)]">{t("widgetAnalysis.editHint")}</p>
+        <p className="text-sm text-text">{t("widgetAnalysis.editHint")}</p>
       ) : (
         <AnalysisPanel />
       ),

@@ -31,7 +31,7 @@ export function Segmented({
         <ToggleGroupPrimitive.Item
           key={option.value}
           value={option.value}
-          className="rounded-sm px-3 py-1 text-sm text-ink data-[state=on]:bg-accent data-[state=on]:text-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="rounded-sm px-3 py-1 text-sm text-ink data-[state=on]:bg-accent data-[state=on]:text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {option.label}
         </ToggleGroupPrimitive.Item>

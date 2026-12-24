@@ -6,6 +6,7 @@ DELETE /v1/harvest/sources/{source_id} admin.harvest.manage
 DELETE /v1/relations/{relation_id} data.manage
 DELETE /v1/roles/{role_id} admin.roles.manage
 DELETE /v1/secrets/{secret_id} anyOf:admin.secrets.manage,automation.secrets.manage
+DELETE /v1/tenant/brand tenant.brand.manage
 GET /v1/admin/api-keys admin.users.manage
 GET /v1/admin/usage settings.instance.manage
 GET /v1/collections/candidates admin.collections.manage
@@ -62,3 +63,4 @@ POST /v1/xlsform/import data.manage
 PUT /v1/admin/usage/limits admin.quotas.manage
 PUT /v1/copilot/llm-settings settings.instance.manage
 PUT /v1/secrets/{secret_id} anyOf:admin.secrets.manage,automation.secrets.manage
+PUT /v1/tenant/brand tenant.brand.manage

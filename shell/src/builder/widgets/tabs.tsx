@@ -102,7 +102,7 @@ export function registerTabsWidget(): void {
             <button
               type="button"
               aria-label={t("widgetTabs.addTabAria")}
-              className="h-9 rounded-md border border-rule px-2 text-sm"
+              className="h-control rounded-md border border-rule px-2 text-sm"
               onClick={addTab}
             >
               {t("widgetTabs.addTab")}
@@ -134,7 +134,7 @@ export function registerTabsWidget(): void {
       if (ctx.mode === "edit") {
         return (
           <div className="flex h-full flex-col">
-            <div className="flex gap-1 border-b border-[var(--gs-color-border)] p-1 text-xs">
+            <div className="flex gap-1 border-b border-border p-1 text-xs">
               {tabs.map((t) => (
                 <span key={t.id} className="px-2 py-1">
                   {t.label}
@@ -167,7 +167,7 @@ export function registerTabsWidget(): void {
 
       return (
         <div className="flex h-full flex-col">
-          <div className="flex gap-1 border-b border-[var(--gs-color-border)] p-1 text-xs">
+          <div className="flex gap-1 border-b border-border p-1 text-xs">
             {tabs.map((t) => (
               // gs-raw-color-ok (SP-B12c grounding) : text-white reste ici volontairement, même
               // convention que widgets/index.tsx (bouton) et form.tsx (bouton
@@ -176,7 +176,7 @@ export function registerTabsWidget(): void {
               <button
                 key={t.id}
                 type="button"
-                className={`rounded px-2 py-1 ${t.id === active.id ? "bg-[var(--gs-color-primary)] text-white" : ""}`} // gs-raw-color-ok: cf. commentaire ci-dessus
+                className={`rounded px-2 py-1 ${t.id === active.id ? "bg-primary text-white" : ""}`} // gs-raw-color-ok: cf. commentaire ci-dessus
                 onClick={() => setActiveId(t.id)}
               >
                 {t.label}

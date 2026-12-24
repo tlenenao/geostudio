@@ -31,7 +31,7 @@ export function ColorField({
           setText(e.target.value);
           onValueChange(e.target.value);
         }}
-        className="h-9 w-9 cursor-pointer rounded-md border border-control bg-surface p-0.5"
+        className="h-control w-control cursor-pointer rounded-md border border-control bg-surface p-0.5"
       />
       <Input
         aria-label={ariaLabel}

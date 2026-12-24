@@ -4,8 +4,8 @@
 import { registerMessages } from "../index";
 
 export const admin = {
-  // UsagePage (/tasks) — journal d'activité (audit_log en lecture), pas un
-  // tableau de bord de supervision temps réel des jobs (SP-47 §7)
+  // UsagePage (/tasks) — journal d'activité (audit_log en lecture), pas un tableau de bord
+  // de supervision temps réel des jobs (SP-47 §7)
   "usage.detail": "Détail",
   "usage.activityTitle": "Activité",
   "usage.myTasks": "Mes tâches récentes",
@@ -78,10 +78,10 @@ export const admin = {
   "roles.privilege.dataViewSensitive": "Voir les champs sensibles",
   "roles.privilege.adminQuotasManage": "Modifier les plafonds (quotas) du tenant",
   "roles.privilege.adminItemsModerate": "Dépublier un item publié par autrui (modération)",
+  "roles.privilege.tenantBrandManage": "Gérer la marque (identité visuelle) du tenant",
   "roles.privilege.itemsPublish": "Publier un item (public ou catalogue)",
-  // Repli défensif quand /roles/catalog renvoie une labelKey absente de ce
-  // catalogue (dérive cœur/shell) — jamais une case à cocher sans libellé
-  // ni aria-label (REV-064).
+  // Repli défensif quand /roles/catalog renvoie une labelKey absente de ce catalogue
+  // (dérive cœur/shell) — jamais une case à cocher sans libellé ni aria-label (REV-064).
   "roles.privilege.unknown": "Privilège inconnu",
   "roles.loadError": "Échec du chargement des rôles.",
   "roles.deleteError": "Échec de la suppression.",
@@ -270,61 +270,6 @@ export const admin = {
   "datasetPage.notFound": "Jeu de données introuvable.",
   "datasetPage.featureCountOne": "{n} entité",
   "datasetPage.featureCountMany": "{n} entités",
-
-  // KitGalleryPage (galerie interne de primitives, /internal/kit-gallery)
-  "kitGallery.pageTitle": "Galerie de primitives",
-  "kitGallery.lightThemeLabel": "Ambiance claire",
-  "kitGallery.darkThemeLabel": "Ambiance sombre",
-  "kitGallery.adminOnly": "Accès réservé aux administrateurs.",
-  "kitGallery.titleFieldLabel": "Titre",
-  "kitGallery.descriptionFieldLabel": "Description",
-  "kitGallery.disabledPlaceholder": "Désactivé",
-  "kitGallery.disabledFieldAria": "Champ désactivé",
-  "kitGallery.checkboxAria": "Case à cocher",
-  "kitGallery.roleAria": "Rôle",
-  "kitGallery.readerOption": "Lecteur",
-  "kitGallery.editorOption": "Éditeur",
-  "kitGallery.activateAria": "Activer",
-  "kitGallery.opacityAria": "Opacité",
-  "kitGallery.methodAria": "Méthode",
-  "kitGallery.quantileOption": "Quantile",
-  "kitGallery.accentColorAria": "Couleur d'accent",
-  "kitGallery.zoomAria": "Zoom",
-  "kitGallery.formatAria": "Format",
-  "kitGallery.optionALabel": "Option A",
-  "kitGallery.optionBLabel": "Option B",
-  "kitGallery.collectionAria": "Collection",
-  "kitGallery.infoTabLabel": "Informations",
-  "kitGallery.permissionsTabLabel": "Permissions",
-  "kitGallery.tabContent": "Contenu",
-  "kitGallery.treeCartesLabel": "Cartes",
-  "kitGallery.sampleMapLabel": "Carte topo",
-  "kitGallery.nameColumn": "Nom",
-  "kitGallery.sectionTitle": "Section",
-  "kitGallery.sectionContent": "Contenu de section",
-  "kitGallery.measureLabel": "Mesurer",
-  "kitGallery.sketchLabel": "Croquis",
-  "kitGallery.leftLabel": "Gauche",
-  "kitGallery.rightLabel": "Droite",
-  "kitGallery.openPopover": "Ouvrir un popover",
-  "kitGallery.popoverContent": "Contenu du popover",
-  "kitGallery.menuTrigger": "Menu",
-  "kitGallery.tooltipContent": "Aide contextuelle",
-  "kitGallery.helpAria": "Aide",
-  "kitGallery.openConfirmDialog": "Ouvrir ConfirmDialog",
-  "kitGallery.confirmDeleteMessage": "Confirmer la suppression ?",
-  "kitGallery.openDrawer": "Ouvrir Drawer",
-  "kitGallery.explorerTitle": "Explorateur",
-  "kitGallery.panelContent": "Contenu du panneau",
-  "kitGallery.triggerToast": "Déclencher un toast",
-  "kitGallery.toastTitle": "Enregistré",
-  "kitGallery.publishedBadge": "Publié",
-  "kitGallery.loadingAria": "Chargement",
-  "kitGallery.importAria": "Import",
-  "kitGallery.emptyTitle": "Aucun résultat",
-  "kitGallery.emptyDescription": "Essayez un autre filtre.",
-  "kitGallery.warningBanner": "Bannière d'avertissement",
-  "kitGallery.lockedActionLabel": "Action verrouillée si non éditeur",
 
   // UsersAdminPage
   "usersAdmin.roleUpdateError": "Échec de la mise à jour du rôle.",

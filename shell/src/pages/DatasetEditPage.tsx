@@ -314,7 +314,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                 <label className="mt-2 flex flex-col gap-1 text-xs">
                   {t("datasetEdit.timeFieldLabel")}
                   <NativeSelect
-                    className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                    className="h-control w-full rounded border border-control bg-surface px-2 text-xs text-ink"
                     value={draft.timeField ?? ""}
                     onChange={(e) =>
                       updateDraft((d) => (d ? { ...d, timeField: e.target.value || null } : d))

@@ -11,6 +11,6 @@ test("rend son contenu avec l'ombre d'élévation md", () => {
     </Panel>,
   );
   expect(screen.getByText("Contenu")).toBeInTheDocument();
-  expect(container.firstChild).toHaveClass("shadow-md");
+  expect(container.firstChild).toHaveClass("shadow-card");
   expectTokenizedClasses(container);
 });

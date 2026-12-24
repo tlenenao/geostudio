@@ -14,6 +14,11 @@ export function ConfigProvider({
   return <ConfigContext.Provider value={config}>{children}</ConfigContext.Provider>;
 }
 
+/** Sans fournisseur (tests de composants isolés) : null plutôt qu'une exception. */
+export function useOptionalConfig(): AppConfig | null {
+  return useContext(ConfigContext);
+}
+
 export function useConfig(): AppConfig {
   const config = useContext(ConfigContext);
   if (!config) {

@@ -94,3 +94,10 @@ def seed_item(
         )
         s.commit()
         return item.id
+
+
+def act_as(app, user: User) -> None:
+    """Requêtes HTTP du `TestClient` authentifiées comme `user` (surcharge de get_current_user)."""
+    from app.auth.dependency import get_current_user
+
+    app.dependency_overrides[get_current_user] = lambda: user

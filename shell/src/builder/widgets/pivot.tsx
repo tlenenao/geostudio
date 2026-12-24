@@ -13,7 +13,7 @@ import "../../i18n/domains/widgets";
 import { Input } from "../../ui/kit/Input";
 
 const labelCls = "flex flex-col gap-1";
-const thCls = "border-b border-[var(--gs-color-border)] p-1";
+const thCls = "border-b border-border p-1";
 
 type PivotEncodings = { rows?: string; columns?: string };
 
@@ -85,13 +85,10 @@ export function registerPivotWidget(): void {
       if (!data || data.loading) return <LoadingState />;
       if (data.error) return <DataError status={data.errorStatus} />;
       if (data.records.length === 0)
-        return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
+        return <p className="text-xs text-muted">{t("common.noData")}</p>;
 
       const grid = buildPivotGrid(data.records, rowsField, colsField);
-      if (!grid)
-        return (
-          <p className="text-xs text-[var(--gs-color-muted)]">{t("widgetPivot.chooseFields")}</p>
-        );
+      if (!grid) return <p className="text-xs text-muted">{t("widgetPivot.chooseFields")}</p>;
 
       function clickRow(rowValue: string) {
         if (data?.datasetId) setCrossFilter(data.datasetId, rowsField, rowValue, dataSourceId);
@@ -112,7 +109,7 @@ export function registerPivotWidget(): void {
           />
           <SampleBadge data={data} />
           {props.title ? <p className="mb-1 font-medium">{String(props.title)}</p> : null}
-          <table className="w-full text-left text-[var(--gs-color-text)]">
+          <table className="w-full text-left text-text">
             <thead>
               <tr>
                 <th className={thCls} />
@@ -132,19 +129,13 @@ export function registerPivotWidget(): void {
                   <th className={thCls} />
                   {grid.colValues.flatMap((col) =>
                     grid.measures.map((m) => (
-                      <th
-                        key={`${col}-${m}`}
-                        className={`${thCls} font-normal text-[var(--gs-color-muted)]`}
-                      >
+                      <th key={`${col}-${m}`} className={`${thCls} font-normal text-muted`}>
                         {m}
                       </th>
                     )),
                   )}
                   {grid.measures.map((m) => (
-                    <th
-                      key={`total-${m}`}
-                      className={`${thCls} font-normal text-[var(--gs-color-muted)]`}
-                    >
+                    <th key={`total-${m}`} className={`${thCls} font-normal text-muted`}>
                       {m}
                     </th>
                   ))}

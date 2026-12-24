@@ -73,7 +73,7 @@ export function RasterLayerForm({ onAdd }: { onAdd: (layer: MapLayer) => void })
       <div className="flex flex-col gap-1">
         <NativeSelect
           aria-label={t("rasterLayer.itemAria")}
-          className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+          className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
           value={itemId}
           onChange={(e) => setItemId(e.target.value)}
         >
@@ -86,7 +86,7 @@ export function RasterLayerForm({ onAdd }: { onAdd: (layer: MapLayer) => void })
         </NativeSelect>
         <NativeSelect
           aria-label={t("rasterLayer.colormapAria")}
-          className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+          className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
           value={colormap}
           onChange={(e) => setColormap(e.target.value)}
         >

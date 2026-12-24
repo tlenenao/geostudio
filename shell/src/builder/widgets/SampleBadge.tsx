@@ -19,7 +19,7 @@ export function isSampled(data: SampleData): boolean {
 export function SampleBadge({ data }: { data: SampleData }) {
   if (!isSampled(data)) return null;
   return (
-    <p role="status" className="text-xs text-[var(--gs-color-muted)]">
+    <p role="status" className="text-xs text-muted">
       {t("widgetData.sampled", { count: data.records.length, total: data.total ?? 0 })}
     </p>
   );

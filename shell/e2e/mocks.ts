@@ -1,7 +1,7 @@
 import { test, type Locator, type Page } from "@playwright/test";
 import type { components } from "../src/api/generated/core-schema";
 import { E2E_BASEMAP_STYLE, routeE2eBasemap } from "./fixtures/mapStyle";
-import { fulfillNoContent, fulfillRaw, fulfillTyped } from "./typedRoute";
+import { fulfillNoContent, fulfillProblem, fulfillRaw, fulfillTyped } from "./typedRoute";
 
 // Garde d'herméticité : hôtes que le navigateur peut joindre sans mock explicite.
 // - localhost / 127.0.0.1 : serveur de prévisualisation et serveur de widgets (PW_PORT…) ;
@@ -386,6 +386,7 @@ export const ADMIN_ME = {
     "admin.extensions.manage",
     "admin.secrets.manage",
     "settings.instance.manage",
+    "tenant.brand.manage",
   ],
 };
 
@@ -432,6 +433,14 @@ export async function bindTemplateSources(dialog: Locator) {
   }
 }
 
+export const BRAND_NOT_FOUND: components["schemas"]["ProblemDetails"] = {
+  type: "about:blank",
+  title: "Not Found",
+  status: 404,
+  detail: "brand not found",
+  code: "brand_not_found",
+};
+
 export async function mockCore(page: Page) {
   // Enregistrée en premier, donc consultée en dernier : toute route posée ensuite (par un
   // spec pour minio.test, external.test…) passe avant elle.
@@ -462,6 +471,23 @@ export async function mockCore(page: Page) {
     route.request().method() === "GET"
       ? fulfillTyped(route, "/v1/map-icons", "get", [])
       : route.fallback(),
+  );
+  // Section « Clés d'API » des préférences : sans mock, la requête partait vers le vrai DNS
+  // (ERR_NAME_NOT_RESOLVED -> CoreUnreachableError) et levait PAR INTERMITTENCE la bannière
+  // d'injoignabilité sur /settings (capture instable de looks-gallery). Une spec qui en a besoin
+  // (api-keys.spec.ts) pose sa propre route, consultée avant celle-ci.
+  await page.route("https://core.test/v1/api-keys", (route) =>
+    route.request().method() === "GET"
+      ? fulfillTyped(route, "/v1/api-keys", "get", [])
+      : route.fallback(),
+  );
+  // T14 : marque blanche du tenant, absente par défaut (le cœur répond 404 : look par défaut).
+  // Le <link> du look est posé par AppLayout dès /me ; brand-admin.spec.ts pose ses propres routes.
+  await page.route("https://core.test/v1/looks/tenant-*.css*", (route) =>
+    fulfillProblem(route, BRAND_NOT_FOUND),
+  );
+  await page.route("https://core.test/v1/tenant/brand", (route) =>
+    route.request().method() === "GET" ? fulfillProblem(route, BRAND_NOT_FOUND) : route.fallback(),
   );
   await page.route("https://core.test/v1/notifications**", (route) => {
     const url = route.request().url();

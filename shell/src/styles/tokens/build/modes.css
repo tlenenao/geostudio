@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * GÉNÉRÉ par scripts/build-tokens.mjs — ne pas éditer : modifier
+ * src/styles/tokens/tokens.json ou themes/*.json puis lancer `npm run tokens`. */
+:root {
+  --gs-density: 1;
+  --gs-motion: 1;
+  --gs-touch-min: 0px;
+}
+@media (pointer: coarse) {
+  :root {
+    --gs-touch-min: 44px;
+  }
+}
+:root[data-density="compact"] {
+  --gs-density: 0.85;
+}
+:root[data-density="spacious"] {
+  --gs-density: 1.2;
+}
+:root[data-motion="reduced"] {
+  --gs-motion: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) {
+    --gs-motion: 0;
+  }
+}

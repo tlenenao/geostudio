@@ -44,7 +44,7 @@ export function registerBasemapGalleryWidget(): void {
                 type="button"
                 role="radio"
                 aria-checked={selected === b.style}
-                className="rounded-md border border-control bg-surface px-3 py-4 text-sm text-ink aria-checked:border-accent aria-checked:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="rounded-md border border-control bg-surface px-3 py-4 text-sm text-ink aria-checked:border-accent aria-checked:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 onClick={() => {
                   setSelected(b.style);
                   ctx.bus?.emit(ctx.widgetId ?? "", "basemapChanged", { style: b.style });
