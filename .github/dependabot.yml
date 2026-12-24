@@ -42,6 +42,19 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    ignore:
+      # Node : la montée LTS (types compris) est un chantier manuel (Dockerfile, CI, engines).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # react/react-dom 19.3 ajoute ~28 Ko à la charge initiale (marge de bundle 9.9 Ko, 32 Ko
+      # exigés par check-bundle-size) : épinglés en exact, à relever avec un import dynamique.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-minor"]
+      # maplibre-gl 6.22 porte le chunk vendor-map à 1051 Ko pour un budget de 956 Ko.
+      - dependency-name: "maplibre-gl"
+        update-types: ["version-update:semver-minor"]
     groups:
       shell-dev-dependencies:
         dependency-type: "development"
@@ -85,6 +98,13 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    ignore:
+      # core/pyproject.toml cible Python 3.12 (requires-python >=3.12, ruff py312) : pas de
+      # montée de l'image tant que cette cible ne change pas. Node : LTS manuelle.
+      - dependency-name: "python"
+        versions: [">=3.13"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns: ["*"]
