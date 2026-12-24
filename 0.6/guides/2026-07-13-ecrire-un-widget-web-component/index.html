@@ -807,10 +807,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#le-thème" class="md-nav__link">
+  <a href="#le-thème--le-contrat---gs-" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Le thème
+        Le thème : le contrat --gs-*
       
     </span>
   </a>
@@ -1445,10 +1445,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#le-thème" class="md-nav__link">
+  <a href="#le-thème--le-contrat---gs-" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Le thème
+        Le thème : le contrat --gs-*
       
     </span>
   </a>
@@ -1715,13 +1715,87 @@ directement quand un message composé la cible :</p>
 <li>En sandbox, le pont négocie le protocole <code>postMessage</code> v2 (enveloppe <code>gs: 2</code>) ; rien à faire de votre
   côté.</li>
 </ul>
-<h2 id="le-thème">Le thème</h2>
-<p>GeoStudio pose des variables CSS <code>--gs-*</code> (couleurs, police…) sur un
-ancêtre de votre widget. Elles s'héritent à travers un shadow DOM (les
-propriétés personnalisées traversent la frontière) ; un fond explicite reste à
-votre charge. Consommez-les directement, rien à initialiser :</p>
-<pre><code class="language-js">span.style.color = &quot;var(--gs-color-text, #0f172a)&quot;;
+<h2 id="le-thème--le-contrat---gs-">Le thème : le contrat <code>--gs-*</code></h2>
+<p>GeoStudio pose des variables CSS <code>--gs-*</code> sur un ancêtre de votre widget : le look choisi par
+l'utilisateur (ou la marque de son tenant), l'ambiance claire/sombre, puis le thème de l'app sur la
+toile. Elles s'héritent à travers un shadow DOM (les propriétés personnalisées traversent la
+frontière) ; en sandbox, le pont les repose sur le <code>:root</code> de l'iframe. Un fond explicite reste à
+votre charge. Consommez-les directement, rien à initialiser, <strong>sans valeur de repli codée en dur</strong> :
+une couleur de repli ne suivrait ni le look, ni le mode sombre, ni la marque du tenant.</p>
+<pre><code class="language-js">span.style.color = &quot;var(--gs-text)&quot;;
+button.style.cssText =
+  &quot;background:var(--gs-accent);color:var(--gs-on-accent);border-radius:var(--gs-radius-md)&quot;;
 </code></pre>
+<p><strong>Variables stables</strong> (contrat versionné avec le contrat DOM, <code>sdkVersion</code> 1). La liste fait foi
+dans <code>SANDBOX_CSS_VARS</code> (<code>shell/src/builder/sandbox/protocol.ts</code>) ; un test vérifie que ce guide la
+reprend en entier.</p>
+<table>
+<thead>
+<tr>
+<th>Famille</th>
+<th>Variables</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Surfaces</td>
+<td><code>--gs-background</code>, <code>--gs-surface</code>, <code>--gs-raised</code>, <code>--gs-sunken</code></td>
+</tr>
+<tr>
+<td>Texte</td>
+<td><code>--gs-ink</code>, <code>--gs-ink-2</code>, <code>--gs-ink-3</code></td>
+</tr>
+<tr>
+<td>Filets et contrôles</td>
+<td><code>--gs-rule</code>, <code>--gs-rule-2</code>, <code>--gs-control</code></td>
+</tr>
+<tr>
+<td>Accent</td>
+<td><code>--gs-accent</code>, <code>--gs-accent-soft</code>, <code>--gs-accent-ink</code>, <code>--gs-on-accent</code>, <code>--gs-focus</code></td>
+</tr>
+<tr>
+<td>États</td>
+<td><code>--gs-ok</code>, <code>--gs-ok-soft</code>, <code>--gs-warn</code>, <code>--gs-warn-soft</code>, <code>--gs-danger</code>, <code>--gs-danger-soft</code>, <code>--gs-on-danger</code>, <code>--gs-ai</code>, <code>--gs-ai-soft</code></td>
+</tr>
+<tr>
+<td>Thème d'app (alias)</td>
+<td><code>--gs-primary</code>, <code>--gs-text</code>, <code>--gs-muted</code>, <code>--gs-border</code></td>
+</tr>
+<tr>
+<td>Rayons</td>
+<td><code>--gs-radius-sm</code>, <code>--gs-radius-md</code>, <code>--gs-radius-lg</code>, <code>--gs-radius-pill</code></td>
+</tr>
+<tr>
+<td>Ombres</td>
+<td><code>--gs-shadow-sm</code>, <code>--gs-shadow-md</code>, <code>--gs-shadow-lg</code></td>
+</tr>
+<tr>
+<td>Polices</td>
+<td><code>--gs-font-ui</code>, <code>--gs-font-display</code>, <code>--gs-font-mono</code></td>
+</tr>
+<tr>
+<td>Forme du thème d'app</td>
+<td><code>--gs-font</code>, <code>--gs-radius</code>, <code>--gs-space</code></td>
+</tr>
+<tr>
+<td>Dépréciés</td>
+<td><code>--gs-color-primary</code>, <code>--gs-color-background</code>, <code>--gs-color-surface</code>, <code>--gs-color-text</code>, <code>--gs-color-muted</code>, <code>--gs-color-border</code></td>
+</tr>
+</tbody>
+</table>
+<p>Sur la toile d'une app, <code>--gs-primary</code>, <code>--gs-background</code>, <code>--gs-surface</code>, <code>--gs-text</code>,
+<code>--gs-muted</code> et <code>--gs-border</code> portent les couleurs choisies par l'auteur de l'app ; ailleurs, celles
+du look. Les <code>--gs-color-*</code> sont des alias dépréciés de ces six noms : toujours posés (aucune rupture
+en v1), à remplacer par les noms sémantiques.</p>
+<p><strong>Garanties.</strong> Dans le contrat v1, une variable de la liste est toujours définie, garde son sens
+(une couleur reste une couleur, une ombre une ombre) et n'est jamais retirée ; seules ses valeurs
+changent avec le look, l'ambiance et la marque. Une couleur de premier plan (<code>--gs-ink*</code>,
+<code>--gs-accent</code>, <code>--gs-danger</code>…) respecte un contraste AA de 4,5:1 sur les quatre surfaces, et
+<code>--gs-on-accent</code>/<code>--gs-on-danger</code> sur leur fond. Tout ajout est additif ; un retrait ou un
+changement de sens ouvre un contrat v2 (<code>sdkVersion: 2</code>). <strong>Hors contrat</strong> : tout autre <code>--gs-*</code>
+(échelles typographiques, durées, densité, couche composant comme <code>--gs-button-radius</code>, couleurs de
+carte), qui peut changer sans préavis, et les primitives de palette, qui n'existent pas côté
+navigateur.</p>
 <h2 id="hébergement-et-cors">Hébergement et CORS</h2>
 <p>Votre module JS est chargé par une balise <code>&lt;script type="module" crossorigin&gt;</code> munie de son
 <code>integrity</code>, toujours <strong>cross-origin</strong> (votre domaine, pas celui du shell). En sandbox, le chargement

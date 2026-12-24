@@ -1316,7 +1316,7 @@
 <p>Statut: acceptée
 Source : REV-451 (ASVS V5.4.3) ; décision de Tanguy du 2026-12-22 (S13 : « ClamAV en profil Docker optionnel, éteint par défaut ») ; précédent ADR 0025 (Valhalla en service externe).</p>
 <h2 id="contexte">Contexte</h2>
-<p>Les fichiers téléversés (pièces jointes, soumissions publiques anonymes, vignettes, icônes, formulaires XLSForm, sources d'import) étaient contrôlés en taille et en type, jamais analysés par un antivirus. ClamAV est le seul moteur libre et gratuit ; il est GPL-2.0 (précédent QGIS : pas de code GPL embarqué dans le cœur).</p>
+<p>Les fichiers téléversés (pièces jointes, soumissions publiques anonymes, vignettes, icônes, formulaires XLSForm, sources d'import ; rasters et terrains ajoutés le 2026-12-24) étaient contrôlés en taille et en type, jamais analysés par un antivirus. ClamAV est le seul moteur libre et gratuit ; il est GPL-2.0 (précédent QGIS : pas de code GPL embarqué dans le cœur).</p>
 <h2 id="décision">Décision</h2>
 <ul>
 <li><strong>clamd (ClamAV) en service séparé</strong>, image officielle multi-architecture <code>clamav/clamav-debian</code> épinglée par digest, profil compose optionnel <code>antivirus</code>, <strong>éteint par défaut</strong> ; jamais publié, signatures dans le volume <code>clamav-db</code> mises à jour par freshclam (accès sortant à <code>database.clamav.net</code>).</li>
@@ -1330,7 +1330,7 @@ Source : REV-451 (ASVS V5.4.3) ; décision de Tanguy du 2026-12-22 (S13 : « Cla
 <li>Une instance par défaut n'analyse rien : V5.4.3 reste « partiel » tant que l'opérateur n'active pas le profil.</li>
 <li>Rasters, terrains et tilesets 3D (jusqu'à 2 Gio, convertis par GDAL ou servis en tuiles) ne sont pas analysés.</li>
 <li>clamd charge ~1 Go de signatures en mémoire ; premier démarrage de plusieurs minutes (téléchargement initial).</li>
-<li>Un fichier plus gros que les plafonds de clamd (512 Mio, alignés sur <code>CORE_UPLOAD_MAX_BYTES</code>) est refusé : relever les deux ensemble.</li>
+<li>Un fichier plus gros que les plafonds de clamd (512 Mio, alignés sur <code>CORE_UPLOAD_MAX_BYTES</code>) est refusé : relever les deux ensemble. Rasters et terrains (<code>CORE_RASTER_MAX_UPLOAD_BYTES</code>, <code>CORE_TERRAIN3D_MAX_UPLOAD_BYTES</code> : 2 Gio) dépassent ce plafond : au-delà de 512 Mio, le job échoue tant que clamd n'est pas relevé (limite technique ClamAV : 2 Gio par fichier) ; REV-599.</li>
 </ul>
 
 

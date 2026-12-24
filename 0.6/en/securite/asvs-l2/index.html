@@ -1834,7 +1834,7 @@
 <tr>
 <td>V1.3.5</td>
 <td>conforme</td>
-<td>Markdown assaini par DOMPurify (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:22</code>), valeurs échappées puis insérées à la place de jetons (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:30</code>) ; aucun CSS, XSL ou BBCode utilisateur ; couleur de thème contrainte par regex (<code>shell/src/builder/theme.ts:105</code>)</td>
+<td>Markdown assaini par DOMPurify (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:22</code>), valeurs échappées puis insérées à la place de jetons (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:30</code>) ; aucun CSS, XSL ou BBCode utilisateur ; couleur de thème contrainte par regex (<code>shell/src/builder/theme.ts:94</code>)</td>
 </tr>
 <tr>
 <td>V1.3.6</td>
@@ -2182,7 +2182,7 @@
 <tr>
 <td>V5.4.3</td>
 <td>partiel</td>
-<td>Analyse ClamAV optionnelle (profil compose « antivirus », CORE_CLAMAV_ADDRESS, ADR 0045) des pièces jointes, soumissions publiques, vignettes, icônes, formulaires XLSForm et sources d'import avant tout parseur ou stockage (<code>core/app/antivirus.py:50</code>), fermée par défaut dès qu'elle est configurée ; éteinte par défaut (décision 2026-12-22) et rasters, terrains et tilesets 3D non analysés (REV-451)</td>
+<td>Analyse ClamAV optionnelle (profil compose « antivirus », CORE_CLAMAV_ADDRESS, ADR 0045) des pièces jointes, soumissions publiques, vignettes, icônes, formulaires XLSForm, sources d'import, rasters et terrains avant tout parseur ou stockage (<code>core/app/antivirus.py:50</code>), fermée par défaut dès qu'elle est configurée ; éteinte par défaut (décision 2026-12-22) ; tilesets 3D non analysés (REV-598), plafond clamd rapporté comme indisponibilité (REV-599), sources distantes jamais copiées ou parsées en lignes hors analyse (REV-600) ; reliquat de REV-451</td>
 </tr>
 </tbody>
 </table>

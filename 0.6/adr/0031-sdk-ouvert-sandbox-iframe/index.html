@@ -1386,14 +1386,40 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.</p>
   Compensation : en-tête CSP <code>sandbox allow-scripts</code> (origine opaque forcée même hors iframe,
   <strong>ignorée en <code>report-only</code></strong>), refus d'exécution du pont hors origine opaque, et jamais de cookie ni
   de jeton servi sur ce chemin. Voir <code>core/app/security/traefik_render.py</code> (<code>_build_sandbox_csp</code>).</li>
-<li><strong>Helm : CSP de <code>/sandbox/</code> large.</strong> Sans allowlist dynamique (pas de Traefik ni de volume
+<li>
+<p><strong>Helm : CSP de <code>/sandbox/</code> large.</strong> Sans allowlist dynamique (pas de Traefik ni de volume
   <code>csp-dynamic-conf</code>), le snippet nginx (<code>deploy/helm/geostudio/templates/shell-headers.yaml</code>,
   <code>security-headers-sandbox.conf</code>) autorise <code>https:</code> en <code>script-src</code>, <code>connect-src</code> et <code>img-src</code> : seule
   la CSP <code>meta</code> posée par le pont borne chaque extension à ses hôtes déclarés. Le chart est par défaut en
   <code>report-only</code> (<code>config.CORE_CSP_MODE</code>), ce qui neutralise aussi l'en-tête <code>sandbox allow-scripts</code>.
   L'origine du shell y est dérivée d'<code>ingress.host</code> (défaut <code>localhost</code>) : sans <code>ingress.host</code> et avec un
   shell servi en <strong>http</strong> hors <code>localhost</code>, <code>bridge.js</code> est refusé en <code>enforce</code> (le pont ne démarre pas,
-  placeholder « Extension indisponible ») ; servi en https, <code>https:</code> le couvre.</li>
+  placeholder « Extension indisponible ») ; servi en https, <code>https:</code> le couvre.</p>
+</li>
+<li>
+<p><strong>Thème et look (T11, 2026-12-24).</strong> Les variables CSS ne traversent pas une iframe : l'hôte lit les
+  valeurs résolues des variables <code>--gs-*</code> de la liste blanche <code>SANDBOX_CSS_VARS</code>
+  (<code>shell/src/builder/sandbox/protocol.ts</code>) sur l'élément de l'iframe (thème de l'app, look, mode
+  clair/sombre hérités) et les envoie dans <code>state.cssVars</code> (champ additif, protocole v1) ; le pont les pose
+  sur <code>:root</code> par CSSOM (<code>style.setProperty</code>, que la CSP <code>style-src</code> ne filtre pas). Valeurs refusées si
+  elles contiennent <code>; { } &lt; &gt; \ @</code>, <code>url(</code>, <code>/*</code> ou <code>expression</code>, ou dépassent 200 caractères. Un
+  <code>MutationObserver</code> sur la racine du shell renvoie un <code>state</code> quand <code>data-theme</code>, <code>data-look</code>,
+  <code>data-density</code>, <code>data-motion</code>, <code>class</code> ou <code>style</code> changent. Origine : seul le message dont
+  <code>event.source</code> est le parent est accepté (l'origine opaque rend <code>event.origin</code> inutilisable).
+  La liste est dupliquée dans <code>bridge.js</code> (comme la CSP) ; <code>bridge.test.ts</code> vérifie la parité.</p>
+</li>
+<li>
+<p><strong>Contrat CSS public du SDK (T12, 2026-12-24).</strong> <code>SANDBOX_CSS_VARS</code> est <strong>le</strong> contrat des variables
+  <code>--gs-*</code> garanties aux extensions, de confiance (héritées à travers le shadow DOM) comme isolées
+  (relayées par le pont) : couleurs sémantiques (dont <code>--gs-on-accent</code>, <code>--gs-on-danger</code>, <code>--gs-focus</code>),
+  rayons, ombres, polices, forme du thème d'app (<code>--gs-font</code>, <code>--gs-radius</code>, <code>--gs-space</code>) et, en alias
+  dépréciés, les six <code>--gs-color-*</code> (la toile d'app pose désormais les noms sémantiques, T15). Versionné
+  avec le contrat DOM (<code>sdkVersion</code> 1) : ajout seulement ; tout retrait ou changement de sens ouvre une v2.
+  Tout autre <code>--gs-*</code> (typographie, mouvement, densité, couche composant, carte) est hors contrat. Liste,
+  garanties et exemple : guide <code>docs/guides/2026-07-13-ecrire-un-widget-web-component.md</code>.
+  <code>cssContract.test.ts</code> vérifie la parité avec <code>bridge.js</code> (ordre compris), que tout jeton de
+  <code>resolved.json</code> est classé (contrat ou exclusion motivée) et que le guide cite chaque variable.</p>
+</li>
 </ul>
 <h2 id="conséquences">Conséquences</h2>
 <ul>
