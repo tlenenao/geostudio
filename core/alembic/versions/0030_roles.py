@@ -34,7 +34,50 @@ import sqlalchemy as sa
 from sqlalchemy import text
 
 from alembic import op
-from app.roles.privileges import BUILT_IN_ROLE_NAMES, BUILT_IN_ROLE_PRIVILEGES
+from app.roles.privileges import BUILT_IN_ROLE_NAMES
+
+# Graine FIGÉE (état de l'instantané v0.2.0, alembic/baseline/v0_2_0_data.sql) : une migration ne
+# doit pas dépendre du code vivant, sinon chaque nouveau privilège d'administrateur changerait ce
+# que produit la chaîne (test_baseline_schema). Les privilèges ajoutés depuis sont posés à
+# l'exécution par ensure_built_in_roles, qui resynchronise les rôles prédéfinis à chaque requête.
+BUILT_IN_ROLE_PRIVILEGES: dict[str, list[str]] = {
+    "admin": [
+        "catalog.manage",
+        "maps.manage",
+        "data.view",
+        "data.manage",
+        "apps.manage",
+        "automation.manage",
+        "automation.secrets.manage",
+        "analytics.view",
+        "analytics.sql_lab.access",
+        "tasks.view",
+        "tasks.view_all",
+        "admin.users.manage",
+        "admin.roles.manage",
+        "admin.harvest.manage",
+        "admin.collections.manage",
+        "admin.extensions.manage",
+        "admin.secrets.manage",
+        "settings.instance.manage",
+        "data.view_sensitive",
+        "items.publish",
+    ],
+    "creator": [
+        "catalog.manage",
+        "items.publish",
+        "maps.manage",
+        "data.view",
+        "data.manage",
+        "apps.manage",
+        "automation.manage",
+        "automation.secrets.manage",
+        "analytics.view",
+        "tasks.view",
+    ],
+    "analyst": ["data.view", "analytics.view", "analytics.sql_lab.access", "tasks.view"],
+    "reader": ["analytics.view"],
+}
 
 revision = "0030"
 down_revision = "0029"
