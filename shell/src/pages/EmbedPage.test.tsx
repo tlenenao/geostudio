@@ -165,6 +165,11 @@ test("REV-284(b) : un <h1> (sr-only) porte le titre résolu du lien de partage",
   );
   renderWithClient("tok-app");
   expect(await screen.findByRole("heading", { level: 1, name: "Mon App" })).toBeInTheDocument();
+  // REV-467 (d) : lien vers la déclaration RGAA.
+  expect(screen.getByRole("link", { name: /accessibilité/i })).toHaveAttribute(
+    "href",
+    "/accessibilite",
+  );
 });
 
 test("tells a network failure apart from an expired link (AUD-135)", async () => {
