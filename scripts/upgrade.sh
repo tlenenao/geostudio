@@ -132,14 +132,12 @@ else
   fi
   rc=0
   backup_out="$(mktemp)"
-  # Le script de sauvegarde est celui de CE checkout (déjà approuvé par l'opérateur qui lance la
-  # montée), monté sur l'image N-1 qui n'embarque que l'ancien : celui de v0.2.x exige
-  # KEYCLOAK_ADMIN (retiré du compose, S02) et ignore le client `geostudio-automation`.
-  # Les outils (pg_dump, mc, age, jq, curl) sont ceux de l'image N-1 ; pas d'image N tirée avant
-  # la vérification cosign.
-  docker compose run --rm --no-deps \
-    -v "$PWD/deploy/backup/backup.sh:/usr/local/bin/backup.sh:ro" \
-    -v "$PWD/deploy/backup/buckets.sh:/usr/local/bin/buckets.sh:ro" \
+  # L'image N-1 (v0.2.x) a un backup.sh qui exige KEYCLOAK_ADMIN(_PASSWORD) (password grant) et
+  # ignore le client de service ; le compose actuel ne les fournit plus (S02). Avant la montée le
+  # compte admin n'a pas encore d'OTP (durcissement en fin de montée) : on les lui passe, mot de
+  # passe par l'environnement du processus (hors de `ps`). Une image récente les ignore.
+  KEYCLOAK_ADMIN_PASSWORD="$(env_value KC_PASSWORD)" docker compose run --rm --no-deps \
+    -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD \
     --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
   BACKUP_NAME="$(sed -n 's|.*archive chiffrée: .*/||p' "$backup_out" | tail -n 1)"
   rm -f "$backup_out"

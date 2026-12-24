@@ -143,14 +143,13 @@ def _run(upgrade_workdir, *args, **extra):
     return result, log.read_text(), (work / ".env").read_text().splitlines()
 
 
-def test_upgrade_backup_runs_the_checkout_script_on_the_old_image(upgrade_workdir):
-    # L'image N-1 (v0.2.x) a un backup.sh qui exige KEYCLOAK_ADMIN et ignore le client de service :
-    # la sauvegarde d'avant montée monte donc le script (et buckets.sh) du checkout cible.
-    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+def test_upgrade_backup_gives_the_old_image_the_keycloak_admin_login(upgrade_workdir):
+    # L'image N-1 (v0.2.x) exige KEYCLOAK_ADMIN(_PASSWORD), que le compose ne fournit plus (S02) ;
+    # le mot de passe passe par l'environnement, jamais en clair dans la ligne de commande.
+    result, log, env = _run(upgrade_workdir, "v0.4.0")
     assert result.returncode == 0, result.stderr
     run = next(line for line in log.splitlines() if "backup.sh backup" in line)
-    for name in ("backup.sh", "buckets.sh"):
-        assert f"/deploy/backup/{name}:/usr/local/bin/{name}:ro" in run
+    assert "-e KEYCLOAK_ADMIN=admin" in run and "-e KEYCLOAK_ADMIN_PASSWORD " in run
 
 
 def test_upgrade_backs_up_then_pins_verifies_pulls_and_starts(upgrade_workdir):
