@@ -23,47 +23,12 @@
   ],
   "jobs": [
     {
-      "attempts": 1,
-      "created": 1798123700.6156514,
-      "id": "triage:337",
-      "params": {
-        "number": 337
-      },
-      "priority": 20,
-      "skips": 0,
-      "type": "triage_issue"
-    },
-    {
-      "attempts": 1,
-      "created": 1798071257.9084117,
-      "id": "audit:sdk:concurrency",
+      "attempts": 0,
+      "created": 1798144705.561092,
+      "id": "audit:sdk:correctness",
       "params": {
         "module": "sdk",
-        "theme": "concurrency"
-      },
-      "priority": 10,
-      "skips": 2,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1798123933.0911794,
-      "id": "audit:shell:tests",
-      "params": {
-        "module": "shell",
-        "theme": "tests"
-      },
-      "priority": 10,
-      "skips": 1,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1798123933.0911794,
-      "id": "audit:shell:concurrency",
-      "params": {
-        "module": "shell",
-        "theme": "concurrency"
+        "theme": "correctness"
       },
       "priority": 10,
       "skips": 1,

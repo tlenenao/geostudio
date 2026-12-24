@@ -1,32 +1,32 @@
 {
   "cloudflare/@cf/zai-org/glm-4.7-flash": {
     "accepted": 0,
-    "fail": 8,
+    "fail": 9,
     "ok": 1,
     "rejected": 0
   },
   "gemini/gemini-3.1-flash-lite": {
     "accepted": 0,
     "fail": 1,
-    "ok": 13,
+    "ok": 15,
     "rejected": 0
   },
   "gemini/gemini-3.5-flash-lite": {
     "accepted": 0,
     "fail": 0,
-    "ok": 14,
+    "ok": 15,
     "rejected": 0
   },
   "gemini/gemini-3.6-flash": {
     "accepted": 0,
     "fail": 9,
-    "ok": 3,
+    "ok": 5,
     "rejected": 0
   },
   "gemini/gemini-3.8-flash": {
     "accepted": 0,
-    "fail": 7,
-    "ok": 1,
+    "fail": 8,
+    "ok": 2,
     "rejected": 0
   },
   "groq/openai/gpt-oss-120b": {

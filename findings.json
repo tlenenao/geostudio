@@ -385,6 +385,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "86ab228a369bcb7c": {
+    "finding": {
+      "claim": "issue n°349 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798144706.5255146,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "88d106f53c626838": {
     "finding": {
       "claim": "issue n°298 : valid",
@@ -417,6 +435,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "a108688d5a5178ef": {
+    "finding": {
+      "claim": "La sérialisation JSON de la structure de pipeline pour la clé de cache d'aperçu (previewDraftKey) est sensible à l'ordre des propriétés des objets, ce qui peut entraîner des invalidations de cache inutiles ou des incohérences si l'ordre des clés dans les objets 'nodes' ou 'edges' varie.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 72,
+          "line_start": 68,
+          "path": "shell/src/api/domains/pipelines.hooks.ts",
+          "quote": "return JSON.stringify({\n    nodes: draft.nodes.map(({ id, kind, op, params }) => ({ id, kind, op, params })),\n    edges: draft.edges,\n    parameters: draft.parameters ?? null,\n  });"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Comparer le résultat de previewDraftKey avec deux objets PipelinePayload ayant les mêmes propriétés mais dans un ordre différent.",
+      "severity": "low"
+    },
+    "first_seen": 1798144706.5255146,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
     ],
     "reason": "",
     "status": "unverified"
@@ -573,6 +618,24 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "d3a47b1fa8cd7477": {
+    "finding": {
+      "claim": "issue n°337 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798144706.5255146,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
