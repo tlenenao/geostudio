@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import resolved from "../styles/tokens/build/resolved.json";
+import { DEFAULT_LOOK } from "../lib/theme";
 import { expect, test } from "vitest";
 import {
   themeToCssVars,
@@ -98,3 +100,18 @@ test.each([
     expect(contrastRatio(v["--gs-focus"], surface)).toBeGreaterThanOrEqual(3);
   },
 );
+
+// T10 : les jetons sémantiques de la toile viennent de la sortie du générateur (look par défaut),
+// plus de copie en dur qui dériverait.
+test("parité : états sémantiques de la toile = resolved.json du look par défaut, clair et sombre", () => {
+  const light = themeToShellTokens({}) as Record<string, string>;
+  const dark = themeToShellTokens({ colors: { background: "#0b0f14" } }) as Record<string, string>;
+  const names = ["accent", "accent-soft", "accent-ink", "on-accent", "focus", "ai", "ai-soft"]
+    .concat(["ok", "ok-soft", "warn", "warn-soft", "danger", "danger-soft", "on-danger"])
+    .map((n) => `--gs-${n}`);
+  const tokens = resolved as Record<string, Record<"light" | "dark", Record<string, string>>>;
+  for (const n of names) {
+    expect(light[n], n).toBe(tokens[DEFAULT_LOOK].light[n]);
+    expect(dark[n], n).toBe(tokens[DEFAULT_LOOK].dark[n]);
+  }
+});
