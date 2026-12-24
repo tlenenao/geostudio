@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// #337 (WCAG 1.4.10 Reflow / 2.4.11 Focus non masqué) : 320×256 CSS px = 1280×1024 à 400 % de
+// #337 (WCAG 1.4.10 Reflow / 2.4.11 Focus non masqué) : 320×180 CSS px = 1280×720 à 400 % de
 // zoom. Le Dialog du kit, centré par translation sans plafond de hauteur, débordait en haut et en
 // bas de la fenêtre : champ focalisé de la palette hors écran, bas du dialogue inatteignable.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ADMIN_ME, mockCore, mockMe } from "./mocks";
 
-const VIEWPORT = { width: 320, height: 256 };
+const VIEWPORT = { width: 320, height: 180 };
 
 async function expectInViewport(page: Page, locator: Locator) {
   const box = await locator.boundingBox();
@@ -32,6 +32,11 @@ test("palette Ctrl+K à 400 % : champ focalisé visible, dialogue borné et déf
   const dialog = page.getByRole("dialog");
   const combo = dialog.getByRole("combobox", { name: /Rechercher/ });
   await expect(combo).toBeFocused();
+  // Géométrie mesurée une fois l'entrée animée (gs-enter, courbe à dépassement) terminée : en
+  // cours d'animation la boîte déborde de quelques dixièmes de pixel (x = -0,2 mesuré sous charge).
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running"),
+  );
   await expectInViewport(page, combo);
   // Le dialogue tient dans la fenêtre : rien n'est clippé hors écran.
   await expectInViewport(page, dialog);
