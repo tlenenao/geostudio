@@ -60,7 +60,9 @@ ROLE_SETTINGS: dict[str, dict[str, str]] = {
 TRACKING_TABLES = frozenset({"alembic_version", "gs_procrastinate_migrations"})
 # Seule table de plateforme lue par le cdc-worker (REV-461).
 CDC_PLATFORM_TABLES = frozenset({"collections"})
-_PASSWORD_ENV = {
+# Rôle -> NOM de la variable d'environnement portant son mot de passe (jamais la valeur) : ces
+# noms sont affichés quand une variable manque.
+_ENV_VAR_BY_ROLE = {
     "app": "PG_APP_PASSWORD",
     "migrator": "PG_MIGRATOR_PASSWORD",
     "cdc": "PG_CDC_PASSWORD",
@@ -129,12 +131,12 @@ def _ensure_nologin_role(cur: psycopg.Cursor, name: str) -> None:
 
 
 def passwords_from_env() -> dict[str, str]:
-    return {key: os.environ.get(env, "") for key, env in _PASSWORD_ENV.items()}
+    return {key: os.environ.get(env, "") for key, env in _ENV_VAR_BY_ROLE.items()}
 
 
 def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, str]) -> None:
     """`conn` : superutilisateur, autocommit (CREATE DATABASE), connecté à la base applicative."""
-    missing = [_PASSWORD_ENV[k] + f" ({k})" for k in ATTRIBUTES if not passwords.get(k)]
+    missing = [_ENV_VAR_BY_ROLE[k] + f" ({k})" for k in ATTRIBUTES if not passwords.get(k)]
     if missing:
         raise ValueError("mot(s) de passe vide(s) : " + ", ".join(missing))
     db = conn.info.dbname
@@ -373,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     names = RoleNames()
     if command == "bootstrap":
         passwords = passwords_from_env()
-        missing = [env for key, env in _PASSWORD_ENV.items() if not passwords[key]]
+        missing = [env for key, env in _ENV_VAR_BY_ROLE.items() if not passwords[key]]
         if missing:
             print("db-init : variable(s) vide(s) : " + ", ".join(missing), file=sys.stderr)
             return 2
