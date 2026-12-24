@@ -466,3 +466,13 @@ def test_build_graph_is_cached_until_the_tenant_changes(world):
         s.commit()
     with Session() as s:
         assert ("item", m) not in service.build_graph(s, tenant_id=tenant).titles
+
+
+def test_hosted_url_ref_only_read_from_path_not_query_or_fragment() -> None:
+    """REV-503 m7 : l'id d'une couche hébergée ne se lit que dans le chemin de l'URL."""
+    from app.lineage.service import extract_refs
+
+    assert extract_refs({"url": "https://h.test/api/v1/raster/abc/tiles/{z}/{x}/{y}"}) == {"abc"}
+    assert extract_refs({"url": "/v1/collections/c1/items"}) == {"c1"}
+    assert extract_refs({"url": "https://ext.test/login?next=/v1/raster/abc"}) == set()
+    assert extract_refs({"url": "https://ext.test/page#/v1/tileset3d/abc"}) == set()

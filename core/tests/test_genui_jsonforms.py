@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 
 from app.configs.ephemeral_ui import ephemeral_ui_errors
 from app.genui.adapter import MAX_DEPTH, MAX_WIDGETS, TRANSLATORS, Refusal, translate
-from tests.test_genui_a2ui import _items, _reasons, _walk
+from tests.test_genui_openui import _items, _reasons, _walk
 
 
 def _validate(doc: dict[str, Any]) -> list[str]:

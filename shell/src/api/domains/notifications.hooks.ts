@@ -21,7 +21,7 @@ export function useNotifications(params: { page: number; pageSize: number }) {
   });
 }
 
-const UNREAD_KEY = ["notifications", "unread-count"];
+const UNREAD_KEY = qk.notifications("unread-count");
 
 // L13/D7 : le flux SSE pousse le compte ; le sondage de 45 s ci-dessous reste le
 // repli (flux refusé, coupé par un proxy, plafond de connexions atteint). Le

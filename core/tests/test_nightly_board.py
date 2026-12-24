@@ -69,9 +69,14 @@ def test_workflow_publishes_the_board_and_alerts_on_red():
     wf = yaml.safe_load((REPO / ".github/workflows/nightly-journeys.yml").read_text())
     job = wf["jobs"]["board"]
     assert job["needs"] == "journeys" and "always()" in job["if"]
-    assert job["permissions"] == {"contents": "read", "actions": "read"}
+    assert job["permissions"] == {
+        "contents": "read",
+        "actions": "read",
+        "security-events": "read",
+    }
     run = "\n".join(s.get("run", "") for s in job["steps"])
     assert "scripts/release/nightly_board.py" in run and "GITHUB_STEP_SUMMARY" in run
+    assert "scripts/release/one_dot_zero_status.py" in run
     notify = wf["jobs"]["notify"]
     assert "needs.journeys.result != 'success'" in notify["if"]
     assert any("notify-drill-failure.sh" in s.get("run", "") for s in notify["steps"])

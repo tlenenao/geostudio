@@ -193,7 +193,8 @@ def test_get_export_job_unknown_id_is_404(env):
 
 def test_post_export_refused_in_read_only_demo_mode(env, monkeypatch):
     # REV-358 (lot 2) : POST /export crée une ligne de job en base, donc n'est plus une
-    # lecture exemptée par read_only_guard (core/app/main.py) : 403 en lecture seule.
+    # lecture exemptée par read_only_guard
+    # (core/app/bootstrap/middleware.py) : 403 en lecture seule.
     make_client, owner, _stranger, item_id, _Session = env
     monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
     client, _calls = make_client()

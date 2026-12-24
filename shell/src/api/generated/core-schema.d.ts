@@ -375,6 +375,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/backchannel-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backchannel Logout
+         * @description REV-423 : OIDC Back-Channel Logout 1.0. Appelée par Keycloak (jamais par le shell), sans
+         *     jeton d'accès : seule la signature du `logout_token` fait foi. Inexistante en mode mock.
+         */
+        post: operations["backchannel_logout_v1_auth_backchannel_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/basemaps": {
         parameters: {
             query?: never;
@@ -5461,6 +5482,11 @@ export interface components {
              * @enum {string}
              */
             kind: "bigquery_dsn";
+        };
+        /** Body_backchannel_logout_v1_auth_backchannel_logout_post */
+        Body_backchannel_logout_v1_auth_backchannel_logout_post: {
+            /** Logout Token */
+            logout_token?: string;
         };
         /** Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post */
         Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post: {
@@ -12501,6 +12527,48 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    backchannel_logout_v1_auth_backchannel_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_backchannel_logout_v1_auth_backchannel_logout_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

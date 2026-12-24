@@ -27,7 +27,7 @@ import { DataError, errorStatusOf } from "./DataError";
 import { t } from "../../i18n";
 import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
-import "../../i18n/domains/widgets";
+import "../../i18n/domains/builderPanels";
 import "../../i18n/domains/chart";
 import { qk } from "../../api/queryKeys";
 import { Textarea } from "../../ui/kit/Textarea";

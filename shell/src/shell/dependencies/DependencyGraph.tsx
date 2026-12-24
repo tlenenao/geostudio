@@ -6,7 +6,7 @@
 // colonne par colonne, Entrée ouvre un item ; au focus, les arêtes du nœud sont surlignées et
 // aria-describedby énonce ses voisins. Arêtes en SVG décoratif (aria-hidden) : la
 // vue liste reste l'alternative textuelle complète. Pas de bibliothèque de graphe (spec § 10 Q11).
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { DependencyReport } from "../../api/types";
 import { Badge } from "../../ui/kit/Badge";
@@ -70,6 +70,7 @@ export function DependencyGraph({
   report: DependencyReport;
   flagged: Set<string>;
 }) {
+  const uid = useId();
   const box = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [focused, setFocused] = useState<string | null>(null);
@@ -83,28 +84,35 @@ export function DependencyGraph({
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const origin = el.getBoundingClientRect();
-    const pos = new Map<string, DOMRect>();
-    el.querySelectorAll<HTMLElement>("[data-node]").forEach((n) =>
-      pos.set(n.dataset.node ?? "", n.getBoundingClientRect()),
-    );
-    setLines(
-      report.edges.flatMap((e) => {
-        const a = pos.get(nodeKey(e.from)); // consommateur, à droite
-        const b = pos.get(nodeKey(e.to)); // dépendance, à gauche
-        if (!a || !b) return [];
-        return [
-          {
-            from: nodeKey(e.from),
-            to: nodeKey(e.to),
-            x1: a.left - origin.left,
-            y1: a.top + a.height / 2 - origin.top,
-            x2: b.right - origin.left,
-            y2: b.top + b.height / 2 - origin.top,
-          },
-        ];
-      }),
-    );
+    const measure = () => {
+      const origin = el.getBoundingClientRect();
+      const pos = new Map<string, DOMRect>();
+      el.querySelectorAll<HTMLElement>("[data-node]").forEach((n) =>
+        pos.set(n.dataset.node ?? "", n.getBoundingClientRect()),
+      );
+      setLines(
+        report.edges.flatMap((e) => {
+          const a = pos.get(nodeKey(e.from)); // consommateur, à droite
+          const b = pos.get(nodeKey(e.to)); // dépendance, à gauche
+          if (!a || !b) return [];
+          return [
+            {
+              from: nodeKey(e.from),
+              to: nodeKey(e.to),
+              x1: a.left - origin.left,
+              y1: a.top + a.height / 2 - origin.top,
+              x2: b.right - origin.left,
+              y2: b.top + b.height / 2 - origin.top,
+            },
+          ];
+        }),
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return; // jsdom (même garde qu'AppRenderer)
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [report]);
 
   function description(k: string): string {
@@ -151,15 +159,15 @@ export function DependencyGraph({
         {columnsOf(report).map((col) => (
           <section
             key={col.depth}
-            aria-labelledby={`deps-col-${col.depth}`}
+            aria-labelledby={`${uid}deps-col-${col.depth}`}
             className="flex min-w-40 flex-col gap-2"
           >
-            <h3 id={`deps-col-${col.depth}`} className="text-xs font-medium text-ink-2">
+            <h3 id={`${uid}deps-col-${col.depth}`} className="text-xs font-medium text-ink-2">
               {columnLabel(col.depth)}
             </h3>
             <ol className="flex flex-col gap-2">
               {col.keys.map((k) => {
-                const descId = `deps-desc-${k.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+                const descId = `${uid}deps-desc-${k.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
                 const [, id] = k.split(/:(.*)/s);
                 return (
                   <li key={k} className="flex items-center gap-1">

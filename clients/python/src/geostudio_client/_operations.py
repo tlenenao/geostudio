@@ -45,6 +45,10 @@ class Operations:
         """POST /v1/collections/{collection_id}/submissions/{submission_id}/approve : Approve Submission"""
         return self._request('POST', '/v1/collections/{collection_id}/submissions/{submission_id}/approve', path={'collection_id': collection_id, 'submission_id': submission_id}, header={'X-Share-Link-Token': x_share_link_token})
 
+    def backchannel_logout_v1_auth_backchannel_logout_post(self, *, body: Any | None = None) -> Any:
+        """POST /v1/auth/backchannel-logout : Backchannel Logout"""
+        return self._request('POST', '/v1/auth/backchannel-logout', body=body)
+
     def bootstrap_admin_tool_session_v1_admin_tools_session__tool__post(self, tool: str, *, body: Any) -> Any:
         """POST /v1/admin-tools/session/{tool} : Bootstrap Admin Tool Session"""
         return self._request('POST', '/v1/admin-tools/session/{tool}', body=body, path={'tool': tool})

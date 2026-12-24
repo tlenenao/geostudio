@@ -676,6 +676,20 @@ def test_install_refreshes_post_logout_redirect_uris_every_run(install_workdir, 
     ) in log
 
 
+def test_install_points_the_shell_client_backchannel_logout_at_the_core(
+    install_workdir, fake_bin_path
+):
+    """REV-423 : sans cette URL sur le client Keycloak du shell, l'endpoint du cœur existe mais
+    Keycloak ne l'appelle jamais (livré + testé != câblé)."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        'STDIN_BODY: {"attributes":{"backchannel.logout.url":'
+        '"http://core:8200/v1/auth/backchannel-logout"}}'
+    ) in log
+
+
 def test_install_enables_otel_export_when_observability_profile_is_selected(
     install_workdir, fake_bin_path
 ):

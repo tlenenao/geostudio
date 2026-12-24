@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OIDC back-channel logout** (`POST /v1/auth/backchannel-logout`, REV-423): a logout made outside the shell
+  revokes the subject's tokens; the URL is set on the Keycloak shell client (shipped realm and
+  `sync_shell_client`); audiences in `CORE_OIDC_BACKCHANNEL_AUDIENCES`. Helm: set the URL by hand.
+- **Audit trail**: `audit_log` rows carry the originating `request_id` and client IP (migration 0334, outside the
+  hash chain; the IP is erased on anonymisation) (REV-430).
 - **Tenant white-label brand (UI overhaul T13, core side)**: a typed brand document (complete accent palette,
   optional complete neutral palette, radius/shadow/density/motion scales, fonts from an allowlist, WCAG AA
   contrast checked in light and dark) stored per tenant (migration 0332, audited), `GET/PUT/DELETE
@@ -47,6 +52,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pipeline canvas**: nodes keep their measured size between two renders; a parent re-render used to hide every
+  node again until the next resize observation, which could leave them hidden for good (flaky E2E on `main`).
+- **Offline collection**: the sync lock is now per queue owner (`gs-sync:<ownerKey>`); on the public collection
+  page the shell engine no longer starves the public one, which stayed queued until the next `online` event.
+  Playwright and axe-core move to 1.66.1 / 4.14.1.
+- **Security**: `/mcp` gets the default request-body cap (32 MiB) like `/v1`; a `Content-Length` header with
+  non-ASCII digits no longer raises an internal error; a hosted-layer reference is read from the URL path only,
+  never from its query or fragment (REV-503, REV-589); `procrastinate` is capped below 4.
+- **Dependency graph**: edges are re-measured on resize and element ids are unique per instance (REV-503).
+- **Generative UI**: the A2UI translator is removed (ADR 0040 amendment); `compose_ui` with `format: "a2ui"` is
+  refused as `unsupported_format`. OpenUI and JSON Forms stay.
+- **Tooling**: 1.0 readiness board (`scripts/release/one_dot_zero_status.py`, gates G1 to G10, shown in the nightly
+  summary); manual workflows for the performance baseline, Lighthouse budgets and a p95 API bench; ADR 0047
+  (local extension registry and manifest signing) accepted, with its spec and plan.
 - **Antivirus coverage (REV-598, REV-599)**: 3D tileset archives are scanned entry by entry; a file above clamd's
   `StreamMaxLength` is refused with `413 file_too_large` instead of a misleading 503; rasters and terrains are
   scanned before GDAL. Remote sources stay out of scope (ADR 0045, REV-600).

@@ -117,6 +117,11 @@
     "revoke_key"
    ],
    [
+    "/v1/auth/backchannel-logout",
+    "POST",
+    "backchannel_logout"
+   ],
+   [
     "/v1/basemaps",
     "GET",
     "list_basemaps"
@@ -1543,6 +1548,11 @@
     "/v1/app-exports/jobs/{job_id}",
     "GET",
     "get_app_export_job_route"
+   ],
+   [
+    "/v1/auth/backchannel-logout",
+    "POST",
+    "backchannel_logout"
    ],
    [
     "/v1/basemaps",

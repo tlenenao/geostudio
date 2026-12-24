@@ -1,0 +1,11 @@
+{
+  "_note": "Budgets p95 (ms), runner GitHub ubuntu-latest, stack de fumée (3 entités, 1 process). Départ prudent, À CONFIRMER sur un premier run puis à resserrer ; tiles reprend le budget froid P4 (tiles-bench.yml). export = latence de soumission 202.",
+  "routes": {
+    "catalogue": { "p95_ms": 300, "n": 40 },
+    "features": { "p95_ms": 300, "n": 40 },
+    "tiles": { "p95_ms": 250, "n": 40 },
+    "aggregates": { "p95_ms": 500, "n": 40 },
+    "export": { "p95_ms": 500, "n": 15 },
+    "getfeatureinfo": { "p95_ms": 500, "n": 40 }
+  }
+}

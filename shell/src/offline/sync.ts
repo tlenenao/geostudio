@@ -55,7 +55,9 @@ export type SyncEnv = {
 };
 
 const ACTIVE = new Set(["queued", "sending", "needs_photos"]);
-const LOCK_NAME = "gs-sync";
+// Un verrou PAR propriétaire : sur /collect/:token, le moteur du lien public et celui de
+// l'utilisateur du shell coexistent et ne partagent aucune file.
+const LOCK_PREFIX = "gs-sync:";
 const MAX_TIMER_MS = 15 * 60_000;
 
 function toFile(b: BlobRecord): File {
@@ -220,7 +222,7 @@ export function createSyncEngine(opts: {
         if (locks) {
           let skipped = false;
           let out: SyncSummary | undefined;
-          await locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+          await locks.request(`${LOCK_PREFIX}${ownerKey}`, { ifAvailable: true }, async (lock) => {
             if (!lock) {
               skipped = true;
               return;

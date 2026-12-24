@@ -6,6 +6,8 @@ import { validateExpression } from "./expr";
 import { formatCelError } from "./celError";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
+import "../i18n/domains/widgetForm";
+import "../i18n/domains/builderPanels";
 import { Input } from "../ui/kit/Input";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 

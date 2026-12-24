@@ -1,0 +1,68 @@
+name: Perf baseline
+
+# T2.1 / G6 : établit shell/e2e/journeys/t03/perf-baseline.json d'après une VRAIE mesure sur runner
+# GitHub (jamais sur un poste de dev) : stack OIDC réelle comme la nocturne, parcours LCP/INP
+# (shell/e2e/journeys/perf-baseline.txt) rejoués 3 fois, médiane par clé (shell/scripts/perf-baseline.mjs).
+# Le JSON est publié en artefact `perf-baseline` ; le committer tel quel à
+# shell/e2e/journeys/t03/perf-baseline.json. La nocturne compare ensuite à ±10 %.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: perf-baseline
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker-mirror
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: shell
+      - run: npx playwright install --with-deps chromium
+        working-directory: shell
+      - name: Stack réelle OIDC, 3 rejeux LCP/INP, médiane
+        env:
+          NIGHTLY_PERF_RUNS: "3"
+          NIGHTLY_SPECS_FILE: shell/e2e/journeys/perf-baseline.txt
+        run: scripts/ci/nightly-journeys.sh
+      - name: Où committer la référence
+        run: |
+          {
+            echo "## Référence de performance"
+            echo
+            echo "Télécharger l'artefact \`perf-baseline\` et le committer à \`shell/e2e/journeys/t03/perf-baseline.json\`."
+            echo
+            echo '```json'
+            cat .audit-results/perf-baseline.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-baseline
+          path: .audit-results/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Journaux des services en cas d'échec
+        if: failure()
+        env:
+          COMPOSE_PROJECT_NAME: geostudio
+        run: docker compose ps -a && docker compose logs --tail=120 core worker etl-worker keycloak shell
+      - name: Arrêt de la stack et des volumes
+        if: always()
+        env:
+          COMPOSE_PROJECT_NAME: geostudio
+        run: docker compose down -v --remove-orphans

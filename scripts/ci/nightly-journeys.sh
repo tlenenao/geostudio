@@ -9,6 +9,9 @@
 #
 #   scripts/ci/nightly-journeys.sh            # exécute
 #   scripts/ci/nightly-journeys.sh --dry-run  # affiche les étapes sans rien lancer
+#   NIGHTLY_PERF_RUNS=3 NIGHTLY_SPECS_FILE=shell/e2e/journeys/perf-baseline.txt scripts/ci/nightly-journeys.sh
+#     # mode référence (workflow perf-baseline.yml) : N rejeux, médiane écrite dans
+#     # .audit-results/perf-baseline.json, aucune comparaison.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DRY=""; [ "${1:-}" = "--dry-run" ] && DRY=1
@@ -60,7 +63,19 @@ run sh -c "cd shell && AUDIT_AUTH=oidc npx playwright test -c playwright.journey
 run scripts/audit/seed-personas.sh --set-roles
 run scripts/audit/stack-reset.sh snapshot
 rc=0
-run scripts/audit/run-suite.sh --lane all --specs-file shell/e2e/journeys/nightly.txt || rc=$?
+specs="${NIGHTLY_SPECS_FILE:-shell/e2e/journeys/nightly.txt}"
+if [ -n "${NIGHTLY_PERF_RUNS:-}" ]; then
+  dirs=()
+  for _ in $(seq 1 "$NIGHTLY_PERF_RUNS"); do
+    run scripts/audit/run-suite.sh --lane all --specs-file "$specs" || rc=$?
+    [ -n "$DRY" ] || dirs+=("$(ls -1d .audit-results/*/ | sort | tail -1)")
+    sleep 1   # l'horodatage du dossier de résultats a la seconde pour résolution
+  done
+  [ "$rc" -eq 0 ] || { echo "un rejeu a échoué : médiane non fiable, aucune référence écrite" >&2; exit "$rc"; }
+  run node shell/scripts/perf-baseline.mjs --out .audit-results/perf-baseline.json "${dirs[@]}"
+  exit 0
+fi
+run scripts/audit/run-suite.sh --lane all --specs-file "$specs" || rc=$?
 
 # Q15 / V9 : LCP (4 routes) et INP (tableau de bord) comparés à la référence committée ;
 # régression > 10 % (ou référence absente) = nocturne rouge. Référence proposée en artefact.

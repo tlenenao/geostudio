@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PipelineEdge, PipelineNode, PipelineOpsCatalog } from "../../api/types";
@@ -797,4 +797,44 @@ test("la région d'état d'exécution est permanente : vide sans runStatus, rens
   rerender(<PipelineCanvas {...props} runStatus="running" />);
   expect(container.querySelector("p[role=status]")).toBe(region);
   expect(region).toHaveTextContent("En cours");
+});
+
+// Flake CI main (run 51637016999) : @xyflow/react rend un nœud `visibility:hidden` tant qu'il
+// n'a pas de `measured`. Nos nœuds sont reconstruits à chaque rendu : sans `measured` reporté,
+// chaque rendu parent effaçait la mesure. Si l'unique observation initiale du ResizeObserver
+// tombait dans ce créneau, rien ne re-mesurait le nœud (taille inchangée) : caché pour de bon.
+test("un rendu parent après la mesure ne recache pas les nœuds", () => {
+  // Observation différée : le navigateur ne livre la mesure qu'une fois, à la frame suivante.
+  const pending: Array<() => void> = [];
+  class DeferredResizeObserver {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element) {
+      const entry = { target, contentRect: { width: 160, height: 48 } };
+      pending.push(() =>
+        this.callback([entry as unknown as ResizeObserverEntry], this as unknown as ResizeObserver),
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("ResizeObserver", DeferredResizeObserver);
+  const props = {
+    nodes: NODES,
+    edges: EDGES,
+    selectedNodeId: null,
+    onSelectNode: vi.fn(),
+    onNodesChange: vi.fn(),
+    onEdgesChange: vi.fn(),
+    onInsertOnEdge: vi.fn(),
+    opsCatalog: {},
+    notes: [],
+    onNotesChange: vi.fn(),
+  };
+  const { container, rerender } = render(<PipelineCanvas {...props} />);
+  const flowNodes = () => [...container.querySelectorAll<HTMLElement>(".react-flow__node")];
+  act(() => pending.splice(0).forEach((deliver) => deliver()));
+  expect(flowNodes().map((n) => n.style.visibility)).toEqual(["visible", "visible"]);
+
+  rerender(<PipelineCanvas {...props} runStatus="running" />);
+  expect(flowNodes().map((n) => n.style.visibility)).toEqual(["visible", "visible"]);
 });

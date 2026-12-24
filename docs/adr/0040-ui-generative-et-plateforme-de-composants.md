@@ -1,5 +1,9 @@
 # ADR 0040 — UI générative (OpenUI / A2UI) et plateforme universelle de composants : cadrage (proposition)
 
+> **Amendement du 2026-12-24 (décision de Tanguy) : le traducteur A2UI est retiré.** `core/app/genui/a2ui.py`
+> et le format `"a2ui"` de `compose_ui` n'existent plus (refus typé `unsupported_format`) ; OpenUI et JSON Forms
+> sont conservés. Le texte ci-dessous reste le récit de la décision d'origine et n'est pas réécrit.
+
 - Statut : **acceptée** (2026-12-22, Tanguy) : **option C retenue** (plateforme universelle de composants, manifeste v2), contre la
   recommandation d'origine (A). Phasage, périmètre et articulation avec le SDK ouvert (ADR 0031, qui devra être
   remplacé explicitement par un nouvel ADR) renvoyés au brainstorming global de réorganisation du dépôt ; aucun

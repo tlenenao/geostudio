@@ -40,4 +40,6 @@ def test_app_boots_in_production_with_shipped_defaults(core_db, monkeypatch):
     assert client.get("/v1/items").status_code == 401  # aucun accès anonyme par défaut
     feature = '{"type": "Feature", "geometry": null, "properties": {}}'
     r = client.post("/v1/public/submit/gss_000000000000_x", data={"payload": feature})
-    assert r.status_code in (401, 403, 404, 428)  # jamais 2xx sans jeton ni preuve de travail
+    # Jeton inconnu : 404 exact (REV-589 t15). La preuve de travail d'un lien valide est
+    # couverte par tests/test_pow.py et test_public_submit_*.py, pas par ce test de défauts livrés.
+    assert r.status_code == 404 and r.json()["code"] == "submission_link_not_found"

@@ -1,5 +1,9 @@
 # ADR 0043 — UI générative éphémère (voie C1) : sous-ensemble d'AppConfig rendu dans le chat
 
+> **Amendement du 2026-12-24 (décision de Tanguy) : le traducteur A2UI est retiré.** `core/app/genui/a2ui.py`
+> et le format `"a2ui"` de `compose_ui` n'existent plus (refus typé `unsupported_format`) ; OpenUI et JSON Forms
+> sont conservés. Le texte ci-dessous reste le récit de la décision d'origine et n'est pas réécrit.
+
 - Statut : **acceptée** (2026-12-22, Tanguy).
 - Source : ADR 0040 (option C acceptée ; critère d'entrée n° 4 : rendu par `AppRenderer`, actions et données par
   les opérations existantes) ; issue #281 ; ADR 0042 (manifeste v2, capacité `effects`) ; règles 2 et 3 de

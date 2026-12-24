@@ -58,7 +58,7 @@ def register(server: FastMCP, session_factory) -> None:
         composable, see `manifests` of `schema://widgets`), at most 4 data sources (type
         "features" or "statistics", service "core", `layer` = a collection id or `datasetId` =
         a dataset item you can read), at most 8 variables, 32000 JSON characters. Instead of
-        `document`, you may pass `format` ("openui", "a2ui" or "jsonforms": a JSON Forms
+        `document`, you may pass `format` ("openui" or "jsonforms": a JSON Forms
         `{uischema}` object) with `source`, a foreign UI description translated to this
         format (unsupported nodes are refused and listed).
         Returns the normalized document and its `uiSha256`, or the list of errors to fix."""
@@ -72,7 +72,7 @@ def register(server: FastMCP, session_factory) -> None:
             extensions = {t: e for t, e in catalog.items() if t in allowed}
             if format is not None:
                 # § 7 : traduction toujours revalidée par le même validateur EphemeralUi.
-                # FastMCP décode une chaîne JSON en objet (A2UI) : on la resérialise.
+                # FastMCP décode une chaîne JSON en objet (JSON Forms) : on la resérialise.
                 text = source if isinstance(source, str) else json.dumps(source)
                 translated = translate(
                     format,

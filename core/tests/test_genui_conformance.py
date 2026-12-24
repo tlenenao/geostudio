@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""P04 (ADR 0043 § 7) : corpus de conformité des traducteurs OpenUI et A2UI.
+"""P04 (ADR 0043 § 7) : corpus de conformité des traducteur OpenUI.
 
 Le corpus ``fixtures/genui_conformance.json`` est une donnée, pas du code : chaque cas porte une
 source étrangère et sa sortie attendue (document exact, ou refus exact ``[chemin, type, motif]``).
 Il est rejoué contre le **vrai** validateur ``ephemeral_ui_errors`` (celui de ``compose_ui``), pas
-une doublure. Trois familles :
+une doublure. Deux familles :
 
-- conformité : chaque ligne des tables du spike C01 (§ 5 A2UI, § 6 OpenUI) a au moins un cas, et
-  chaque motif de refus d'un traducteur est atteint dans chaque format (porte de complétude) ;
-- bascule : une même UI écrite dans les deux formats donne le même document ; une source donnée
-  sous le mauvais format est refusée, jamais traduite à moitié ;
+- conformité : chaque ligne des tables du spike C01 (§ 6 OpenUI) a au moins un cas, et
+  chaque motif de refus du traducteur est atteint (porte de complétude) ;
 - rejet : refus déterministe, jamais ``internal``.
 """
 
@@ -21,21 +19,15 @@ from typing import Any
 import pytest
 
 from app.configs.ephemeral_ui import ephemeral_ui_errors
-from app.genui.a2ui import BASIC_CATALOG_ID
 from app.genui.adapter import Refusal, translate
 
 CORPUS = json.loads(
     (Path(__file__).parent / "fixtures" / "genui_conformance.json").read_text(encoding="utf-8")
 )
-FORMATS = ("a2ui", "openui")
+FORMATS = ("openui",)
 
 # Noms de nœuds des tables du spike C01 (§ 5 et § 6) : tous doivent figurer dans le corpus.
 SPIKE_NODES = {
-    "a2ui": [
-        "Text", "Column", "Row", "List", "Card", "Tabs", "Divider", "Modal", "Button", "Image",
-        "Video", "AudioPlayer", "Icon", "TextField", "CheckBox", "ChoicePicker", "Slider",
-        "DateTimeInput",
-    ],
     "openui": [
         "Stack", "Card", "CardHeader", "TextContent", "MarkDownRenderer", "Tabs", "TabItem",
         "Separator", "Table", "Col", "BarChart", "LineChart", "PieChart", "Series", "Slice",
@@ -59,9 +51,6 @@ TRANSLATOR_REASONS = {
 
 
 def _source(fmt: str, case: dict[str, Any]) -> str:
-    if fmt == "a2ui" and "components" in case:
-        create = {"surfaceId": "s", "catalogId": BASIC_CATALOG_ID, "components": case["components"]}
-        return json.dumps([{"version": "1.0", "createSurface": create}])
     src = case["source"]
     return src if isinstance(src, str) else json.dumps(src)
 
@@ -102,8 +91,6 @@ def test_case_ids_are_unique_and_named_after_their_outcome() -> None:
 def test_every_spike_node_has_a_case(fmt: str) -> None:
     def mentions(case: dict[str, Any], name: str) -> bool:
         src = _source(fmt, case)
-        if fmt == "a2ui":
-            return f'"component": "{name}"' in src
         return re.search(rf"(?<![\w@]){name}\(", src) is not None
 
     missing = [n for n in SPIKE_NODES[fmt] if not any(mentions(c, n) for c in CORPUS[fmt])]
@@ -116,31 +103,7 @@ def test_every_translator_reason_is_reached(fmt: str) -> None:
     assert reached >= TRANSLATOR_REASONS, TRANSLATOR_REASONS - reached
 
 
-@pytest.mark.parametrize("pair", CORPUS["equivalences"], ids=lambda p: "=".join(p))
-def test_same_ui_in_both_formats_gives_the_same_document(pair: list[str]) -> None:
-    a2ui_id, openui_id = pair
-    a2ui = next(c for c in CORPUS["a2ui"] if c["id"] == a2ui_id)
-    openui = next(c for c in CORPUS["openui"] if c["id"] == openui_id)
-    a = _translate("a2ui", _source("a2ui", a2ui))
-    o = _translate("openui", _source("openui", openui))
-    assert isinstance(a, dict) and a == o
-
-
-def test_equivalences_cover_every_accepted_openui_structure() -> None:
-    # Les deux formats partagent tout le sous-ensemble natif de présentation (text, tabs, ---).
-    widgets = {
-        i["widget"]
-        for pair in CORPUS["equivalences"]
-        for c in CORPUS["a2ui"]
-        if c["id"] == pair[0]
-        for i in c["document"]["layout"]["items"]
-    }
-    assert widgets >= {"text", "richSection", "tabs"}
-
-
-@pytest.mark.parametrize(("fmt", "case"), CASES, ids=[f"{f}-{c['id']}" for f, c in CASES])
-def test_source_under_the_other_format_is_refused(fmt: str, case: dict[str, Any]) -> None:
-    other = "openui" if fmt == "a2ui" else "a2ui"
-    out = _translate(other, _source(fmt, case))
+def test_an_a2ui_source_is_refused_with_a_typed_error() -> None:
+    out = _translate("a2ui", "[]")
     assert isinstance(out, Refusal), out
-    assert {n.reason for n in out.nodes} <= {"syntax", "envelope"}
+    assert _triples(out) == [["$", "a2ui", "unsupported_format"]]

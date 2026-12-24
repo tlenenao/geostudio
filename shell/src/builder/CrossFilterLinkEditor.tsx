@@ -4,7 +4,7 @@ import { useDatasetConfig } from "../api/hooks";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { CrossFilterLink } from "../api/types";
 import { t } from "../i18n";
-import "../i18n/domains/widgets";
+import "../i18n/domains/builderPanels";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { qk } from "../api/queryKeys";
 

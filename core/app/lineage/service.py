@@ -23,6 +23,7 @@ from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import and_, select, text
 from sqlalchemy.orm import Session
@@ -83,7 +84,8 @@ DANGLING_SOURCES = frozenset(
 )
 # Couche servie par le cœur (raster, tileset 3D, terrain, collection) : l'id est dans le chemin.
 # Toujours sous /v1/ depuis SP-57b ; une URL externe de même forme ne crée une arête que si l'id
-# désigne un objet du tenant, et n'est jamais déclarée cassée.
+# désigne un objet du tenant, et n'est jamais déclarée cassée. Cherchée dans le seul chemin de
+# l'URL (REV-503 m7) : ni requête ni fragment (`?next=/v1/raster/x`) ne créent d'arête.
 _HOSTED_URL = re.compile(r"/v1/(?:raster|tileset3d|terrain3d|collections)/([^/?#]+)")
 
 
@@ -118,7 +120,7 @@ def iter_refs(node: Any) -> Iterator[tuple[str, str]]:
             if k in REF_KEYS and isinstance(v, str) and v:
                 yield k, v
             elif k == "url" and isinstance(v, str):
-                match = _HOSTED_URL.search(v)
+                match = _HOSTED_URL.search(urlsplit(v).path)
                 if match:
                     yield "url", match.group(1)
             else:

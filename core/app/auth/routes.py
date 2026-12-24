@@ -3,14 +3,16 @@ from collections.abc import Callable
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Form, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.apikeys.service import revoke_all_for_user
 from app.audit.writer import write_audit
+from app.auth import backchannel
 from app.auth.dependency import (
+    _mock_mode,
     forbid_api_key,
     get_current_user,
     is_admin_tools_enabled,
@@ -196,6 +198,21 @@ def sign_out(
         object_id=user.id,
     )
     session.flush()
+
+
+@router.post("/auth/backchannel-logout")
+def backchannel_logout(
+    logout_token: str = Form(default=""),
+    session: Session = Depends(get_session, scope="function"),
+) -> Response:
+    """REV-423 : OIDC Back-Channel Logout 1.0. Appelée par Keycloak (jamais par le shell), sans
+    jeton d'accès : seule la signature du `logout_token` fait foi. Inexistante en mode mock."""
+    if _mock_mode():
+        raise ApiError(404, ErrorCode.NOT_FOUND, "not found")
+    if not logout_token:
+        raise backchannel.refuse("missing")
+    backchannel.revoke_subject(session, backchannel.validate_logout_token(logout_token))
+    return Response(status_code=200, headers={"Cache-Control": "no-store"})
 
 
 class UserRolePatch(InputModel):

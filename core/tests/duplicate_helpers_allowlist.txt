@@ -77,14 +77,6 @@ test_features_routes_write.py::_register
 test_features_routes_write.py::fake_introspector
 test_features_sensitive_fields_integration.py::_as
 test_features_validation.py::_codes
-test_genui_a2ui.py::_items
-test_genui_a2ui.py::_reasons
-test_genui_a2ui.py::_validate
-test_genui_a2ui.py::_walk
-test_genui_openui.py::_items
-test_genui_openui.py::_reasons
-test_genui_openui.py::_validate
-test_genui_openui.py::_walk
 test_harvest_dataset_arcgis_export_routes.py::_clear_cache
 test_harvest_dataset_arcgis_export_routes.py::_create_dataset
 test_harvest_dataset_arcgis_export_routes.py::_mock_client

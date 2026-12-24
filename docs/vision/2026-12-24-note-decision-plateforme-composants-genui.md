@@ -50,3 +50,4 @@ avec une liste de cases (C0 livré, C1 livré, ADR 0047 en attente, évolution c
 1. Fusion : (a) fermer #281 en renvoyant à #283 ; (b) garder les deux ouvertes ; (c) fermer les deux, suivi par ADR.
 2. Traducteurs OpenUI/A2UI : (a) étendre au fil des demandes ; (b) geler jusqu'à mesure d'usage ; (c) retirer A2UI.
 3. ADR 0047 (registre local, signature) : (a) accepter tel quel ; (b) différer post-1.0 ; (c) rejeter.
+   → **(a) retenu le 2026-12-24** (décision de Tanguy) ; questions ouvertes tranchées dans l'ADR.

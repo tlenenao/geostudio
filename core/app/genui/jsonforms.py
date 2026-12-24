@@ -18,14 +18,16 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.genui.a2ui import GRID_COLUMNS, TEXT_HEIGHT, _item
 from app.genui.adapter import (
+    GRID_COLUMNS,
     MAX_DEPTH,
+    TEXT_HEIGHT,
     TRANSLATORS,
     RefusalReason,
     RefusedNode,
     Translation,
     TranslationRefused,
+    grid_item,
 )
 from app.genui.openui import _LINKISH, _escape
 
@@ -84,7 +86,7 @@ class _Walker:
                 return self.refuse(f"{path}/text", name, "unsupported_prop", "string expected")
             if len(self.refusals) > before:
                 return 0
-            out.append(_item(wid, "text", x, y, w, TEXT_HEIGHT, {"text": text}))
+            out.append(grid_item(wid, "text", x, y, w, TEXT_HEIGHT, {"text": text}))
             return TEXT_HEIGHT
         elements = el.get("elements")
         if not (isinstance(elements, list) and (elements or name != "Categorization")):
@@ -119,7 +121,7 @@ class _Walker:
             return self.refuse(f"{path}/label", name, "url", "link, image or html")
         if not label:
             return 0
-        out.append(_item(wid, "richSection", x, y, w, 1, {"markdown": f"## {_escape(label)}"}))
+        out.append(grid_item(wid, "richSection", x, y, w, 1, {"markdown": f"## {_escape(label)}"}))
         return 1
 
     def _tabs(
@@ -167,7 +169,7 @@ class _Walker:
             inner_height = max(inner_height, height)
             tabs.append({"id": cw, "label": label, "items": items})
         height = inner_height + 1  # barre d'onglets
-        out.append(_item(f"{wid}-tabs", "tabs", x, y, w, height, {"tabs": tabs}))
+        out.append(grid_item(f"{wid}-tabs", "tabs", x, y, w, height, {"tabs": tabs}))
         return height
 
 

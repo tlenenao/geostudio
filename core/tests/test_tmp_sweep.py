@@ -69,11 +69,12 @@ def test_every_tmp_dir_of_app_has_a_listed_prefix():
     offenders = []
     for path in APP.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr in {"mkdtemp", "TemporaryDirectory"}
-            ):
+            if not isinstance(node, ast.Call):
+                continue
+            # `tempfile.mkdtemp(...)` comme `from tempfile import mkdtemp` (REV-589 t24b).
+            fn = node.func
+            name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
+            if name not in {"mkdtemp", "TemporaryDirectory"}:
                 continue
             kw = {k.arg: k.value for k in node.keywords}
             if "dir" in kw:

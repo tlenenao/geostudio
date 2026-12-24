@@ -106,6 +106,7 @@ config:
   CORE_MCP_AUDIENCE: "geostudio-mcp"
   CORE_MINIO_CONSOLE_PUBLISHED: "true"
   CORE_OIDC_AUDIENCE: "geostudio-core"
+  CORE_OIDC_BACKCHANNEL_AUDIENCES: "geostudio-shell"  # REV-423 : audiences du logout token Keycloak
   CORE_OIDC_GROUPS_CLAIM: "groups"
   CORE_OIDC_ISSUER: "http://localhost:8180/realms/geostudio"
   CORE_OIDC_JWKS_URL: "http://keycloak:8080/realms/geostudio/protocol/openid-connect/certs"

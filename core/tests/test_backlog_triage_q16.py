@@ -37,6 +37,8 @@ def test_rattached_subpoints_keep_their_rev_open_with_target_tasks():
     assert len(targets) >= 10
     for rev, tasks in targets.items():
         etat = _etat(rev)
+        if etat.startswith("fermé"):  # tous les sous-points rattachés ont été livrés depuis
+            continue
         assert etat.startswith("partiellement fermé"), rev
         missing = {t for t in tasks if not re.search(rf"\b{t}\b", etat)}
         assert not missing, (rev, sorted(missing))

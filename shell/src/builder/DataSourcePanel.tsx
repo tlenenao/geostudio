@@ -7,7 +7,7 @@ import { ANALYTICS_AGGREGATES, aggregateNeedsP, DEFAULT_PERCENTILE } from "./agg
 import { PercentileInput } from "./PercentileInput";
 import { Button } from "../ui/kit/Button";
 import { useDatasetConfig } from "../api/hooks";
-import "../i18n/domains/widgets";
+import "../i18n/domains/builderPanels";
 import { Input } from "../ui/kit/Input";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Textarea } from "../ui/kit/Textarea";

@@ -53,6 +53,7 @@ def _scrub_audit_payloads(session: Session, *, tenant_id: str, user_id: str) -> 
     ).all()
     with audit_maintenance(session):
         for row in rows:
+            row.ip = None  # REV-430 : l'IP est une donnée personnelle (request_id, lui, reste)
             if _PII_PAYLOAD_KEYS & set(row.payload or {}):
                 row.payload = {k: v for k, v in row.payload.items() if k not in _PII_PAYLOAD_KEYS}
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DependencyReport } from "../../api/types";
 import { DependencyGraph, columnsOf } from "./DependencyGraph";
 
@@ -33,6 +33,11 @@ const REPORT: DependencyReport = {
 };
 
 describe("DependencyGraph (DEPS)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it("range les nœuds par profondeur signée, un nœud sans arête visible à ±1", () => {
     expect(columnsOf(REPORT)).toEqual([
       { depth: -1, keys: ["collection:c1"] },
@@ -84,5 +89,40 @@ describe("DependencyGraph (DEPS)", () => {
       "Utilisé par (niveau 1)",
       "Utilisé par (niveau 2)",
     ]);
+  });
+
+  it("remesure les arêtes au redimensionnement et préfixe les ids par useId", () => {
+    let notify: () => void = () => {};
+    class FakeRO {
+      constructor(cb: () => void) {
+        notify = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeRO);
+    let shift = 0;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(shift, 0, 10, 10),
+    );
+    const { container } = render(
+      <MemoryRouter>
+        <DependencyGraph report={REPORT} flagged={new Set()} />
+      </MemoryRouter>,
+    );
+    const x1 = () => container.querySelector("line")?.getAttribute("x1");
+    const before = x1();
+    shift = 0; // origine et nœuds se déplacent ensemble : seul un écart relatif change x1
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return new DOMRect(this.dataset.node ? 50 : 0, 0, 10, 10);
+    });
+    act(() => notify());
+    expect(x1()).not.toBe(before);
+    for (const el of container.querySelectorAll("[aria-describedby]")) {
+      expect(el.getAttribute("aria-describedby")).toMatch(/^.+deps-desc-/);
+      expect(el.getAttribute("aria-describedby")).not.toMatch(/^deps-desc-/);
+    }
   });
 });

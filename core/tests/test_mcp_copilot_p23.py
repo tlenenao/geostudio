@@ -236,6 +236,10 @@ PARITY: dict[str, tuple[str, object]] = {
     "raster": (MCP, ["raster_zonal_stats"]),
     "ows": ("excluded", "WFS/WMS/WMTS/OGC Tiles : services publics pour SIG clients, pas agents"),
     "tileMatrixSets": ("excluded", "découverte OGC Tiles, sans objet pour un agent MCP"),
+    "auth": (
+        "excluded",
+        "déconnexion back-channel appelée par le fournisseur d'identité, jamais par un agent",
+    ),
     "admin-tools": ("excluded", "passerelle d'outils d'administration : humain uniquement"),
     "export": ("excluded", "production de fichiers (CSV/XLSX/PDF) à télécharger : UI"),
     "app-exports": ("excluded", "export d'app en archive/conteneur : action humaine (SP-18)"),

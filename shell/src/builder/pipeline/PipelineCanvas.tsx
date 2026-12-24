@@ -2,20 +2,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Background,
-  BaseEdge,
   Controls,
-  EdgeLabelRenderer,
   Handle,
   MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
-  getBezierPath,
   useReactFlow,
   type AriaLabelConfig,
   type Edge,
   type EdgeChange,
-  type EdgeProps,
   type Node,
   type NodeChange,
   type NodeProps,
@@ -32,7 +28,7 @@ import type {
 } from "../../api/types";
 import { genEdgeId, hasIncomingEdge, topologicalOrder, wouldCreateCycle } from "./graphOps";
 import { PIPELINE_OP_DND_TYPE } from "./PipelinePalette";
-import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
+import { InsertOnEdgeButton, type InsertEdgeData } from "./InsertOnEdgeButton";
 import { plural, t } from "../../i18n";
 import { jobStatusLabel } from "../../lib/jobStatusLabel";
 import "../../i18n/domains/automation";
@@ -164,99 +160,26 @@ function CanvasNoteBox({ data }: NodeProps) {
   );
 }
 
+// Mesure DOM d'un nœud, renvoyée par React Flow (changement "dimensions"). Nos nœuds sont
+// reconstruits à chaque rendu : sans `measured` reporté, React Flow les repasse non mesurés
+// (`visibility:hidden`) à chaque rendu parent, et si l'unique observation initiale du
+// ResizeObserver tombe dans ce créneau, plus rien ne les re-mesure (flake CI main 2026-12-24).
+type Measured = { width: number; height: number };
+
 function toFlowNoteNode(
   n: PipelineCanvasNote,
   onLabelChange: (id: string, label: string) => void,
   readOnly?: boolean,
+  measured?: Measured,
 ): Node {
   return {
     id: n.id,
     position: { x: n.x, y: n.y },
+    measured,
     data: { ...n, onLabelChange, readOnly } as unknown as Record<string, unknown>,
     type: "canvasNote",
     zIndex: -1,
   };
-}
-
-type InsertEdgeData = {
-  role?: string;
-  onInsert: (edgeId: string, op: string) => void;
-  opsCatalog: PipelineOpsCatalog;
-  readOnly?: boolean;
-};
-
-// Les types d'arête/nœud doivent être stables (module scope) : un composant
-// recréé à chaque rendu remonte à chaque changement de sélection et perd son
-// état (menu « + » ouvert, focus).
-function InsertOnEdgeButton({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps) {
-  const { role, onInsert, opsCatalog, readOnly } = data as unknown as InsertEdgeData;
-  const [open, setOpen] = useState(false);
-  const insertMenu = usePanelTrigger(open);
-  const [edgePath, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY });
-  const insertableTransforms = Object.entries(opsCatalog)
-    .filter(([, entry]) => entry.kind === "transform")
-    .map(([op]) => op)
-    .sort();
-  return (
-    <>
-      <BaseEdge
-        id={id}
-        path={edgePath}
-        style={role === "secondary" ? { strokeDasharray: "4 4" } : undefined}
-      />
-      <EdgeLabelRenderer>
-        <div
-          style={{
-            position: "absolute",
-            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            pointerEvents: "all",
-          }}
-          // Un clic sur « + » n'est pas une sélection de l'arête (le portail
-          // fait remonter l'événement React jusqu'au wrapper de l'arête).
-          role="presentation"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            aria-label={t("pipelineCanvas.insertStepAria")}
-            aria-expanded={insertMenu.triggerProps["aria-expanded"]}
-            aria-controls={insertMenu.triggerProps["aria-controls"]}
-            className="h-6 w-6 rounded-full border border-rule bg-surface text-xs leading-none text-ink hover:bg-sunken"
-            onClick={() => setOpen((o) => !o)}
-            disabled={readOnly}
-          >
-            +
-          </button>
-          {open && !readOnly && (
-            // role="menu" conservé (plus spécifique que role="region" du
-            // hook générique) — seul l'id du panneau est câblé ici, cf.
-            // consigne explicite du brief pour ce site.
-            <ul
-              id={insertMenu.panelId}
-              role="menu"
-              className="absolute z-10 mt-1 rounded border border-rule bg-surface text-xs shadow"
-            >
-              {insertableTransforms.map((op) => (
-                <li key={op}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="block w-full whitespace-nowrap px-2 py-1 text-left hover:bg-sunken"
-                    onClick={() => {
-                      onInsert(id, op);
-                      setOpen(false);
-                    }}
-                  >
-                    {op}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </EdgeLabelRenderer>
-    </>
-  );
 }
 
 function toFlowNode(
@@ -271,10 +194,12 @@ function toFlowNode(
     onStartConnect: (nodeId: string) => void;
     isConnectingSource: boolean;
   },
+  measured?: Measured,
 ): Node {
   return {
     id: n.id,
     position: { x: n.x, y: n.y },
+    measured,
     data: { ...n, ...extra } as unknown as Record<string, unknown>,
     type: "pipelineNode",
     selected,
@@ -369,6 +294,7 @@ function PipelineCanvasInner({
     [nodes, edges, onEdgesChange, readOnly],
   );
 
+  const [measured, setMeasured] = useState<Record<string, Measured>>({});
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
       // D55 : en lecture seule, `nodesDraggable={false}` (cf. <ReactFlow>
@@ -383,6 +309,13 @@ function PipelineCanvasInner({
         : changes;
       let nextNodes = nodes;
       let nextNotes = notes;
+      const measuredChanges = effectiveChanges.filter((c) => c.type === "dimensions");
+      if (measuredChanges.length)
+        setMeasured((cur) => {
+          const next = { ...cur };
+          for (const c of measuredChanges) if (c.dimensions) next[c.id] = c.dimensions;
+          return next;
+        });
       for (const change of effectiveChanges) {
         if (change.type === "position" && change.position) {
           const isNote = change.id.startsWith("note-");
@@ -533,15 +466,20 @@ function PipelineCanvasInner({
       <ReactFlow
         nodes={[
           ...nodes.map((n) =>
-            toFlowNode(n, n.id === selectedNodeId, {
-              acceptsSecondaryInput: opsCatalog[n.op]?.acceptsSecondaryInput ?? false,
-              nodeStat: nodeStats?.[n.id],
-              isNext: n.id === nextNodeId,
-              errorCount: nodeErrors?.[n.id]?.length ?? 0,
-              onDelete: deleteNode,
-              onStartConnect: (id) => setConnectingFromId(id),
-              isConnectingSource: n.id === connectingFromId,
-            }),
+            toFlowNode(
+              n,
+              n.id === selectedNodeId,
+              {
+                acceptsSecondaryInput: opsCatalog[n.op]?.acceptsSecondaryInput ?? false,
+                nodeStat: nodeStats?.[n.id],
+                isNext: n.id === nextNodeId,
+                errorCount: nodeErrors?.[n.id]?.length ?? 0,
+                onDelete: deleteNode,
+                onStartConnect: (id) => setConnectingFromId(id),
+                isConnectingSource: n.id === connectingFromId,
+              },
+              measured[n.id],
+            ),
           ),
           ...notes.map((n) =>
             toFlowNoteNode(
@@ -556,6 +494,7 @@ function PipelineCanvasInner({
                 onNotesChange(notes.map((x) => (x.id === id ? { ...x, label } : x)));
               },
               readOnly,
+              measured[n.id],
             ),
           ),
         ]}

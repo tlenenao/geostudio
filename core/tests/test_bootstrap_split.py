@@ -147,3 +147,21 @@ def test_dedicated_caps_still_win_over_the_default(core_db):
 @pytest.mark.postgis
 def test_openapi_title_is_the_product_name(core_db):
     assert _app().openapi()["info"]["title"] == "GeoStudio API"
+
+
+@pytest.mark.postgis
+def test_default_body_cap_applies_to_mcp(core_db):
+    """REV-589 t24 : /mcp n'avait aucun plafond de corps."""
+    r = TestClient(_app()).post("/mcp", content=b"{}", headers={"Content-Length": "41943040"})
+    assert r.status_code == 413 and r.json()["code"] == "body_too_large"
+
+
+def test_unicode_digit_content_length_is_ignored_not_a_crash():
+    """REV-589 t24 : `isdigit()` accepte « ² », `int()` la refuse (ValueError avant correctif)."""
+    from starlette.requests import Request
+
+    from app.bootstrap.middleware import _default_cap_exceeded
+
+    scope = {"type": "http", "method": "POST", "path": "/v1/items", "query_string": b""}
+    bad = Request({**scope, "headers": [(b"content-length", "²".encode("latin-1"))]})
+    assert _default_cap_exceeded(bad) is False
