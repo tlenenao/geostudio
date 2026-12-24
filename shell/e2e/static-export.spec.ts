@@ -466,3 +466,44 @@ test("export statique : renderer DOM sur le sous-ensemble, même arbre sémantiq
     reactSrv.server.close();
   }
 });
+
+// Look propre à l'app : le runtime d'export n'appelle pas applyStoredPreferences (aucun look
+// d'utilisateur) ; la feuille du look (chunk du bundle, polices comprises) est chargée à la
+// demande sous un sous-chemin et posée sur la seule toile, par les deux renderers.
+test("static export applies the app's own look with both renderers, under a sub-path", async ({
+  page,
+}) => {
+  await skipIfNoBuild();
+  for (const [config, look, family, selector] of [
+    [{ ...FROZEN_CONFIG, look: "nordique" }, "nordique", "Outfit Variable", "#root"],
+    [
+      { ...MULTI_PAGE_CONFIG, look: "terroir" },
+      "terroir",
+      "Nunito Sans Variable",
+      "[data-gs-app-canvas]",
+    ],
+  ] as const) {
+    const { server, url } = await startStaticServer("/mon-app", config);
+    try {
+      await page.goto(`${url}/mon-app/index.export.html`);
+      await expect(page.getByText("Alpha")).toBeVisible({ timeout: 10_000 });
+      const canvas = page.locator(selector);
+      await expect(canvas).toHaveAttribute("data-look", look);
+      await expect(canvas).toHaveCSS("font-family", new RegExp(family));
+      await expect(page.locator("html")).not.toHaveAttribute("data-look", /.+/);
+      // Police du look réellement téléchargée depuis le bundle (pas un simple nom de famille).
+      await expect
+        .poll(() =>
+          page.evaluate(async (name) => {
+            await document.fonts.ready;
+            return [...document.fonts].some(
+              (f) => f.family.includes(name) && f.status === "loaded",
+            );
+          }, family),
+        )
+        .toBe(true);
+    } finally {
+      server.close();
+    }
+  }
+});

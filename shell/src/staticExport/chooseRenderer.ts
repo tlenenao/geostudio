@@ -111,8 +111,12 @@ export async function applyDomDocument(
 ): Promise<void> {
   const look = appLookAttr(config.look);
   const style = canvasStyle(config.theme, look !== null);
+  // setProperty attend le nom CSS : `fontFamily` (objet React) → `font-family`.
   for (const [name, value] of Object.entries(style))
-    container.style.setProperty(name, String(value));
+    container.style.setProperty(
+      name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
+      String(value),
+    );
   renderDocument(container, config, {
     manifests: DOM_MANIFESTS,
     data,

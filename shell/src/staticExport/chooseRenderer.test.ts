@@ -142,6 +142,7 @@ describe("renderDomExport", () => {
     expect(root.dataset.look).toBe("nordique");
     expect(root.style.getPropertyValue("--gs-primary")).toBe("");
     expect(root.style.getPropertyValue("--gs-font")).toBe("var(--gs-font-ui)");
+    expect(root.style.fontFamily).toBe("var(--gs-font)");
     expect(document.documentElement.hasAttribute("data-look")).toBe(false);
   });
 

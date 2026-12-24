@@ -234,7 +234,7 @@ test("applies theme CSS variables on the root container, falling back to default
   // alias déprécié du contrat SDK v1, toujours posé pour les extensions tierces
   expect(root.style.getPropertyValue("--gs-color-primary")).toBe("#ff0000");
   expect(root).toHaveClass("bg-background");
-  expect(root).toHaveClass("font-[var(--gs-font)]");
+  expect(root.style.fontFamily).toBe("var(--gs-font)"); // pas de classe font-[…] : graisse en Tailwind v4
 });
 
 test("renders only the active page's items when pages exist", () => {

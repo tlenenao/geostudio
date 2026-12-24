@@ -135,8 +135,11 @@ export function effectiveTheme(theme: Theme, looked: boolean): Theme {
 
 /** Style de la racine de la toile. Sous un look : rien qui masque ses jetons, seulement les
  *  variables propres aux apps rebranchées sur lui (contrat SDK : --gs-font, --gs-color-*…). */
+// Police posée ici (CSSOM) et non par une classe : Tailwind v4 lit `font-[var(--x)]` comme une
+// GRAISSE (font-weight), la police d'auteur ne s'appliquait jamais à la toile.
 export function canvasStyle(theme: Theme, looked: boolean): CSSProperties {
-  if (!looked) return { ...themeToShellTokens(theme), ...themeToCssVars(theme) };
+  const fontFamily = "var(--gs-font)";
+  if (!looked) return { ...themeToShellTokens(theme), ...themeToCssVars(theme), fontFamily };
   const names = Object.keys(DEFAULT_THEME_COLORS) as (keyof ThemeColors)[];
   return {
     ...Object.fromEntries(names.map((n) => [`--gs-color-${n}`, `var(--gs-${n})`])),
@@ -145,17 +148,18 @@ export function canvasStyle(theme: Theme, looked: boolean): CSSProperties {
     "--gs-space": theme.space ?? DEFAULT_SPACE,
     // `color` hérité serait la valeur CALCULÉE sur <body> (encre du look de l'utilisateur).
     color: "var(--gs-ink)",
+    fontFamily,
   } as CSSProperties;
 }
+
+const htmlTheme = () => document.documentElement.getAttribute("data-theme");
 
 /** Attributs de la toile sous un look : `data-theme` recopie le réglage de l'utilisateur (les
  *  blocs sombres explicites du look se lisent sur l'élément même). */
 export function canvasLookAttrs(attr: string): Record<string, string> {
-  const theme = document.documentElement.getAttribute("data-theme");
+  const theme = htmlTheme();
   return theme ? { "data-look": attr, "data-theme": theme } : { "data-look": attr };
 }
-
-const htmlTheme = () => document.documentElement.getAttribute("data-theme");
 
 /**
  * Look de la toile d'une app : `looked` dès qu'un look valide est demandé, `attrs` (data-look,

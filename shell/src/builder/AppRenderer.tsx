@@ -205,7 +205,7 @@ export function AppRenderer({
       ref={containerRef}
       data-gs-app-canvas=""
       {...lookAttrs}
-      className="flex h-full w-full flex-col bg-background font-[var(--gs-font)]"
+      className="flex h-full w-full flex-col bg-background"
       style={canvasStyle(config.theme, looked)}
     >
       {storyMode && (
