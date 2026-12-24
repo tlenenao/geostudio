@@ -76,6 +76,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -87,6 +88,21 @@ jobs:
           # Seuls les runs planifiés comptent pour la porte : un workflow_dispatch ne s'ajoute pas.
           CURRENT: ${{ github.event_name == 'schedule' && needs.journeys.result || '' }}
         run: python3 scripts/release/nightly_board.py --current "$CURRENT" >> "$GITHUB_STEP_SUMMARY"
+      # Informatif (job continue-on-error) : « ? » = preuve illisible avec ce jeton (protection de
+      # main, divulgation privée exigent un droit admin), jamais ✓ par défaut.
+      - name: Tableau de bord 1.0 (G1-G10)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            echo '## Tableau de bord 1.0'
+            echo '```'
+            status=0
+            python3 scripts/release/one_dot_zero_status.py || status=$?
+            echo '```'
+            exit "$status"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     needs: journeys
