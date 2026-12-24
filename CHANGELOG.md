@@ -41,6 +41,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **WFS/Features axis order follows the CRS identifier form (#320)**: `CRS84` (urn, URI, `CRS:84`) is read and
+  written as lon,lat; `urn:ogc:def:crs:EPSG::4326` and the EPSG URI as lat,lon; the short form `EPSG:4326` is
+  lon,lat in the Features API, WFS and WMS 1.1.1 (lat,lon only in WMS 1.3.0). A WFS client that sent a short
+  `EPSG:4326` bbox or `srsName` in lat,lon is now transposed and must use the urn form. The Features API no longer
+  accepts the EPSG urn (lat,lon) form.
+- **WMS `GetFeatureInfo` (#325)**: features are picked by true distance (`ST_DWithin`, nearest first) instead of
+  envelope overlap, and `FEATURE_COUNT` applies per layer (OGC 06-042 §7.4.3.6).
+- **Import (#322)**: empty geometries and coordinates outside WGS84 bounds are refused with an actionable
+  message; a GeoJSON `crs` member is honoured; WKT columns go through the same geometry repair as GeoJSON.
+
 - **Entity exports keep the primary key (#334)**: CSV, XLSX, GeoPackage, GeoParquet, FlatGeobuf and
   PMTiles exports (synchronous, background job, ArcGIS dataset export, map GeoPackage) now carry the
   feature's primary key as their **first column**, named `id` — or `feature_id` (then `feature_id_2`…)
