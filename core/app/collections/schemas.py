@@ -28,6 +28,16 @@ class CollectionCreate(InputModel):
     description: str = Field(default="", max_length=LONG_TEXT_MAX_LENGTH)
     isPublic: bool = False
 
+    @field_validator("tableName")
+    @classmethod
+    def _reject_reserved_table_name(cls, v: str) -> str:
+        # Id de la collection STAC des rasters (app.stac.serializers.RASTER_COLLECTION_ID,
+        # recopié : app.collections ne peut pas importer app.stac) ; une vraie collection
+        # homonyme serait masquée par elle sur /stac/collections/{id}.
+        if v.lower() == "geostudio-rasters":
+            raise ValueError("table name 'geostudio-rasters' is reserved")
+        return v
+
 
 class CollectionPermissions(BaseModel):
     """Miroir d'`ItemPermissions` (`app/items/schemas.py`) pour les
