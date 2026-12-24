@@ -4923,7 +4923,9 @@
       },
       "ErrorCode": {
         "description": "Catalogue des codes d'erreur (champ `code` des r\u00e9ponses RFC 7807). Contrat client : une valeur n'est jamais retir\u00e9e apr\u00e8s 1.0 (ADR 0030).",
-        "enum": [
+        "title": "ErrorCode",
+        "type": "string",
+        "x-extensible-enum": [
           "a_built_in_role_cannot_be_deleted",
           "a_built_in_role_cannot_be_edited",
           "a_deletion_cannot_be_restored",
@@ -5281,9 +5283,7 @@
           "write_access_required",
           "zonal_stats_busy",
           "zonal_stats_failed"
-        ],
-        "title": "ErrorCode",
-        "type": "string"
+        ]
       },
       "EvaluateAlertResponse": {
         "properties": {

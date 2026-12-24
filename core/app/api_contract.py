@@ -3,8 +3,9 @@
 
 Une surface hors contrat 1.0 reste publiée (découvrable, typée) mais marquée (`experimental()`) :
 `x-experimental` pour les humains et les agents, `x-stability-level: alpha` pour oasdiff, qui n'y
-signale pas de rupture. Le catalogue des codes d'erreur entre dans le contrat sous forme d'enum :
-en retirer une valeur devient une rupture détectée par oasdiff.
+signale pas de rupture. Le catalogue des codes d'erreur entre dans le contrat sous forme d'enum
+EXTENSIBLE (`x-extensible-enum`, ADR 0030) : en ajouter une valeur n'est pas une rupture pour
+oasdiff ; en retirer une est interdit par tests/test_error_codes.py (instantané du catalogue).
 """
 
 from fastapi import APIRouter
@@ -36,6 +37,7 @@ def annotate_contract(schema: dict) -> dict:
             "Catalogue des codes d'erreur (champ `code` des réponses RFC 7807). Contrat client : "
             "une valeur n'est jamais retirée après 1.0 (ADR 0030)."
         ),
-        "enum": sorted(code.value for code in ErrorCode),
+        # Pas de `enum` : oasdiff y signale chaque valeur ajoutée comme rupture (ADR 0030).
+        "x-extensible-enum": sorted(code.value for code in ErrorCode),
     }
     return schema
