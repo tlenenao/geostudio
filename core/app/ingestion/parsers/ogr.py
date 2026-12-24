@@ -70,7 +70,7 @@ def _crs_transform(crs: str | None):
         src = pyproj.CRS.from_user_input(crs)
     except ProjError as exc:
         raise IngestionParseError(f"CRS manquant ou non reconnu : {crs!r}") from exc
-    if src == _WGS84:
+    if src.equals(_WGS84, ignore_axis_order=True):  # CRS84 compris (always_xy plus bas)
         return None
     if _is_ntf(src):
         return _ntf_transform(src)
