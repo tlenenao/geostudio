@@ -23,7 +23,15 @@ count_users() { # count_users <base> -> nombre d'utilisateurs du realm geostudio
 }
 
 # Le volume d'export (condensats de mots de passe, secrets, clés du realm) ne survit à aucune sortie.
-trap 'docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true' EXIT
+# REV-458 : `run -u 0` monte aussi `keycloak-data` (volume du service) : tout ce que root y a créé
+# (dont le point de montage de $DIR) rendrait ce volume illisible pour keycloak (uid 1000) au
+# redémarrage. Rendu à 1000:0 sur toute sortie ; `-writable` écarte les montages en lecture seule.
+fix_owner() {
+  $COMPOSE run --rm --no-deps -u 0 --entrypoint find keycloak /opt/keycloak/data \
+    -user 0 -writable -exec chown 1000:0 {} + >/dev/null 2>&1 \
+    || echo "[keycloak-move] AVERTISSEMENT : chown 1000:0 de keycloak-data impossible, à faire à la main." >&2
+}
+trap 'fix_owner; docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true' EXIT
 
 $COMPOSE stop keycloak >/dev/null 2>&1 || true
 $COMPOSE up -d postgis
