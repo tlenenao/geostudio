@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- **Error code catalogue (`ErrorCode`)**: `brand_not_found` is a new value of the `code` property of every RFC 7807
+  error response (404 of `GET/DELETE /v1/tenant/brand` and of the look sheet when a tenant has no brand). A client
+  that switches exhaustively on `code` must handle it; oasdiff flags the addition on all 985 error responses, each
+  listed in `core/api-breaking-accepted.txt` until the next tag.
+
 ### Added
 
 - **Tenant white-label brand (UI overhaul T13, core side)**: a typed brand document (complete accent palette,
