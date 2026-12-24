@@ -313,6 +313,10 @@ class Operations:
         """DELETE /v1/harvest/sources/{source_id} : Delete Source"""
         return self._request('DELETE', '/v1/harvest/sources/{source_id}', path={'source_id': source_id})
 
+    def delete_tenant_brand_v1_tenant_brand_delete(self) -> Any:
+        """DELETE /v1/tenant/brand : Delete Tenant Brand"""
+        return self._request('DELETE', '/v1/tenant/brand')
+
     def delete_webhook_token_route_v1_pipelines__item_id__webhook_tokens__token_id__delete(self, item_id: str, token_id: str) -> Any:
         """DELETE /v1/pipelines/{item_id}/webhook-tokens/{token_id} : Delete Webhook Token Route"""
         return self._request('DELETE', '/v1/pipelines/{item_id}/webhook-tokens/{token_id}', path={'item_id': item_id, 'token_id': token_id})
@@ -624,6 +628,14 @@ class Operations:
     def get_source_v1_harvest_sources__source_id__get(self, source_id: str) -> Any:
         """GET /v1/harvest/sources/{source_id} : Get Source"""
         return self._request('GET', '/v1/harvest/sources/{source_id}', path={'source_id': source_id})
+
+    def get_tenant_brand_v1_tenant_brand_get(self) -> Any:
+        """GET /v1/tenant/brand : Get Tenant Brand"""
+        return self._request('GET', '/v1/tenant/brand')
+
+    def get_tenant_look_css_v1_looks_tenant__tenant_id__css_get(self, tenant_id: str) -> Any:
+        """GET /v1/looks/tenant-{tenant_id}.css : Get Tenant Look Css"""
+        return self._request('GET', '/v1/looks/tenant-{tenant_id}.css', path={'tenant_id': tenant_id})
 
     def get_terrain3d_upload_job_v1_terrain3d_uploads__job_id__get(self, job_id: str) -> Any:
         """GET /v1/terrain3d/uploads/{job_id} : Get Terrain3D Upload Job"""
@@ -1028,6 +1040,10 @@ class Operations:
     def put_sharing_v1_collections__collection_id__sharing_put(self, collection_id: str, *, body: Any) -> Any:
         """PUT /v1/collections/{collection_id}/sharing : Put Sharing"""
         return self._request('PUT', '/v1/collections/{collection_id}/sharing', body=body, path={'collection_id': collection_id})
+
+    def put_tenant_brand_v1_tenant_brand_put(self, *, body: Any) -> Any:
+        """PUT /v1/tenant/brand : Put Tenant Brand"""
+        return self._request('PUT', '/v1/tenant/brand', body=body)
 
     def put_tenant_limits_v1_admin_usage_limits_put(self, *, body: Any) -> Any:
         """PUT /v1/admin/usage/limits : Put Tenant Limits"""

@@ -38,31 +38,43 @@
         "description": "Palette d'accent compl\u00e8te (primitive `brand` du contrat).",
         "properties": {
           "100": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "100",
             "type": "string"
           },
           "300": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "300",
             "type": "string"
           },
           "400": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "400",
             "type": "string"
           },
           "600": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "600",
             "type": "string"
           },
           "700": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "700",
             "type": "string"
           },
           "900": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "900",
             "type": "string"
@@ -10057,101 +10069,141 @@
         "description": "Palette neutre compl\u00e8te (primitive `neutral`) : surfaces, encres, filets.",
         "properties": {
           "0": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "0",
             "type": "string"
           },
           "100": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "100",
             "type": "string"
           },
           "1000": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "1000",
             "type": "string"
           },
           "150": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "150",
             "type": "string"
           },
           "200": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "200",
             "type": "string"
           },
           "25": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "25",
             "type": "string"
           },
           "300": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "300",
             "type": "string"
           },
           "400": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "400",
             "type": "string"
           },
           "50": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "50",
             "type": "string"
           },
           "500": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "500",
             "type": "string"
           },
           "550": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "550",
             "type": "string"
           },
           "600": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "600",
             "type": "string"
           },
           "700": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "700",
             "type": "string"
           },
           "75": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "75",
             "type": "string"
           },
           "800": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "800",
             "type": "string"
           },
           "820": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "820",
             "type": "string"
           },
           "840": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "840",
             "type": "string"
           },
           "860": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "860",
             "type": "string"
           },
           "900": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "900",
             "type": "string"
           },
           "950": {
+            "maxLength": 7,
+            "minLength": 7,
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "950",
             "type": "string"

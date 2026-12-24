@@ -40,7 +40,11 @@ def _lower(v: str) -> str:
 
 
 # Rust regex (pydantic-core) : `$` = fin de texte stricte, un « \n » final est refusé.
-HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$"), AfterValidator(_lower)]
+HexColor = Annotated[
+    str,
+    StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", min_length=7, max_length=7),
+    AfterValidator(_lower),
+]
 
 
 class AccentPalette(BaseModel):
