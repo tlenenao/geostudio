@@ -110,6 +110,10 @@ def test_getmap_axis_order_and_default_style(env):
     # bbox lon,lat (ordre CRS:84) : même image qu'en lat,lon sous EPSG:4326
     same = _img(c.get(WMS, params=_map(crs="CRS:84", bbox="0,44,4,48")))
     assert same.tobytes() == img.tobytes()
+    # #320 : résolution partagée (`resolve_crs`) — formes urn de CRS84 et d'EPSG 4326
+    for crs, box in (("urn:ogc:def:crs:OGC:1.3:CRS84", "0,44,4,48"),
+                     ("urn:ogc:def:crs:EPSG::4326", "44,0,48,4")):  # fmt: skip
+        assert _img(c.get(WMS, params=_map(crs=crs, bbox=box))).tobytes() == img.tobytes()
     # ordre non inversé sous EPSG:4326 = autre zone (lon 44..48) : rien d'affiché
     assert _img(c.get(WMS, params=_map(bbox="0,44,4,48"))).getbbox() is None
     opaque = _img(c.get(WMS, params=_map(transparent="FALSE", bgcolor="0xFF0000")))
@@ -155,6 +159,72 @@ def test_getfeatureinfo_masks_sensitive_like_features_api(env):
     plain = c.get(WMS, params={**q, "info_format": "text/plain"})
     assert "nom = alpha" in plain.text
     assert c.get(WMS, params={**q, "i": 9999}).status_code == 400  # InvalidPoint
+
+
+@pytest.fixture()
+def gfi_layers(env, pg_engine):
+    """#325 : couches réelles. gfi_poly : 1 anneau (trou lon 1.5-2.5, lat 45.5-46.5), 2 petit
+    carré dans le trou ; gfi_pt : 1 loin (dans la tolérance), 2 proche, 3 coin du carré ±5 px
+    mais hors du rayon (carte 0,01°/px : tolérance 0,05° autour du clic)."""
+    c, login, admin = env
+    sql = {
+        "gfi_poly": ("Polygon", [
+            ("anneau", "POLYGON((0.5 44.5,3.5 44.5,3.5 47.5,0.5 47.5,0.5 44.5),"
+                       "(1.5 45.5,1.5 46.5,2.5 46.5,2.5 45.5,1.5 45.5))"),
+            ("petit", "POLYGON((1.9 45.9,2.1 45.9,2.1 46.1,1.9 46.1,1.9 45.9))"),
+        ]),
+        "gfi_pt": ("Point", [
+            ("loin", "POINT(2.025 46.035)"),
+            ("proche", "POINT(1.996 46.004)"),
+            ("coin", "POINT(2.04 46.05)"),
+        ]),
+    }  # fmt: skip
+    with pg_engine.begin() as conn:
+        for table, (kind, rows) in sql.items():
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+            conn.execute(
+                text(f"CREATE TABLE {table} (id serial PRIMARY KEY, nom text, "
+                     f"geom geometry({kind}, 4326))")
+            )  # fmt: skip
+            for nom, wkt in rows:
+                conn.execute(
+                    text(f"INSERT INTO {table} (nom, geom) VALUES (:n, ST_GeomFromText(:w, 4326))"),
+                    {"n": nom, "w": wkt},
+                )
+    for table in sql:
+        assert c.post("/v1/collections", json={"tableName": table}).status_code == 201
+        r = c.patch(f"/v1/collections/{table}", json={"owsEnabled": True, "isPublic": True})
+        assert r.status_code == 200, r.text
+    yield c
+    with pg_engine.begin() as conn:
+        for table in sql:
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+
+
+def _gfi(c, query_layers, i, j, count=1):
+    r = c.get(WMS, params=_map(
+        request="GetFeatureInfo", layers="gfi_poly,gfi_pt", query_layers=query_layers,
+        info_format="application/json", i=i, j=j, feature_count=count,
+    ))  # fmt: skip
+    assert r.status_code == 200, r.text
+    return [f"{f['id'].split('.')[0]}:{f['properties']['nom']}" for f in r.json()["features"]]
+
+
+def test_getfeatureinfo_exact_geometry_nearest_first_per_layer(gfi_layers):
+    """#325 : distance réelle (pas l'enveloppe), plus proche d'abord (pas la PK), tolérance
+    ±5 px en rayon, FEATURE_COUNT par couche (WMS 1.3.0 §7.4.3.6), ordre de QUERY_LAYERS."""
+    c = gfi_layers
+    # clic (lon 1.995, lat 46.005) : i = 199, j = 199
+    assert _gfi(c, "gfi_pt", 199, 199) == ["gfi_pt:proche"]
+    assert _gfi(c, "gfi_pt", 199, 199, count=10) == ["gfi_pt:proche", "gfi_pt:loin"]
+    # dans le trou de l'anneau : seul le petit carré, jamais l'anneau (enveloppe seule)
+    assert _gfi(c, "gfi_poly", 199, 199, count=10) == ["gfi_poly:petit"]
+    # deux couches, FEATURE_COUNT=1 : une entité PAR couche, dans l'ordre de QUERY_LAYERS
+    assert _gfi(c, "gfi_poly,gfi_pt", 199, 199) == ["gfi_poly:petit", "gfi_pt:proche"]
+    assert _gfi(c, "gfi_pt,gfi_poly", 199, 199) == ["gfi_pt:proche", "gfi_poly:petit"]
+    # polygone qui contient le clic (lon 0.995, lat 45.005) ; trou loin de tout bord : rien
+    assert _gfi(c, "gfi_poly", 99, 299) == ["gfi_poly:anneau"]
+    assert _gfi(c, "gfi_poly,gfi_pt", 159, 239, count=10) == []
 
 
 def test_anonymous_render_is_publicly_cacheable_but_authenticated_is_not(env):

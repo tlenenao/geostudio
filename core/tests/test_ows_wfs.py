@@ -206,6 +206,37 @@ def test_get_feature_geojson_bbox_cql_and_hits(env):
     assert hits.get("numberMatched") == "3" and hits.get("numberReturned") == "0"
 
 
+CRS84_URN = "urn:ogc:def:crs:OGC:1.3:CRS84"
+
+
+def test_crs84_axis_order_follows_identifier_form(env):
+    """#320 : l'ordre des axes dépend de la forme de l'identifiant. CRS84 (urn, URI,
+    CRS:84) et le raccourci EPSG:4326 = lon,lat ; urn/URI EPSG 4326 = lat,lon."""
+    c, login, admin = env
+    _enable(c)
+    login(admin)
+    q = _kvp(request="GetFeature", typenames="demo_ows", outputformat="application/json")
+
+    def noms(bbox):
+        r = c.get(BASE, params={**q, "bbox": bbox})
+        assert r.status_code == 200, r.text
+        return [f["properties"]["nom"] for f in r.json()["features"]]
+
+    lonlat, latlon = "1.5,45.5,3.5,47.5", "45.5,1.5,47.5,3.5"
+    for crs in (CRS84_URN, "http://www.opengis.net/def/crs/OGC/1.3/CRS84", "CRS:84", "EPSG:4326"):
+        assert noms(f"{lonlat},{crs}") == ["bravo", "charlie"], crs
+    for crs in ("urn:ogc:def:crs:EPSG::4326", "http://www.opengis.net/def/crs/EPSG/0/4326"):
+        assert noms(f"{latlon},{crs}") == ["bravo", "charlie"], crs
+    assert noms(latlon) == ["bravo", "charlie"]  # sans CRS : défaut urn EPSG::4326
+
+    gml = _kvp(request="GetFeature", typenames="demo_ows", count=1, srsname=CRS84_URN)
+    point = next(ET.fromstring(c.get(BASE, params=gml).text).iter(f"{{{GML}}}Point"))
+    assert point.get("srsName") == CRS84_URN
+    assert next(point.iter(f"{{{GML}}}pos")).text.split() == ["1", "45"]  # lon lat
+    caps = c.get(BASE, params=_kvp(request="GetCapabilities")).text
+    assert f"<wfs:OtherCRS>{CRS84_URN}</wfs:OtherCRS>" in caps
+
+
 def test_get_feature_srsname_projected(env):
     c, login, admin = env
     _enable(c)

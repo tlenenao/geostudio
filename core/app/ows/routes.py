@@ -27,9 +27,10 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.features.deps import get_features_repo, get_masked_for_user, get_rls_scope
-from app.features.params import MAX_LIMIT, parse_bbox, parse_crs
+from app.features.params import MAX_LIMIT, parse_bbox
 from app.features.repository import CursorError, FilterError
 from app.features.tiles import apply_tile_statement_timeout, get_collection_tile
+from app.ogc_crs import CRS84_URN, resolve_crs
 from app.ows import wfs, wms
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
@@ -93,9 +94,19 @@ def _int(q: dict[str, str], key: str, default: int, lo: int) -> int:
     return v
 
 
+def _crs(raw: str | None, locator: str) -> tuple[int, bool]:
+    """(srid, lat,lon ?) — ordre d'axes porté par la forme de l'identifiant (`resolve_crs`,
+    #320). Absent = CRS par défaut WFS 2.0, urn:ogc:def:crs:EPSG::4326 (lat,lon)."""
+    if raw is None:
+        return 4326, True
+    resolved = resolve_crs(raw)
+    if resolved is None:
+        raise _bad(locator, f"unsupported CRS '{raw[:60]}'")
+    return resolved
+
+
 def _bbox(raw: str):
-    """`minx,miny,maxx,maxy[,crs]` -> (bbox, srid). WFS 2.0 : un CRS donné en
-    urn/EPSG:4326 est en ordre lat,lon ; sans CRS, c'est le CRS par défaut (4326)."""
+    """`minx,miny,maxx,maxy[,crs]` -> (bbox lon,lat|x,y, srid), axes selon `_crs`."""
     parts = raw.split(",")
     crs = None
     if len(parts) == 5:
@@ -108,8 +119,8 @@ def _bbox(raw: str):
         raise _bad("bbox", "bbox must be numeric") from None
     if not all(math.isfinite(n) for n in v):
         raise _bad("bbox", "bbox must be finite")
-    srid = parse_crs(crs, "bbox") or 4326
-    if srid == 4326:
+    srid, latlon = _crs(crs, "bbox")
+    if latlon:
         v = [v[1], v[0], v[3], v[2]]  # lat,lon -> lon,lat
     return parse_bbox(",".join(map(str, v)), check_bounds=srid == 4326), srid
 
@@ -226,7 +237,7 @@ def _get_feature(request, q, session, user, guest, introspect, repo, rls, masked
         raise _bad("outputFormat", f"unsupported outputFormat '{fmt}'")
     count = min(_int(q, "count", _int(q, "maxfeatures", 1000, 0), 0), MAX_LIMIT)
     start = _int(q, "startindex", 0, 0)
-    srid = parse_crs(q.get("srsname"), "srsName") or 4326
+    srid, latlon = _crs(q.get("srsname"), "srsName")
     kwargs: dict = {}
     if ids is not None:
         kwargs["ids"] = ids
@@ -276,8 +287,8 @@ def _get_feature(request, q, session, user, guest, introspect, repo, rls, masked
         matched=matched,
         returned=len(features),
         timestamp=datetime.now(UTC).isoformat(),
-        srs=f"urn:ogc:def:crs:EPSG::{srid}",
-        swap=srid == 4326,
+        srs=CRS84_URN if srid == 4326 and not latlon else f"urn:ogc:def:crs:EPSG::{srid}",
+        swap=latlon,
         next_url=_next_url(request, start + count, count) if more else None,
     )
     return _xml(xml, media="application/gml+xml; version=3.2")

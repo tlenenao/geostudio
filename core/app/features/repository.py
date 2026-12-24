@@ -178,6 +178,7 @@ def _where(
     cql2: str | None = None,
     cql2_srid: int = 4326,
     ids: list[str] | None = None,
+    near: tuple[float, float, float, int] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     clauses: list[str] = []
     params: dict[str, Any] = {}
@@ -255,6 +256,12 @@ def _where(
             f"ST_Intersects({g}, ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(:gi), 4326), :gisrid))"
         )
         params.update({"gi": json.dumps(geom_intersects), "gisrid": info.srid or 4326})
+    if near is not None:
+        # #325 : distance réelle à la géométrie (pas à son enveloppe), dans le CRS du point.
+        if info.geometry_column is None:
+            raise FilterError("near", "collection has no geometry")
+        clauses.append(f"ST_DWithin({_near_distance_args(session, info)}, :nr)")
+        params.update({"nx": near[0], "ny": near[1], "nr": near[2], "nsrid": near[3]})
     if ids is not None:
         # AUD-043 : filtre d'identifiants EN SQL (avant pagination/comptage) ; un id
         # non convertible au type de la PK ne peut correspondre à aucune ligne.
@@ -268,6 +275,12 @@ def _where(
                 keys.append(f":__id{j}")
             clauses.append(f"{quote_ident(session, info.pk_column)} IN ({', '.join(keys)})")
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
+
+
+def _near_distance_args(session: Session, info: TableInfo) -> str:
+    assert info.geometry_column is not None
+    g = quote_ident(session, info.geometry_column)
+    return f"ST_Transform({g}, :nsrid), ST_SetSRID(ST_MakePoint(:nx, :ny), :nsrid)"
 
 
 def _geojson_out(session: Session, info: TableInfo, out_srid: int | None = None) -> str:
@@ -345,12 +358,19 @@ def _select_features(
     cql2: str | None = None,
     cql2_srid: int = 4326,
     ids: list[str] | None = None,
+    near: tuple[float, float, float, int] | None = None,
     src: str,
 ) -> FeaturePage:
+    """`near=(x, y, tolérance, srid)` : entités à moins de `tolérance` (unités de `srid`) du
+    point, triées par distance croissante puis PK (sélection au clic, #325) ; exclut `sortby`."""
     if after is not None and offset > 0:
         raise CursorError("after and offset are mutually exclusive")
     pk = quote_ident(session, info.pk_column)
     order, custom_sort = _order_by(session, info, sortby)
+    if near is not None:
+        if sortby:
+            raise FilterError("sortby", "sortby is not available with near", "invalid_sortby")
+        order, custom_sort = f"ST_Distance({_near_distance_args(session, info)}), {pk}", True
     if custom_sort and after is not None:
         raise CursorError("cursor is not available with a custom sortby")
     where, params = _where(
@@ -365,6 +385,7 @@ def _select_features(
         cql2=cql2,
         cql2_srid=cql2_srid,
         ids=ids,
+        near=near,
     )
     page_where, page_params = where, dict(params)
     if after is not None:

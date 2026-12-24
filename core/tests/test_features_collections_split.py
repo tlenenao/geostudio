@@ -11,6 +11,7 @@ from app.collections.patching import apply_collection_patch
 from app.collections.schemas import CollectionPatch
 from app.errors import ApiError, ValidationHTTPException
 from app.features.params import parse_crs, parse_sortby
+from app.ogc_crs import resolve_crs
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 SPLIT = {
@@ -41,6 +42,25 @@ def test_params_are_pure_functions():
     assert parse_crs("http://www.opengis.net/def/crs/OGC/1.3/CRS84", "crs") == 4326
     with pytest.raises(ValidationHTTPException):
         parse_crs("EPSG:999999", "crs")
+    # #320 : Part 2 sert lon,lat ; toute forme qui impose lat,lon est refusée.
+    assert parse_crs("CRS:84", "crs") == parse_crs("EPSG:4326", "crs") == 4326
+    for latlon in ("urn:ogc:def:crs:EPSG::4326", "http://www.opengis.net/def/crs/epsg/0/4326"):
+        with pytest.raises(ValidationHTTPException):
+            parse_crs(latlon, "crs")
+
+
+def test_resolve_crs_axis_order_by_identifier_form():
+    """#320 : l'ordre des axes dépend de la forme de l'identifiant, pas du code."""
+    lonlat = ("urn:ogc:def:crs:OGC:1.3:CRS84", "urn:ogc:def:crs:OGC::CRS84", "CRS:84",
+              "http://www.opengis.net/def/crs/OGC/1.3/CRS84", "EPSG:4326", "epsg:4326")  # fmt: skip
+    latlon = ("urn:ogc:def:crs:EPSG::4326", "urn:x-ogc:def:crs:EPSG:4326",
+              "http://www.opengis.net/def/crs/EPSG/0/4326")  # fmt: skip
+    assert all(resolve_crs(r) == (4326, False) for r in lonlat)
+    assert all(resolve_crs(r) == (4326, True) for r in latlon)
+    assert resolve_crs("EPSG:4326", short_latlon=True) == (4326, True)  # WMS 1.3.0
+    assert resolve_crs("CRS:84", short_latlon=True) == (4326, False)
+    assert resolve_crs("urn:ogc:def:crs:EPSG::2154") == (2154, False)
+    assert resolve_crs("EPSG:27572") is None and resolve_crs("CRS:83") is None
 
 
 def test_apply_collection_patch_rejects_inverted_period_without_http():

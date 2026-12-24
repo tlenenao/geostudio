@@ -27,6 +27,7 @@ from app.features.deps import get_features_repo, get_masked_for_user, get_rls_sc
 from app.features.repository import CursorError, FilterError
 from app.features.tiles import apply_tile_statement_timeout
 from app.items import repository as items_repo
+from app.ogc_crs import resolve_crs
 from app.ows import render, wms
 from app.ows.routes import _OwsError, _readable
 from app.roles.guards import has_privilege
@@ -83,10 +84,11 @@ def _int(q: dict, key: str, lo: int, hi: int) -> int:
 def _crs(raw: str | None) -> tuple[int, bool]:
     if not raw:
         raise _err("MissingParameterValue", "CRS is required")
-    try:
-        return wms.CRS_TABLE[raw.strip().upper()]
-    except KeyError:
-        raise _err("InvalidCRS", f"unsupported CRS '{raw[:40]}'") from None
+    # WMS 1.3.0 : `EPSG:4326` impose lat,lon ; CRS:84 lon,lat (`resolve_crs`, #320).
+    resolved = resolve_crs(raw, short_latlon=True)
+    if resolved is None:
+        raise _err("InvalidCRS", f"unsupported CRS '{raw[:40]}'")
+    return resolved
 
 
 def _bbox(raw: str | None, latlon: bool) -> tuple[float, float, float, float]:
@@ -142,9 +144,11 @@ def _resolve_style(session, user, col, name: str) -> Style:
     raise bad
 
 
-def _read(session, rls, repo, col, info, masked, *, bbox, srid, out_srid, limit):
+def _read(session, rls, repo, col, info, masked, *, bbox, srid, out_srid, limit, near=None):
     """(features, tronqué ?) — l'unique chemin de lecture : select_features sous `rls_scope`."""
     kwargs: dict = {"bbox": bbox}
+    if near is not None:
+        kwargs["near"] = near
     if srid != 4326:
         kwargs["bbox_srid"] = srid
     if out_srid is not None and out_srid != 4326:
@@ -360,24 +364,24 @@ def _get_feature_info(
     count = _int({"c": q.get("feature_count", "1")}, "c", 1, FEATURE_INFO_MAX)
     cx = bbox[0] + (i + 0.5) / w * (bbox[2] - bbox[0])
     cy = bbox[3] - (j + 0.5) / h * (bbox[3] - bbox[1])
-    tx, ty = (
-        FEATURE_INFO_PIXELS * (bbox[2] - bbox[0]) / w,
-        FEATURE_INFO_PIXELS * (bbox[3] - bbox[1]) / h,
-    )
-    pick = _query_bbox((cx - tx, cy - ty, cx + tx, cy + ty), srid, 1, 1, 0)
+    # #325 : tolérance de FEATURE_INFO_PIXELS px convertie en unités carte ; l'enveloppe ne
+    # sert que de préfiltre indexé, la sélection est la distance réelle à la géométrie.
+    # ponytail: rayon sur le plus grand côté de pixel si pixels non carrés (bbox étirée).
+    tol = FEATURE_INFO_PIXELS * max((bbox[2] - bbox[0]) / w, (bbox[3] - bbox[1]) / h)
+    pick = _query_bbox((cx - tol, cy - tol, cx + tol, cy + tol), srid, 1, 1, 0)
     ctxs = [
         _layer_ctx(session, user, guest, introspect, masked_dep, n, "QUERY_LAYERS")
         for n in query_layers
     ]
+    # FEATURE_COUNT par couche (WMS 1.3.0 §7.4.3.6 : « maximum number of features per layer »),
+    # appliqué aussi en 1.1.1 ; couches dans l'ordre de QUERY_LAYERS, plus proche d'abord.
     out: list[tuple[str, dict]] = []
     for col, info, masked in ctxs:
         feats, _more = _read(
             session, rls, repo, col, info, masked,
-            bbox=pick, srid=srid, out_srid=4326, limit=count,
+            bbox=pick, srid=srid, out_srid=4326, limit=count, near=(cx, cy, tol, srid),
         )  # fmt: skip
-        out += [(col.id, f) for f in feats[: count - len(out)]]
-        if len(out) >= count:
-            break
+        out += [(col.id, f) for f in feats]
     if fmt == "application/json":
         body = {
             "type": "FeatureCollection",
