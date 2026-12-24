@@ -692,3 +692,39 @@ PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #7: SmtpCredentialsPayl
 PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/username` request property's maxLength was set to `16384`
 PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #8: SnowflakeDsnPayload]/dsn` request property's maxLength was set to `16384`
 PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #9: BigQueryDsnPayload]/dsn` request property's maxLength was set to `16384`
+# S16 (REV-442, 7c76b36a1) : échéance maximale d'un jeton de collecte (public submit) ramenée de 365 à 90 jours —
+# réduction voulue de la durée de vie d'un jeton porteur dans le chemin — CHANGELOG « Breaking ».
+POST /v1/collections/{collection_id}/submission-tokens the `expiresInDays` request property's max was decreased to `90.00`
+# K04 (3f8452db7) : rapports planifiés — format xlsx ajouté (enum en réponse), bookmarkItemId facultatif et
+# nullable (un rapport xlsx vise une collection, collectionId), au plus 20 canaux (maxItems) — CHANGELOG « Breaking ».
+POST /v1/configs the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+POST /v1/configs the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `201`
+POST /v1/configs the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `201`
+POST /v1/configs added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `201`
+POST /v1/configs response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `201`
+GET /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+GET /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+GET /v1/configs/by-item/{item_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+GET /v1/configs/by-item/{item_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+PUT /v1/configs/by-item/{item_id} the `report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+PUT /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+PUT /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+PUT /v1/configs/by-item/{item_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+PUT /v1/configs/by-item/{item_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+GET /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+GET /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+GET /v1/configs/{config_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+GET /v1/configs/{config_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+PUT /v1/configs/{config_id} the `report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+PUT /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+PUT /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+PUT /v1/configs/{config_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+PUT /v1/configs/{config_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+POST /v1/configs/{config_id}/rollback the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+POST /v1/configs/{config_id}/rollback the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+POST /v1/configs/{config_id}/rollback added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+POST /v1/configs/{config_id}/rollback response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+GET /v1/public/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+GET /v1/public/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+GET /v1/public/configs/by-item/{item_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+GET /v1/public/configs/by-item/{item_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`

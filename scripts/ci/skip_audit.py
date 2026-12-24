@@ -21,6 +21,15 @@ BY_DESIGN = {
     ),
     ("dco", "dco", "pull_request"): "PR du propriétaire ou d'un bot : DCO non exigé",
     ("docs", "publish", "pull_request"): "le site n'est publié que sur un tag v*",
+    ("Helm chart", "lint-and-render", "pull_request"): (
+        "PR dev -> main du même dépôt : le run push de dev a déjà jugé ce SHA (R04, 8f3855f03)"
+    ),
+    ("Helm chart", "kind-smoke", "pull_request"): (
+        "PR dev -> main du même dépôt : le run push de dev a déjà jugé ce SHA (R04, 8f3855f03)"
+    ),
+    ("gsllm tests", "tests", "pull_request"): (
+        "PR dev -> main du même dépôt : le run push de dev a déjà jugé ce SHA (R04, 8f3855f03)"
+    ),
     ("gsllm challenge", "challenge", "pull_request"): (
         "PR de fork ou de Dependabot, ou GSLLM_ENABLED éteint : pas de revue adverse"
     ),

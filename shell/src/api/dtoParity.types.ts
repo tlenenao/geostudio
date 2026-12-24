@@ -272,10 +272,9 @@ export type _ReportSchedulePayloadSent = Sent<
   Omit<ReportSchedulePayload, "baseVersion">,
   G["ReportSchedulePayloadInput"]
 >;
-// K05 : silencedUntil sérialisé en chaîne, le cœur publie AlertRulePayload-Input/-Output.
 export type _AlertRulePayloadSent = Sent<
   Omit<AlertRulePayload, "baseVersion">,
-  G["AlertRulePayload-InputInput"]
+  G["AlertRulePayloadInput"]
 >;
 export type _VariableSent = Sent<Variable, G["VariableInput"]>;
 export type _CopilotClientOp = Received<CopilotClientOp, G["ClientOp"]>;

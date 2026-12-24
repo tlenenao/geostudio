@@ -395,6 +395,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking
 
+- **Collection token lifetime (S16, REV-442)**: `POST /v1/collections/{collection_id}/submission-tokens` now
+  refuses `expiresInDays` above 90 (was 365) with a 422; tokens already issued keep their expiry.
+- **Scheduled report payload (K04)**: `report.format` may now be `xlsx` in responses, `report.bookmarkItemId` is
+  optional and nullable (an XLSX report targets `collectionId` instead), and `report.channels` is capped at 20
+  on write (422 beyond). Clients reading report configs must accept the new value and a missing bookmark.
 - **Strict request bodies (REV-449, ASVS V2.2.1)**: every JSON request body now refuses unknown fields (422
   `extra_forbidden`, published as `additionalProperties: false`) and bounds its strings (`maxLength`: 4096 by
   default, 20 000 for descriptions, abstracts, lineage and analyst SQL, 16 384 inside secret payloads). Alert
