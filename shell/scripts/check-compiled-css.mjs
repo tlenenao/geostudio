@@ -22,7 +22,7 @@ export const BASELINE = {
 };
 
 const WATCHED =
-  /^(color|background-color|border(-[a-z]+)*-color|outline-color|fill|stroke|--tw-shadow|border(-[a-z]+)*-radius|font-family|transition-duration|--tw-duration|transition-timing-function|--tw-ease)$/;
+  /^(color|background-color|border(-[a-z]+)*-color|outline-color|fill|stroke|--tw-shadow|--tw-shadow-color|--tw-ring-color|--tw-ring-offset-color|--tw-gradient-(from|via|to)|caret-color|accent-color|text-decoration-color|border(-[a-z]+)*-radius|font-family|transition-duration|--tw-duration|transition-timing-function|--tw-ease)$/;
 // Accepté : un jeton --gs-*, une couleur Tailwind rebranchée sur un --gs-*, la mécanique interne
 // de Tailwind, un mot-clé neutre (0.01ms = plancher du mouvement réduit), color-mix() d'un --gs-* (modificateur d'opacité /40).
 const GS_COLORS =

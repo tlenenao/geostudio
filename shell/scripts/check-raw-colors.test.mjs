@@ -42,6 +42,9 @@ describe("findOffendersInSource", () => {
 describe("G3 (refonte UI) : préfixes et valeurs arbitraires élargis", () => {
   it.each([
     "outline-blue-500",
+    "ring-offset-red-500",
+    "shadow-black/20",
+    "bg-fuchsia-500",
     "ring-red-600",
     "fill-white",
     "stroke-slate-700",

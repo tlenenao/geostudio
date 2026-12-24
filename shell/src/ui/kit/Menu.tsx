@@ -32,7 +32,7 @@ export function Menu({
           // pour un premier jet, aucune alternative test-only crédible
           // trouvée.
           avoidCollisions={false}
-          className="min-w-40 rounded-md border border-rule bg-raised p-1 shadow-md"
+          className="min-w-40 rounded-md border border-rule bg-raised p-1 shadow-md data-[state=open]:animate-gs-enter"
         >
           {items.map((item) => (
             <DropdownMenuPrimitive.Item

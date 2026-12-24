@@ -28,6 +28,28 @@ describe("auditCss", () => {
       "transition-duration",
     ]);
   });
+
+  it("surveille aussi anneau, ombre colorée, dégradé, caret, accent et soulignement", () => {
+    const css = [
+      ".ring-red-500 { --tw-ring-color: var(--color-red-500); }",
+      ".ring-offset-blue-500 { --tw-ring-offset-color: var(--color-blue-500); }",
+      ".shadow-red-500 { --tw-shadow-color: var(--color-red-500); }",
+      ".from-red-500 { --tw-gradient-from: var(--color-red-500); }",
+      ".caret-pink-500 { caret-color: var(--color-pink-500); }",
+      ".accent-lime-500 { accent-color: var(--color-lime-500); }",
+      ".decoration-sky-500 { text-decoration-color: var(--color-sky-500); }",
+      ".ring-focus { --tw-ring-color: var(--color-focus); }",
+    ].join("\n");
+    expect(Object.keys(auditCss(css)).sort()).toEqual([
+      "--tw-gradient-from",
+      "--tw-ring-color",
+      "--tw-ring-offset-color",
+      "--tw-shadow-color",
+      "accent-color",
+      "caret-color",
+      "text-decoration-color",
+    ]);
+  });
 });
 
 describe("compare (cliquet)", () => {

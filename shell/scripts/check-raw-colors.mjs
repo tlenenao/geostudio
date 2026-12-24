@@ -45,7 +45,7 @@ const ROOT = "src";
 // G3 (refonte UI, 2026-12-24) : tous les préfixes qui prennent une couleur, pas seulement
 // text/bg/border — `outline-blue-500` passait jusque-là.
 const RAW_COLOR_RE =
-  /\b(text|bg|border|outline|ring|fill|stroke|divide|from|via|to|decoration|caret|accent|placeholder)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
+  /\b(text|bg|border|outline|ring-offset|ring|shadow|fill|stroke|divide|from|via|to|decoration|caret|accent|placeholder)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|fuchsia|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
 
 // Couleurs hexadécimales littérales entre guillemets (dataviz, MapLibre) : à lire
 // depuis un jeton --gs-* (lib/theme.ts readToken) ou à justifier par le pragma.
