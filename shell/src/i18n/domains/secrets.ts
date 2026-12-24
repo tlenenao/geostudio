@@ -77,7 +77,7 @@ export const secrets = {
   "secretParamSelect.accountKeyLabel": "Clé du compte",
   "secretParamSelect.accountKeyPlaceholder": "clé de compte Azure",
   "secretParamSelect.serviceAccountInfoLabel": "JSON du compte de service",
-  "secretParamSelect.serviceAccountInfoPlaceholder": '{"type": "service_account", …}',
+  "secretParamSelect.serviceAccountInfoPlaceholder": '{ "client_email": "…", … }',
   "secretParamSelect.serviceAccountInfoInvalid": "JSON invalide.",
   "secretParamSelect.cancelButton": "Annuler",
   "secretParamSelect.createButton": "Créer",

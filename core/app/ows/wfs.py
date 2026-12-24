@@ -14,7 +14,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from app.collections.introspection import ColumnInfo, TableInfo
 from app.features.repository import _property_columns
-from app.ogc_crs import SUPPORTED_EPSG
+from app.ogc_crs import CRS84_URN, SUPPORTED_EPSG
 
 NS_GS = "http://geostudio.local/ows"
 NS_WFS = "http://www.opengis.net/wfs/2.0"
@@ -45,7 +45,7 @@ _GEOM_PROP = {
     "MultiPolygon": "gml:MultiSurfacePropertyType",
 }
 
-_OTHER_CRS = "".join(
+_OTHER_CRS = f"<wfs:OtherCRS>{CRS84_URN}</wfs:OtherCRS>" + "".join(  # #320 : CRS84 = lon,lat
     f"<wfs:OtherCRS>urn:ogc:def:crs:EPSG::{c}</wfs:OtherCRS>" for c in SUPPORTED_EPSG if c != 4326
 )
 

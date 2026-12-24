@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 
 export const SHELL_URL = process.env.SHELL_URL ?? "http://localhost:8300";
@@ -18,6 +19,36 @@ export type PersonaName = keyof typeof PERSONAS;
 // sur la stack d'audit seulement. Le realm livré n'a ROPC sur aucun client (SEC-08).
 export const E2E_CLIENT_ID = "geostudio-e2e";
 
+// S05 : le cœur refuse un administrateur dont le jeton ne porte pas `amr` otp.
+// seed-personas.sh enrôle pour audit-admin un OTP à ce secret (clé HMAC = ses octets).
+export const AUDIT_OTP_SECRET = "geostudio-audit-admin-otp";
+const OTP_PERSONAS: readonly PersonaName[] = ["admin"];
+
+// RFC 6238 : SHA-1, 6 chiffres, pas de 30 s (politique OTP du realm).
+export function totp(secret: string, now = Date.now()): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
+  const mac = createHmac("sha1", secret).update(counter).digest();
+  const off = mac[mac.length - 1] & 15;
+  return ((mac.readUInt32BE(off) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
+}
+
+// Corps du grant password d'une persona (client geostudio-e2e), code OTP compris si enrôlé.
+export function passwordGrant(persona: PersonaName, extra: Record<string, string> = {}) {
+  const { username, password } = PERSONAS[persona];
+  const otp: Record<string, string> = OTP_PERSONAS.includes(persona)
+    ? { totp: totp(AUDIT_OTP_SECRET) }
+    : {};
+  return new URLSearchParams({
+    grant_type: "password",
+    client_id: E2E_CLIENT_ID,
+    username,
+    password,
+    ...otp,
+    ...extra,
+  });
+}
+
 export async function loginOidc(page: Page, persona: PersonaName): Promise<void> {
   const { username, password } = PERSONAS[persona];
   await page.goto("/");
@@ -31,6 +62,10 @@ export async function loginOidc(page: Page, persona: PersonaName): Promise<void>
     { timeout: 30_000 },
   );
   await page.click('input[type="submit"], button[type="submit"]');
+  if (OTP_PERSONAS.includes(persona)) {
+    await page.fill('input[name="otp"]', totp(AUDIT_OTP_SECRET));
+    await page.click('input[type="submit"], button[type="submit"]');
+  }
   // Retour sur l'origine du shell (jamais une URL Keycloak). Le shell garde
   // ?code=&state= dans l'URL après l'échange : on ne les exclut donc pas, la
   // preuve que le callback a abouti est la réponse 2xx de /v1/me ci-dessous.

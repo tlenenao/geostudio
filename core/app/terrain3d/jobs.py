@@ -12,7 +12,9 @@ import logging
 import os
 import shutil
 import tempfile
+from pathlib import Path
 
+from app.antivirus import AntivirusUnavailable, InfectedFile, scan_file
 from app.audit.writer import write_audit
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig, Terrain3DPayload
@@ -114,6 +116,10 @@ def convert_terrain3d_task(job_id: str, tenant_id: str) -> None:
                 f"fichier trop volumineux ({content_length} > {_max_upload_bytes()} octets)"
             )
         download_to_file(s3, bucket=bucket, key=source_key, dest_path=raw_path)
+        try:  # REV-451 : analyse avant GDAL ; le brut est purgé par la branche d'erreur
+            scan_file(Path(raw_path))
+        except (InfectedFile, AntivirusUnavailable) as exc:
+            raise Terrain3DConversionError(str(exc)) from exc
         convert_to_cog(raw_path, cog_path, timeout_seconds=_conversion_timeout_seconds())
 
         converted_key = f"{tenant_id}/{job_id}/dem-cog.tif"

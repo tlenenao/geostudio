@@ -7,7 +7,7 @@ sous-processus comme `mc` dans `deploy/backup/`.
 
 ## Composant copyleft réseau
 
-- **Serveur MinIO** — code source cloné sans modification depuis
+- **Serveur MinIO** — code source cloné depuis
   `https://github.com/minio/minio`, tag `RELEASE.2025-10-15T17-29-55Z`
   (voir `deploy/minio/Dockerfile` pour le tag exact épinglé), compilé par
   la cible `build` du Makefile amont (`go build -tags kqueue ...`) plutôt
@@ -28,13 +28,20 @@ sous-processus comme `mc` dans `deploy/backup/`.
   programme AGPL modifié et exploité comme service réseau) **s'applique
   donc directement à ce déploiement**, contrairement à l'analyse faite
   pour `mc` (`deploy/backup/LICENSE-BACKUP.md`). Elle est satisfaite ici
-  par le fait que **le binaire n'est pas modifié** (recompilation à
-  l'identique du code source public, sans aucun patch appliqué par
-  `deploy/minio/Dockerfile`) et que **le code source à la version exacte
+  par le fait que **le code de MinIO n'est pas modifié** (seules deux versions de
+  dépendances sont relevées, cf. ci-dessous) et que **le code source à la version exacte
   exécutée est déjà public** à l'adresse ci-dessus, sous le tag épinglé —
   l'offre de source AGPL §13 est donc satisfaite par référence à ce tag
   public, pratique usuelle pour une redistribution non modifiée, non
   revue par un juriste.
+
+  **Modification (SEC-11)** : avant compilation, `deploy/minio/Dockerfile`
+  relève deux modules dans `go.mod` (`google.golang.org/grpc` et
+  `github.com/rabbitmq/amqp091-go`, correctifs de sécurité ; `go get`,
+  aucun fichier source de MinIO n'est modifié). Les sources modifiées
+  correspondantes sont donc : le tag amont ci-dessus + les deux lignes `go get`
+  de ce `Dockerfile`, publiques dans le dépôt GeoStudio au commit de chaque
+  release. Cette lecture de §13 n'a pas été revue par un juriste.
 
   **Si ce Dockerfile venait un jour à appliquer un patch au code source de
   MinIO avant compilation, cette analyse ne tiendrait plus** : l'AGPL §13

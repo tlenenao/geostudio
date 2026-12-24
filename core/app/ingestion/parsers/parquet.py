@@ -17,6 +17,7 @@ from app.ingestion.parsers.base import (
     IngestionParseError,
     Source,
     _native_value,
+    _repair_geometry,
     _resolve_latlon_mode_from_fields,
     extract_geometry,
 )
@@ -59,6 +60,7 @@ def parse_geoparquet(content: Source) -> Iterator[tuple[BaseGeometry, dict]]:
                     raise IngestionParseError(f"entité {i} : géométrie manquante")
                 if transform is not None:
                     geom = shapely_transform(transform, geom)
+                geom = _repair_geometry(geom, f"entité {i}")
                 props = {k: _native_value(v) for k, v in row.items() if k != geom_col}
                 yield geom, props
             offset += len(gdf)

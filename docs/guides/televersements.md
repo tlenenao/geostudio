@@ -37,7 +37,10 @@ actifs) s'applique en plus à chaque dépôt.
 | SVG d'icône avec script, gestionnaire d'événement ou référence externe | accepté | éléments et attributs hors liste blanche retirés avant stockage |
 | tileset 3D invalide (chemin hors racine, entrée trop grosse, `tileset.json` absent) | job en échec | zip non publié |
 
-Aucune analyse antivirus n'est faite par défaut (ClamAV en profil optionnel : REV-451). Les fichiers
+Aucune analyse antivirus n'est faite par défaut (ClamAV en profil optionnel : REV-451). Posée, elle
+couvre import, pièces jointes, soumission publique, vignettes, icônes, XLSForm, rasters et terrains ;
+les tilesets 3D (REV-598) et les sources distantes (COG par référence, moissonnage, référentiels,
+lecteurs de pipeline : REV-600) ne sont pas analysés. Les fichiers
 servis en retour portent un nom assaini et un `Content-Disposition` d'attachement
 (`core/app/attachments/routes.py`). Règle pour l'exploitant : un fichier déposé par un tiers n'est
 pas digne de confiance tant qu'il n'a pas été ouvert dans un outil à jour ; GeoStudio n'exécute

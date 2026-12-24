@@ -17,13 +17,22 @@
 # version — même modèle que deploy/postgis/Dockerfile (pgvector/wal2json).
 ARG PYTHON_VERSION=3.11
 FROM ghcr.io/vincentsarago/uvicorn-gunicorn:${PYTHON_VERSION}@sha256:6fc0dfe01f5f886002bf778121d2d53d1167dae4500d7db2c520b312d017a31e
+# SEC-11 : la base épinglée (Debian 12.5) a 35 CVE CRITICAL corrigées depuis dans bookworm-security
+# (git, openssl, gnutls, expat, perl, noyau headers...) : on applique les mises à jour de sécurité
+# au build. Retirer quand le digest de base est relevé vers une image à jour.
+RUN apt-get update \
+    && apt-get -y --no-install-recommends upgrade \
+    && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install -U pip
 RUN python -m pip install --no-cache-dir \
       "titiler.core==0.18.4" \
       "titiler.extensions[cogeo,stac]==0.18.4" \
       "titiler.mosaic==0.18.4" \
       "titiler.application==0.18.4" \
-      "starlette<1"
+      "starlette<1" \
+      "anyio>=4.14.2"
+# anyio>=4.14.2 : CVE-2026-63374 (usurpation de certificat TLS, SEC-11), anyio 4.3.0 livré par la
+# base. Compatible starlette 0.52 (anyio>=3.6.2,<5).
 # starlette 1.x change la signature de TemplateResponse : la landing `/`
 # de titiler 0.18.4 répond 500 « unhashable type: 'dict' » (P17.02, j08b-005).
 # Vérifié en conteneur : starlette 0.52 -> GET / = 200.

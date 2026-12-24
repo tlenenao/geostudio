@@ -69,8 +69,14 @@ def _repair_geometry(geom: BaseGeometry, where: str) -> BaseGeometry:
     """AUD-129 : une géométrie invalide (nœud papillon, auto-intersection) est réparée
     par make_valid au lieu de faire échouer tout le fichier. make_valid peut renvoyer une
     GeometryCollection mêlant dimensions : on ne garde que les parties de la dimension
-    d'origine. Résultat vide/dégénéré -> rejet explicite (pas de perte silencieuse)."""
+    d'origine. Résultat vide/dégénéré -> rejet explicite (pas de perte silencieuse).
+    #322 : point de contrôle commun à tous les formats (GeoJSON, WKT, GDAL, GeoParquet),
+    appelé APRÈS toute reprojection d'un CRS déclaré : géométrie vide ou hors de l'étendue
+    WGS84 refusée (jamais de reprojection devinée)."""
     _require_finite(geom, where)
+    if geom.is_empty:
+        raise IngestionParseError(f"{where} : géométrie vide")
+    _require_wgs84_extent(geom, where)
     if geom.is_valid:
         return geom
     dim = _DIM.get(geom.geom_type, 0)
@@ -89,6 +95,37 @@ def _require_finite(geom: BaseGeometry, where: str) -> None:
     tels quels en base. Refus explicite avant toute opération GEOS."""
     if not np.isfinite(shapely.get_coordinates(geom)).all():  # Z abandonné (force_2d)
         raise IngestionParseError(f"{where} : coordonnées non finies (NaN ou infini)")
+
+
+def _probable_crs(minx: float, miny: float, maxx: float, maxy: float) -> str:
+    """Indice affiché seulement : la donnée n'est jamais reprojetée sur cette base."""
+    if -90 <= minx <= maxx <= 90 and -180 <= miny <= maxy <= 180:
+        return "longitude et latitude probablement inversées (attendu : longitude, latitude)"
+    if 0 <= minx <= maxx <= 1_300_000 and 6_000_000 <= miny <= maxy <= 7_200_000:
+        return (
+            "valeurs en mètres, probablement Lambert-93 (EPSG:2154), "
+            "ou un autre CRS projeté, non déclaré"
+        )
+    if max(abs(minx), abs(maxx), abs(miny), abs(maxy)) <= 20_100_000:
+        return (
+            "valeurs en mètres, probablement un CRS projeté non déclaré "
+            "(EPSG:3857 Web Mercator, UTM…)"
+        )
+    return "CRS source probablement non déclaré"
+
+
+def _require_wgs84_extent(geom: BaseGeometry, where: str) -> None:
+    """#322 : la colonne cible est geometry(…, 4326) et PostGIS y accepte n'importe quelle
+    valeur ; un export en coordonnées projetées étiqueté WGS84 entrerait sans bruit."""
+    minx, miny, maxx, maxy = geom.bounds
+    if -180 <= minx and maxx <= 180 and -90 <= miny and maxy <= 90:
+        return
+    raise IngestionParseError(
+        f"{where} : coordonnées hors de l'étendue WGS84 (longitude [-180, 180], "
+        f"latitude [-90, 90]), emprise ({minx:g}, {miny:g}) – ({maxx:g}, {maxy:g}) : "
+        f"{_probable_crs(minx, miny, maxx, maxy)}. Déclarez le CRS source (fichier .prj, "
+        "membre « crs » du GeoJSON) ou reprojetez les données en EPSG:4326 avant l'import"
+    )
 
 
 _LAT_NAMES = {"lat", "latitude", "y"}
@@ -199,7 +236,7 @@ def extract_geometry(row: dict, mode: GeometryMode) -> tuple[BaseGeometry | None
             geom = shapely.from_wkt(raw_wkt)
     except (ShapelyError, TypeError) as exc:
         raise IngestionParseError(f"WKT invalide ('{raw_wkt}') : {exc}") from exc
-    _require_finite(geom, f"WKT invalide ('{raw_wkt}')")
+    geom = _repair_geometry(geom, f"WKT invalide ('{raw_wkt}')")
     rest = {k: v for k, v in row.items() if k != mode.wkt_field}
     return geom, rest
 

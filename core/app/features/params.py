@@ -12,7 +12,7 @@ from app.bbox import parse_bbox_floats
 from app.errors import ValidationHTTPException
 from app.features.repository import FeaturePage
 from app.filter_values import fold_query_filters
-from app.ogc_crs import SUPPORTED_EPSG
+from app.ogc_crs import SUPPORTED_EPSG, resolve_crs
 
 RESERVED_QUERY_PARAMS = {
     "limit",
@@ -60,19 +60,13 @@ def parse_bbox(
 
 
 def parse_crs(raw: str | None, field: str) -> int | None:
-    """`EPSG:2154`, `epsg:2154` ou URI `.../def/crs/EPSG/0/2154` (+ CRS84 = 4326) -> code
-    EPSG parmi SUPPORTED_EPSG, sinon 400 `invalid_crs`."""
+    """`EPSG:2154`, `epsg:2154`, URI `.../def/crs/EPSG/0/2154`, CRS84 -> code EPSG parmi
+    SUPPORTED_EPSG, sinon 400 `invalid_crs`. Part 2 : servi en lon,lat (x,y) uniquement ; une
+    forme qui impose lat,lon (URI EPSG/0/4326, urn EPSG::4326) est refusée (`resolve_crs`)."""
     if raw is None:
         return None
-    tail = raw.strip().rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1]
-    if tail == "4326" and "/EPSG/" in raw:
-        # Part 2 : l'URI EPSG/0/4326 impose l'ordre lat/lon, que nous ne servons
-        # pas ; CRS84 (ou le raccourci `EPSG:4326`) donne lon/lat.
-        tail = "0"
-    # Q12 : chiffres ASCII seulement ('²'.isdigit() est vrai mais int('²') lève -> 500).
-    digits = tail.isascii() and tail.isdigit()
-    code = 4326 if tail.upper() == "CRS84" else int(tail) if digits else None
-    if code not in SUPPORTED_EPSG:
+    resolved = resolve_crs(raw)
+    if resolved is None or resolved[1]:
         raise _validation_error(
             [
                 {
@@ -82,7 +76,7 @@ def parse_crs(raw: str | None, field: str) -> int | None:
                 }
             ]
         )
-    return code
+    return resolved[0]
 
 
 def parse_sortby(raw: str | None) -> list[tuple[str, bool]] | None:

@@ -14,15 +14,8 @@ NS_WMTS = "http://www.opengis.net/wmts/1.0"
 NS_OWS = "http://www.opengis.net/ows/1.1"
 XLINK = "http://www.w3.org/1999/xlink"
 
-# CRS servis : (identifiant WMS, EPSG, ordre lat/lon en 1.3.0 ?). Seul EPSG:4326 est
-# inversé ; CRS:84 = lon/lat. EPSG:2154 est est/nord (x,y).
-CRS_TABLE = {
-    "EPSG:4326": (4326, True),
-    "CRS:84": (4326, False),
-    "EPSG:3857": (3857, False),
-    "EPSG:2154": (2154, False),
-}
-CRS_TABLE.update({f"EPSG:{c}": (c, False) for c in FRANCE_EPSG})  # AUD-127
+# CRS annoncés (l'ordre des axes se résout dans `app.ogc_crs.resolve_crs`).
+CRS_LIST = ("EPSG:4326", "CRS:84", "EPSG:3857", "EPSG:2154", *(f"EPSG:{c}" for c in FRANCE_EPSG))
 GETMAP_FORMATS = ("image/png",)
 INFO_FORMATS = ("application/json", "text/plain")
 TMS = "WebMercatorQuad"
@@ -63,7 +56,7 @@ def wms_capabilities(base: str, title: str, collections: list) -> str:
         fmts = "".join(f"<Format>{_t(f)}</Format>" for f in formats)
         return f"<{name}>{fmts}{_dcp(base)}</{name}>"
 
-    crs = "".join(f"<CRS>{c}</CRS>" for c in CRS_TABLE)
+    crs = "".join(f"<CRS>{c}</CRS>" for c in CRS_LIST)
     bbox = (
         "<EX_GeographicBoundingBox><westBoundLongitude>-180</westBoundLongitude>"
         "<eastBoundLongitude>180</eastBoundLongitude><southBoundLatitude>-90</southBoundLatitude>"

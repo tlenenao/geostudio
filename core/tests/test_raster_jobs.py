@@ -158,3 +158,34 @@ def test_converted_cog_is_rechecked_against_storage_quota(env, tmp_path, monkeyp
         assert job.status == "error" and "quota" in job.error_message
         assert s.query(RasterAsset).count() == 0
     assert (BUCKET, f"{tenant.id}/{job_id}/cog.tif") not in s3.objects
+
+
+def test_ingest_scans_the_raw_upload_and_rejects_an_infected_one(env, monkeypatch, fake_clamd):
+    """REV-451 (jumelle raster) : analyse avant GDAL ; positif = erreur, brut purgé, aucun item."""
+    from tests.conftest import EICAR
+
+    Session, tenant, alice = env
+    key = f"{tenant.id}/x/evil.tif"
+    s3 = _FakeS3({(BUCKET, key): b"II*\x00" + EICAR})
+    monkeypatch.setattr(jobs.ingest, "to_cog", lambda *a, **k: pytest.fail("GDAL avant analyse"))
+    job_id = _job(Session, tenant, alice, key)
+    jobs.run_ingest(Session, s3, job_id=job_id, tenant_id=tenant.id)
+    with Session() as s:
+        job = repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
+        assert job.status == "error" and job.item_id is None
+        assert "antivirus" in job.error_message
+    assert (BUCKET, key) in s3.deleted
+    assert fake_clamd.streams == [b"II*\x00" + EICAR]
+
+
+def test_ingest_unreachable_antivirus_fails_closed(env, monkeypatch, fake_clamd):
+    Session, tenant, alice = env
+    fake_clamd.reply = b"stream: INSTREAM size limit exceeded. ERROR\0"
+    key = f"{tenant.id}/x/o.tif"
+    s3 = _FakeS3({(BUCKET, key): b"II*\x00"})
+    monkeypatch.setattr(jobs.ingest, "to_cog", lambda *a, **k: pytest.fail("GDAL sans analyse"))
+    job_id = _job(Session, tenant, alice, key)
+    jobs.run_ingest(Session, s3, job_id=job_id, tenant_id=tenant.id)
+    with Session() as s:
+        job = repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
+        assert job.status == "error" and "antivirus" in job.error_message

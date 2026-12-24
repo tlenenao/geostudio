@@ -51,9 +51,10 @@ def pg_core(pg_engine, pg_session_factory, monkeypatch):
                 "nom text NOT NULL, geom geometry(Point, 4326))"
             )
         )
-        # Table propre au démarrage : l'idempotence du test repose sur l'état
-        # du registre, pas sur des lignes laissées par une exécution précédente.
-        conn.execute(text("DELETE FROM collections"))
+        # Tables du cœur propres au démarrage : ces tests comparent des tables entières (items,
+        # collections), donc l'état laissé par un test voisin du même shard (la DB est partagée,
+        # l'ordre dépend du découpage en shards) ne doit pas compter. Même nettoyage qu'en teardown.
+        conn.execute(text("TRUNCATE TABLE " + ", ".join(_CORE_TABLES_IN_FK_ORDER) + " CASCADE"))
     yield pg_session_factory
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS incidents, points_interet CASCADE"))

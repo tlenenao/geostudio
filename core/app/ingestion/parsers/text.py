@@ -12,6 +12,7 @@ import numpy as np
 from shapely.errors import ShapelyError
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import transform as shapely_transform
 
 from app.cell_safety import unsanitize_cell
 from app.ingestion.parsers.base import (
@@ -26,18 +27,20 @@ from app.ingestion.parsers.base import (
     extract_geometry,
     sniff_delimiter,
 )
+from app.ingestion.parsers.ogr import _crs_transform
 
 _JSON_WS = json.decoder.WHITESPACE  # type: ignore[attr-defined]
 _JSON_TOO_DEEP = "JSON trop profondément imbriqué"
 
 
-def _iter_geojson_features(text: str) -> Iterator[object]:
+def _iter_geojson_features(text: str, meta: dict) -> Iterator[object]:
     """AUD-014 : parcourt la FeatureCollection sans construire l'arbre JSON entier. Les
     valeurs de premier niveau autres que `features` sont décodées (petites : crs, name…),
     puis chaque élément de `features` un à un (raw_decode). JSON invalide ->
     json.JSONDecodeError ; objet qui n'est pas une FeatureCollection ->
     IngestionParseError, au plus tard en fin de parcours (l'import analyse tout le
-    fichier avant d'écrire quoi que ce soit, cf. importer._open_rows)."""
+    fichier avant d'écrire quoi que ce soit, cf. importer._open_rows). Le membre `crs`
+    (GeoJSON 2008), s'il existe, est déposé dans `meta` dès qu'il est lu."""
     dec = json.JSONDecoder()
     not_fc = IngestionParseError("le GeoJSON doit être une FeatureCollection")
 
@@ -83,6 +86,8 @@ def _iter_geojson_features(text: str) -> Iterator[object]:
             value, pos = dec.raw_decode(text, pos)
             if key == "type":
                 kind = value
+            elif key == "crs":
+                meta["crs"] = value
             elif key == "features":  # présent mais pas une liste
                 raise not_fc
         pos = ws(pos)
@@ -97,7 +102,24 @@ def _iter_geojson_features(text: str) -> Iterator[object]:
         raise not_fc
 
 
-def _geojson_feature(i: int, feature: object) -> tuple[BaseGeometry, dict]:
+def _geojson_crs_transform(crs: object):
+    """#322 : le membre `crs` (GeoJSON 2008, retiré de la RFC 7946 mais toujours écrit par
+    QGIS/ogr2ogr pour un export non WGS84) est respecté : reprojection vers EPSG:4326."""
+    if crs is None:
+        return None
+    name = None
+    if isinstance(crs, dict) and crs.get("type") == "name":
+        props = crs.get("properties")
+        name = props.get("name") if isinstance(props, dict) else None
+    if not isinstance(name, str):
+        raise IngestionParseError(
+            "CRS du GeoJSON non reconnu : seul un membre « crs » de type « name » "
+            "(ex. urn:ogc:def:crs:EPSG::2154) est pris en charge"
+        )
+    return _crs_transform(name)
+
+
+def _geojson_feature(i: int, feature: object, transform=None) -> tuple[BaseGeometry, dict]:
     if not isinstance(feature, dict):
         raise IngestionParseError(f"feature {i} : entrée invalide")
     geometry = feature.get("geometry")
@@ -108,6 +130,8 @@ def _geojson_feature(i: int, feature: object) -> tuple[BaseGeometry, dict]:
             geom = shape(geometry)
     except (ValueError, AttributeError, KeyError, IndexError, TypeError, ShapelyError) as exc:
         raise IngestionParseError(f"feature {i} : géométrie invalide ({exc})") from exc
+    if transform is not None:
+        geom = shapely_transform(transform, geom)
     geom = _repair_geometry(geom, f"feature {i}")
     properties = feature.get("properties")
     if properties is not None and not isinstance(properties, dict):
@@ -126,9 +150,22 @@ def parse_geojson(content: Source) -> Iterator[tuple[BaseGeometry, dict]]:
         )
     except UnicodeDecodeError as exc:
         raise IngestionParseError("encodage invalide, attendu UTF-8") from exc
+    meta: dict = {}
+    crs_first = True
+    transform = None
     try:
-        for i, feature in enumerate(_iter_geojson_features(text)):
-            yield _geojson_feature(i, feature)
+        for i, feature in enumerate(_iter_geojson_features(text, meta)):
+            if i == 0:
+                crs_first = "crs" in meta
+                transform = _geojson_crs_transform(meta.get("crs"))
+            yield _geojson_feature(i, feature, transform)
+        # Entités déjà rendues sans le CRS déclaré plus loin : refus plutôt que des
+        # coordonnées projetées (petites, donc dans les bornes) lues comme des degrés.
+        if not crs_first and _geojson_crs_transform(meta.get("crs")) is not None:
+            raise IngestionParseError(
+                "membre « crs » placé après « features » : déplacez-le avant « features » "
+                "pour que la reprojection vers EPSG:4326 s'applique"
+            )
     except json.JSONDecodeError as exc:
         raise IngestionParseError(f"JSON invalide : {exc}") from exc
     except RecursionError as exc:  # T03 : le décodeur JSON et shape() sont récursifs

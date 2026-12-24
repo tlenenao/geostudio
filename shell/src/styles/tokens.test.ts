@@ -188,6 +188,71 @@ describe.each(LOOKS)("contraste vérifié par jeton (F06) — look %s", (_look, 
   });
 });
 
+// Distinction accent/danger (dette « écart de teinte », ARCHITECTURE-ABSTRACTION §8.1 de l'étude
+// du 2026-12-24) : le contraste WCAG ne dit rien de la ressemblance entre « Créer » et « Supprimer ».
+// Mesuré en OKLab (Ottosson), vision normale et vision dichromate simulée (Machado 2009,
+// sévérité 1, en RGB linéaire). Sans cette garde, Terroir (sauge contre brique à luminance égale)
+// tombait à ΔE 0,013 en sombre pour un deutéranope (seuil de perception ~0,02).
+const toLinear = (hex: string) =>
+  [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+const mul = (m: number[][], v: number[]) =>
+  m.map((row) => row.reduce((s, x, j) => s + x * v[j], 0));
+function oklab(rgb: number[]): number[] {
+  const [r, g, b] = rgb.map((c) => Math.min(Math.max(c, 0), 1));
+  const lms = mul(
+    [
+      [0.4122214708, 0.5363325363, 0.0514459929],
+      [0.2119034982, 0.6806995451, 0.1073969566],
+      [0.0883024619, 0.2817188376, 0.6299787005],
+    ],
+    [r, g, b],
+  ).map(Math.cbrt);
+  return mul(
+    [
+      [0.2104542553, 0.793617785, -0.0040720468],
+      [1.9779984951, -2.428592205, 0.4505937099],
+      [0.0259040371, 0.7827717662, -0.808675766],
+    ],
+    lms,
+  );
+}
+const DICHROMACY: Record<string, number[][]> = {
+  deutéranopie: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+  protanopie: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+};
+const deltaE = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
+const hueAngle = ([, a, b]: number[]) => (Math.atan2(b, a) * 180) / Math.PI;
+
+describe.each(LOOKS)("distinction accent/danger — look %s", (_look, v) => {
+  // ponytail: seuils calibrés sur les looks livrés et le cas d'école Aurore (prototype, ΔH 20°
+  // « se ressemblent ») ; à revoir si un look légitime les rate (revue humaine, pas baisse aveugle).
+  const MIN_HUE_DEG = 60;
+  const MIN_DICHROMAT_DE = 0.06; // ~3 seuils de perception ; geostudio hérité : 0,069 en sombre
+  it.each([
+    ["clair", v.light],
+    ["sombre", v.dark],
+  ] as [string, Mode][])("%s : teintes éloignées et distinctes en vision dichromate", (_a, m) => {
+    const [acc, dng] = [toLinear(m["--gs-accent"]), toLinear(m["--gs-danger"])];
+    const dh = Math.abs(hueAngle(oklab(acc)) - hueAngle(oklab(dng))) % 360;
+    expect(Math.min(dh, 360 - dh), "écart de teinte OKLCH").toBeGreaterThanOrEqual(MIN_HUE_DEG);
+    for (const [name, matrix] of Object.entries(DICHROMACY)) {
+      const de = deltaE(oklab(mul(matrix, acc)), oklab(mul(matrix, dng)));
+      expect(de, `ΔE OKLab en ${name} : ${de.toFixed(3)}`).toBeGreaterThanOrEqual(MIN_DICHROMAT_DE);
+    }
+  });
+});
+
 describe("réduction de mouvement (D42, prefers-reduced-motion)", () => {
   it("neutralise globalement animations et transitions quand le visiteur préfère un mouvement réduit", () => {
     const mediaBlock = block(css, "@media (prefers-reduced-motion: reduce)");

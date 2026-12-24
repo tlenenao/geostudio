@@ -39,6 +39,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No hard-coded styles (UI overhaul T16)**: ESLint rule `geostudio/no-literal-style` rejects literal
   colours, radii, shadows, fonts and durations in `style={{…}}`.
 
+### Fixed
+
+- **WFS/Features axis order follows the CRS identifier form (#320)**: `CRS84` (urn, URI, `CRS:84`) is read and
+  written as lon,lat; `urn:ogc:def:crs:EPSG::4326` and the EPSG URI as lat,lon; the short form `EPSG:4326` is
+  lon,lat in the Features API, WFS and WMS 1.1.1 (lat,lon only in WMS 1.3.0). A WFS client that sent a short
+  `EPSG:4326` bbox or `srsName` in lat,lon is now transposed and must use the urn form. The Features API no longer
+  accepts the EPSG urn (lat,lon) form.
+- **WMS `GetFeatureInfo` (#325)**: features are picked by true distance (`ST_DWithin`, nearest first) instead of
+  envelope overlap, and `FEATURE_COUNT` applies per layer (OGC 06-042 §7.4.3.6).
+- **Import (#322)**: empty geometries and coordinates outside WGS84 bounds are refused with an actionable
+  message; a GeoJSON `crs` member is honoured; WKT columns go through the same geometry repair as GeoJSON.
+
+- **Entity exports keep the primary key (#334)**: CSV, XLSX, GeoPackage, GeoParquet, FlatGeobuf and
+  PMTiles exports (synchronous, background job, ArcGIS dataset export, map GeoPackage) now carry the
+  feature's primary key as their **first column**, named `id` — or `feature_id` (then `feature_id_2`…)
+  when a non-key property is already called `id`. File contract change: CSV/XLSX columns shift by one;
+  consumers reading by header are unaffected. GeoJSON is unchanged (top-level `id`). No API change.
+
 ## [0.6.0] - 2026-12-24
 
 **Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
@@ -67,6 +85,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `ErrorCode`, optional `errors[] {field, code, message}`); every 422 and the 3 OGC 400 responses use it, and
   `HTTPValidationError`/`ValidationError` are gone. Every operation gains a `default` error response, 401 when
   it accepts a token and 403 when it requires one. Runtime behaviour is unchanged.
+
+### Fixed
+
+- **Import geometry checks (#322)**: every import and append format (GeoJSON, CSV/XLSX/JSON Lines/XML/Parquet
+  WKT, GeoPackage/Shapefile/FileGDB/FlatGeobuf/KML/GML, GeoParquet) now refuses empty geometries and
+  coordinates outside the WGS84 extent after any declared reprojection, naming the entity/line and the likely
+  CRS (e.g. Lambert-93 labelled EPSG:4326); WKT is repaired like GeoJSON (AUD-129). A GeoJSON `crs` member
+  (`type: name`) is now honoured and reprojected. Files that used to import silently wrong now fail.
 
 ### Added
 

@@ -12,7 +12,7 @@
 #   GSLLM_PUBLISH            `true` pour publier les issues, sinon dry-run (résumé de job seulement) ;
 #   GSLLM_DATA_USE_ACCEPTED  ids des fournisseurs `may_train` acceptés ;
 #   GROQ_FREE_PLAN_CONFIRMED, GEMINI_FREE_TIER_CONFIRMED, CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED,
-#   NVIDIA_NIM_ENDPOINT_ENABLED : portes `requires_env_true` des manifestes (`true` pour ouvrir).
+#   MISTRAL_FREE_PLAN_CONFIRMED, NVIDIA_NIM_ENDPOINT_ENABLED : portes `requires_env_true` des manifestes (`true` pour ouvrir).
 # Secrets : les `key_env`/`extra_env` de tools/gsllm/providers/*.toml (sauf GITHUB_TOKEN, jamais
 # passé au job think). Le workflow n'est actif qu'une fois présent sur la branche par défaut.
 #
@@ -147,12 +147,14 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OVH_AI_ENDPOINTS_ACCESS_TOKEN: ${{ secrets.OVH_AI_ENDPOINTS_ACCESS_TOKEN }}
           CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED }}
           GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
           GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+          MISTRAL_FREE_PLAN_CONFIRMED: ${{ vars.MISTRAL_FREE_PLAN_CONFIRMED }}
           NVIDIA_NIM_ENDPOINT_ENABLED: ${{ vars.NVIDIA_NIM_ENDPOINT_ENABLED }}
           GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
         run: >-
