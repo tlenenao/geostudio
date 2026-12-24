@@ -6,6 +6,7 @@ import type { admin } from "./domains/admin";
 import type { automation } from "./domains/automation";
 import type { chart } from "./domains/chart";
 import type { integrations } from "./domains/integrations";
+import type { look } from "./domains/look";
 import type { map } from "./domains/map";
 import type { misc } from "./domains/misc";
 import type { secrets } from "./domains/secrets";
@@ -17,6 +18,7 @@ export type MessageKey =
   | keyof typeof automation
   | keyof typeof chart
   | keyof typeof integrations
+  | keyof typeof look
   | keyof typeof map
   | keyof typeof misc
   | keyof typeof secrets

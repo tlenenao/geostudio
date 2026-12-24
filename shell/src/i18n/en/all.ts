@@ -6,6 +6,7 @@ import { automationEn } from "./automation";
 import { secretsEn } from "./secrets";
 import { coreEn } from "./core";
 import { mapEn } from "./map";
+import { lookEn } from "./look";
 import { miscEn } from "./misc";
 import { widgetsEn } from "./widgets";
 import { chartEn } from "./chart";
@@ -17,6 +18,7 @@ export const enMessages: Record<string, string> = {
   ...automationEn,
   ...secretsEn,
   ...mapEn,
+  ...lookEn,
   ...miscEn,
   ...widgetsEn,
   ...chartEn,

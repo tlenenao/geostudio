@@ -19,6 +19,7 @@ import {
 } from "./theme";
 import { t } from "../i18n";
 import { formatNumber } from "../lib/format";
+import "../i18n/domains/look";
 import "../i18n/domains/widgets";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { ColorField } from "../ui/kit/ColorField";
@@ -87,7 +88,7 @@ export function ThemePanel({
     return [{ key, label, ratio }];
   });
   const lookOptions: [string, string][] = [
-    ["", t("themePanel.lookCustom")],
+    ["", t("appLook.custom")],
     ...LOOKS.map((l): [string, string] => [l, t(LOOK_LABEL[l])]),
     ...(tenantId || look === TENANT_LOOK
       ? [[TENANT_LOOK, t("settings.lookTenant")] as [string, string]]
@@ -97,7 +98,7 @@ export function ThemePanel({
     <div className="flex flex-col gap-2 text-sm">
       {onLookChange && (
         <label className="flex flex-col gap-1">
-          {t("themePanel.lookLabel")}
+          {t("appLook.label")}
           <NativeSelect
             className="w-auto"
             value={look ?? ""}
@@ -109,7 +110,7 @@ export function ThemePanel({
               </option>
             ))}
           </NativeSelect>
-          <span className="text-xs text-ink-2">{t("themePanel.lookHint")}</span>
+          <span className="text-xs text-ink-2">{t("appLook.hint")}</span>
         </label>
       )}
       {!look && (

@@ -45,6 +45,7 @@ import {
   nextOrdinal,
   type Breakpoint,
 } from "../builder/grid";
+import { withPages, withVariables } from "../builder/appDraftEdits";
 import { getPages, getPageLayout, setPageLayout } from "../builder/pages";
 import { getConfigExpressionErrors } from "../builder/configExpressionErrors";
 import { pruneMessagesForIds, sanitizeDanglingMessages } from "../builder/actionMessages";
@@ -371,21 +372,7 @@ export function AppBuilderPage({ pk }: { pk: string }) {
   const setTheme = (theme: typeof draft.theme) => setDraft((d) => (d ? { ...d, theme } : d));
   const setLook = (look: typeof draft.look) => setDraft((d) => (d ? { ...d, look } : d));
 
-  const setPages = (nextPages: typeof pages) =>
-    setDraft((d) => {
-      if (!d) return d;
-      // P10.07 : une page retirée emporte ses widgets — leurs messages câblés sont purgés.
-      const kept = new Set(nextPages.map((p) => p.id));
-      const removedIds = getPages(d)
-        .filter((p) => !kept.has(p.id))
-        .flatMap((p) => p.layout.items.map((i) => i.id));
-      return {
-        ...d,
-        pages: nextPages,
-        layout: nextPages[0]?.layout ?? d.layout,
-        messages: pruneMessagesForIds(d.messages, removedIds),
-      };
-    });
+  const setPages = (nextPages: typeof pages) => setDraft((d) => (d ? withPages(d, nextPages) : d));
 
   const setNavigationMode = (navigationMode: "tabs" | "story") =>
     setDraft((d) => (d ? { ...d, navigationMode } : d));
@@ -399,13 +386,7 @@ export function AppBuilderPage({ pk }: { pk: string }) {
     );
 
   const setVariables = (variables: typeof draft.variables) =>
-    setDraft((d) => {
-      if (!d) return d;
-      const before = new Set((d.variables ?? []).map((v) => v.id));
-      const after = new Set((variables ?? []).map((v) => v.id));
-      const removedIds = [...before].filter((id) => !after.has(id)).map((id) => `var:${id}`);
-      return { ...d, variables, messages: pruneMessagesForIds(d.messages, removedIds) };
-    });
+    setDraft((d) => (d ? withVariables(d, variables) : d));
 
   function setPrintLayout(printLayout: PrintLayoutConfig | null) {
     setDraft((d) => (d ? { ...d, printLayout } : d));

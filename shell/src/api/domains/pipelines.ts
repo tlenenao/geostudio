@@ -10,7 +10,7 @@ import type {
   PipelineWebhookToken,
 } from "../types";
 import type { ItemClientBase } from "../base";
-import { PIPELINE_PREVIEW_TIMEOUT_MS } from "../base";
+import { PIPELINE_PREVIEW_TIMEOUT_MS } from "../timeouts";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { ifMatchHeader } from "../ifMatch";
 

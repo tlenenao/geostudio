@@ -14,15 +14,10 @@ import type {
   TenantBasemapOut,
 } from "../types";
 import type { ItemClientBase, RawMapLayer } from "../base";
-import {
-  ANALYTICS_TIMEOUT_MS,
-  ensureOk,
-  parseErrorResponse,
-  requestBlob,
-  toFrontLayer,
-} from "../base";
+import { ensureOk, parseErrorResponse, requestBlob, toFrontLayer } from "../base";
 import { ifMatchHeader } from "../ifMatch";
 import { ApiError } from "../ApiError";
+import { ANALYTICS_TIMEOUT_MS } from "../timeouts";
 import { defaultBasemapStyle } from "../../map/basemaps";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 

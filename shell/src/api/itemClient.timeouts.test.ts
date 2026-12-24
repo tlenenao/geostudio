@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createBase } from "./base";
 import {
   ANALYTICS_TIMEOUT_MS,
   PIPELINE_PREVIEW_TIMEOUT_MS,
   REFERENTIEL_TIMEOUT_MS,
   ZONAL_TIMEOUT_MS,
-  createBase,
-} from "./base";
+} from "./timeouts";
 import { createDatasetsMethods } from "./domains/datasets";
 import { createExportsIngestionMethods } from "./domains/exportsIngestion";
 import { createPipelinesMethods } from "./domains/pipelines";

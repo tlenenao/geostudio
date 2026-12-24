@@ -2,7 +2,7 @@
 // ARC-33 : rasters COG hébergés — mêmes routes que le cœur (`/raster/*`), jumelles de tiles3d.ts.
 import type { ItemClient, RasterInfo } from "../types";
 import type { ItemClientBase } from "../base";
-import { ZONAL_TIMEOUT_MS } from "../base";
+import { ZONAL_TIMEOUT_MS } from "../timeouts";
 
 type RasterMethods = Pick<
   ItemClient,

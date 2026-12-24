@@ -14,7 +14,7 @@ import type {
   ItemClient,
 } from "../types";
 import type { ItemClientBase } from "../base";
-import { ANALYTICS_TIMEOUT_MS } from "../base";
+import { ANALYTICS_TIMEOUT_MS } from "../timeouts";
 import { requestBlob, type ExportedFile, type ExportJobHandler } from "../base";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { applyDatasetFilters, resolveDatasetQuery } from "../../lib/datasetMetrics";

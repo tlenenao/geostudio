@@ -7,7 +7,7 @@ import type {
   ItemClient,
 } from "../types";
 import type { ItemClientBase } from "../base";
-import { REFERENTIEL_TIMEOUT_MS } from "../base";
+import { REFERENTIEL_TIMEOUT_MS } from "../timeouts";
 
 type ExportsIngestionMethods = Pick<
   ItemClient,

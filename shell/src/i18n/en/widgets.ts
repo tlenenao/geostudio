@@ -634,10 +634,6 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "themePanel.colorBorder": "Border color",
   "themePanel.lowContrast":
     'Insufficient contrast: "{label}" on the background color ({ratio}:1, recommended minimum 4.5:1).',
-  "themePanel.lookLabel": "App look",
-  "themePanel.lookCustom": "Custom theme",
-  "themePanel.lookHint":
-    "The look applies to this app only, for everyone who opens it; the surrounding interface keeps each person's look.",
   "themePanel.fontLabel": "Font",
   "themePanel.radiusFieldLabel": "Corner radius",
   "themePanel.spaceLabel": "Spacing",
