@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+**Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
+threat model (`docs/securite/modele-de-menace.md`), blocking DAST in CI (`scripts/ci/dast.sh`) and an
+OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instance per organisation.
+
+
+### Breaking
+
+- **Collection token lifetime (S16, REV-442)**: `POST /v1/collections/{collection_id}/submission-tokens` now
+  refuses `expiresInDays` above 90 (was 365) with a 422; tokens already issued keep their expiry.
+- **Scheduled report payload (K04)**: `report.format` may now be `xlsx` in responses, `report.bookmarkItemId` is
+  optional and nullable (an XLSX report targets `collectionId` instead), and `report.channels` is capped at 20
+  on write (422 beyond). Clients reading report configs must accept the new value and a missing bookmark.
+- **Strict request bodies (REV-449, ASVS V2.2.1)**: every JSON request body now refuses unknown fields (422
+  `extra_forbidden`, published as `additionalProperties: false`) and bounds its strings (`maxLength`: 4096 by
+  default, 20 000 for descriptions, abstracts, lineage and analyst SQL, 16 384 inside secret payloads). Alert
+  configs bound `messageTemplate` (2000), the e-mail recipient (320) and the webhook URL (2048) on write.
+- **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
+  route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
+  longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,
+  `adminSession` and `pipelineTriggerToken`; the free `authorization` header parameter is no longer published.
+  Runtime behaviour is unchanged.
+- **API contract, documentation only (#310, ADR 0044)**: errors are documented as the RFC 7807 bodies the core
+  actually serves. New `ProblemDetails` component (`application/problem+json`, `detail` string, `code` from
+  `ErrorCode`, optional `errors[] {field, code, message}`); every 422 and the 3 OGC 400 responses use it, and
+  `HTTPValidationError`/`ValidationError` are gone. Every operation gains a `default` error response, 401 when
+  it accepts a token and 403 when it requires one. Runtime behaviour is unchanged.
+
 ### Added
 
 - **Key management (REV-424)**: cryptographic inventory and key lifecycle policy in
@@ -261,149 +290,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   aggregated `feature.changed` (`op: "bulk"`, `fid: null`, `source`, `inserted`/`updated`/`deleted`, `runId`),
   same creator read filter as per-feature events; nothing when no row changed.
 
-### Fixed
-
-- **Import parsers fuzzed (T03)** (`core/tests/test_ingestion_fuzz.py`): deeply nested JSON, NaN/infinite
-  coordinates (GeoJSON, WKT, GPX/KML) and Shapefile field names outside their `.cpg` encoding now fail the
-  import with an explicit message instead of the generic internal error.
-- **Helm HA replay on Kubernetes (O08)**: `core` and `shell` pods get a 5 s `preStop` drain (a `rollout
-  restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
-  `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
-  `scripts/replay/ha-k8s.sh`.
-- **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
-  it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
-- **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
-  goes through orjson (GHSA-x24x-6cph-g679, critical, no upstream fix); unfixable alerts are dismissed in writing
-  in `docs/supply-chain.md`.
-- **OIDC token without `sub` (R06, REV-457)**: a correctly signed token lacking `sub` now gets 401 on the REST API
-  and `/mcp` instead of a 500. The nightly real-stack run also attacks token validation (`scripts/ci/dast-oidc.sh`).
-- **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
-  current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
-  owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.
-- **Copilot word-by-word replies (REV-543)**: `POST /v1/copilot/turn/stream` emits `token` events while the
-  model answers (provider called with `stream: true`, partial `tool_calls` reassembled); the shell shows the reply
-  as it arrives. An LLM call cut by an SSE disconnect or the turn deadline now records an estimated usage
-  (~4 characters per token) instead of none (REV-548).
-
-### Changed
-
-- **WFS-T out of scope (I05, ADR 0046)**: `/v1/ows/wfs` stays read-only (`ImplementsTransactionalWFS` = FALSE);
-  writes go through OGC API Features Part 4. The OpenAPI description of `GET /v1/conformance` says so.
-- **Accessibility statement link on public sites and collection pages** (REV-467): `/sites/:slug` and
-  `/collect/:token` now link to `/accessibilite`; extension and desktop fallback messages are translated.
-
-### Changed
-
-- **`@geostudio/sdk` stays private** (X01, REV-549): decided not to publish to npm; install from the repository
-  (`npm pack` in `sdk/`). A test fails if the package gains `publishConfig` or loses `private`.
-- **Static typing (Q11)**: `mypy --strict` now covers `app/collections`, `app/features` and 38 of the 50
-  `app/pipelines` modules (the 12 others are excluded by name; that list can only shrink); the
-  per-file `mypy app/` baseline drops from 76 to 56 errors.
-- **Mutation testing (Q10)**: weekly instead of nightly, now also on gsllm's trust boundaries
-  (`sanitize`, `verify`); per-module report in the run summary; floors only warn until
-  `enforce_from` (2027-01-20), then fail.
-- **Dark mode contrast checked per token (F06)**: every ink token is checked against every surface and tint in
-  both themes, the system dark theme must match the explicit one value for value, and the raw-colour guard now
-  covers `outline-`/`ring-`/`fill-`/`stroke-`/… (the builder's selection outline now follows the theme accent).
-- **Typed REST contract (REV-464)**: `ItemRead.resourceType`, notification `kind`/`status`/`itemResourceType`,
-  pipeline run, export job, report run and purge receipt `status` are published as enums; `ItemRead.bbox` is a
-  4-tuple, `RelatedRecords.features` typed (`id`, `properties`). Report runs now declare the `cancel_requested`/
-  `cancelled` statuses they already returned.
-
-- **Offline local data controls (#278, ADR 0038 option 3)**: "Clear local data" in the offline entries list
-  erases the listed entries and their files; signing out with unsent entries asks for confirmation first.
-- **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
-  administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
-  of private items), and the write is audited as `item.unpublish` with `moderation: true`.
-- **Third-party components in copilot answers (ADR 0043 § 2/§ 4)**: the admin extensions page manages the
-  `compose_ui` allowlist ("Copilot" column, empty by default); a composed extension that contacts hosts or declares
-  effects shows them separately and is mounted in the sandbox only after a signed confirmation.
-
-### Fixed
-
-- **Sovereign app export (REV-369)**: with `CORE_EXTERNAL_BASEMAPS_ENABLED=false`, a map widget without its own
-  basemap is exported with the local blank basemap instead of falling back to the third-party IGN tiles (the
-  exported bundle cannot read `/instance`).
-
-### Changed
-
-- **Alert e-mail recipient (REV-445)**: an alert or report e-mail channel now takes exactly one valid address
-  (422 otherwise); stored configs written before stay readable.
-- **Keycloak identity sync (REV-459)**: no database session is held during the Keycloak HTTP calls, and the
-  disabled-users pagination is bounded (the tick fails instead of looping).
-- **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
-  `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
-- **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
-- **Backup from installation (O02, #273)**: a fresh instance (no successful backup yet) runs its first
-  backup at startup instead of waiting for `BACKUP_HOUR`; a failed first backup alerts the webhook the same day.
-- **Dependency engine (REV-501, REV-502, REV-504)**: the tenant dependency graph is cached until an item,
-  collection or config changes (20 000 configs: 0.66 s → 0.01 s); a group grant applied to a dependency expires
-  with the root item's share to that group; applying fixes refreshes item lists, impact and publish checks.
-- **Publish check (REV-500, REV-508)**: `GET /v1/items/{id}/dependencies?audience=anonymous` simulates the
-  anonymous audience before publishing; the publish dialog lists the other dependencies (datasets, transitive)
-  an anonymous visitor could not read. Re-saving an item's or a collection's sharing keeps each share's expiry.
-- **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
-
-### Fixed
-
-- **Indicator in the DOM renderer (#275, V1)**: a sum/avg/min/max computed on a truncated page now shows the
-  "sample: n of total" notice, like the React indicator.
-- **Collection extent in a projected CRS** (OGC `extent.spatial`, STAC/DCAT): the box is densified before
-  reprojection; reprojecting its 4 corners only left up to ~22 km of Lambert-93 data outside the served extent.
-
-- **CQL2 `BBOX`** (found by the Q12 property tests): a west > east box now crosses the antimeridian like `bbox=`
-  instead of selecting its complement, a zero-width/height box matches features on it, and a non-ASCII digit in
-  `crs`/`bbox-crs`/`filter-crs` is a 400 instead of a 500.
-
-### Security
-
-- **Capability tokens and sign-out (REV-440, REV-442)**: the admin-tools launch token is POSTed as a form field (`POST /v1/admin-tools/session/{tool}`, 303) instead of riding in the URL; collection (public submit) tokens now expire after at most 90 days (was 365); signing out also forgets the recent-items list.
-
-- **Outbound ports filtered (REV-437)**: every SSRF egress guard now only reaches ports 80 and 443
-  (`CORE_EGRESS_ALLOWED_PORTS`; the D7b private LLM endpoint keeps its explicit port), and an instance-wide
-  host allowlist (`CORE_EGRESS_ALLOWLIST`, empty by default) applies on top of each domain's own allowlist.
-- **Row-level security on platform tables, forced on collections (S08, REV-455)**: migration `0330` enables RLS with a `tenant_isolation` policy on every core table carrying `tenant_id`, and sets `FORCE ROW LEVEL SECURITY` on every collection table (also on new ones), so the runtime role no longer bypasses collection RLS outside `rls_scope`; without `app.tenant_id` the policy falls back to the instance tenant (`default`, ADR 0037: one instance per organisation).
-- `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
-  0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
-- One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
-- **Anonymous dynamic client registration closed by default (S04, REV-415)**: MCP clients can no longer self-register on Keycloak unless the operator lists redirect hosts in `KEYCLOAK_MCP_DCR_TRUSTED_HOSTS`; `install.sh`/`upgrade.sh` realign the policy on existing instances. Register MCP clients manually or with an initial access token (`deploy/keycloak/README.md`).
-- **Keycloak clients and tokens (S03, REV-421)**: exact redirect URIs (`https://HOST/`, no wildcard), password grant off on the application realm's `admin-cli`, refresh tokens rotated and single-use (a replayed one revokes the client session), offline sessions capped at 60 days, no full-scope clients, unused optional scopes removed from `geostudio-shell`; `install.sh`/`upgrade.sh` apply it to existing instances.
-- Copilot per-surface authorization table (ADR 0043 § 2 bis) now carries the server tools of each surface and
-  is replayed by an exhaustive abuse matrix in CI; the LLM can no longer relay the core-only `confirmWrite`
-  and `openCreatedItem` operations to the shell.
-- Chart widgets: the advanced ECharts JSON no longer merges `__proto__`, `constructor` or `prototype` keys
-  (REV-431).
-
-### Breaking
-
-- **Collection token lifetime (S16, REV-442)**: `POST /v1/collections/{collection_id}/submission-tokens` now
-  refuses `expiresInDays` above 90 (was 365) with a 422; tokens already issued keep their expiry.
-- **Scheduled report payload (K04)**: `report.format` may now be `xlsx` in responses, `report.bookmarkItemId` is
-  optional and nullable (an XLSX report targets `collectionId` instead), and `report.channels` is capped at 20
-  on write (422 beyond). Clients reading report configs must accept the new value and a missing bookmark.
-- **Strict request bodies (REV-449, ASVS V2.2.1)**: every JSON request body now refuses unknown fields (422
-  `extra_forbidden`, published as `additionalProperties: false`) and bounds its strings (`maxLength`: 4096 by
-  default, 20 000 for descriptions, abstracts, lineage and analyst SQL, 16 384 inside secret payloads). Alert
-  configs bound `messageTemplate` (2000), the e-mail recipient (320) and the webhook URL (2048) on write.
-- **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
-  route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
-  longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,
-  `adminSession` and `pipelineTriggerToken`; the free `authorization` header parameter is no longer published.
-  Runtime behaviour is unchanged.
-- **API contract, documentation only (#310, ADR 0044)**: errors are documented as the RFC 7807 bodies the core
-  actually serves. New `ProblemDetails` component (`application/problem+json`, `detail` string, `code` from
-  `ErrorCode`, optional `errors[] {field, code, message}`); every 422 and the 3 OGC 400 responses use it, and
-  `HTTPValidationError`/`ValidationError` are gone. Every operation gains a `default` error response, 401 when
-  it accepts a token and 403 when it requires one. Runtime behaviour is unchanged.
-
-## [0.6.0] - 2026-12-08
-
-**Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
-threat model (`docs/securite/modele-de-menace.md`), blocking DAST in CI (`scripts/ci/dast.sh`) and an
-OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instance per organisation.
-
-### Added
-
 - Extension widgets render in a sandboxed iframe (opaque origin, `postMessage` bridge serving the frozen DOM contract v1); in-DOM rendering only for operator-trusted origins (D6, GEO-20).
 - Declarative documents carry `schemaVersion` (current: 2); documents without it are treated as 0.2 documents and upgraded on every read and write; the legacy `version` key is deprecated and ignored (GEO-04, ADR 0030). A document newer than the server is refused with the new error code `unsupported_schema_version` (422 on write, 409 on read).
 - API contract: CI fails on any breaking change of `/v1` against the last release tag (oasdiff); accepted breaks are listed in `core/api-breaking-accepted.txt` (ADR 0030).
@@ -459,7 +345,174 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   informative), ISO 19139 XSD, DCAT-AP SHACL against the live core; **`Tiles bench` workflow** (weekly,
   P4 gate, GEO-07) with a replayable cold/cached/throughput measurement (`docs/revue/mesures-tuiles-v06.md`; the P4 gate was never attested).
 
+
+- `scripts/upgrade.sh` (OPS-07, D14, from v0.2.0): pre-upgrade backup, digest-pinned target compose
+  (`docker-compose.digests.yml`, and `docker-compose.pitr-digests.yml` with PITR) restored if the
+  pull fails, resumable after an interruption (`.upgrade-in-progress` marker), `--abandon` after a
+  manual restore. Runbook `docs/runbooks/2026-10-17-montee-de-version.md`.
+- GitHub Release with notes from this changelog (the tag is refused without its section),
+  digest-pinned compose files, one SBOM per image and the Helm chart
+  (`oci://ghcr.io/tlenenao/charts/geostudio`). The cosign identity accepts `refs/tags/v*` and
+  `refs/heads/main` (an image already signed by `publish-edge` is not re-signed).
+- Sizing presets `GEOSTUDIO_SIZE=mini|standard` (8 GB / 16 GB VM, `deploy/sizing/presets.env`),
+  with room reserved for the ETL worker.
+- Optional point-in-time recovery (D9): `deploy/pitr/docker-compose.pitr.yml`, WAL and base backups
+  encrypted with `age`, atomic archiving, retention `PG_WAL_ARCHIVE_RETENTION_DAYS=7`, off-site copy
+  never mirrored with deletion. Runbook `docs/runbooks/2026-12-06-pitr-archivage-wal.md`.
+- CI: weekly cold install on published images, timed, with a real OIDC login and an injected alert
+  (also dispatched by `release.yml` after each release); N-1 → N upgrade on a populated database
+  with data fingerprints (`upgrade_snapshot.py`) before each release and after `edge`, advisory
+  until `UPGRADE_GATE_BLOCKING=true`; weekly restore drill on published images
+  (`DRILL_IMAGE_TAG`, default `edge`; `DRILL_BUILD=1` builds from source).
+- Monitoring: `ops-service-up` availability alert (`up == 0` and internal HTTP probes) and
+  `ops-pitr-archive` (archive freshness; its queries ship with the base `postgres-exporter` and
+  read 0 without PITR).
+- CI: nightly replay of 32 user journeys on a real OIDC stack (`nightly-journeys`), with a
+  report artifact and an issue on failure (QDC-05). E2E suites run with `retries: 0`; a known
+  failure goes to a dated, named quarantine (`shell/e2e/quarantine.json`) that `npm run lint`
+  refuses after 14 days (QDC-07).
+- `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
+  same SHA instead of re-running the heavy jobs (REV-400).
+
+- Correctness oracles (hypothesis, MPL-2.0 test dependency) for lake aggregates, time buckets
+  and time zones, geodesic measures and buffers, reprojection, MVT tiles and filter parity
+  between the DuckDB lake and PostGIS.
+- `asOf` (per queried collection) and `lagBytes` on `POST /analytics/sql`; `lagBytes` on
+  `GET /collections/{id}/profile`; `lakeAsOf`/`joinLakeAsOf`/`lakeLagBytes` in pipeline run node
+  stats (`lagBytes`/`lakeLagBytes` only for `settings.instance.manage`); SQL Lab and the run
+  panel show lake freshness.
+- `reader.collection` `waitForLake` / `maxWaitSeconds`: bounded wait until the lake has caught up
+  with the database before reading (once per run; run fails explicitly on timeout; skipped in
+  preview).
+- Feature health report: non-weighted `oracle` indicator and an `oracle_requis` CI floor (an
+  oracle file must hold at least one non-skipped test with an assertion); the `tests` column is
+  renamed `couverture` (it measures coverage, not correctness).
+
+### Fixed
+
+- **Import parsers fuzzed (T03)** (`core/tests/test_ingestion_fuzz.py`): deeply nested JSON, NaN/infinite
+  coordinates (GeoJSON, WKT, GPX/KML) and Shapefile field names outside their `.cpg` encoding now fail the
+  import with an explicit message instead of the generic internal error.
+- **Helm HA replay on Kubernetes (O08)**: `core` and `shell` pods get a 5 s `preStop` drain (a `rollout
+  restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
+  `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
+  `scripts/replay/ha-k8s.sh`.
+- **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
+  it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
+- **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
+  goes through orjson (GHSA-x24x-6cph-g679, critical, no upstream fix); unfixable alerts are dismissed in writing
+  in `docs/supply-chain.md`.
+- **OIDC token without `sub` (R06, REV-457)**: a correctly signed token lacking `sub` now gets 401 on the REST API
+  and `/mcp` instead of a 500. The nightly real-stack run also attacks token validation (`scripts/ci/dast-oidc.sh`).
+- **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
+  current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
+  owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.
+- **Copilot word-by-word replies (REV-543)**: `POST /v1/copilot/turn/stream` emits `token` events while the
+  model answers (provider called with `stream: true`, partial `tool_calls` reassembled); the shell shows the reply
+  as it arrives. An LLM call cut by an SSE disconnect or the turn deadline now records an estimated usage
+  (~4 characters per token) instead of none (REV-548).
+
+
+- **Sovereign app export (REV-369)**: with `CORE_EXTERNAL_BASEMAPS_ENABLED=false`, a map widget without its own
+  basemap is exported with the local blank basemap instead of falling back to the third-party IGN tiles (the
+  exported bundle cannot read `/instance`).
+
+
+- **Indicator in the DOM renderer (#275, V1)**: a sum/avg/min/max computed on a truncated page now shows the
+  "sample: n of total" notice, like the React indicator.
+- **Collection extent in a projected CRS** (OGC `extent.spatial`, STAC/DCAT): the box is densified before
+  reprojection; reprojecting its 4 corners only left up to ~22 km of Lambert-93 data outside the served extent.
+
+- **CQL2 `BBOX`** (found by the Q12 property tests): a west > east box now crosses the antimeridian like `bbox=`
+  instead of selecting its complement, a zero-width/height box matches features on it, and a non-ASCII digit in
+  `crs`/`bbox-crs`/`filter-crs` is a 400 instead of a 500.
+
+- `POST /aggregate` (and the self-contained export mini-server) with a bbox crossing the
+  antimeridian returned the complement of the area; the extent published by the map is now
+  normalised (width >= 360 degrees folded, latitudes bounded); ArcGIS returns a superset for a
+  bbox crossing the antimeridian.
+- Input values refused by Postgres (integer beyond bigint, NUL byte, unconvertible text, too long
+  string, malformed date) answer 422 `validation_failed` instead of 500; server-side data errors
+  (division by zero…) stay 500. A too long time zone name answers 422 (preferences, configs, pipeline
+  schedules); an explicit `null` on a required field of `PATCH /v1/extensions` answers 422.
+- Finished procrastinate jobs are purged daily (`CORE_JOBS_RETENTION_DAYS`, default 30).
+- API transactions are bounded (`CORE_DB_API_STATEMENT_TIMEOUT_MS` default 60 s,
+  `CORE_DB_API_IDLE_TX_TIMEOUT_MS` default 300 s); the core refuses to start without
+  `DATABASE_URL`.
+- `/internal/kit-gallery` is no longer part of the production build.
+- One version everywhere, checked by CI and by the release gate.
+- The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
+  a `restore-drill` issue.
+- Production defects found while moving the core test suite to PostGIS:
+  the copilot kept a database transaction open during the LLM call, so the first turn of a new
+  account timed out (504); an empty `CORE_LLM_PROVIDER` means "not configured" (503) and an empty
+  `CORE_EMBEDDING_PROVIDER` is refused as an unknown provider, instead of silently using the fake
+  providers; `/geocode/jobs`, ingestion presign/inspect and
+  `DELETE /extensions/{id}` used a session that outlived the request, which answered 403 on the
+  first call of a new account.
+- Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
+  `match=first` picks the first match in a stable order and no longer leaks the internal
+  `__gs_rid_1` column; service operations (mcpCall, routing,
+  zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
+  changed: resuming a run that failed before the upgrade recomputes from the start.
+- Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;
+  a sampled page switches to the exact server aggregate (sample badge otherwise).
+- Table widget on a large core collection pages and sorts server-side with the exact total
+  ("at least N" beyond the 100,000 count cap) and shows a data error when a page fails; `bbox`
+  (extent / spatial cross-filter) is now sent to `/items` by `features` sources.
+- CDC consumer acknowledges the WAL position when nothing is buffered (lake lag no longer grows
+  forever on a quiet instance).
+
 ### Changed
+
+- **WFS-T out of scope (I05, ADR 0046)**: `/v1/ows/wfs` stays read-only (`ImplementsTransactionalWFS` = FALSE);
+  writes go through OGC API Features Part 4. The OpenAPI description of `GET /v1/conformance` says so.
+- **Accessibility statement link on public sites and collection pages** (REV-467): `/sites/:slug` and
+  `/collect/:token` now link to `/accessibilite`; extension and desktop fallback messages are translated.
+
+
+- **`@geostudio/sdk` stays private** (X01, REV-549): decided not to publish to npm; install from the repository
+  (`npm pack` in `sdk/`). A test fails if the package gains `publishConfig` or loses `private`.
+- **Static typing (Q11)**: `mypy --strict` now covers `app/collections`, `app/features` and 38 of the 50
+  `app/pipelines` modules (the 12 others are excluded by name; that list can only shrink); the
+  per-file `mypy app/` baseline drops from 76 to 56 errors.
+- **Mutation testing (Q10)**: weekly instead of nightly, now also on gsllm's trust boundaries
+  (`sanitize`, `verify`); per-module report in the run summary; floors only warn until
+  `enforce_from` (2027-01-20), then fail.
+- **Dark mode contrast checked per token (F06)**: every ink token is checked against every surface and tint in
+  both themes, the system dark theme must match the explicit one value for value, and the raw-colour guard now
+  covers `outline-`/`ring-`/`fill-`/`stroke-`/… (the builder's selection outline now follows the theme accent).
+- **Typed REST contract (REV-464)**: `ItemRead.resourceType`, notification `kind`/`status`/`itemResourceType`,
+  pipeline run, export job, report run and purge receipt `status` are published as enums; `ItemRead.bbox` is a
+  4-tuple, `RelatedRecords.features` typed (`id`, `properties`). Report runs now declare the `cancel_requested`/
+  `cancelled` statuses they already returned.
+
+- **Offline local data controls (#278, ADR 0038 option 3)**: "Clear local data" in the offline entries list
+  erases the listed entries and their files; signing out with unsent entries asks for confirmation first.
+- **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
+  administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
+  of private items), and the write is audited as `item.unpublish` with `moderation: true`.
+- **Third-party components in copilot answers (ADR 0043 § 2/§ 4)**: the admin extensions page manages the
+  `compose_ui` allowlist ("Copilot" column, empty by default); a composed extension that contacts hosts or declares
+  effects shows them separately and is mounted in the sandbox only after a signed confirmation.
+
+
+- **Alert e-mail recipient (REV-445)**: an alert or report e-mail channel now takes exactly one valid address
+  (422 otherwise); stored configs written before stay readable.
+- **Keycloak identity sync (REV-459)**: no database session is held during the Keycloak HTTP calls, and the
+  disabled-users pagination is bounded (the tick fails instead of looping).
+- **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
+  `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
+- **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
+- **Backup from installation (O02, #273)**: a fresh instance (no successful backup yet) runs its first
+  backup at startup instead of waiting for `BACKUP_HOUR`; a failed first backup alerts the webhook the same day.
+- **Dependency engine (REV-501, REV-502, REV-504)**: the tenant dependency graph is cached until an item,
+  collection or config changes (20 000 configs: 0.66 s → 0.01 s); a group grant applied to a dependency expires
+  with the root item's share to that group; applying fixes refreshes item lists, impact and publish checks.
+- **Publish check (REV-500, REV-508)**: `GET /v1/items/{id}/dependencies?audience=anonymous` simulates the
+  anonymous audience before publishing; the publish dialog lists the other dependencies (datasets, transitive)
+  an anonymous visitor could not read. Re-saving an item's or a collection's sharing keeps each share's expiry.
+- **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
 
 - Shell: deck.gl and 3D Tiles are loaded only when a map has a `deck` or `tiles3d` layer; 2D maps no longer download them (SHELL-01).
 - Shell: per-chunk bundle budgets and a 5 % initial-load margin now fail CI; initial load is about 607 KB for a 640 KB threshold (SHELL-02, t03-006).
@@ -487,6 +540,80 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   required) to the subjects of `CORE_ADMIN_SUBS`: those admins must enrol an OTP at their next login.
   It now needs `jq` on the host. An upgrade from v0.2/v0.3 therefore no longer leaves the realm
   unhardened; any failed realm step fails the upgrade (rerun the same command).
+
+
+- **The pipeline engine is now enabled by default** (decision D8): `CORE_ETL_ENABLED=true` in the
+  compose file, `.env.example`, the Helm chart and the installer (`INSTALL_CORE_ETL_ENABLED=0` opts out).
+  Pipeline runs no longer execute in the general `worker`: a new **`etl-worker`** service consumes the
+  `etl` queue alone and runs **each pipeline run in a disposable subprocess** (AUD-029) with a hard
+  deadline (`CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S`, then SIGKILL), a memory budget
+  held by the container limit (`ETL_WORKER_MEM_LIMIT`; the kernel kills the run, never the supervisor)
+  and its own DuckDB budget (`CORE_ETL_DUCKDB_MEMORY_LIMIT`, 512MB mini / 1GB standard). An
+  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected. This holds for
+  runs of pipeline items only: the pipeline preview and the Analysis widget with
+  `output=collection` still run inside the `core` process (bounded by the DuckDB memory limit and
+  their timeout, not isolated).
+  A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
+  A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
+  Upgrade note: existing instances keep their choice (the installer reuses the `CORE_ETL_ENABLED` value
+  already in `.env`; installs made before this release have `false`); set `CORE_ETL_ENABLED=true` to
+  enable pipelines once `ETL_WORKER_MEM_LIMIT` fits the host. `CORE_ETL_DUCKDB_THREADS` (whole number,
+  default 2) sets the etl-worker DuckDB threads.
+- Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
+  retention alert from 5 GiB to 3 GiB; latency SLOs keep their last state on missing data instead
+  of reporting OK (expect more alerts than before).
+
+### Security
+
+- **Capability tokens and sign-out (REV-440, REV-442)**: the admin-tools launch token is POSTed as a form field (`POST /v1/admin-tools/session/{tool}`, 303) instead of riding in the URL; collection (public submit) tokens now expire after at most 90 days (was 365); signing out also forgets the recent-items list.
+
+- **Outbound ports filtered (REV-437)**: every SSRF egress guard now only reaches ports 80 and 443
+  (`CORE_EGRESS_ALLOWED_PORTS`; the D7b private LLM endpoint keeps its explicit port), and an instance-wide
+  host allowlist (`CORE_EGRESS_ALLOWLIST`, empty by default) applies on top of each domain's own allowlist.
+- **Row-level security on platform tables, forced on collections (S08, REV-455)**: migration `0330` enables RLS with a `tenant_isolation` policy on every core table carrying `tenant_id`, and sets `FORCE ROW LEVEL SECURITY` on every collection table (also on new ones), so the runtime role no longer bypasses collection RLS outside `rls_scope`; without `app.tenant_id` the policy falls back to the instance tenant (`default`, ADR 0037: one instance per organisation).
+- `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
+  0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
+- One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
+- **Anonymous dynamic client registration closed by default (S04, REV-415)**: MCP clients can no longer self-register on Keycloak unless the operator lists redirect hosts in `KEYCLOAK_MCP_DCR_TRUSTED_HOSTS`; `install.sh`/`upgrade.sh` realign the policy on existing instances. Register MCP clients manually or with an initial access token (`deploy/keycloak/README.md`).
+- **Keycloak clients and tokens (S03, REV-421)**: exact redirect URIs (`https://HOST/`, no wildcard), password grant off on the application realm's `admin-cli`, refresh tokens rotated and single-use (a replayed one revokes the client session), offline sessions capped at 60 days, no full-scope clients, unused optional scopes removed from `geostudio-shell`; `install.sh`/`upgrade.sh` apply it to existing instances.
+- Copilot per-surface authorization table (ADR 0043 § 2 bis) now carries the server tools of each surface and
+  is replayed by an exhaustive abuse matrix in CI; the LLM can no longer relay the core-only `confirmWrite`
+  and `openCreatedItem` operations to the shell.
+- Chart widgets: the advanced ECharts JSON no longer merges `__proto__`, `constructor` or `prototype` keys
+  (REV-431).
+
+- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster (its info, its
+  COG download `GET /v1/raster/{id}/cog` and its listing in the STAC collection `geostudio-rasters`), a terrain3d,
+  a tileset3d and a map icon were readable by anonymous visitors.
+- Revoked the test `age` key whose private part is readable in the public git history
+  (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
+- Removed Martin (connected as table owner: bypassed row-level security and field masking).
+- Rate limiting is keyed on the verified user, never on the raw `Authorization` header;
+  JWKS refetches are bounded (cooldown, backoff, short timeout).
+- Trivy blocks a release on fixable critical vulnerabilities; `/.well-known/security.txt` added.
+- MCP write tools require the `mcp:write` OAuth scope (realm, installer and copilot updated).
+- New accounts get the Reader role by default (`CORE_DEFAULT_ROLE`, default `reader`).
+- Separate Postgres roles (SEC-02): `geostudio_app` (runtime through PgBouncer: DML on platform tables,
+  owner of collection tables, neither superuser nor `BYPASSRLS`, cannot disable or drop the `audit_log`
+  guard trigger), `geostudio_migrator`
+  (owner of the platform tables; used only by `alembic upgrade` and the procrastinate schema at startup,
+  then removed from the environment of `core`, `worker`, `etl-worker` and pipeline subprocesses),
+  `geostudio_cdc` (logical replication) and `geostudio_monitor` (`postgres-exporter`).
+- Keycloak data on a dedicated database and role (OPS-15).
+- Hardened realm (SEC-08), re-applied by `install.sh` and `upgrade.sh`: `sslRequired=external`, password
+  policy (12 characters, upper and lower case, digit, not the username or e-mail, last 3 refused), ROPC
+  off on `geostudio-shell`, OTP required for the `geostudio-admin` role (granted to `CORE_ADMIN_SUBS`).
+- Disabled accounts (SEC-05) are refused at every entry point, including the admin tools gateway, queued
+  data exports and queued appends to a collection.
+- Alert `messageTemplate` (REV-444): any authenticated account could make `str.format` allocate hundreds of
+  MB (`{value:>300000000}`) or read attributes (`{x.__class__}`) at validation, and the worker at
+  rendering. Only known simple field names are substituted; format specs, conversions, attributes,
+  indexes and unknown fields are refused (422 at write time, clean failure for an older template).
+- Decompression bombs (REV-450): KMZ and XLSX files (including `POST /v1/uploads/inspect`, synchronous in
+  the API) were decompressed without bound. Archives with more than 10,000 members, more than 2 GiB
+  uncompressed or a ratio above 200 beyond 16 MiB are refused before extraction.
+- Threat model (STRIDE) and OWASP ASVS 5.0 level 2 matrix (`docs/securite/`), self-assessed; residual
+  risks REV-414 to REV-463.
 
 ### Breaking changes
 
@@ -861,150 +988,12 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   are now validated at startup.
 - SQLite support is removed from the core (CORE-05): `DATABASE_URL` must be a `postgresql://` URL,
   and the core test suite requires a PostGIS database (`CORE_TEST_DATABASE_URL`).
-### Added
-
-- `scripts/upgrade.sh` (OPS-07, D14, from v0.2.0): pre-upgrade backup, digest-pinned target compose
-  (`docker-compose.digests.yml`, and `docker-compose.pitr-digests.yml` with PITR) restored if the
-  pull fails, resumable after an interruption (`.upgrade-in-progress` marker), `--abandon` after a
-  manual restore. Runbook `docs/runbooks/2026-10-17-montee-de-version.md`.
-- GitHub Release with notes from this changelog (the tag is refused without its section),
-  digest-pinned compose files, one SBOM per image and the Helm chart
-  (`oci://ghcr.io/tlenenao/charts/geostudio`). The cosign identity accepts `refs/tags/v*` and
-  `refs/heads/main` (an image already signed by `publish-edge` is not re-signed).
-- Sizing presets `GEOSTUDIO_SIZE=mini|standard` (8 GB / 16 GB VM, `deploy/sizing/presets.env`),
-  with room reserved for the ETL worker.
-- Optional point-in-time recovery (D9): `deploy/pitr/docker-compose.pitr.yml`, WAL and base backups
-  encrypted with `age`, atomic archiving, retention `PG_WAL_ARCHIVE_RETENTION_DAYS=7`, off-site copy
-  never mirrored with deletion. Runbook `docs/runbooks/2026-12-06-pitr-archivage-wal.md`.
-- CI: weekly cold install on published images, timed, with a real OIDC login and an injected alert
-  (also dispatched by `release.yml` after each release); N-1 → N upgrade on a populated database
-  with data fingerprints (`upgrade_snapshot.py`) before each release and after `edge`, advisory
-  until `UPGRADE_GATE_BLOCKING=true`; weekly restore drill on published images
-  (`DRILL_IMAGE_TAG`, default `edge`; `DRILL_BUILD=1` builds from source).
-- Monitoring: `ops-service-up` availability alert (`up == 0` and internal HTTP probes) and
-  `ops-pitr-archive` (archive freshness; its queries ship with the base `postgres-exporter` and
-  read 0 without PITR).
-- CI: nightly replay of 32 user journeys on a real OIDC stack (`nightly-journeys`), with a
-  report artifact and an issue on failure (QDC-05). E2E suites run with `retries: 0`; a known
-  failure goes to a dated, named quarantine (`shell/e2e/quarantine.json`) that `npm run lint`
-  refuses after 14 days (QDC-07).
-- `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
-  same SHA instead of re-running the heavy jobs (REV-400).
-
-- Correctness oracles (hypothesis, MPL-2.0 test dependency) for lake aggregates, time buckets
-  and time zones, geodesic measures and buffers, reprojection, MVT tiles and filter parity
-  between the DuckDB lake and PostGIS.
-- `asOf` (per queried collection) and `lagBytes` on `POST /analytics/sql`; `lagBytes` on
-  `GET /collections/{id}/profile`; `lakeAsOf`/`joinLakeAsOf`/`lakeLagBytes` in pipeline run node
-  stats (`lagBytes`/`lakeLagBytes` only for `settings.instance.manage`); SQL Lab and the run
-  panel show lake freshness.
-- `reader.collection` `waitForLake` / `maxWaitSeconds`: bounded wait until the lake has caught up
-  with the database before reading (once per run; run fails explicitly on timeout; skipped in
-  preview).
-- Feature health report: non-weighted `oracle` indicator and an `oracle_requis` CI floor (an
-  oracle file must hold at least one non-skipped test with an assertion); the `tests` column is
-  renamed `couverture` (it measures coverage, not correctness).
-
-### Changed
-
-- **The pipeline engine is now enabled by default** (decision D8): `CORE_ETL_ENABLED=true` in the
-  compose file, `.env.example`, the Helm chart and the installer (`INSTALL_CORE_ETL_ENABLED=0` opts out).
-  Pipeline runs no longer execute in the general `worker`: a new **`etl-worker`** service consumes the
-  `etl` queue alone and runs **each pipeline run in a disposable subprocess** (AUD-029) with a hard
-  deadline (`CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S`, then SIGKILL), a memory budget
-  held by the container limit (`ETL_WORKER_MEM_LIMIT`; the kernel kills the run, never the supervisor)
-  and its own DuckDB budget (`CORE_ETL_DUCKDB_MEMORY_LIMIT`, 512MB mini / 1GB standard). An
-  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected. This holds for
-  runs of pipeline items only: the pipeline preview and the Analysis widget with
-  `output=collection` still run inside the `core` process (bounded by the DuckDB memory limit and
-  their timeout, not isolated).
-  A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
-  A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
-  Upgrade note: existing instances keep their choice (the installer reuses the `CORE_ETL_ENABLED` value
-  already in `.env`; installs made before this release have `false`); set `CORE_ETL_ENABLED=true` to
-  enable pipelines once `ETL_WORKER_MEM_LIMIT` fits the host. `CORE_ETL_DUCKDB_THREADS` (whole number,
-  default 2) sets the etl-worker DuckDB threads.
-- Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
-  retention alert from 5 GiB to 3 GiB; latency SLOs keep their last state on missing data instead
-  of reporting OK (expect more alerts than before).
-
-### Security
-
-- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster (its info, its
-  COG download `GET /v1/raster/{id}/cog` and its listing in the STAC collection `geostudio-rasters`), a terrain3d,
-  a tileset3d and a map icon were readable by anonymous visitors.
-- Revoked the test `age` key whose private part is readable in the public git history
-  (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
-- Removed Martin (connected as table owner: bypassed row-level security and field masking).
-- Rate limiting is keyed on the verified user, never on the raw `Authorization` header;
-  JWKS refetches are bounded (cooldown, backoff, short timeout).
-- Trivy blocks a release on fixable critical vulnerabilities; `/.well-known/security.txt` added.
-- MCP write tools require the `mcp:write` OAuth scope (realm, installer and copilot updated).
-- New accounts get the Reader role by default (`CORE_DEFAULT_ROLE`, default `reader`).
-- Separate Postgres roles (SEC-02): `geostudio_app` (runtime through PgBouncer: DML on platform tables,
-  owner of collection tables, neither superuser nor `BYPASSRLS`, cannot disable or drop the `audit_log`
-  guard trigger), `geostudio_migrator`
-  (owner of the platform tables; used only by `alembic upgrade` and the procrastinate schema at startup,
-  then removed from the environment of `core`, `worker`, `etl-worker` and pipeline subprocesses),
-  `geostudio_cdc` (logical replication) and `geostudio_monitor` (`postgres-exporter`).
-- Keycloak data on a dedicated database and role (OPS-15).
-- Hardened realm (SEC-08), re-applied by `install.sh` and `upgrade.sh`: `sslRequired=external`, password
-  policy (12 characters, upper and lower case, digit, not the username or e-mail, last 3 refused), ROPC
-  off on `geostudio-shell`, OTP required for the `geostudio-admin` role (granted to `CORE_ADMIN_SUBS`).
-- Disabled accounts (SEC-05) are refused at every entry point, including the admin tools gateway, queued
-  data exports and queued appends to a collection.
-- Alert `messageTemplate` (REV-444): any authenticated account could make `str.format` allocate hundreds of
-  MB (`{value:>300000000}`) or read attributes (`{x.__class__}`) at validation, and the worker at
-  rendering. Only known simple field names are substituted; format specs, conversions, attributes,
-  indexes and unknown fields are refused (422 at write time, clean failure for an older template).
-- Decompression bombs (REV-450): KMZ and XLSX files (including `POST /v1/uploads/inspect`, synchronous in
-  the API) were decompressed without bound. Archives with more than 10,000 members, more than 2 GiB
-  uncompressed or a ratio above 200 beyond 16 MiB are refused before extraction.
-- Threat model (STRIDE) and OWASP ASVS 5.0 level 2 matrix (`docs/securite/`), self-assessed; residual
-  risks REV-414 to REV-463.
 
 ### Removed
 
 - Grafana rule `test-alert-always-firing`; workflow `desktop-etl-spike` (desktop-etl frozen, its
   remaining workflows are manual dispatch only).
 
-### Fixed
-
-- `POST /aggregate` (and the self-contained export mini-server) with a bbox crossing the
-  antimeridian returned the complement of the area; the extent published by the map is now
-  normalised (width >= 360 degrees folded, latitudes bounded); ArcGIS returns a superset for a
-  bbox crossing the antimeridian.
-- Input values refused by Postgres (integer beyond bigint, NUL byte, unconvertible text, too long
-  string, malformed date) answer 422 `validation_failed` instead of 500; server-side data errors
-  (division by zero…) stay 500. A too long time zone name answers 422 (preferences, configs, pipeline
-  schedules); an explicit `null` on a required field of `PATCH /v1/extensions` answers 422.
-- Finished procrastinate jobs are purged daily (`CORE_JOBS_RETENTION_DAYS`, default 30).
-- API transactions are bounded (`CORE_DB_API_STATEMENT_TIMEOUT_MS` default 60 s,
-  `CORE_DB_API_IDLE_TX_TIMEOUT_MS` default 300 s); the core refuses to start without
-  `DATABASE_URL`.
-- `/internal/kit-gallery` is no longer part of the production build.
-- One version everywhere, checked by CI and by the release gate.
-- The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
-  a `restore-drill` issue.
-- Production defects found while moving the core test suite to PostGIS:
-  the copilot kept a database transaction open during the LLM call, so the first turn of a new
-  account timed out (504); an empty `CORE_LLM_PROVIDER` means "not configured" (503) and an empty
-  `CORE_EMBEDDING_PROVIDER` is refused as an unknown provider, instead of silently using the fake
-  providers; `/geocode/jobs`, ingestion presign/inspect and
-  `DELETE /extensions/{id}` used a session that outlived the request, which answered 403 on the
-  first call of a new account.
-- Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
-  `match=first` picks the first match in a stable order and no longer leaks the internal
-  `__gs_rid_1` column; service operations (mcpCall, routing,
-  zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
-  changed: resuming a run that failed before the upgrade recomputes from the start.
-- Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;
-  a sampled page switches to the exact server aggregate (sample badge otherwise).
-- Table widget on a large core collection pages and sorts server-side with the exact total
-  ("at least N" beyond the 100,000 count cap) and shows a data error when a page fails; `bbox`
-  (extent / spatial cross-filter) is now sent to `/items` by `features` sources.
-- CDC consumer acknowledges the WAL position when nothing is buffered (lake lag no longer grows
-  forever on a quiet instance).
 
 ## [0.2.0] - 2026-12-05
 
