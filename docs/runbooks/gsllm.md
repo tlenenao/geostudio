@@ -26,7 +26,7 @@ Fournisseurs actifs (dérivé des manifestes `tools/gsllm/providers/*.toml`) :
 | `nvidia` | `NVIDIA_API_KEY` | `NVIDIA_NIM_ENDPOINT_ENABLED` | `may_train` : oui |
 | `cloudflare` | `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` | `CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED` | `none` : non |
 
-Les autres manifestes (`aihorde`, `kilo`, `openrouter`, `ovh`, `github-models`) sont `enabled = false` : jamais routés.
+Les autres manifestes (`aihorde`, `mistral`, `kilo`, `openrouter`, `ovh`, `github-models`) sont `enabled = false` : jamais routés.
 Une porte non confirmée, une clé absente ou un consentement manquant ferment la route ; `status` dit laquelle.
 Confirmer une porte (« je suis bien sur l'offre gratuite ») est une affirmation de Tanguy, pas de Claude.
 
