@@ -369,6 +369,7 @@ export function AppBuilderPage({ pk }: { pk: string }) {
     setDraft((d) => (d ? { ...d, messages } : d));
 
   const setTheme = (theme: typeof draft.theme) => setDraft((d) => (d ? { ...d, theme } : d));
+  const setLook = (look: typeof draft.look) => setDraft((d) => (d ? { ...d, look } : d));
 
   const setPages = (nextPages: typeof pages) =>
     setDraft((d) => {
@@ -603,7 +604,12 @@ export function AppBuilderPage({ pk }: { pk: string }) {
                 <p className="mb-1 mt-3 text-xs font-medium text-ink-2">
                   {t("appBuilder.themeLabel")}
                 </p>
-                <ThemePanel theme={draft.theme} onChange={setTheme} />
+                <ThemePanel
+                  theme={draft.theme}
+                  onChange={setTheme}
+                  look={draft.look}
+                  onLookChange={setLook}
+                />
                 <p className="mb-1 mt-3 text-xs font-medium text-ink-2">
                   {t("appBuilder.printLabel")}
                 </p>

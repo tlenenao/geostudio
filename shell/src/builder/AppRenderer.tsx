@@ -27,7 +27,7 @@ import { AnalyticsContextIndicator } from "./AnalyticsContextIndicator";
 import { ExplorerProvider } from "./ExplorerContext";
 import { ExplorerDrawer } from "./ExplorerDrawer";
 import { useAuth } from "../auth/useAuth";
-import { themeToCssVars, themeToShellTokens } from "./theme";
+import { canvasStyle, effectiveTheme, useAppLook } from "./theme";
 import "../i18n/domains/widgets";
 
 // A message's payload is whatever shape its emitter chose (Button emits
@@ -110,6 +110,9 @@ export function AppRenderer({
   onAnalyticsContextChange?: (state: AnalyticsContextState) => void;
 }) {
   const editable = mode === "edit";
+  // Look propre à l'app : sur cette toile seulement (le look de l'utilisateur reste sur <html>).
+  const { looked, attrs: lookAttrs } = useAppLook(config.look);
+  const theme = useMemo(() => effectiveTheme(config.theme, looked), [config.theme, looked]);
   const analyticsUiEnabled = mode !== "edit" && config.interactions === "auto";
   const bus = useMemo(() => new ActionBus(), []);
   useEffect(() => {
@@ -200,8 +203,10 @@ export function AppRenderer({
   return (
     <div
       ref={containerRef}
+      data-gs-app-canvas=""
+      {...lookAttrs}
       className="flex h-full w-full flex-col bg-background font-[var(--gs-font)]"
-      style={{ ...themeToShellTokens(config.theme), ...themeToCssVars(config.theme) }}
+      style={canvasStyle(config.theme, looked)}
     >
       {storyMode && (
         <nav className="flex items-center gap-2 border-b border-border p-2 text-sm">
@@ -260,7 +265,7 @@ export function AppRenderer({
                           pages={pages}
                           navigate={handleNavigate}
                           breakpoint={bp}
-                          theme={config.theme}
+                          theme={theme}
                         />
                       )}
                     />

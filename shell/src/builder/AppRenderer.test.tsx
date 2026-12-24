@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, registerWidget } from "./registry";
@@ -935,4 +935,27 @@ test("shows the explorer menu on an eligible widget only when interactions is au
 
   rerender(<AppRenderer config={{ ...autoConfig, interactions: "manual" }} mode="runtime" />);
   expect(screen.queryByLabelText("Explorer")).not.toBeInTheDocument();
+});
+
+test("look propre à l'app : data-look sur la toile seulement, une fois sa feuille chargée", async () => {
+  const html = document.documentElement;
+  html.setAttribute("data-theme", "dark");
+  const cfg: AppConfig = { ...config, theme: { colors: { primary: "#ff0000" } }, look: "terroir" };
+  const { container } = render(<AppRenderer config={cfg} mode="runtime" />, { wrapper: Wrapper });
+  const root = container.firstChild as HTMLElement;
+  await waitFor(() => expect(root.dataset.look).toBe("terroir"));
+  expect(root.dataset.theme).toBe("dark"); // réglage clair/sombre de l'utilisateur recopié
+  expect(html.hasAttribute("data-look")).toBe(false); // le look de l'utilisateur est intact
+  expect(root.style.getPropertyValue("--gs-primary")).toBe(""); // le look fournit la palette
+  expect(root.style.getPropertyValue("--gs-font")).toBe("var(--gs-font-ui)");
+  html.removeAttribute("data-theme");
+});
+
+test("sans look : aucun data-look sur la toile (thème d'auteur sur le look de l'utilisateur)", () => {
+  const { container } = render(<AppRenderer config={config} mode="runtime" />, {
+    wrapper: Wrapper,
+  });
+  const root = container.firstChild as HTMLElement;
+  expect(root.hasAttribute("data-look")).toBe(false);
+  expect(root.hasAttribute("data-gs-app-canvas")).toBe(true);
 });

@@ -235,20 +235,21 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
       };
     }, []);
 
-    // Changement de look/thème/densité (attributs ou style de la racine) : renvoi à chaud.
+    // Changement de look/thème/densité (attributs ou style de la racine, ou de la toile de l'app
+    // qui porte son propre look) : renvoi à chaud.
     useEffect(() => {
       const observer = new MutationObserver(() => setLookTick((n) => n + 1));
-      observer.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: [
-          "data-theme",
-          "data-look",
-          "data-density",
-          "data-motion",
-          "class",
-          "style",
-        ],
-      });
+      const attributeFilter = [
+        "data-theme",
+        "data-look",
+        "data-density",
+        "data-motion",
+        "class",
+        "style",
+      ];
+      observer.observe(document.documentElement, { attributes: true, attributeFilter });
+      const canvas = frameRef.current?.closest("[data-gs-app-canvas]");
+      if (canvas) observer.observe(canvas, { attributes: true, attributeFilter });
       return () => observer.disconnect();
     }, []);
 

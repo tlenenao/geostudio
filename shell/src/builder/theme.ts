@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CSSProperties } from "react";
-import type { Theme, ThemeColors } from "../api/types";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import type { AppConfig, Theme, ThemeColors } from "../api/types";
+import {
+  DEFAULT_LOOK,
+  isLookReady,
+  loadLook,
+  LOOKS,
+  onThemeChange,
+  subscribeTenantLook,
+  TENANT_LOOK,
+  tenantLookId,
+} from "../lib/theme";
+import { trackExportTask } from "../shell/exportReady";
 import { bento as defaultLookTokens } from "../styles/tokens/build/resolved.json";
 
 // gs-raw-color-ok-begin: couleurs par défaut du thème d'APP (choisies par l'auteur, pas l'ambiance du studio)
@@ -99,4 +110,80 @@ function relativeLuminance(color: string): number | null {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// --- Look propre à l'app -----------------------------------------------------------------------
+// L'auteur peut choisir un look entier pour son app (`AppConfig.look`) : `data-look` sur la racine
+// de la toile, jamais sur <html> — le look de l'utilisateur ne change pas ailleurs. Les feuilles
+// générées résolvent leurs jetons sur tout élément qui porte data-look (build-tokens.mjs). Sous un
+// look, le thème d'auteur ne garde que l'espacement : palette, police et rayons sont ceux du look.
+
+/** Valeur de `data-look` de la toile : null sans look (thème d'auteur) ou pour un look inconnu
+ *  (document d'un cœur plus récent) ; la marque du tenant absente retombe sur le look par défaut. */
+export function appLookAttr(look: AppConfig["look"]): string | null {
+  if (look === TENANT_LOOK) {
+    const tenant = tenantLookId();
+    return tenant ? `tenant-${tenant}` : DEFAULT_LOOK;
+  }
+  return look && (LOOKS as readonly string[]).includes(look) ? look : null;
+}
+
+/** Thème d'auteur effectif sous un look d'app (passé aux widgets : cartes, extensions). */
+export function effectiveTheme(theme: Theme, looked: boolean): Theme {
+  return looked ? (theme.space ? { space: theme.space } : {}) : theme;
+}
+
+/** Style de la racine de la toile. Sous un look : rien qui masque ses jetons, seulement les
+ *  variables propres aux apps rebranchées sur lui (contrat SDK : --gs-font, --gs-color-*…). */
+export function canvasStyle(theme: Theme, looked: boolean): CSSProperties {
+  if (!looked) return { ...themeToShellTokens(theme), ...themeToCssVars(theme) };
+  const names = Object.keys(DEFAULT_THEME_COLORS) as (keyof ThemeColors)[];
+  return {
+    ...Object.fromEntries(names.map((n) => [`--gs-color-${n}`, `var(--gs-${n})`])),
+    "--gs-font": "var(--gs-font-ui)",
+    "--gs-radius": "var(--gs-radius-md)",
+    "--gs-space": theme.space ?? DEFAULT_SPACE,
+    // `color` hérité serait la valeur CALCULÉE sur <body> (encre du look de l'utilisateur).
+    color: "var(--gs-ink)",
+  } as CSSProperties;
+}
+
+/** Attributs de la toile sous un look : `data-theme` recopie le réglage de l'utilisateur (les
+ *  blocs sombres explicites du look se lisent sur l'élément même). */
+export function canvasLookAttrs(attr: string): Record<string, string> {
+  const theme = document.documentElement.getAttribute("data-theme");
+  return theme ? { "data-look": attr, "data-theme": theme } : { "data-look": attr };
+}
+
+const htmlTheme = () => document.documentElement.getAttribute("data-theme");
+
+/**
+ * Look de la toile d'une app : `looked` dès qu'un look valide est demandé, `attrs` (data-look,
+ * data-theme) une fois sa feuille chargée seulement (un data-look sans jetons viderait la toile) ;
+ * échec de chargement : la toile garde le look de l'utilisateur.
+ */
+export function useAppLook(look: AppConfig["look"]): {
+  looked: boolean;
+  attrs: Record<string, string>;
+} {
+  useSyncExternalStore(subscribeTenantLook, tenantLookId);
+  useSyncExternalStore(onThemeChange, htmlTheme);
+  const attr = appLookAttr(look);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!attr || isLookReady(attr)) return;
+    let live = true;
+    // Rendu de rapport : la capture attend la feuille du look.
+    const release = trackExportTask();
+    void loadLook(attr).then((ok) => {
+      if (ok && live) setLoaded(attr);
+      release();
+    });
+    return () => {
+      live = false;
+      release();
+    };
+  }, [attr]);
+  const ready = attr !== null && (isLookReady(attr) || loaded === attr);
+  return { looked: attr !== null, attrs: ready ? canvasLookAttrs(attr) : {} };
 }

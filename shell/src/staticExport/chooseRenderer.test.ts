@@ -134,6 +134,17 @@ describe("renderDomExport", () => {
     expect(root.style.getPropertyValue("--gs-primary")).toBe("#ff0000");
   });
 
+  it("look propre à l'app : data-look posé sur le conteneur, palette non masquée", async () => {
+    const c = { ...config(SUBSET), theme: { colors: { primary: "#ff0000" } }, look: "nordique" };
+    const client = { queryDataSource: vi.fn().mockResolvedValue(records(2)) };
+    const root = document.createElement("div");
+    await renderDomExport(root, c as AppConfig, client);
+    expect(root.dataset.look).toBe("nordique");
+    expect(root.style.getPropertyValue("--gs-primary")).toBe("");
+    expect(root.style.getPropertyValue("--gs-font")).toBe("var(--gs-font-ui)");
+    expect(document.documentElement.hasAttribute("data-look")).toBe(false);
+  });
+
   it("source en erreur : message d'erreur du widget, pas de rejet", async () => {
     const client = { queryDataSource: vi.fn().mockRejectedValue(new Error("boom")) };
     const root = document.createElement("div");
