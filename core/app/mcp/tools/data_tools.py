@@ -205,6 +205,7 @@ def register(server: FastMCP, session_factory) -> None:
             raise ValueError("bbox must be [minx, miny, maxx, maxy]")
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, get_access_token())
+            consume_budget("discovery", user)  # REV-571 : même budget que GET /stac/search
             geo_limits = user_geo_limits(session, user)
             try:
                 return _run_search(

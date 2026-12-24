@@ -37,6 +37,16 @@ class AntivirusUnavailable(Exception):
         super().__init__("analyse antivirus indisponible, réessayer plus tard")
 
 
+class ScanTooLarge(AntivirusUnavailable):
+    """REV-599 : le flux dépasse `StreamMaxLength` de clamd. Refus déterministe (réessayer ne
+    sert à rien) ; sous-classe d'AntivirusUnavailable : les appelants qui attrapent celle-ci
+    (workers raster, terrain, import) continuent de refuser sans changement."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.args = ("fichier trop volumineux pour l'analyse antivirus (StreamMaxLength de clamd)",)
+
+
 def _address() -> tuple[str, int] | None:
     raw = get_settings().core_clamav_address.strip()
     if not raw:
@@ -70,6 +80,8 @@ def scan_chunks(chunks: Iterable[bytes]) -> None:
         signature = text.removeprefix("stream: ").removesuffix(" FOUND")
         observability.security_event("upload.infected", signature=signature)
         raise InfectedFile(signature)
+    if "size limit exceeded" in text:
+        raise ScanTooLarge() from RuntimeError(f"réponse clamd : {text[:200]!r}")
     if text != "stream: OK":
         raise AntivirusUnavailable() from RuntimeError(f"réponse clamd : {text[:200]!r}")
 
@@ -97,12 +109,15 @@ def s3_object_chunks(s3: Any, *, bucket: str, key: str) -> Iterator[bytes]:
 
 def scan_or_reject(chunks: Iterable[bytes], *, discard: Callable[[], None] | None = None) -> None:
     """Variante des routes : 422 `file_infected` (après `discard`, la quarantaine du fichier
-    est sa suppression) ou 503 `antivirus_unavailable` (objet gardé : nouvel essai possible)."""
+    est sa suppression), 413 `file_too_large` (au-delà de StreamMaxLength) ou 503
+    `antivirus_unavailable` (objet gardé : nouvel essai possible)."""
     try:
         scan_chunks(chunks)
     except InfectedFile as exc:
         if discard is not None:
             discard()
         raise ApiError(422, ErrorCode.FILE_INFECTED, str(exc)) from exc
+    except ScanTooLarge as exc:  # REV-599 : pas « réessayer plus tard », le refus est définitif
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, str(exc)) from exc
     except AntivirusUnavailable as exc:
         raise ApiError(503, ErrorCode.ANTIVIRUS_UNAVAILABLE, str(exc)) from exc

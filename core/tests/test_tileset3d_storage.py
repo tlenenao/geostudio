@@ -194,3 +194,20 @@ def test_validate_tileset_zip_rejects_a_non_zip_object():
     f = S3RangeFile(client, bucket="b", key="k")
     with pytest.raises(Tileset3DValidationError, match="zip invalide"):
         validate_tileset_zip(f, max_entries=100, max_total_bytes=10_000, max_entry_bytes=10_000)
+
+
+def test_validate_tileset_zip_scans_each_entry_and_refuses_an_infected_one(fake_clamd):
+    """REV-598 : un positif dans n'importe quelle entrée = refus ; une archive saine passe."""
+    from tests.conftest import EICAR
+
+    entries = _valid_tileset_entries()
+    _validate(entries)
+    assert sorted(fake_clamd.streams) == sorted(entries.values())  # un flux par entrée
+    with pytest.raises(Tileset3DValidationError, match="Eicar"):
+        _validate({**entries, "tiles/1.b3dm": EICAR})
+
+
+def test_validate_tileset_zip_refuses_an_entry_over_the_clamd_limit(fake_clamd):
+    fake_clamd.reply = b"INSTREAM size limit exceeded. ERROR\0"
+    with pytest.raises(Tileset3DValidationError, match="trop volumineux"):
+        _validate(_valid_tileset_entries())

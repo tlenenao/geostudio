@@ -71,9 +71,19 @@ def test_a_malformed_address_fails_closed(monkeypatch, address):
 
 
 def test_a_clamd_error_reply_fails_closed(fake_clamd):
-    fake_clamd.reply = b"INSTREAM size limit exceeded. ERROR\0"
+    fake_clamd.reply = b"stream: ERROR\0"
     with pytest.raises(antivirus.AntivirusUnavailable):
         antivirus.scan_bytes(b"clean")
+
+
+def test_a_stream_over_stream_max_length_is_a_dedicated_refusal(fake_clamd):
+    """REV-599 : refus déterministe (413), pas un « indisponible, réessayer » (503)."""
+    fake_clamd.reply = b"INSTREAM size limit exceeded. ERROR\0"
+    with pytest.raises(antivirus.ScanTooLarge):
+        antivirus.scan_bytes(b"clean")
+    with pytest.raises(ApiError) as exc:
+        antivirus.scan_or_reject([b"clean"])
+    assert (exc.value.status_code, exc.value.code) == (413, "file_too_large")
 
 
 def test_reject_maps_to_api_errors_and_discards_only_infected(fake_clamd):
