@@ -1282,6 +1282,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#périmètre-et-exclusions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Périmètre et exclusions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1325,10 +1336,26 @@ Source : REV-451 (ASVS V5.4.3) ; décision de Tanguy du 2026-12-22 (S13 : « Cla
 <li>Points d'analyse : confirmation d'une pièce jointe présignée (objet entier relu depuis S3), soumission publique, vignette, icône, XLSForm, inspection d'un import puis import par le worker, toujours <strong>avant</strong> tout parseur ou stockage. Fichier détecté = objet supprimé (la quarantaine est la suppression), 422 <code>file_infected</code>, événement de sécurité <code>upload.infected</code>.</li>
 <li><code>scripts/install.sh</code> propose le profil et pose l'adresse <code>clamav:3310</code> ; le chart Helm expose <code>CORE_CLAMAV_ADDRESS</code> (clamd fourni par l'opérateur, pas de sous-chart).</li>
 </ul>
+<h2 id="périmètre-et-exclusions">Périmètre et exclusions</h2>
+<p>Décision de Tanguy du 2026-12-24 (REV-600) : l'analyse vise les <strong>fichiers téléversés</strong> (ASVS V5.4.3).
+Ne sont <strong>pas</strong> analysés :</p>
+<ul>
+<li>les COG référencés sans copie (<code>create_raster_reference</code> : l'utilisateur est redirigé vers la source
+  publique) ;</li>
+<li>les copies de moissonnage (<code>harvest/service.py</code>, <code>_upsert_copy</code>) ;</li>
+<li>les référentiels IGN (<code>referentiels/service.py</code>, <code>load_communes</code>) ;</li>
+<li>les lecteurs de pipeline : FTP, WFS, connecteurs, fichiers locaux (<code>pipelines/ops/</code>).</li>
+</ul>
+<p>Pourquoi : le contenu distant n'est jamais stocké comme fichier servi (référence) ou est parsé en lignes
+puis écrit en base ; il n'est ni rendu à un navigateur ni rouvert par un outil tiers. Le risque visé par
+V5.4.3 (un fichier malveillant restitué tel quel à d'autres utilisateurs) n'existe pas sur ces chemins.</p>
+<p>Pour les couvrir il faudrait télécharger chaque source en entier avant lecture (ce qui supprime le flux
+et la référence sans copie), la faire passer par <code>core/app/antivirus.py</code> et accepter les plafonds clamd
+(REV-599). Suivi des écarts : REV-598 (tilesets 3D), REV-599 (plafond clamd), REV-600 (sources distantes).</p>
 <h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Une instance par défaut n'analyse rien : V5.4.3 reste « partiel » tant que l'opérateur n'active pas le profil.</li>
-<li>Rasters, terrains et tilesets 3D (jusqu'à 2 Gio, convertis par GDAL ou servis en tuiles) ne sont pas analysés.</li>
+<li>Les tilesets 3D (jusqu'à 20 Gio, servis en tuiles) ne sont pas analysés (REV-598) ; rasters et terrains le sont depuis le 2026-12-24.</li>
 <li>clamd charge ~1 Go de signatures en mémoire ; premier démarrage de plusieurs minutes (téléchargement initial).</li>
 <li>Un fichier plus gros que les plafonds de clamd (512 Mio, alignés sur <code>CORE_UPLOAD_MAX_BYTES</code>) est refusé : relever les deux ensemble. Rasters et terrains (<code>CORE_RASTER_MAX_UPLOAD_BYTES</code>, <code>CORE_TERRAIN3D_MAX_UPLOAD_BYTES</code> : 2 Gio) dépassent ce plafond : au-delà de 512 Mio, le job échoue tant que clamd n'est pas relevé (limite technique ClamAV : 2 Gio par fichier) ; REV-599.</li>
 </ul>

@@ -1318,7 +1318,8 @@ Source : <code>CLAUDE.md</code> « Décisions figées » (pas d'arbitrage <code>
 document vision — cette décision est directement actée comme non-négociable
 dans le guide de travail du dépôt).</p>
 <h2 id="contexte">Contexte</h2>
-<p>GeoStudio est conçu dès le départ comme un produit multi-tenant, et comme un
+<p>GeoStudio est conçu dès le départ « tenant-ready » (le schéma porte <code>tenant_id</code> ; l'exécution
+reste une instance = un tenant, cf. ADR 0037), et comme un
 produit dont chaque écriture doit pouvoir être auditée (conformité, RGPD,
 débogage d'incident). Introduire ces deux colonnes après coup sur un schéma
 déjà peuplé est un chantier de migration lourd et risqué (rétro-affectation

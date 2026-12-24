@@ -1817,13 +1817,13 @@ explicite supérieur à sa borne serveur.</p>
 <td>Agrégats, profil, export d'agrégat <code>POST /v1/collections/{id}/aggregate\|profile\|export</code></td>
 <td><code>analytics</code> (120)</td>
 <td>DuckDB : <code>CORE_DUCKDB_STATEMENT_TIMEOUT_S</code> (30 s), <code>CORE_DUCKDB_MEMORY_LIMIT</code>, <code>CORE_DUCKDB_MAX_TEMP_SIZE</code> ; PostGIS : <code>CORE_DB_API_STATEMENT_TIMEOUT_MS</code> (60 s)</td>
-<td>15 s : <strong>écart</strong> (borne serveur &gt; délai client, REV-427)</td>
+<td>65 s (agrégats et profil, <code>shell/src/api/base.ts</code>) ; export d'agrégat (blob) : 15 s, <strong>reste</strong> (REV-427)</td>
 </tr>
 <tr>
 <td>Aperçu de pipeline <code>POST /v1/pipelines/{id}/preview</code></td>
 <td><code>analytics</code> (120)</td>
 <td><code>CORE_PIPELINES_PREVIEW_TIMEOUT_S</code> (30 s)</td>
-<td>15 s : <strong>écart</strong> (REV-427)</td>
+<td>35 s (<code>PIPELINE_PREVIEW_TIMEOUT_MS</code>)</td>
 </tr>
 <tr>
 <td>Exports de données et d'apps <code>/v1/export</code>, <code>/v1/collections/{id}/export/items</code>, <code>/v1/app-exports</code></td>
@@ -1865,7 +1865,7 @@ explicite supérieur à sa borne serveur.</p>
 <td>Calcul zonal <code>POST /v1/raster/{id}/zonal-stats</code></td>
 <td><code>zonal</code> (10)</td>
 <td>20 s, 1 000 polygones, 2 calculs simultanés par process (<code>core/app/raster/zonal.py:22</code>)</td>
-<td>15 s : <strong>écart</strong> (REV-427)</td>
+<td>25 s (<code>ZONAL_TIMEOUT_MS</code>)</td>
 </tr>
 <tr>
 <td>Conversion raster et terrain 3D</td>
@@ -1883,7 +1883,7 @@ explicite supérieur à sa borne serveur.</p>
 <td>Import de référentiel <code>POST /v1/referentiels/*</code></td>
 <td><code>referentiels</code> (5)</td>
 <td>téléchargement 30 s (<code>core/app/referentiels/service.py:48</code>)</td>
-<td>15 s : <strong>écart</strong> (REV-427)</td>
+<td>35 s (<code>REFERENTIEL_TIMEOUT_MS</code>)</td>
 </tr>
 <tr>
 <td>Copilote et MCP <code>/v1/copilot/turn</code>, <code>/mcp</code></td>
@@ -1923,10 +1923,10 @@ explicite supérieur à sa borne serveur.</p>
 </tr>
 </tbody>
 </table>
-<p>Les quatre <strong>écarts</strong> (agrégats, aperçu de pipeline, calcul zonal, import de référentiel) sont
-des traitements synchrones dont la borne serveur dépasse le délai client : le shell abandonne
-avant la réponse, sans perte de données, mais le serveur continue jusqu'à sa borne. Correctif
-suivi par REV-427 : délai client explicite au moins égal à la borne serveur, ou passage en job.</p>
+<p>Les traitements synchrones dont la borne serveur dépasse 15 s (agrégats et profil, aperçu de
+pipeline, calcul zonal, import de référentiel) portent un délai client explicite, borne serveur
+plus 5 s (constantes de <code>shell/src/api/base.ts</code>, gardées par <code>itemClient.timeouts.test.ts</code>). Reste
+l'export d'agrégat en blob, encore au délai par défaut de 15 s (REV-427).</p>
 
 
 

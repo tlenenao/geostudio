@@ -1316,6 +1316,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#le-catalogue-derreurs-est-une-enum-extensible-amendement-du-2026-12-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Le catalogue d'erreurs est une enum extensible (amendement du 2026-12-24)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#changer-le-contrat" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1424,7 +1435,7 @@ un contrat gelé : il faut dire ce qui est gelé, comment on le change, et l'out
 <tr>
 <td>Codes d'erreur</td>
 <td><code>components.schemas.ErrorCode</code> + <code>core/tests/fixtures/error_codes.txt</code></td>
-<td>oasdiff (enum) + test du catalogue</td>
+<td>oasdiff (<code>x-extensible-enum</code>, voir ci-dessous) + test du catalogue</td>
 </tr>
 <tr>
 <td>Documents déclaratifs</td>
@@ -1479,6 +1490,16 @@ montage tous interrupteurs allumés : un nouveau routeur sous interrupteur non m
 <h3 id="ce-quest-une-rupture">Ce qu'est une rupture</h3>
 <p>Tout ce qu'oasdiff classe <code>ERR</code> sur une surface non expérimentale : retrait d'une route, d'un champ de
 réponse ou d'une valeur d'enum ; champ de requête devenu obligatoire ; type resserré. Ajouter est libre.</p>
+<h3 id="le-catalogue-derreurs-est-une-enum-extensible-amendement-du-2026-12-24">Le catalogue d'erreurs est une enum extensible (amendement du 2026-12-24)</h3>
+<p><code>ErrorCode</code> est publié en <code>x-extensible-enum</code> (<code>app/api_contract.py</code>), sans <code>enum</code> fermé : oasdiff 1.42
+signalait chaque nouveau code comme rupture (<code>response-property-enum-value-added</code>, une ligne par
+opération et statut, soit 985 pour <code>brand_not_found</code>). Avec l'extension, ajouter un code est libre
+(prouvé : valeur factice ajoutée, aucune rupture signalée). Retirer un code n'est plus vu par oasdiff
+mais reste interdit : <code>tests/test_error_codes.py</code> compare au catalogue figé (<code>fixtures/error_codes.txt</code>).
+<code>strip-openapi-extensions.mjs</code> rend l'enum à openapi-typescript : l'union TS du shell est inchangée.
+Le passage <code>enum</code> → <code>x-extensible-enum</code> est lui-même vu comme rupture face à v0.6.0
+(<code>response-property-became-not-enum</code>) : ses lignes, comme celle de <code>brand_not_found</code>, restent dans
+<code>core/api-breaking-accepted.txt</code> jusqu'au tag suivant, qui vide le fichier.</p>
 <h3 id="changer-le-contrat">Changer le contrat</h3>
 <ul>
 <li><strong>Avant 1.0</strong> : une rupture est permise si elle a (1) sa ligne dans <code>core/api-breaking-accepted.txt</code>,
