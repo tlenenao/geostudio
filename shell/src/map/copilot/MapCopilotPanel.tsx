@@ -23,7 +23,8 @@ export function MapCopilotPanel({
   onChange,
 }: {
   config: MapConfig;
-  onChange: (next: Change) => void;
+  // `record: false` : écriture hors historique (le domaine calculé fusionne dans l'entrée de l'op).
+  onChange: (next: Change, opts?: { record?: boolean }) => void;
 }) {
   const enabled = useInstanceInfo().data?.copilotEnabled === true;
   const client = useItemClient();
@@ -70,25 +71,29 @@ export function MapCopilotPanel({
           sampleField: async () => [],
         },
       );
-      onChange((c) => ({
-        ...c,
-        layers: c.layers.map((l) =>
-          l.id === layerId &&
-          (l.kind === "vector" || l.kind === "feature") &&
-          l.symbology?.color?.mode === "categorical" &&
-          l.symbology.color.field === field &&
-          l.symbology.color.domain?.kind === "categorical" &&
-          l.symbology.color.domain.values.length === 0
-            ? {
-                ...l,
-                symbology: {
-                  ...l.symbology,
-                  color: { ...l.symbology.color, domain, computedAt: new Date().toISOString() },
-                },
-              }
-            : l,
-        ),
-      }));
+      onChange(
+        (c) => ({
+          ...c,
+          layers: c.layers.map((l) =>
+            l.id === layerId &&
+            (l.kind === "vector" || l.kind === "feature") &&
+            l.symbology?.color?.mode === "categorical" &&
+            l.symbology.color.field === field &&
+            l.symbology.color.domain?.kind === "categorical" &&
+            l.symbology.color.domain.values.length === 0 &&
+            l.symbology.color.computedAt === ""
+              ? {
+                  ...l,
+                  symbology: {
+                    ...l.symbology,
+                    color: { ...l.symbology.color, domain, computedAt: new Date().toISOString() },
+                  },
+                }
+              : l,
+          ),
+        }),
+        { record: false },
+      );
     } catch {
       // Le style est posé sans couleurs : on le dit (l'éditeur de symbologie propose « recalculer »).
       setDomainFailure(field);
@@ -102,6 +107,8 @@ export function MapCopilotPanel({
         const layer = current.layers.find((l) => l.id === op.args.layerId);
         const i = layer?.kind === "vector" ? collectionIds.indexOf(layer.collectionId ?? "") : -1;
         const fields = i >= 0 ? schemas[i]?.data?.fields : undefined;
+        // REV-469 : schéma pas encore chargé = champ invérifiable, l'op est refusée.
+        if (i >= 0 && !fields) return t("mapCopilot.schemaPending");
         if (fields && !fields.some((f) => f.name === op.args.field))
           return t("mapCopilot.unknownField", { field: String(op.args.field) });
       }
