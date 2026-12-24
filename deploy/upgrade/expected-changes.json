@@ -1,3 +1,32 @@
 {
-  "tables": {}
+  "tables": {
+    "client": {
+      "version": [
+        "v0.6.0",
+        "edge"
+      ],
+      "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
+    },
+    "client_scope_client": {
+      "version": [
+        "v0.6.0",
+        "edge"
+      ],
+      "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
+    },
+    "user_entity": {
+      "version": [
+        "v0.6.0",
+        "edge"
+      ],
+      "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
+    },
+    "user_role_mapping": {
+      "version": [
+        "v0.6.0",
+        "edge"
+      ],
+      "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
+    }
+  }
 }

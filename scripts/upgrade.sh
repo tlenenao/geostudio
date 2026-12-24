@@ -132,7 +132,13 @@ else
   fi
   rc=0
   backup_out="$(mktemp)"
-  docker compose run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
+  # L'image N-1 (v0.2.x) a un backup.sh qui exige KEYCLOAK_ADMIN(_PASSWORD) (password grant) et
+  # ignore le client de service ; le compose actuel ne les fournit plus (S02). Avant la montée le
+  # compte admin n'a pas encore d'OTP (durcissement en fin de montée) : on les lui passe, mot de
+  # passe par l'environnement du processus (hors de `ps`). Une image récente les ignore.
+  KEYCLOAK_ADMIN_PASSWORD="$(env_value KC_PASSWORD)" docker compose run --rm --no-deps \
+    -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD \
+    --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
   BACKUP_NAME="$(sed -n 's|.*archive chiffrée: .*/||p' "$backup_out" | tail -n 1)"
   rm -f "$backup_out"
   : "${BACKUP_NAME:=inconnue}"

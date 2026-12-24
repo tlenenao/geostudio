@@ -20,7 +20,8 @@ Conditions d'exécution (forcées ou vérifiées) :
 
 Exemptions (`--allow expected-changes.json --version <cible>`), versionnées :
   {"tables": {"<table>": {"version": "v0.3.0", "reason": "<pourquoi>"}}}
-Une entrée n'agit que si `version` == --version ; raison vide refusée. Une table exemptée reste
+`version` peut être une liste (la release et le tag mouvant `edge` qui la précède). Une entrée
+n'agit que si --version y figure ; raison vide refusée. Une table exemptée reste
 vérifiée sur son existence et ne doit pas perdre de lignes.
 
 Usage : upgrade_snapshot.py snapshot <dsn> <sortie.json>
@@ -218,7 +219,11 @@ def load_exemptions(path, version):
     for name, e in entries.items():
         if not isinstance(e, dict) or not e.get("version") or not str(e.get("reason", "")).strip():
             raise SystemExit(f"exemption {name} : 'version' et 'reason' non vide requis")
-    return {name for name, e in entries.items() if e["version"] == version}
+    return {
+        name
+        for name, e in entries.items()
+        if version in ([e["version"]] if isinstance(e["version"], str) else e["version"])
+    }
 
 
 def main() -> int:

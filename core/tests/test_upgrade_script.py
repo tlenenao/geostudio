@@ -21,7 +21,7 @@ echo "docker $*" >> "$FAKE_BIN_LOG"
 # qu'une fois créé (create/update clients sur master) ; la sauvegarde (client_credentials) échoue avant.
 kc_client="$FAKE_BIN_LOG.kc-automation-client"
 case "$*" in
-  *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
+  *"run --rm --no-deps"*"--entrypoint /usr/local/bin/backup.sh backup"*)
     if [ "${FAKE_KC_NO_AUTOMATION_CLIENT:-0}" = "1" ] && [ ! -f "$kc_client" ]; then
       echo "[backup] ERREUR: impossible d'obtenir un token admin Keycloak" >&2; exit 1
     fi
@@ -141,6 +141,15 @@ def _run(upgrade_workdir, *args, **extra):
         ["bash", "scripts/upgrade.sh", *args], cwd=work, env=env, capture_output=True, text=True
     )
     return result, log.read_text(), (work / ".env").read_text().splitlines()
+
+
+def test_upgrade_backup_gives_the_old_image_the_keycloak_admin_login(upgrade_workdir):
+    # L'image N-1 (v0.2.x) exige KEYCLOAK_ADMIN(_PASSWORD), que le compose ne fournit plus (S02) ;
+    # le mot de passe passe par l'environnement, jamais en clair dans la ligne de commande.
+    result, log, env = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    run = next(line for line in log.splitlines() if "backup.sh backup" in line)
+    assert "-e KEYCLOAK_ADMIN=admin" in run and "-e KEYCLOAK_ADMIN_PASSWORD " in run
 
 
 def test_upgrade_backs_up_then_pins_verifies_pulls_and_starts(upgrade_workdir):
