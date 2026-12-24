@@ -8,7 +8,9 @@ tileset."""
 
 import json
 import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import IO
 
 from app.antivirus import CHUNK_BYTES, InfectedFile, ScanTooLarge, scan_chunks
 
@@ -86,9 +88,14 @@ def _scan_entries(zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo]) -> None:
             continue
         try:
             with zf.open(info) as entry:
-                scan_chunks(iter(lambda e=entry: e.read(CHUNK_BYTES), b""))
+                scan_chunks(_read_chunks(entry))
         except (InfectedFile, ScanTooLarge) as exc:
             raise Tileset3DValidationError(f"{info.filename!r} : {exc}") from exc
+
+
+def _read_chunks(entry: IO[bytes]) -> Iterator[bytes]:
+    while chunk := entry.read(CHUNK_BYTES):
+        yield chunk
 
 
 def validate_tileset_zip(

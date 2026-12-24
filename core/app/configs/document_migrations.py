@@ -101,8 +101,9 @@ def _v1_to_v2(doc: dict[str, Any]) -> dict[str, Any]:
         if keys is not None and isinstance(props, dict):
             node["props"] = props = {k: v for k, v in props.items() if k in keys}
             for (widget, prop), sub_keys in _V2_SUBFORM_KEYS.items():
-                entries = props.get(prop) if node["widget"] == widget else None
-                for i, entry in enumerate(entries if isinstance(entries, list) else []):
+                found = props.get(prop) if node["widget"] == widget else None
+                entries: list[Any] = found if isinstance(found, list) else []
+                for i, entry in enumerate(entries):
                     if isinstance(entry, dict):
                         entries[i] = entry = {k: v for k, v in entry.items() if k in sub_keys}
                         options = entry.get("options")

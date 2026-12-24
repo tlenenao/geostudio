@@ -109,8 +109,9 @@ def delete_source(session: Session, source: HarvestSource) -> int:
             )
         ).all()
     )
+    live_ids = [i for i in item_ids if i is not None]  # jointure sur Item.id : jamais None
     # Comme _delete_config_and_item : émis AVANT la suppression pour que `can()` lise l'item.
-    for item_id in item_ids:
+    for item_id in live_ids:
         emit(
             session,
             tenant_id=source.tenant_id,
