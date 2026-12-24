@@ -15,6 +15,7 @@ from app.roles.repository import ensure_built_in_roles
 from app.tenants.models import Tenant
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+from tests.factories import act_as
 from tests.test_looks_brand import COBALT
 
 BRAND = {"accent": COBALT, "radius": "sharp", "fontUi": "plex-sans"}
@@ -63,19 +64,15 @@ def env(core_db):
     return app, TestClient(app), Session, admin, creator
 
 
-def _as(app, user):
-    app.dependency_overrides[get_current_user] = lambda: user
-
-
 def test_admin_sets_brand_css_is_served_then_brand_is_removed(env):
     app, client, Session, admin, creator = env
-    _as(app, admin)
+    act_as(app, admin)
     assert client.get("/v1/tenant/brand").status_code == 404
     assert client.get(CSS).status_code == 404
     put = client.put("/v1/tenant/brand", json=BRAND)
     assert put.status_code == 200, put.text
     assert put.json()["accent"]["600"] == "#1d4ed8" and put.json()["density"] == "standard"
-    _as(app, creator)  # lecture ouverte à tout utilisateur du tenant
+    act_as(app, creator)  # lecture ouverte à tout utilisateur du tenant
     assert client.get("/v1/tenant/brand").json() == put.json()
 
     app.dependency_overrides.pop(get_current_user)  # CSS public : aucun jeton
@@ -89,7 +86,7 @@ def test_admin_sets_brand_css_is_served_then_brand_is_removed(env):
     assert again.status_code == 304 and again.headers["etag"] == etag and again.content == b""
     assert client.get(CSS, headers={"If-None-Match": '"autre"'}).status_code == 200
 
-    _as(app, admin)
+    act_as(app, admin)
     client.put("/v1/tenant/brand", json={**BRAND, "radius": "rounded"})
     assert client.get(CSS).headers["etag"] != etag  # la modification invalide le cache
     assert client.delete("/v1/tenant/brand").status_code == 204
@@ -107,7 +104,7 @@ def test_admin_sets_brand_css_is_served_then_brand_is_removed(env):
 
 def test_writing_the_brand_requires_tenant_brand_manage(env):
     app, client, Session, _admin, creator = env
-    _as(app, creator)
+    act_as(app, creator)
     assert client.put("/v1/tenant/brand", json=BRAND).status_code == 403
     assert client.delete("/v1/tenant/brand").status_code == 403
     with Session() as s:
@@ -125,7 +122,7 @@ def test_writing_the_brand_requires_tenant_brand_manage(env):
 )
 def test_malicious_or_unreadable_brand_is_refused_and_nothing_is_stored(env, body):
     app, client, Session, admin, _creator = env
-    _as(app, admin)
+    act_as(app, admin)
     assert client.put("/v1/tenant/brand", json=body).status_code == 422
     with Session() as s:
         assert s.scalar(select(TenantBrandRow)) is None
@@ -133,7 +130,7 @@ def test_malicious_or_unreadable_brand_is_refused_and_nothing_is_stored(env, bod
 
 def test_brand_is_scoped_to_the_callers_tenant(env):
     app, client, _Session, admin, _creator = env
-    _as(app, admin)
+    act_as(app, admin)
     client.put("/v1/tenant/brand", json=BRAND)
     assert client.get("/v1/looks/tenant-other.css").status_code == 404
 
@@ -141,7 +138,7 @@ def test_brand_is_scoped_to_the_callers_tenant(env):
 def test_tampered_row_never_reaches_the_css(env):
     """Revalidation à la lecture : une ligne altérée en base sert 404 (look par défaut)."""
     app, client, Session, admin, _creator = env
-    _as(app, admin)
+    act_as(app, admin)
     client.put("/v1/tenant/brand", json=BRAND)
     with Session() as s:
         row = s.get(TenantBrandRow, "default")
