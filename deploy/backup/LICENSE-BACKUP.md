@@ -6,8 +6,10 @@ composants permissifs et d'un interpréteur système sous GPL non applicatif.
 
 ## Composant copyleft
 
-- **`mc` (client MinIO)** — binaire officiel téléchargé directement depuis
-  `https://dl.min.io/client/mc/release/linux-amd64/mc` (le paquet Alpine
+- **`mc` (client MinIO)** — compilé dans l'image depuis les sources du tag
+  `RELEASE.2025-08-13T08-35-41Z` (commit épinglé dans le `Dockerfile`) de
+  <https://github.com/minio/mc>, avec le seul module `google.golang.org/grpc`
+  relevé en 1.79.3 (correctif de sécurité, SEC-11) (le paquet Alpine
   `mc` est Midnight Commander, un gestionnaire de fichiers terminal sans
   rapport, cf. commentaire du `Dockerfile`) — **AGPL-3.0-or-later**, licence
   du projet MinIO (serveur et client) depuis son passage intégral sous
@@ -19,7 +21,7 @@ composants permissifs et d'un interpréteur système sous GPL non applicatif.
   (<https://github.com/minio/mc>, dépôt aujourd'hui archivé mais dont la
   licence du binaire déjà téléchargé n'en est pas affectée).
 
-  **Ce binaire est utilisé ici tel quel, non modifié, invoqué en
+  **Ce binaire n'est modifié que par ce relèvement de dépendance (le code de `mc` est celui du tag amont) ; il est invoqué en
   sous-processus par `backup.sh` pour piloter des transferts vers S3/MinIO
   — il n'est jamais servi par GeoStudio comme service réseau, et GeoStudio
   n'expose aucune de ses fonctionnalités à travers un réseau.** La clause
@@ -36,18 +38,10 @@ composants permissifs et d'un interpréteur système sous GPL non applicatif.
   source suffirait à décharger l'AGPL §13 dans une situation où `mc` (ou un
   logiciel AGPL modifié) serait lui-même exposé comme service réseau.
 
-  **Limite connue (non corrigée dans cette notice) : le téléchargement
-  n'est pas épinglé en version.** `deploy/backup/Dockerfile` télécharge
-  `mc` depuis `release/linux-amd64/mc`, un chemin qui pointe toujours vers
-  la dernière version publiée au moment du build — pas un tag figé. La
-  version exacte de `mc` réellement redistribuée par une image donnée est
-  donc celle qui était courante au moment de ce build précis, non
-  reproductible d'un build à l'autre. C'est une limite réelle pour une
-  offre de source (le pointeur ci-dessus renvoie vers le dépôt, pas vers un
-  commit/tag précis correspondant au binaire embarqué) — signalée ici
-  plutôt que masquée, mais non corrigée par cette notice : la corriger
-  changerait le contenu réel de l'image (version de `mc` exacte) et
-  nécessiterait sa propre vérification, hors périmètre de cette tâche.
+  **Offre de source** : le tag et le commit amont sont épinglés dans
+  `deploy/backup/Dockerfile`, qui contient aussi l'unique modification
+  (`go get google.golang.org/grpc@v1.79.3`) : sources correspondantes =
+  ce tag + cette ligne.
 
 ## Composants permissifs (paquets Alpine ajoutés explicitement)
 

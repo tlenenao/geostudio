@@ -1,32 +1,39 @@
 # SPDX-License-Identifier: Apache-2.0
-FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
-
 # NB: le paquet Alpine `mc` est Midnight Commander (gestionnaire de fichiers
 # terminal), pas le client MinIO — découvert en vérifiant Step 11 (lance une
 # UI interactive au lieu de configurer un alias). Le client MinIO officiel
-# n'est pas empaqueté sous Alpine ; on récupère le binaire statique officiel.
-# TARGETARCH (auto-fourni par buildx : linux/amd64 -> "amd64", linux/arm64
-# -> "arm64") choisit le binaire mc de la bonne architecture. Téléchargement
-# depuis les GitHub Releases de minio/mc (toujours publiées sous AGPLv3,
-# vérifié : `mc --version` y affiche `License GNU AGPLv3`). Même modèle
-# d'épinglage par version que deploy/postgis/Dockerfile et
-# deploy/titiler/Dockerfile : une future release mc nécessitera de
-# rebasculer MC_RELEASE à la main.
-# Ne jamais repointer vers l'ancien hébergeur historique de mc — voir le
-# docstring de test_backup_dockerfile_downloads_mc_per_target_arch_from_agpl_source
-# pour l'historique complet du bug (URL morte + piège de licence).
-ARG TARGETARCH
+# n'est pas empaqueté sous Alpine.
+# SEC-11 : la release binaire officielle (GitHub Releases de minio/mc, dernière publiée :
+# RELEASE.2025-08-13, vérifié) embarque grpc 1.71.0 (CVE-2026-33186, corrigé en 1.79.3) et la
+# stdlib Go 1.24.6 (CVE-2025-68121, corrigée en 1.24.13+/1.26). Aucune release amont ne les
+# corrige : on recompile le MÊME tag (commit épinglé, AUD-112) depuis github.com/minio/mc, avec
+# la toolchain Go de l'image golang et grpc relevé. Cible `build` du Makefile amont
+# (CGO_ENABLED=0 go build -trimpath -tags kqueue). Le binaire redistribué diffère donc de la
+# release amont par ce seul relèvement de dépendance (AGPLv3 : sources = tag amont + cette ligne).
+# TARGETARCH (auto-fourni par buildx) choisit l'architecture cible ; compilation croisée
+# depuis $BUILDPLATFORM, jamais sous QEMU. À retirer dès qu'une release mc corrige ces deux points.
+# Ne jamais repointer vers l'hébergeur historique de mc (410 Gone / licence Enterprise) — voir le
+# docstring de test_backup_dockerfile_builds_mc_per_target_arch_from_agpl_source.
 ARG MC_RELEASE=RELEASE.2025-08-13T08-35-41Z
-# AUD-112 : sha256 des binaires de CETTE release, vérifiés au build (sources :
-# fichiers `.sha256sum` de la release) — à rebasculer avec MC_RELEASE.
-ARG MC_SHA256_AMD64=01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891
-ARG MC_SHA256_ARM64=14c8c9616cfce4636add161304353244e8de383b2e2752c0e9dad01d4c27c12c
-RUN apk add --no-cache postgresql16-client age curl jq bash tzdata python3 \
-  && curl -fsSL "https://github.com/minio/mc/releases/download/${MC_RELEASE}/mc.linux-${TARGETARCH}.${MC_RELEASE}" -o /usr/local/bin/mc \
-  && if [ "${TARGETARCH}" = "arm64" ]; then sha="${MC_SHA256_ARM64}"; else sha="${MC_SHA256_AMD64}"; fi \
-  && echo "${sha}  /usr/local/bin/mc" | sha256sum -c - \
-  && chmod +x /usr/local/bin/mc \
-  && /usr/local/bin/mc --version
+ARG MC_COMMIT=7394ce0dd2a80935aded936b09fa12cbb3cb8096
+ARG GRPC_VERSION=1.79.3
+
+FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS mc-build
+ARG MC_RELEASE
+ARG MC_COMMIT
+ARG GRPC_VERSION
+ARG TARGETARCH
+WORKDIR /src
+RUN git clone --depth 1 --branch "${MC_RELEASE}" https://github.com/minio/mc . \
+    && test "$(git rev-parse HEAD)" = "${MC_COMMIT}" \
+    && go get google.golang.org/grpc@v${GRPC_VERSION} \
+    && CGO_ENABLED=0 GOARCH="${TARGETARCH}" go build -trimpath -tags kqueue \
+         --ldflags "$(go run buildscripts/gen-ldflags.go)" -o /out/mc
+
+FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+RUN apk add --no-cache postgresql16-client age curl jq bash tzdata python3
+COPY --from=mc-build /out/mc /usr/local/bin/mc
+RUN /usr/local/bin/mc --version
 
 COPY backup.sh /usr/local/bin/backup.sh
 COPY restore.sh /usr/local/bin/restore.sh

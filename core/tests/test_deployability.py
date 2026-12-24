@@ -2637,34 +2637,23 @@ def test_backup_dockerfile_creates_and_chowns_backup_dir_before_switching_user()
     assert chown_line is not None and "/backup" in chown_line.group(0)
 
 
-def test_backup_dockerfile_downloads_mc_per_target_arch_from_agpl_source():
-    """Portage arm64 : deploy/backup/Dockerfile téléchargeait le client MinIO
-    `mc` depuis une URL mono-arch codée en dur (.../linux-amd64/mc) — et,
-    trouvaille indépendante de l'arch, cette URL précise renvoie aujourd'hui
-    410 Gone pour LES DEUX architectures (dl.min.io a changé de schéma
-    d'URL, confirmé le 2026-09-17). Le remplacement naïf
-    dl.min.io/aistor/mc/release/linux-{arch}/mc répond 200 mais sert un
-    binaire qui s'identifie lui-même « MinIO Enterprise License » — pas
-    AGPL, en contradiction avec LICENSE-BACKUP.md et le LABEL
-    org.opencontainers.image.licenses de cette image. Le correctif utilise
-    $TARGETARCH (fourni par buildx) ET pointe vers les assets GitHub
-    Releases de minio/mc, toujours publiés sous AGPLv3 (vérifié :
-    `mc --version` y affiche `License GNU AGPLv3`)."""
+def test_backup_dockerfile_builds_mc_per_target_arch_from_agpl_source():
+    """SEC-11 : la release binaire de minio/mc (dernière publiée) embarque grpc 1.71.0 et la
+    stdlib Go 1.24.6, tous deux CRITICAL corrigeables (CVE-2026-33186, CVE-2025-68121) ; aucune
+    release amont ne les corrige, donc `mc` est recompilé depuis le MÊME tag (commit épinglé,
+    AUD-112), grpc relevé, cross-compilé par $TARGETARCH (jamais sous QEMU). Historique conservé :
+    dl.min.io répond 410 Gone, et son remplaçant /aistor/ sert un binaire « MinIO Enterprise
+    License », en contradiction avec LICENSE-BACKUP.md et le LABEL de licence AGPL."""
     text = BACKUP_DOCKERFILE.read_text()
-    assert "TARGETARCH" in text, (
-        "deploy/backup/Dockerfile doit déclarer et utiliser $TARGETARCH "
-        "pour choisir le binaire mc de la bonne architecture."
-    )
+    assert "TARGETARCH" in text and "--platform=$BUILDPLATFORM" in text
     assert "dl.min.io" not in text, (
-        "dl.min.io/client/... ne sert plus les binaires mc attendus ici "
-        "(410 Gone) — et son chemin de remplacement /aistor/ sert un "
-        "binaire sous licence propriétaire, pas AGPL. Utiliser les GitHub "
-        "Releases de minio/mc à la place."
+        "dl.min.io ne sert plus de binaire mc AGPL (410 Gone / licence Enterprise)."
     )
-    assert "github.com/minio/mc/releases/download" in text, (
-        "deploy/backup/Dockerfile doit télécharger mc depuis les GitHub "
-        "Releases de minio/mc (toujours AGPL)."
-    )
+    assert "https://github.com/minio/mc" in text, "mc doit être compilé depuis github.com/minio/mc."
+    assert re.search(r"^ARG MC_COMMIT=[0-9a-f]{40}$", text, re.M)
+    assert 'test "$(git rev-parse HEAD)" = "${MC_COMMIT}"' in text
+    assert re.search(r"^ARG GRPC_VERSION=1\.(79\.[3-9]|[89]\d)", text, re.M), "grpc >= 1.79.3"
+    assert "releases/download" not in text, "le binaire amont embarque les CVE corrigées ici"
 
 
 def test_slo_rules_cover_the_four_documented_slos_and_are_active():
@@ -4574,7 +4563,7 @@ def test_worker_renders_csp_dynamic_conf_before_serving():
 def test_scripts_never_pull_the_unpublished_minio_mc_image():
     """#311 : `minio/mc` n'est plus publié sur Docker Hub (« not found », nocturne du
     2026-12-22) — même verrouillage que minio/minio. Les scripts d'audit construisent
-    le client `mc` épinglé par sha256 de deploy/backup/Dockerfile (release AGPL)."""
+    le client `mc` compilé par deploy/backup/Dockerfile (commit épinglé, AGPL)."""
     offenders = []
     for path in [*(REPO / "scripts").rglob("*.sh"), *(REPO / ".github").rglob("*.yml")]:
         for line in path.read_text().splitlines():
@@ -4583,3 +4572,36 @@ def test_scripts_never_pull_the_unpublished_minio_mc_image():
     assert offenders == [], offenders
     reset = (REPO / "scripts/audit/stack-reset.sh").read_text()
     assert "deploy/backup" in reset, "stack-reset.sh doit construire mc depuis deploy/backup"
+
+
+def test_sec11_trivy_fixes_stay_in_the_dockerfiles():
+    """SEC-11 : correctifs à la source des CRITICAL corrigeables relevés par la porte Trivy de
+    release v0.6.0 (aucune exception dans .trivyignore). Retirer une garde en même temps que
+    le correctif, une fois l'amont à jour."""
+    postgis = (REPO / "deploy/postgis/Dockerfile").read_text()
+    assert "COPY --from=gosu /out/gosu /usr/local/bin/gosu" in postgis
+    assert re.search(r"^ARG GOSU_COMMIT=[0-9a-f]{40}$", postgis, re.M)
+    minio = (REPO / "deploy/minio/Dockerfile").read_text()
+    assert re.search(r"^ARG GRPC_VERSION=1\.79\.[3-9]|^ARG GRPC_VERSION=1\.[89]\d", minio, re.M)
+    assert re.search(r"^ARG AMQP091_VERSION=1\.1[3-9]", minio, re.M)
+    assert "go get google.golang.org/grpc@v${GRPC_VERSION}" in minio
+    assert "apk upgrade --no-cache brotli-libs" in (REPO / "shell/Dockerfile").read_text()
+    titiler = (REPO / "deploy/titiler/Dockerfile").read_text()
+    assert "apt-get -y --no-install-recommends upgrade" in titiler
+    assert '"anyio>=4.14.2"' in titiler
+    ignores = [
+        line for line in (REPO / ".trivyignore").read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert ignores == [], "SEC-11 : aucune exception tant qu'un correctif existe"
+
+
+def test_shell_bundle_carries_no_gcp_service_account_literal():
+    """SEC-11 : `{"type": "service_account", …}` en placeholder i18n déclenchait la règle de
+    secret gcp-service-account de Trivy (CRITICAL) sur dist-export, donc sur 2 images."""
+    offenders = [
+        str(p.relative_to(REPO))
+        for p in (REPO / "shell/src").rglob("*.ts*")
+        if re.search(r'"type":\s*"service_account"', p.read_text()) and "test" not in p.name
+    ]
+    assert offenders == [], offenders
