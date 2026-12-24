@@ -12,6 +12,7 @@ set -euo pipefail
 DIR="${REALSVC_DIR:-${RUNNER_TEMP:-/tmp}/realsvc}"
 mkdir -p "$DIR"
 PREFIX=gs-rs
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 certs() {
   # REV-579 : un cache issu d'une version antérieure du script (CA sans keyUsage, refusée en
@@ -55,16 +56,25 @@ wait_for() {
 
 # shellcheck disable=SC2329
 up_geo() {
-  # Extrait OSM de Monaco (~700 Ko). Images épinglées (tags vérifiés contre les registres le
-  # 2026-12-07). Les deux services chargent le même PBF ; Valhalla construit ses tuiles au 1er lancement.
-  local pbf=https://download.geofabrik.de/europe/monaco-latest.osm.pbf
-  docker run -d --name "$PREFIX-geo-nominatim" -p 8088:8080 \
-    -e PBF_URL="$pbf" -e REPLICATION_URL= -e IMPORT_STYLE=address -e THREADS=2 \
+  # Extrait OSM de Monaco (~700 Ko) versionné dans le dépôt (ODbL, © contributeurs OpenStreetMap,
+  # extrait Geofabrik) : aucun téléchargement tiers au run, une panne de download.geofabrik.de ne
+  # peut plus faire rougir la CI. Images épinglées (tags vérifiés contre les registres le
+  # 2026-12-07). Le PBF est copié dans les conteneurs (docker cp) : pas de montage, donc pas de
+  # souci de droits (Valhalla écrit dans /custom_files ; Nominatim lit /nominatim/data.osm.pbf).
+  local pbf="$ROOT/core/tests/realservice/fixtures/monaco.osm.pbf"
+  echo "92561b6b7dcb5daae14169a8af2bbc9e1d234afbd80ddd718bec4426fa66ee27  $pbf" | sha256sum -c -
+  docker create --name "$PREFIX-geo-nominatim" -p 8088:8080 \
+    -e PBF_PATH=/nominatim/data.osm.pbf -e REPLICATION_URL= -e IMPORT_STYLE=address -e THREADS=2 \
     mediagis/nominatim:5.3.3-2026-10-26T11-48 >/dev/null
-  docker run -d --name "$PREFIX-geo-valhalla" -p 8002:8002 \
-    -e tile_urls="$pbf" -e serve_tiles=True -e build_elevation=False -e build_admins=False \
+  docker cp "$pbf" "$PREFIX-geo-nominatim:/nominatim/data.osm.pbf"
+  docker start "$PREFIX-geo-nominatim" >/dev/null
+  # Valhalla construit ses tuiles au 1er lancement depuis /custom_files (aucune tile_urls).
+  docker create --name "$PREFIX-geo-valhalla" -p 8002:8002 \
+    -e serve_tiles=True -e build_elevation=False -e build_admins=False \
     -e build_time_zones=False -e force_rebuild=False \
     ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1 >/dev/null
+  docker cp "$pbf" "$PREFIX-geo-valhalla:/custom_files/monaco.osm.pbf"
+  docker start "$PREFIX-geo-valhalla" >/dev/null
   wait_for "Nominatim" 1200 curl -fs "http://localhost:8088/search?q=Monaco&format=json"
   wait_for "Valhalla" 600 curl -fs "http://localhost:8002/status"
 }
