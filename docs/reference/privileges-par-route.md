@@ -4,7 +4,7 @@
 
 Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : schémas acceptés (`bearerAuth` = jeton OIDC, clé d'API ou jeton d'export ; `anonyme` = appel sans jeton accepté). **Privilège** : privilège de rôle exigé avant le handler ; « dans le handler » = contrôle conditionnel fait par le handler ou par le service partagé avec le MCP ; « — » = aucun privilège déclaré à l'export : la porte d'objet `can()` (propriétaire, partage, publication) décide, et le handler peut encore exiger un privilège qui dépend de l'objet (privilège du type d'item à l'écriture, `require_kind_privilege`). La porte d'objet s'ajoute partout où un objet est lu ou écrit.
 
-313 opérations.
+317 opérations.
 
 | Méthode | Chemin | Authentification | Privilège |
 |---|---|---|---|
@@ -184,6 +184,7 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | GET | `/v1/jobs/{job_id}` | bearerAuth | — |
 | GET | `/v1/jobs/{job_id}/results` | bearerAuth | — |
 | GET | `/v1/live/collections` | bearerAuth | — |
+| GET | `/v1/looks/tenant-{tenant_id}.css` | anonyme | — |
 | GET | `/v1/map-icons` | bearerAuth | — |
 | POST | `/v1/map-icons` | bearerAuth | `maps.manage` |
 | DELETE | `/v1/map-icons/{icon_id}` | bearerAuth | — |
@@ -291,6 +292,9 @@ Source : `x-required-privilege` de `core/openapi.json`. **Authentification** : s
 | POST | `/v1/styles/sld` | bearerAuth | — |
 | POST | `/v1/styles/sld/import` | bearerAuth | — |
 | POST | `/v1/templates/{template_id}/instances` | bearerAuth | — |
+| GET | `/v1/tenant/brand` | bearerAuth | — |
+| PUT | `/v1/tenant/brand` | bearerAuth | `tenant.brand.manage` |
+| DELETE | `/v1/tenant/brand` | bearerAuth | `tenant.brand.manage` |
 | POST | `/v1/terrain3d/uploads` | bearerAuth | `catalog.manage` |
 | POST | `/v1/terrain3d/uploads/presign` | bearerAuth | `catalog.manage` |
 | GET | `/v1/terrain3d/uploads/{job_id}` | bearerAuth | — |
