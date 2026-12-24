@@ -244,6 +244,45 @@ def test_db_url():
     return url
 
 
+def _ensure_rls_roles(conn) -> None:
+    for role in ("gis_rls", "gis_rls_masked"):
+        conn.execute(
+            text(
+                f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') "
+                f"THEN CREATE ROLE {role} NOLOGIN; END IF; END $$;"
+            )
+        )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _rls_roles_survive_downgrades():
+    """Les rôles RLS sont globaux au cluster : le downgrade de 0042/0008 qu'un test de migration
+    joue dans une base jetable du MÊME cluster les supprime dès qu'aucune autre base ne leur
+    accorde de privilège. pg_engine (session) ne les recrée pas : tout test DDL/RLS suivant du
+    même processus échouait en `role "gis_rls" does not exist` (shard CI selon l'ordre des
+    fichiers). Toutes les suites appellent `alembic.command.downgrade` : on rétablit
+    l'invariant juste après, sans toucher aux migrations."""
+    from alembic import command
+
+    original = command.downgrade
+
+    def downgrade(*args, **kwargs):
+        try:
+            return original(*args, **kwargs)
+        finally:
+            if url := os.environ.get("CORE_TEST_DATABASE_URL"):
+                engine = create_engine(url)
+                try:
+                    with engine.begin() as conn:
+                        _ensure_rls_roles(conn)
+                finally:
+                    engine.dispose()
+
+    command.downgrade = downgrade
+    yield
+    command.downgrade = original
+
+
 @pytest.fixture(scope="session")
 def pg_engine(test_db_url):
     url = test_db_url
@@ -256,18 +295,7 @@ def pg_engine(test_db_url):
     # DDL qui exercent sync_masked_role_grants() (Task 3) contournent aussi
     # la migration, révisé en revue de la Task 3.
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gis_rls') "
-                "THEN CREATE ROLE gis_rls NOLOGIN; END IF; END $$;"
-            )
-        )
-        conn.execute(
-            text(
-                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gis_rls_masked') "
-                "THEN CREATE ROLE gis_rls_masked NOLOGIN; END IF; END $$;"
-            )
-        )
+        _ensure_rls_roles(conn)
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
         # GEO-06 : apply_collection_ddl pose un trigger sur app_bump_tile_version(), dont la
