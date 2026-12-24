@@ -27,6 +27,7 @@ from app.features.deps import get_features_repo, get_masked_for_user, get_rls_sc
 from app.features.repository import CursorError, FilterError
 from app.features.tiles import apply_tile_statement_timeout
 from app.items import repository as items_repo
+from app.ogc_crs import resolve_crs
 from app.ows import render, wms
 from app.ows.routes import _OwsError, _readable
 from app.roles.guards import has_privilege
@@ -83,10 +84,11 @@ def _int(q: dict, key: str, lo: int, hi: int) -> int:
 def _crs(raw: str | None) -> tuple[int, bool]:
     if not raw:
         raise _err("MissingParameterValue", "CRS is required")
-    try:
-        return wms.CRS_TABLE[raw.strip().upper()]
-    except KeyError:
-        raise _err("InvalidCRS", f"unsupported CRS '{raw[:40]}'") from None
+    # WMS 1.3.0 : `EPSG:4326` impose lat,lon ; CRS:84 lon,lat (`resolve_crs`, #320).
+    resolved = resolve_crs(raw, short_latlon=True)
+    if resolved is None:
+        raise _err("InvalidCRS", f"unsupported CRS '{raw[:40]}'")
+    return resolved
 
 
 def _bbox(raw: str | None, latlon: bool) -> tuple[float, float, float, float]:

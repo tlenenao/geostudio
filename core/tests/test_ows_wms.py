@@ -110,6 +110,10 @@ def test_getmap_axis_order_and_default_style(env):
     # bbox lon,lat (ordre CRS:84) : même image qu'en lat,lon sous EPSG:4326
     same = _img(c.get(WMS, params=_map(crs="CRS:84", bbox="0,44,4,48")))
     assert same.tobytes() == img.tobytes()
+    # #320 : résolution partagée (`resolve_crs`) — formes urn de CRS84 et d'EPSG 4326
+    for crs, box in (("urn:ogc:def:crs:OGC:1.3:CRS84", "0,44,4,48"),
+                     ("urn:ogc:def:crs:EPSG::4326", "44,0,48,4")):  # fmt: skip
+        assert _img(c.get(WMS, params=_map(crs=crs, bbox=box))).tobytes() == img.tobytes()
     # ordre non inversé sous EPSG:4326 = autre zone (lon 44..48) : rien d'affiché
     assert _img(c.get(WMS, params=_map(bbox="0,44,4,48"))).getbbox() is None
     opaque = _img(c.get(WMS, params=_map(transparent="FALSE", bgcolor="0xFF0000")))
