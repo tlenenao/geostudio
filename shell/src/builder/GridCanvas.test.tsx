@@ -177,3 +177,9 @@ test("REV-285 h : supprimer le 1er widget ne renumérote pas le suivant (nom acc
   );
   expect(screen.getByRole("button", { name: "Sélectionner text 2" })).toBeInTheDocument();
 });
+
+test("le contour de sélection suit l'accent du thème, pas une couleur de palette (G3)", () => {
+  const { container } = renderCanvas({ selectedId: "a" });
+  expect(container.querySelector('[data-col="0"]')).toHaveClass("outline-accent");
+  expectTokenizedClasses(container as HTMLElement);
+});

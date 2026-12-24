@@ -42,12 +42,19 @@ import { join, extname, relative } from "node:path";
 
 const ROOT = "src";
 
+// G3 (refonte UI, 2026-12-24) : tous les préfixes qui prennent une couleur, pas seulement
+// text/bg/border — `outline-blue-500` passait jusque-là.
 const RAW_COLOR_RE =
-  /\b(text|bg|border)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
+  /\b(text|bg|border|outline|ring|fill|stroke|divide|from|via|to|decoration|caret|accent|placeholder)-(red|green|blue|yellow|slate|gray|zinc|neutral|stone|emerald|amber|orange|indigo|violet|purple|pink|rose|cyan|sky|teal|lime|white|black)(-[0-9]+)?(\/[0-9]+)?\b/;
 
 // Couleurs hexadécimales littérales entre guillemets (dataviz, MapLibre) : à lire
 // depuis un jeton --gs-* (lib/theme.ts readToken) ou à justifier par le pragma.
 const HEX_COLOR_RE = /["'`]#[0-9a-fA-F]{3,8}["'`]/;
+
+// G3 : style arbitraire qui court-circuite les jetons (couleur, rayon, ombre, mouvement).
+// `rounded-[var(--gs-…)]` et `shadow-[var(--gs-…)]` restent permis : ils lisent un jeton.
+const ARBITRARY_STYLE_RE =
+  /-\[#[0-9a-fA-F]|\brounded(-[a-z]+)?-\[(?!var\()|\bshadow-\[(?!var\()|\bduration-\d|\bease-\[/;
 
 // (?!-) : les marqueurs de région -begin/-end ne sont pas des pragmas de ligne.
 const PRAGMA_RE = /gs-raw-color-ok(?!-)/;
@@ -110,7 +117,8 @@ export function findOffendersInSource(content, file) {
       return;
     }
     if (regionStart >= 0) return;
-    if (!RAW_COLOR_RE.test(line) && !HEX_COLOR_RE.test(line)) return;
+    if (!RAW_COLOR_RE.test(line) && !HEX_COLOR_RE.test(line) && !ARBITRARY_STYLE_RE.test(line))
+      return;
     const coveredBySameLine = PRAGMA_RE.test(line);
     const prevLineTrimmed = index > 0 ? lines[index - 1].trim() : "";
     const coveredByPrecedingLine =

@@ -1,6 +1,14 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 @import "tailwindcss";
 
+/* Tailwind scanne tout shell/ : les tests, e2e/ et scripts/ y injectaient leurs classes de
+ * fixture (bg-red-500, rounded-[6px]…) dans le CSS de production. Jamais rendus : exclus. */
+@source not "./**/*.test.ts";
+@source not "./**/*.test.tsx";
+@source not "../e2e";
+@source not "../e2e-oidc";
+@source not "../scripts";
+
 /* Fontes empaquetées avec l'application : le shell est réempaqueté en
  * conteneur autoporté (SP-18c) et rendu hors ligne par le worker d'export
  * (SP-17a). Un CDN tiers y serait inaccessible. */

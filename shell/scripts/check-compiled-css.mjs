@@ -13,18 +13,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Relevé du 2026-12-24 après T2 (tokens.css généré). Fuites motivées par un pragma
-// gs-raw-color-ok côté source, sauf mention :
+// Relevé du 2026-12-24 après T4. Fuites motivées par un pragma gs-raw-color-ok côté source :
 // - color/background-color : `text-white`/`bg-white`/`bg-black` (impression, texte posé sur
-//   --gs-color-primary, couleur d'auteur d'app et non ambiance du studio) ; `bg-slate-900` vient
-//   d'une fixture de test (ui/kit/testUtils.test.ts) : Tailwind scanne aussi les tests ;
-// - --tw-shadow : `shadow` nu (ombre Tailwind par défaut), à rebrancher au lot 1 ;
-// - outline-color : `outline-blue-500` (builder/GridCanvas.tsx), corrigé en T4.
+//   --gs-color-primary, couleur d'auteur d'app et non ambiance du studio) ;
+// - --tw-shadow : `shadow` nu (ombre Tailwind par défaut), à rebrancher au lot 1.
 export const BASELINE = {
-  "background-color": 4,
+  "background-color": 2,
   color: 2,
   "--tw-shadow": 1,
-  "outline-color": 1,
 };
 
 const WATCHED =
@@ -84,9 +80,14 @@ async function compileShellCss() {
     base: src,
     onDependency() {},
   });
-  const candidates = new Scanner({
-    sources: [{ base: src, pattern: "**/*", negated: false }],
-  }).scan();
+  // Mêmes sources que @tailwindcss/vite : racine du projet Vite (shell/) + directives @source.
+  const root =
+    compiler.root === "none"
+      ? []
+      : compiler.root === null
+        ? [{ base: shell, pattern: "**/*", negated: false }]
+        : [{ ...compiler.root, negated: false }];
+  const candidates = new Scanner({ sources: [...root, ...compiler.sources] }).scan();
   return compiler.build([...candidates, ...(process.env.GS_EXTRA?.split(",") ?? [])]);
 }
 

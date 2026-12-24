@@ -39,6 +39,42 @@ describe("findOffendersInSource", () => {
   });
 });
 
+describe("G3 (refonte UI) : préfixes et valeurs arbitraires élargis", () => {
+  it.each([
+    "outline-blue-500",
+    "ring-red-600",
+    "fill-white",
+    "stroke-slate-700",
+    "divide-gray-200",
+    "from-sky-400",
+    "via-white",
+    "to-black",
+    "decoration-rose-500",
+    "caret-blue-500",
+    "accent-teal-600",
+    "placeholder-gray-400",
+    "bg-[#0b6e77]",
+    "rounded-[6px]",
+    "shadow-[0_1px_2px_black]",
+    "duration-300",
+    "ease-[cubic-bezier(0.2,0,0,1)]",
+  ])("signale %s", (cls) => {
+    expect(findOffendersInSource(`<i className="${cls}" />`, "c.tsx")).toHaveLength(1);
+  });
+
+  it.each([
+    "outline-accent",
+    "ring-focus",
+    "rounded-[var(--gs-radius)]",
+    "shadow-[var(--gs-shadow-sm)]",
+    "text-ink-2",
+    "rounded-md",
+    "transition-colors",
+  ])("accepte %s (jeton)", (cls) => {
+    expect(findOffendersInSource(`<i className="${cls}" />`, "c.tsx")).toEqual([]);
+  });
+});
+
 it("map/ est scanné : seul ui/kit/ reste exclu (REV-285 d)", () => {
   expect(isExcludedDir("map")).toBe(false);
   expect(isExcludedDir("map/MapView.tsx")).toBe(false);
