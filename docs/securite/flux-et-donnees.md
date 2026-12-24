@@ -83,18 +83,18 @@ explicite supérieur à sa borne serveur.
 | Fonction | Groupe (req/min) | Borne serveur | Délai client |
 |---|---|---|---|
 | SQL Lab `POST /v1/analytics/sql` | `sql` (10) | DuckDB en bac à sable : 10 s, 10 000 lignes, 512 Mo, 2 threads (`core/app/analytics/sql_sandbox.py:30`) | 15 s |
-| Agrégats, profil, export d'agrégat `POST /v1/collections/{id}/aggregate\|profile\|export` | `analytics` (120) | DuckDB : `CORE_DUCKDB_STATEMENT_TIMEOUT_S` (30 s), `CORE_DUCKDB_MEMORY_LIMIT`, `CORE_DUCKDB_MAX_TEMP_SIZE` ; PostGIS : `CORE_DB_API_STATEMENT_TIMEOUT_MS` (60 s) | 15 s : **écart** (borne serveur > délai client, REV-427) |
-| Aperçu de pipeline `POST /v1/pipelines/{id}/preview` | `analytics` (120) | `CORE_PIPELINES_PREVIEW_TIMEOUT_S` (30 s) | 15 s : **écart** (REV-427) |
+| Agrégats, profil, export d'agrégat `POST /v1/collections/{id}/aggregate\|profile\|export` | `analytics` (120) | DuckDB : `CORE_DUCKDB_STATEMENT_TIMEOUT_S` (30 s), `CORE_DUCKDB_MEMORY_LIMIT`, `CORE_DUCKDB_MAX_TEMP_SIZE` ; PostGIS : `CORE_DB_API_STATEMENT_TIMEOUT_MS` (60 s) | 65 s (agrégats et profil, `shell/src/api/base.ts`) ; export d'agrégat (blob) : 15 s, **reste** (REV-427) |
+| Aperçu de pipeline `POST /v1/pipelines/{id}/preview` | `analytics` (120) | `CORE_PIPELINES_PREVIEW_TIMEOUT_S` (30 s) | 35 s (`PIPELINE_PREVIEW_TIMEOUT_MS`) |
 | Exports de données et d'apps `/v1/export`, `/v1/collections/{id}/export/items`, `/v1/app-exports` | `jobs` (15) | asynchrone ; `CORE_EXPORT_SYNC_MAX`, `CORE_EXPORT_ITEMS_MAX`, `CORE_EXPORT_JOB_MAX`, `CORE_APPEXPORT_MAX_BYTES` ; job `running` repris en erreur après `CORE_EXPORT_RUNNING_TIMEOUT_MINUTES` (60 min, `core/app/job_timeouts.py:8`) | sondage |
 | Exécution de pipeline | `webhook-trigger` (30) pour le déclenchement externe | asynchrone, sous-processus jetable : `CORE_PIPELINES_RUN_TIMEOUT_S` (6 h), `CORE_ETL_RUN_MEMORY_MB`, `CORE_ETL_KILL_GRACE_S` ; connecteurs : `CORE_PIPELINES_CONNECT_TIMEOUT_S`, `CORE_PIPELINES_QUERY_TIMEOUT_S`, `CORE_PIPELINES_CONNECTOR_MAX_ROWS`, `CORE_PIPELINES_BLOB_TIMEOUT_S` ; opération SQL : `CORE_SQL_EXECUTOR_TIMEOUT_S` (`core/app/pipelines/ops/database.py:25`) ; géométrie 60 s (`core/app/pipelines/ops/geometry.py:46`), raster 120 s (`core/app/pipelines/ops/raster_processing/base.py:40`) ; runs actifs par tenant : `CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT` | sondage |
 | Rendu OWS (WMS, WFS, WMTS) et tuiles raster/terrain | `ogc-read` (600) | `CORE_DB_STATEMENT_TIMEOUT_MS` (60 s) sous `rls_scope` (`core/app/features/rls.py:53`) ; TiTiler 10 s | client SIG |
 | Tuiles vecteur du cœur | `tiles` (3000) | agrégation jusqu'à `CORE_TILE_AGG_MAX_ZOOM`, cache `CORE_TILE_CACHE_BYTES`, `statement_timeout` | client cartographique |
 | Lecture d'une config par item `GET /v1/configs/by-item/{id}`, `GET /v1/public/configs/by-item/{id}` | `config-read` (300) | `CORE_DB_API_STATEMENT_TIMEOUT_MS` | 15 s |
 | Catalogues de découverte STAC, DCAT, Records | `discovery` (120) | `CORE_DB_API_STATEMENT_TIMEOUT_MS` ; transaction inactive coupée après `CORE_DB_API_IDLE_TX_TIMEOUT_MS` | client tiers |
-| Calcul zonal `POST /v1/raster/{id}/zonal-stats` | `zonal` (10) | 20 s, 1 000 polygones, 2 calculs simultanés par process (`core/app/raster/zonal.py:22`) | 15 s : **écart** (REV-427) |
+| Calcul zonal `POST /v1/raster/{id}/zonal-stats` | `zonal` (10) | 20 s, 1 000 polygones, 2 calculs simultanés par process (`core/app/raster/zonal.py:22`) | 25 s (`ZONAL_TIMEOUT_MS`) |
 | Conversion raster et terrain 3D | `jobs` (15) | asynchrone : `CORE_RASTER_CONVERSION_TIMEOUT_SECONDS`, `CORE_TERRAIN3D_CONVERSION_TIMEOUT_SECONDS` (900 s), plafonds de taille d'upload | sondage (5 min) |
 | Géocodage `/v1/geocode`, `/batch`, `/reverse`, `/jobs` | `geocode` (60) | appel amont 10 s (`core/app/geocoding/egress.py:14`) ; lot volumineux en job asynchrone | 15 s |
-| Import de référentiel `POST /v1/referentiels/*` | `referentiels` (5) | téléchargement 30 s (`core/app/referentiels/service.py:48`) | 15 s : **écart** (REV-427) |
+| Import de référentiel `POST /v1/referentiels/*` | `referentiels` (5) | téléchargement 30 s (`core/app/referentiels/service.py:48`) | 35 s (`REFERENTIEL_TIMEOUT_MS`) |
 | Copilote et MCP `/v1/copilot/turn`, `/mcp` | `llm` (120) | appel LLM 30 s (`core/app/copilot/llm_provider.py:18`), tour 30 s (`core/app/copilot/routes.py:41`), `CORE_LLM_DAILY_TOKENS` | 35 s (`shell/src/api/domains/apps.ts:29`) |
 | Itinéraires (REST, MCP, opérations de pipeline) | `routing` (100, par appel amont) | 15 s (`core/app/routing/client.py:37`) | 15 s |
 | Moissonnage et requêtes ArcGIS en direct | `harvest` (10) | 10 s par appel amont, `CORE_HARVEST_MAX_RESPONSE_BYTES` ; moisson en job | 15 s |
@@ -102,7 +102,7 @@ explicite supérieur à sa borne serveur.
 | Liens de partage et intégration `/embed` | `share-link` (60), `share-link-frame` (60) | lecture simple | 15 s |
 | Soumission publique anonyme | `public-submit` (20) | preuve de travail, `CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT` par jeton | 120 s (`shell/src/api/domains/publicSubmit.ts:57`) |
 
-Les quatre **écarts** (agrégats, aperçu de pipeline, calcul zonal, import de référentiel) sont
-des traitements synchrones dont la borne serveur dépasse le délai client : le shell abandonne
-avant la réponse, sans perte de données, mais le serveur continue jusqu'à sa borne. Correctif
-suivi par REV-427 : délai client explicite au moins égal à la borne serveur, ou passage en job.
+Les traitements synchrones dont la borne serveur dépasse 15 s (agrégats et profil, aperçu de
+pipeline, calcul zonal, import de référentiel) portent un délai client explicite, borne serveur
+plus 5 s (constantes de `shell/src/api/base.ts`, gardées par `itemClient.timeouts.test.ts`). Reste
+l'export d'agrégat en blob, encore au délai par défaut de 15 s (REV-427).

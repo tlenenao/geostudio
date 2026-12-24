@@ -7,6 +7,7 @@ import type {
   ItemClient,
 } from "../types";
 import type { ItemClientBase } from "../base";
+import { REFERENTIEL_TIMEOUT_MS } from "../base";
 
 type ExportsIngestionMethods = Pick<
   ItemClient,
@@ -34,6 +35,7 @@ export function createExportsIngestionMethods(base: ItemClientBase): ExportsInge
         "POST",
         "/referentiels/communes",
         { departement },
+        REFERENTIEL_TIMEOUT_MS,
       ),
     async createExport(
       itemId: string,
