@@ -64,7 +64,8 @@ ctype="$(curl -sI "$SHELL_URL/assets/maplibre-gl-worker.mjs" | tr -d '\r' | awk 
 case "$ctype" in *javascript*) ;; *) fail "content-type du worker MapLibre = '$ctype'";; esac
 
 # ── REV-436 : verbes et framing que le parseur HTTP du shell (nginx) et du cœur (uvicorn) doivent refuser ──
-# La stack de fumée n'a pas Traefik : on sonde les deux serveurs directement. TRACE -> 405 ;
+# La stack de fumée n'a pas Traefik : on sonde les deux serveurs directement. TRACE refusé (405 chez nginx, 404 chez uvicorn : ni l'un
+# ni l'autre ne renvoie la requête en écho) ;
 # Content-Length + Transfer-Encoding (ambiguïté de framing, base du request smuggling) -> 400.
 smuggle_code() { # smuggle_code http://hôte:port -> code HTTP de la requête CL+TE
   python3 - "$1" <<'P'
@@ -76,10 +77,10 @@ s.sendall(b"POST /health HTTP/1.1\r\nHost: %s\r\nContent-Length: 4\r\n"
 print(s.recv(64).split(b" ")[1].decode())
 P
 }
-step "TRACE -> 405 et Content-Length + Transfer-Encoding -> 400 (shell, cœur)"
+step "TRACE refusé (404/405) et Content-Length + Transfer-Encoding -> 400 (shell, cœur)"
 for base in "$SHELL_URL" "${CORE_URL:-http://localhost:8200}"; do
   code="$(curl -s -o /dev/null -w '%{http_code}' -X TRACE "$base/health")"
-  [ "$code" = 405 ] || fail "TRACE $base/health -> HTTP $code (405 attendu)"
+  case "$code" in 404|405) ;; *) fail "TRACE $base/health -> HTTP $code (404 ou 405 attendu)";; esac
   code="$(smuggle_code "$base")"
   [ "$code" = 400 ] || fail "Content-Length + Transfer-Encoding sur $base -> HTTP $code (400 attendu)"
 done

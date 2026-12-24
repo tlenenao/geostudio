@@ -4639,9 +4639,9 @@ def test_keycloak_move_script_hands_the_data_volume_back_to_uid_1000():
 
 
 def test_stack_smoke_probes_trace_and_cl_te_framing():
-    """REV-436 : TRACE -> 405 et Content-Length + Transfer-Encoding -> 400 sur shell et cœur."""
+    """REV-436 : TRACE refusé (404 ou 405) et Content-Length + Transfer-Encoding -> 400 sur shell et cœur."""
     smoke = (REPO / "scripts/ci/stack-smoke.sh").read_text()
-    assert "-X TRACE" in smoke and "(405 attendu)" in smoke
+    assert "-X TRACE" in smoke and "(404 ou 405 attendu)" in smoke
     assert "Transfer-Encoding: chunked" in smoke and "(400 attendu)" in smoke
 
 
