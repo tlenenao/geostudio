@@ -28,7 +28,7 @@ jobs:
       # #298 : sans login Docker Hub, aucun pull ne précède le code tiers (npm/uv)
       # du job, le jeton y resterait sur disque pour rien. Miroir + repli anonyme.
       - uses: ./.github/actions/docker-mirror
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - run: npm ci
@@ -37,7 +37,7 @@ jobs:
         working-directory: shell
       - name: Stack réelle OIDC + parcours de la nocturne
         run: scripts/ci/nightly-journeys.sh
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: ${{ !cancelled() }}
       # REV-457 : jetons forgés (audience, émetteur, alg, expiration) puis schemathesis
       # avec un vrai jeton Keycloak, sur la stack OIDC montée par l'étape précédente.
