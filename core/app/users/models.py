@@ -17,6 +17,10 @@ class User(Base):
         sa.CheckConstraint(
             "(disabled_at IS NULL) = (disabled_source IS NULL)", name="ck_users_disabled_consistent"
         ),
+        sa.CheckConstraint(
+            "disabled_source IN ('admin', 'idp', 'idp_deleted')",
+            name="ck_users_disabled_source_values",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
