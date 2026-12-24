@@ -165,3 +165,28 @@ def test_range_rule_without_property_or_literal_is_a_clean_error(inner):
     )
     with pytest.raises(SldImportError):
         sld_to_paint(xml, "polygon")
+
+
+def _sym(c):
+    return {"color": c, "opacity": None, "stroke": None, "width": None, "size": None}
+
+
+def test_duplicate_match_labels_keep_the_first():
+    from app.styles.sld_import import rules_to_paint
+
+    parsed = [(("eq", "t", "a"), _sym("#111111")), (("eq", "t", "a"), _sym("#222222"))]
+    expr = rules_to_paint(parsed, "polygon", [])["fill-color"]
+    assert expr == ["match", ["to-string", ["get", "t"]], "a", "#111111", "#111111"]
+
+
+def test_step_ignores_open_lower_bound_after_first_and_duplicate_thresholds():
+    from app.styles.sld_import import rules_to_paint
+
+    parsed = [
+        (("range", "n", None), _sym("#111111")),
+        (("range", "n", None), _sym("#222222")),
+        (("range", "n", 10), _sym("#333333")),
+        (("range", "n", 10), _sym("#444444")),
+    ]
+    expr = rules_to_paint(parsed, "polygon", [])["fill-color"]
+    assert expr == ["step", ["to-number", ["get", "n"]], "#111111", 10, "#333333"]
