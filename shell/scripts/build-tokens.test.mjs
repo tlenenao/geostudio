@@ -6,8 +6,10 @@ import { buildTokens, loaderErrors } from "./build-tokens.mjs";
 const base = JSON.parse(readFileSync("src/styles/tokens/tokens.json", "utf8"));
 const neutral = base.primitive.color.neutral;
 const deepMerge = (a, b) => {
-  for (const [k, v] of Object.entries(b))
+  for (const [k, v] of Object.entries(b)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     a[k] = v && typeof v === "object" && a[k] ? deepMerge(a[k], v) : v;
+  }
   return a;
 };
 // Un look qui respecte le contrat strict (toute la couche sémantique), plus une surcharge.

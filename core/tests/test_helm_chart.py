@@ -366,7 +366,8 @@ def test_shell_csp_allows_the_builtin_basemaps_unless_external_basemaps_are_off(
 
     on = csp()
     for directive in ("img-src", "connect-src"):
-        assert "https://data.geopf.fr" in re.search(rf"{directive} ([^;]+);", on).group(1).split()
+        sources = set(re.search(rf"{directive} ([^;]+);", on).group(1).split())
+        assert {"https://data.geopf.fr"} <= sources
     off = csp("config.CORE_EXTERNAL_BASEMAPS_ENABLED=false")
     assert "geopf" not in off and "cartocdn" not in off
 
