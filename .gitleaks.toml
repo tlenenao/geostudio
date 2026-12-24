@@ -164,3 +164,27 @@ paths = [
 regexes = [
   '''sk-TOPSECRET-0123456789abcdef''',
 ]
+
+[[allowlists]]
+description = "Faux positifs `generic-api-key` triés le 2026-12-24 (plan v2, couloirs A et P) : secrets HS256 de test à kid distincts (`test-kid-secret-{a,b}-padding-…`, core/tests/test_key_ids.py) et mots de passe faibles notoires du dictionnaire de refus (`1qaz2wsx3edc4rfv`, assertion de core/tests/test_deployability.py) — jamais des identifiants réels. Bloc à `condition = AND` : chemin ET valeur, pour ne rien exempter d'autre dans ces fichiers."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^core/tests/test_key_ids\.py$''',
+  '''^core/tests/test_deployability\.py$''',
+]
+regexes = [
+  '''^test-kid-secret-[ab]-padding-0123456789$''',
+  '''^1qaz2wsx3edc4rfv$''',
+]
+
+[[allowlists]]
+description = "Faux positif `curl-auth-header` triés le 2026-12-24 : jeton factice `ha-k8s-limiter` de la sonde du limiteur de débit (scripts/replay/ha-k8s.sh), même nature que `ha-limiter-probe` déjà trié. Chemin ET valeur."
+targetRules = ["curl-auth-header"]
+condition = "AND"
+paths = [
+  '''^scripts/replay/ha-k8s\.sh$''',
+]
+regexes = [
+  '''^ha-k8s-limiter$''',
+]
