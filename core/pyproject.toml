@@ -1,7 +1,7 @@
 [project]
 name = "geostudio-core"
 version = "0.6.1"
-description = "GeoStudio Builder Service — stores and versions App/Dashboard configs"
+description = "GeoStudio core — modular monolith (FastAPI) behind the shell: catalogue, configs, data, jobs, MCP"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.111",
