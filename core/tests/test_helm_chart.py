@@ -355,6 +355,22 @@ def test_shell_csp_connect_src_allows_the_core_and_oidc_origins():
         assert {"'self'", "https://api.example", "https://sso.example"} <= set(connect), connect
 
 
+def test_shell_csp_allows_the_builtin_basemaps_unless_external_basemaps_are_off():
+    """REV-573 : le fond IGN par défaut (data.geopf.fr) est actif en Helm ; sa CSP doit l'autoriser
+    (img-src + connect-src), et plus rien quand l'instance coupe les fonds externes (AUD-122)."""
+
+    def csp(*sets: str) -> str:
+        docs = render(*sets)
+        (cm,) = [d for d in docs if d["metadata"]["name"] == "rel-geostudio-shell-headers"]
+        return cm["data"]["security-headers.conf"]
+
+    on = csp()
+    for directive in ("img-src", "connect-src"):
+        assert "https://data.geopf.fr" in re.search(rf"{directive} ([^;]+);", on).group(1).split()
+    off = csp("config.CORE_EXTERNAL_BASEMAPS_ENABLED=false")
+    assert "geopf" not in off and "cartocdn" not in off
+
+
 def _bytes(size: str) -> int:
     """'512MB', '2Gi', '2GB' -> octets (préfixes binaires dans les deux cas)."""
     m = re.fullmatch(r"(\d+)\s*([A-Za-z]*)", size.strip())

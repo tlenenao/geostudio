@@ -83,7 +83,7 @@ config:
   CORE_EXPORT_RUNNING_TIMEOUT_MINUTES: "60"
   CORE_EXPORT_SYNC_MAX: "100000"
   CORE_EXPORT_TRUSTED_ORIGINS: ""     # origines jointes même sur IP privée (fonds de carte de LAN)
-  CORE_EXTERNAL_BASEMAPS_ENABLED: "true"   # AUD-122 : "false" = pas de fond tiers sur les nouvelles cartes (shell.csp statique non dérivé)
+  CORE_EXTERNAL_BASEMAPS_ENABLED: "true"   # AUD-122 : "false" = pas de fond tiers sur les nouvelles cartes ET retrait des hôtes de fonds de la CSP du shell (REV-573)
   CORE_GEOCODING_EGRESS_ALLOWLIST: "data.geopf.fr"
   CORE_GEOCODING_PROVIDER: "ban"
   CORE_GEOCODING_URL: "https://data.geopf.fr/geocodage/search"
@@ -247,7 +247,8 @@ shell:
   # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only si
   # config.CORE_CSP_MODE = "report-only" (défaut : enforce, REV-432). connect-src reçoit
   # automatiquement les origines de ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
-  # sinon config.CORE_OIDC_ISSUER) ; ajouter les hôtes de fonds de carte à img-src.
+  # sinon config.CORE_OIDC_ISSUER) ; les fonds intégrés (IGN data.geopf.fr, Carto, MapLibre) sont ajoutés à img-src et connect-src tant que
+  # config.CORE_EXTERNAL_BASEMAPS_ENABLED n'est pas "false" ; ajouter ici les autres hôtes de fonds à img-src.
   csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'"
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
