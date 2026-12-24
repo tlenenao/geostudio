@@ -107,7 +107,7 @@ export function CollectionIndexesSection({
       <label className="flex flex-col gap-1 text-sm text-ink">
         {t("collectionIndexes.fieldLabel")}
         <NativeSelect
-          className="h-9 w-auto rounded-md border border-control bg-surface px-2 text-sm text-ink"
+          className="h-control w-auto rounded-md border border-control bg-surface px-2 text-sm text-ink"
           value={field}
           onChange={(e) => {
             setField(e.target.value);
@@ -125,7 +125,7 @@ export function CollectionIndexesSection({
       <label className="flex flex-col gap-1 text-sm text-ink">
         {t("collectionIndexes.kindLabel")}
         <NativeSelect
-          className="h-9 w-auto rounded-md border border-control bg-surface px-2 text-sm text-ink"
+          className="h-control w-auto rounded-md border border-control bg-surface px-2 text-sm text-ink"
           value={kind}
           onChange={(e) => setKind(e.target.value as CollectionIndexKind)}
         >

@@ -139,7 +139,7 @@ export function registerTimePlayerWidget(): void {
         <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--gs-color-text)]">
           <button
             type="button"
-            className="h-9 rounded-md border border-[var(--gs-color-border)] px-3"
+            className="h-control rounded-md border border-[var(--gs-color-border)] px-3"
             onClick={() => (playing ? pause() : play())}
           >
             {playing ? t("widgetTimePlayer.pause") : t("widgetTimePlayer.play")}

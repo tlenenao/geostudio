@@ -13,9 +13,9 @@ const buttonVariants = cva(
         danger: "bg-danger text-on-danger hover:opacity-90",
       },
       size: {
-        default: "h-9 px-4 py-2",
+        default: "h-control px-4 py-2",
         sm: "h-8 px-3 text-xs",
-        icon: "h-9 w-9",
+        icon: "h-control w-control",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

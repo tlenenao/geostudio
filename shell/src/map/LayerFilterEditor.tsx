@@ -54,7 +54,7 @@ export function LayerFilterEditor({
           />
           <NativeSelect
             aria-label={t("layersPanel.filterOp")}
-            className="h-9 rounded border border-rule bg-surface px-1 w-auto"
+            className="h-control rounded border border-rule bg-surface px-1 w-auto"
             value={c.op}
             onChange={(e) => {
               const op = e.target.value as LayerFilterClause["op"];

@@ -16,8 +16,8 @@ import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Textarea } from "../ui/kit/Textarea";
 
 // Contrôle répété une fois par champ disponible dans une liste dense
-// (`PopupEditor` ci-dessous) : h-9, la hauteur par défaut des contrôles
-// (convention du 2026-09-01, CLAUDE.md), identique aux contrôles denses de
+// (`PopupEditor` ci-dessous) : h-control, la hauteur par défaut des contrôles
+// (jeton --gs-control-h, convention T7 de la refonte UI), identique aux contrôles denses de
 // QueryFilterBuilder.tsx/CrossFilterLinkEditor.tsx — seule la hauteur est
 // partagée, pas leur recette complète (ces deux fichiers portent aussi
 // `bg-surface text-ink`, absents ici).

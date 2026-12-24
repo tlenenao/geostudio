@@ -199,7 +199,7 @@ export function UsersAdminPage() {
                           <>
                             <NativeSelect
                               aria-label={t("usersAdmin.roleAria", { username: u.username })}
-                              className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+                              className="h-control rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
                               value={currentRole?.id ?? ""}
                               disabled={pending || !!u.erasedAt}
                               onChange={(e) => void handleRoleChange(u.id, e.target.value)}

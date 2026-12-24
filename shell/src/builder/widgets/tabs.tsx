@@ -102,7 +102,7 @@ export function registerTabsWidget(): void {
             <button
               type="button"
               aria-label={t("widgetTabs.addTabAria")}
-              className="h-9 rounded-md border border-rule px-2 text-sm"
+              className="h-control rounded-md border border-rule px-2 text-sm"
               onClick={addTab}
             >
               {t("widgetTabs.addTab")}
