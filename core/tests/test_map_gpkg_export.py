@@ -153,6 +153,7 @@ def test_route_exports_collection_layers_with_styles(app_client, tmp_path):  # n
     assert [n for n, _ in pyogrio.list_layers(out)] == ["incidents", "incidents_2", "layer_styles"]
     frame = pyogrio.read_dataframe(out, layer="incidents")
     assert list(frame["titre"]) == ["Nid de poule"]
+    assert list(frame.columns)[0] == "id" and frame["id"].notna().all()  # #334 : la clé survit
     with sqlite3.connect(out) as c:
         styles = dict(c.execute("SELECT f_table_name, styleQML FROM layer_styles").fetchall())
     filters = {

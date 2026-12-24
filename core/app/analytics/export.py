@@ -139,7 +139,30 @@ def features_to_geojson(features: list[dict[str, Any]]) -> bytes:
     ).encode("utf-8")
 
 
+def _with_id_property(features: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """#334 : la clé primaire n'est portée que par l'`id` top-level (exclue des
+    properties, cf. features.repository._row_to_feature) ; hors GeoJSON, chaque format
+    ne garde que les properties. On la copie donc en PREMIÈRE propriété : `id`, ou
+    `feature_id` (puis `feature_id_2`…) si une propriété — jamais la clé — porte déjà
+    ce nom. L'`id` top-level est retiré (GDAL en ferait un FID ou un champ en doublon)."""
+    if not any(f.get("id") is not None for f in features):
+        return features
+    taken = {k for f in features for k in (f.get("properties") or {})}
+    key, n = "id", 1
+    while key in taken:
+        n += 1
+        key = "feature_id" if n == 2 else f"feature_id_{n - 1}"
+    return [
+        {
+            **{k: v for k, v in f.items() if k != "id"},
+            "properties": {key: f.get("id"), **(f.get("properties") or {})},
+        }
+        for f in features
+    ]
+
+
 def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnection) -> bytes:
+    features = _with_id_property(features)
     with tempfile.TemporaryDirectory(prefix="gs-export-") as scratch_dir:
         in_path = Path(scratch_dir) / "in.geojson"
         out_path = Path(scratch_dir) / "out.gpkg"
@@ -147,7 +170,7 @@ def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnec
             json.dumps({"type": "FeatureCollection", "features": features}, default=_json_default),
         )
         conn.execute(f"CREATE TABLE t AS SELECT * FROM ST_Read('{in_path}')")
-        conn.execute("ALTER TABLE t DROP COLUMN OGC_FID")
+        conn.execute("ALTER TABLE t DROP COLUMN IF EXISTS OGC_FID")  # absent si `id` entier
         conn.execute(f"COPY t TO '{out_path}' WITH (FORMAT GDAL, DRIVER 'GPKG', SRS 'EPSG:4326')")
         return out_path.read_bytes()
 
@@ -155,7 +178,7 @@ def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnec
 def _frame(features: list[dict[str, Any]]) -> Any:  # GeoDataFrame (geopandas sans stubs)
     import geopandas as gpd
 
-    clean = json.loads(json.dumps(features, default=_json_default))  # dates/Decimal -> JSON
+    clean = json.loads(json.dumps(_with_id_property(features), default=_json_default))
     if not clean:  # from_features([]) n'a pas de colonne géométrie : CRS impossible
         return gpd.GeoDataFrame(geometry=[], crs="EPSG:4326")
     return gpd.GeoDataFrame.from_features(clean, crs="EPSG:4326")
@@ -249,9 +272,11 @@ class StreamingFeatureWriter:
 
 def _rows_with_wkt(features: list[dict[str, Any]], force: bool = False) -> list[dict[str, Any]]:
     """P29.07 : CSV/XLSX portent la géométrie en WKT (colonne `geometry`, ou
-    `geometry_wkt` si une propriété porte déjà ce nom) au lieu de la perdre."""
+    `geometry_wkt` si une propriété porte déjà ce nom) au lieu de la perdre ; #334 : la
+    clé primaire en première colonne (`_with_id_property`)."""
     from shapely.geometry import shape
 
+    features = _with_id_property(features)
     if not force and not any(f.get("geometry") for f in features):
         return [f.get("properties") or {} for f in features]
     taken = any("geometry" in (f.get("properties") or {}) for f in features)

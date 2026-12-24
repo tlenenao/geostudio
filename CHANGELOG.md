@@ -39,6 +39,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No hard-coded styles (UI overhaul T16)**: ESLint rule `geostudio/no-literal-style` rejects literal
   colours, radii, shadows, fonts and durations in `style={{…}}`.
 
+### Fixed
+
+- **Entity exports keep the primary key (#334)**: CSV, XLSX, GeoPackage, GeoParquet, FlatGeobuf and
+  PMTiles exports (synchronous, background job, ArcGIS dataset export, map GeoPackage) now carry the
+  feature's primary key as their **first column**, named `id` — or `feature_id` (then `feature_id_2`…)
+  when a non-key property is already called `id`. File contract change: CSV/XLSX columns shift by one;
+  consumers reading by header are unaffected. GeoJSON is unchanged (top-level `id`). No API change.
+
 ## [0.6.0] - 2026-12-24
 
 **Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
