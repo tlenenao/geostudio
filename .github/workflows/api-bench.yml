@@ -1,0 +1,78 @@
+name: API bench
+
+# T2.3 / G6 : latence p95 de 6 routes chaudes (catalogue, features, tuiles, agrégats, export,
+# GetFeatureInfo) sur la stack de fumée réelle, budgets dans scripts/ci/api-bench-budgets.json.
+# Même stack et mêmes conteneurs que le job `stack-smoke` de ci.yml (scripts/ci/stack-smoke.sh
+# amorce les données). Budget franchi = workflow rouge. Dispatch seulement, budgets à confirmer.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: api-bench
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      # ponytail: .env copié du job stack-smoke de ci.yml ; à factoriser en action composite quand
+      # ce workflow sera promu dans ci.yml.
+      - name: Écrit le .env de la stack de fumée
+        run: |
+          cat > .env <<EOF
+          PG_PASSWORD=ci-postgres-password
+          PG_APP_PASSWORD=ciapppassword
+          PG_MIGRATOR_PASSWORD=cimigratorpassword
+          PG_CDC_PASSWORD=cicdcpassword
+          PG_MONITOR_PASSWORD=cimonitorpassword
+          KC_DB_PASSWORD=cikeycloakdbpassword
+          MINIO_USER=ci-minio-user
+          MINIO_PASSWORD=ci-minio-password
+          MINIO_APP_PASSWORD=ciminioapppassword
+          MINIO_EXPORT_PASSWORD=ciminioexportpassword
+          MINIO_CDC_PASSWORD=ciminiocdcpassword
+          MINIO_TITILER_PASSWORD=ciminiotitilerpassword
+          KC_PASSWORD=ci-keycloak-password
+          CORE_AUTH_MODE=mock
+          CORE_ENV=development
+          CORE_SECRETS_MASTER_KEY=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+          CORE_ETL_ENABLED=true
+          CORE_APPEXPORT_ENABLED=true
+          CORE_SHARE_LINK_TOKEN_SECRET=ci-share-link-secret-0123456789abcdef
+          CORE_EXPORT_TOKEN_SECRET=ci-export-token-secret-0123456789abcdef
+          S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
+          CORE_LLM_PROVIDER=
+          GEOSTUDIO_VERSION=dev
+          COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+          EOF
+      - name: Build et démarrage
+        run: |
+          docker compose build core worker etl-worker cdc-worker shell
+          docker compose up -d core worker etl-worker cdc-worker shell
+      - name: Runtime d'export d'app (one-shot, profil appexport)
+        run: docker compose --profile appexport run --rm appexport-runtime-builder
+      - uses: ./.github/actions/docker-mirror/logout
+      - name: Fumée puis latences p95
+        run: scripts/ci/api-bench.sh api-bench.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: api-bench
+          path: api-bench.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Journaux des services en cas d'échec
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail=200 core worker etl-worker cdc-worker shell minio
