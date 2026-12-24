@@ -75,7 +75,7 @@ export const secretsEn: Record<keyof typeof secrets, string> = {
   "secretParamSelect.accountKeyLabel": "Account key",
   "secretParamSelect.accountKeyPlaceholder": "Azure account key",
   "secretParamSelect.serviceAccountInfoLabel": "Service account JSON",
-  "secretParamSelect.serviceAccountInfoPlaceholder": '{"type": "service_account", …}',
+  "secretParamSelect.serviceAccountInfoPlaceholder": '{ "client_email": "…", … }',
   "secretParamSelect.serviceAccountInfoInvalid": "Invalid JSON.",
   "secretParamSelect.cancelButton": "Cancel",
   "secretParamSelect.createButton": "Create",

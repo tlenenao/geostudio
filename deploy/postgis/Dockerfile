@@ -7,7 +7,20 @@
 # postgresql-16-wal2json (SP-11a, décodage JSON du flux de réplication
 # logique — pas de protocole binaire pgoutput à implémenter côté client) —
 # tous les quatre publiés en arm64 sur bookworm-pgdg (vérifié).
+# SEC-11 : le gosu de l'image postgres:16-bookworm (1.20, go1.24.6) porte CVE-2025-68121 (stdlib
+# crypto/tls, corrigé en Go 1.24.13+/1.26) et l'image amont à jour l'embarque encore. On recompile
+# gosu 1.20 (même source, commit épinglé) avec la toolchain Go de l'image golang ci-dessous.
+FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS gosu
+ARG TARGETARCH
+ARG GOSU_COMMIT=29b939aa5bd4dc588af765b8248f6e39150d2565
+RUN git clone --depth 1 --branch 1.20 https://github.com/tianon/gosu /src \
+    && cd /src \
+    && test "$(git rev-parse HEAD)" = "${GOSU_COMMIT}" \
+    && CGO_ENABLED=0 GOARCH="${TARGETARCH}" go build -trimpath -ldflags '-d -w' -o /out/gosu .
+
 FROM postgres:16-bookworm@sha256:d81f7b51697014367236d07ec58b54153fc28f828b72bf247fe5c7487520bcb0
+
+COPY --from=gosu /out/gosu /usr/local/bin/gosu
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
