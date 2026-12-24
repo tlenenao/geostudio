@@ -40,6 +40,7 @@ router = APIRouter()
 TMS = "WebMercatorQuad"
 TMS_URI = "http://www.opengis.net/def/tilematrixset/OGC/1.0/WebMercatorQuad"
 XML = "text/xml; charset=utf-8"
+XML_APP = "application/xml; charset=utf-8"
 # AUD-155 : GetFeature anonyme (count exact de `hits`, filtre CQL) borné comme le rendu WMS.
 STATEMENT_TIMEOUT_MS = 5000
 
@@ -191,7 +192,7 @@ def _capabilities(request: Request, session, user) -> Response:
     )
     cols = [c for c in cols if c.ows_enabled and c.geometry_column and wfs.NCNAME.match(c.id)]
     base = f"{str(request.base_url).rstrip('/')}/v1/ows/wfs"
-    return _xml(wfs.capabilities(base, "GeoStudio WFS", cols), media="application/xml")
+    return _xml(wfs.capabilities(base, "GeoStudio WFS", cols), media=XML_APP)
 
 
 def _describe(q, session, user, guest, introspect, masked) -> Response:
@@ -202,7 +203,7 @@ def _describe(q, session, user, guest, introspect, masked) -> Response:
         if unmask_for_owner(masked, user, col):
             info = hide_sensitive_columns(info, col.sensitive_fields)
         items.append((col.id, info))
-    return _xml(wfs.describe_feature_type(items), media="application/xml")
+    return _xml(wfs.describe_feature_type(items), media=XML_APP)
 
 
 def _get_feature(request, q, session, user, guest, introspect, repo, rls, masked) -> Response:
@@ -291,7 +292,7 @@ def _get_feature(request, q, session, user, guest, introspect, repo, rls, masked
         swap=latlon,
         next_url=_next_url(request, start + count, count) if more else None,
     )
-    return _xml(xml, media="application/gml+xml; version=3.2")
+    return _xml(xml, media="application/gml+xml; version=3.2; charset=utf-8")
 
 
 # --- OGC API Tiles ---------------------------------------------------------

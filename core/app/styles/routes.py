@@ -38,7 +38,7 @@ def export_sld(body: SldExportBody, _user: User = Depends(get_current_user)) -> 
     xml = style_to_sld(style, layer_name=body.name, title=body.title)
     return Response(
         content=xml,
-        media_type="application/vnd.ogc.sld+xml",
+        media_type="application/vnd.ogc.sld+xml; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="style.sld"'},
     )
 

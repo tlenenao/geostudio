@@ -190,3 +190,9 @@ def test_step_ignores_open_lower_bound_after_first_and_duplicate_thresholds():
     ]
     expr = rules_to_paint(parsed, "polygon", [])["fill-color"]
     assert expr == ["step", ["to-number", ["get", "n"]], "#111111", 10, "#333333"]
+
+
+def test_sld_export_declares_utf8(client):
+    r = client.post("/v1/styles/sld", json={"geometryKind": "polygon"})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/vnd.ogc.sld+xml; charset=utf-8"
