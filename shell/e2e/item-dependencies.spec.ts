@@ -97,12 +97,21 @@ test("corrige toutes les incohérences après confirmation", async ({ page }) =>
   await expect(
     panel.getByText("« Carte chantiers » n'est pas visible pour les visiteurs anonymes."),
   ).toBeVisible();
+  // Aucune correction n'est envoyée tant que l'utilisateur n'a pas confirmé.
+  expect(state.posted).toHaveLength(0);
+  // Audit axe de l'état peuplé (incohérences listées), pas seulement de l'état vide final.
+  const populatedAxe = await new AxeBuilder({ page })
+    .include("section[aria-labelledby]:has(> h2)")
+    .analyze();
+  expect(populatedAxe.violations).toEqual([]);
   await panel.getByRole("button", { name: "Tout corriger (2)" }).click();
+  expect(state.posted).toHaveLength(0);
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByText("Publier « Carte chantiers » (visiteurs anonymes)")).toBeVisible();
   await expect(dialog.getByText(/Retirer la référence zz/)).toBeVisible();
   await dialog.getByRole("button", { name: "Appliquer" }).click();
   await expect(panel.getByText("Aucune incohérence de dépendances.")).toBeVisible();
+  expect(state.posted).toHaveLength(1);
   expect(state.posted).toEqual([["grant:item:m1:anonymous", "unref:item:1:zz"]]);
   // Audit borné au panneau : les violations connues du chrome sont gérées par les exclusions de
   // a11y-audit.spec.ts, pas ici.
