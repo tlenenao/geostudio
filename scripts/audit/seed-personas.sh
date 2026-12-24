@@ -19,14 +19,8 @@
 # 892625a2f et gardée par core/tests/test_users_first_login_concurrency.py.
 # Idempotent : un utilisateur existant est conservé, son mot de passe réaffirmé.
 #
-# LIMITE CONNUE (S05/REV-419) : le cœur refuse tout administrateur, ou rôle porteur d'un
-# privilège d'administration, dont le jeton ne porte pas `amr` otp (403 second_factor_required).
-# audit-admin n'a pas d'OTP enrôlé : ses parcours, navigateur (loginOidc) comme API (grant
-# password sur geostudio-e2e, j04/j08/j11), échouent tant que ne sont pas faits (1) un OTP à
-# secret connu enrôlé ici pour audit-admin, (2) une référence `otp` sur l'exécution
-# direct-grant-validate-otp du flux « direct grant », (3) le code TOTP saisi par
-# shell/e2e/journeys/_fixtures/env.ts (formulaire OTP) et passé en `totp` au grant password.
-# Suivi : .superpowers/sdd/plan-B-owner-actions.md (S05).
+# S05/REV-419 : audit-admin a un OTP à secret connu (le cœur refuse un administrateur sans
+# `amr` otp) ; voir plus bas.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a; . ./.env; set +a
@@ -100,13 +94,49 @@ dast_client geostudio-dast-short 2 "$AUD_MAPPER"
 
 sub_of() { $K get users -r geostudio -q exact=true -q "username=$1" --fields id --format csv --noquotes | tr -d '\r'; }
 
+# Repris par shell/e2e/journeys/_fixtures/env.ts et scripts/ci/dast_oidc_probes.py
+# (concordance gardée par core/tests/test_dast_oidc.py).
+AUDIT_PASSWORD='Demo1234!Audit-15'  # politique du realm : 15 caractères min. (REV-418)
+AUDIT_OTP_SECRET="geostudio-audit-admin-otp"
+
+# Les quatre personas en un partialImport OVERWRITE : un utilisateur existant garde son id (le
+# sub de CORE_ADMIN_SUBS/CORE_ANALYST_SUBS ne change pas), ses identifiants sont réaffirmés sans
+# passer par set-password, que passwordHistory(3) refuse dès le 2e passage. S05/REV-419 : le
+# cœur refuse un administrateur sans `amr` otp ; audit-admin reçoit donc un OTP à secret connu
+# (clé HMAC = octets du secret, comme un enrôlement Keycloak), saisi par loginOidc et passé en
+# `totp` aux grants password. Aucune route d'administration n'ajoute un credential OTP.
+# Vérifié sur Keycloak 26.8.2.
+persona_json() {  # $1 username, $2 id existant ou vide, $3 secret OTP ou vide
+  jq -nc --arg u "$1" --arg id "$2" --arg pw "$AUDIT_PASSWORD" --arg otp "$3" '
+    {username: $u, enabled: true, email: "\($u)@audit.local", emailVerified: true,
+     firstName: "Audit", lastName: $u,
+     credentials: ([{type: "password", value: $pw, temporary: false}]
+       + if $otp == "" then [] else [{type: "otp", userLabel: "audit",
+           secretData: ({value: $otp} | tojson),
+           credentialData: ({subType: "totp", digits: 6, counter: 0, period: 30,
+                             algorithm: "HmacSHA1"} | tojson)}] end)}
+    + if $id == "" then {} else {id: $id} end'
+}
+users=""
 for u in audit-admin audit-creator audit-analyst audit-reader; do
-  if [ -z "$(sub_of "$u")" ]; then
-    $K create users -r geostudio -s "username=$u" -s enabled=true \
-      -s "email=$u@audit.local" -s emailVerified=true -s firstName=Audit -s "lastName=$u"
-  fi
-  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!Audit-15'  # politique du realm : 15 caractères min. (REV-418)
+  otp=""; [ "$u" = audit-admin ] && otp="$AUDIT_OTP_SECRET"
+  users="$users$(persona_json "$u" "$(sub_of "$u")" "$otp")"
 done
+import="$(printf '%s' "$users" | jq -sc '{ifResourceExists: "OVERWRITE", users: .}')"
+printf '%s' "$import" | $K create partialImport -r geostudio -f - >/dev/null
+# Le grant password ne met `amr` otp dans le jeton que si son exécution OTP porte la
+# référence `otp` (le formulaire navigateur la porte déjà dans le realm livré).
+dg_otp() { $K get "authentication/flows/direct%20grant/executions" -r geostudio \
+  | jq -r ".[] | select(.providerId == \"direct-grant-validate-otp\") | .$1 // empty"; }
+if [ -z "$(dg_otp authenticationConfig)" ]; then
+  exec_id="$(dg_otp id)"  # hors du pipe : `compose exec` y avalerait l'entrée de `create`
+  echo '{"alias":"audit-direct-grant-otp-amr","config":{"default.reference.value":"otp"}}' \
+    | $K create "authentication/executions/${exec_id}/config" -r geostudio -f - >/dev/null
+fi
+# Un code TOTP ne sert qu'une fois par défaut : parcours (3 workers) et sondes DAST obtiennent
+# plusieurs jetons audit-admin dans la même fenêtre de 30 s. Stack d'audit seulement : le
+# realm livré garde otpPolicyCodeReusable=false.
+$K update realms/geostudio -s otpPolicyCodeReusable=true
 
 ADMIN_SUB=$(sub_of audit-admin); ANALYST_SUB=$(sub_of audit-analyst)
 if [ -z "$ADMIN_SUB" ] || [ -z "$ANALYST_SUB" ]; then
