@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Variable, VariableType } from "../api/types";
 import { t } from "../i18n";
 import { Button } from "../ui/kit/Button";
-import "../i18n/domains/widgets";
+import "../i18n/domains/builderPanels";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Input } from "../ui/kit/Input";
 import { Checkbox } from "../ui/kit/Checkbox";

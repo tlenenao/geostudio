@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { qk } from "../api/queryKeys";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
@@ -89,7 +90,7 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
       // Amorce le cache que LayersPanel.tsx lit sous la même clé
       // (useFeatureLayerGeoJson) : ouvrir tout de suite le panneau de
       // symbologie de cette couche ne refait pas ce fetch.
-      queryClient.setQueryData(["feature-geojson", url], fc);
+      queryClient.setQueryData(qk.featureGeojson(url), fc);
     } catch {
       // L'URL est ajoutée quand même : la même URL, si elle échoue ici
       // (CORS, en-têtes différents...), échouera de la même façon pour

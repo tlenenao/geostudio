@@ -11,6 +11,9 @@ import type { map } from "./domains/map";
 import type { misc } from "./domains/misc";
 import type { secrets } from "./domains/secrets";
 import type { widgets } from "./domains/widgets";
+import type { widgetForm } from "./domains/widgetForm";
+import type { builderPanels } from "./domains/builderPanels";
+import type { exportPrint } from "./domains/exportPrint";
 
 export type MessageKey =
   | keyof typeof fr
@@ -22,7 +25,10 @@ export type MessageKey =
   | keyof typeof map
   | keyof typeof misc
   | keyof typeof secrets
-  | keyof typeof widgets;
+  | keyof typeof widgets
+  | keyof typeof widgetForm
+  | keyof typeof builderPanels
+  | keyof typeof exportPrint;
 
 // Noyau (chemin de démarrage) + domaines enregistrés par leurs consommateurs
 // (REV-307 b : le catalogue n'est plus tout entier dans le chunk d'entrée).

@@ -29,7 +29,7 @@ export function useItemFacets(
 ) {
   const client = useItemClientInternal();
   return useQuery<ItemFacets>({
-    queryKey: ["item-facets", params],
+    queryKey: qk.itemFacets(params),
     queryFn: () => client.getItemFacets(params),
     placeholderData: keepPreviousData,
     enabled: opts?.enabled ?? true,
@@ -48,7 +48,7 @@ export function useItem(pk: string, options?: { enabled?: boolean }) {
 export function useInstanceInfo() {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["instance"],
+    queryKey: qk.instance(),
     // Garde défensive identique à useActiveExtensions ci-dessous : un
     // ItemClient de test qui n'implémente pas encore la méthode (mocks
     // Partial<ItemClient>) résout silencieusement à { readOnly: false }
@@ -127,14 +127,14 @@ export function useUpdateItem(pk: string) {
     onMutate: async (patch: UpdatePatch) => {
       await queryClient.cancelQueries({ queryKey: qk.item(pk) });
       await queryClient.cancelQueries({ queryKey: qk.items() });
-      const prevItem = queryClient.getQueryData<Item>(["item", pk]);
+      const prevItem = queryClient.getQueryData<Item>(qk.item(pk));
       const prevLists = queryClient.getQueriesData<ItemPage>({ queryKey: qk.items() });
       const merge = (i: Item): Item => ({
         ...i,
         ...(patch.title !== undefined ? { title: patch.title } : {}),
         ...(patch.abstract !== undefined ? { abstract: patch.abstract } : {}),
       });
-      queryClient.setQueryData<Item>(["item", pk], (old) => (old ? merge(old) : old));
+      queryClient.setQueryData<Item>(qk.item(pk), (old) => (old ? merge(old) : old));
       queryClient.setQueriesData<ItemPage>({ queryKey: qk.items() }, (old) =>
         old ? { ...old, items: old.items.map((i) => (i.pk === pk ? merge(i) : i)) } : old,
       );
@@ -142,7 +142,7 @@ export function useUpdateItem(pk: string) {
     },
     onError: (_err, _patch, ctx) => {
       if (ctx) {
-        queryClient.setQueryData(["item", pk], ctx.prevItem);
+        queryClient.setQueryData(qk.item(pk), ctx.prevItem);
         ctx.prevLists.forEach(([key, data]) => queryClient.setQueryData(key, data));
       }
     },
@@ -168,7 +168,7 @@ export function useUploadThumbnail(pk: string) {
 export function useGroups(options?: { enabled?: boolean; q?: string }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["groups", options?.q ?? ""],
+    queryKey: qk.groups(options?.q ?? ""),
     queryFn: () => client.listGroups(options?.q),
     enabled: options?.enabled ?? true,
   });
@@ -180,7 +180,7 @@ export function useCreateGroup() {
   return useMutation({
     mutationFn: (name: string) => client.createGroup(name),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["groups"] });
+      void queryClient.invalidateQueries({ queryKey: qk.groups() });
     },
   });
 }
@@ -196,7 +196,7 @@ export function useAddGroupMember() {
 export function useGroupMembers(groupId: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["groupMembers", groupId],
+    queryKey: qk.groupMembers(groupId),
     queryFn: () => client.listGroupMembers(groupId),
     enabled: options?.enabled ?? true,
   });
@@ -208,7 +208,7 @@ export function useRemoveGroupMember(groupId: string) {
   return useMutation({
     mutationFn: (userId: string) => client.removeGroupMember(groupId, userId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["groupMembers", groupId] });
+      void queryClient.invalidateQueries({ queryKey: qk.groupMembers(groupId) });
     },
   });
 }
@@ -219,7 +219,7 @@ export function useRenameGroup(groupId: string) {
   return useMutation({
     mutationFn: (name: string) => client.renameGroup(groupId, name),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["groups"] });
+      void queryClient.invalidateQueries({ queryKey: qk.groups() });
     },
   });
 }
@@ -230,8 +230,8 @@ export function useDeleteGroup(groupId: string) {
   return useMutation({
     mutationFn: () => client.deleteGroup(groupId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["groups"] });
-      void queryClient.invalidateQueries({ queryKey: ["sharing"] });
+      void queryClient.invalidateQueries({ queryKey: qk.groups() });
+      void queryClient.invalidateQueries({ queryKey: qk.sharing() });
     },
   });
 }
@@ -239,7 +239,7 @@ export function useDeleteGroup(groupId: string) {
 export function useGroupClaimMappings() {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["group-claim-mappings"],
+    queryKey: qk.groupClaimMappings(),
     queryFn: () => client.listGroupClaimMappings(),
   });
 }
@@ -250,7 +250,7 @@ export function useCreateGroupClaimMapping() {
   return useMutation({
     mutationFn: (v: { groupId: string; claimValue: string }) =>
       client.createGroupClaimMapping(v.groupId, v.claimValue),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["group-claim-mappings"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.groupClaimMappings() }),
   });
 }
 
@@ -259,7 +259,7 @@ export function useDeleteGroupClaimMapping() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (mappingId: string) => client.deleteGroupClaimMapping(mappingId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["group-claim-mappings"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.groupClaimMappings() }),
   });
 }
 
@@ -267,7 +267,7 @@ export function useDeleteGroupClaimMapping() {
 export function useUserDirectory(q: string) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["userDirectory", q],
+    queryKey: qk.userDirectory(q),
     queryFn: () => client.searchUserDirectory(q),
     enabled: q.trim().length >= 2,
   });
@@ -276,7 +276,7 @@ export function useUserDirectory(q: string) {
 export function useSharing(pk: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["sharing", pk],
+    queryKey: qk.sharing(pk),
     queryFn: () => client.getSharing(pk),
     enabled: options?.enabled ?? true,
   });
@@ -288,7 +288,7 @@ export function useSetSharing(pk: string) {
   return useMutation({
     mutationFn: (sharing: Sharing) => client.setSharing(pk, sharing),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["sharing", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.sharing(pk) });
       void queryClient.invalidateQueries({ queryKey: qk.dependencies() });
       void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
@@ -298,7 +298,7 @@ export function useSetSharing(pk: string) {
 export function useShareLinks(itemId: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["shareLinks", itemId],
+    queryKey: qk.shareLinks(itemId),
     queryFn: () => client.listShareLinks(itemId),
     enabled: options?.enabled ?? true,
   });
@@ -311,7 +311,7 @@ export function useCreateShareLink(itemId: string) {
     mutationFn: (v: { ttlDays: number; allowedOrigins?: string[] }) =>
       client.createShareLink(itemId, v.ttlDays, v.allowedOrigins),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["shareLinks", itemId] });
+      void queryClient.invalidateQueries({ queryKey: qk.shareLinks(itemId) });
     },
   });
 }
@@ -322,7 +322,7 @@ export function useRevokeShareLink(itemId: string) {
   return useMutation({
     mutationFn: (linkId: string) => client.revokeShareLink(itemId, linkId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["shareLinks", itemId] });
+      void queryClient.invalidateQueries({ queryKey: qk.shareLinks(itemId) });
     },
   });
 }
@@ -341,7 +341,7 @@ export function useCreateBookmark() {
 export function useMetadataCatalog() {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["metadata-catalog"],
+    queryKey: qk.metadataCatalog(),
     queryFn: () => client.getMetadataCatalog(),
     staleTime: Infinity, // catalogue statique côté cœur, jamais invalidé
   });

@@ -15,13 +15,11 @@ import type {
   PipelineRun,
 } from "../api/types";
 import { OWNER_PERMISSIONS } from "../auth/permissions";
-import { partialItemClient } from "../api/partialItemClient";
+import { partialItemClient, unsupported } from "../api/partialItemClient";
 import { t } from "../i18n";
 import "../i18n/domains/misc";
 
-function unsupported<T = never>(): Promise<T> {
-  return Promise.reject(new Error(t("desktop.unsupported")));
-}
+const unsupportedMessage = () => t("desktop.unsupported");
 
 export function createDesktopItemClient(connection: {
   baseUrl: string;
@@ -125,7 +123,7 @@ export function createDesktopItemClient(connection: {
       ): Promise<Record<string, unknown>[]> {
         if (pk === null) {
           // Le sidecar stocke les pipelines par item : pas d'aperçu avant enregistrement.
-          return unsupported();
+          return unsupported(unsupportedMessage);
         }
         return sidecarFetch<Record<string, unknown>[]>(
           "POST",
@@ -202,6 +200,6 @@ export function createDesktopItemClient(connection: {
       // getShareLinkToken?() est réservé à l'ItemClient de la page /embed —
       // omis pour la même raison.
     },
-    () => t("desktop.unsupported"),
+    unsupportedMessage,
   );
 }

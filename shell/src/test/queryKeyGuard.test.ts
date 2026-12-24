@@ -14,11 +14,14 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// `queryKey: [` et les clés en position getQueryData/setQueryData (REV-581 : la garde ne les voyait pas).
+const LITERAL = /queryKey: \[|(?:get|set)QueryData(?:<[^>()]*>)?\(\s*\[/g;
+
 function counts(): Record<string, number> {
   const out: Record<string, number> = {};
   for (const f of walk("src")) {
     if (f === "src/api/queryKeys.ts") continue;
-    const n = (readFileSync(f, "utf8").match(/queryKey: \[/g) ?? []).length;
+    const n = (readFileSync(f, "utf8").match(LITERAL) ?? []).length;
     if (n > 0) out[f] = n;
   }
   return out;

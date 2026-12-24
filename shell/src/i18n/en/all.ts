@@ -10,6 +10,9 @@ import { lookEn } from "./look";
 import { miscEn } from "./misc";
 import { widgetsEn } from "./widgets";
 import { chartEn } from "./chart";
+import { widgetFormEn } from "./widgetForm";
+import { builderPanelsEn } from "./builderPanels";
+import { exportPrintEn } from "./exportPrint";
 
 export const enMessages: Record<string, string> = {
   ...coreEn,
@@ -22,4 +25,7 @@ export const enMessages: Record<string, string> = {
   ...miscEn,
   ...widgetsEn,
   ...chartEn,
+  ...widgetFormEn,
+  ...builderPanelsEn,
+  ...exportPrintEn,
 };

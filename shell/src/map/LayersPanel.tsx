@@ -38,7 +38,7 @@ function useFeatureLayerGeoJson(layer: Extract<MapLayer, { kind: "vector" | "fea
   const client = useItemClient();
   const url = layer.kind === "feature" ? layer.url : undefined;
   return useQuery({
-    queryKey: ["feature-geojson", url],
+    queryKey: qk.featureGeojson(url),
     queryFn: () => fetchFeatureCollection(client, url!),
     enabled: Boolean(url),
   });

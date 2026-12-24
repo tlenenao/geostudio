@@ -259,12 +259,17 @@ export const _optionalMarksMatch: Equal<MarkedOptional, OptionalKeys<ItemClient>
 
 const KINDS: Readonly<Record<string, "method" | "optional">> = ITEM_CLIENT_METHODS;
 
+/** Rejet traduit d'une opération non fournie (repli unique : proxy ci-dessous et cas partiels d'une méthode fournie). */
+export function unsupported<T = never>(message: () => string): Promise<T> {
+  return Promise.reject(new Error(message()));
+}
+
 export function partialItemClient(impl: PartialItemClientImpl, message: () => string): ItemClient {
   return new Proxy(impl as ItemClient, {
     get(target, key, receiver) {
       if (Reflect.has(target, key)) return Reflect.get(target, key, receiver);
       if (typeof key !== "string" || KINDS[key] !== "method") return undefined;
-      return () => Promise.reject(new Error(message()));
+      return () => unsupported(message);
     },
   });
 }

@@ -39,7 +39,15 @@ export function exportedTypeNames(srcs) {
 
 // « Vérifié » = importé de ./types ET utilisé comme premier argument d'une assertion générique (Received<X,…>, Sent<X,…>, Equal<X,…>, AssertAssignable<X,…>) dans le même fichier.
 export function verifiedTypes(src) {
-  const asserted = new Set([...src.matchAll(/\b[A-Z]\w*<\s*(\w+)\s*,/g)].map((m) => m[1]));
+  // Seuls les alias d'assertion comptent (un `Record<X,` ou `Array<X,` n'est pas une preuve) ; `Omit<X,` est
+  // transparent (champ d'en-tête retiré du corps).
+  const asserted = new Set(
+    [
+      ...src.matchAll(
+        /\b(?:Received|Sent|SentValue|SentKeys|Equal|AssertAssignable)<\s*(?:Omit<\s*)?(\w+)\s*,/g,
+      ),
+    ].map((m) => m[1]),
+  );
   const out = [];
   for (const m of src.matchAll(/import type \{([^}]+)\} from "\.\/types"/g))
     for (const n of m[1].split(",")) if (n.trim() && asserted.has(n.trim())) out.push(n.trim());

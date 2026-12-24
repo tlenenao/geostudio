@@ -6,7 +6,7 @@ import { Button } from "../../ui/kit/Button";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 import { Input } from "../../ui/kit/Input";
 import { Textarea } from "../../ui/kit/Textarea";
-import "../../i18n/domains/widgets";
+import "../../i18n/domains/exportPrint";
 import { Checkbox } from "../../ui/kit/Checkbox";
 import { FileInput } from "../../ui/kit/FileInput";
 

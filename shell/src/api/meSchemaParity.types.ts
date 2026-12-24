@@ -30,11 +30,9 @@ type RoleSummarySchema = components["schemas"]["RoleSummary"];
 // `Me.capabilities` réutilise volontairement `InstanceInfo` plutôt que
 // `MeCapabilitiesSchema` (GAP-65 1/3) — comparées séparément ci-dessous,
 // donc omises ici pour comparer le reste des champs à l'identique.
-type MeWithoutNestedTypes = Omit<Me, "capabilities" | "role">;
-type MeResponseSchemaWithoutNestedTypes = Omit<MeResponseSchema, "capabilities" | "role">;
-
+// (`Equal<Omit<Me, …>` en ligne : check-dto-parity ne compte que les assertions, pas un alias `Omit`.)
 export type _AssertMeResponseShapeMatchesGeneratedSchema = AssertTrue<
-  Equal<MeWithoutNestedTypes, MeResponseSchemaWithoutNestedTypes>
+  Equal<Omit<Me, "capabilities" | "role">, Omit<MeResponseSchema, "capabilities" | "role">>
 >;
 
 export type _AssertMeCapabilitiesMatchesInstanceInfo = AssertTrue<

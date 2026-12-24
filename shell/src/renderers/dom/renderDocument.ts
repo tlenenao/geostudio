@@ -15,6 +15,7 @@ import {
 } from "../../builder/widgets/form/formLogic";
 import { plural, t, type MessageKey } from "../../i18n";
 import "../../i18n/domains/widgets";
+import "../../i18n/domains/widgetForm";
 import { formatNumber } from "../../lib/format";
 import { el, status } from "./nodes";
 import { renderChart, renderMap } from "./visual";
