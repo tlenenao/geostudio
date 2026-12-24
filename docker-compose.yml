@@ -1117,7 +1117,7 @@ services:
   # défaut du collecteur embarqué (pas de fusion partielle) et lui ajoute
   # le scraping Prometheus de postgres-exporter (cf. Task 2).
   otel-lgtm:
-    image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
+    image: grafana/otel-lgtm:0.43.0@sha256:6e5adca86c16a083ab3b0b64a2b023e0edf2ab4aafd2135482fabc2e0e443de2
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -1179,7 +1179,7 @@ services:
       - traefik.http.services.grafana.loadbalancer.server.port=3000
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -1254,7 +1254,7 @@ services:
   # ─── Auth ──────────────────────────────────────────────
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    image: quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     mem_limit: ${KEYCLOAK_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${KEYCLOAK_CPUS:-1}
@@ -1396,7 +1396,7 @@ services:
     # problème. v3.7.13 vérifiée empiriquement (déploiement Proxmox réel,
     # 2026-09-19) : provider Docker fonctionnel, aucune régression sur
     # providers.file/ACME/entrypoints (mêmes flags, syntaxe inchangée).
-    image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
+    image: traefik:v3.8.2@sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false

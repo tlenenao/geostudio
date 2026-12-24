@@ -352,7 +352,7 @@ services:
     # `docker image inspect`, 0.3.0) : tout à 0 sauf EVENTS/PING/VERSION ;
     # CONTAINERS=1 est le strict nécessaire au provider Docker de Traefik.
     # Aucun port publié : joignable sur gis-net uniquement.
-    image: tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     environment:
       CONTAINERS: "1"
       POST: "0"
