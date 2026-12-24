@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 import celpy
 from celpy.celparser import CELParseError
 
-from app.configs.schemas import BuilderConfig, LayoutItem, MapConfig
+from app.configs.schemas import APP_LOOKS, BuilderConfig, LayoutItem, MapConfig
 from app.configs.widget_props import widget_props_errors
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -217,6 +217,8 @@ def document_warnings(config: BuilderConfig) -> list[str]:
     errs += _widget_href_errors(config.model_dump(mode="json"))
     if config.map is not None:
         errs += _map_errors(config.map)
+    if config.look is not None and config.look not in APP_LOOKS:
+        errs.append(f"look: unknown look '{config.look}'")
     return errs
 
 

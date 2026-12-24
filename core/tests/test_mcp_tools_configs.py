@@ -294,3 +294,23 @@ def test_get_app_config_lists_explicit_pages(app_client):
     assert result["effectivePages"] == [
         {"id": "p1", "name": "A", "implicit": False, "layoutPath": "config.pages[0].layout"}
     ]
+
+
+def test_save_app_config_validates_the_app_look(app_client):
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    body = _config_body(widget="table")
+
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client,
+            "save_app_config",
+            {"itemId": item_id, "config": {**body, "look": "aurore"}, "expectedVersion": 1},
+        )
+        assert "unknown look 'aurore'" in error_text
+        result = call_tool(
+            app_client,
+            "save_app_config",
+            {"itemId": item_id, "config": {**body, "look": "nordique"}, "expectedVersion": 1},
+        )
+
+    assert result["config"]["look"] == "nordique"

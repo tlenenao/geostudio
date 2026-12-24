@@ -2226,6 +2226,25 @@
               }
             ]
           },
+          "look": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bento",
+                  "nordique",
+                  "terroir",
+                  "geostudio",
+                  "tenant"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Look de l'app (palette et forme), appliqu\u00e9 \u00e0 sa seule toile ; `tenant` = marque blanche du tenant. Absent : th\u00e8me d'auteur sur le look de l'utilisateur.",
+            "title": "Look"
+          },
           "map": {
             "anyOf": [
               {
