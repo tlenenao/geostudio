@@ -78,6 +78,7 @@ def core_table_names() -> frozenset[str]:
     from app.history import models as history_models  # noqa: F401
     from app.ingestion import models as ingestion_models  # noqa: F401
     from app.items import models as items_models  # noqa: F401
+    from app.looks import models as looks_models  # noqa: F401
     from app.mapicons import models as mapicons_models  # noqa: F401
     from app.notifications import models as notifications_models  # noqa: F401
     from app.outbox import models as outbox_models  # noqa: F401
