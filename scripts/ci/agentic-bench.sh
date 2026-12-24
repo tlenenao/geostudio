@@ -4,7 +4,8 @@
 #   scripts/ci/agentic-bench.sh <label>
 # Entrées par l'environnement (jamais en argument : un secret en argv apparaît dans `ps`) :
 #   BENCH_DATABASE_URL (base JETABLE migrée), BENCH_LLM_API_URL, BENCH_LLM_MODEL,
-#   [BENCH_LLM_API_KEY], [BENCH_LLM_ALLOW_PRIVATE=1], [OUT_DIR=.]
+#   [BENCH_LLM_API_KEY], [BENCH_LLM_ALLOW_PRIVATE=1], [BENCH_LLM_PROVIDER=openai|anthropic|…],
+#   [OUT_DIR=.]
 # Écrit $OUT_DIR/<label>.json. Le code de sortie ne porte pas la porte (--floor 0) : elle
 # se calcule sur les deux runs par `agentic_bench.py report`.
 set -euo pipefail

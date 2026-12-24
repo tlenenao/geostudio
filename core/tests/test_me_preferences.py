@@ -80,3 +80,19 @@ def test_overlong_timezone_is_422_not_500_sec_12(env):
     client, _ = env
     response = client.put("/v1/me/preferences", json={"locale": None, "timezone": "a" * 300})
     assert response.status_code == 422, response.text
+
+
+def test_sign_out_sets_the_token_cutoff_and_is_audited(env):
+    """REV-423 : la déconnexion pose la date avant laquelle les jetons sont refusés."""
+    from app.audit.models import AuditLog
+    from app.clock import naive_utcnow
+
+    client, Session = env
+    before = naive_utcnow()
+    assert client.post("/v1/me/sign-out").status_code == 204
+    with Session() as s:
+        user = s.scalar(select(User))
+        assert user.tokens_valid_after is not None
+        assert user.tokens_valid_after.replace(tzinfo=None) >= before
+        actions = s.scalars(select(AuditLog.action)).all()
+        assert "user.sign_out" in actions

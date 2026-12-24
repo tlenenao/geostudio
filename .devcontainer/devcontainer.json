@@ -5,7 +5,7 @@
     "ghcr.io/devcontainers/features/node:1": { "version": "26" },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {}
   },
-  "forwardPorts": [5173, 8200, 5433],
-  "postCreateCommand": "pipx install uv && make setup && make test-db",
+  "forwardPorts": [8300, 5173, 8200, 8180, 5433],
+  "postCreateCommand": "pipx install uv && make dev",
   "customizations": { "vscode": { "extensions": ["charliermarsh.ruff", "dbaeumer.vscode-eslint"] } }
 }

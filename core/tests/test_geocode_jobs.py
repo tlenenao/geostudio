@@ -23,7 +23,8 @@ class FakeGeocoder:
         self.calls.append(q)
         if q.startswith("zzz"):
             return []
-        return [GeocodeResult(label=f"L {q}", lon=2.0, lat=49.0)]
+        score = {"aaa": 0.95, "bbb": 0.6, "ccc": 0.3}.get(q[:3])  # nnn : fournisseur sans score
+        return [GeocodeResult(label=f"L {q}", lon=2.0, lat=49.0, score=score)]
 
 
 @pytest.fixture
@@ -156,3 +157,101 @@ def test_busy_geocoder_failure_stays_readable_other_errors_do_not(env, monkeypat
         errors.append(client.get(f"/v1/geocode/jobs/{job_id}").json()["error"])
     assert "occupé" in errors[0]
     assert errors[1] == INTERNAL_ERROR_MESSAGE
+
+
+def _finished_job(env, addresses):
+    client, deferred, _g, _f = env
+    job_id = client.post("/v1/geocode/jobs", json={"addresses": addresses}).json()["id"]
+    jobs.run_geocode_job(**deferred[-1])
+    return client, job_id
+
+
+def test_quality_report_bands_scores_and_lists_rows_to_review(env):
+    # K06 : score du fournisseur par ligne, bandes fiable/à vérifier/douteux, lignes à revoir.
+    client, job_id = _finished_job(env, ["aaa 1", "bbb 2", "ccc 3", "zzz 4", "nnn 5"])
+    out = client.get(f"/v1/geocode/jobs/{job_id}").json()
+    assert [r["score"] for r in out["results"]] == [0.95, 0.6, 0.3, None, None]
+    assert out["quality"] == {
+        "reliable": 1,
+        "to_check": 1,
+        "doubtful": 1,
+        "unscored": 1,
+        "corrected": 0,
+        "review": [1, 2, 3],
+    }
+    pending = client.post("/v1/geocode/jobs", json={"addresses": ["aaa 9"]}).json()
+    assert pending["quality"] is None  # rapport seulement une fois le lot terminé
+
+
+def test_manual_correction_sets_point_marks_row_and_leaves_review(env):
+    client, job_id = _finished_job(env, ["aaa 1", "zzz 2", "ccc 3"])
+    r = client.patch(
+        f"/v1/geocode/jobs/{job_id}/results/1",
+        json={"lon": 1.5, "lat": 48.5, "label": "Mairie"},
+    )
+    assert r.status_code == 200, r.text
+    row = r.json()["results"][1]
+    assert row == {
+        "address": "zzz 2",
+        "status": "trouvé",
+        "label": "Mairie",
+        "lon": 1.5,
+        "lat": 48.5,
+        "score": None,
+        "corrected": True,
+    }
+    # Sans libellé : on garde l'adresse saisie ; les autres lignes ne bougent pas.
+    r = client.patch(f"/v1/geocode/jobs/{job_id}/results/2", json={"lon": 3.0, "lat": 47.0})
+    out = r.json()
+    assert out["results"][2]["label"] == "ccc 3" and out["results"][2]["corrected"]
+    assert out["results"][0]["label"] == "L aaa 1" and not out["results"][0]["corrected"]
+    assert (out["found"], out["not_found"]) == (3, 0)
+    assert out["quality"]["corrected"] == 2 and out["quality"]["review"] == []
+    assert client.get(f"/v1/geocode/jobs/{job_id}").json() == out
+
+
+def test_correction_is_audited_without_the_address(env):
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    client, job_id = _finished_job(env, ["zzz 1"])
+    client.patch(f"/v1/geocode/jobs/{job_id}/results/0", json={"lon": 1.0, "lat": 2.0})
+    with env[3]() as s:
+        logs = s.scalars(select(AuditLog).where(AuditLog.action == "geocode.correct")).all()
+    assert [(a.object_id, a.payload.get("index")) for a in logs] == [(job_id, 0)]
+    assert "zzz 1" not in str(logs[0].payload)
+
+
+def test_correction_refusals(env):
+    client, job_id = _finished_job(env, ["zzz 1"])
+    base = f"/v1/geocode/jobs/{job_id}/results"
+    assert client.patch(f"{base}/1", json={"lon": 1, "lat": 2}).status_code == 404
+    assert client.patch(f"{base}/0", json={"lon": 200, "lat": 2}).status_code == 422
+    assert client.patch(f"{base}/0", json={"lon": 1, "lat": 2, "label": ""}).status_code == 422
+    assert (
+        client.patch("/v1/geocode/jobs/nope/results/0", json={"lon": 1, "lat": 2}).status_code
+        == 404
+    )
+    pending = client.post("/v1/geocode/jobs", json={"addresses": ["aaa 9"]}).json()["id"]
+    r = client.patch(f"/v1/geocode/jobs/{pending}/results/0", json={"lon": 1, "lat": 2})
+    assert r.status_code == 409 and r.json()["code"] == "geocode_job_not_finished"
+    # Le lot d'un autre utilisateur du tenant est introuvable (en mock, tout jeton = même compte).
+    from app.users.models import User
+
+    with env[3]() as s:
+        job = s.get(GeocodeJob, job_id)
+        alice = s.get(User, job.created_by)
+        s.add(
+            User(
+                id="bob",
+                tenant_id=job.tenant_id,
+                oidc_sub="bob-sub",
+                username="bob",
+                role_id=alice.role_id,
+            )
+        )
+        s.flush()
+        job.created_by = "bob"
+        s.commit()
+    assert client.patch(f"{base}/0", json={"lon": 1, "lat": 2}).status_code == 404

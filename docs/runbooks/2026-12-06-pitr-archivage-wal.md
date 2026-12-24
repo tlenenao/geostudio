@@ -2,7 +2,11 @@
 
 Par défaut (D9) GeoStudio fait un `pg_dump` chiffré par jour : **RPO 24 h**. Pour descendre à
 quelques minutes, activer l'archivage continu du WAL. Option assumée comme telle : non activée
-par l'installeur, non couverte par le drill hebdomadaire.
+par l'installeur. Son drill (O04) tourne chaque semaine à côté de celui de la sauvegarde
+quotidienne (`restore-drill.yml`, job `pitr`) : `scripts/replay/pitr-drill.sh` rejoue la §2
+ci-dessous sur un projet compose jetable (images `edge`, clé age jetable) et échoue si une rangée
+écrite après T survit ou si une rangée antérieure manque (`PITR_DRILL_FALSIFY=1` : cible après
+la dernière rangée, le drill doit échouer).
 
 Ce que fait la surcouche `deploy/pitr/docker-compose.pitr.yml` :
 
@@ -86,8 +90,9 @@ l'hôte.
 
 ## 2. Restaurer à l'instant T
 
-Exercé de bout en bout (base, écritures, restauration à T, rangées après T absentes) lors de la
-revue de cette option ; le chemin de la clé privée est celui de votre coffre.
+Exercé de bout en bout chaque semaine par `scripts/replay/pitr-drill.sh` (base, écritures,
+restauration à T depuis l'archive chiffrée seule, rangées après T absentes ; ≈ 10 s de
+restauration sur une base vide) ; le chemin de la clé privée est celui de votre coffre.
 
 1. `docker compose stop core worker cdc-worker pg-wal-ship postgis`.
 2. Déchiffrer les WAL et la base la plus récente antérieure à T (`ls` de `enc/`) dans

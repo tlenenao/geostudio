@@ -1,79 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import * as echarts from "echarts/core";
-import {
-  BarChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  RadarChart,
-  HeatmapChart,
-  GaugeChart,
-  BoxplotChart,
-  CandlestickChart,
-  FunnelChart,
-  SankeyChart,
-  TreemapChart,
-  SunburstChart,
-} from "echarts/charts";
-import {
-  TooltipComponent,
-  LegendComponent,
-  GridComponent,
-  DataZoomComponent,
-  VisualMapComponent,
-  TitleComponent,
-  ToolboxComponent,
-  PolarComponent,
-  DatasetComponent,
-  MarkLineComponent,
-  MarkAreaComponent,
-  AriaComponent,
-} from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
-import { chartTable } from "./chartTable";
-
-// Register a broad set once so the config-driven Chart widget (and the raw
-// "advanced option" escape hatch) can reach most panel families.
-echarts.use([
-  BarChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  RadarChart,
-  HeatmapChart,
-  GaugeChart,
-  BoxplotChart,
-  CandlestickChart,
-  FunnelChart,
-  SankeyChart,
-  TreemapChart,
-  SunburstChart,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent,
-  DataZoomComponent,
-  VisualMapComponent,
-  TitleComponent,
-  ToolboxComponent,
-  PolarComponent,
-  DatasetComponent,
-  MarkLineComponent,
-  MarkAreaComponent,
-  AriaComponent,
-  CanvasRenderer,
-]);
+import { chartTable, seriesList } from "./chartTable";
+import { echarts } from "./echartsSetup";
 
 export type { EChartsOption };
-
-function seriesList(option: EChartsOption): { type?: string }[] {
-  const s = option.series;
-  if (Array.isArray(s)) return s as { type?: string }[];
-  return s ? [s as { type?: string }] : [];
-}
 
 // Thin React wrapper: owns the ECharts instance, keeps it sized to its box, and
 // disposes on unmount. This is the only module that pulls in echarts, so the

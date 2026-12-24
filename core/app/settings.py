@@ -94,6 +94,14 @@ class Settings(BaseSettings):
     core_db_api_statement_timeout_ms: NonNegativeInt = 60000  # 0 = désactivé
     core_db_api_idle_tx_timeout_ms: NonNegativeInt = 300000  # 0 = désactivé
     core_jobs_retention_days: NonNegativeInt = 30  # 0 désactive la purge
+    # Z02 : rétention (jours) ; 0 = conservation illimitée.
+    core_notifications_read_retention_days: NonNegativeInt = 90
+    core_notifications_unread_retention_days: NonNegativeInt = 365
+    core_runs_retention_days: NonNegativeInt = 0
+    # Z05 : contre-pression, plafond de jobs `todo` par file (type de job) au-delà duquel une
+    # route répond 503 `job_queue_full` ; 0 = sans limite. Surcharges « file=n,file=n ».
+    core_job_queue_max_todo: NonNegativeInt = 1000
+    core_job_queue_limits: str = ""
     core_read_only_mode: bool = False
     core_secrets_master_key: str | None = None
     core_csp_mode: str = "report-only"
@@ -124,6 +132,8 @@ class Settings(BaseSettings):
     core_share_link_token_secret: str | None = None
     core_ratelimit_backend: str = "memory"
     core_ratelimit_share_link_per_min: PositiveInt = 60
+    # Z06 : plafond agrégé d'un tenant = budget par appelant x ce facteur ; 0 = désactivé.
+    core_ratelimit_tenant_multiplier: NonNegativeInt = 0
     core_public_submit_pow_disabled: bool = False
     core_public_submit_token_hourly_limit: PositiveInt = 1000
 
@@ -184,6 +194,8 @@ class Settings(BaseSettings):
     s3_tileset3d_bucket: str = "geostudio-tileset3d"
     s3_uploads_bucket: str = "geostudio-uploads"
     titiler_url: str = "http://titiler:8000"
+    # REV-451 : clamd (profil compose `antivirus`), `hôte:port` ; vide = aucune analyse.
+    core_clamav_address: str = ""
 
     # --- plafonds : import, export, tuiles, audit, quotas ---
     core_upload_max_bytes: PositiveInt = 512 * _MIB
@@ -197,6 +209,9 @@ class Settings(BaseSettings):
     core_tile_agg_max_zoom: NonNegativeInt = 7
     # GEO-06 : budget (octets) du cache de tuiles MVT en mémoire de processus ; 0 = désactivé.
     core_tile_cache_bytes: NonNegativeInt = 64 * _MIB
+    # O06 : budget (octets) du niveau partagé (table Postgres UNLOGGED, entre processus et
+    # réplicas) ; 0 = désactivé (cache mémoire seul).
+    core_tile_cache_shared_bytes: NonNegativeInt = 256 * _MIB
     core_tile_proxy_cache_bytes: PositiveInt = 64 * _MIB
     core_tile_proxy_concurrency: PositiveInt = 16
     core_quota_max_items_per_tenant: int | None = None
@@ -208,6 +223,8 @@ class Settings(BaseSettings):
     # --- raster, terrain, tilesets 3D ---
     core_raster_max_upload_bytes: PositiveInt = 2 * _GIB
     core_raster_conversion_timeout_seconds: PositiveInt = 900
+    # E08 : hôtes HTTPS des COG référencés sans copie. Vide = référencement refusé (fermé).
+    core_raster_reference_allowlist: str = ""
     core_terrain3d_max_upload_bytes: PositiveInt = 2 * _GIB
     core_terrain3d_conversion_timeout_seconds: PositiveInt = 900
     core_tileset3d_max_entries: PositiveInt = 20000
@@ -248,6 +265,9 @@ class Settings(BaseSettings):
     core_harvest_egress_allowlist: str = ""
     core_harvest_max_response_bytes: PositiveInt = 10 * _MIB
     core_alerts_egress_allowlist: str = ""
+    # REV-437 : communs à toutes les gardes d'egress (app/egress_guard.py).
+    core_egress_allowed_ports: str = "80,443"
+    core_egress_allowlist: str = ""
 
     @classmethod
     def settings_customise_sources(
@@ -260,6 +280,12 @@ class Settings(BaseSettings):
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         keep = _KeepEmptySource(settings_cls, env_ignore_empty=False)
         return (init_settings, keep, env_settings, dotenv_settings, file_secret_settings)
+
+    @field_validator("core_job_queue_limits")
+    @classmethod
+    def _queue_limits(cls, v: str) -> str:
+        job_queue_limits(v)  # format refusé au démarrage, pas au premier 503
+        return v
 
     @field_validator(*_TRUE_ONLY, mode="before")
     @classmethod
@@ -308,6 +334,17 @@ class Settings(BaseSettings):
         if value is None or value == "":
             raise KeyError(name.upper())
         return str(value)
+
+
+def job_queue_limits(raw: str) -> dict[str, int]:
+    """Z05 : « file=n,file=n » -> {file: n} ; n entier >= 0 (0 = sans limite)."""
+    limits: dict[str, int] = {}
+    for pair in filter(None, (p.strip() for p in raw.split(","))):
+        name, sep, n = pair.partition("=")
+        if not sep or not name.strip() or not n.strip().isdigit():
+            raise ValueError(f"CORE_JOB_QUEUE_LIMITS : entrée invalide {pair!r} (attendu file=n)")
+        limits[name.strip()] = int(n)
+    return limits
 
 
 @cache

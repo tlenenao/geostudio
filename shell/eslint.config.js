@@ -32,6 +32,33 @@ const geostudio = {
   },
 };
 
+// Q08 (CLAUDE.md règle 4) : frontières de couches du shell. `pages` est la couche haute
+// (seuls shell/ et desktop/ la montent) ; `api` est le sas (ItemClient, règle 1) et
+// n'importe aucune couche d'interface. builder ⇄ map reste mutuel (symbologie, MapView) :
+// non gardé, découpage à faire avant de l'interdire. Les imports de type seuls restent
+// permis (aucun couplage à l'exécution) ; les `import()` dynamiques ne sont pas vus.
+function layerBoundary(layer, forbidden, exempt = []) {
+  return {
+    files: [`src/${layer}/**/*.{ts,tsx}`],
+    // Les tests câblent plusieurs couches (intégration) : hors frontière, comme renderers/dom.
+    ignores: ["**/*.test.{ts,tsx}", ...exempt],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: `^(?:(?:\\.\\./)+|@/)(?:${forbidden.join("|")})/`,
+              allowTypeImports: true,
+              message: `Frontière de couches : src/${layer}/ n'importe pas ${forbidden.join(", ")}.`,
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -232,8 +259,21 @@ export default tseslint.config(
           patterns: [
             { group: ["react", "react-dom", "react/*", "react-dom/*", "@tanstack/*"] },
             {
-              group: ["**/builder/widgets/*", "!**/builder/widgets/sanitizeMarkdown"],
-              message: "Seul sanitizeMarkdown est importable de builder/widgets.",
+              group: [
+                "**/builder/widgets/*",
+                "!**/builder/widgets/sanitizeMarkdown",
+                "!**/builder/widgets/chartOption",
+                "!**/builder/widgets/form",
+                "**/builder/widgets/form/*",
+                "!**/builder/widgets/form/formLogic",
+              ],
+              message:
+                "Seuls sanitizeMarkdown, chartOption et form/formLogic (sans React) sont importables de builder/widgets.",
+            },
+            {
+              // Le répertoire `form` lui-même (index React) reste interdit.
+              regex: "builder/widgets/form(/index)?$",
+              message: "form/index enregistre le widget React : importer form/formLogic.",
             },
             { group: ["**/builder/AppRenderer*"] },
           ],
@@ -252,5 +292,9 @@ export default tseslint.config(
       ],
     },
   },
+  // Dette connue : layers.ts nomme le fond de carte par défaut d'une MapConfig neuve.
+  layerBoundary("api", ["builder", "map", "pages", "shell"], ["src/api/domains/layers.ts"]),
+  layerBoundary("builder", ["pages"]),
+  layerBoundary("map", ["pages", "shell"]),
   eslintConfigPrettier,
 );

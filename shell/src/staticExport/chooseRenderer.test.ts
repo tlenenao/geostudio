@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from "vitest";
 import type { AppConfig, WidgetItem } from "../api/types";
-import { chooseRenderer, renderDomExport } from "./chooseRenderer";
+import {
+  chooseLiveRenderer,
+  chooseRenderer,
+  loadDomSources,
+  renderDomExport,
+} from "./chooseRenderer";
 
 const records = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: i, properties: { nom: `v${i}` } }));
@@ -134,5 +139,53 @@ describe("renderDomExport", () => {
     const root = document.createElement("div");
     await renderDomExport(root, config([{ widget: "table" }]), client);
     expect(root.textContent).toContain("Erreur");
+  });
+});
+
+describe("chooseLiveRenderer (P07 : intégration légère et rapports)", () => {
+  const state = (n: number, total: number | null = n) => ({ records: records(n), total });
+
+  it("avant lecture des sources : décision structurelle seule", () => {
+    expect(chooseLiveRenderer(config(SUBSET))).toBe("dom");
+    expect(chooseLiveRenderer(config([...SUBSET, { widget: "chart" }]))).toBe("react");
+    expect(chooseLiveRenderer({ ...config(SUBSET), interactions: "auto" })).toBe("react");
+  });
+
+  it("table : lignes lues de la source vivante, pas de la config", () => {
+    const c = config([{ widget: "table" }], {}, 0);
+    expect(chooseLiveRenderer(c, { s: state(10) })).toBe("dom");
+    expect(chooseLiveRenderer(c, { s: state(11) })).toBe("react");
+  });
+
+  it("source tronquée par le serveur (total > lignes lues) : AppRenderer (pagination serveur)", () => {
+    const c = config([{ widget: "list" }], {}, 0);
+    expect(chooseLiveRenderer(c, { s: state(3, 50) })).toBe("react");
+    expect(chooseLiveRenderer(c, { s: state(3, null) })).toBe("dom");
+  });
+
+  it("rafraîchissement planifié ou fraîcheur lakehouse : AppRenderer", () => {
+    const c = config(SUBSET);
+    c.dataSources[0] = { ...c.dataSources[0], refreshSeconds: 30 };
+    expect(chooseLiveRenderer(c)).toBe("react");
+    const lake = { s: { ...state(2), lake: { pending: true } } };
+    expect(chooseLiveRenderer(config(SUBSET), lake)).toBe("react");
+  });
+});
+
+describe("loadDomSources", () => {
+  it("préfère queryDataSourcePage (total et fraîcheur), une source en erreur ne rejette pas", async () => {
+    const c = config(SUBSET);
+    c.dataSources.push({ ...c.dataSources[0], id: "t" });
+    const client = {
+      queryDataSource: vi.fn(),
+      queryDataSourcePage: vi
+        .fn()
+        .mockResolvedValueOnce({ records: records(2), total: 9 })
+        .mockRejectedValueOnce(new Error("boom")),
+    };
+    const data = await loadDomSources(c, client);
+    expect(client.queryDataSource).not.toHaveBeenCalled();
+    expect(data.s).toEqual({ records: records(2), total: 9 });
+    expect(data.t).toEqual({ records: [], error: true });
   });
 });

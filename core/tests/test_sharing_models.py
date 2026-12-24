@@ -1,21 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-import pytest
 
-from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.sharing.models import Group, GroupMember, ItemShare
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
 
 
 def test_group_member_and_item_share_round_trip(session):

@@ -90,7 +90,7 @@ test("aggregate sources only offer CSV/XLSX", async () => {
   expect(screen.queryByLabelText("Exporter en FGB")).not.toBeInTheDocument();
 });
 
-test("items sources with geometry offer all six formats", async () => {
+test("items sources with geometry offer all seven formats", async () => {
   const client = { exportDataSource: vi.fn() } as unknown as ItemClient;
   const source: DataSource = {
     id: "s1",
@@ -114,6 +114,7 @@ test("items sources with geometry offer all six formats", async () => {
     "Exporter en GPKG",
     "Exporter en PARQUET",
     "Exporter en FGB",
+    "Exporter en PMTILES",
   ]) {
     expect(screen.getByLabelText(label)).toBeInTheDocument();
   }

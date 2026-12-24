@@ -117,7 +117,9 @@ describe("CopilotChat — extension composable (ADR 0043 § 3/§ 4, B12)", () =>
     mountToken: "1.tok",
   };
 
-  async function askGauge(confirmOps: unknown[]) {
+  const MOUNT = "Monter le composant tiers";
+
+  async function askGauge(confirmOps: unknown[], mounts: unknown[] = [mount]) {
     const copilotTurn = vi
       .fn()
       .mockResolvedValueOnce({
@@ -129,7 +131,7 @@ describe("CopilotChat — extension composable (ADR 0043 § 3/§ 4, B12)", () =>
               document: gaugeDoc,
               uiSha256: "sha",
               extensionIds: ["acme.gauge"],
-              mounts: [mount],
+              mounts,
             },
           },
         ],
@@ -164,8 +166,13 @@ describe("CopilotChat — extension composable (ADR 0043 § 3/§ 4, B12)", () =>
     const { copilotTurn, region, view } = await askGauge([
       { op: "mountExtension", args: { extensionId: "acme.gauge", uiSha256: "sha" } },
     ]);
-    const confirm = await within(region).findByRole("button", { name: "Confirmer" });
-    expect(within(region).getByText("https://api.example.com")).toBeInTheDocument();
+    // § 4/§ 9 : emplacement nommé, hôtes et effets annoncés séparément avant tout montage.
+    const confirm = await within(region).findByRole("button", {
+      name: MOUNT,
+      description: /Composant tiers « acme\.gauge »/,
+    });
+    expect(within(region).getByText("Contacte : https://api.example.com")).toBeInTheDocument();
+    expect(within(region).queryByText(/^Peut :/)).toBeNull();
     expect(view.container.querySelector("iframe")).toBeNull();
     await userEvent.click(confirm);
     expect(copilotTurn).toHaveBeenLastCalledWith(
@@ -180,15 +187,24 @@ describe("CopilotChat — extension composable (ADR 0043 § 3/§ 4, B12)", () =>
       }),
     );
     await waitFor(() => expect(view.container.querySelector("iframe[sandbox]")).not.toBeNull());
-    expect(within(region).queryByRole("button", { name: "Confirmer" })).toBeNull();
+    expect(within(region).queryByRole("button", { name: MOUNT })).toBeNull();
   });
 
   it("reste un emplacement si le cœur ne confirme pas le montage", async () => {
     const { region, view } = await askGauge([]);
-    await userEvent.click(await within(region).findByRole("button", { name: "Confirmer" }));
+    await userEvent.click(await within(region).findByRole("button", { name: MOUNT }));
     expect(await screen.findByText("Échec de la requête au copilote.")).toBeInTheDocument();
     expect(view.container.querySelector("iframe")).toBeNull();
-    expect(within(region).getByRole("button", { name: "Confirmer" })).toBeInTheDocument();
+    expect(within(region).getByRole("button", { name: MOUNT })).toBeInTheDocument();
+  });
+
+  it("annonce les effets déclarés (libellés traduits, inconnu affiché tel quel)", async () => {
+    const effectful = { ...mount, connectHosts: [], effects: ["writeFeatures", "futureEffect"] };
+    const { region, view } = await askGauge([], [effectful]);
+    await within(region).findByRole("button", { name: MOUNT });
+    expect(within(region).getByText("Peut : écrire des entités, futureEffect")).toBeInTheDocument();
+    expect(within(region).queryByText(/^Contacte :/)).toBeNull();
+    expect(view.container.querySelector("iframe")).toBeNull();
   });
 });
 

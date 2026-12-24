@@ -19,9 +19,10 @@ on:
       to: {type: string, required: true, default: main}
       image_tag: {type: string, required: true, default: edge}
 
-# Deux `edge` rapprochés : seul le dernier est testé (l'image :edge est mouvante).
+# Deux `edge` rapprochés : seul le dernier est testé (l'image :edge est mouvante). Sous
+# workflow_call, run_id est celui de release.yml : `from` sépare les jambes de sa matrice.
 concurrency:
-  group: upgrade-${{ github.event_name }}-${{ github.event_name == 'workflow_run' && 'edge' || github.run_id }}
+  group: upgrade-${{ github.event_name }}-${{ inputs.from }}-${{ github.event_name == 'workflow_run' && 'edge' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
 
 # Défaut minimal (#296) : tout job qui a besoin de plus le déclare explicitement.

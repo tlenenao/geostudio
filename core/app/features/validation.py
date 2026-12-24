@@ -4,17 +4,18 @@ Pur : aucune DB. Les erreurs structurées sont le contrat consommé par les
 formulaires SP-4 ({"field", "code", "message"})."""
 
 from datetime import date, datetime
+from typing import Any
 
 from app.collections.introspection import ColumnInfo, TableInfo
 from app.features.cel_rules import constraint_errors
 from app.features.rules import apply_write_rules
 
 
-def _err(field: str, code: str, message: str) -> dict:
+def _err(field: str, code: str, message: str) -> dict[str, Any]:
     return {"field": field, "code": code, "message": message}
 
 
-def _type_ok(col: ColumnInfo, value) -> bool:
+def _type_ok(col: ColumnInfo, value: object) -> bool:
     if value is None:
         return True  # l'absence de valeur relève de missing_required, pas du type
     if col.type == "string":
@@ -36,12 +37,14 @@ def _type_ok(col: ColumnInfo, value) -> bool:
     if col.type == "list":
         if not isinstance(value, list):
             return False
-        item_col = ColumnInfo(name=col.name, type=col.list_item_type, required=False)
+        item_col = ColumnInfo(
+            name=col.name, type=col.list_item_type or "unsupported", required=False
+        )
         return all(_type_ok(item_col, item) for item in value)
     return False  # enum géré à part ; unsupported refusé à part
 
 
-def geometry_type_accepted(layer_type: str | None, geometry: dict) -> bool:
+def geometry_type_accepted(layer_type: str | None, geometry: dict[str, Any]) -> bool:
     """REV-352 : couche mixte (GEOMETRY) = tout type ; X <-> MultiX accepté (promotion
     à l'écriture par `_geometry_sql` ; MultiX sur couche X : une seule partie)."""
     gtype = geometry.get("type")
@@ -52,7 +55,7 @@ def geometry_type_accepted(layer_type: str | None, geometry: dict) -> bool:
     return layer_type == f"Multi{gtype}"
 
 
-def _subtype_of(info: TableInfo, props: dict) -> dict | None:
+def _subtype_of(info: TableInfo, props: dict[str, Any]) -> dict[str, Any] | None:
     sub = info.subtypes
     if not sub:
         return None
@@ -60,7 +63,7 @@ def _subtype_of(info: TableInfo, props: dict) -> dict | None:
     return next((i for i in sub["items"] if i["value"] == value), None)
 
 
-def _effective_domain(info: TableInfo, props: dict, name: str) -> dict | None:
+def _effective_domain(info: TableInfo, props: dict[str, Any], name: str) -> dict[str, Any] | None:
     """Domaine du sous-type courant s'il en déclare un pour ce champ, sinon domaine du champ ;
     la colonne de sous-type a pour domaine implicite la liste de ses sous-types."""
     sub = info.subtypes
@@ -68,11 +71,12 @@ def _effective_domain(info: TableInfo, props: dict, name: str) -> dict | None:
         return {"type": "list", "values": [i["value"] for i in sub["items"]]}
     item = _subtype_of(info, props)
     if item and name in item.get("domains", {}):
-        return item["domains"][name]
+        domain: dict[str, Any] = item["domains"][name]
+        return domain
     return info.domains.get(name)
 
 
-def _outside_domain(domain: dict, value) -> bool:
+def _outside_domain(domain: dict[str, Any], value: object) -> bool:
     if isinstance(value, list):  # colonne tableau : chaque élément doit être dans le domaine
         return any(_outside_domain(domain, v) for v in value)
     if domain["type"] == "list":
@@ -83,27 +87,27 @@ def _outside_domain(domain: dict, value) -> bool:
     return (lo is not None and value < lo) or (hi is not None and value > hi)
 
 
-def _domain_message(domain: dict) -> str:
+def _domain_message(domain: dict[str, Any]) -> str:
     if domain["type"] == "list":
         return f"value not in {domain['values']}"
     return f"value outside range [{domain.get('min')}, {domain.get('max')}]"
 
 
-def validate_for_write(info: TableInfo, feature: dict) -> list[dict]:
+def validate_for_write(info: TableInfo, feature: dict[str, Any]) -> list[dict[str, Any]]:
     """Point d'entrée de TOUS les chemins d'écriture (REST, pipeline, import) : défauts de
     sous-type puis calculs (ARC-13/14, mutent `feature`), puis validation."""
     apply_write_rules(info, feature)
     return validate_feature(info, feature)
 
 
-def validate_feature(info: TableInfo, feature: dict) -> list[dict]:
+def validate_feature(info: TableInfo, feature: dict[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(feature, dict) or feature.get("type") != "Feature":
         return [_err("", "invalid_feature", "payload must be a GeoJSON Feature")]
     props_raw = feature.get("properties", {})
     if props_raw is not None and not isinstance(props_raw, dict):
         return [_err("", "invalid_feature", "payload must be a GeoJSON Feature")]
 
-    errors: list[dict] = []
+    errors: list[dict[str, Any]] = []
     props = props_raw or {}  # properties: null est valide (RFC 7946) → {}
     by_name = {c.name: c for c in info.columns}
     reserved = {info.pk_column, "tenant_id", info.geometry_column}

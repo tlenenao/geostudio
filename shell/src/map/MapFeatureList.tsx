@@ -81,7 +81,7 @@ export function MapFeatureList({
   const panelId = useId();
   const open = items !== null;
   return (
-    <div className="absolute left-2 top-2 z-10 flex max-w-[16rem] flex-col gap-1 text-xs">
+    <div className="flex max-w-[16rem] flex-col gap-1 text-xs">
       <button
         type="button"
         className="self-start rounded border border-control bg-surface px-2 py-1 text-ink"

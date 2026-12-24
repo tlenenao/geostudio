@@ -221,6 +221,44 @@ test("adds a named metric and saves it in the dataset payload (REV-119)", async 
   expect(savedConfig.metrics).toEqual({ nb_noms: { agg: "countDistinct", field: "nom", p: null } });
 });
 
+test("DATA-13 : une métrique ratio référence deux métriques simples ; dimensions conservées", async () => {
+  const saveDatasetConfig = vi.fn().mockResolvedValue(undefined);
+  renderPage({
+    getItem: vi.fn().mockResolvedValue(item),
+    getDatasetConfig: vi.fn().mockResolvedValue({
+      ...datasetConfig,
+      metrics: { n: { agg: "count" }, d: { agg: "countDistinct", field: "nom" } },
+      dimensions: { zone: { field: "nom" } },
+    }),
+    getCollectionSchema: vi.fn().mockResolvedValue(schema),
+    saveDatasetConfig,
+    updateItem: vi.fn().mockResolvedValue(item),
+  });
+
+  await screen.findByLabelText("Libellé de nom");
+  await userEvent.type(screen.getByLabelText("Clé de la nouvelle métrique"), "part");
+  await userEvent.click(screen.getByRole("button", { name: "Ajouter une métrique" }));
+  await userEvent.selectOptions(screen.getByLabelText("Agrégation de la métrique part"), "ratio");
+  expect(screen.queryByLabelText("Champ de la métrique part")).toBeNull();
+  const num = screen.getByLabelText("Numérateur de la métrique part");
+  // Un ratio ne propose que les métriques simples (jamais lui-même).
+  expect([...num.querySelectorAll("option")].map((o) => o.value)).toEqual(["", "n", "d"]);
+  await userEvent.selectOptions(num, "d");
+  await userEvent.selectOptions(screen.getByLabelText("Dénominateur de la métrique part"), "n");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les colonnes" }));
+
+  await waitFor(() => expect(saveDatasetConfig).toHaveBeenCalled());
+  const [, savedConfig] = saveDatasetConfig.mock.calls[0];
+  expect(savedConfig.metrics.part).toEqual({
+    agg: "ratio",
+    field: null,
+    p: null,
+    numerator: "d",
+    denominator: "n",
+  });
+  expect(savedConfig.dimensions).toEqual({ zone: { field: "nom" } });
+});
+
 test("DATA-13 : le filtre du dataset est saisi ligne à ligne, sauvé en filters, avec l'aide « filtre de présentation »", async () => {
   const saveDatasetConfig = vi.fn().mockResolvedValue(undefined);
   renderPage({

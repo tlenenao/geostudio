@@ -22,6 +22,7 @@ import importlib.util
 from collections.abc import Iterable
 from dataclasses import replace
 from types import ModuleType
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -43,6 +44,7 @@ from app.pipelines.ops import (
     quality,
     raster_processing,
     srid_join_topojson,
+    subpipeline,
 )
 from app.pipelines.ops import database as _database
 from app.pipelines.ops import execute as _execute
@@ -690,6 +692,7 @@ LANE_MODULES: tuple[ModuleType, ...] = (
     mongodb,
     srid_join_topojson,
     quality,
+    subpipeline,
 )
 
 
@@ -850,7 +853,7 @@ OP_PARAMS: dict[str, type[BaseModel]] = {op: c.params_schema for op, c in OPERAT
 BINARY_OPS: set[str] = {op for op, c in OPERATIONS.items() if c.accepts_secondary_input}
 
 
-def parse_op_params(op: str, params: dict) -> BaseModel:
+def parse_op_params(op: str, params: dict[str, Any]) -> BaseModel:
     model = OP_PARAMS.get(op)
     if model is None:
         raise ValueError(f"unknown op '{op}'")
@@ -965,6 +968,7 @@ def op_limits() -> dict[str, dict[str, float]]:
     from app.pipelines.ops import filtering, geocode, routing
     from app.pipelines.ops import geometry as geom
     from app.pipelines.ops import raster_processing as rproc
+    from app.pipelines.ops.raster_processing import base as rproc_base
     from app.raster import zonal
 
     out: dict[str, dict[str, float]] = {}
@@ -988,9 +992,9 @@ def op_limits() -> dict[str, dict[str, float]]:
     }
     for c in rproc.CONTRACTS:
         out[c.op] = {
-            "maxRows": rproc.MAX_ROWS,
-            "maxPixels": rproc.MAX_PIXELS,
-            "timeoutSeconds": rproc.MAX_SECONDS,
+            "maxRows": rproc_base.MAX_ROWS,
+            "maxPixels": rproc_base.MAX_PIXELS,
+            "timeoutSeconds": rproc_base.MAX_SECONDS,
         }
     for op in ("transform.route", "transform.isochrone"):
         out[op] = {"maxRows": routing.MAX_ROWS}
@@ -1002,9 +1006,9 @@ def op_limits() -> dict[str, dict[str, float]]:
     return {op: v for op, v in out.items() if op in OPERATIONS}
 
 
-def ops_catalog() -> dict[str, dict]:
+def ops_catalog() -> dict[str, dict[str, Any]]:
     limits = op_limits()
-    catalog: dict[str, dict] = {}
+    catalog: dict[str, dict[str, Any]] = {}
     for op, model in OP_PARAMS.items():
         contract = OPERATIONS[op]
         if contract.enabled_when is not None and not contract.enabled_when():

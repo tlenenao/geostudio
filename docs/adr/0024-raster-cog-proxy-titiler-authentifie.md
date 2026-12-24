@@ -19,3 +19,11 @@ GeoStudio n'a aucun support raster : TiTiler existe en compose mais n'est pas ex
 
 - Une seule porte d'accès aux pixels. Le raster n'est pas couvert par le RLS PostGIS : l'autorisation est celle de l'item (`can()`).
 - Pas de mosaïque, pas de raster analytics complet (hors périmètre).
+
+## Amendement E08 (2026-12-23) — COG référencé sans copie (à valider par Tanguy)
+
+- **Entrée élargie** : un COG distant peut être enregistré par référence (`POST /v1/raster/references`, `catalog.manage`). Rien n'est copié ni compté au quota de stockage ; métadonnées lues par requêtes Range (`/vsicurl/`). Aucune conversion sans copie : un TIFF qui n'est pas un COG valide est refusé.
+- **Fermé par défaut** : `CORE_RASTER_REFERENCE_ALLOWLIST` vide = référencement refusé. URL `https://` seule, sans identifiants, chemin `.tif`/`.tiff`, cible jamais interne (`app.egress_guard`), **revalidée à chaque lecture** (tuiles, point, zonal, pipelines) : un hôte retiré de l'allowlist ou résolu vers le réseau interne est refusé (502), TiTiler n'est pas appelé.
+- **Une seule porte d'accès aux pixels, inchangée** : tuiles et identify restent servis par le cœur sous `can()` et limites géographiques ; seul `/cog` redirige (307) vers l'URL source après autorisation.
+- **Limite assumée** : GDAL (cœur) et TiTiler résolvent le nom et suivent les redirections eux-mêmes (GDAL n'expose pas de réglage pour les refuser) ; l'épinglage d'IP de `app.net_pin` ne s'applique pas. Un hôte de l'allowlist est donc un hôte de confiance, comme l'endpoint interne nommé de D7b.
+- **Nuages de points (COPC) : non livrés.** Un lecteur COPC navigateur (`copc`, ou `@loaders.gl/las` sans streaming) serait une dépendance de production nouvelle, et un type d'item « nuage de points » touche catalogue, partage, STAC et suppression : à décider par une ADR dédiée.

@@ -46,10 +46,14 @@ def test_load_rows_parses_valid_jsonl(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("status", ["not_a_real_status", "planned_duckdb"])
+@pytest.mark.parametrize(
+    "status", ["not_a_real_status", "planned_otb", "unknown", "license_blocked", "planned_duckdb"]
+)
 def test_load_rows_rejects_unknown_coverage_status(tmp_path, status):
-    """E01 : la piste « planned_duckdb » est close (5 lignes reclassées out_of_scope) —
-    ce n'est plus un statut admis."""
+    """E02 : la piste Orfeo ToolBox est close (3 lignes reclassées out_of_scope) —
+    `planned_otb` n'est plus un statut admis. E03 : les 3 `unknown` sont tranchés,
+    le statut disparaît. E04 : idem pour les 10 `license_blocked`. E01 : la piste
+    « planned_duckdb » est close (5 lignes reclassées out_of_scope)."""
     path = tmp_path / "matrice.jsonl"
     _write_jsonl(
         path,
@@ -275,6 +279,90 @@ def test_qgis_reference_lives_outside_the_image():
     core = pathlib.Path(__file__).resolve().parents[1]
     assert not list((core / "app").rglob("qgis_algorithms*"))
     assert len(fme_coverage_cli.QGIS_ALGORITHMS) == 50
+
+
+def test_committed_matrix_loads_and_has_no_planned_otb():
+    """E02 : la matrice committée se charge avec les statuts admis (aucun `planned_otb`)."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    assert len(rows) == 290
+    assert not [r for r in rows if r.engine == "otb"]
+
+
+def test_committed_matrix_has_no_unknown_and_e03_rows_are_justified():
+    """E03 : NLPClassifier, NLPTrainer et TrimbleUnityConnector sont tranchés
+    (out_of_scope) avec une raison écrite."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = {
+        r.fme_transformer: r
+        for r in load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    }
+    assert not [r for r in rows.values() if r.coverage_status == "unknown"]
+    for name in ("NLPClassifier", "NLPTrainer", "TrimbleUnityConnector"):
+        assert rows[name].coverage_status == "out_of_scope"
+        assert "E03" in rows[name].notes
+
+
+E04_ROWS = (
+    "Autodesk AutoCAD DWG",
+    "Esri Geodatabase (ArcSDE, entreprise)",
+    "ER Mapper ECW",
+    "RIEGL Laser Scan Database (RDB)",
+    "Autodesk Revit",
+    "Extensis MrSID",
+    "IBMMQConnector",
+    "ProjectWiseWSGConnector",
+    "CityEngineModelGenerator",
+    "RCaller",
+)
+
+
+def test_committed_matrix_has_no_license_blocked_and_e04_rows_are_justified():
+    """E04 : les 10 `license_blocked` sont réexaminés — aucune alternative sous
+    licence compatible n'existe, retrait définitif (out_of_scope) documenté avec
+    un contournement."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = {
+        r.fme_transformer: r
+        for r in load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    }
+    assert not [r for r in rows.values() if r.coverage_status == "license_blocked"]
+    for name in E04_ROWS:
+        assert rows[name].coverage_status == "out_of_scope"
+        assert "E04" in rows[name].notes
+        assert "Contournement" in rows[name].notes
+
+
+E05_RESTORED = {
+    "RasterResampler": "transform.rasterResample",
+    "RasterHillshader": "transform.rasterTerrain",
+    "RasterSlopeCalculator": "transform.rasterTerrain",
+    "RasterAspectCalculator": "transform.rasterTerrain",
+    "RasterToPolygonCoercer": "transform.rasterToPolygons",
+    "DEMGenerator": "transform.demGenerator",
+}
+
+
+def test_committed_matrix_e05_restored_rows_exist_and_others_are_justified():
+    """E05 : les `capability_removed` à remplaçant libre (rasterio/GDAL, déjà embarqués) sont
+    rétablis par une op réelle ; chaque restant porte sa raison écrite."""
+    from app.pipelines.ops.contracts import OPERATIONS
+
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    rows = {
+        r.fme_transformer: r
+        for r in load_rows(repo / "docs" / "revue" / "matrice-couverture-fme.jsonl")
+    }
+    for name, op in E05_RESTORED.items():
+        assert rows[name].coverage_status == "implemented"
+        assert rows[name].geostudio_equivalent == op and op in OPERATIONS
+    removed = [r for r in rows.values() if r.coverage_status == "capability_removed"]
+    assert len(removed) == 18
+    assert all("E05" in r.notes for r in removed)
+    # Piège 12 (revue E05) : une raison « dépendance absente » doit nommer un module réellement
+    # absent de l'environnement — shapely (GEOS) triangule, il ne justifie aucun retrait.
+    for r in removed:
+        assert "Delaunay" not in r.notes.split("E05 2026-12-23")[-1], r.fme_transformer
 
 
 def test_committed_matrix_has_no_planned_duckdb():

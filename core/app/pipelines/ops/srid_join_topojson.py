@@ -24,27 +24,33 @@ import os
 import re
 import uuid
 from collections.abc import Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import pandas as pd
 import shapely
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
+from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
+
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 _DUCKDB = "MIT (DuckDB)"
 UNDEFINED_SRID = 0
 
 
-def _columns(conn, view: str) -> dict[str, str]:
+def _columns(conn: DuckDBPyConnection, view: str) -> dict[str, str]:
     return {d[0]: d[1] for d in conn.execute(f"DESCRIBE {_qi(view)}").fetchall()}
 
 
@@ -58,11 +64,19 @@ class TransformRemoveSridParams(BaseModel):
     collection est refusée, writer.file écrit le fichier sans système de coordonnées."""
 
 
-def _compile_passthrough(params: dict, *, input_view: str, join_view=None, input_srid=None) -> str:
+def _compile_passthrough(
+    params: dict[str, Any],
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
+) -> str:
     return f"SELECT * FROM {_qi(input_view)}"
 
 
-def _srid_zero(params: dict, *, op: str, input_srid: int, join_srid: int | None = None) -> int:
+def _srid_zero(
+    params: dict[str, Any], *, op: str, input_srid: int, join_srid: int | None = None
+) -> int:
     return UNDEFINED_SRID
 
 
@@ -100,7 +114,13 @@ def _aeqd(p: TransformLocalCoordinateSystemParams) -> str:
     return f"+proj=aeqd +lat_0={p.originLat!r} +lon_0={p.originLon!r} +x_0=0 +y_0=0 +units=m"
 
 
-def _compile_local_cs(params: dict, *, input_view: str, join_view=None, input_srid=None) -> str:
+def _compile_local_cs(
+    params: dict[str, Any],
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
+) -> str:
     p = TransformLocalCoordinateSystemParams.model_validate(params)
     t, s = math.radians(p.rotation), p.scale
     c, n = math.cos(t), math.sin(t)
@@ -123,7 +143,9 @@ def _compile_local_cs(params: dict, *, input_view: str, join_view=None, input_sr
     return f"SELECT * REPLACE ({g} AS geometry) FROM {_qi(input_view)}"
 
 
-def _local_cs_srid(params: dict, *, op: str, input_srid: int, join_srid: int | None = None) -> int:
+def _local_cs_srid(
+    params: dict[str, Any], *, op: str, input_srid: int, join_srid: int | None = None
+) -> int:
     p = TransformLocalCoordinateSystemParams.model_validate(params)
     return p.targetSrid if p.direction == "fromLocal" else UNDEFINED_SRID  # type: ignore[return-value]
 
@@ -175,7 +197,7 @@ class TransformDatabaseJoinParams(BaseModel):
         return self
 
 
-def _plain(v):
+def _plain(v: Any):
     """Valeur distante -> type que DuckDB sait typer depuis un DataFrame `object`."""
     if isinstance(v, decimal.Decimal):
         return float(v)
@@ -226,7 +248,14 @@ def _remote_engine(op: str, dsn: str):
 
 
 def execute_database_join(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ):
     import sqlalchemy as sa
 
@@ -258,7 +287,7 @@ def execute_database_join(
         raise PipelineRuntimeError(f"{op}: secret has kind '{payload.kind}', expected postgres_dsn")
 
     schema, _, name = p.table.rpartition(".")
-    fetched: list[tuple] = []
+    fetched: list[tuple[Any, ...]] = []
     try:
         engine = _remote_engine(op, payload.dsn)
         try:
@@ -362,9 +391,9 @@ class _Topology:
 
     def __init__(self) -> None:
         self.arcs: list[list[list[float]]] = []
-        self._index: dict[tuple, int] = {}
+        self._index: dict[tuple[Any, ...], int] = {}
 
-    def arc(self, coords: list[tuple]) -> int:
+    def arc(self, coords: list[tuple[Any, ...]]) -> int:
         key = tuple(coords)
         if key in self._index:
             return self._index[key]
@@ -375,7 +404,7 @@ class _Topology:
         self.arcs.append([list(c) for c in coords])
         return self._index[key]
 
-    def line(self, coords: list[tuple], junctions: set) -> list[int]:
+    def line(self, coords: list[tuple[Any, ...]], junctions: set[Any]) -> list[int]:
         out, start = [], 0
         for i in range(1, len(coords)):
             if i == len(coords) - 1 or coords[i] in junctions:
@@ -384,7 +413,7 @@ class _Topology:
         return out
 
 
-def _lines_of(g) -> list[list[tuple]]:
+def _lines_of(g: Any) -> list[list[tuple[Any, ...]]]:
     """Toutes les polylignes (lignes + anneaux) d'une géométrie, pour le comptage des jonctions."""
     if g.geom_type in ("LineString", "LinearRing"):
         return [list(g.coords)]
@@ -395,10 +424,10 @@ def _lines_of(g) -> list[list[tuple]]:
     return []
 
 
-def _junctions(geoms) -> set:
-    seen: dict[tuple, int] = {}
-    ends: set = set()
-    neighbours: dict[tuple, set] = {}
+def _junctions(geoms: list[Any]) -> set[Any]:
+    seen: dict[tuple[Any, ...], int] = {}
+    ends: set[Any] = set()
+    neighbours: dict[tuple[Any, ...], set[Any]] = {}
     for line_no, line in enumerate(line for g in geoms for line in _lines_of(g)):
         ends.add(line[0])
         ends.add(line[-1])
@@ -417,7 +446,7 @@ def _junctions(geoms) -> set:
     return out
 
 
-def _topo_geom(g, topo: _Topology, junctions: set) -> dict:
+def _topo_geom(g: Any, topo: _Topology, junctions: set[Any]) -> dict[str, Any]:
     t = g.geom_type
     if t == "Point":
         return {"type": "Point", "coordinates": list(g.coords[0])}
@@ -445,7 +474,16 @@ def _topo_geom(g, topo: _Topology, junctions: set) -> dict:
     raise ValueError(f"type de géométrie non pris en charge : {t}")
 
 
-def write_topojson(session, conn, *, node, view_by_node, tenant_id, user, **_extra):
+def write_topojson(
+    session: Session,
+    conn: DuckDBPyConnection,
+    *,
+    node,
+    view_by_node,
+    tenant_id: str,
+    user: User,
+    **_extra,
+):
     from app.pipelines.ops.gdal_readers import _check_path
     from app.pipelines.runtime import NodeStat
 

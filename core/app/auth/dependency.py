@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from collections.abc import Callable
+from datetime import UTC
 from functools import lru_cache
 from typing import Any
 
@@ -15,6 +16,8 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.jwks import make_jwks_client
 from app.ratelimit.limiter import remember_verified_caller
+from app.roles.privileges import Privilege
+from app.roles.repository import get_role
 from app.settings import get_settings
 from app.sharing.claim_sync import apply_from_token_claims
 from app.tenants.repository import get_or_create_default_tenant
@@ -196,6 +199,56 @@ def analyst_subs() -> set[str]:
     return {s.strip() for s in raw.split(",") if s.strip()}
 
 
+# S05/REV-419 : valeurs RFC 8176 d'un second facteur. Keycloak ne remplit `acr` que par des
+# niveaux (LoA) de montée en force ; hors LoA il vaut 1, ou 0 sur reprise de session SSO, quel
+# que soit l'OTP (vérifié sur 26.8.2). `amr` (mappeur du scope `acr`, référence posée sur les
+# formulaires OTP du realm) nomme lui l'OTP saisi, et survit au renouvellement.
+_SECOND_FACTOR_AMR = frozenset({"otp", "mfa"})
+
+
+# Privilèges d'administration hors préfixe `admin.` : réglages d'instance, purge de tenant.
+_ADMIN_TIER_PRIVILEGES = frozenset(
+    {Privilege.SETTINGS_INSTANCE_MANAGE.value, Privilege.COMPLIANCE_MANAGE.value}
+)
+
+
+def _administers(session: Session, user: User) -> bool:
+    """`is_admin` OU un rôle (sur mesure compris) portant un privilège d'administration :
+    set_user_role ne pose `is_admin` que pour le slug `admin` (revue S05)."""
+    if user.is_admin:
+        return True
+    role = get_role(session, tenant_id=user.tenant_id, role_id=user.role_id)
+    return role is not None and any(
+        p.startswith("admin.") or p in _ADMIN_TIER_PRIVILEGES for p in role.privileges
+    )
+
+
+def require_second_factor_for_admin(session: Session, user: User, claims: dict[str, Any]) -> None:
+    """Un administrateur n'agit que par un jeton qui prouve un second facteur (ASVS V6.3.3)."""
+    amr = claims.get("amr")
+    proven = isinstance(amr, list) and any(
+        isinstance(m, str) and m in _SECOND_FACTOR_AMR for m in amr
+    )
+    if not proven and _administers(session, user):
+        raise ApiError(
+            403,
+            ErrorCode.SECOND_FACTOR_REQUIRED,
+            "second factor required for administrators: set up a one-time code in your account,"
+            " then sign in again",
+        )
+
+
+def reject_token_issued_before_sign_out(user: User, claims: dict[str, Any]) -> None:
+    """REV-423 (ASVS V7.4.1) : un jeton émis avant la dernière déconnexion ne vaut plus,
+    même s'il n'a pas expiré. Sans `iat`, l'antériorité ne peut être exclue : refusé."""
+    cutoff = user.tokens_valid_after
+    if cutoff is None:
+        return
+    iat = claims.get("iat")
+    if not isinstance(iat, int | float) or iat < cutoff.replace(tzinfo=UTC).timestamp():
+        raise ApiError(401, ErrorCode.INVALID_TOKEN, "invalid token")
+
+
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
     s = get_settings()
@@ -242,10 +295,16 @@ def get_current_user(
     # Appel direct sans requête (tests) = lecture ; FastAPI injecte toujours la requête.
     user = _resolve_current_user(authorization, session, is_read=_is_read(request))
     observability.tag_current_span_with_user(user)  # AUD-040
-    # SEC-07 : le limiteur comptera désormais ce jeton sur son utilisateur. Pas en mode
-    # mock (tout jeton y vaut mockuser : un seul budget pour tous les tests).
-    if not _mock_mode():
-        remember_verified_caller(authorization, user.id)
+    # SEC-07 : le limiteur comptera désormais ce jeton sur son utilisateur — Z06 : une clé d'API
+    # sur elle-même ET sur son créateur, et tout appelant vérifié sur le plafond de son tenant.
+    # Pas en mode mock (tout jeton y vaut mockuser : un seul budget pour tous les tests), sauf
+    # une vraie clé.
+    if user.api_key_id is not None:
+        remember_verified_caller(
+            authorization, f"apikey:{user.api_key_id}", user.tenant_id, owner=user.id
+        )
+    elif not _mock_mode():
+        remember_verified_caller(authorization, user.id, user.tenant_id)
     return user
 
 
@@ -313,6 +372,8 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
             algorithms=["RS256"],
             audience=get_settings().required("core_oidc_audience"),
             issuer=get_settings().required("core_oidc_issuer"),
+            # REV-457 : jeton signé sans `sub` (client sans scope `basic`) = 401, pas KeyError.
+            options={"require": ["sub"]},
         )
     except jwt.PyJWKClientConnectionError as exc:
         raise ApiError(
@@ -335,6 +396,8 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         bootstrap_analyst=oidc_claims["sub"] in analyst_subs(),
         locale=oidc_claims.get("locale"),
     )
+    reject_token_issued_before_sign_out(user, oidc_claims)
+    require_second_factor_for_admin(session, user, oidc_claims)
     # ARC-24 (ADR 0022) : appartenances alimentées par les claims, additif, jamais bloquant.
     apply_from_token_claims(session, tenant_id=tenant.id, user_id=user.id, claims=oidc_claims)
     return user

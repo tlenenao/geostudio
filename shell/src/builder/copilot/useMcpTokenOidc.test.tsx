@@ -31,7 +31,11 @@ describe("useMcpToken (real OIDC mode)", () => {
 
     expect(token).toBe("real-mcp-token");
     expect(oidc.signinSilent).toHaveBeenCalledTimes(1);
-    expect(oidc.signinSilent).toHaveBeenCalledWith({ scope: MCP_SCOPE, forceIframeAuth: true });
+    expect(oidc.signinSilent).toHaveBeenCalledWith({
+      scope: MCP_SCOPE,
+      forceIframeAuth: true,
+      nonce: expect.stringMatching(/^[\w-]{20,}$/), // REV-422
+    });
   });
 
   it("serves a still-valid token from memory instead of re-requesting one", async () => {

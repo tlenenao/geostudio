@@ -205,6 +205,29 @@ def test_export_items_gpkg_from_arcgis_dataset(client):
     assert resp.content[:16] == b"SQLite format 3\x00"
 
 
+@pytest.mark.parametrize(
+    ("geometry", "expected"),
+    [({"type": "Point", "coordinates": [1.0, 2.0]}, 200), (None, 422)],
+    ids=["tiled", "no-geometry"],
+)
+def test_export_items_pmtiles_from_arcgis_dataset(client, geometry, expected):
+    """E06 : jumelle synchrone de l'export de collection (pas de job côté ArcGIS)."""
+    dataset_item_id = _create_dataset(client, client.layer_item_id)
+    feature = {"type": "Feature", "properties": {"nom": "X"}, "geometry": geometry}
+    client.app.dependency_overrides[harvest_routes.get_arcgis_http_client] = lambda: _mock_client(
+        lambda request: httpx.Response(
+            200, json={"type": "FeatureCollection", "features": [feature]}
+        )
+    )
+    resp = client.get(f"/v1/datasets/{dataset_item_id}/arcgis/export/items?format=pmtiles")
+    assert resp.status_code == expected
+    if expected == 200:
+        assert resp.content[:7] == b"PMTiles"
+        assert resp.headers["content-type"] == "application/vnd.pmtiles"
+    else:
+        assert resp.json()["errors"][0]["code"] == "no_geometry"
+
+
 def test_export_items_stops_paginating_on_a_short_page(client):
     dataset_item_id = _create_dataset(client, client.layer_item_id)
     calls = []
@@ -320,6 +343,28 @@ def test_export_items_caps_at_10000_entities(client, monkeypatch):
     )
     resp = client.get(f"/v1/datasets/{dataset_item_id}/arcgis/export/items?format=geojson")
     assert resp.status_code == 413
+
+
+def test_export_items_pmtiles_has_a_low_dedicated_sync_cap(client):
+    """E06 (revue) : pas de job côté ArcGIS, le tuilage synchrone (~0,8 s / 1 000
+    entités) est borné bien en dessous du plafond général (100 000)."""
+    assert harvest_routes._ARCGIS_PMTILES_SYNC_MAX <= 5_000
+    dataset_item_id = _create_dataset(client, client.layer_item_id)
+    pages = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pages.append(request)
+        point = {"type": "Point", "coordinates": [1.0, 2.0]}
+        feature = {"type": "Feature", "properties": {"nom": "X"}, "geometry": point}
+        return httpx.Response(200, json={"type": "FeatureCollection", "features": [feature] * 1000})
+
+    client.app.dependency_overrides[harvest_routes.get_arcgis_http_client] = lambda: _mock_client(
+        handler
+    )
+    resp = client.get(f"/v1/datasets/{dataset_item_id}/arcgis/export/items?format=pmtiles")
+    assert resp.status_code == 413
+    # Refus dès le dépassement, sans moissonner jusqu'au plafond général.
+    assert len(pages) <= harvest_routes._ARCGIS_PMTILES_SYNC_MAX // 1000 + 1
 
 
 def test_export_items_cap_is_the_shared_core_export_cap():

@@ -12,7 +12,7 @@ créés et resynchronisés à chaque démarrage par `db-init` (idempotent) :
 |---|---|---|
 | `geostudio_migrator` | `PG_MIGRATOR_PASSWORD` | propriétaire des tables de plateforme (Alembic, schéma procrastinate) ; membre de `geostudio_app`, administrateur de `gis_rls`/`gis_rls_masked` |
 | `geostudio_app` | `PG_APP_PASSWORD` | runtime de `core`/`worker`/`export-worker` : NOSUPERUSER NOBYPASSRLS, DML seul sur les tables de plateforme, propriétaire des tables de collection qu'il crée et de la publication CDC |
-| `geostudio_cdc` | `PG_CDC_PASSWORD` | réplication logique + lecture, BYPASSRLS (le lac matérialise tous les tenants) |
+| `geostudio_cdc` | `PG_CDC_PASSWORD` | réplication logique + lecture des seules tables de collection et du registre `collections`, BYPASSRLS (le lac matérialise tous les tenants) |
 | `geostudio_monitor` | `PG_MONITOR_PASSWORD` | `pg_monitor` (postgres-exporter) |
 | `keycloak` | `KC_DB_PASSWORD` | propriétaire de la base `keycloak`, aucun droit sur la base applicative |
 
@@ -25,12 +25,17 @@ installation neuve appliquée en rôle migrateur ; `test_privilege_matrix_negati
 
 | Processus (compose) | Rôle | Base | Privilèges effectifs |
 |---|---|---|---|
-| `core`, `worker`, `etl-worker`, `export-worker` (runtime) | `geostudio_app` via pgbouncer | `gis` | NOSUPERUSER NOBYPASSRLS ; DML plateforme ; propriétaire des collections et de la publication ; membre `gis_rls`/`gis_rls_masked` ; `CREATE` sur `public` |
+| `core`, `worker`, `etl-worker`, `export-worker` (runtime) | `geostudio_app` via pgbouncer | `gis` | NOSUPERUSER NOBYPASSRLS ; DML plateforme sauf `alembic_version`/`gs_procrastinate_migrations` (`SELECT` seul, REV-460) ; propriétaire des collections et de la publication ; membre `gis_rls`/`gis_rls_masked` ; `CREATE` sur `public` |
 | `core` (`alembic upgrade`), `worker`/`etl-worker` (`ensure_procrastinate_schema`) avant `exec` | `geostudio_migrator`, direct | `gis` | NOSUPERUSER NOBYPASSRLS ; propriétaire des tables de plateforme ; `CORE_MIGRATION_DATABASE_URL` retirée (`env -u`) avant le processus long |
-| `cdc-worker` | `geostudio_cdc`, direct | `gis` | REPLICATION BYPASSRLS ; `SELECT` seul (ni écriture, ni DDL, ni `SET ROLE gis_rls`) |
+| `cdc-worker` | `geostudio_cdc`, direct | `gis` | REPLICATION BYPASSRLS ; `SELECT` sur les collections et `collections` seulement (aucune autre table de plateforme : `users`, `api_keys`, `connector_secrets`, `audit_log`… refusées, REV-461) ; ni écriture, ni DDL, ni `SET ROLE gis_rls` |
 | `postgres-exporter` | `geostudio_monitor` | `postgres`, `gis` | `pg_monitor` + `geostudio_pitr_ages()` ; aucune lecture de table métier ou de plateforme |
 | `keycloak` | `keycloak` | `keycloak` seule | propriétaire de sa base ; `CONNECT` refusé sur `gis` et `postgres` |
 | `db-init`, `keycloak-db-check`, sauvegarde/restauration | `gis` (superutilisateur) | toutes | bootstrap, transfert de propriété, `pg_dump` des deux bases |
+
+Bornes par rôle (`ALTER ROLE … SET`, REV-405, reposées à chaque `db-init`) : `geostudio_app`
+`statement_timeout` 1 h et `idle_in_transaction_session_timeout` 15 min (le moteur de l'API les
+resserre par transaction : 60 s / 5 min) ; `geostudio_migrator` et `geostudio_cdc` 15 min d'inactivité
+en transaction, sans `statement_timeout` (migrations longues, walsender) ; `geostudio_monitor` 30 s / 1 min.
 
 Le runtime ne peut pas : prendre le rôle migrateur ou CDC (`SET ROLE`), lire `pg_authid`, désactiver
 la RLS ou la garde d'`audit_log`, `TRUNCATE`/`DROP` `audit_log`, créer un rôle, ouvrir la base Keycloak.
@@ -39,9 +44,11 @@ Dérogations assumées :
 
 - **Superutilisateur** limité aux services one-shot et à la sauvegarde (`test_deployability`).
 - **CDC en BYPASSRLS** : le lac matérialise tous les tenants ; lecture seule.
-- **Collections hors `rls_scope`** : le runtime en est propriétaire, donc non soumis à leur RLS
-  (pas de FORCE ROW LEVEL SECURITY, le code système les lit en entier) ; RLS des tables de
-  plateforme post-1.0 (D1).
+- **Collections hors `rls_scope`** : RLS FORCÉE depuis la migration 0330 (REV-455) ; le runtime
+  propriétaire y est soumis, et les tables de plateforme portant `tenant_id` ont leur RLS. Hors
+  scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système
+  voit tout ce tenant, jamais un autre. Le migrateur (propriétaire des tables de plateforme, sans
+  FORCE) garde la vue complète.
 - **Garde d'`audit_log`** : le runtime peut lever `app.audit_maintenance` (rétention, purge de
   tenant, effacement RGPD s'exécutent dans son processus). La garde empêche la modification
   accidentelle ; l'altération est détectée par la chaîne de hachage, pas empêchée.

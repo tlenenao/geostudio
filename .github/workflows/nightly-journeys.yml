@@ -37,6 +37,13 @@ jobs:
         working-directory: shell
       - name: Stack réelle OIDC + parcours de la nocturne
         run: scripts/ci/nightly-journeys.sh
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        if: ${{ !cancelled() }}
+      # REV-457 : jetons forgés (audience, émetteur, alg, expiration) puis schemathesis
+      # avec un vrai jeton Keycloak, sur la stack OIDC montée par l'étape précédente.
+      - name: DAST de l'API en OIDC réel (schemathesis + jetons forgés)
+        if: ${{ !cancelled() }}
+        run: scripts/ci/dast-oidc.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -55,6 +62,31 @@ jobs:
         env:
           COMPOSE_PROJECT_NAME: geostudio
         run: docker compose down -v --remove-orphans || true
+
+  # R12 (#311) : tableau de suivi des 7 nuits vertes (V10/V13) dans le résumé du run, nuit
+  # courante comprise (elle n'est pas encore « completed » pour gh run list).
+  board:
+    needs: journeys
+    if: always()
+    # V10/V13 lisent la conclusion du run entier : un board en échec (checkout, gh) ne doit
+    # jamais rougir une nuit dont les parcours sont verts.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Tableau de suivi des nocturnes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Seuls les runs planifiés comptent pour la porte : un workflow_dispatch ne s'ajoute pas.
+          CURRENT: ${{ github.event_name == 'schedule' && needs.journeys.result || '' }}
+        run: python3 scripts/release/nightly_board.py --current "$CURRENT" >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     needs: journeys

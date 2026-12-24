@@ -18,6 +18,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.mapicons.models import TenantBasemap
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
@@ -28,7 +29,7 @@ router = APIRouter()
 XYZ_PREFIX = "xyz:"
 
 
-class BasemapCreate(BaseModel):
+class BasemapCreate(InputModel):
     label: Annotated[str, Field(min_length=1, max_length=120)]
     style: Annotated[str, Field(min_length=1, max_length=2000)]
 

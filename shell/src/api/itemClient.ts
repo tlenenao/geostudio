@@ -16,10 +16,12 @@ import { createIdentityMethods } from "./domains/identity";
 import { createApiKeysMethods } from "./domains/apiKeys";
 import { createLlmGovernanceMethods } from "./domains/llmGovernance";
 import { createNotificationsMethods } from "./domains/notifications";
+import { createLiveMethods } from "./domains/live";
 import { createSavedQueriesMethods } from "./domains/savedQueries";
 import { createStarterMethods } from "./domains/starter";
 import { createQuotaUsageMethods } from "./domains/quotaUsage";
 import { createSecretsMethods } from "./domains/secrets";
+import { createWebhooksMethods } from "./domains/webhooks";
 import { createTiles3dMethods } from "./domains/tiles3d";
 import { createUsageMethods } from "./domains/usage";
 import { createGeocodingMethods } from "./domains/geocoding";
@@ -33,6 +35,7 @@ export function createItemClient(opts: {
   getToken: () => string | undefined;
   getShareLinkToken?: () => string | undefined;
   onUnauthorized?: () => Promise<string | undefined>;
+  onSecondFactorRequired?: () => void;
 }): ItemClient {
   const base = createBase(opts);
 
@@ -41,6 +44,7 @@ export function createItemClient(opts: {
     ...createApiKeysMethods(base),
     ...createLlmGovernanceMethods(base),
     ...createNotificationsMethods(base),
+    ...createLiveMethods(base),
     ...createSavedQueriesMethods(base),
     ...createStarterMethods(base),
     ...lazyDomain(base, () => import("./domains/items").then((m) => m.createItemsMethods), [
@@ -75,6 +79,7 @@ export function createItemClient(opts: {
       "revokeShareLink",
       "listConfigRevisions",
       "rollbackConfig",
+      "getConfigRevision",
       "createBookmarkItem",
       "getBookmarkConfig",
     ]),
@@ -134,6 +139,8 @@ export function createItemClient(opts: {
       "deleteMapIcon",
       "fetchMapIconBlob",
       "importSldPaint",
+      "exportMapGpkg",
+      "importQgisProject",
     ]),
     ...createDatasetsMethods(base),
     ...lazyDomain(base, () => import("./domains/pipelines").then((m) => m.createPipelinesMethods), [
@@ -159,6 +166,7 @@ export function createItemClient(opts: {
       "listAlertRulesForDataset",
       "getAlertEvaluations",
       "evaluateAlertRule",
+      "acknowledgeAlertRule",
     ]),
     ...lazyDomain(base, () => import("./domains/reports").then((m) => m.createReportsMethods), [
       "createReportScheduleItem",
@@ -230,6 +238,7 @@ export function createItemClient(opts: {
     ...createRoutingMethods(base),
     ...createQuotaUsageMethods(base),
     ...createSecretsMethods(base),
+    ...createWebhooksMethods(base),
     getAuthToken: base.getToken,
     getCoreUrl: () => base.coreUrl,
     getShareLinkToken: base.getShareLinkToken,

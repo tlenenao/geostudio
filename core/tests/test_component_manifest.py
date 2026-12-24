@@ -122,14 +122,14 @@ def test_web_component_runtime_valid_and_integrity_nullable() -> None:
 @pytest.mark.parametrize(
     "runtime",
     [
-        _wc_runtime(domContract=2),
+        _wc_runtime(domContract=3),
         _wc_runtime(integrity="sha384-xx"),
         _wc_runtime(moduleUrl="http://cdn.example.org/gauge.js"),
         _wc_runtime(tag="Pas-Valide"),
         _wc_runtime(connectHosts=["https://x.org/path"]),
         _wc_runtime(isolation="none"),
     ],
-    ids=["domContract-2", "integrity-mal-formee", "moduleUrl-http", "tag", "origin", "isolation"],
+    ids=["domContract-3", "integrity-mal-formee", "moduleUrl-http", "tag", "origin", "isolation"],
 )
 def test_web_component_rejects(runtime: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):

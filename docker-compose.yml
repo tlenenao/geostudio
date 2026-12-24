@@ -9,6 +9,7 @@ volumes:
   etl-scratch:
   appexport-runtime:
   valhalla-data:  # extrait OSM (.pbf) + tuiles de routage (profil `routing`, ARC-34)
+  clamav-db:  # signatures ClamAV téléchargées par freshclam (profil `antivirus`, REV-451)
   # SP-48/GAP-72 : partagé entre `worker` (écrivain, tâche périodique
   # refresh_csp_dynamic_conf_task) et `traefik` (lecteur, provider fichier)
   # — le seul moyen de pousser une CSP calculée dynamiquement à Traefik
@@ -161,6 +162,9 @@ services:
     # OPS-09 : seulement avec la capacité raster (CORE_RASTER_ENABLED, posé par install.sh
     # quand ce profil est choisi) — 1 Go de moins sur la VM de référence.
     profiles: ["raster"]
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
@@ -175,8 +179,9 @@ services:
       CPL_VSIL_CURL_ALLOWED_EXTENSIONS: .tif,.TIF,.tiff
       GDAL_HTTP_MERGE_CONSECUTIVE_RANGES: YES
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
-      AWS_ACCESS_KEY_ID: ${MINIO_USER}
-      AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      AWS_ACCESS_KEY_ID: geostudio-titiler
+      AWS_SECRET_ACCESS_KEY: ${MINIO_TITILER_PASSWORD:?MINIO_TITILER_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       AWS_ENDPOINT_URL: http://minio:9000
       # rio-tiler ouvre `s3://…` via le driver /vsis3/ de GDAL, qui ne lit
       # PAS AWS_ENDPOINT_URL (nom boto3/AWS SDK) mais ses propres variables :
@@ -343,6 +348,9 @@ services:
       # `valhalla` ci-dessous ; mettre CORE_ROUTING_URL=http://valhalla:8002). Vide = routes
       # /v1/routing/* en 503. Le worker en a besoin pour transform.isochrone/route.
       CORE_ROUTING_URL: ${CORE_ROUTING_URL:-}
+      # REV-451 (ADR 0045) : clamd du profil `antivirus` (`clamav:3310`) ; vide = aucune analyse.
+      # Posée = fermé par défaut : clamd injoignable -> téléversements refusés (503).
+      CORE_CLAMAV_ADDRESS: ${CORE_CLAMAV_ADDRESS:-}
       # Allowlists des trois gardes d'egress SSRF (pipelines/harvest/alerts,
       # chacune dupliquée délibérément — cf. leurs docstrings respectives).
       # Trouvées non câblées à AUCUN service par l'élargissement de la règle
@@ -374,11 +382,18 @@ services:
       CORE_DB_API_STATEMENT_TIMEOUT_MS: ${CORE_DB_API_STATEMENT_TIMEOUT_MS:-60000}
       CORE_DB_API_IDLE_TX_TIMEOUT_MS: ${CORE_DB_API_IDLE_TX_TIMEOUT_MS:-300000}
       CORE_DB_STATEMENT_TIMEOUT_MS: ${CORE_DB_STATEMENT_TIMEOUT_MS:-60000}
+      # Z05 : contre-pression des files de jobs (503 job_queue_full), cf. .env.example.
+      CORE_JOB_QUEUE_MAX_TODO: ${CORE_JOB_QUEUE_MAX_TODO:-1000}
+      CORE_JOB_QUEUE_LIMITS: ${CORE_JOB_QUEUE_LIMITS:-}
       CORE_HARVEST_EGRESS_ALLOWLIST: ${CORE_HARVEST_EGRESS_ALLOWLIST:-}
       # Plafond de taille de réponse du moissonnage (GAP-59, SP-50) — défaut
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
       CORE_HARVEST_MAX_RESPONSE_BYTES: ${CORE_HARVEST_MAX_RESPONSE_BYTES:-}
       CORE_ALERTS_EGRESS_ALLOWLIST: ${CORE_ALERTS_EGRESS_ALLOWLIST:-}
+      # REV-437 : ports d'egress autorisés (toutes gardes SSRF) et allowlist d'instance
+      # appliquée en plus de celle de chaque domaine (vide = aucune restriction d'hôte).
+      CORE_EGRESS_ALLOWED_PORTS: ${CORE_EGRESS_ALLOWED_PORTS:-80,443}
+      CORE_EGRESS_ALLOWLIST: ${CORE_EGRESS_ALLOWLIST:-}
       CORE_SECRETS_MASTER_KEY: ${CORE_SECRETS_MASTER_KEY}
       CORE_EXPORT_ENABLED: ${CORE_EXPORT_ENABLED:-false}
       CORE_EXPORT_TOKEN_SECRET: ${CORE_EXPORT_TOKEN_SECRET:-}
@@ -388,6 +403,7 @@ services:
       # REV-283a : zoom max d'agrégation des tuiles denses (0 = désactivé).
       CORE_TILE_AGG_MAX_ZOOM: ${CORE_TILE_AGG_MAX_ZOOM:-7}
       CORE_TILE_CACHE_BYTES: ${CORE_TILE_CACHE_BYTES:-67108864}
+      CORE_TILE_CACHE_SHARED_BYTES: ${CORE_TILE_CACHE_SHARED_BYTES:-268435456}
       CORE_STALLED_JOB_MINUTES: ${CORE_STALLED_JOB_MINUTES:-60}
       # Liens de partage à échéance (GAP-12) : résolus entièrement dans ce
       # service (GET /share-links/{token}), contrairement au jeton d'export
@@ -406,6 +422,8 @@ services:
       CORE_TERRAIN3D_ENABLED: ${CORE_TERRAIN3D_ENABLED:-false}
       # ARC-33 (ADR 0024) : rasters COG + proxy de tuiles TiTiler + zonal-stats.
       CORE_RASTER_ENABLED: ${CORE_RASTER_ENABLED:-false}
+      # E08 : hôtes HTTPS des COG référencés sans copie ; vide = référencement refusé.
+      CORE_RASTER_REFERENCE_ALLOWLIST: ${CORE_RASTER_REFERENCE_ALLOWLIST:-}
       # AUD-122 : false = pas de fond tiers sur les nouvelles cartes ni dans la CSP
       # dynamique ; cartes existantes non réécrites (périmètre complet : .env.example).
       CORE_EXTERNAL_BASEMAPS_ENABLED: ${CORE_EXTERNAL_BASEMAPS_ENABLED:-true}
@@ -453,6 +471,8 @@ services:
       CORE_TRUSTED_PROXIES: ${CORE_TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
       # Budget /min (par IP) des liens de partage : route publique + en-tête X-Share-Link-Token (REV-299).
       CORE_RATELIMIT_SHARE_LINK_PER_MIN: ${CORE_RATELIMIT_SHARE_LINK_PER_MIN:-60}
+      # Z06 : plafond agrégé par tenant = budget par appelant x facteur ; 0 = désactivé.
+      CORE_RATELIMIT_TENANT_MULTIPLIER: ${CORE_RATELIMIT_TENANT_MULTIPLIER:-0}
       # Limiteur de débit : `postgres` = budget partagé entre réplicas `core` (ARC-32, repli mémoire si
       # la base est lente) ; `memory` = budget par process (ADR 0019).
       CORE_RATELIMIT_BACKEND: ${CORE_RATELIMIT_BACKEND:-postgres}
@@ -462,8 +482,9 @@ services:
       CORE_UPLOAD_MAX_BYTES: ${CORE_UPLOAD_MAX_BYTES:-}
       # Soumissions publiques acceptées par formulaire et par heure ; vide = 1000.
       CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT: ${CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT:-}
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-app
+      S3_SECRET_KEY: ${MINIO_APP_PASSWORD:?MINIO_APP_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_THUMBNAILS_BUCKET: geostudio-thumbnails
       S3_UPLOADS_BUCKET: geostudio-uploads
       S3_CDC_BUCKET: geostudio-cdc
@@ -489,8 +510,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -526,6 +547,7 @@ services:
       - traefik.http.services.core.loadbalancer.server.port=8200
       - traefik.http.middlewares.strip-api.stripprefix.prefixes=/api
       - traefik.http.middlewares.security-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.security-headers.headers.stsIncludeSubdomains=true
       - traefik.http.middlewares.security-headers.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers.headers.frameDeny=true
       - traefik.http.middlewares.security-headers.headers.referrerPolicy=strict-origin-when-cross-origin
@@ -621,13 +643,17 @@ services:
       S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-}
       # Plafond de lecture d'un fichier importé (octets) ; vide = 512 Mio (P03.05).
       CORE_UPLOAD_MAX_BYTES: ${CORE_UPLOAD_MAX_BYTES:-}
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-app
+      S3_SECRET_KEY: ${MINIO_APP_PASSWORD:?MINIO_APP_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_UPLOADS_BUCKET: geostudio-uploads
       S3_CDC_BUCKET: geostudio-cdc
       S3_COMPLIANCE_BUCKET: geostudio-compliance
       CORE_CDC_COMPACTION_RECENT_DAYS: ${CORE_CDC_COMPACTION_RECENT_DAYS:-7}
       CORE_JOBS_RETENTION_DAYS: ${CORE_JOBS_RETENTION_DAYS:-30}
+      CORE_NOTIFICATIONS_READ_RETENTION_DAYS: ${CORE_NOTIFICATIONS_READ_RETENTION_DAYS:-90}
+      CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS: ${CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS:-365}
+      CORE_RUNS_RETENTION_DAYS: ${CORE_RUNS_RETENTION_DAYS:-0}
       # Balayage mensuel de toutes les partitions CDC (REV-280e), éteint par défaut.
       CORE_CDC_COMPACTION_MONTHLY: ${CORE_CDC_COMPACTION_MONTHLY:-false}
       # Snapshot horaire d'état courant du lac (REV-280a), actif par défaut (AUD-013) :
@@ -715,11 +741,16 @@ services:
       # `valhalla` ci-dessous ; mettre CORE_ROUTING_URL=http://valhalla:8002). Vide = routes
       # /v1/routing/* en 503. Le worker en a besoin pour transform.isochrone/route.
       CORE_ROUTING_URL: ${CORE_ROUTING_URL:-}
+      # REV-451 (ADR 0045) : clamd du profil `antivirus` (`clamav:3310`) ; vide = aucune analyse.
+      # Posée = fermé par défaut : clamd injoignable -> téléversements refusés (503).
+      CORE_CLAMAV_ADDRESS: ${CORE_CLAMAV_ADDRESS:-}
       # Budget routage (100 appels Valhalla/min/utilisateur) partagé avec `core` (ARC-32/34).
       CORE_RATELIMIT_BACKEND: ${CORE_RATELIMIT_BACKEND:-postgres}
       # reader.raster / transform.zonalStats revérifient la capacité à l'exécution (ARC-33) :
       # même valeur que le service `core`, sinon les pipelines raster échouent dans le worker.
       CORE_RASTER_ENABLED: ${CORE_RASTER_ENABLED:-false}
+      # E08 : hôtes HTTPS des COG référencés sans copie ; vide = référencement refusé.
+      CORE_RASTER_REFERENCE_ALLOWLIST: ${CORE_RASTER_REFERENCE_ALLOWLIST:-}
       # AUD-122 : false = pas de fond tiers sur les nouvelles cartes ni dans la CSP
       # dynamique ; cartes existantes non réécrites (périmètre complet : .env.example).
       CORE_EXTERNAL_BASEMAPS_ENABLED: ${CORE_EXTERNAL_BASEMAPS_ENABLED:-true}
@@ -740,6 +771,10 @@ services:
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
       CORE_HARVEST_MAX_RESPONSE_BYTES: ${CORE_HARVEST_MAX_RESPONSE_BYTES:-}
       CORE_ALERTS_EGRESS_ALLOWLIST: ${CORE_ALERTS_EGRESS_ALLOWLIST:-}
+      # REV-437 : ports d'egress autorisés (toutes gardes SSRF) et allowlist d'instance
+      # appliquée en plus de celle de chaque domaine (vide = aucune restriction d'hôte).
+      CORE_EGRESS_ALLOWED_PORTS: ${CORE_EGRESS_ALLOWED_PORTS:-80,443}
+      CORE_EGRESS_ALLOWLIST: ${CORE_EGRESS_ALLOWLIST:-}
       # Plafond d'un export asynchrone de collection (REV-283e, app/dataexport/jobs.py).
       CORE_EXPORT_JOB_MAX: ${CORE_EXPORT_JOB_MAX:-}
       CORE_EXPORT_RUNNING_TIMEOUT_MINUTES: ${CORE_EXPORT_RUNNING_TIMEOUT_MINUTES:-60}
@@ -783,8 +818,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
       csp-dynamic-conf-init:
         condition: service_completed_successfully
       db-init:
@@ -861,8 +896,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
       # SEC-02 : rôles geostudio_app/geostudio_migrator créés par db-init (comme `worker`).
       db-init:
         condition: service_completed_successfully
@@ -920,8 +955,9 @@ services:
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
       # destinataire externe (RC-13) ; vide = hôte interne (liens injoignables hors Docker).
       S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-}
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-export
+      S3_SECRET_KEY: ${MINIO_EXPORT_PASSWORD:?MINIO_EXPORT_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_EXPORTS_BUCKET: geostudio-exports
       # Doit suivre la même variable que le service `core` (ci-dessus) — pas
       # de valeur figée "true" : un worker qui rend une page pendant que
@@ -940,6 +976,10 @@ services:
       # séparée par des virgules ; allowlist stricte d'hôtes publics (vide = tous).
       CORE_EXPORT_TRUSTED_ORIGINS: ${CORE_EXPORT_TRUSTED_ORIGINS:-}
       CORE_EXPORT_EGRESS_ALLOWLIST: ${CORE_EXPORT_EGRESS_ALLOWLIST:-}
+      # REV-437 : ports d'egress autorisés (toutes gardes SSRF) et allowlist d'instance
+      # appliquée en plus de celle de chaque domaine (vide = aucune restriction d'hôte).
+      CORE_EGRESS_ALLOWED_PORTS: ${CORE_EGRESS_ALLOWED_PORTS:-80,443}
+      CORE_EGRESS_ALLOWLIST: ${CORE_EGRESS_ALLOWLIST:-}
       # scripts.healthcheck_worker_stalled : filtre sur la seule file que ce
       # service consomme (GAP-76, SP-49) — contrairement à `worker`, ce
       # service n'avait AUCUNE sonde du tout avant ce correctif (pas même
@@ -953,8 +993,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       core:
         condition: service_healthy
       db-init:
@@ -992,8 +1032,9 @@ services:
       CORE_ENV: ${CORE_ENV:-}
       CDC_DATABASE_URL: postgresql://geostudio_cdc:${PG_CDC_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
-      S3_ACCESS_KEY: ${MINIO_USER}
-      S3_SECRET_KEY: ${MINIO_PASSWORD}
+      # REV-438 : compte dédié créé par minio-init (jamais le root MinIO).
+      S3_ACCESS_KEY: geostudio-cdc
+      S3_SECRET_KEY: ${MINIO_CDC_PASSWORD:?MINIO_CDC_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
       S3_CDC_BUCKET: geostudio-cdc
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: geostudio-cdc-worker
@@ -1001,8 +1042,8 @@ services:
     depends_on:
       postgis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -1041,6 +1082,31 @@ services:
       timeout: 10s
       retries: 5
       start_period: 900s
+
+  # Analyse antivirus des téléversements (REV-451, ADR 0045) — ClamAV (GPL-2.0, service séparé),
+  # profil optionnel `antivirus`, éteint par défaut. Avec le profil, poser
+  # CORE_CLAMAV_ADDRESS=clamav:3310. freshclam télécharge les signatures au premier démarrage
+  # (accès sortant à database.clamav.net requis, start_period large) puis les met à jour.
+  # Plafonds au moins égaux à CORE_UPLOAD_MAX_BYTES (512 Mio par défaut) : au-delà de
+  # StreamMaxLength, clamd répond ERROR et le téléversement est refusé (fermé par défaut).
+  # Jamais exposé : réseau interne seulement, le cœur et le worker sont ses seuls clients.
+  clamav:
+    image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
+    profiles: ["antivirus"]
+    environment:
+      CLAMD_CONF_StreamMaxLength: 512M
+      CLAMD_CONF_MaxFileSize: 512M
+      CLAMD_CONF_MaxScanSize: 1024M
+    volumes:
+      - clamav-db:/var/lib/clamav
+    networks: [gis-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
 
   # ─── Observabilité (SP-10b, profil optionnel) ──────────
 
@@ -1088,6 +1154,8 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       # Sans lui, l'image garde admin/admin (formulaire de connexion derrière /admin/grafana).
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      # REV-432 : Grafana pose sa propre CSP (celle du shell casserait son UI).
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000"
       - "127.0.0.1:4317:4317"
@@ -1163,6 +1231,26 @@ services:
     volumes: [minio-data:/data]
     networks: [gis-net]
 
+  # REV-438 : un compte MinIO par service (geostudio-app, -export, -cdc, -titiler), borné par
+  # une politique ; le root ne sort plus de minio/minio-init. Rejoué à chaque `up` (idempotent).
+  # Image de sauvegarde : seule image publiée qui embarque `mc` (AGPL, cf. deploy/backup).
+  minio-init:
+    image: ghcr.io/tlenenao/geostudio-backup:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    entrypoint: ["sh", "/init-users.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
+      MINIO_APP_PASSWORD: ${MINIO_APP_PASSWORD:?MINIO_APP_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+      MINIO_EXPORT_PASSWORD: ${MINIO_EXPORT_PASSWORD:?MINIO_EXPORT_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+      MINIO_CDC_PASSWORD: ${MINIO_CDC_PASSWORD:?MINIO_CDC_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+      MINIO_TITILER_PASSWORD: ${MINIO_TITILER_PASSWORD:?MINIO_TITILER_PASSWORD requis (scripts/bootstrap-env.sh ou install.sh, REV-438)}
+    volumes:
+      - ./deploy/minio/init-users.sh:/init-users.sh:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks: [gis-net]
+
   # ─── Auth ──────────────────────────────────────────────
 
   keycloak:
@@ -1188,6 +1276,8 @@ services:
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ./deploy/keycloak/geostudio-realm.json:/opt/keycloak/data/import/geostudio-realm.json:ro
+      # REV-418 : liste de mots de passe refusés (passwordBlacklist) ; Keycloak refuse la politique sans elle.
+      - ./deploy/keycloak/password-blacklists/geostudio-passwords.txt:/opt/keycloak/data/password-blacklists/geostudio-passwords.txt:ro
       # Dev seulement (SEC-08) : comptes de démonstration alice/bob (Demo1234!), jamais montés en prod.
       - ./deploy/keycloak/geostudio-users-0.json:/opt/keycloak/data/import/geostudio-users-0.json:ro
     depends_on:
@@ -1280,6 +1370,7 @@ services:
       - traefik.http.routers.shell-embed.service=shell
       - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
+      - traefik.http.middlewares.security-headers-embed.headers.stsIncludeSubdomains=true
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin
       # D6 : /sandbox/ (frame des extensions isolées) est cadré par le shell ET par /embed/ chez

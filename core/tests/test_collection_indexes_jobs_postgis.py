@@ -175,8 +175,9 @@ def test_build_and_drop_under_separated_least_privilege_roles(fresh_install):  #
                 "(id serial PRIMARY KEY, tenant_id text NOT NULL, nom text)"
             )
         )
-        apply_collection_ddl(s, "idx_sec", tenant_id="t1")
         tenant = get_or_create_default_tenant(s)
+        # REV-455 : hors scope, le runtime n'écrit que dans le tenant de l'instance.
+        apply_collection_ddl(s, "idx_sec", tenant_id=tenant.id)
         user = get_or_create_user(
             s,
             tenant_id=tenant.id,

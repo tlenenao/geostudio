@@ -7,6 +7,7 @@ CORE_REQUIRE_REAL_SERVICES=1 (posé par le workflow connectors-real.yml), même 
 que CORE_REQUIRE_DB / CORE_REQUIRE_S3."""
 
 import os
+from urllib.parse import urlparse
 
 import duckdb
 import pytest
@@ -36,9 +37,21 @@ def real_url(name: str) -> str:
 def loopback_egress(monkeypatch):
     """Les conteneurs écoutent sur 127.0.0.1, que la garde SSRF bloque à juste titre. Seul le
     bouclage local est rouvert ; les plages privées, métadonnées et link-local restent bloquées
-    (la garde elle-même est testée par test_pipeline_egress.py)."""
+    (la garde elle-même est testée par test_pipeline_egress.py). REV-437 : ces conteneurs
+    n'écoutent pas sur 80/443 ; seuls les ports HTTP(S) des services de test déclarés
+    (CORE_TEST_*_URL / CORE_TEST_S3_ENDPOINT) rejoignent CORE_EGRESS_ALLOWED_PORTS."""
     real = egress_guard.is_internal
     monkeypatch.setattr(egress_guard, "is_internal", lambda ip: not ip.is_loopback and real(ip))
+    ports = {
+        str(url.port)
+        for name, value in os.environ.items()
+        if name.startswith("CORE_TEST_")
+        and (url := urlparse(value)).scheme in ("http", "https")
+        and url.port
+    }
+    if ports:
+        allowed = egress_guard.allowlist("core_egress_allowed_ports") | ports
+        monkeypatch.setenv("CORE_EGRESS_ALLOWED_PORTS", ",".join(sorted(allowed)))
 
 
 @pytest.fixture()

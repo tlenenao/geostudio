@@ -179,7 +179,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
 
   const hasGeometry = draft.source === "arcgis" ? true : Boolean(schemaQuery.data?.geometry);
   const exportFormats = hasGeometry
-    ? ["csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"]
+    ? ["csv", "xlsx", "geojson", "gpkg", "parquet", "fgb", "pmtiles"]
     : ["csv", "xlsx"];
 
   async function handleExport(format: string) {

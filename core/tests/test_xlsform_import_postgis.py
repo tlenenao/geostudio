@@ -218,3 +218,13 @@ def test_public_submission_via_arc10_on_imported_collection(env):
         from app.public_submit.models import Submission
 
         assert s.scalars(select(Submission.status)).all() == ["pending"]
+
+
+def test_an_infected_form_is_refused_before_parsing(env, fake_clamd):
+    """REV-451 : analyse antivirus avant le parseur XLSX."""
+    from tests.conftest import EICAR
+
+    client = env[0]
+    res = _import(client, content=_thirty() + EICAR)
+    assert res.status_code == 422
+    assert res.json()["code"] == "file_infected"

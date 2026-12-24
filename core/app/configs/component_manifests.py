@@ -73,6 +73,12 @@ def manifest_v1_to_v2(ext: Extension) -> ComponentManifest:
     """Fonction pure, sans écriture en base. Lève `ValidationError` sur un écart hérité autre
     qu'integrity/isolation (normalisés ici) ; la tolérance relève de `widget_catalog()`."""
     props = ext.props or []
+    # P08 : capacités v2 servies au seul contrat 2 ; une ligne v1 garde le contrat gelé.
+    v2 = ext.sdk_version == 2
+    caps = (ext.capabilities or {}) if v2 else {}
+    selection = caps.get("selection") or {"emits": False, "consumes": False}
+    event_payloads = caps.get("eventPayloads") or {}
+    action_payloads = caps.get("actionPayloads") or {}
     return ComponentManifest.model_validate(
         {
             "manifestVersion": 2,
@@ -87,9 +93,11 @@ def manifest_v1_to_v2(ext: Extension) -> ComponentManifest:
                     "sources": "one" if any(p["type"] == "dataSource" for p in props) else "none",
                     "kinds": ["features"],
                 },
-                "selection": {"emits": False, "consumes": False},
-                "events": [{"name": n, "payload": None} for n in ext.events or []],
-                "actions": [{"name": n, "payload": None} for n in ext.actions or []],
+                "selection": selection,
+                "events": [{"name": n, "payload": event_payloads.get(n)} for n in ext.events or []],
+                "actions": [
+                    {"name": n, "payload": action_payloads.get(n)} for n in ext.actions or []
+                ],
                 "variables": {"writes": False},
                 "effects": [],
             },
@@ -105,7 +113,7 @@ def manifest_v1_to_v2(ext: Extension) -> ComponentManifest:
                 "connectHosts": ext.connect_hosts or [],
                 "imgHosts": ext.img_hosts or [],
                 "permissions": ext.permissions,
-                "domContract": ext.sdk_version,
+                "domContract": 2 if v2 else 1,
             },
         }
     )

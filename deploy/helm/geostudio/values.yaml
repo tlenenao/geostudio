@@ -1,6 +1,7 @@
 # Valeurs du chart GeoStudio (ARC-29). Toute valeur sensible vit dans un Secret EXISTANT
 # (secrets.existingSecret) : le chart ne rend jamais un secret depuis values.
-# Postgres (PostGIS + pgvector, wal_level=logical pour le cdc-worker), S3 compatible, Keycloak et
+# Postgres (PostGIS + pgvector, wal_level=logical et output_plugin_libraries=wal2json,pgoutput,test_decoding
+# pour le cdc-worker : sans ce dernier, geostudio_cdc ne crée pas son slot, O08), S3 compatible, Keycloak et
 # titiler sont EXTERNES au chart : on leur pointe via config.* et le Secret.
 
 image:
@@ -27,7 +28,9 @@ secrets:
   #                                  gis_rls et gis_rls_masked) ;
   #   CORE_MIGRATION_DATABASE_URL -> geostudio_migrator (propriétaire des tables), lu par le Job de
   #                                  migrations ET par le worker (schéma procrastinate) ;
-  #   CDC_DATABASE_URL            -> geostudio_cdc (REPLICATION BYPASSRLS, lecture seule).
+  #   CDC_DATABASE_URL            -> geostudio_cdc (REPLICATION BYPASSRLS, lecture des collections et du
+  #                                  registre `collections` seulement ; la migration 0331 accorde ce
+  #                                  registre au nom `geostudio_cdc`, rejouer bootstrap pour un autre nom).
   # Keycloak, s'il partage le serveur, utilise sa propre base et son propre rôle (keycloak).
   existingSecret: ""
 
@@ -51,7 +54,12 @@ config:
   CORE_CDC_COMPACTION_MONTHLY: "false"
   CORE_CDC_COMPACTION_RECENT_DAYS: "7"
   CORE_JOBS_RETENTION_DAYS: "30"
-  CORE_CSP_MODE: "report-only"
+  CORE_NOTIFICATIONS_READ_RETENTION_DAYS: "90"
+  CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS: "365"
+  CORE_RUNS_RETENTION_DAYS: "0"   # 0 = historiques d'exécution conservés sans limite
+  CORE_JOB_QUEUE_MAX_TODO: "1000"   # Z05 : 503 job_queue_full au-delà ; 0 = sans limite
+  CORE_JOB_QUEUE_LIMITS: ""        # surcharges « file=n,file=n »
+  CORE_CSP_MODE: "enforce"   # REV-432 ; "report-only" pour observer une CSP élargie avant de l'imposer
   CORE_DB_API_IDLE_TX_TIMEOUT_MS: "300000"
   CORE_DB_API_STATEMENT_TIMEOUT_MS: "60000"
   CORE_DB_STATEMENT_TIMEOUT_MS: "60000"
@@ -60,6 +68,8 @@ config:
   CORE_DUCKDB_MEMORY_LIMIT: "512MB"   # par connexion DuckDB : nettement sous core/worker.resources.limits.memory
   CORE_DUCKDB_STATEMENT_TIMEOUT_S: "30"
   CORE_DUCKDB_THREADS: "4"
+  CORE_EGRESS_ALLOWED_PORTS: "80,443"
+  CORE_EGRESS_ALLOWLIST: ""
   CORE_EMBEDDING_API_URL: ""
   CORE_EMBEDDING_EGRESS_ALLOWLIST: ""
   CORE_EMBEDDING_MODEL: "text-embedding-3-small"
@@ -92,7 +102,7 @@ config:
   CORE_LLM_ALLOW_PRIVATE_ENDPOINT: "false"
   CORE_LLM_DAILY_TOKENS: ""
   CORE_LLM_MODEL: "gpt-4o-mini"
-  CORE_LLM_PROVIDER: ""
+  CORE_LLM_PROVIDER: ""  # "", openai, anthropic, mistral, ollama (REV-542)
   CORE_MCP_AUDIENCE: "geostudio-mcp"
   CORE_MINIO_CONSOLE_PUBLISHED: "true"
   CORE_OIDC_AUDIENCE: "geostudio-core"
@@ -128,11 +138,14 @@ config:
   CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT: ""
   CORE_AUDIT_RETENTION_DAYS: "0"   # 0 = audit conservé sans limite ; sinon archivé sur S3 puis purgé
   CORE_RATELIMIT_SHARE_LINK_PER_MIN: "60"
+  CORE_RATELIMIT_TENANT_MULTIPLIER: "0"   # Z06 : plafond agrégé par tenant (x budget par appelant), 0 = désactivé
   CORE_RASTER_CONVERSION_TIMEOUT_SECONDS: "900"
   CORE_RASTER_ENABLED: "false"
   CORE_RASTER_MAX_UPLOAD_BYTES: "2147483648"
+  CORE_RASTER_REFERENCE_ALLOWLIST: ""
   CORE_READ_ONLY_MODE: "false"
   CORE_ROUTING_URL: ""               # vide + valhalla.enabled = service valhalla du release
+  CORE_CLAMAV_ADDRESS: ""            # REV-451 : clamd (hôte:port) fourni par l'opérateur ; vide = pas d'analyse
   CORE_SQL_EXECUTOR_TIMEOUT_S: "60"
   CORE_MCP_STATELESS: "true"           # MCP sans session en mémoire (ARC-32)
   CORE_RATELIMIT_BACKEND: "postgres"   # budget de débit partagé entre réplicas (ARC-32)
@@ -147,6 +160,7 @@ config:
   CORE_TILESET3D_MAX_TOTAL_BYTES: "21474836480"
   CORE_TILE_AGG_MAX_ZOOM: "7"
   CORE_TILE_CACHE_BYTES: "67108864"
+  CORE_TILE_CACHE_SHARED_BYTES: "268435456"
   # AUD-101 : en production, restreindre au sous-réseau du reverse-proxy ; toute machine de cette plage peut forger X-Forwarded-For.
   CORE_TRUSTED_PROXIES: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
   CORE_UPLOAD_MAX_BYTES: ""
@@ -230,11 +244,11 @@ shell:
     VITE_AUTH_MODE: "oidc"
   resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
   podSecurityUid: 101               # nginx
-  # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only tant que
-  # config.CORE_CSP_MODE != "enforce". connect-src reçoit automatiquement les origines de
-  # ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
+  # CSP posée par nginx (pas de Traefik en Helm, AUD-030) ; en-tête Report-Only si
+  # config.CORE_CSP_MODE = "report-only" (défaut : enforce, REV-432). connect-src reçoit
+  # automatiquement les origines de ingress.apiHost, de shell.env.VITE_CORE_URL et de l'autorité OIDC (shell.env.VITE_OIDC_AUTHORITY,
   # sinon config.CORE_OIDC_ISSUER) ; ajouter les hôtes de fonds de carte à img-src.
-  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'"
+  csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'"
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
   enabled: false

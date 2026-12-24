@@ -15,10 +15,18 @@
 # la CRÉATION de la ligne `users` (core/app/auth/dependency.py, bootstrap_admin /
 # bootstrap_analyst) : le reset --auth oidc doit donc précéder la première
 # connexion. Un nouvel utilisateur OIDC reçoit par défaut le rôle `CORE_DEFAULT_ROLE` (`reader`).
-# Course connue du cœur : la première connexion peut produire un 500 sur une
-# requête (get_or_create_user, UniqueViolation, core/app/users/repository.py:58) ;
-# se reconnecter / réessayer avant de lancer --set-roles.
+# La course du premier login (500 sur get_or_create_user, REV-413) est close depuis
+# 892625a2f et gardée par core/tests/test_users_first_login_concurrency.py.
 # Idempotent : un utilisateur existant est conservé, son mot de passe réaffirmé.
+#
+# LIMITE CONNUE (S05/REV-419) : le cœur refuse tout administrateur, ou rôle porteur d'un
+# privilège d'administration, dont le jeton ne porte pas `amr` otp (403 second_factor_required).
+# audit-admin n'a pas d'OTP enrôlé : ses parcours, navigateur (loginOidc) comme API (grant
+# password sur geostudio-e2e, j04/j08/j11), échouent tant que ne sont pas faits (1) un OTP à
+# secret connu enrôlé ici pour audit-admin, (2) une référence `otp` sur l'exécution
+# direct-grant-validate-otp du flux « direct grant », (3) le code TOTP saisi par
+# shell/e2e/journeys/_fixtures/env.ts (formulaire OTP) et passé en `totp` au grant password.
+# Suivi : .superpowers/sdd/plan-B-owner-actions.md (S05).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a; . ./.env; set +a
@@ -65,13 +73,30 @@ if [ -z "$($K get clients -r geostudio -q clientId=geostudio-e2e --fields id --f
   $K create clients -r geostudio -f - <<'JSON'
 {"clientId":"geostudio-e2e","enabled":true,"publicClient":true,"standardFlowEnabled":false,
  "implicitFlowEnabled":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":false,
- "defaultClientScopes":["web-origins","acr","roles","profile","email"],
+ "defaultClientScopes":["web-origins","acr","roles","profile","basic","email"],
  "optionalClientScopes":["offline_access","geostudio-mcp-audience","mcp:write"],
  "protocolMappers":[{"name":"geostudio-core-audience","protocol":"openid-connect",
   "protocolMapper":"oidc-audience-mapper","consentRequired":false,
   "config":{"included.client.audience":"geostudio-core","id.token.claim":"false","access.token.claim":"true"}}]}
 JSON
 fi
+
+# REV-457 : clients des sondes OIDC de scripts/ci/dast-oidc.sh, même schéma que ci-dessus.
+# geostudio-dast : audience du cœur, jeton d'1 h (passe schemathesis entière) ;
+# -noaud : sans audience geostudio-core ; -short : jeton de 2 s (cas « expiré »).
+dast_client() {  # $1 clientId, $2 durée de vie (s), $3 mappers JSON
+  [ -n "$($K get clients -r geostudio -q "clientId=$1" --fields id --format csv --noquotes | tr -d '\r')" ] && return
+  $K create clients -r geostudio -f - <<JSON
+{"clientId":"$1","enabled":true,"publicClient":true,"standardFlowEnabled":false,
+ "implicitFlowEnabled":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":false,
+ "defaultClientScopes":["web-origins","acr","roles","profile","basic","email"],
+ "attributes":{"access.token.lifespan":"$2"},"protocolMappers":$3}
+JSON
+}
+AUD_MAPPER='[{"name":"geostudio-core-audience","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","consentRequired":false,"config":{"included.client.audience":"geostudio-core","id.token.claim":"false","access.token.claim":"true"}}]'
+dast_client geostudio-dast 3600 "$AUD_MAPPER"
+dast_client geostudio-dast-noaud 3600 '[]'
+dast_client geostudio-dast-short 2 "$AUD_MAPPER"
 
 sub_of() { $K get users -r geostudio -q exact=true -q "username=$1" --fields id --format csv --noquotes | tr -d '\r'; }
 
@@ -80,7 +105,7 @@ for u in audit-admin audit-creator audit-analyst audit-reader; do
     $K create users -r geostudio -s "username=$u" -s enabled=true \
       -s "email=$u@audit.local" -s emailVerified=true -s firstName=Audit -s "lastName=$u"
   fi
-  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!Audit'  # politique du realm : 12 caractères min.
+  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!Audit-15'  # politique du realm : 15 caractères min. (REV-418)
 done
 
 ADMIN_SUB=$(sub_of audit-admin); ANALYST_SUB=$(sub_of audit-analyst)

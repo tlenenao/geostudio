@@ -25,6 +25,7 @@ GET /v1/usage/summary tasks.view_all
 GET /v1/usage/tasks anyOf:tasks.view,tasks.view_all
 GET /v1/users admin.users.manage
 PATCH /v1/extensions/{extension_id} admin.extensions.manage
+PATCH /v1/geocode/jobs/{job_id}/results/{index} data.manage
 PATCH /v1/harvest/sources/{source_id} admin.harvest.manage
 PATCH /v1/roles/{role_id} admin.roles.manage
 PATCH /v1/users/{user_id} admin.users.manage

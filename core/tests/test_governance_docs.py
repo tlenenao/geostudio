@@ -98,3 +98,69 @@ def test_dco_script_accepts_crlf_signoff(tmp_path):
     assert r.returncode == 1, "le premier commit non signé reste refusé"
     r = subprocess.run([str(DCO), "HEAD~1", "HEAD"], cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+OWNER_ACTIONS = REPO / "docs/runbooks/actions-proprietaire.md"
+
+
+def _owner_rows() -> dict[str, list[str]]:
+    rows = {}
+    for ln in OWNER_ACTIONS.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if ln.startswith("| OA-"):
+            rows[cells[0]] = cells
+    return rows
+
+
+def test_owner_actions_are_tracked_in_one_table():
+    """D08 : les réglages GitHub hors code (signalement privé #280, Pages, `dco` requis,
+    paquets GHCR publics) sont suivis dans un seul tableau, chacun avec son état
+    vérifié daté et la commande ou l'écran exact."""
+    rows = _owner_rows()
+    text = " ".join(" ".join(c) for c in rows.values())
+    for needle in ("#280", "Pages", "`dco`", "GHCR", "REV-486"):
+        assert needle in text, needle
+    for oid, cells in rows.items():
+        assert len(cells) == 6, oid
+        _id, _action, _source, state, _verified, how = cells
+        assert state in {"à faire", "fait", "non vérifiable"}, (oid, state)
+        assert how, oid
+
+
+def test_security_policy_points_to_the_owner_actions_table():
+    sec = (REPO / "SECURITY.md").read_text(encoding="utf-8")
+    assert "docs/runbooks/actions-proprietaire.md" in sec
+    assert "v0.2.1" not in sec  # jalon périmé cité par #280
+
+
+def test_ghcr_visibility_check_is_anonymous():
+    """Revue D08 : un jeton propriétaire fait passer un paquet resté privé pour
+    présent ; seul un contrôle anonyme prouve qu'un `docker compose pull` passe."""
+    how = _owner_rows()["OA-04"][5]
+    assert "env -u GITHUB_TOKEN" in how, how
+    assert "gh auth token" not in OWNER_ACTIONS.read_text(encoding="utf-8")
+
+
+TRIAGE = REPO / "docs/revue/2026-12-23-triage-issues-pr.md"
+
+
+def test_stale_triage_closes_only_what_it_justifies():
+    """D10 : chaque issue/PR ouverte a une décision motivée ; seules les lignes
+    `fermer` figurent dans les commandes, qui restent une action propriétaire (OA-11)."""
+    import re
+
+    text = TRIAGE.read_text(encoding="utf-8")
+    rows = [
+        [c.strip() for c in ln.strip().strip("|").split("|")]
+        for ln in text.splitlines()
+        if re.match(r"\| #\d+ ", ln)
+    ]
+    assert len(rows) >= 40
+    commands = text.split("## Commandes", 1)[1]
+    closed = {int(n) for blk in re.findall(r"for \w+ in ([\d ]+);", commands) for n in blk.split()}
+    for ref, _obj, decision, motif in rows:
+        n = int(ref[1:])
+        assert decision in {"fermer", "fermer après #317", "garder"}, (ref, decision)
+        assert motif, ref
+        assert (n in closed) == decision.startswith("fermer"), ref
+    assert "2026-12-23-triage-issues-pr.md" in " ".join(_owner_rows()["OA-11"])

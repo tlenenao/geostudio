@@ -75,7 +75,7 @@ d'écriture ; voir la variable dans `.env.example`.
 
 ## Essayer en cinq minutes
 
-Prérequis : Docker 24+. Pour contribuer : Node 26 et [uv](https://docs.astral.sh/uv/) (voir `CONTRIBUTING.md`).
+Prérequis : Docker 24+ et openssl. Pour contribuer : Node 26 et [uv](https://docs.astral.sh/uv/) (voir `CONTRIBUTING.md`).
 
 ```bash
 ./scripts/bootstrap-env.sh   # génère .env avec des secrets forts (no-op si .env existe déjà)
@@ -109,6 +109,26 @@ docker compose exec core python -m scripts.seed_demo
 ```
 
 Premiers pas guidés : [`docs/guides/demarrage.md`](docs/guides/demarrage.md).
+
+## Contribuer en trente minutes
+
+Prérequis : Docker 24+, Node 26, [uv](https://docs.astral.sh/uv/) et `make`
+(ou ouvrir le dépôt dans le conteneur de développement, `.devcontainer/`, qui
+lance les deux premières commandes pour vous).
+
+```bash
+make setup                 # dépendances cœur + shell, hooks pre-commit
+make test-db               # PostGIS de test jetable sur le port 5433
+make test-core MOD=items   # les tests d'un module du cœur (ici core/app/items)
+./scripts/bootstrap-env.sh
+make stack                 # la stack complète (docker compose up -d)
+```
+
+Ensuite, `make test` ne lance que les tests des modules modifiés, `make lint`
+les portes statiques, `make help` liste toutes les cibles. Le workflow
+hebdomadaire `contributor-cold-start` chronomètre les trois premières commandes
+sur un runner vierge (budget de 30 min). Convention de commits, DCO et pull
+requests : [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Déployer
 

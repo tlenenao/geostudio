@@ -13,17 +13,18 @@ from app.catalog.metadata import (
     validate_language_id,
     validate_license_id,
 )
+from app.input_model import LONG_TEXT_MAX_LENGTH, InputModel
 
 _EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
-class CollectionCreate(BaseModel):
+class CollectionCreate(InputModel):
     # 50 = 63 (limite d'identifiant Postgres) − len("ix_" + "_tenant_id") :
     # garantit que le nom d'index tenant_id généré par le DDL tient en 63 octets
     # sans troncature (cf. app/collections/ddl.py).
     tableName: str = Field(min_length=1, max_length=50)
     title: str | None = None
-    description: str = ""
+    description: str = Field(default="", max_length=LONG_TEXT_MAX_LENGTH)
     isPublic: bool = False
 
 
@@ -64,7 +65,7 @@ class CollectionPermissions(BaseModel):
     share: bool
 
 
-class AttachmentFieldSpec(BaseModel):
+class AttachmentFieldSpec(InputModel):
     """Un champ `attachment` déclaré sur une collection (chantier 4.12) —
     pas une colonne SQL réelle, juste un slot nommé fusionné dans
     GET /collections/{id}/schema (app/collections/schema_json.py)."""
@@ -79,7 +80,7 @@ class AttachmentFieldSpec(BaseModel):
     kind: Literal["image", "audio", "video", "file"] | None = None
 
 
-class FieldDomain(BaseModel):
+class FieldDomain(InputModel):
     """ARC-13 : domaine `list` (valeurs admises) ou `range` (bornes incluses)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -108,7 +109,7 @@ class FieldDomain(BaseModel):
         return self
 
 
-class SubtypeItem(BaseModel):
+class SubtypeItem(InputModel):
     model_config = ConfigDict(extra="forbid")
     value: str | int
     label: str = Field(min_length=1)
@@ -116,7 +117,7 @@ class SubtypeItem(BaseModel):
     domains: dict[str, FieldDomain] = Field(default_factory=dict)
 
 
-class Subtypes(BaseModel):
+class Subtypes(InputModel):
     """Sous-types d'une collection : une colonne discriminante, et par valeur des défauts
     et des domaines propres (qui l'emportent sur ceux du champ)."""
 
@@ -132,7 +133,7 @@ class Subtypes(BaseModel):
         return self
 
 
-class AttributeRule(BaseModel):
+class AttributeRule(InputModel):
     """Règle d'attribut CEL (ARC-14). Les colonnes de la collection sont les variables."""
 
     model_config = ConfigDict(extra="forbid")
@@ -152,9 +153,9 @@ class AttributeRule(BaseModel):
         return self
 
 
-class CollectionPatch(BaseModel):
+class CollectionPatch(InputModel):
     title: str | None = None
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=LONG_TEXT_MAX_LENGTH)
     isPublic: bool | None = None
     editable: bool | None = None
     geometryRequired: bool | None = None
@@ -171,7 +172,7 @@ class CollectionPatch(BaseModel):
     producer: str | None = None
     contact: str | None = None
     updateFrequency: str | None = None
-    lineage: str | None = None
+    lineage: str | None = Field(default=None, max_length=LONG_TEXT_MAX_LENGTH)
     language: str | None = None
     version: str | None = None
     temporalStart: date | None = None
@@ -262,7 +263,7 @@ class CollectionPatch(BaseModel):
         return self
 
 
-class EmptyCollectionColumn(BaseModel):
+class EmptyCollectionColumn(InputModel):
     # 59 = 63 (limite d'identifiant Postgres) - len('ix__tenant_id') marge la
     # plus courte possible côté nom de colonne ; en pratique une colonne
     # inférée par le wizard ne colle jamais à cette limite.
@@ -303,7 +304,7 @@ class EmptyCollectionColumn(BaseModel):
         return v
 
 
-class EmptyCollectionCreate(BaseModel):
+class EmptyCollectionCreate(InputModel):
     title: str = Field(min_length=1)
     columns: list[EmptyCollectionColumn] = Field(default_factory=list)
     geometryType: (

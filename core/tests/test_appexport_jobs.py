@@ -7,6 +7,7 @@ from app.collections.repository import create_collection
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig, DataSource, Layout, LayoutItem, Page
 from app.db import init_db, make_engine, make_session_factory
+from app.ingestion.importer import default_basemap_style
 from app.items.repository import create_item
 from app.job_errors import INTERNAL_ERROR_MESSAGE
 from app.notifications import repository as notifications_repo
@@ -15,7 +16,9 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _setup(core_db, monkeypatch, tmp_path, *, with_private_source=False, mode="static"):
+def _setup(
+    core_db, monkeypatch, tmp_path, *, with_private_source=False, mode="static", widget="text"
+):
     monkeypatch.setenv("CORE_APPEXPORT_ENABLED", "true")
     runtime_dir = tmp_path / "runtime"
     runtime_dir.mkdir()
@@ -71,7 +74,7 @@ def _setup(core_db, monkeypatch, tmp_path, *, with_private_source=False, mode="s
                     name="P1",
                     layout=Layout(
                         type="grid",
-                        items=[LayoutItem(id="w1", widget="text", x=0, y=0, w=4, h=2)],
+                        items=[LayoutItem(id="w1", widget=widget, x=0, y=0, w=4, h=2)],
                     ),
                 )
             ],
@@ -185,6 +188,29 @@ def test_connected_job_skips_freezing_and_embeds_core_base_url(core_db, monkeypa
         job = appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id)
     assert job.status == "done"
     assert captured["connection"] == {"coreUrl": "https://core.example.org"}
+
+
+def test_sovereign_export_freezes_the_blank_basemap_on_map_widgets(core_db, monkeypatch, tmp_path):
+    """REV-369 : instance souveraine, widget carte sans fond -> le bundle porte le fond vierge
+    (le shell exporté ne lit pas /instance et retomberait sinon sur le fond IGN)."""
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path, widget="map")
+    monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")
+    monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
+    monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
+    captured: dict = {}
+    jobs_mod = __import__("app.appexport.jobs", fromlist=["build_bundle_zip"])
+    real_build_bundle_zip = jobs_mod.build_bundle_zip
+
+    def spy_build_bundle_zip(config, **kwargs):
+        captured["config"] = config
+        return real_build_bundle_zip(config, **kwargs)
+
+    monkeypatch.setattr("app.appexport.jobs.build_bundle_zip", spy_build_bundle_zip)
+    build_app_export_task(job_id=job_id, tenant_id=tenant_id)
+    with Session() as s:
+        assert appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id).status == "done"
+    widget = captured["config"].pages[0].layout.items[0]
+    assert widget.props["basemapStyle"] == "/basemaps/blank.json"
 
 
 def test_connected_job_with_private_source_marks_error(core_db, monkeypatch, tmp_path):
@@ -563,7 +589,9 @@ def test_map_item_references_are_inlined_for_every_export_mode(core_db, monkeypa
     own, hidden = seen["props"]
     assert "mapItemId" not in own and own["basemapStyle"] == "s.json"
     assert own["layers"][0]["collectionId"] == "c"
-    assert hidden == {}
+    # Carte illisible : rien n'est embarqué ; seul le fond par défaut de l'instance est figé
+    # (REV-369), jamais celui de la carte cachée.
+    assert hidden == {"basemapStyle": default_basemap_style()}
 
 
 def test_oversized_zip_marks_error_and_closes_temp_file(core_db, monkeypatch, tmp_path):

@@ -7,11 +7,17 @@ binning, réglages d'agrégation). L'utilisateur n'y est pas : deux appelants au
 voient les mêmes octets. La route consulte le cache APRÈS l'autorisation de la collection.
 Fail-closed : scope RLS dont on ne sait pas lire les limites, ou version absente => pas de cache.
 
-ponytail: mémoire par processus, LRU bornée en octets ET en entrées ; cache partagé
-(Redis/S3) seulement si plusieurs réplicas doivent mutualiser (HA post-1.0)."""
+Deux niveaux (O06, REV-494) : LRU mémoire du processus (bornée en octets ET en entrées), puis
+table Postgres UNLOGGED `tile_cache_entries` partagée entre processus et réplicas (bornée en
+octets, éviction des plus anciennes). Le niveau partagé est lu et écrit dans la session de la
+requête, sous savepoint, hors scope RLS : une panne de ce niveau ne casse jamais une tuile.
+
+ponytail: éviction FIFO (pas LRU) du niveau partagé, balayée toutes les _TRIM_EVERY écritures
+par processus ; LRU partagée si le taux de hit mesuré le demande."""
 
 import hashlib
 import json
+import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -23,11 +29,14 @@ from sqlalchemy import text
 from app.collections.introspection import TableInfo
 from app.settings import get_settings
 
+logger = logging.getLogger(__name__)
+
 KEY_SCHEMA = 1  # à incrémenter si la sémantique de la clé change
 # Borne d'entrées : une tuile vide (0 octet) ne consomme pas le budget en octets, sans cette
 # borne le dictionnaire pourrait croître sans limite.
 MAX_ENTRIES = 4096
 _ENTRY_OVERHEAD = 200  # octets comptés par entrée en plus du contenu (clé, objet, dict)
+_TRIM_EVERY = 64  # écritures partagées entre deux balayages du budget partagé (par processus)
 
 
 @dataclass(frozen=True)
@@ -40,6 +49,7 @@ class CachedTile:
 _LOCK = threading.Lock()
 _CACHE: "OrderedDict[str, CachedTile]" = OrderedDict()
 _bytes = 0
+_puts_since_trim = 0
 
 
 def _budget() -> int:
@@ -50,11 +60,16 @@ def _cost(tile: CachedTile) -> int:
     return len(tile.content) + _ENTRY_OVERHEAD
 
 
+def _shared_budget() -> int:
+    # CORE_TILE_CACHE_BYTES=0 coupe tout le cache, niveau partagé compris.
+    return get_settings().core_tile_cache_shared_bytes if _budget() > 0 else 0
+
+
 def enabled() -> bool:
     return _budget() > 0
 
 
-def scope_geo_limits(rls: Any) -> tuple[bool, Mapping[str, list] | None]:
+def scope_geo_limits(rls: Any) -> tuple[bool, Mapping[str, list[Any]] | None]:
     """Limites que le scope RLS de la requête APPLIQUERA (get_rls_scope = functools.partial(
     rls_scope, geo_limits=...)). Lire la même valeur que celle qui filtre garantit que la clé ne
     peut pas diverger de la visibilité réelle. Scope sans ce mot-clé : (False, None)."""
@@ -71,7 +86,7 @@ def tile_cache_key(
     version: int,
     masked: bool,
     info: TableInfo,
-    geo_limits: Mapping[str, list] | None,
+    geo_limits: Mapping[str, list[Any]] | None,
     z: int,
     x: int,
     y: int,
@@ -124,9 +139,7 @@ def data_version(session: Any, table_name: str) -> int | None:
     return (int(epoch or 0) << 40) + int(total)
 
 
-def get(key: str) -> CachedTile | None:
-    if not enabled():
-        return None
+def _local_get(key: str) -> CachedTile | None:
     with _LOCK:
         hit = _CACHE.get(key)
         if hit is not None:
@@ -134,7 +147,7 @@ def get(key: str) -> CachedTile | None:
         return hit
 
 
-def put(key: str, tile: CachedTile) -> None:
+def _local_put(key: str, tile: CachedTile) -> None:
     global _bytes
     budget = _budget()
     if budget <= 0 or _cost(tile) > budget:
@@ -150,7 +163,71 @@ def put(key: str, tile: CachedTile) -> None:
             _bytes -= _cost(dropped)
 
 
+def get(key: str, session: Any = None) -> CachedTile | None:
+    hit = _local_get(key)
+    if hit is not None or session is None or _shared_budget() <= 0:
+        return hit
+    try:
+        with session.begin_nested():
+            row = session.execute(
+                text(
+                    "SELECT content, aggregated, truncated FROM tile_cache_entries WHERE key = :k"
+                ),
+                {"k": key},
+            ).one_or_none()
+    except Exception:
+        logger.warning("tile_cache: niveau partagé illisible, ignoré", exc_info=True)
+        return None
+    if row is None:
+        return None
+    hit = CachedTile(content=bytes(row[0]), aggregated=row[1], truncated=row[2])
+    _local_put(key, hit)
+    return hit
+
+
+def trim_shared(conn: Any) -> None:
+    """Supprime les entrées les plus anciennes au-delà du budget partagé (même coût par entrée
+    que le niveau mémoire)."""
+    conn.execute(
+        text(
+            "DELETE FROM tile_cache_entries WHERE key IN (SELECT key FROM (SELECT key, "
+            "sum(octet_length(content) + :o) OVER (ORDER BY created_at DESC, key) AS c "
+            "FROM tile_cache_entries) s WHERE c > :b)"
+        ),
+        {"o": _ENTRY_OVERHEAD, "b": _shared_budget()},
+    )
+
+
+def put(key: str, tile: CachedTile, session: Any = None, *, tenant_id: str = "") -> None:
+    global _puts_since_trim
+    _local_put(key, tile)
+    budget = _shared_budget()
+    if session is None or budget <= 0 or _cost(tile) > budget:
+        return
+    with _LOCK:
+        _puts_since_trim += 1
+        trim = _puts_since_trim >= _TRIM_EVERY
+        if trim:
+            _puts_since_trim = 0
+    try:
+        with session.begin_nested():
+            session.execute(
+                text(
+                    "INSERT INTO tile_cache_entries "
+                    "(key, tenant_id, content, aggregated, truncated, created_at) "
+                    "VALUES (:k, :t, :c, :a, :tr, now()) ON CONFLICT (key) DO NOTHING"
+                ),
+                {"k": key, "t": tenant_id, "c": tile.content, "a": tile.aggregated,
+                 "tr": tile.truncated},
+            )  # fmt: skip
+            if trim:
+                trim_shared(session)
+    except Exception:
+        logger.warning("tile_cache: écriture partagée ignorée", exc_info=True)
+
+
 def clear() -> None:
+    """Vide le niveau mémoire du processus (le niveau partagé n'est jamais vidé ici)."""
     global _bytes
     with _LOCK:
         _CACHE.clear()

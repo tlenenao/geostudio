@@ -651,3 +651,91 @@ def test_memory_error_message_never_reads_limit_zero(env, monkeypatch, limit_mb,
         fetched = pipelines_repo.get_run(s, tenant_id=tenant.id, run_id=run_id)
         assert fetched.status == "failed"
         assert fetched.error == expected
+
+
+def test_run_expands_sub_pipelines_under_the_owner_before_the_run(env, monkeypatch):
+    """DATA-20 : le job développe les sous-pipelines avant l'empreinte de reprise et le run,
+    en relisant l'enfant sous l'identité du propriétaire."""
+    app, Session, tenant, user, item_id = env
+    from app.configs.schemas import PipelinePayload
+    from app.pipelines import subpipelines
+
+    parent = PipelinePayload.model_validate(
+        {
+            "nodes": [
+                {
+                    "id": "r1",
+                    "kind": "reader",
+                    "op": "reader.collection",
+                    "params": {"collectionId": "villes"},
+                },
+                {
+                    "id": "s",
+                    "kind": "transform",
+                    "op": "transform.subPipeline",
+                    "params": {"pipelineId": "enfant", "version": 3},
+                },
+                {
+                    "id": "w1",
+                    "kind": "writer",
+                    "op": "writer.collection",
+                    "params": {"collectionId": "villes_propres"},
+                },
+            ],
+            "edges": [{"id": "e1", "from": "r1", "to": "s"}, {"id": "e2", "from": "s", "to": "w1"}],
+        }
+    )
+    child = PipelinePayload.model_validate(
+        {
+            "nodes": [
+                {
+                    "id": "in",
+                    "kind": "reader",
+                    "op": "reader.collection",
+                    "params": {"collectionId": "x"},
+                },
+                {
+                    "id": "f",
+                    "kind": "transform",
+                    "op": "transform.filter",
+                    "params": {"expr": "pop > 0"},
+                },
+                {
+                    "id": "out",
+                    "kind": "writer",
+                    "op": "writer.collection",
+                    "params": {"collectionId": "y"},
+                },
+            ],
+            "edges": [
+                {"id": "e1", "from": "in", "to": "f"},
+                {"id": "e2", "from": "f", "to": "out"},
+            ],
+        }
+    )
+    loaded: list[tuple[str, str, int]] = []
+
+    def _load(session, *, tenant_id, user, pipeline_id, version):
+        loaded.append((user.id, pipeline_id, version))
+        return child
+
+    seen: list[list[str]] = []
+
+    def _fake_run_pipeline(session, *, payload, **kwargs):
+        seen.append([n.op for n in payload.nodes])
+        return []
+
+    monkeypatch.setattr(pipeline_jobs, "_get_pipeline_payload", lambda session, item_id: parent)
+    monkeypatch.setattr(subpipelines, "load_child", _load)
+    monkeypatch.setattr(pipeline_jobs, "run_pipeline", _fake_run_pipeline)
+
+    with Session() as s:
+        run = pipelines_repo.create_run(s, tenant_id=tenant.id, pipeline_item_id=item_id)
+        s.commit()
+        run_id = run.id
+
+    pipeline_jobs.run_pipeline_task.defer(run_id=run_id, tenant_id=tenant.id)
+    app.run_worker(wait=False, queues=["etl"])
+
+    assert loaded == [(user.id, "enfant", 3)]
+    assert seen == [["reader.collection", "writer.collection", "transform.filter"]]

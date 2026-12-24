@@ -5,13 +5,13 @@ import { MapMeasureSketchToolbar } from "./MapMeasureSketchToolbar";
 
 // Constat (2026-08-29, mesuré) : `map.emit(...)` invoque le handler
 // directement — hors du système d'événements synthétiques de React, comme
-// `fireOnLayer` dans MapView.test.tsx — donc le `setState` qu'il déclenche
+// `fireOnLayer` dans MapView.popup.test.tsx — donc le `setState` qu'il déclenche
 // n'est pas garanti flush avant l'assertion suivante sous React 19 +
 // `@testing-library/react` (racine concurrente). Un test isolé
 // (`useState`+bouton hors `act`) confirme la manifestation : le texte reste à
 // "0" tant que l'appel n'est pas enveloppé dans `act()`. Le brief pastait le
 // code de `map.emit(...)` sans `act()` ; corrigé ici en appliquant le même
-// patron que `MapView.test.tsx` (`act(() => mapInstances[0].fireOnLayer(...))`).
+// patron que `MapView.popup.test.tsx` (`act(() => mapInstances[0].fireOnLayer(...))`).
 
 afterEach(() => {
   vi.unstubAllGlobals();

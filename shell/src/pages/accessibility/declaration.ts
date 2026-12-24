@@ -38,6 +38,7 @@ export const DECLARATION = {
     "/admin/roles",
     "/admin/users",
     "/admin/harvest",
+    "/admin/webhooks",
     "/admin/compliance",
     "/admin/copilot",
     "/collect/:token",
@@ -50,8 +51,10 @@ export const DECLARATION = {
   nonConformities: [] as string[],
   derogations: [] as string[],
   // Seuls environnements réellement exercés : aucun lecteur d'écran ni appareil réel.
-  // Identifiants traduits par la page (`a11yStatement.env<Id>`).
-  environment: ["Automated", "NoManual"] as ("Automated" | "NoManual")[],
+  // "Automated"/"NoManual" sont traduits par la page (`a11yStatement.env<Id>`) ; l'auditeur
+  // remplace "NoManual" par ses combinaisons réelles, en clair (ex. « NVDA 2024.4 + Firefox 128
+  // (Windows 11) »). Procédure : docs/runbooks/2026-12-23-audit-rgaa-manuel.md.
+  environment: ["Automated", "NoManual"] as string[],
   tools: ["axe-core 4.14 (e2e/a11y-audit.spec.ts, target-size rule)"],
   // Contact d'accessibilité : à renseigner par l'exploitant de l'instance (URL ou mailto:).
   contactUrl: null as string | null,

@@ -4,7 +4,7 @@ import { useMe } from "../../api/hooks";
 import { holdsAnyPrivilege } from "../../auth/holdsAnyPrivilege";
 import { Panel } from "../../ui/kit/Panel";
 import { t, type MessageKey } from "../../i18n";
-import "../../i18n/domains/admin";
+import "../../i18n/domains/integrations";
 import "../../i18n/domains/misc";
 
 // Liens partagés par la page Paramètres et les sept pages d'administration :
@@ -43,6 +43,7 @@ export const SETTINGS_LINKS: readonly {
     privilege: "admin.collections.manage",
   },
   { to: "/admin/harvest", labelKey: "extensions.linkHarvest", privilege: "admin.harvest.manage" },
+  { to: "/admin/webhooks", labelKey: "extensions.linkWebhooks", privilege: "automation.manage" },
   {
     to: "/admin/compliance",
     labelKey: "extensions.linkCompliance",

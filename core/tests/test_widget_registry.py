@@ -11,17 +11,11 @@ from app.configs.widget_registry import (
     validate_widget_types,
     widget_type_errors,
 )
-from app.db import init_db, make_engine, make_session_factory
 from app.extensions.models import Extension
 from app.tenants.models import Tenant
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _cfg(*widgets):
@@ -35,7 +29,7 @@ def _cfg(*widgets):
 
 
 def _tenant_session(core_db, *, extension_enabled=True):
-    s = _make_session(core_db)()
+    s = factories.session_factory(core_db)()
     tenant = get_or_create_default_tenant(s)
     user = get_or_create_user(
         s, tenant_id=tenant.id, oidc_sub="u", username="u", email=None, first_name="", last_name=""

@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
+from app.collections.introspection_pg import introspect_table
+from app.collections.routes import get_collection_for_read
 from app.configs import repository as configs_repo
 from app.configs.guest_access import GuestActor, can_read_item, get_share_link_actor
 from app.db import get_session
@@ -34,6 +36,7 @@ from app.settings import get_settings
 from app.tileset3d import repository as repo
 from app.tileset3d.schemas import (
     Tileset3DCompleteRequest,
+    Tileset3DFromCollectionCreate,
     Tileset3DJobStatus,
     Tileset3DPartPresignResponse,
     Tileset3DUploadCreate,
@@ -178,6 +181,83 @@ def create_tileset3d_upload(
         payload={"filename": body.filename, "title": body.title},
     )
     session.commit()
+    return Tileset3DUploadCreated(jobId=job.id)
+
+
+def get_collection_task_deferrer() -> Callable[..., None]:  # overridden in tests
+    def deferrer(**kwargs) -> None:
+        from app.tileset3d.jobs import build_tileset3d_from_collection_task
+
+        enqueue(build_tileset3d_from_collection_task, **kwargs)
+
+    return deferrer
+
+
+@router.post(
+    "/tileset3d/from-collection",
+    response_model=Tileset3DUploadCreated,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(privilege_for_kind("tileset3d")))],
+)
+def create_tileset3d_from_collection(
+    body: Tileset3DFromCollectionCreate,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+    defer_task: Callable[..., None] = Depends(get_collection_task_deferrer),
+) -> Tileset3DUploadCreated:
+    """I06 : tuilage serveur d'une collection de bâtiments en 3D Tiles. Même privilège
+    que le téléversement (l'item créé est un tileset3d), lecture de la collection exigée ;
+    le job se suit par GET /tileset3d/uploads/{jobId}."""
+    col = get_collection_for_read(session, user, body.collectionId)
+    info = introspect_table(session, col.table_name)
+    if info.geometry_column is None:
+        raise ApiError(
+            422, ErrorCode.COLLECTION_HAS_NO_GEOMETRY_COLUMN, "collection has no geometry column"
+        )
+    if body.heightField is not None and not any(
+        c.name == body.heightField and c.type in ("integer", "number") for c in info.columns
+    ):
+        raise ApiError(
+            422,
+            ErrorCode.HEIGHT_FIELD_MUST_BE_NUMERIC,
+            "heightField must be a numeric field of the collection",
+        )
+    job = repo.create_job(
+        session,
+        tenant_id=user.tenant_id,
+        created_by=user.id,
+        source_key=f"{user.tenant_id}/{uuid.uuid4().hex}/buildings.zip",
+        upload_id="",  # généré par le worker, pas de téléversement multipart
+        filename=f"{body.collectionId}.zip",
+        title=body.title,
+    )
+    write_audit(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="tileset3d.job_create",
+        object_type="tileset3d_job",
+        object_id=job.id,
+        payload={
+            "collectionId": body.collectionId,
+            "heightField": body.heightField,
+            "title": body.title,
+        },
+    )
+    session.commit()
+    try:
+        defer_task(
+            job_id=job.id,
+            tenant_id=user.tenant_id,
+            collection_id=body.collectionId,
+            height_field=body.heightField,
+            default_height=body.defaultHeight,
+        )
+    except HTTPException:  # 503 : file indisponible, le job n'est pas laissé orphelin
+        repo.mark_enqueue_failed(session, job_id=job.id)
+        session.commit()
+        raise
     return Tileset3DUploadCreated(jobId=job.id)
 
 

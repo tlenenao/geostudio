@@ -22,6 +22,7 @@ import logging
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import Any
 
 import duckdb
 
@@ -29,6 +30,15 @@ from app.settings import get_settings
 
 _VANISHED = ("no files found", "http 404", "nosuchkey", "not found", "no such file or directory")
 logger = logging.getLogger(__name__)
+
+
+def fetch_row(conn: duckdb.DuckDBPyConnection, sql: str, params: Any = None) -> tuple[Any, ...]:
+    """Ligne d'une requête qui en rend toujours une (agrégat, DESCRIBE filtré connu) ;
+    aucune ligne = invariant rompu, erreur explicite plutôt qu'un `None[0]`."""
+    row = conn.execute(sql, params).fetchone()
+    if row is None:
+        raise RuntimeError(f"query returned no row: {sql[:80]}")
+    return row
 
 
 def retry_on_vanished_file[T](fn: Callable[[], T]) -> T:

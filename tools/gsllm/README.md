@@ -54,11 +54,13 @@ premier passage), `--checkout DIR` (défaut `.`). Codes de sortie : 0 ok, 2 usag
 | Commande | Drapeaux | Effet |
 |---|---|---|
 | `status` | `[--json]` | état de chaque route (prêt, clé absente, consentement manquant, porte non confirmée, bloqué, budget épuisé), usage/limite, file, constats non jugés. Lecture seule, sans réseau |
+| `report` | `[--json]` | bilan du dry-run (G01) : jours observés depuis le premier constat, appels ok/échec par fournisseur, constats acceptés/jugés hors triage, décision de publication (≥ 7 jours, ≥ 20 jugés, ≥ 50 % acceptés), coût zéro structurel (tout fournisseur appelé est activé et derrière une porte économique, sinon code 1), couverture des audits (G04 : paires module × thème du catalogue `themes.toml` auditées au moins une fois, modules jamais audités). Lecture seule, sans réseau |
 | `providers check` | `[--live]` | valide les manifestes ; `--live` : un appel par route routable |
 | `providers sync ID` | | un GET `/models` ; propose les écarts, n'écrit rien |
 | `enqueue TYPE` | `--param k=v` (répétable) `[--priority N]` | met un job en file (`challenge_change`, `audit_module`, `triage_issue`) |
 | `challenge` | `--range A..B` | met en file une contestation de changement (priorité 90) |
-| `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N] [--no-rotation]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables (jamais une empreinte déjà jugée) ; `--no-rotation` : seuls les jobs en file tournent |
+| `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N] [--idle-jobs N] [--rotation-min-age-hours H] [--no-rotation]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables (jamais une empreinte déjà jugée) ; cadence adaptative (ADR 0041) : file vide, au plus `--idle-jobs` (2) audits de rotation, jamais un couple module\|thème audité depuis moins de `--rotation-min-age-hours` (24) ; `--no-rotation` : seuls les jobs en file tournent |
+| `dashboard` | `--out PAGE` | tableau de bord Markdown (G03) : quotas par route, bilan du dry-run, couverture des audits par module (G04), constats publiables ou jugés, `unverified` et triage seulement comptés (affirmations défangées). État seul : ni environnement, ni réseau ; page `docs/revue/gsllm-tableau-de-bord.md` |
 | `findings list` | `[--status S] [--json] [--all]` | constats défangés sur une ligne ; `--all` inclut les issues triées (`kind = triage`) |
 | `findings show FP` | | entrée complète (JSON) |
 | `findings accept FP` | `[--reason R]` | marque le constat exact et nourrit la précision des modèles (constat publiable seulement) |

@@ -15,11 +15,7 @@ from app.harvest import repository as harvest_repo
 from app.harvest import routes as harvest_routes
 from app.items import repository as items_repo
 from app.users.repository import get_or_create_user
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 SERVICE = "https://gis.example.com/arcgis/rest/services/Foo/FeatureServer/0"
 

@@ -9,6 +9,12 @@ export type ChartTable = { head: string[]; rows: string[][] };
 type Series = { name?: string; data?: unknown[]; encode?: { x?: string; y?: string } };
 const MAX_ROWS = 200;
 
+export function seriesList(option: EChartsOption): { type?: string }[] {
+  const s = option.series;
+  if (Array.isArray(s)) return s as { type?: string }[];
+  return s ? [s as { type?: string }] : [];
+}
+
 function cell(v: unknown): string {
   if (typeof v === "number") return formatNumber(v, 6);
   if (v && typeof v === "object" && "value" in v) {

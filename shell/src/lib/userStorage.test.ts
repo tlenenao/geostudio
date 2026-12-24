@@ -2,6 +2,7 @@
 // P07.07/P07.08 : historiques cloisonnés par compte, purgés à la déconnexion.
 import { appendCopilotHistory, readCopilotHistory } from "./copilotHistory";
 import { appendSqlHistory, readSqlHistory } from "./sqlLabHistory";
+import { recordRecentItem, readRecentItems } from "../shell/recentItems";
 import { purgeLocalHistories, setStorageUser } from "./userStorage";
 
 beforeEach(() => {
@@ -35,4 +36,10 @@ test("purgeLocalHistories vide tous les comptes et l'ancienne clé non scopée",
   localStorage.setItem("autre", "garde");
   purgeLocalHistories();
   expect(Object.keys(localStorage)).toEqual(["autre"]);
+});
+
+test("REV-440 : purgeLocalHistories oublie aussi les éléments récents (titres d'items)", () => {
+  recordRecentItem({ pk: "1", type: "map", title: "Carte confidentielle" });
+  purgeLocalHistories();
+  expect(readRecentItems()).toEqual([]);
 });

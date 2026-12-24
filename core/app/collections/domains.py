@@ -4,13 +4,14 @@
 
 import dataclasses
 import re
+from typing import Any
 
 import celpy
 
 from app.collections.introspection import TableInfo
 
 
-def with_attribute_rules(info: TableInfo, col) -> TableInfo:
+def with_attribute_rules(info: TableInfo, col: object) -> TableInfo:
     """TableInfo enrichi des domaines/sous-types/règles déclarés sur la collection."""
     return dataclasses.replace(
         info,
@@ -22,7 +23,9 @@ def with_attribute_rules(info: TableInfo, col) -> TableInfo:
     )
 
 
-def strip_hidden(field_domains: dict, subtypes: dict, hidden: list[str]) -> tuple[dict, dict]:
+def strip_hidden(
+    field_domains: dict[str, Any], subtypes: dict[str, Any], hidden: list[str]
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """GAP-22 : ni domaine ni défaut d'un champ sensible n'est exposé à un lecteur masqué."""
     if not hidden:
         return field_domains, subtypes
@@ -44,7 +47,7 @@ _LIST_TYPES = {"string", "integer", "number", "enum"}
 _RANGE_TYPES = {"integer", "number"}
 
 
-def _value_fits(col_type: str, value) -> bool:
+def _value_fits(col_type: str, value: object) -> bool:
     if col_type in ("string", "enum", "date", "datetime"):
         return isinstance(value, str)
     if col_type == "integer":
@@ -54,7 +57,9 @@ def _value_fits(col_type: str, value) -> bool:
     return False
 
 
-def check_domain_config(info: TableInfo, field_domains: dict, subtypes: dict) -> list[str]:
+def check_domain_config(
+    info: TableInfo, field_domains: dict[str, Any], subtypes: dict[str, Any]
+) -> list[str]:
     """Liste de problèmes (vide = cohérent). `field_domains`/`subtypes` au format stocké."""
     cols = {
         c.name: c
@@ -63,7 +68,7 @@ def check_domain_config(info: TableInfo, field_domains: dict, subtypes: dict) ->
     }
     problems: list[str] = []
 
-    def check_domain(name: str, dom: dict) -> None:
+    def check_domain(name: str, dom: dict[str, Any]) -> None:
         col = cols.get(name)
         if col is None:
             problems.append(f"unknown field '{name}'")
@@ -107,7 +112,7 @@ def cel_syntax_error(expression: str) -> str | None:
     return None
 
 
-def check_rules_config(info: TableInfo, rules: list[dict]) -> list[str]:
+def check_rules_config(info: TableInfo, rules: list[dict[str, Any]]) -> list[str]:
     """ARC-14 : cohérence des règles avec les colonnes réelles et la syntaxe CEL."""
     reserved = (info.pk_column, "tenant_id", info.geometry_column)
     cols = {c.name for c in info.columns if c.name not in reserved}
@@ -125,7 +130,7 @@ def check_rules_config(info: TableInfo, rules: list[dict]) -> list[str]:
     return problems
 
 
-def strip_hidden_rules(rules: list[dict], hidden: list[str]) -> list[dict]:
+def strip_hidden_rules(rules: list[dict[str, Any]], hidden: list[str]) -> list[dict[str, Any]]:
     """GAP-22 : une règle qui cible ou lit un champ sensible est cachée aux lecteurs masqués."""
     if not hidden:
         return rules

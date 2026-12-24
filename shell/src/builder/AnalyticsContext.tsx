@@ -2,6 +2,15 @@
 export const EXTENT_DEBOUNCE_MS = 500;
 
 export type CrossFilterValue = string | string[] | { from: string; to: string };
+
+/** P08 : valeur de sélection venue d'une extension (contrat DOM v2), donnée non fiable. */
+export function isCrossFilterValue(v: unknown): v is CrossFilterValue {
+  if (typeof v === "string") return true;
+  if (Array.isArray(v)) return v.every((s) => typeof s === "string");
+  if (typeof v !== "object" || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return Object.keys(r).length === 2 && typeof r.from === "string" && typeof r.to === "string";
+}
 export type CrossFilterEntry = {
   field: string;
   value: CrossFilterValue;

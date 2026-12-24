@@ -25,14 +25,6 @@ def _no_extent():
     return lambda session, info, tenant_id: None
 
 
-@pytest.fixture()
-def session_factory(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    yield make_session_factory(engine)
-    engine.dispose()
-
-
 def _create_private_collection(session, *, tenant_id, owner_id, collection_id):
     col = Collection(
         id=collection_id,

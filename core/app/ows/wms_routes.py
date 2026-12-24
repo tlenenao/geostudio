@@ -16,15 +16,15 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.collections.deps import get_introspector
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.repository import list_visible_collections
-from app.collections.routes import get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs import repository as configs_repo
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.features.deps import get_features_repo, get_masked_for_user, get_rls_scope
 from app.features.repository import CursorError, FilterError
-from app.features.routes import get_features_repo, get_masked_for_user, get_rls_scope
 from app.features.tiles import apply_tile_statement_timeout
 from app.items import repository as items_repo
 from app.ows import render, wms

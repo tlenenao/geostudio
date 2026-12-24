@@ -7,6 +7,8 @@ import os
 import boto3
 import pytest
 
+from app.configs.schemas import PipelinePayload
+from app.pipelines import runtime
 from app.pipelines.connector_runtime import PostgresSecretResolver
 from app.pipelines.ops import gdal_readers, raster_processing, wfs
 from app.roles.repository import ensure_built_in_roles
@@ -41,7 +43,35 @@ def test_wfs_reads_states(duck, rs_session, rs_tenant, rs_user, loopback_egress)
     assert n == 49
 
 
-def test_wms_and_wcs_return_rasters(duck, rs_session, rs_tenant, rs_user, loopback_egress):
+def test_wfs_reads_states_through_the_pipeline_graph(
+    rs_session, rs_tenant, rs_user, loopback_egress
+):
+    """#279 : reader.wfs par le graphe (préparation, verrouillage, transform aval), pas l'appel
+    direct seul."""
+    gs = real_url("geoserver")
+    payload = PipelinePayload.model_validate(
+        {
+            "nodes": [
+                {"id": "r", "kind": "reader", "op": "reader.wfs",
+                 "params": {"url": f"{gs}/wfs", "typeName": "topp:states", "version": "2.0.0",
+                            "maxFeatures": 100}},
+                {"id": "t", "kind": "transform", "op": "transform.filter",
+                 "params": {"expr": "STATE_NAME = 'Texas'"}},
+                {"id": "w", "kind": "writer", "op": "writer.export",
+                 "params": {"format": "csv", "key": "o.csv"}},
+            ],
+            "edges": [{"id": "e1", "from": "r", "to": "t"}, {"id": "e2", "from": "t", "to": "w"}],
+        }
+    )  # fmt: skip
+    out = runtime.preview_pipeline(
+        session=rs_session, payload=payload, tenant_id=rs_tenant.id, user=rs_user, up_to="t",
+        endpoint_url="http://localhost:9000", access_key="x", secret_key="y", base_uri="",
+    )  # fmt: skip
+    assert [r["STATE_NAME"] for r in out] == ["Texas"]
+    assert out[0]["geometry"]["type"] in ("Polygon", "MultiPolygon")
+
+
+def test_wms_returns_a_raster(duck, rs_session, rs_tenant, rs_user, loopback_egress):
     gs = real_url("geoserver")
     wms = _read(
         gdal_readers.READERS["reader.wms"], duck, rs_session, rs_tenant, rs_user,
@@ -49,6 +79,10 @@ def test_wms_and_wcs_return_rasters(duck, rs_session, rs_tenant, rs_user, loopba
          "width": 256, "height": 128, "version": "1.3.0", "format": "image/png"},
     )  # fmt: skip
     assert wms == 256 * 128
+
+
+def test_wcs_returns_a_raster(duck, rs_session, rs_tenant, rs_user, loopback_egress):
+    gs = real_url("geoserver")
     wcs = _read(
         gdal_readers.READERS["reader.wcs"], duck, rs_session, rs_tenant, rs_user,
         {"url": f"{gs}/wcs", "coverage": "nurc:Arc_Sample", "version": "1.0.0",
@@ -87,7 +121,7 @@ def raster_env(rs_session, rs_tenant, rs_user, monkeypatch):
     reset_settings()
 
 
-def test_image_fetch_then_web_map_tiler(duck, raster_env, loopback_egress):
+def _fetch_states_png(duck, raster_env):
     gs = real_url("geoserver")
     url = (
         f"{gs}/wms?service=WMS&version=1.1.1&request=GetMap&layers=topp:states&styles="
@@ -98,12 +132,22 @@ def test_image_fetch_then_web_map_tiler(duck, raster_env, loopback_egress):
         duck, input_view="inp", view_name="img",
         params={"urlColumn": "url", "bounds": US, "srid": 4326}, secret_resolver=raster_env,
     )  # fmt: skip
+
+
+def test_image_fetch_publishes_a_raster_item(duck, raster_env, loopback_egress):
+    _fetch_states_png(duck, raster_env)
     item_id, err = duck.execute("SELECT raster_item_id, raster_error FROM img").fetchone()
     assert err is None and item_id
+
+
+def test_web_map_tiler_cuts_png_tiles(duck, raster_env, loopback_egress):
+    _fetch_states_png(duck, raster_env)  # préparation : un item raster publié
     raster_processing.execute_tiler(
         duck, input_view="img", view_name="tiles",
         params={"itemColumn": "raster_item_id", "minZoom": 0, "maxZoom": 1},
         secret_resolver=raster_env,
     )  # fmt: skip
-    n, first = duck.execute("SELECT count(*), min(tile) FROM tiles").fetchone()
-    assert n >= 1 and bytes(first).startswith(b"\x89PNG")
+    n, zooms, first = duck.execute(
+        "SELECT count(*), count(DISTINCT z), min(tile) FROM tiles"
+    ).fetchone()
+    assert n >= 2 and zooms == 2 and bytes(first).startswith(b"\x89PNG")

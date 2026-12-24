@@ -9,8 +9,7 @@ from app.db import Base, make_session_factory
 from app.harvest import repository as harvest_repo
 from app.harvest import service
 from app.harvest.connectors.arcgis import ArcgisConnector
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 SERVICE = "https://gis.example.com/arcgis/rest/services/Foo/FeatureServer"
 SERVICE_META = {"layers": [{"id": 0, "name": "Bâtiments"}], "documentInfo": {"Keywords": "bati"}}
@@ -80,17 +79,7 @@ def pg_session(pg_engine):
 
 @pytest.fixture()
 def pg_tenant_and_user(pg_session):
-    tenant = get_or_create_default_tenant(pg_session)
-    user = get_or_create_user(
-        pg_session,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
+    return factories.tenant_and_user(pg_session)
 
 
 @pytest.mark.postgis

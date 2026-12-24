@@ -8,11 +8,7 @@ import pytest
 
 from app.configs.builder_templates import build_config_from_template, template_ids
 from app.configs.widget_registry import BUILTIN_WIDGET_TYPES
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 _SHELL_DATA = Path(__file__).parents[2] / "shell/src/builder/templates.data.json"
 

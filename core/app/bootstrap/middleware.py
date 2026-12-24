@@ -16,10 +16,17 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app import observability
 from app.auth.dependency import is_appexport_enabled, is_read_only_mode
+from app.bootstrap.security_headers import SecurityHeadersMiddleware
 from app.error_codes import ErrorCode
 from app.errors import problem
 from app.public_submit import service as submit_service
-from app.ratelimit.limiter import PgRateLimiter, RateLimiter, caller_key, route_group
+from app.ratelimit.limiter import (
+    PgRateLimiter,
+    RateLimiter,
+    caller_key,
+    limit_request,
+    route_group,
+)
 from app.settings import get_settings
 
 MAX_CONFIG_BODY_BYTES = 5 * 1024 * 1024
@@ -35,6 +42,7 @@ _AGGREGATE_PATH_RE = re.compile(r"^/v1/collections/[^/]+/aggregate$")
 _EXPORT_PATH_RE = re.compile(
     r"^/v1/(collections/[^/]+|datasets/[^/]+/arcgis)/export(/items)?$"
     r"|^/v1/export$|^/v1/app-exports$"
+    r"|^/v1/maps/[^/]+/export/gpkg$"  # E07
 )
 # Mode démo (REV-358) : seuls les exports d'agrégat synchrones sont des lectures ; `/v1/export`
 # et `/v1/app-exports` créent un job (ligne en base) et restent refusés en lecture seule.
@@ -195,18 +203,24 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
             has_share_token="x-share-link-token" in request.headers,
         )
         if group is not None:
-            caller_key_value = caller_key(
-                request.headers.get("authorization"),
+            auth_header = request.headers.get("authorization")
+            key_args = (
+                auth_header,
                 request.client.host if request.client else None,
                 group,
                 request.url.path,
             )
-            # Backend Postgres : I/O bloquante -> thread ; backend mémoire : appel direct
+
+            # Backend Postgres : I/O bloquante (compteurs, et registre partagé des jetons lu par
+            # caller_key et limit_request, REV-404) -> thread ; backend mémoire : appel direct
             # (non thread-safe, et sans I/O).
+            def _limit() -> bool:
+                return limit_request(rate_limiter, auth_header, caller_key(*key_args), group)
+
             if shared_limiter:
-                allowed = await run_in_threadpool(rate_limiter.allow, caller_key_value, group)
+                allowed = await run_in_threadpool(_limit)
             else:
-                allowed = rate_limiter.allow(caller_key_value, group)
+                allowed = _limit()
             if not allowed:
                 return problem(
                     429,
@@ -243,6 +257,9 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
 
 
 def register_outer_middlewares(app: FastAPI) -> None:
+    # REV-432/REV-441 : plus interne que ProxyHeaders (voit le schéma https réel), plus externe
+    # que les gardes (leurs 403/413/429 portent aussi les en-têtes).
+    app.add_middleware(SecurityHeadersMiddleware)
     # GAP-61.a : sans cette couche, request.client reflète l'IP du conteneur
     # Traefik, identique pour tous les visiteurs, ce qui viderait caller_key()
     # de son utilité pour les appelants anonymes. REV-299a : X-Forwarded-For

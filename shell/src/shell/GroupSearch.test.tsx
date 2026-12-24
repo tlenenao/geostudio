@@ -2,7 +2,7 @@
 // REV-277 : GET /groups ne renvoie que les groupes de l'appelant ; la recherche
 // `?q=` (≥ 2 caractères, debouncée) atteint les autres dans les trois sélecteurs.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
@@ -96,5 +96,43 @@ test.each(cases)(
     );
     render(<Harness>{ui()}</Harness>);
     expect(await screen.findByRole(role, { name: /Ancien/ })).toBeInTheDocument();
+  },
+);
+
+test.each(cases.slice(0, 2))(
+  "%s : ré-enregistrer conserve l'échéance d'un partage existant (REV-508)",
+  async (_n, ui) => {
+    mockServer();
+    const sharing = {
+      public: false,
+      groups: [{ groupId: "gx", role: "viewer", name: "Ancien", expiresAt: "2027-01-31T00:00:00" }],
+    };
+    let body: any = null;
+    const put = async ({ request }: { request: Request }) => {
+      body = await request.json();
+      return HttpResponse.json(sharing);
+    };
+    server.use(
+      http.get("https://core.test/v1/collections/c1/sharing", () => HttpResponse.json(sharing)),
+      http.get("https://core.test/v1/items/7/sharing", () => HttpResponse.json(sharing)),
+      http.put("https://core.test/v1/collections/c1/sharing", put),
+      http.put("https://core.test/v1/items/7/sharing", put),
+      http.get("https://core.test/v1/items/7/dependencies", () =>
+        HttpResponse.json({
+          issues: [],
+          nodes: [],
+          edges: [],
+          sharingChecked: true,
+          renderedDependencies: [],
+        }),
+      ),
+    );
+    render(<Harness>{ui()}</Harness>);
+    await screen.findByRole("checkbox", { name: /Ancien/ });
+    await userEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(body.groups).toEqual([
+      { groupId: "gx", role: "viewer", expiresAt: "2027-01-31T00:00:00" },
+    ]);
   },
 );

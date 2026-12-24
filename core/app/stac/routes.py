@@ -13,28 +13,26 @@ from typing import Any, Protocol
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional, read_post
 from app.bbox import parse_bbox_floats
+from app.collections.access import get_readable_collection
+from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable, hide_sensitive_columns
 from app.collections.repository import list_visible_collections
-from app.collections.routes import get_introspector, get_readable_collection
 from app.collections.sensitive import unmask_for_owner
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import (
-    GeoJSONResponse,
-    _parse_geom_intersects,
-    get_features_repo,
-    get_masked_for_user,
-    get_rls_scope,
-)
+from app.features.deps import get_features_repo, get_masked_for_user, get_rls_scope
+from app.features.params import _parse_geom_intersects
+from app.features.routes import GeoJSONResponse
+from app.input_model import InputModel
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.stac import serializers
@@ -399,7 +397,7 @@ def get_item(
     )
 
 
-class SearchBody(BaseModel):
+class SearchBody(InputModel):
     model_config = ConfigDict(extra="forbid")  # AUD-140 : champ inconnu = 422, pas ignoré
 
     bbox: list[Any] | None = None  # validé par _parse_bbox (400, pas le 422 Pydantic)

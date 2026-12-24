@@ -38,6 +38,9 @@ class GeocodeResult(BaseModel):
     label: str
     lon: float
     lat: float
+    # K06 : confiance de l'appariement (0..1), BAN `properties.score` ; None si le
+    # fournisseur n'en donne pas (Nominatim : `importance` n'est pas une confiance).
+    score: float | None = None
 
 
 class Geocoder(Protocol):
@@ -66,6 +69,7 @@ class BanGeocoder:
                 label=f["properties"]["label"],
                 lon=f["geometry"]["coordinates"][0],
                 lat=f["geometry"]["coordinates"][1],
+                score=f["properties"].get("score"),
             )
             for f in _checked_json(response)["features"]
         ]

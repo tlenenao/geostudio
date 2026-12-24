@@ -58,7 +58,10 @@ const FROZEN_CONFIG = {
 // (C1): served at "/" every asset URL is indistinguishable whether it's
 // absolute-from-root or relative, so a root-only server can't catch a
 // regression there.
-async function startStaticServer(prefix = ""): Promise<{ server: Server; url: string }> {
+async function startStaticServer(
+  prefix = "",
+  config: object = FROZEN_CONFIG,
+): Promise<{ server: Server; url: string }> {
   const server = createServer(async (req, res) => {
     const reqUrl = req.url ?? "/";
     if (prefix && !reqUrl.startsWith(prefix)) {
@@ -69,7 +72,7 @@ async function startStaticServer(prefix = ""): Promise<{ server: Server; url: st
     const withoutPrefix = prefix ? reqUrl.slice(prefix.length) || "/" : reqUrl;
     if (withoutPrefix === "/geostudio-app-config.json") {
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify(FROZEN_CONFIG));
+      res.end(JSON.stringify(config));
       return;
     }
     const filePath = withoutPrefix === "/" || !withoutPrefix ? "/index.export.html" : withoutPrefix;
@@ -199,6 +202,78 @@ const MULTI_PAGE_CONFIG = {
     },
   ],
 };
+
+// REV-369 : instance souveraine (CORE_EXTERNAL_BASEMAPS_ENABLED=false) — le cœur fige le fond
+// vierge sur chaque widget carte exporté (inline_map_widgets) ; servi sous un sous-chemin, le
+// bundle doit le rendre sans AUCUNE requête hors de son origine (ni tuiles, ni style, ni glyphs).
+const SOVEREIGN_MAP_CONFIG = {
+  kind: "app",
+  theme: {},
+  variables: [],
+  messages: [],
+  dataSources: [],
+  pages: [
+    {
+      id: "p1",
+      name: "P1",
+      onEnter: [],
+      layout: {
+        type: "grid",
+        breakpoints: {},
+        items: [
+          {
+            id: "m1",
+            widget: "map",
+            x: 0,
+            y: 0,
+            w: 12,
+            h: 6,
+            props: { basemapStyle: "/basemaps/blank.json", center: [2.4, 46.6], zoom: 5 },
+          },
+        ],
+      },
+    },
+  ],
+};
+
+test("sovereign static export renders the blank basemap under a sub-path, offline", async ({
+  page,
+}) => {
+  await skipIfNoBuild();
+  const { server, url } = await startStaticServer("/mon-app", SOVEREIGN_MAP_CONFIG);
+  const offOrigin: string[] = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith(url) && !r.url().startsWith("blob:") && !r.url().startsWith("data:"))
+      offOrigin.push(r.url());
+  });
+  try {
+    await page.goto(`${url}/mon-app/index.export.html`);
+    const canvas = page.locator("canvas.maplibregl-canvas");
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+    // Pixel central du canevas WebGL, décodé par le navigateur lui-même (sans dépendance PNG) :
+    // le fond vierge peint `--gs-map-land`, jamais un canevas transparent ou noir.
+    const shot = (await canvas.screenshot()).toString("base64");
+    const [r, g, b] = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return [...ctx.getImageData(img.width >> 1, img.height >> 1, 1, 1).data];
+    }, shot);
+    const land = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--gs-map-land").trim(),
+    );
+    const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    expect(hex).toBe(land.toLowerCase());
+    expect(offOrigin).toEqual([]);
+  } finally {
+    server.close();
+  }
+});
 
 test("static export bundle can navigate between pages", async ({ page }) => {
   await skipIfNoBuild();

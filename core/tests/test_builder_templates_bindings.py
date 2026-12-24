@@ -11,11 +11,7 @@ from app.configs.builder_templates import (
     template_data_sources,
     template_ids,
 )
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 TEMPLATE = "application-de-saisie"
 

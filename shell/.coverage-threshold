@@ -1,1 +1,12 @@
-{"lines": 92.0, "branches": 82.7, "functions": 87.0, "statements": 89.8}
+{
+  "lines": 93.1,
+  "branches": 85.0,
+  "functions": 88.1,
+  "statements": 91.0,
+  "modules": {
+    "src/auth/": { "branches": 93.0 },
+    "src/api/": { "branches": 90.0 },
+    "src/offline/": { "branches": 91.0 },
+    "src/lib/": { "branches": 92.0 }
+  }
+}

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collections import repository as collections_repo
-from app.collections.routes import get_collection_for_read
+from app.collections.access import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.dataexport import repository as repo
 from app.dataexport.jobs import exports_bucket, run_collection_export
@@ -20,7 +20,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.ingestion.routes import get_s3_client  # même dépendance que export/routes.py
 from app.ingestion.storage import generate_presigned_get_url
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -44,6 +44,7 @@ def start_export(
     query: dict,
     defer=defer_export,
 ) -> str:
+    check_backpressure(run_collection_export)  # avant le job `pending` (repris par balayage)
     job = repo.create_job(
         session,
         tenant_id=tenant_id,
@@ -88,6 +89,16 @@ def _may_see(session: Session, user: User, job) -> bool:
     return job.requested_by == user.id or has_privilege(
         session, user, Privilege.TASKS_VIEW_ALL.value
     )
+
+
+def job_for_read(session: Session, user: User, collection_id: str, job_id: str):
+    """Job lisible par `user` (route de statut et outil MCP `get_export`), sinon 404."""
+    job = repo.get_job(session, job_id, user.tenant_id)
+    if job is None or job.collection_id != collection_id or not _may_see(session, user, job):
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
+    # Lecture de la collection revérifiée (404 si le droit a été retiré depuis).
+    get_collection_for_read(session, user, collection_id)
+    return job
 
 
 class CollectionExportJobStatus(BaseModel):
@@ -159,11 +170,7 @@ def get_collection_export_job(
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_exports_bucket),
 ) -> CollectionExportJobStatus:
-    job = repo.get_job(session, job_id, user.tenant_id)
-    if job is None or job.collection_id != collection_id or not _may_see(session, user, job):
-        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
-    # Lecture de la collection revérifiée (404 si le droit a été retiré depuis).
-    get_collection_for_read(session, user, collection_id)
+    job = job_for_read(session, user, collection_id, job_id)
     url = None
     if job.status == "done" and job.result_key:
         url = generate_presigned_get_url(

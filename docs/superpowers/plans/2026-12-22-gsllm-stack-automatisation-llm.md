@@ -2012,9 +2012,18 @@ Cette tâche est **opérationnelle**, avec décisions de Tanguy. Aucun code nouv
 
 ### Task 17: Retrait de l'ancien (après accord explicite de Tanguy)
 
-- [ ] **Step 1:** demander l'accord pour supprimer les branches distantes `agent/repo-reviewer-mvp`, `agent/runtime-reliability-p0-p1`, `agent/fix-thumbnail-upload-bounds` (déjà intégrée), `automation/engineering-state`, `automation/reviewer-memory`, `automation/reviewer-state` (les deux premières restent récupérables par leurs tags `archive/*`).
-- [ ] **Step 2:** après accord seulement : `git push origin --delete <branche>` pour chacune ; `gh secret list` pour confirmer qu'aucun secret orphelin ne subsiste (variables `ENABLE_AI_HORDE_FREE`, `ENABLE_OVH_FREE` supprimées : les manifestes correspondants sont `enabled = false`).
-- [ ] **Step 3:** fermer #285 et #289 avec un commentaire renvoyant à l'ADR 0041 (avec accord de Tanguy).
+- [x] **Step 1:** demander l'accord pour supprimer les branches distantes `agent/repo-reviewer-mvp`, `agent/runtime-reliability-p0-p1`, `agent/fix-thumbnail-upload-bounds` (déjà intégrée), `automation/engineering-state`, `automation/reviewer-memory`, `automation/reviewer-state` (les deux premières restent récupérables par leurs tags `archive/*`).
+- [x] **Step 2:** après accord seulement : `git push origin --delete <branche>` pour chacune ; `gh secret list` pour confirmer qu'aucun secret orphelin ne subsiste (variables `ENABLE_AI_HORDE_FREE`, `ENABLE_OVH_FREE` supprimées : les manifestes correspondants sont `enabled = false`).
+- [x] **Step 3:** fermer #285 et #289 avec un commentaire renvoyant à l'ADR 0041 (avec accord de Tanguy).
+
+> **Constat de clôture (2026-12-23, G08)** : Task 17 satisfaite, vérifiée en lecture seule. `git ls-remote --heads origin`
+> ne liste plus aucune des six branches (seules restent `main`, `dev`, `automation/state`, `gh-pages`, `hotfix/*`,
+> `dependabot/*`) ; tags `archive/agent-repo-reviewer-mvp` et `archive/agent-runtime-reliability-p0-p1` présents ;
+> `repo-reviewer.yml`/`provider-check.yml` absents de `origin/main` et `origin/dev` (retirés par `11a90310f`) ;
+> #285 et #289 fermées le 2026-12-22 ; `gh secret list` : 7 secrets, tous cités par un manifeste et par
+> `gsllm-tick.yml`/`gsllm-challenge.yml`, aucun orphelin ; `ENABLE_AI_HORDE_FREE`/`ENABLE_OVH_FREE` absentes.
+> `AIHORDE_API_KEY` est référencé par les workflows sans exister (manifeste `aihorde` désactivé) : attendu, pas un orphelin.
+> La Task 16 reste ouverte (steps 3 et 4 : sept jours de dry-run, tâches G01/G02 du plan post-nuit).
 
 ---
 

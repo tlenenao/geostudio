@@ -52,7 +52,10 @@ def _guard_destructive_downgrade(connection) -> None:
     current = context.get_context().get_current_heads()
     if not current:
         return
-    target = context.get_revision_argument() or "base"
+    try:  # R02 : `alembic current`/`check` n'ont pas de révision cible (KeyError dans alembic)
+        target = context.get_revision_argument() or "base"
+    except KeyError:
+        return
     try:  # résolution d'alembic (`-1`, `base`, id) ; une montée de version n'a rien à descendre
         steps = script._downgrade_revs(target, tuple(current))
     except Exception:

@@ -25,6 +25,10 @@ Hors garantie : `sum`/`avg` sur DOUBLE en parallèle ne sont pas déterministes 
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from duckdb import DuckDBPyConnection
+
+from app.analytics.duckdb_conn import fetch_row
+
 STABLE_SRC = "__gs_src"
 STABLE_ROW_NUMBER = f"row_number() OVER (ORDER BY {STABLE_SRC})"
 
@@ -43,14 +47,14 @@ _KEY_TYPES = (
 )
 
 
-def stable_key(conn, view: str) -> str | None:
+def stable_key(conn: DuckDBPyConnection, view: str) -> str | None:
     """Première colonne de `view` (quotée) si elle est d'un type scalaire exact, non nulle
     et unique ; sinon None (tri sur la ligne entière). `view` : nom déjà quoté."""
     first = conn.execute(f"DESCRIBE {view}").fetchone()
     if first is None or str(first[1]).upper() not in _KEY_TYPES:  # pas de LIST/STRUCT
         return None
     col = '"' + first[0].replace('"', '""') + '"'
-    (ok,) = conn.execute(f"SELECT count(DISTINCT {col}) = count(*) FROM {view}").fetchone()
+    (ok,) = fetch_row(conn, f"SELECT count(DISTINCT {col}) = count(*) FROM {view}")
     return col if ok else None
 
 

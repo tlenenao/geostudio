@@ -12,15 +12,19 @@ aggregate.metrics values) and transform.join.on column existence are only
 checked at execution time (app.pipelines.expr_validation / runtime) — a bad
 expression fails the run clearly, it never blocks saving the pipeline."""
 
+from typing import Any
+
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.collections import repository as collections_repo
-from app.configs.pipeline_validation import register_pipeline_node_validator
+from app.configs.pipeline_validation import register_pipeline_node_validator, validate_node
 from app.configs.schemas import PipelineNode
 from app.configs.secret_usage import assert_secrets_usable, register_secret_usage_checker
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.pipelines import subpipelines
+from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.contracts import (
     BINARY_OPS,
     OP_PARAMS,
@@ -30,6 +34,7 @@ from app.pipelines.ops.contracts import (
     removed_ops,
     removed_refusal,
 )
+from app.pipelines.ops.subpipeline import OP as SUB_PIPELINE_OP
 from app.secrets import repository as secrets_repo
 from app.sharing.authorization import can
 from app.users.models import User
@@ -128,7 +133,7 @@ def _secret_usable(session: Session, user: User, name: str) -> bool:
 register_secret_usage_checker(_secret_usable)
 
 
-def _validate_node(session: Session, node: PipelineNode, edges: list, user: User) -> None:
+def _validate_node(session: Session, node: PipelineNode, edges: list[Any], user: User) -> None:
     if removed := removed_ops([node.op]):
         raise ApiError(422, ErrorCode.REMOVED_OP, removed_refusal(removed))
     if blocked := blocked_experimental_ops([node.op]):
@@ -182,7 +187,24 @@ def _validate_node(session: Session, node: PipelineNode, edges: list, user: User
         _require_readable_collection(session, user=user, collection_id=collection_id)
 
 
+def _validate_sub_pipeline(
+    session: Session, node: PipelineNode, edges: list[Any], user: User
+) -> None:
+    """DATA-20 : l'auteur doit lire le pipeline enfant à la version figée, et chaque nœud
+    enfant est revalidé sous SON identité (collections, secrets) — c'est elle qui s'exécute."""
+    _validate_node(session, node, edges, user)
+    try:
+        child = subpipelines.resolve_child(session, node, tenant_id=user.tenant_id, user=user)
+        subpipelines.child_ports(child, node.id)
+    except PipelineRuntimeError as exc:
+        raise ApiError(422, ErrorCode.INVALID_PIPELINE_NODE, str(exc)) from exc
+    for child_node in child.nodes:
+        if child_node.kind == "transform":
+            validate_node(session, child_node, child.edges, user)
+
+
 # Les op supprimées (DATA-08) passent aussi par _validate_node : refus nommant le remplacement
 # plutôt que le générique « unknown op ».
 for _op in (*OP_PARAMS, *REMOVED_OPS):
     register_pipeline_node_validator(_op, _validate_node)
+register_pipeline_node_validator(SUB_PIPELINE_OP, _validate_sub_pipeline)

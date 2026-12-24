@@ -81,3 +81,12 @@ def looks_executable(head: bytes) -> bool:
 def allowed_for_kind(content_type: str | None, kind: str | None) -> bool:
     """`kind` absent (champ historique) : toute la liste blanche."""
     return content_type is not None and content_type in KIND_TYPES.get(kind or "file", ALL_TYPES)
+
+
+def inert_content_type(content_type: str) -> str:
+    """REV-443 : un type déclaré (contenu non reconnu par ses octets) que le navigateur
+    interpréterait — HTML, XHTML, SVG, tout XML, script — est ramené à octet-stream."""
+    ct = content_type.lower()
+    if ct.endswith(("xml", "html")) or "script" in ct:
+        return "application/octet-stream"
+    return content_type

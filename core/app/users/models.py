@@ -51,12 +51,16 @@ class User(Base):
     # AUD-115 (migration 0180) : langue (`fr`|`en`) et fuseau IANA ; NULL = défaut d'instance / UTC.
     locale: Mapped[str | None] = mapped_column(String(8), nullable=True)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # REV-423 (migration 0329) : posée par POST /me/sign-out ; un jeton OIDC émis avant est refusé.
+    tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     # AUD-091 : plafond posé par une clé d'API pour la requête en cours ; non
     # persisté (attributs de classe non annotés, ignorés par le mapping), porté
     # par l'instance de la session de la requête et lu par has_privilege.
     api_key_scopes = cast("frozenset[str] | None", None)
     api_key_read_only = False
+    # Z06 : id de la clé d'API de la requête (budget de débit propre à la clé).
+    api_key_id = cast("str | None", None)
 
     @property
     def is_active(self) -> bool:

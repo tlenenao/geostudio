@@ -22,11 +22,12 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from app.antivirus import scan_or_reject
 from app.attachments import repository as attachments_repo
 from app.attachments.routes import (
     MAX_ATTACHMENT_BYTES,
@@ -39,26 +40,22 @@ from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collect import pow as collect_pow
 from app.collect.kit import build_kit, if_none_match_hits
+from app.collections.deps import get_introspector
 from app.collections.domains import with_attribute_rules
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.models import Collection
 from app.collections.repository import get_collection
-from app.collections.routes import get_introspector
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import (
-    _get_writable,
-    _raise_if_outside_geo_limit,
-    _snapshot,
-    _validation_error,
-    get_features_repo,
-    get_rls_scope,
-)
+from app.features.deps import get_features_repo, get_rls_scope
+from app.features.params import _validation_error
 from app.features.validation import validate_for_write
+from app.features.writes import _get_writable, _raise_if_outside_geo_limit, _snapshot
 from app.history import service as history
 from app.ingestion.storage import ensure_uploads_bucket
+from app.input_model import InputModel
 from app.public_submit import service
 from app.public_submit.models import Submission, SubmissionFile, SubmissionToken
 from app.quotas.service import enforce_storage_quota
@@ -293,6 +290,7 @@ def _store_attachment(
             ErrorCode.FICHIER_TROP_VOLUMINEUX_MO,
             f"fichier trop volumineux (> {max_bytes // (1024 * 1024)} Mo)",
         )
+    scan_or_reject((data,))  # REV-451 : avant tout stockage
     content_type = sniff_content_type(data[:HEAD_BYTES])
     kind = next((f.get("kind") for f in col.attachment_fields if f["key"] == key_name), None)
     if looks_executable(data[:HEAD_BYTES]) or not allowed_for_kind(content_type, kind):
@@ -314,7 +312,7 @@ def _store_attachment(
 # ------------------------------------------------------------------ gestion (auth.)
 
 
-class TokenCreate(BaseModel):
+class TokenCreate(InputModel):
     name: str = Field(min_length=1, max_length=120)
     expiresInDays: int = Field(ge=1, le=service.MAX_LIFETIME_DAYS)  # noqa: N815
     maxSubmissions: int = Field(ge=1, le=100_000)  # noqa: N815
@@ -633,7 +631,7 @@ def _submission_attachments(session: Session, sub: Submission) -> list[tuple[dic
     return out
 
 
-class RejectBody(BaseModel):
+class RejectBody(InputModel):
     reason: str = Field(default="", max_length=500)
 
 

@@ -17,12 +17,14 @@ import codecs
 import hashlib
 import html.parser
 from collections.abc import Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
 
+from app.analytics.duckdb_conn import fetch_row
 from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError, PipelineTerminatedError
 from app.pipelines.expr_validation import validate_bounded_expr
@@ -30,9 +32,12 @@ from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
 from app.pipelines.ordering import OrderArg, numbered
 from app.sql_ident import quote_ident_duckdb as _qi
 
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
+
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 _DUCKDB = "MIT (DuckDB)"
 _RID = '"__gs_rid"'  # identifiant de ligne interne (jamais exposé)
@@ -43,7 +48,7 @@ def _lit(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
-def _columns(conn, view: str) -> list[str]:
+def _columns(conn: DuckDBPyConnection, view: str) -> list[str]:
     return [d[0] for d in conn.execute(f"DESCRIBE {_qi(view)}").fetchall()]
 
 
@@ -61,11 +66,18 @@ def _no_clash(op: str, have: list[str], *names: str) -> None:
         )
 
 
-def _create_view(conn, view_name: str, sql: str) -> None:
+def _create_view(conn: DuckDBPyConnection, view_name: str, sql: str) -> None:
     conn.execute(f"CREATE TEMP VIEW {_qi(view_name)} AS {sql}")
 
 
-def _udf(conn, view_name: str, tag: str, fn, args: list[str], ret: str) -> str:
+def _udf(
+    conn: DuckDBPyConnection,
+    view_name: str,
+    tag: str,
+    fn: Callable[..., Any],
+    args: list[str],
+    ret: str,
+) -> str:
     """Enregistre `fn` comme UDF DuckDB, nommée de façon unique par nœud (`view_name`)."""
     name = f"gs_{tag}_{hashlib.sha1(view_name.encode()).hexdigest()[:10]}"
     try:
@@ -83,7 +95,8 @@ def _udf(conn, view_name: str, tag: str, fn, args: list[str], ret: str) -> str:
 
     # DuckDB lit l'arité de la signature : une enveloppe à arité fixe (1 ou 2 arguments).
     safe = (lambda x: call(x)) if len(args) == 1 else (lambda x, y: call(x, y))
-    conn.create_function(name, safe, args, ret, null_handling="special")
+    # Les stubs DuckDB n'acceptent que DuckDBPyType ; l'API accepte aussi les noms SQL.
+    conn.create_function(name, safe, args, ret, null_handling="special")  # type: ignore[call-overload]
     return name
 
 
@@ -101,7 +114,9 @@ class TransformAttributeManagerParams(BaseModel):
     order: list[str] = Field(default_factory=list, max_length=200)
 
 
-def execute_attribute_manager(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_attribute_manager(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformAttributeManagerParams.model_validate(params)
     exprs: dict[str, str] = {c: _qi(c) for c in _columns(conn, input_view)}
     for name, expr in p.derive.items():
@@ -140,7 +155,9 @@ class TransformAggregateFilterParams(BaseModel):
     output: Literal["passed", "failed"] = "passed"
 
 
-def execute_aggregate_filter(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_aggregate_filter(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformAggregateFilterParams.model_validate(params)
     have = _columns(conn, input_view)
     op = "transform.aggregateFilter"
@@ -192,7 +209,7 @@ class TransformMatcherParams(BaseModel):
 
 
 def compile_matcher(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -241,7 +258,11 @@ class TransformGeometryFilterParams(BaseModel):
 
 
 def compile_geometry_filter(
-    params: dict, *, input_view: str, join_view: str | None = None, input_srid: int | None = None
+    params: dict[str, Any],
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
 ) -> str:
     p = TransformGeometryFilterParams.model_validate(params)
     names = [n for t in p.types if t != "null" for n in _GEOM_TYPES[t]]
@@ -285,7 +306,7 @@ class TransformAttributeRangeFilterParams(BaseModel):
 
 
 def compile_attribute_range_filter(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -343,7 +364,9 @@ def _classify_planarity(wkb: bytes, tolerance: float) -> str:
     return "planar"
 
 
-def execute_planarity_filter(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_planarity_filter(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformPlanarityFilterParams.model_validate(params)
     tol = p.tolerance
     fn = _udf(conn, view_name, "planar", lambda b: _classify_planarity(b, tol), ["BLOB"], "VARCHAR")
@@ -374,7 +397,7 @@ class TransformSpatialRelatorParams(BaseModel):
 
 
 def compile_spatial_relator(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -416,7 +439,11 @@ class TransformFeatureTypeFilterParams(BaseModel):
 
 
 def compile_feature_type_filter(
-    params: dict, *, input_view: str, join_view: str | None = None, input_srid: int | None = None
+    params: dict[str, Any],
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
 ) -> str:
     p = TransformFeatureTypeFilterParams.model_validate(params)
     in_list = ", ".join(map(_lit, p.types))
@@ -467,7 +494,14 @@ def _from_mgrs(ref, axis: int):
 
 
 def execute_lat_long_to_mgrs(
-    conn, *, input_view, view_name, params, secret_resolver=None, preview=False, input_srid=None
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
+    preview: bool = False,
+    input_srid: int | None = None,
 ) -> None:
     p = TransformLatLongToMgrsParams.model_validate(params)
     if input_srid != 4326:
@@ -495,7 +529,9 @@ def execute_lat_long_to_mgrs(
     _create_view(conn, view_name, sql)
 
 
-def execute_mgrs_to_lat_long(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_mgrs_to_lat_long(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformMgrsToLatLongParams.model_validate(params)
     have = _columns(conn, input_view)
     _need_columns("transform.mgrsToLatLong", have, p.column)
@@ -507,7 +543,9 @@ def execute_mgrs_to_lat_long(conn, *, input_view: str, view_name: str, params: d
     _create_view(conn, view_name, f"{head}{geom} AS geometry FROM {_qi(input_view)}")
 
 
-def _srid_4326(params: dict, *, op: str, input_srid: int, join_srid: int | None = None) -> int:
+def _srid_4326(
+    params: dict[str, Any], *, op: str, input_srid: int, join_srid: int | None = None
+) -> int:
     return 4326
 
 
@@ -556,12 +594,14 @@ class TransformTextDecoderParams(BaseModel):
         return self
 
 
-def _with_column(conn, input_view: str, out: str, expr: str) -> str:
+def _with_column(conn: DuckDBPyConnection, input_view: str, out: str, expr: str) -> str:
     head = f"SELECT * EXCLUDE ({_qi(out)}), " if out in _columns(conn, input_view) else "SELECT *, "
     return f"{head}{expr} AS {_qi(out)} FROM {_qi(input_view)}"
 
 
-def execute_text_encoder(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_text_encoder(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformTextEncoderParams.model_validate(params)
     _need_columns("transform.textEncoder", _columns(conn, input_view), p.column)
     enc, err = p.encoding, ("replace" if p.errors == "replace" else "strict")
@@ -580,7 +620,9 @@ def execute_text_encoder(conn, *, input_view: str, view_name: str, params: dict)
     )
 
 
-def execute_text_decoder(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_text_decoder(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformTextDecoderParams.model_validate(params)
     _need_columns("transform.textDecoder", _columns(conn, input_view), p.column)
     enc, err = p.encoding, ("replace" if p.errors == "replace" else "strict")
@@ -672,7 +714,7 @@ class _Extractor(html.parser.HTMLParser):
                 raise ValueError("imbrication excessive")  # -> NULL (voir _extract_html)
             self.open.append([])
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag) -> None:
         if tag in ("script", "style") and self.skip:
             self.skip -= 1
         if self.p.mode == "elementText" and tag == (self.p.tag or "").lower() and self.open:
@@ -689,7 +731,7 @@ class _Extractor(html.parser.HTMLParser):
         for frag in self.open:
             frag.append(data)
 
-    def close(self):
+    def close(self) -> None:
         super().close()
         while self.open:  # élément jamais refermé : on garde ce qu'il contient
             self.out.append(" ".join("".join(self.open.pop()).split()))
@@ -709,7 +751,9 @@ def _extract_html(s: str, p: TransformHtmlExtractorParams):
     return p.separator.join(t for t in x.out if t)
 
 
-def execute_html_extractor(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_html_extractor(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformHtmlExtractorParams.model_validate(params)
     _need_columns("transform.htmlExtractor", _columns(conn, input_view), p.column)
     fn = _udf(conn, view_name, "html", lambda s: _extract_html(s, p), ["VARCHAR"], "VARCHAR")
@@ -732,12 +776,14 @@ class TransformTerminatorParams(BaseModel):
     message: str = Field("Ligne invalide détectée", min_length=1, max_length=300)
 
 
-def execute_terminator(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_terminator(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformTerminatorParams.model_validate(params)
     validate_bounded_expr(conn, p.condition)
-    n = conn.execute(
-        f"SELECT count(*) FROM {_qi(input_view)} WHERE coalesce(({p.condition}), false)"
-    ).fetchone()[0]
+    n = fetch_row(
+        conn, f"SELECT count(*) FROM {_qi(input_view)} WHERE coalesce(({p.condition}), false)"
+    )[0]
     if n:
         # Arrêt voulu : jamais rejoué par la politique `retry` (mêmes données, même résultat).
         raise PipelineTerminatedError(f"{p.message} ({n} ligne(s) concernée(s))")
@@ -747,7 +793,7 @@ def execute_terminator(conn, *, input_view: str, view_name: str, params: dict) -
 # --------------------------------------------------------------------------- contrats
 
 
-def _c(op, schema, **kw) -> OperationContract:
+def _c(op: str, schema, **kw) -> OperationContract:
     return OperationContract(
         op=f"transform.{op}",
         kind="transform",

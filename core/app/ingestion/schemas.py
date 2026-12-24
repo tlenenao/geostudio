@@ -3,8 +3,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.input_model import InputModel
 
-class PresignRequest(BaseModel):
+
+class PresignRequest(InputModel):
     filename: str = Field(min_length=1, max_length=255)
     contentType: str = Field(min_length=1, max_length=100)
     # AUD-090 : taille annoncée, signée dans l'URL (S3 refuse tout autre Content-Length).
@@ -16,7 +18,7 @@ class PresignResponse(BaseModel):
     key: str
 
 
-class IngestionJobCreate(BaseModel):
+class IngestionJobCreate(InputModel):
     key: str = Field(min_length=1)
     filename: str = Field(min_length=1, max_length=255)
     collectionTitle: str = Field(min_length=1)
@@ -43,7 +45,7 @@ class IngestionJobStatus(BaseModel):
     report: dict | None = None
 
 
-class InspectRequest(BaseModel):
+class InspectRequest(InputModel):
     key: str = Field(min_length=1)
     filename: str = Field(min_length=1, max_length=255)
     layerName: str | None = None

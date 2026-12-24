@@ -5,8 +5,9 @@ importer vers le haut. L'appelant pose rls_scope() si l'emprise doit être
 bornée au tenant."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import ExitStack
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -28,11 +29,24 @@ def _timed_out(exc: DBAPIError) -> bool:
     return getattr(exc.orig, "sqlstate", None) == _QUERY_CANCELED
 
 
+# Q13 (oracle pyproj) : reprojeter les 4 coins seulement perdait jusqu'à ~22 km de données au
+# nord d'une emprise Lambert-93 (bords courbes en CRS84). Bords découpés en 1024 segments :
+# flèche résiduelle de quelques centimètres sur un pays.
+_DENSIFY = 1024
+
+
+def crs84_box_sql(box: str, srid: int) -> str:
+    """SQL de la box2d `box` (SRID `srid`) densifiée puis reprojetée en EPSG:4326."""
+    b = f"ST_SetSRID(({box})::geometry, {int(srid)})"
+    step = f"GREATEST(ST_XMax({b}) - ST_XMin({b}), ST_YMax({b}) - ST_YMin({b}), 1e-9) / {_DENSIFY}"
+    return f"ST_Transform(ST_Segmentize({b}, {step}), 4326)"
+
+
 def _box_cols(srid: int | None) -> str:
     """Colonnes xmin,ymin,xmax,ymax en CRS84 d'une box2d `e` (OGC Features : extent.spatial)."""
     if not srid or srid == 4326:
         return "ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)"
-    g = f"ST_Transform(ST_SetSRID(e::geometry, {int(srid)}), 4326)"
+    g = crs84_box_sql("e", srid)
     return f"ST_XMin({g}), ST_YMin({g}), ST_XMax({g}), ST_YMax({g})"
 
 
@@ -78,7 +92,7 @@ def bounded_table_extent(
         return WORLD if _timed_out(exc) else None
 
 
-def table_extents(session: Session, infos) -> dict[str, list[float]]:
+def table_extents(session: Session, infos: Iterable[Any]) -> dict[str, list[float]]:
     """Emprises de plusieurs tables (liste /collections : pas de N+1), en CRS84. `infos` :
     objets portant `table_name`, `geometry_column`, `srid`. Une seule requête ; si elle échoue
     sur une erreur (table cassée), repli table par table : la fautive n'a pas d'emprise sans
@@ -107,7 +121,7 @@ def table_extents(session: Session, infos) -> dict[str, list[float]]:
     return out
 
 
-def _union(session: Session, infos: list) -> dict[str, list[float]]:
+def _union(session: Session, infos: list[Any]) -> dict[str, list[float]]:
     with ExitStack() as stack:
         parts = []
         for k, info in enumerate(infos):

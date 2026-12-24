@@ -35,7 +35,7 @@ The installer first asks for the **network entry mode** (`INSTALL_INGRESS`):
 
 It then generates the strong secrets (including the vault key), configures
 Keycloak, enables the optional profiles (`raster`, `routing`, `export`,
-`appexport`, `observability`) and the **encrypted backups**, then writes
+`appexport`, `observability`, `antivirus`) and the **encrypted backups**, then writes
 `COMPOSE_FILE` and `COMPOSE_PROFILES` to `.env`: a `docker compose …` without `-f`
 afterwards targets the same configuration. Non-interactive variables:
 `INSTALL_YES=1`, `INSTALL_INGRESS`, `INSTALL_ACME_EMAIL`, `INSTALL_HTTP_BIND`,
@@ -82,7 +82,7 @@ Two presets, chosen by `GEOSTUDIO_SIZE` (single table: [`deploy/sizing/presets.e
 | `standard` | 16 GB / 100 GB / 8 vCPU | 3 GB | 1.5 GB | 2 GB (4) | 2 GB | 1.5 GB | 512 MB | 2.5 GB |
 
 The ceilings cover the services started without a profile; each added profile
-costs extra memory (`raster` +1 GB, `export` +1 GB, `observability` ~1.5 GB,
+costs extra memory (`raster` +1 GB, `export` +1 GB, `observability` ~1.5 GB, `antivirus` ~1.5 GB,
 `routing` depending on the OSM extract): in `mini`, at most one heavy profile.
 The preset also sets `PG_SHARED_BUFFERS`, `PG_EFFECTIVE_CACHE_SIZE`,
 `PG_MAX_SLOT_WAL_KEEP_SIZE`, `CORE_WORKER_CONCURRENCY` and the `*_CPUS`.

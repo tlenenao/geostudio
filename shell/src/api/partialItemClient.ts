@@ -34,6 +34,7 @@ export const ITEM_CLIENT_METHODS = {
   listNotifications: "method",
   getUnreadNotificationCount: "method",
   subscribeNotifications: "method",
+  subscribeCollectionVersions: "optional",
   markNotificationRead: "method",
   markAllNotificationsRead: "method",
   getNotificationPreference: "method",
@@ -121,6 +122,7 @@ export const ITEM_CLIENT_METHODS = {
   saveMapConfig: "method",
   listConfigRevisions: "method",
   rollbackConfig: "method",
+  getConfigRevision: "optional",
   createDatasetItem: "method",
   createBookmarkItem: "method",
   getBookmarkConfig: "method",
@@ -144,6 +146,7 @@ export const ITEM_CLIENT_METHODS = {
   listAlertRulesForDataset: "method",
   getAlertEvaluations: "method",
   evaluateAlertRule: "method",
+  acknowledgeAlertRule: "method",
   createReportScheduleItem: "method",
   getReportScheduleConfig: "method",
   saveReportScheduleConfig: "method",
@@ -232,7 +235,13 @@ export const ITEM_CLIENT_METHODS = {
   createSecret: "method",
   updateSecret: "method",
   deleteSecret: "method",
+  listWebhooks: "method",
+  listWebhookDeliveries: "method",
+  replayWebhookDelivery: "method",
+  rotateWebhookSecret: "method",
   importSldPaint: "optional",
+  exportMapGpkg: "optional",
+  importQgisProject: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

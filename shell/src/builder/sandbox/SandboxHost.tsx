@@ -5,10 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import type { ExtensionManifest, Variable } from "../../api/types";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { useAnalyticsContext, useClearCrossFilter, useSetCrossFilter } from "../AnalyticsContext";
 import { useDataStates } from "../DataContext";
 import type { WidgetContext } from "../registry";
 import { useVariableDefs } from "../VariablesContext";
-import { frameManifest, parseFrameMessage, SANDBOX_FRAME_PATH, type FrameState } from "./protocol";
+import {
+  frameManifest,
+  parseFrameMessage,
+  SANDBOX_FRAME_PATH,
+  sandboxProtocol,
+  type FrameState,
+} from "./protocol";
 
 const FRAME_URL = `${import.meta.env.BASE_URL}${SANDBOX_FRAME_PATH}`;
 /** Délai de garde entre l'init et le montage de l'élément (module lent, tag jamais défini). */
@@ -26,7 +33,12 @@ function frameData(d: WidgetContext["data"]) {
   return { loading, error, records, total, stale };
 }
 
-export function toFrameState(props: Record<string, unknown>, ctx: WidgetContext): FrameState {
+/** `crossFilter` n'est passé qu'au protocole v2 (P08) : l'état v1 reste celui du contrat gelé. */
+export function toFrameState(
+  props: Record<string, unknown>,
+  ctx: WidgetContext,
+  crossFilter?: unknown,
+): FrameState {
   return JSON.parse(
     JSON.stringify({
       props,
@@ -36,6 +48,7 @@ export function toFrameState(props: Record<string, unknown>, ctx: WidgetContext)
       theme: ctx.theme,
       mode: ctx.mode,
       breakpoint: ctx.breakpoint,
+      ...(crossFilter === undefined ? {} : { crossFilter }),
     }),
   ) as FrameState;
 }
@@ -67,6 +80,7 @@ function reject(reason: string) {
 /** D6 / GEO-20 : widget d'extension rendu dans une iframe d'origine opaque (ADR 0031). */
 export function makeSandboxHost(manifest: ExtensionManifest) {
   const shape = frameManifest(manifest);
+  const gs = sandboxProtocol(manifest);
   return function SandboxHost({
     props,
     ctx,
@@ -77,9 +91,23 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
     const frameRef = useRef<HTMLIFrameElement>(null);
     const sourceIds = Object.keys(useDataStates());
     const variableDefs = useVariableDefs();
+    // P08 : portée de sélection déjà appliquée par WidgetHost (AnalyticsSelectionScope).
+    const analyticsCrossFilter = useAnalyticsContext().crossFilter;
+    const crossFilter = gs === 2 ? analyticsCrossFilter : undefined;
+    const setCrossFilter = useSetCrossFilter();
+    const clearCrossFilter = useClearCrossFilter();
     // Le gestionnaire de messages lit toujours le contexte courant.
-    const live = useRef({ props, ctx, sourceIds, variableDefs });
-    live.current = { props, ctx, sourceIds, variableDefs };
+    const current = {
+      props,
+      ctx,
+      sourceIds,
+      variableDefs,
+      crossFilter,
+      setCrossFilter,
+      clearCrossFilter,
+    };
+    const live = useRef(current);
+    live.current = current;
     const initedRef = useRef(false);
     // Dernier état sérialisé envoyé : un module qui renvoie sa variable à chaque `state` ne boucle pas.
     const lastState = useRef("");
@@ -106,7 +134,7 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
         // event.origin n'est jamais consulté.
         const win = frameRef.current?.contentWindow;
         if (!win || e.source !== win) return;
-        const msg = parseFrameMessage(e.data, manifest);
+        const msg = parseFrameMessage(e.data, manifest, gs);
         if (!msg) return reject("malformed message");
         const { ctx: c, sourceIds: sources, variableDefs: defs } = live.current;
         switch (msg.type) {
@@ -118,9 +146,9 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             clearTimeout(mountTimer.current);
             mountTimer.current = setTimeout(() => setFailed(true), MOUNT_TIMEOUT_MS);
             {
-              const state = toFrameState(live.current.props, c);
+              const state = toFrameState(live.current.props, c, live.current.crossFilter);
               lastState.current = JSON.stringify(state);
-              win.postMessage({ gs: 1, type: "init", manifest: shape, state }, "*");
+              win.postMessage({ gs, type: "init", manifest: shape, state }, "*");
             }
             return;
           case "mounted":
@@ -163,6 +191,17 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             }
             c.navigate?.(msg.pageId);
             return;
+          // P08 (v2) : la sélection du widget, origine = son id (une entrée par émetteur, AUD-059).
+          case "setSelection":
+            if (!c.widgetId) return;
+            if (!withinRate("selection")) return reject(`setSelection (rate limit)`);
+            live.current.setCrossFilter(msg.datasetId, msg.field, msg.value, c.widgetId);
+            return;
+          case "clearSelection":
+            if (!c.widgetId) return;
+            if (!withinRate("selection")) return reject(`clearSelection (rate limit)`);
+            live.current.clearCrossFilter(msg.datasetId, c.widgetId);
+            return;
         }
       }
       window.addEventListener("message", onMessage);
@@ -177,11 +216,11 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
     useEffect(() => {
       const win = frameRef.current?.contentWindow;
       if (initedRef.current && win) {
-        const state = toFrameState(props, ctx);
+        const state = toFrameState(props, ctx, crossFilter);
         const serialized = JSON.stringify(state);
         if (serialized === lastState.current) return;
         lastState.current = serialized;
-        win.postMessage({ gs: 1, type: "state", state }, "*");
+        win.postMessage({ gs, type: "state", state }, "*");
       }
     });
 
@@ -191,7 +230,7 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
       const unregs = (manifest.actions ?? []).map((name) =>
         bus.register(widgetId, name, (payload) =>
           frameRef.current?.contentWindow?.postMessage(
-            { gs: 1, type: "action", name, payload: JSON.parse(JSON.stringify(payload ?? null)) },
+            { gs, type: "action", name, payload: JSON.parse(JSON.stringify(payload ?? null)) },
             "*",
           ),
         ),

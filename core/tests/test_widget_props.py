@@ -213,3 +213,25 @@ def test_structured_props_accept_the_shapes_the_shell_writes(node):
 def test_structured_props_reject_malformed_entries(node, needle):
     errs = widget_props_errors(node)
     assert errs and needle in " ".join(errs)
+
+
+def test_chart_time_series_operators_are_typed() -> None:
+    """K02 : grain, agrégats, fenêtre et seuil d'anomalie du graphique sont validés."""
+    ok = {
+        "tsResample": "week",
+        "tsResampleAgg": "mean",
+        "tsWindow": 7,
+        "tsWindowAgg": "max",
+        "tsAnomalyZ": 2.5,
+    }
+    assert widget_props_errors({"id": "c", "widget": "chart", "props": ok}) == []
+    assert widget_props_errors({"id": "c", "widget": "chart", "props": {"tsResample": ""}}) == []
+    for bad in (
+        {"tsResample": "fortnight"},
+        {"tsResampleAgg": "median"},
+        {"tsWindowAgg": "last"},
+        {"tsWindow": -1},
+        {"tsAnomalyZ": -2},
+    ):
+        errs = widget_props_errors({"id": "c", "widget": "chart", "props": bad})
+        assert errs and next(iter(bad)) in errs[0], bad

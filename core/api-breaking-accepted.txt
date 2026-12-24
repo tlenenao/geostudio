@@ -443,3 +443,288 @@ PATCH /v1/webhooks/{webhook_id} the `detail` response's property `type` changed 
 GET /v1/webhooks/{webhook_id}/deliveries the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
 POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
 POST /v1/xlsform/import the `detail` response's property `type` changed from `array<object>` to `string` for status `422`
+# S14 (REV-449, ASVS V2.2.1) : chaînes des corps de requête bornées (maxLength), champs inconnus refusés
+# (additionalProperties: false, non signalé par oasdiff) — CHANGELOG « Breaking ». Les lignes anyOf de groupBy
+# viennent des sous-schémas devenus bornés (str | list[str]), type inchangé.
+GET /v1/configs/by-item/{item_id} added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+GET /v1/configs/{config_id} added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+GET /v1/public/configs/by-item/{item_id} added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+PATCH /v1/collections/{collection_id} the `attachmentFields/anyOf[subschema #1]/items/key` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `attachmentFields/anyOf[subschema #1]/items/label` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `attributeRules/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `attributeRules/anyOf[subschema #1]/items/id` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `contact/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `description/anyOf[subschema #1]` request property's maxLength was set to `20000`
+PATCH /v1/collections/{collection_id} the `fieldDomains/anyOf[subschema #1]/additionalProperties/labels/anyOf[subschema #1]/additionalProperties` request property's maxLength was set to `4096` (shared schema: `FieldDomain`, also at `subtypes/anyOf[subschema #1: Subtypes]/items/items/domains/additionalProperties/labels/anyOf[subschema #1]/additionalProperties`)
+PATCH /v1/collections/{collection_id} the `fieldDomains/anyOf[subschema #1]/additionalProperties/values/anyOf[subschema #1]/items/anyOf[subschema #1]` request property's maxLength was set to `4096` (shared schema: `FieldDomain`, also at `subtypes/anyOf[subschema #1: Subtypes]/items/items/domains/additionalProperties/values/anyOf[subschema #1]/items/anyOf[subschema #1]`)
+PATCH /v1/collections/{collection_id} the `inspireTheme/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `keywords/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `language/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `license/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `licenseUri/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `lineage/anyOf[subschema #1]` request property's maxLength was set to `20000`
+PATCH /v1/collections/{collection_id} the `producer/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `sensitiveFields/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `subtypes/anyOf[subschema #1: Subtypes]/field` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `subtypes/anyOf[subschema #1: Subtypes]/items/items/label` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `subtypes/anyOf[subschema #1: Subtypes]/items/items/value/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `updateFrequency/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/collections/{collection_id} the `version/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/items/{item_id} the `abstract/anyOf[subschema #1]` request property's maxLength was set to `20000`
+PATCH /v1/items/{item_id} the `categories/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+PATCH /v1/items/{item_id} the `keywords/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+PATCH /v1/items/{item_id} the `language/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/items/{item_id} the `license/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/items/{item_id} the `slug/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/items/{item_id} the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PATCH /v1/notifications/preference the `value` request property's maxLength was set to `4096`
+PATCH /v1/roles/{role_id} the `privileges/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+PATCH /v1/users/{user_id} the `roleId` request property's maxLength was set to `4096`
+POST /v1/analytics/sql the `sql` request property's maxLength was set to `20000`
+POST /v1/api-keys the `scopes/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+POST /v1/collections the `description` request property's maxLength was set to `20000`
+POST /v1/collections the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/empty the `title` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+POST /v1/collections/{collection_id}/aggregate the `agg` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `filters/additionalProperties` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/aggregate the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/analysis the `otherCollectionId/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/analysis the `title/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/analysis the `tool` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+POST /v1/collections/{collection_id}/export the `agg` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `filters/additionalProperties` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/export the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments the `contentType` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments the `fieldKey` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments the `filename` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments the `key` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments/presign the `contentType` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments/presign the `fieldKey` request property's maxLength was set to `4096`
+POST /v1/collections/{collection_id}/items/{fid}/attachments/presign the `filename` request property's maxLength was set to `4096`
+POST /v1/compliance/tenants/{tenant_id}/purge the `confirmSlug` request property's maxLength was set to `4096`
+POST /v1/compliance/users/{user_id}/erase the `confirmUsername` request property's maxLength was set to `4096`
+POST /v1/configs added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `201`
+POST /v1/configs removed `subschema #1, subschema #2` from the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/agg` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `slug/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/configs the `title` request property's maxLength was set to `4096`
+POST /v1/configs/{config_id}/rollback added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+POST /v1/datasets/{item_id}/arcgis/aggregate removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+POST /v1/datasets/{item_id}/arcgis/aggregate the `agg` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `filters/additionalProperties` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/aggregate the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export removed `subschema #1, subschema #2` from the `groupBy` request property `anyOf` list
+POST /v1/datasets/{item_id}/arcgis/export the `agg` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `filters/additionalProperties` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/datasets/{item_id}/arcgis/export the `timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/file-triggers the `pipelineItemId` request property's maxLength was set to `4096`
+POST /v1/file-triggers the `prefix` request property's maxLength was set to `4096`
+POST /v1/file-triggers the `secretName` request property's maxLength was set to `4096`
+POST /v1/geocode/batch the `addresses/items` request property's maxLength was set to `4096`
+POST /v1/geocode/jobs the `addresses/items` request property's maxLength was set to `4096`
+POST /v1/groups/claim-mappings the `groupId` request property's maxLength was set to `4096`
+POST /v1/groups/{group_id}/members the `userId` request property's maxLength was set to `4096`
+POST /v1/items/{item_id}/dependencies/fixes the `fixIds/items` request property's maxLength was set to `4096`
+POST /v1/items/{item_id}/share-links the `allowedOrigins/items` request property's maxLength was set to `4096`
+POST /v1/pipelines/target-collection the `writerNodeId` request property's maxLength was set to `4096`
+POST /v1/relations the `childCollectionId` request property's maxLength was set to `4096`
+POST /v1/relations the `childKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/relations the `linkChildKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/relations the `linkCollectionId/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/relations the `linkParentKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/relations the `parentCollectionId` request property's maxLength was set to `4096`
+POST /v1/relations the `parentKey/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/roles the `privileges/items` request property's maxLength was set to `4096`
+POST /v1/secrets the `payload/oneOf[subschema #10: MssqlDsnPayload]/dsn` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #11: OracleDsnPayload]/dsn` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #12: DatabricksDsnPayload]/dsn` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsAccessKeyId` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsSecretAccessKey` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #13: S3CredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #13: S3CredentialsPayload]/endpointUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountKey` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountName` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #15: GcsCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #16: MongoDbUriPayload]/uri` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #1: ApiKeyPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #1: ApiKeyPayload]/key` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #1: ApiKeyPayload]/value` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #2: BearerTokenPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #2: BearerTokenPayload]/token` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #3: BasicAuthPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #3: BasicAuthPayload]/password` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #3: BasicAuthPayload]/username` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientId` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientSecret` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/tokenUrl` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #5: OAuth2ClientPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientId` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientSecret` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #5: OAuth2ClientPayload]/refreshToken/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #5: OAuth2ClientPayload]/scope/anyOf[subschema #1]` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #5: OAuth2ClientPayload]/tokenUrl` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #6: PostgresDsnPayload]/dsn` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/fromAddress` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/host` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/password` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/username` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #8: SnowflakeDsnPayload]/dsn` request property's maxLength was set to `16384`
+POST /v1/secrets the `payload/oneOf[subschema #9: BigQueryDsnPayload]/dsn` request property's maxLength was set to `16384`
+POST /v1/stac/search the `collections/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+POST /v1/stac/search the `datetime/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/stac/search the `ids/anyOf[subschema #1]/items` request property's maxLength was set to `4096`
+POST /v1/stac/search the `token/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/uploads the `collectionId/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/uploads the `collectionTitle` request property's maxLength was set to `4096`
+POST /v1/uploads the `key` request property's maxLength was set to `4096`
+POST /v1/uploads the `latField/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/uploads the `layerName/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/uploads the `lonField/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/uploads the `wktField/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/uploads/inspect the `key` request property's maxLength was set to `4096`
+POST /v1/uploads/inspect the `layerName/anyOf[subschema #1]` request property's maxLength was set to `4096`
+POST /v1/webhooks the `secretName` request property's maxLength was set to `4096`
+PUT /v1/collections/{collection_id}/sharing the `groups/items/groupId` request property's maxLength was set to `4096`
+PUT /v1/collections/{collection_id}/sharing the `groups/items/name/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+PUT /v1/configs/by-item/{item_id} removed `subschema #1, subschema #2` from the `alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/agg` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/by-item/{item_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} added `subschema #1, subschema #2` to the `config/alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` response property `anyOf` list for the response status `200`
+PUT /v1/configs/{config_id} removed `subschema #1, subschema #2` from the `alert/anyOf[subschema #1: AlertRulePayload]/query/groupBy` request property `anyOf` list
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/agg` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/filters/additionalProperties` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/agg` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/field/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/label/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/measures/anyOf[subschema #1]/items/metric/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/orderBy/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/split/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/configs/{config_id} the `alert/anyOf[subschema #1: AlertRulePayload]/query/timeZone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/items/{item_id}/sharing the `groups/items/groupId` request property's maxLength was set to `4096`
+PUT /v1/items/{item_id}/sharing the `groups/items/name/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/me/preferences the `timezone/anyOf[subschema #1]` request property's maxLength was set to `4096`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #10: MssqlDsnPayload]/dsn` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #11: OracleDsnPayload]/dsn` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #12: DatabricksDsnPayload]/dsn` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsAccessKeyId` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #13: S3CredentialsPayload]/awsSecretAccessKey` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #13: S3CredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #13: S3CredentialsPayload]/endpointUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountKey` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/accountName` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #14: AzureBlobCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #15: GcsCredentialsPayload]/bucketUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #16: MongoDbUriPayload]/uri` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #1: ApiKeyPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #1: ApiKeyPayload]/key` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #1: ApiKeyPayload]/value` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #2: BearerTokenPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #2: BearerTokenPayload]/token` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #3: BasicAuthPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #3: BasicAuthPayload]/password` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #3: BasicAuthPayload]/username` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientId` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/clientSecret` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #4: OAuth2ClientCredentialsPayload]/tokenUrl` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #5: OAuth2ClientPayload]/baseUrl/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientId` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #5: OAuth2ClientPayload]/clientSecret` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #5: OAuth2ClientPayload]/refreshToken/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #5: OAuth2ClientPayload]/scope/anyOf[subschema #1]` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #5: OAuth2ClientPayload]/tokenUrl` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #6: PostgresDsnPayload]/dsn` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/fromAddress` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/host` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/password` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #7: SmtpCredentialsPayload]/username` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #8: SnowflakeDsnPayload]/dsn` request property's maxLength was set to `16384`
+PUT /v1/secrets/{secret_id} the `payload/oneOf[subschema #9: BigQueryDsnPayload]/dsn` request property's maxLength was set to `16384`
+# S16 (REV-442, 7c76b36a1) : échéance maximale d'un jeton de collecte (public submit) ramenée de 365 à 90 jours —
+# réduction voulue de la durée de vie d'un jeton porteur dans le chemin — CHANGELOG « Breaking ».
+POST /v1/collections/{collection_id}/submission-tokens the `expiresInDays` request property's max was decreased to `90.00`
+# K04 (3f8452db7) : rapports planifiés — format xlsx ajouté (enum en réponse), bookmarkItemId facultatif et
+# nullable (un rapport xlsx vise une collection, collectionId), au plus 20 canaux (maxItems) — CHANGELOG « Breaking ».
+POST /v1/configs the `config/report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+POST /v1/configs the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `201`
+POST /v1/configs the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `201`
+POST /v1/configs added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `201`
+POST /v1/configs response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `201`
+GET /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+GET /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+GET /v1/configs/by-item/{item_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+GET /v1/configs/by-item/{item_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+PUT /v1/configs/by-item/{item_id} the `report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+PUT /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+PUT /v1/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+PUT /v1/configs/by-item/{item_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+PUT /v1/configs/by-item/{item_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+GET /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+GET /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+GET /v1/configs/{config_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+GET /v1/configs/{config_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+PUT /v1/configs/{config_id} the `report/anyOf[subschema #1: ReportSchedulePayload]/channels` request property's maxItems was set to `20`
+PUT /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+PUT /v1/configs/{config_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+PUT /v1/configs/{config_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+PUT /v1/configs/{config_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+POST /v1/configs/{config_id}/rollback the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+POST /v1/configs/{config_id}/rollback the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+POST /v1/configs/{config_id}/rollback added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+POST /v1/configs/{config_id}/rollback response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`
+GET /v1/public/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became nullable for the status `200`
+GET /v1/public/configs/by-item/{item_id} the response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` became optional for the status `200`
+GET /v1/public/configs/by-item/{item_id} added the new `xlsx` enum value to the `config/report/anyOf[subschema #1: ReportSchedulePayload]/format` response property for the response status `200`
+GET /v1/public/configs/by-item/{item_id} response property `config/report/anyOf[subschema #1: ReportSchedulePayload]/bookmarkItemId` list-of-types was widened by adding types `null` to media type `application/json` of response `200`

@@ -84,6 +84,8 @@ def register_exception_handlers(app: FastAPI) -> Callable[..., Any]:
             title=translate_title(exc.status_code, HTTPStatus(exc.status_code).phrase, locale),
             # AUD-084 : les en-têtes de l'exception (Retry-After, WWW-Authenticate…) survivent.
             headers=getattr(exc, "headers", None),
+            # I01 : type imposé par un standard (OGC API Processes), about:blank sinon.
+            **({"type_": exc.type_} if isinstance(exc, ApiError) and exc.type_ else {}),
         )
 
     @app.exception_handler(sqlalchemy.exc.DataError)
@@ -101,6 +103,27 @@ def register_exception_handlers(app: FastAPI) -> Callable[..., Any]:
             "data error on %s: %s", request.url.path, type(exc.orig).__name__
         )
         return problem(422, ErrorCode.VALIDATION_FAILED, "invalid input value")
+
+    # Z08 (REV-405) : sous charge, pas de connexion libre dans le pool à temps, ou requête
+    # annulée par sa borne (statement_timeout 57014, lock_timeout 55P03) -> 503 réessayable.
+    # Toute autre erreur opérationnelle (base injoignable, connexion coupée) reste un 500.
+    def _database_busy() -> Any:
+        return problem(
+            503,
+            ErrorCode.DATABASE_BUSY,
+            "database busy, retry shortly",
+            headers={"Retry-After": "5"},
+        )
+
+    @app.exception_handler(sqlalchemy.exc.TimeoutError)
+    async def _pool_timeout_handler(request: Request, exc: sqlalchemy.exc.TimeoutError):
+        return _database_busy()
+
+    @app.exception_handler(sqlalchemy.exc.OperationalError)
+    async def _operational_error_handler(request: Request, exc: sqlalchemy.exc.OperationalError):
+        if getattr(exc.orig, "sqlstate", None) in {"57014", "55P03"}:
+            return _database_busy()
+        return await _unhandled_exception_handler(request, exc)
 
     @app.exception_handler(AggregateBusy)
     async def _aggregate_busy_handler(request: Request, exc: AggregateBusy):

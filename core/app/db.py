@@ -10,16 +10,46 @@ class Base(DeclarativeBase):
     pass
 
 
+def psycopg_url(url: str) -> str:
+    """Le cœur ne parle à PostgreSQL qu'avec psycopg 3 : ses gardes d'erreur lisent
+    `exc.orig.sqlstate`, que psycopg2 n'expose pas (il a `pgcode`). Or `postgresql://` sans
+    pilote sélectionne psycopg2 sous SQLAlchemy : `rls_scope` masquait alors l'erreur SQL
+    d'origine par l'échec du RESET ROLE (25P02 non reconnu). On normalise l'URL nue et on
+    refuse tout autre pilote."""
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError(
+            "DATABASE_URL doit être une URL postgresql:// ou postgresql+psycopg:// "
+            "(seul PostgreSQL via psycopg 3 est supporté)"
+        )
+    return url
+
+
 def make_engine(
-    url: str, *, statement_timeout_ms: int = 0, idle_in_transaction_timeout_ms: int = 0
+    url: str,
+    *,
+    statement_timeout_ms: int = 0,
+    idle_in_transaction_timeout_ms: int = 0,
+    pool_size: int = 5,
+    max_overflow: int = 10,
+    pool_timeout: float = 30,
 ) -> Engine:
     """CORE-05 : PostgreSQL seulement (tests compris, via la fixture core_db)."""
-    if not url.startswith("postgresql"):
-        raise ValueError("DATABASE_URL doit être une URL postgresql:// (seul PostgreSQL supporté)")
+    url = psycopg_url(url)
     # PgBouncer en pool transaction : l'autoprepare de psycopg3 nomme des statements côté
     # serveur qui entrent en collision d'un backend à l'autre (DuplicatePreparedStatement).
     # pre_ping : les Engines en cache survivent à un redémarrage de pgbouncer/postgres.
-    engine = create_engine(url, connect_args={"prepare_threshold": None}, pool_pre_ping=True)
+    # Pool : défauts de SQLAlchemy (5 + 10 par process, 30 s d'attente) ; au-delà, l'API répond
+    # 503 database_busy (Z08, bootstrap/errors.py).
+    engine = create_engine(
+        url,
+        connect_args={"prepare_threshold": None},
+        pool_pre_ping=True,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        pool_timeout=pool_timeout,
+    )
 
     # REV-280g : horodatages et now() en UTC quel que soit le fuseau du client ou du rôle. Pas
     # de `-c timezone=UTC` au démarrage : PgBouncer refuse `options` ; il suit TimeZone
@@ -60,6 +90,7 @@ def core_table_names() -> frozenset[str]:
     importé avant app.items/app.configs (ordre alphabétique dans main.py), et
     ``Base.metadata`` ne connaît que les modèles déjà importés. Source de
     vérité de la denylist du registre de collections."""
+    from app import idempotency  # noqa: F401
     from app.alerts import models as alerts_models  # noqa: F401
     from app.apikeys import models as apikeys_models  # noqa: F401
     from app.appexport import models as appexport_models  # noqa: F401

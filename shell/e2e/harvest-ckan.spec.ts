@@ -93,7 +93,7 @@ test("un admin déclare une source CKAN en référencement, la moissonne, et l'i
 
   await page.getByRole("button", { name: "Moissonner maintenant" }).click();
   await expect.poll(() => runCount).toBe(1);
-  await expect(page.getByText("ok")).toBeVisible();
+  await expect(page.getByText("ok", { exact: true })).toBeVisible();
 
   await page.goto("/");
   await expect(page.getByText("Recensement des commerces (CKAN distant)")).toBeVisible();
@@ -248,7 +248,7 @@ test("un admin déclare une source CKAN en copie, la moissonne, et la collection
 
   await page.getByRole("button", { name: "Moissonner maintenant" }).click();
   await expect.poll(() => runCount).toBe(1);
-  await expect(page.getByText("ok")).toBeVisible();
+  await expect(page.getByText("ok", { exact: true })).toBeVisible();
 
   // 2) La collection importée est cherchable au catalogue
   await page.goto("/");

@@ -267,3 +267,58 @@ def test_append_bowtie_into_polygon_column_is_reported_not_raw_error(env):
     assert report["rejectedCount"] == 1
     assert report["rejected"][0]["row"] == 2
     assert report["rejected"][0]["errors"][0]["code"] == "geometry_mismatch"
+
+
+def test_append_emits_one_aggregated_feature_changed(env):
+    """REV-550 (GEO-22) : un import en ajout émet UN `feature.changed` agrégé, pas un par ligne."""
+    from sqlalchemy import select
+
+    from app.outbox.models import OutboundWebhook, OutboxEvent
+
+    Session, tenant, user = env
+    cid = _seed(Session, tenant, user)
+    with Session() as s:
+        s.add(
+            OutboundWebhook(
+                id="h-bulk",
+                tenant_id=tenant.id,
+                url="https://example.invalid/h",
+                event_types=["feature.changed"],
+                secret_name="x",
+                created_by=user.id,
+            )
+        )
+        s.commit()
+    try:
+        for content in (APPEND, b"nom,etat,largeur,lat,lon\nZ,ruine,1,48.1,2.1\n"):
+            with Session() as s:
+                run_append(
+                    s,
+                    tenant_id=tenant.id,
+                    user=user,
+                    collection_id=cid,
+                    filename="more.csv",
+                    content=content,
+                    lat_field=None,
+                    lon_field=None,
+                )
+                s.commit()
+        with Session() as s:
+            evs = s.scalars(select(OutboxEvent)).all()
+            payloads = [e.payload for e in evs]
+    finally:
+        with Session() as s:
+            s.execute(text("DELETE FROM outbox; DELETE FROM outbound_webhooks"))
+            s.commit()
+    # 2e import : toutes les lignes rejetées, aucun événement
+    assert len(payloads) == 1
+    p = payloads[0]
+    assert {k: p[k] for k in ("event", "collectionId", "fid", "op", "source", "inserted")} == {
+        "event": "feature.changed",
+        "collectionId": cid,
+        "fid": None,
+        "op": "bulk",
+        "source": "import",
+        "inserted": 2,
+    }
+    assert "Pont" not in str(p) and "bon" not in str(p)  # identifiants seuls (GAP-22)

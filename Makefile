@@ -6,10 +6,16 @@ DB_URL ?= postgresql+psycopg://gis:gis@localhost:5433/gis_test
 # PG_DUMP : pg_dump du conteneur, même version que le serveur (test_baseline_schema.py, CORE-24).
 PG_DUMP ?= docker exec -i gs-test-db pg_dump
 TEST_ENV := CORE_TEST_DATABASE_URL=$(DB_URL) CORE_REQUIRE_DB=1 PG_DUMP="$(PG_DUMP)"
-.PHONY: help setup test-db test test-core test-shell lint docs stack
+# Attente bornée de la santé des services (--wait seul attend sans fin un service jamais sain).
+STACK_WAIT ?= 900
+.PHONY: help dev setup env test-db test test-core test-shell lint docs stack
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+dev: setup test-db stack ## Une commande (M06) : dépendances, base de test, stack saine
+	@echo "Prêt. Shell : http://localhost:8300 — cœur : http://localhost:8200/docs"
+	@echo "Tests d'un module : make test-core MOD=items ; modifiés : make test"
 
 setup: ## Dépendances cœur + shell, hooks pre-commit
 	cd shell && npm ci
@@ -43,5 +49,8 @@ lint: ## Portes statiques (ruff, lint-imports, cliquet mypy, eslint, prettier)
 docs: ## Site de doc en --strict
 	scripts/docs/build.sh
 
-stack: ## Stack de dev complète (nécessite .env, cf. .env.example)
-	docker compose up -d
+env: ## .env avec des secrets forts s'il manque (idempotent)
+	scripts/bootstrap-env.sh
+
+stack: env ## Stack de dev complète, attend la santé (images publiées ; sources : COMPOSE_FILE)
+	docker compose up -d --wait --wait-timeout $(STACK_WAIT)

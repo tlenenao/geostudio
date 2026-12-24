@@ -51,6 +51,7 @@ DESTRUCTIVE_TOOL_NAMES = frozenset(
         "update_item",
         "fix_item_dependencies",
         "update_feature",
+        "delete_feature",
     }
 )
 # Écritures sans effet supplémentaire si rejouées à l'identique. Aucune aujourd'hui :

@@ -129,3 +129,40 @@ def test_adapter_is_pure():
     before = {c: copy.deepcopy(getattr(row, c)) for c in Extension.__table__.columns.keys()}
     assert manifest_v1_to_v2(row) == manifest_v1_to_v2(row)
     assert {c: getattr(row, c) for c in before} == before
+
+
+# P08 : contrat DOM v2 — sélection et payloads typés servis aux extensions qui les déclarent.
+CLICK_PAYLOAD = {
+    "type": "object",
+    "properties": {"id": {"type": "string"}},
+    "required": ["id"],
+    "additionalProperties": False,
+}
+V2_CAPS = {
+    "selection": {"emits": True, "consumes": True},
+    "eventPayloads": {"clicked": CLICK_PAYLOAD},
+    "actionPayloads": {"refresh": CLICK_PAYLOAD},
+}
+
+
+def test_v2_row_serves_selection_payloads_and_dom_contract_2():
+    m = manifest_v1_to_v2(_row(sdk_version=2, capabilities=copy.deepcopy(V2_CAPS)))
+    assert m.runtime.kind == "webComponent" and m.runtime.domContract == 2
+    assert m.capabilities.selection.emits and m.capabilities.selection.consumes
+    assert [(e.name, e.payload) for e in m.capabilities.events] == [("clicked", CLICK_PAYLOAD)]
+    assert [(a.name, a.payload) for a in m.capabilities.actions] == [("refresh", CLICK_PAYLOAD)]
+
+
+def test_v2_row_without_capabilities_stays_closed():
+    m = manifest_v1_to_v2(_row(sdk_version=2, capabilities=None))
+    assert m.runtime.domContract == 2
+    assert not m.capabilities.selection.emits and not m.capabilities.selection.consumes
+    assert m.capabilities.events[0].payload is None
+
+
+def test_v1_row_never_serves_v2_capabilities():
+    # Défense en profondeur : une ligne v1 garde le contrat gelé, même avec des capacités en base.
+    m = manifest_v1_to_v2(_row(sdk_version=1, capabilities=copy.deepcopy(V2_CAPS)))
+    assert m.runtime.domContract == 1
+    assert not m.capabilities.selection.emits
+    assert m.capabilities.events[0].payload is None

@@ -39,4 +39,10 @@ class AlertEvaluation(Base):
     notify_error: Mapped[str | None] = mapped_column(String, nullable=True)
     # REV-277d : {empreinte de canal: "delivered" | "failed"} (cf. 0047).
     notify_channels: Mapped[dict | None] = mapped_column(sa.JSON, nullable=True)
+    # K05 : `condition.expr` tenait-il (None = erreur ou ligne antérieure) — compte la
+    # persistance `forEvaluations` sans rejouer la condition sur l'historique.
+    condition_met: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # K05 : accusé de réception de l'épisode "firing" en cours (porté par sa dernière ligne).
+    acknowledged_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

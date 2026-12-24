@@ -13,10 +13,25 @@ alignés). Commandes écrites pour le compose ; en Helm, remplacer
 ou `INSTALL_NO_ALERT_WEBHOOK=1`), Grafana livre à `http://127.0.0.1:1/...` : **personne n'est prévenu**.
 Régler
 une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
-`docker compose --profile observability up -d otel-lgtm`. Vérifier la chaîne de bout en bout en injectant une alerte :
-`docker compose exec otel-lgtm curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" -H 'Content-Type: application/json' -X POST http://localhost:3000/admin/grafana/api/alertmanager/grafana/api/v2/alerts -d '[{"labels":{"alertname":"test-manuel","slo":"test"}}]'`
-(le job d'installation à froid `scripts/ci/cold-install.sh` fait la même injection et exige que
-le webhook la reçoive en 180 s).
+`docker compose --profile observability up -d otel-lgtm`. Vérifier la chaîne de bout en bout
+(règle → politique → contact point → canal) avec `scripts/replay/alert-drill.sh` :
+
+- sans argument : Grafana jetable (image et provisioning d'alerte du compose) et puits webhook
+  local ; une règle sonde toujours en alerte (label `slo`) doit atteindre le webhook en moins de
+  180 s, délai écrit dans `.replay-results/alert-drill/result.json` ; `ALERT_DRILL_FALSIFY=1`
+  (webhook injoignable) doit échouer ;
+- `ALERT_DRILL_STACK=1` depuis le dossier de la stack : la même sonde est injectée dans
+  `otel-lgtm` vers le **vrai** canal, puis retirée après 120 s (`ALERT_DRILL_HOLD_S`). Constater
+  la réception de `alert-drill-probe` dans le canal.
+
+Grafana 13 refuse tout POST d'alerte sur son Alertmanager interne (400, R07) : seule une règle
+sonde prouve la chaîne. `scripts/ci/cold-install.sh` fait la même chose sur une installation à
+froid.
+
+**Délai mesuré** (O10, 2026-12-23, `grafana/otel-lgtm:0.42.0`, Grafana 13.3.2, Docker Desktop) :
+61 s, 59 s, 59 s entre la création de la règle et la réception par le webhook. Il comprend
+l'évaluation de la règle (toutes les 10 s) et le `group_wait` de 30 s de la politique par défaut ;
+pour une règle réelle, ajouter son `for` (fenêtre de 2 à 10 min selon la règle).
 
 Les règles sont en `noDataState: Alerting` (une métrique qui disparaît — service arrêté,
 export OTLP coupé — sonne comme une panne, ce qu'elle est), sauf les deux latences

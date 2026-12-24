@@ -3,7 +3,6 @@
 items_repo.list_items, même patron de test que test_mcp_tools_create.py."""
 
 from tests.test_mcp_tools_create import (  # noqa: F401 (fixtures/helpers réutilisés)
-    app_client,
     call_tool,
     call_tool_raw,
 )

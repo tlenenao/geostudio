@@ -68,6 +68,8 @@ test("un jeton invité valide rend l'App sans jamais envoyer Authorization", asy
 
   await page.goto(`/embed/${TOKEN}`);
   await expect(page.locator("body")).not.toContainText("Chargement");
+  // P07 (ADR 0042 § 8) : document du sous-ensemble -> renderer DOM, sans AppRenderer.
+  await expect(page.locator('[data-renderer="dom"] gs-dom-table')).toBeVisible();
 
   expect(requestsSeen.length).toBeGreaterThan(0);
   for (const seen of requestsSeen) {

@@ -32,10 +32,12 @@ from app.configs import routes as configs_routes
 from app.copilot import admin_routes as copilot_admin_routes
 from app.copilot import governance as copilot_governance
 from app.copilot import routes as copilot_routes
+from app.dataexport import map_gpkg as map_gpkg_routes
 from app.dataexport import routes as dataexport_routes
 from app.dcat import routes as dcat_routes
 from app.export import routes as export_routes
 from app.extensions import routes as extensions_routes
+from app.features import live as features_live
 from app.features import routes as features_routes
 from app.features import tiles as tiles_routes
 from app.geocoding import routes as geocoding_routes
@@ -52,6 +54,7 @@ from app.ows import routes as ows_routes
 from app.ows import wms_routes
 from app.pipelines import analysis_routes as analysis_routes
 from app.pipelines import config_validation as pipelines_config_validation  # noqa: F401
+from app.pipelines import processes as processes_routes
 from app.pipelines import routes as pipelines_routes
 from app.public import routes as public_routes
 from app.public_submit import routes as public_submit_routes
@@ -107,11 +110,13 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(collections_indexes_routes.router)
     v1_router.include_router(catalog_routes.router)
     v1_router.include_router(features_routes.router)
+    v1_router.include_router(features_live.router)  # Z07 / ADR 0026
     v1_router.include_router(analysis_routes.router)
     v1_router.include_router(quality_routes.router)
     v1_router.include_router(history_routes.router)
     v1_router.include_router(relations_routes.router)  # ARC-21
     v1_router.include_router(dataexport_routes.router)
+    v1_router.include_router(map_gpkg_routes.router)  # E07
     v1_router.include_router(tiles_routes.router)
     v1_router.include_router(attachments_routes.router)
     v1_router.include_router(ingestion_routes.router)
@@ -135,8 +140,10 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(referentiels_routes.router)
     v1_router.include_router(experimental(routing_routes.router))
     v1_router.include_router(styles_routes.router)
+    app.state.ogc_processes_enabled = is_etl_enabled()  # I01 : /conformance, page d'accueil
     if is_etl_enabled():
         v1_router.include_router(pipelines_routes.router)
+        v1_router.include_router(processes_routes.router)  # I01 : OGC API Processes
     if is_export_enabled():
         v1_router.include_router(experimental(export_routes.router))
     if is_appexport_enabled():

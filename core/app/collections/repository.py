@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
@@ -111,7 +111,9 @@ def create_collection(
     return col
 
 
-def _visible_collections_stmt(*, tenant_id: str, user_id: str | None, can_see_all: bool):
+def _visible_collections_stmt(
+    *, tenant_id: str, user_id: str | None, can_see_all: bool
+) -> Select[tuple[Collection]]:
     stmt = select(Collection).where(Collection.tenant_id == tenant_id)
     if not can_see_all:
         if user_id is None:

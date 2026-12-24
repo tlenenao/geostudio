@@ -9,11 +9,7 @@ from sqlalchemy import select
 from app.audit.models import AuditLog
 from app.routing import client as rc
 from app.routing.client import Valhalla
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 from tests.test_routing import BRIVE, TULLE, fake_valhalla
 
 

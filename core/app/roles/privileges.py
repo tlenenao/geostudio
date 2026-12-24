@@ -25,6 +25,7 @@ class Privilege(StrEnum):
     DATA_VIEW_SENSITIVE = "data.view_sensitive"
     ITEMS_PUBLISH = "items.publish"
     ADMIN_QUOTAS_MANAGE = "admin.quotas.manage"
+    ADMIN_ITEMS_MODERATE = "admin.items.moderate"
 
 
 # (domaine shell/src/auth/capabilities.ts::DomainId, clé i18n shell/src/i18n/catalog.fr.ts)
@@ -61,6 +62,7 @@ PRIVILEGE_METADATA: dict[Privilege, tuple[str, str]] = {
     Privilege.DATA_VIEW_SENSITIVE: ("data", "roles.privilege.dataViewSensitive"),
     Privilege.ITEMS_PUBLISH: ("catalog", "roles.privilege.itemsPublish"),
     Privilege.ADMIN_QUOTAS_MANAGE: ("admin", "roles.privilege.adminQuotasManage"),
+    Privilege.ADMIN_ITEMS_MODERATE: ("admin", "roles.privilege.adminItemsModerate"),
 }
 
 # c01-010 : privilèges catalogués mais volontairement SANS garde serveur — ils

@@ -18,6 +18,7 @@ from app.reports import jobs as report_jobs
 from app.reports import repository as reports_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+from tests import factories
 
 
 @pytest.fixture(autouse=True)
@@ -38,12 +39,6 @@ def _items_created_long_ago():
     event.listen(Item, "before_insert", _backdate)
     yield
     event.remove(Item, "before_insert", _backdate)
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
 
 
 def _seed_due_report(session, *, tenant_id, owner_id) -> str:
@@ -99,7 +94,7 @@ def _seed_due_report(session, *, tenant_id, owner_id) -> str:
 
 
 def test_sweep_defers_render_export_task_for_a_due_report(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -129,7 +124,7 @@ def test_sweep_defers_render_export_task_for_a_due_report(core_db, monkeypatch):
 
 
 def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

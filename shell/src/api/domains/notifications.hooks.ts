@@ -10,6 +10,7 @@ import {
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import type { ItemClient, NotificationPreferenceValue } from "../types";
 import { qk } from "../queryKeys";
+import { keepStreaming } from "../sse";
 
 export function useNotifications(params: { page: number; pageSize: number }) {
   const client = useItemClientInternal();
@@ -30,30 +31,22 @@ export async function runNotificationStream(
   client: Pick<ItemClient, "subscribeNotifications">,
   queryClient: QueryClient,
   signal: AbortSignal,
-  wait: (ms: number) => Promise<void> = (ms) =>
-    new Promise((resolve) => {
-      setTimeout(resolve, ms);
-    }),
+  wait?: (ms: number) => Promise<void>,
 ): Promise<void> {
-  let failures = 0;
-  while (!signal.aborted) {
-    try {
-      await client.subscribeNotifications((count) => {
-        failures = 0;
+  await keepStreaming(
+    (alive) =>
+      client.subscribeNotifications((count) => {
+        alive();
         if (queryClient.getQueryData(UNREAD_KEY) === count) return;
         queryClient.setQueryData(UNREAD_KEY, count);
         void queryClient.invalidateQueries({
           queryKey: qk.notifications(),
           predicate: (q) => q.queryKey[1] !== "unread-count",
         });
-      }, signal);
-      await wait(1_000);
-    } catch {
-      if (signal.aborted) return;
-      failures += 1;
-      await wait(Math.min(5_000 * 2 ** failures, 60_000));
-    }
-  }
+      }, signal),
+    signal,
+    wait,
+  );
 }
 
 export function useUnreadNotificationCount() {

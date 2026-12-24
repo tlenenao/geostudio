@@ -44,6 +44,7 @@ ALLOWED_DIFF = {
     "CORE_DUCKDB_MEMORY_LIMIT": "chart = préréglage standard (1GB) ; défaut compose = mini (512MB)",
     "CORE_IDENTITY_SYNC_CLIENT_SECRET": "worker seul (synchro Keycloak, file maintenance) ; vidé dans etl-worker",
     "GEOSTUDIO_VERSION": "calculé : tag d'image du release (compose : variable d'opérateur)",
+    "CORE_CSP_MODE": "chart = enforce comme l'overlay prod (REV-432) ; compose de base (dev) = report-only",
 }
 # compose service -> (workload suffixe, valeurs --set pour l'activer)
 WORKLOADS = {
@@ -230,7 +231,10 @@ def test_shell_security_headers_follow_the_csp_mode():
     main, embed = data["security-headers.conf"], data["security-headers-embed.conf"]
     assert "Strict-Transport-Security" in main and "Strict-Transport-Security" in embed
     assert "add_header X-Frame-Options DENY always;" in main
-    assert "add_header Content-Security-Policy-Report-Only " in main
+    # REV-432 : CSP en `enforce` par défaut, HSTS sur les sous-domaines, `base-uri 'none'`.
+    assert "add_header Content-Security-Policy " in main
+    assert "includeSubDomains" in main and "includeSubDomains" in embed
+    assert "base-uri 'none'" in main and "form-action 'self'" in main
     assert "frame-ancestors 'none'" in main
     assert "X-Frame-Options" not in embed and "frame-ancestors" not in embed
     # D6 : /sandbox/ (frame des extensions) encadrable par le shell et par /embed/ chez un
@@ -240,6 +244,10 @@ def test_shell_security_headers_follow_the_csp_mode():
     assert "'self'" not in sandbox
     assert "script-src http://localhost https:;" in sandbox
     assert "sandbox allow-scripts" in sandbox and "default-src 'none'" in sandbox
+    assert (
+        "add_header Content-Security-Policy-Report-Only "
+        in (headers("config.CORE_CSP_MODE=report-only")["security-headers.conf"])
+    )
     enforced_all = headers(
         "config.CORE_CSP_MODE=enforce",
         "ingress.enabled=true",
@@ -534,3 +542,127 @@ def test_shell_reaches_its_release_core_for_the_embed_frame_policy(docs):
         "http://rel-geostudio-core.default.svc.cluster.local:8200"
     )
     assert plain["NGINX_ENTRYPOINT_LOCAL_RESOLVERS"] == "1"
+
+
+# X06 : profils de déploiement du chart (`deploy/helm/geostudio/profiles/`). `mini` et `standard`
+# reprennent les plafonds de `deploy/sizing/presets.env` (SOURCE UNIQUE, celle d'install.sh) ;
+# `ha` se superpose à un préréglage de taille (préversion HA, hors support 1.0, ADR 0019).
+PROFILES = CHART / "profiles"
+PRESETS = REPO / "deploy/sizing/presets.env"
+# Préréglage -> (workload, comment lire la valeur rendue). Les variables absentes d'ici visent des
+# services EXTERNES au chart (Postgres, Keycloak, MinIO) ou le budget de la VM compose.
+PRESET_TO_CHART = {
+    "CORE_MEM_LIMIT": ("core", "memory"),
+    "WORKER_MEM_LIMIT": ("worker", "memory"),
+    "CDC_WORKER_MEM_LIMIT": ("cdc-worker", "memory"),
+    "ETL_WORKER_MEM_LIMIT": ("etl-worker", "memory"),
+    "CORE_CPUS": ("core", "cpu"),
+    "WORKER_CPUS": ("worker", "cpu"),
+    "CDC_WORKER_CPUS": ("cdc-worker", "cpu"),
+    "CORE_WORKER_CONCURRENCY": ("worker", "concurrency"),
+    "CORE_ETL_WORKER_CONCURRENCY": ("etl-worker", "concurrency"),
+    "CORE_ETL_DUCKDB_MEMORY_LIMIT": ("etl-worker", "env:CORE_DUCKDB_MEMORY_LIMIT"),
+    "CORE_ETL_RUN_MEMORY_MB": ("etl-worker", "env:CORE_ETL_RUN_MEMORY_MB"),
+}
+PRESET_EXTERNAL = re.compile(r"(BUDGET_MIB|PG_\w+|KEYCLOAK_\w+|MINIO_\w+)")
+
+
+def _presets() -> dict[str, dict[str, str]]:
+    out: dict[str, dict[str, str]] = {}
+    for line in PRESETS.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            preset, var = key.split(".", 1)
+            out.setdefault(preset, {})[var] = value.strip()
+    return out
+
+
+def render_profile(*names: str) -> list[dict]:
+    args = [HELM, "template", "rel", str(CHART), "--set", "secrets.existingSecret=gs-secrets"]
+    for name in names:
+        args += ["-f", str(PROFILES / f"{name}.yaml")]
+    out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
+    return [d for d in yaml.safe_load_all(out) if d]
+
+
+def _rendered_preset_value(docs: list[dict], workload: str, how: str) -> str:
+    c = _container(docs, workload)
+    if how in ("memory", "cpu"):
+        return str(c["resources"]["limits"][how])
+    if how == "concurrency":
+        cmd = " ".join(c.get("args") or c["command"])
+        return re.search(r" -c (\d+) ", cmd).group(1)
+    return _rendered_env(docs, workload)[0][how.removeprefix("env:")]
+
+
+def test_there_are_three_profiles_and_every_size_preset_has_one():
+    assert {p.stem for p in PROFILES.glob("*.yaml")} == set(_presets()) | {"ha"}
+    assert set(_presets()) == {"mini", "standard"}
+
+
+@pytest.mark.parametrize("preset", ["mini", "standard"])
+def test_size_profile_renders_the_compose_preset_caps(preset):
+    values = _presets()[preset]
+    unmapped = {v for v in values if v not in PRESET_TO_CHART and not PRESET_EXTERNAL.fullmatch(v)}
+    assert not unmapped, f"variable de préréglage sans contrepartie dans le chart : {unmapped}"
+    docs = render_profile(preset)
+    for var, (workload, how) in PRESET_TO_CHART.items():
+        got = _rendered_preset_value(docs, workload, how)
+        want = values[var]
+        if how == "memory" or var == "CORE_ETL_DUCKDB_MEMORY_LIMIT":
+            assert _bytes(got) == _bytes(want), (preset, var, got, want)
+        else:
+            assert got == want, (preset, var, got, want)
+    # mono-instance comme le compose (budget de la VM) ; DuckDB sous la moitié du pod
+    assert _deployment(docs, "core")["spec"]["replicas"] == 1
+    assert _deployment(docs, "cdc-worker")["spec"]["replicas"] == 1
+    for suffix in ("core", "worker", "etl-worker"):
+        duck = _rendered_env(docs, suffix)[0]["CORE_DUCKDB_MEMORY_LIMIT"]
+        assert _bytes(duck) * 2 <= _bytes(_container(docs, suffix)["resources"]["limits"]["memory"])
+
+
+@pytest.mark.parametrize("size", ["mini", "standard"])
+def test_ha_profile_overlays_a_size_with_replicas_and_a_pdb(size):
+    sized, ha = render_profile(size), render_profile(size, "ha")
+    assert _deployment(ha, "core")["spec"]["replicas"] == 2
+    assert _deployment(ha, "cdc-worker")["spec"]["replicas"] == 2
+    (pdb,) = [
+        d
+        for d in ha
+        if d["kind"] == "PodDisruptionBudget" and d["metadata"]["name"].endswith("-core")
+    ]
+    assert pdb["spec"]["minAvailable"] == 1
+    assert _rendered_env(ha, "core")[0]["CORE_RATELIMIT_BACKEND"] == "postgres"
+    assert _rendered_env(ha, "core")[0]["CORE_MCP_STATELESS"] == "true"
+    # la taille reste celle du préréglage
+    for suffix in ("core", "worker", "cdc-worker", "etl-worker"):
+        assert _container(ha, suffix)["resources"] == _container(sized, suffix)["resources"]
+
+
+def test_ci_postgres_accepts_the_cdc_output_plugin_like_the_compose():
+    """O08 (rejeu kind) : sans `output_plugin_libraries`, le rôle geostudio_cdc (REPLICATION, non
+    superutilisateur) ne peut pas créer le slot wal2json -> cdc-worker en CrashLoopBackOff. Les
+    dépendances jetables du chart reprennent les réglages CDC du postgis compose."""
+    compose_cmd = " ".join(COMPOSE["postgis"]["command"].split())
+    deps = list(yaml.safe_load_all((REPO / "deploy/helm/ci/smoke-deps.yaml").read_text()))
+    (pg,) = [
+        d for d in deps if d and d["kind"] == "Deployment" and d["metadata"]["name"] == "postgis"
+    ]
+    args = " ".join(pg["spec"]["template"]["spec"]["containers"][0]["args"])
+    for flag in ("wal_level", "output_plugin_libraries"):
+        (want,) = re.findall(rf"-c {flag}=\S+", compose_cmd)
+        assert want in args, (flag, args)
+
+
+@pytest.mark.parametrize("suffix", ["core", "shell"])
+def test_http_pods_drain_before_sigterm(docs, suffix):
+    """O08 (rejeu kind) : sans délai preStop, le SIGTERM arrive avant que kube-proxy retire le pod
+    des endpoints ; `rollout restart` de 2 core sous sonde 50 req/s = 3 erreurs (fenêtre 11 s).
+    `sleep` en preStop (exec : toutes versions de Kubernetes), sous le délai de grâce."""
+    c = _container(docs, suffix)
+    cmd = c["lifecycle"]["preStop"]["exec"]["command"]
+    assert cmd[0] == "sleep" and int(cmd[1]) >= 5, cmd
+    grace = _deployment(docs, suffix)["spec"]["template"]["spec"].get(
+        "terminationGracePeriodSeconds", 30
+    )
+    assert grace > int(cmd[1])

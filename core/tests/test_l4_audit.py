@@ -219,3 +219,137 @@ def test_retry_pending_s3_purges_settles_the_receipt(env, monkeypatch):
         assert receipt.status == "done" and "s3_cleanup_failed" not in receipt.counts
         assert receipt.counts["s3_objects_deleted"] == 7
     assert purged == [("t-acme", ("renders/a.pdf",))]
+
+
+def _archive_rows(s3):
+    return [json.loads(line) for body in s3.objects.values() for line in body.decode().splitlines()]
+
+
+class _MemS3:
+    def __init__(self):
+        self.objects = {}
+
+    def create_bucket(self, **kw):
+        pass
+
+    def put_object(self, *, Bucket, Key, Body, **kw):
+        self.objects[Key] = Body
+
+
+def _retain_two_of_four(Session, tenant_id):
+    s3 = _MemS3()
+    with Session() as s:
+        _audit(s, tenant_id, 4)
+        old = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=400)
+        s.execute(update(AuditLog).where(AuditLog.object_id.in_(["0", "1"])).values(created_at=old))
+        s.commit()
+        assert apply_retention(s, s3, days=365) == 2
+        s.commit()
+    return _archive_rows(s3)
+
+
+def test_verify_walks_archive_then_database_as_one_chain(env):
+    """Z03 : l'archive de rétention + la base forment une seule chaîne vérifiable depuis seq 1."""
+    Session, (tenant_id, *_rest) = env
+    archived = _retain_two_of_four(Session, tenant_id)
+    with Session() as s:
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive(archived))
+        assert res["ok"] and res["checked"] == 4 and res["lastSeq"] == 4
+        forged = [dict(a) for a in archived]
+        forged[1]["action"] = "forged"
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive(forged))
+        assert not res["ok"] and res["brokenAtSeq"] == 2
+        # archive amputée de sa 1re ligne : la chaîne ne part plus de seq 1
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive(archived[1:]))
+        assert not res["ok"] and res["brokenAtSeq"] == 2
+        # archive amputée de sa dernière ligne : trou à la jonction archive/base
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive(archived[:1]))
+        assert not res["ok"] and res["brokenAtSeq"] == 3
+
+
+def test_anchor_detects_tail_truncation_and_rewrite(env):
+    """Z03 : sans ancre externe, supprimer la queue de la chaîne passe inaperçu."""
+    Session, (tenant_id, *_rest) = env
+    with Session() as s:
+        _audit(s, tenant_id, 5)
+        chain.seal_all(s, tenant_id)
+        s.commit()
+        head = chain.head(s, tenant_id)
+        assert chain.verify(s, tenant_id, anchor=head)["anchorOk"] is True
+        assert chain.verify(s, tenant_id)["anchorOk"] is None
+        assert chain.verify(s, tenant_id, anchor=(head[0], "0" * 64))["anchorOk"] is False
+        with chain.audit_maintenance(s):
+            s.execute(AuditLog.__table__.delete().where(AuditLog.chain_seq >= 4))
+        s.commit()
+        res = chain.verify(s, tenant_id, anchor=head)
+        assert res["ok"] and res["anchorOk"] is False  # la chaîne restante est cohérente...
+        # ...une ancre antérieure à la 1re ligne conservée n'est pas vérifiable sans archive
+        with chain.audit_maintenance(s):
+            s.execute(AuditLog.__table__.delete().where(AuditLog.chain_seq == 1))
+        s.commit()
+        assert chain.verify(s, tenant_id, anchor=(1, "x"))["anchorOk"] is None
+
+
+def test_verify_command_exit_code_archive_dir_and_anchors(env, tmp_path, capsys, monkeypatch):
+    from scripts import verify_audit_chain as cli
+
+    Session, (tenant_id, *_rest) = env
+    archived = _retain_two_of_four(Session, tenant_id)
+    adir = tmp_path / "audit" / tenant_id
+    adir.mkdir(parents=True)
+    (adir / "000000000001-000000000002.jsonl").write_text(
+        "\n".join(json.dumps(a) for a in archived)
+    )
+    assert cli.main(["--archive-dir", str(tmp_path / "audit")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out[tenant_id]["ok"] and out[tenant_id]["checked"] == 4
+    # la sortie d'un passage sert d'ancres au suivant
+    anchors = tmp_path / "anchors.json"
+    anchors.write_text(json.dumps(out))
+    assert cli.main(["--anchors", str(anchors)]) == 0
+    capsys.readouterr()
+    with Session() as s, chain.audit_maintenance(s):
+        s.execute(AuditLog.__table__.delete().where(AuditLog.chain_seq == 4))
+        s.commit()
+    assert cli.main(["--anchors", str(anchors), "--tenant", tenant_id]) == 1
+    assert json.loads(capsys.readouterr().out)[tenant_id]["anchorOk"] is False
+    # une ancre pour un tenant disparu de la base est un échec, pas un oubli
+    anchors.write_text(json.dumps({"ghost": {"lastSeq": 3, "headHash": "h"}}))
+    assert cli.main(["--anchors", str(anchors)]) == 1
+
+
+def test_archive_overlapping_database_is_not_double_counted(env):
+    """Rétention archivée mais suppression échouée : archive et base se chevauchent."""
+    from app.audit.retention import row_to_dict
+
+    Session, (tenant_id, *_rest) = env
+    with Session() as s:
+        _audit(s, tenant_id, 4)
+        chain.seal_all(s, tenant_id)
+        s.commit()
+        rows = s.scalars(select(AuditLog).order_by(AuditLog.chain_seq).limit(2)).all()
+        archived = chain.rows_from_archive([row_to_dict(r) for r in rows])
+        res = chain.verify(s, tenant_id, archived=archived)
+        assert res["ok"] and res["checked"] == 4
+
+
+def test_overlapping_archives_are_deduplicated_by_seq(env):
+    """Passe de rétention annulée après put_object puis rejouée plus tard : deux archives se
+    chevauchent (1-2 puis 1-3). Ce n'est pas une rupture ; un doublon divergent en est une."""
+    from app.audit.retention import row_to_dict
+
+    Session, (tenant_id, *_rest) = env
+    with Session() as s:
+        _audit(s, tenant_id, 5)
+        chain.seal_all(s, tenant_id)
+        s.commit()
+        rows = s.scalars(select(AuditLog).order_by(AuditLog.chain_seq).limit(3)).all()
+        dicts = [row_to_dict(r) for r in rows]
+        with chain.audit_maintenance(s):
+            s.execute(AuditLog.__table__.delete().where(AuditLog.chain_seq <= 3))
+        s.commit()
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive(dicts[:2] + dicts))
+        assert res["ok"] and res["checked"] == 5 and res["lastSeq"] == 5
+        forged = dict(dicts[1], hash="0" * 64)
+        res = chain.verify(s, tenant_id, archived=chain.rows_from_archive([forged] + dicts))
+        assert not res["ok"] and res["brokenAtSeq"] == 2

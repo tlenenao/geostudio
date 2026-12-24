@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -120,26 +120,113 @@ test("affiche l'utilisation avec les plafonds configurés", async () => {
   expect(screen.getByText(/simultanées : 4/)).toBeInTheDocument();
 });
 
-test("cliquer sur Titiler appelle launch et ouvre l'URL retournée dans un nouvel onglet", async () => {
+test("affiche les limites de débit par appelant et par tenant (Z06)", async () => {
+  server.use(
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: false }),
+    ),
+    http.get("https://core.test/v1/admin/usage", () =>
+      HttpResponse.json({
+        itemCount: 0,
+        collectionCount: 0,
+        userCount: 1,
+        storageBytes: 0,
+        maxItems: null,
+        maxCollections: null,
+        maxStorageBytes: null,
+        maxUsers: null,
+        maxActiveRuns: null,
+        rateLimits: {
+          windowSeconds: 60,
+          backend: "memory",
+          tenantMultiplier: 4,
+          groups: [
+            { group: "sql", perCaller: 10, perTenant: 40 },
+            { group: "tiles", perCaller: 3000, perTenant: 12000 },
+          ],
+        },
+      }),
+    ),
+  );
+  render(<Harness />);
+  const table = await screen.findByRole("table", { name: /Limites de débit/ });
+  const sqlRow = within(table).getByRole("row", { name: /sql/ });
+  expect(within(sqlRow).getByText("10")).toBeInTheDocument();
+  expect(within(sqlRow).getByText("40")).toBeInTheDocument();
+  expect(screen.getByText(/4 × le budget par appelant/)).toBeInTheDocument();
+});
+
+test("plafond par tenant désactivé : la colonne l'indique (Z06)", async () => {
+  server.use(
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: false }),
+    ),
+    http.get("https://core.test/v1/admin/usage", () =>
+      HttpResponse.json({
+        itemCount: 0,
+        collectionCount: 0,
+        userCount: 1,
+        storageBytes: 0,
+        maxItems: null,
+        maxCollections: null,
+        maxStorageBytes: null,
+        maxUsers: null,
+        maxActiveRuns: null,
+        rateLimits: {
+          windowSeconds: 60,
+          backend: "postgres",
+          tenantMultiplier: 0,
+          groups: [{ group: "sql", perCaller: 10, perTenant: null }],
+        },
+      }),
+    ),
+  );
+  render(<Harness />);
+  const table = await screen.findByRole("table", { name: /Limites de débit/ });
+  expect(within(table).getByRole("row", { name: /sql/ })).toHaveTextContent("—");
+  expect(screen.getByText(/Plafond par tenant désactivé/)).toBeInTheDocument();
+});
+
+test("cliquer sur Titiler POSTe le jeton de lancement dans un nouvel onglet, hors URL (REV-442)", async () => {
   const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+  const submitted: { action: string; target: string; rel: string; method: string; body: string }[] =
+    [];
+  const submitSpy = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (
+    this: HTMLFormElement,
+  ) {
+    submitted.push({
+      action: this.action,
+      target: this.target,
+      rel: this.rel,
+      method: this.method,
+      body: new URLSearchParams([...new FormData(this)].map(([k, v]) => [k, String(v)])).toString(),
+    });
+  });
   server.use(
     http.get("https://core.test/v1/instance", () =>
       HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
     ),
     http.post("https://core.test/v1/admin-tools/launch/titiler", () =>
-      HttpResponse.json({ url: "https://core.test/admin-tools/session/titiler?_at=abc" }),
+      HttpResponse.json({ url: "https://core.test/v1/admin-tools/session/titiler", token: "abc" }),
     ),
   );
   render(<Harness />);
   const button = await screen.findByRole("button", { name: "Titiler" });
   await userEvent.click(button);
   await waitFor(() =>
-    expect(openSpy).toHaveBeenCalledWith(
-      "https://core.test/admin-tools/session/titiler?_at=abc",
-      "_blank",
-      "noopener",
-    ),
+    expect(submitted).toEqual([
+      {
+        action: "https://core.test/v1/admin-tools/session/titiler",
+        target: "_blank",
+        rel: "noopener",
+        method: "post",
+        body: "token=abc",
+      },
+    ]),
   );
+  expect(openSpy).not.toHaveBeenCalled();
+  expect(document.querySelector("form[target=_blank]")).toBeNull();
+  submitSpy.mockRestore();
 });
 
 test("masque le lien MinIO quand le port n'est pas publié", async () => {

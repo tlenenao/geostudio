@@ -9,8 +9,223 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Key management (REV-424)**: cryptographic inventory and key lifecycle policy in
+  `docs/securite/inventaire-cryptographique.md`; connector vault ciphertexts now carry an authenticated format
+  version and key id (older ciphertexts stay readable and are upgraded on rotation); home-made HS256 tokens (export,
+  share link, admin tools) carry a `kid` and a token naming another key is refused. Master key rotation now also
+  re-encrypts the copilot API keys (`tenant_llm_settings`), which it previously left undecryptable.
+- **Administrator OTP recovery runbook (REV-454)**: `docs/runbooks/2026-12-23-recuperation-otp-administrateur.md`
+  resets a lost OTP with `kcadm.sh` through the `master` realm admin, even when the only administrator is locked out.
+- **ASVS documents (D04)**: authentication and sessions, authorization matrix (with `docs/reference/privileges-par-route.md`
+  generated from the OpenAPI), input limits and validation, uploads guide, and vulnerability remediation delays in
+  `SECURITY.md`; quoted values are checked against the code by `core/tests/test_asvs_documents.py`.
+- **JSON Forms translator for ephemeral UI (I08)**: `compose_ui` accepts `format: "jsonforms"` with a JSON Forms
+  `{uischema}` object; layouts, `Group`, `Label` and `Categorization` become native text, section and tab widgets,
+  while `Control`, `rule`, inline `data` and unknown elements are refused (closed by default, same bounds as OpenUI
+  and A2UI).
+- **ISO 19115/19139 record for every catalog item, XSD-validated (I07)**: `GET /v1/items/{itemId}/metadata` returns a
+  `gmd:MD_Metadata` record for a map, app, dashboard, site or dataset item (same visibility as its OGC API Records
+  record, which now links to it with `rel=describedby`). Collection records (`/v1/collections/{id}/metadata`) gain the
+  character set, metadata standard, edition, maintenance frequency and temporal extent. Both are checked against the
+  ISO 19139 XSD in tests.
+- **Server-side 3D Tiles from a building collection (I06)**: with `CORE_TILESET3D_ENABLED`,
+  `POST /v1/tileset3d/from-collection` (`collectionId`, `title`, optional numeric `heightField`, `defaultHeight`)
+  extrudes the collection's footprints into a 3D Tiles 1.0 tileset (quadtree of b3dm/glTF tiles in a local ENU
+  frame) in a worker job, under the requester's read rights; the result becomes a `tileset3d` item through the same
+  finalisation and proxy as uploaded tilesets. Follow the job with `GET /v1/tileset3d/uploads/{jobId}`. New error code
+  `height_field_must_be_numeric`.
+- **OGC API Records `datasets` collection aligned with STAC and DCAT-AP (I03)**: `GET /v1/records/collections`
+  now lists `catalog` (items) and `datasets` (data collections). Each `datasets` record is built from the same
+  collection metadata as `/v1/stac/collections/{id}` and `/v1/dcat/datasets/{id}` (title, description, keywords,
+  STAC-style SPDX license, INSPIRE theme, contact, temporal interval, extent), behind the same read gate, and links
+  to them (`alternate`), to the ISO 19139 record (`describedby`) and to the Features items (`items`); `q`, `bbox`
+  (antimeridian-aware), `type`, `limit`/`page` filters. No new conformance class.
+- **OGC API Maps and Coverages subset on rasters (I02)**: with `CORE_RASTER_ENABLED`, `GET /v1/raster/{item_id}/map`
+  renders a hosted COG over a CRS84 `bbox` (`width`/`height`, `f=png|jpeg`, `Content-Crs`/`Content-Bbox` headers)
+  and `GET /v1/raster/{item_id}/coverage` returns raw values as GeoTIFF in the native CRS (`bbox`, `width`+`height`,
+  native read capped at 4096 px). Same guards as raster tiles; no conformance class announced (ADR 0032 amended).
+- **OGC API Processes (I01)**: with `CORE_ETL_ENABLED`, every readable pipeline is an asynchronous process
+  (`GET /v1/processes`, `GET /v1/processes/{process_id}`, `POST /v1/processes/{process_id}/execution` → 201 +
+  `Location: /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}`, `GET /v1/jobs/{job_id}/results`); run parameters are the
+  inputs, the job is a pipeline run (same guards as `POST /v1/pipelines/{item_id}/run`). `/conformance` announces
+  Processes `core`, `ogc-process-description` and `json` (pytest evidence, ADR 0032); new error codes
+  `job_failed`, `job_result_not_ready`; `ApiError` may carry an RFC 7807 `type` (OGC exception URIs).
+- **Data quality score and trend (K08)**: a finished quality report carries `score` (% of features that break
+  no `constraint`/`batch` rule) and `GET /v1/collections/{collection_id}/quality-score` returns the latest score,
+  the previous one, the trend (`up`/`down`/`stable`) and the chronological history, never mixing masked and
+  unmasked reports (migration 0323, `quality_reports.score`).
+- **Routing data attribution (K07, ADR 0025 amended)**: every routing result (REST `/v1/routing/*`, MCP tools)
+  carries `attribution` (OpenStreetMap, ODbL) and the Directions widget shows it; the ADR records the Valhalla
+  dependency (optional `routing` profile, off by default), why OSRM was set aside and where free OSM extracts come from.
+- **Batch geocoding quality (K06)**: each row carries the provider match score (`score`, BAN only), a finished
+  job exposes a `quality` report (reliable >= 0.8, to check, doubtful < 0.5, unscored, corrected, indexes to
+  review) and a row can be corrected by hand (`PATCH /v1/geocode/jobs/{job_id}/results/{index}`, `corrected: true`,
+  audited `geocode.correct`; new error codes `geocode_job_not_finished`, `geocode_result_not_found`).
+- **Alerts (K05)**: composite thresholds (up to 5 measures bound by label in the condition), consecutive-breach
+  persistence (`condition.forEvaluations`), a sliding time window on a date/time field, silences (`silencedUntil`:
+  still evaluated, notified once the silence ends if still firing) and acknowledgement of the current firing
+  episode (`POST /v1/alerts/{item_id}/acknowledge`, MCP tool `acknowledge_alert`, new error code
+  `alert_not_firing`), which stops notification retries.
+- **Scheduled reports (K04)**: an XLSX format (dry export of a collection, sensitive columns always masked, link
+  given only to readers of the collection), a per-report page layout (A4/A3, portrait/landscape) overriding the
+  app's, and several recipients per report (up to 20 channels).
+- **Guided spatial analysis (K03)**: the Analysis widget gains a spatial join that brings the other dataset's
+  fields (intersects, within, contains or within N metres; first, largest overlap or all matches) and isochrones
+  (reachable area in N minutes, shown only when routing is configured), as a preview or a new collection.
+- **Time-series chart operators (K02)**: line, area and bar charts can resample their buckets (hour to year, gaps
+  filled), draw a rolling window (mean, sum, min, max) and flag simple anomalies by z-score threshold.
+- **Data notebook (K01)** (`/analytics/notebook`): a sequence of SQL cells run through the SQL Lab sandbox, each
+  shown as a table, bar or line chart; kept per account in the browser and purged at logout.
+- **Verified documentation links** (M08): the versioned docs site (mike, search) now fails its strict build on a
+  broken link, a missing anchor, or a link/nav entry to an excluded page; anchors are Unicode like GitHub, and the
+  Security section (self-assessment, threat model, ASVS L2), previously excluded and missing from the site, is published.
+- **`make dev`** (M06): one command from a fresh clone to installed dependencies, a ready test database and a
+  healthy stack (`.env` generated if missing, bounded `--wait`); the dev container runs it on creation and the weekly
+  `contributor-cold-start` job times the whole path against a 30-minute budget.
+- **License compliance report** (M03): `check_licenses.py` and `check-licenses.mjs` now print a per-license count
+  and list packages without a declared license; SSPL, BUSL, Elastic and Commons Clause are refused alongside GPL/AGPL,
+  a permissive branch of a dual license (`MIT OR GPL`) passes on the Python side, and nested `node_modules` are scanned.
+- **SBOM gate** (M02): `verify-published` in `release.yml` now checks, by digest, that each of the 9 images carries
+  a CycloneDX SBOM attestation from this repository (`check_published_images.py --verify-sbom`); a missing SBOM
+  blocks the pinned compose and the GitHub Release.
+- **SLSA provenance and signed release assets** (M01): every published image gets a SLSA v1 build provenance
+  attestation pushed next to its digest (verified by `verify-published` with `gh attestation verify`); the Helm
+  chart is cosign-signed by digest in GHCR; every Release asset is attested and ships a `<asset>.sigstore.json`
+  cosign bundle. `install.sh`/`upgrade.sh` verify the bundle of `docker-compose.digests.yml` before adopting it; a missing bundle is refused for
+  any version after v0.6.0 unless `GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1`, and an unreachable bundle always stops.
+- **Chaos tests** (`scripts/replay/chaos.sh`, weekly `chaos.yml`): the worker, PgBouncer and MinIO are killed in the
+  middle of an import on a disposable stack; the interrupted job must end terminal, no procrastinate job may stay
+  orphaned, workers must come back on their own and a fresh import must succeed.
+- **Frozen SQL plans** (`core/tests/test_sql_plans_frozen.py`): the 20 hottest repository queries are captured
+  from the real functions, EXPLAINed and compared to `core/tests/sql_plans/hot_queries.json`; any Seq Scan outside
+  a reasoned allowlist fails.
+- **Nightly E2E flaky detection** (`e2e-flaky.yml`, `shell/scripts/detect-flaky-e2e.mjs`): the mock E2E suite is
+  replayed three times per test; tests that both pass and fail are proposed for quarantine (owner and ticket left
+  blank for a human) and open or update the `e2e-flaky` issue.
+- **Public API changelog (X07)**: `docs/reference/changements-api.md`, one oasdiff section per released tag, generated by `scripts/release/api_changelog.py` (`--next vX.Y.Z` before tagging); the `api-breaking` CI job fails when it is stale.
+- **Helm deployment profiles (X06)**: `deploy/helm/geostudio/profiles/{mini,standard,ha}.yaml`; `mini` and
+  `standard` render the caps of `deploy/sizing/presets.env` (guarded by `core/tests/test_helm_chart.py`), `ha` overlays a
+  size profile with 2 core replicas, a PodDisruptionBudget and 2 elected cdc-workers (preview, unsupported in 1.0).
+- **Extension template (X05)**: `examples/extension-template/` (manifest, widget, README) and a conformance test
+  (`core/tests/test_extension_template_conformance.py`) checking every `examples/*/manifest.json` against the v2
+  component manifest (ADR 0042), the SRI of `widget.js` and its declared tag, events and actions.
+- **Outgoing webhooks v2 (X04)**: signing secret rotation (`POST /v1/webhooks/{id}/rotate-secret`, migration 0324;
+  the previous secret also signs `X-GeoStudio-Signature-Previous`/`-V2-Previous` during a grace period), delivery log
+  filterable by status with the sent body, and an `/admin/webhooks` page (log, replay, rotation).
+- **`gs` CLI** (console script of `geostudio-client`): `health`, `import`, `export` through the core API
+  (token from `GS_TOKEN` only), `backup` and `restore` through the production `backup` service (restore needs `--yes`).
+- **Python client** (`clients/python`, `geostudio-client`): generated from `core/openapi.json` (one method per
+  operation, standard library only), same version as the core, wheel and sdist attached to each GitHub Release.
+- **Shared dashboard on a phone (F07)**: on a touch screen, a map widget of an app or dashboard no longer
+  traps the page scroll — one finger scrolls the dashboard, two fingers pan/zoom the map (MapLibre cooperative
+  gestures, French/English hint). The map's « Entités de la vue » button and measure/sketch toolbar no longer
+  overlap each other (they now sit side by side, leaving the map centre free on a phone).
+- **Cloud-Optimized GeoTIFF by reference (E08)**: `POST /v1/raster/references` registers a remote HTTPS COG as a
+  raster item without copying it (metadata read with range requests; a TIFF that is not a valid COG is refused).
+  Closed by default: only hosts listed in `CORE_RASTER_REFERENCE_ALLOWLIST` are accepted, and the URL is
+  re-validated on every read (new error code `invalid_raster_reference`). Point clouds (COPC) are not covered.
+- **Multi-layer GeoPackage export of a map (E07)**: « Exporter en GeoPackage » in the map editor downloads the
+  saved map as one GeoPackage — a table per collection layer and a QGIS `layer_styles` table carrying each layer's
+  style (QML, applied by QGIS on load, plus SLD 1.1); same read rules as a collection export (sensitive fields
+  masked), synchronous up to `CORE_EXPORT_SYNC_MAX` features.
+- **PMTiles export (E06)**: a collection (or an ArcGIS dataset) exports to PMTiles — vector tiles, zoom 0-12,
+  one `features` layer — for static hosting without a tile server; collection exports in this format always run
+  as a background job, and a selection without geometry is refused (422 `no_geometry`). FlatGeobuf export was
+  already available.
+- **Raster terrain, resampling and vectorisation in pipelines (E05)**: `transform.rasterTerrain` (slope,
+  aspect, hillshade), `transform.rasterResample` and `transform.rasterToPolygons` bring back 5 FME capabilities
+  lost with QGIS, on rasterio/GDAL; `transform.surfaceDrape` aspect now points downhill (north-facing slopes
+  were reported as 180° instead of 0°). `transform.demGenerator` brings back FME DEMGenerator: a regular grid of
+  3D points sampled on a GEOS Delaunay triangulation of points of known altitude (no new dependency).
+- **Installable app (F08, REV-120)**: on Chromium browsers, « Installer l'application » appears in the account menu
+  once the browser allows it; a tab left open now rechecks for a new version when it becomes visible again.
+- **Dashboards on phones (F07, V11)**: on a touch screen, a dashboard map no longer captures the page scroll —
+  one finger scrolls the dashboard, two fingers pan and zoom the map (MapLibre cooperative gestures, French hint).
+- **Guided first-use tour (F05, V11)**: a « Visite guidée » button on the Get started panel walks new creators
+  through Home, Create, Data and Ctrl+K, and ends on the template gallery (`/create`).
+- **Sub-pipelines, reusable transformers (P13, DATA-20, REV-540)**: new pipeline op `transform.subPipeline`
+  inserts the transforms of another pipeline pinned at a given version (`pipelineId`, `version`, `parameters`
+  binding its run parameters). The child pipeline has one reader (its input, replaced by the upstream flow) and
+  one writer (its output, never run). The author must read the child at save time and the owner at each run;
+  child nodes are validated and run under the parent's identity (collections, secrets). Nesting is capped at
+  3 levels; a pipeline used as a sub-pipeline cannot be deleted (409). Lineage follows `pipelineId`.
+- **Database busy is a retryable 503 (Z08, REV-405)**: when no pooled connection frees up in time, or a query is
+  cancelled by its bound (`statement_timeout`, `lock_timeout`), the API answers `503 database_busy` with
+  `Retry-After: 5` instead of a 500; other database errors stay 500. New error code `database_busy`.
+- **Live widgets over SSE (Z07, ADR 0026)**: a core collection data source can be set to « En direct »
+  (`DataSource.live`); the app opens one read-only SSE stream (`GET /v1/live/collections`) that pushes each
+  collection's version, and widgets re-read their usual queries when it changes (60 s polling fallback).
+  Notifications and live collections now share one SSE path (`core/app/sse.py`). New error code
+  `too_many_live_streams` (429).
+- **Rate limits per API key and per tenant (Z06, REV-490)**: each API key has its own budget and also draws
+  on its creator's (more keys never mean more budget); an opt-in tenant-wide cap
+  (`CORE_RATELIMIT_TENANT_MULTIPLIER`, default 0 = off) aggregates all
+  verified callers of a tenant; budgets are listed in Settings > Infrastructure (`rateLimits` in `GET /admin/usage`).
+  Config reads by item (`/configs/by-item`, `/public/configs/by-item`) get their own `config-read` budget
+  (300/min) and no longer serve a deprecated item anonymously.
+- **Dataset semantic layer (DATA-13, REV-547)**: derived `ratio` metrics (`numerator`/`denominator` = simple
+  metrics, null on a zero denominator, also as an inline `{agg: "ratio"}` aggregate measure), named `dimensions`
+  (field + optional time bucket, queried with `dimensions: [key]`), and app export of statistics sources using
+  named metrics or dimensions (resolved into explicit measures at freeze time); ArcGIS datasets stay non-exportable.
+- **Network flows, data classification and cost budgets (O09, REV-439, REV-427)** (`docs/securite/flux-et-donnees.md`):
+  inbound/internal/outbound flows, four sensitivity levels with their protection requirements, and every costly
+  function with its rate-limit group, server bound and client timeout; completeness enforced by CI.
+- **PITR restore drill (O04)** (`scripts/replay/pitr-drill.sh`, job `pitr` of `restore-drill.yml`): weekly
+  point-in-time restore on the real WAL-archiving overlay, from the encrypted archive only; fails if a row written
+  after the target survives.
+- **Optional antivirus scanning of uploads (S13, REV-451, ADR 0045)**: a new optional `antivirus` Compose profile (off by default) runs ClamAV's clamd; with `CORE_CLAMAV_ADDRESS=clamav:3310` the core scans attachments, public submissions, thumbnails, map icons, XLSForm files and import sources before any parser or storage. A detected file is deleted and refused (422 `file_infected`); an unreachable scanner refuses the upload (503 `antivirus_unavailable`). New error codes `file_infected` and `antivirus_unavailable`.
+- **Content-checked uploads (S12, REV-443/446/453)**: item thumbnails are typed from their bytes (JPEG, PNG, GIF or WebP only) and SVG thumbnails are now refused; the authenticated thumbnail and attachment file routes send `nosniff` and a `sandbox` CSP; an attachment whose bytes are not recognised never keeps an active declared type (HTML, SVG, XML, script), it is stored as `application/octet-stream`. KML/GML external entities are proven never resolved by tests.
+- **Security headers and TLS hardening (S11, REV-432 to REV-434, REV-441)**: HSTS now covers subdomains; the dynamic CSP uses `base-uri 'none'`; the public S3 router carries the security headers, Grafana sets its own CSP and the MCP discovery router gets the dynamic CSP. Traefik TLS defaults to TLS 1.2 minimum with ECDHE + AEAD suites only. In `acme` mode, port 80 only redirects the shell: `/api`, `/.well-known` and S3 answer 404 in cleartext instead of redirecting. The core itself now sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS (behind TLS) and `Cache-Control: no-store` on authenticated responses that set no cache policy (covers the Helm core Ingress). Helm CSP is enforced by default. **Breaking**: the admin-tools session cookie is renamed `__Host-gs_admin_session` (`Path=/`); open admin sessions must be relaunched.
+- **One MinIO account per service (S10, REV-438)**: the MinIO root account no longer reaches application containers; the new one-shot `minio-init` service creates `geostudio-app` (core, workers; every `geostudio-*` bucket except backups), `geostudio-export`, `geostudio-cdc` and a read-only `geostudio-titiler`, each bound by a policy. New `.env` variables `MINIO_APP_PASSWORD`, `MINIO_EXPORT_PASSWORD`, `MINIO_CDC_PASSWORD`, `MINIO_TITILER_PASSWORD` are generated by `bootstrap-env.sh`, `install.sh` and `upgrade.sh`; `.env` is now created and kept at mode 600.
+- **Least-privilege Postgres roles (S09, REV-405/460/461)**: `geostudio_cdc` (BYPASSRLS) now reads only collection tables and the `collections` registry, no longer every platform table (`users`, `api_keys`, `connector_secrets`, `audit_log`…); the runtime keeps only `SELECT` on `alembic_version` and `gs_procrastinate_migrations`; each role carries its own transaction bounds (`statement_timeout`, `idle_in_transaction_session_timeout`), set by `db-init` (migration `0331` grants the registry on fresh installs).
+- **Security event logging (S07, REV-429/430)**: the core logs every 401, 403 and 429 response and every egress-guard refusal as a structured `geostudio.security` event (actor, real client IP, `request_id`; path without query string, egress host only); JSON log timestamps are now UTC ISO 8601 with a `Z` suffix; Keycloak login and admin events are enabled with 90-day retention on fresh installs and on upgrade. Logging inventory and policy: `docs/securite/journalisation.md`.
+- **Sign-out revokes issued tokens; ID token checks (S06, REV-422/423)**: signing out of the shell calls the new `POST /v1/me/sign-out`, after which the core refuses (401) every OIDC access token issued before, on the REST API and `/mcp` (migration `0329`, `users.tokens_valid_after`); the shell sends a fresh `nonce` on every sign-in redirect and rejects an ID token whose `iss` is not the configured authority or whose `aud` does not include its client.
+- **Second factor beyond administrators (S05, REV-419)**: OTP is required from any holder of the new `geostudio-mfa-required` realm role (included in `geostudio-admin`, assignable to any role or group); the core refuses an administrator, or any custom role holding an administration privilege, whose token does not carry `amr: otp` (`403 second_factor_required`, REST and `/mcp`), and the shell then forces a full sign-in; OTP look-ahead window set to 0.
+- **Keycloak hardening (S02, REV-414/418/425)**: the master-realm `admin` account gets OTP imposed (scripts, backups and CI now use the `geostudio-automation` service client, new `KC_AUTOMATION_CLIENT_SECRET`); password policy follows ASVS V6.2 (15 to 128 characters, no composition rules, blacklist of common and breached passwords mounted in Keycloak); realm signing key is RSA 4096 (existing instances get a higher-priority key).
+- **Unified global search (F02)**: the command palette (Ctrl+K) searches items, collections, users (with
+  `admin.users.manage`, opens the filtered users page) and the user guides, grouped by type, with a type filter.
+- **MCP tools `delete_feature` and `get_export`, implicit pages in `get_app_config` (REV-544, REV-545, REV-488)**:
+  `delete_feature` deletes in two steps (a first call returns a signed 10-minute confirmation token, nothing is
+  deleted); `get_export` returns an export's status and a CSV/GeoJSON file up to 256 KiB inline, never a
+  presigned link; `get_app_config` lists `effectivePages`, including the implicit `page-1`.
+- **Sharing dialog shows each used item's state (UX-08)**: before saving, the maps, datasets and collections an item
+  uses are listed with "sharing up to date" or "not visible to <audience>"; a dashboard widget whose data is not
+  shared with the reader (403/404) says so and who can grant access instead of a bare "Data error".
+- **Extension DOM contract v2 (ADR 0042 § 8)**: an extension registered with `sdkVersion: 2` declares
+  `capabilities` (`selection`, typed `eventPayloads`/`actionPayloads`) and gets the cross-filter
+  (`crossFilter`, `setSelection`, `clearSelection`) in-DOM and in the sandbox (postMessage protocol v2);
+  the frozen v1 contract and protocol are served unchanged.
+- **DOM renderer for embeds and reports (ADR 0042 § 8)**: `/embed/:token` and the report/export render
+  (`?exportRender=1`) draw a document of the DOM subset without React; any other document keeps `AppRenderer`.
+  Reports keep the app's 12-column grid (widget position and width); embeds stack widgets in one column.
+- **CI `skip-audit` job** (R13, #317): every `ci.yml` run and every `dev → main` PR fails if a job is
+  skipped outside the commented allowlist of `scripts/ci/skip_audit.py`, and summarises
+  "N exécutés / M ignorés par conception"; the `dev → main` PR no longer re-triggers `ci.yml`
+  (19 skipped duplicates gone), the new `promotion.yml` reuses the `dev` push verdict.
+- **Rate limiter: verified-token registry shared between replicas** (O07, REV-404): with
+  `CORE_RATELIMIT_BACKEND=postgres`, a token validated on one `core` replica is counted on its user
+  from its first request on another (UNLOGGED table `rate_limit_verified_tokens`, migration 0328,
+  SHA-256 of the token only, 300 s TTL).
+- **Shared vector tile cache** (O06, REV-494): second level shared by every `core` process and replica
+  (UNLOGGED table `tile_cache_entries`, migration 0327), bounded by `CORE_TILE_CACHE_SHARED_BYTES`
+  (default 256 MiB, 0 = per-process memory only); oldest entries evicted; purged with the tenant.
+- **Compare a past version of a map or app (F04)**: the History panel of the five config editors gets a
+  Compare button listing every changed path between that version and the current one (read-only,
+  `GET /v1/configs/{config_id}/revisions/{version}`); restore is unchanged.
+- **Undo/redo in the map editor (F03)**: Undo/Redo buttons and Ctrl+Z / Ctrl+Shift+Z, same bounded history
+  (50 steps) as the app builder; camera moves are not history steps and survive undo. In both editors the
+  Undo button is now enabled right after an edit (it used to stay greyed out for 400 ms).
+- **QGIS project import (REV-541)**: `POST /v1/styles/qgs/import` reads a `.qgs` (pure function, defusedxml):
+  remote XYZ/WMS backgrounds become raster layers, vector layers keep their symbology (single, categorized,
+  graduated) and are attached in the layers panel to the published collection of the same table or title;
+  local sources, paths and credentials never leave the project file.
+- **Native LLM clients (REV-542)**: `CORE_LLM_PROVIDER` accepts `anthropic` (Messages API), `mistral` and
+  `ollama` (`/api/chat`) besides `openai`, with streaming and tool calls; no new dependency (raw HTTP on the
+  egress-guarded client).
 - **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
   on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
+- **Nightly journeys board (#311)** (`scripts/release/nightly_board.py`): each nightly run publishes the 7-green-nights
+  series (gates V10/V13), night by night with missed nights flagged, in its run summary; a red night still opens the issue.
 - **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
 - **Security self-assessment** (`docs/securite/auto-evaluation-1.0.md`) and the persona evaluation protocol
   (`docs/revue/personas-1.0/`).
@@ -21,22 +236,155 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collection with `offline: false` is never queued nor kept on the device.
 - **Offline data expiry (#278, ADR 0038)**: unsent offline entries expire after 30 days; offline kits and the
   local owner key are purged at sign-out when nothing is waiting.
+- **Thirty-minute contributor path** in `README.md` and `README.en.md` (`make setup`, `make test-db`,
+  `make test-core MOD=items`, `make stack`); a test fails if the docs cite a `make` target the Makefile lacks.
+- **GDPR erasure and access completeness (REV-272)**: every column referencing a user is inventoried with its
+  erasure decision (`core/app/compliance/user_data.py`, guarded by a test); the user export adds a `records`
+  section and locale/timezone, erasure also clears locale/timezone and notification preferences.
+- **Configurable retention (Z02)**: `CORE_NOTIFICATIONS_READ_RETENTION_DAYS` / `CORE_NOTIFICATIONS_UNREAD_RETENTION_DAYS`
+  (previously hard-coded 90/365 days) and `CORE_RUNS_RETENTION_DAYS` (pipeline runs, report runs, alert evaluations;
+  0 = unlimited, default), purged daily while keeping the latest row of each item.
+- **Job queue backpressure (Z05)**: once a job type's queue holds `CORE_JOB_QUEUE_MAX_TODO` waiting jobs
+  (default 1000, 0 = unlimited; per-queue overrides `CORE_JOB_QUEUE_LIMITS=etl=50,export=200`), new requests get
+  `503 job_queue_full` with `Retry-After: 30` instead of piling up; recovery sweeps are never refused; a refused request
+  persists nothing (no `pending` report, evaluation, export or index left for a sweep to run later).
+- **Idempotency keys on sensitive writes (Z04)**: `POST /uploads`, `POST /export` and `POST /items/{id}/share-links`
+  accept an `Idempotency-Key` header; a retry with the same key returns the original result
+  (`Idempotent-Replay: true`) instead of a second job or link, the same key for another request is refused (422
+  `idempotency_key_reused`). Keys are per tenant and user, kept 30 days (migration 0325).
+- **Audit log verification command (Z03)**: `python -m scripts.verify_audit_chain` checks the per-tenant hash chain
+  offline (read-only by default), across S3 retention archives (`--archive-dir`, chain must start at seq 1) and
+  against externally kept anchors from a previous run (`--anchors`, detects tail truncation or a full rewrite);
+  exit code 1 on any break. Runbook `docs/runbooks/2026-12-23-verification-journal-audit.md`.
+
+- **Bulk writes notify webhooks (GEO-22, REV-550)**: an append import or a `writer.collection` run now emits one
+  aggregated `feature.changed` (`op: "bulk"`, `fid: null`, `source`, `inserted`/`updated`/`deleted`, `runId`),
+  same creator read filter as per-feature events; nothing when no row changed.
+
+### Fixed
+
+- **Import parsers fuzzed (T03)** (`core/tests/test_ingestion_fuzz.py`): deeply nested JSON, NaN/infinite
+  coordinates (GeoJSON, WKT, GPX/KML) and Shapefile field names outside their `.cpg` encoding now fail the
+  import with an explicit message instead of the generic internal error.
+- **Helm HA replay on Kubernetes (O08)**: `core` and `shell` pods get a 5 s `preStop` drain (a `rollout
+  restart` of 2 `core` pods dropped 3 requests before); the kind smoke Postgres now sets
+  `output_plugin_libraries` (the `geostudio_cdc` role could not create its slot). New manual replay
+  `scripts/replay/ha-k8s.sh`.
+- **Bootstrap without openssl (O01, #272)**: `scripts/bootstrap-env.sh` now checks for openssl before writing `.env`;
+  it used to leave a `.env` with the example passwords that a second run silently kept. openssl is listed as a prerequisite.
+- **Pipeline connectors no longer use orjson (R09)**: dlt is forced onto simplejson, so connector data never
+  goes through orjson (GHSA-x24x-6cph-g679, critical, no upstream fix); unfixable alerts are dismissed in writing
+  in `docs/supply-chain.md`.
+- **OIDC token without `sub` (R06, REV-457)**: a correctly signed token lacking `sub` now gets 401 on the REST API
+  and `/mcp` instead of a 500. The nightly real-stack run also attacks token validation (`scripts/ci/dast-oidc.sh`).
+- **Upgrade from v0.2 (R02, gate V5)**: `scripts/upgrade.sh` no longer reports "migrations not at head" (`alembic
+  current` crashed in the downgrade guard), and the first geo import after the upgrade no longer fails with "must be
+  owner of function app_geo_limit" (`db-init` hands it to the runtime role). Release now checks arm64 is published.
+- **Copilot word-by-word replies (REV-543)**: `POST /v1/copilot/turn/stream` emits `token` events while the
+  model answers (provider called with `stream: true`, partial `tool_calls` reassembled); the shell shows the reply
+  as it arrives. An LLM call cut by an SSE disconnect or the turn deadline now records an estimated usage
+  (~4 characters per token) instead of none (REV-548).
 
 ### Changed
 
+- **WFS-T out of scope (I05, ADR 0046)**: `/v1/ows/wfs` stays read-only (`ImplementsTransactionalWFS` = FALSE);
+  writes go through OGC API Features Part 4. The OpenAPI description of `GET /v1/conformance` says so.
+- **Accessibility statement link on public sites and collection pages** (REV-467): `/sites/:slug` and
+  `/collect/:token` now link to `/accessibilite`; extension and desktop fallback messages are translated.
+
+### Changed
+
+- **`@geostudio/sdk` stays private** (X01, REV-549): decided not to publish to npm; install from the repository
+  (`npm pack` in `sdk/`). A test fails if the package gains `publishConfig` or loses `private`.
+- **Static typing (Q11)**: `mypy --strict` now covers `app/collections`, `app/features` and 38 of the 50
+  `app/pipelines` modules (the 12 others are excluded by name; that list can only shrink); the
+  per-file `mypy app/` baseline drops from 76 to 56 errors.
+- **Mutation testing (Q10)**: weekly instead of nightly, now also on gsllm's trust boundaries
+  (`sanitize`, `verify`); per-module report in the run summary; floors only warn until
+  `enforce_from` (2027-01-20), then fail.
+- **Dark mode contrast checked per token (F06)**: every ink token is checked against every surface and tint in
+  both themes, the system dark theme must match the explicit one value for value, and the raw-colour guard now
+  covers `outline-`/`ring-`/`fill-`/`stroke-`/… (the builder's selection outline now follows the theme accent).
+- **Typed REST contract (REV-464)**: `ItemRead.resourceType`, notification `kind`/`status`/`itemResourceType`,
+  pipeline run, export job, report run and purge receipt `status` are published as enums; `ItemRead.bbox` is a
+  4-tuple, `RelatedRecords.features` typed (`id`, `properties`). Report runs now declare the `cancel_requested`/
+  `cancelled` statuses they already returned.
+
+- **Offline local data controls (#278, ADR 0038 option 3)**: "Clear local data" in the offline entries list
+  erases the listed entries and their files; signing out with unsent entries asks for confirmation first.
+- **Moderation (REV-410)**: the new `admin.items.moderate` privilege (Administrator role only) lets an
+  administrator unpublish an item published by someone else; it grants nothing else (no edit, no delete, no read
+  of private items), and the write is audited as `item.unpublish` with `moderation: true`.
+- **Third-party components in copilot answers (ADR 0043 § 2/§ 4)**: the admin extensions page manages the
+  `compose_ui` allowlist ("Copilot" column, empty by default); a composed extension that contacts hosts or declares
+  effects shows them separately and is mounted in the sandbox only after a signed confirmation.
+
+### Fixed
+
+- **Sovereign app export (REV-369)**: with `CORE_EXTERNAL_BASEMAPS_ENABLED=false`, a map widget without its own
+  basemap is exported with the local blank basemap instead of falling back to the third-party IGN tiles (the
+  exported bundle cannot read `/instance`).
+
+### Changed
+
+- **Alert e-mail recipient (REV-445)**: an alert or report e-mail channel now takes exactly one valid address
+  (422 otherwise); stored configs written before stay readable.
+- **Keycloak identity sync (REV-459)**: no database session is held during the Keycloak HTTP calls, and the
+  disabled-users pagination is bounded (the tick fails instead of looping).
 - **403 before 404/422 (ADR 0044)**: on the 62 migrated operations, a caller without the privilege now gets
   `403 privilege_required` before any 404/422 raised by the handler's own dependencies.
 - **Shell errors (ADR 0044)**: one typed RFC 7807 parser and one formatter for every API error message.
+- **Backup from installation (O02, #273)**: a fresh instance (no successful backup yet) runs its first
+  backup at startup instead of waiting for `BACKUP_HOUR`; a failed first backup alerts the webhook the same day.
+- **Dependency engine (REV-501, REV-502, REV-504)**: the tenant dependency graph is cached until an item,
+  collection or config changes (20 000 configs: 0.66 s → 0.01 s); a group grant applied to a dependency expires
+  with the root item's share to that group; applying fixes refreshes item lists, impact and publish checks.
+- **Publish check (REV-500, REV-508)**: `GET /v1/items/{id}/dependencies?audience=anonymous` simulates the
+  anonymous audience before publishing; the publish dialog lists the other dependencies (datasets, transitive)
+  an anonymous visitor could not read. Re-saving an item's or a collection's sharing keeps each share's expiry.
 - **Node 26** is now the declared minimum (`engines.node`), aligned with CI, Dockerfiles and the READMEs (#294).
+
+### Fixed
+
+- **Indicator in the DOM renderer (#275, V1)**: a sum/avg/min/max computed on a truncated page now shows the
+  "sample: n of total" notice, like the React indicator.
+- **Collection extent in a projected CRS** (OGC `extent.spatial`, STAC/DCAT): the box is densified before
+  reprojection; reprojecting its 4 corners only left up to ~22 km of Lambert-93 data outside the served extent.
+
+- **CQL2 `BBOX`** (found by the Q12 property tests): a west > east box now crosses the antimeridian like `bbox=`
+  instead of selecting its complement, a zero-width/height box matches features on it, and a non-ASCII digit in
+  `crs`/`bbox-crs`/`filter-crs` is a 400 instead of a 500.
 
 ### Security
 
+- **Capability tokens and sign-out (REV-440, REV-442)**: the admin-tools launch token is POSTed as a form field (`POST /v1/admin-tools/session/{tool}`, 303) instead of riding in the URL; collection (public submit) tokens now expire after at most 90 days (was 365); signing out also forgets the recent-items list.
+
+- **Outbound ports filtered (REV-437)**: every SSRF egress guard now only reaches ports 80 and 443
+  (`CORE_EGRESS_ALLOWED_PORTS`; the D7b private LLM endpoint keeps its explicit port), and an instance-wide
+  host allowlist (`CORE_EGRESS_ALLOWLIST`, empty by default) applies on top of each domain's own allowlist.
+- **Row-level security on platform tables, forced on collections (S08, REV-455)**: migration `0330` enables RLS with a `tenant_isolation` policy on every core table carrying `tenant_id`, and sets `FORCE ROW LEVEL SECURITY` on every collection table (also on new ones), so the runtime role no longer bypasses collection RLS outside `rls_scope`; without `app.tenant_id` the policy falls back to the instance tenant (`default`, ADR 0037: one instance per organisation).
 - `app_bump_tile_version()` (`SECURITY DEFINER`) runs with `search_path = pg_catalog, pg_temp` (migration
   0311): the runtime role could shadow an operator in `public` and run it as the migrator (#274).
 - One instance = one tenant (ADR 0037) is now guarded by tests and stated in the deployment guides (#277).
+- **Anonymous dynamic client registration closed by default (S04, REV-415)**: MCP clients can no longer self-register on Keycloak unless the operator lists redirect hosts in `KEYCLOAK_MCP_DCR_TRUSTED_HOSTS`; `install.sh`/`upgrade.sh` realign the policy on existing instances. Register MCP clients manually or with an initial access token (`deploy/keycloak/README.md`).
+- **Keycloak clients and tokens (S03, REV-421)**: exact redirect URIs (`https://HOST/`, no wildcard), password grant off on the application realm's `admin-cli`, refresh tokens rotated and single-use (a replayed one revokes the client session), offline sessions capped at 60 days, no full-scope clients, unused optional scopes removed from `geostudio-shell`; `install.sh`/`upgrade.sh` apply it to existing instances.
+- Copilot per-surface authorization table (ADR 0043 § 2 bis) now carries the server tools of each surface and
+  is replayed by an exhaustive abuse matrix in CI; the LLM can no longer relay the core-only `confirmWrite`
+  and `openCreatedItem` operations to the shell.
+- Chart widgets: the advanced ECharts JSON no longer merges `__proto__`, `constructor` or `prototype` keys
+  (REV-431).
 
 ### Breaking
 
+- **Collection token lifetime (S16, REV-442)**: `POST /v1/collections/{collection_id}/submission-tokens` now
+  refuses `expiresInDays` above 90 (was 365) with a 422; tokens already issued keep their expiry.
+- **Scheduled report payload (K04)**: `report.format` may now be `xlsx` in responses, `report.bookmarkItemId` is
+  optional and nullable (an XLSX report targets `collectionId` instead), and `report.channels` is capped at 20
+  on write (422 beyond). Clients reading report configs must accept the new value and a missing bookmark.
+- **Strict request bodies (REV-449, ASVS V2.2.1)**: every JSON request body now refuses unknown fields (422
+  `extra_forbidden`, published as `additionalProperties: false`) and bounds its strings (`maxLength`: 4096 by
+  default, 20 000 for descriptions, abstracts, lineage and analyst SQL, 16 384 inside secret payloads). Alert
+  configs bound `messageTemplate` (2000), the e-mail recipient (320) and the webhook URL (2048) on write.
 - **API contract, documentation only (#312, ADR 0044)**: `security` is now derived per operation from the
   route dependencies instead of a global "bearer or anonymous". Operations that always required a token no
   longer advertise anonymous access (listed in `core/api-breaking-accepted.txt`); new schemes `shareLinkToken`,

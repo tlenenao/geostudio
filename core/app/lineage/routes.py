@@ -5,7 +5,7 @@ par ce que l'utilisateur peut lire ; un objet illisible est indistinguable d'un 
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.auth.dependency import forbid_api_key, get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.lineage import dependencies, service
 from app.lineage.service import NodeKey
 from app.users.models import User
@@ -88,11 +89,13 @@ class IssueRead(BaseModel):
 
 class DependencyReportRead(LineageRead):
     sharingChecked: bool  # faux : l'acteur ne gère pas le partage, audiences non calculées
+    # dépendances de rendu atteintes, seules contrôlées pour l'audience (le reste de l'amont non)
+    renderedDependencies: list[NodeRef]
     truncated: bool  # analyse arrêtée à la profondeur 5 (différent d'une référence indisponible)
     issues: list[IssueRead]
 
 
-class FixRequest(BaseModel):
+class FixRequest(InputModel):
     fixIds: list[str] = Field(min_length=1, max_length=100)
 
 
@@ -163,12 +166,23 @@ def collection_lineage(
 @router.get("/items/{item_id}/dependencies", response_model=DependencyReportRead)
 def item_dependencies(
     item_id: str,
+    audience: Literal["anonymous"] | None = Query(
+        None,
+        description="REV-500 : simule la seule audience anonyme (« et si je publiais ? »), "
+        "sans rien écrire ; les correctifs restent ceux de l'état réel.",
+    ),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
 ) -> dict:
     """DEPS (D13b) : lignage + incohérences de dépendances + correctifs proposés à l'acteur."""
     key: NodeKey = ("item", item_id)
-    return dependencies.dependency_report(session, user, key, graph=_resolve(session, user, key))
+    return dependencies.dependency_report(
+        session,
+        user,
+        key,
+        graph=_resolve(session, user, key),
+        simulate_anonymous=audience == "anonymous",
+    )
 
 
 @router.post(

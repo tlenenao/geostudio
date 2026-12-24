@@ -23,6 +23,9 @@ class OutboundWebhook(Base):
     event_types: Mapped[list] = mapped_column(sa.JSON, nullable=False)
     # Nom d'un secret `bearer_token` du coffre (clé HMAC) ; lu au nom de created_by.
     secret_name: Mapped[str] = mapped_column(String, nullable=False)
+    # X04 : rotation — l'ancien secret signe encore (en-têtes `*-Previous`) jusqu'à l'échéance.
+    previous_secret_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    previous_secret_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=sa.true()
     )

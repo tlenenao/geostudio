@@ -10,13 +10,20 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
 from app.bbox import parse_bbox_floats
+from app.collections.access import get_readable_collection
+from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable
-from app.collections.routes import get_introspector, get_readable_collection
 from app.db import get_session
-from app.dcat.routes import _resolve_bbox_degrading, _resolve_tenant, get_bbox_provider
+from app.dcat.routes import (
+    _resolve_bbox_degrading,
+    _resolve_tenant,
+    _rfc3339,
+    _visible_collections,
+    get_bbox_provider,
+)
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import get_rls_scope
+from app.features.deps import get_rls_scope
 from app.items import repository as items_repo
 from app.items.service import get_item_service
 from app.records import iso19139, serializers
@@ -35,8 +42,80 @@ def _base(request: Request) -> str:
 
 
 def _check_catalog(catalog_id: str) -> None:
-    if catalog_id != serializers.CATALOG_ID:
+    if catalog_id not in (serializers.CATALOG_ID, serializers.DATASETS_ID):
         raise ApiError(404, ErrorCode.UNKNOWN_CATALOG, "unknown catalog")
+
+
+def _catalog_doc(catalog_id: str, base: str) -> dict:
+    if catalog_id == serializers.DATASETS_ID:
+        return serializers.datasets_catalog(base=base)
+    return serializers.catalog(base=base)
+
+
+def _dataset_record(request: Request, col, bbox) -> dict:
+    return serializers.dataset_record(
+        base=_base(request),
+        col=col,
+        bbox=bbox,
+        created=_rfc3339(col.created_at),
+        updated=_rfc3339(col.updated_at),
+    )
+
+
+def _matches_q(col, q: str) -> bool:
+    text = " ".join([col.title, col.description or "", *(col.keywords or [])]).casefold()
+    return all(term in text for term in q.casefold().split())
+
+
+def _intersects(a: list[float], box: tuple[float, float, float, float]) -> bool:
+    minx, miny, maxx, maxy = box
+    if a[1] > maxy or a[3] < miny:
+        return False
+    ranges = [(minx, maxx)] if minx <= maxx else [(minx, 180.0), (-180.0, maxx)]  # antiméridien
+    return any(lo <= a[2] and a[0] <= hi for lo, hi in ranges)
+
+
+def _dataset_page(request, session, user, *, q, box, type_, limit, page, extent):
+    """Collections de données : même porte et même emprise que DCAT."""
+    cols = _visible_collections(session, user, _resolve_tenant(session, user))
+    cols = [c for c in cols if (not q or _matches_q(c, q)) and type_ in (None, "dataset")]
+    if box:
+        # ponytail: emprise de toutes les collections visibles puis filtre en Python ;
+        # index spatial sur les collections si le catalogue grossit.
+        pairs = [(c, e) for c in cols if (e := extent(c)) and _intersects(e, box)]
+        chunk = pairs[(page - 1) * limit : page * limit]
+        return len(pairs), [_dataset_record(request, c, e) for c, e in chunk]
+    chunk_cols = cols[(page - 1) * limit : page * limit]
+    return len(cols), [_dataset_record(request, c, extent(c)) for c in chunk_cols]
+
+
+def _item_page(request, session, user, *, q, box, type_, limit, page):
+    if user is None:
+        result = items_repo.list_published_items(
+            session,
+            tenant_id=DEFAULT_TENANT_SLUG,
+            resource_type=type_,
+            q=q,
+            bbox=box,
+            page=page,
+            page_size=limit,
+        )
+    else:
+        # Revue L6 M2 : même périmètre de kinds que l'anonyme (pas de pipeline/alerte/rapport).
+        kinds = items_repo.PUBLIC_KINDS
+        result = items_repo.list_items(
+            session,
+            tenant_id=user.tenant_id,
+            current_user_id=user.id,
+            q=q,
+            resource_type=((type_,) if type_ in kinds else ()) if type_ else kinds,
+            scope="all",
+            page=page,
+            page_size=limit,
+            bbox=box,
+        )
+    b = _base(request)
+    return result.total, [serializers.record(base=b, item=i) for i in result.items]
 
 
 @router.get("/records")
@@ -61,7 +140,7 @@ def conformance():
 def collections(request: Request):
     b = _base(request)
     return {
-        "collections": [serializers.catalog(base=b)],
+        "collections": [serializers.catalog(base=b), serializers.datasets_catalog(base=b)],
         "links": [{"rel": "self", "type": "application/json", "href": f"{b}/records/collections"}],
     }
 
@@ -70,7 +149,7 @@ def collections(request: Request):
 def get_catalog(catalog_id: str, request: Request):
     _check_catalog(catalog_id)
     return JSONResponse(
-        serializers.catalog(base=_base(request)), media_type="application/ogc-catalog+json"
+        _catalog_doc(catalog_id, _base(request)), media_type="application/ogc-catalog+json"
     )
 
 
@@ -85,39 +164,35 @@ def list_records(
     page: int = Query(1, ge=1),
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
+    introspect=Depends(get_introspector),
+    bbox_provider=Depends(get_bbox_provider),
+    rls=Depends(get_rls_scope),
 ):
     _check_catalog(catalog_id)
     try:
         box = parse_bbox_floats(bbox)  # None si absent
     except ValueError as exc:
         raise ApiError(400, ErrorCode.INVALID_BBOX, f"invalid bbox: {exc}") from exc
-    if user is None:
-        result = items_repo.list_published_items(
+    if catalog_id == serializers.DATASETS_ID:
+        total, features = _dataset_page(
+            request,
             session,
-            tenant_id=DEFAULT_TENANT_SLUG,
-            resource_type=type,
+            user,
             q=q,
-            bbox=box,
+            box=box,
+            type_=type,
+            limit=limit,
             page=page,
-            page_size=limit,
+            extent=lambda col: _resolve_bbox_degrading(
+                session, col, introspect=introspect, bbox_provider=bbox_provider, rls=rls
+            ),
         )
     else:
-        # Revue L6 M2 : même périmètre de kinds que l'anonyme (pas de pipeline/alerte/rapport).
-        kinds = items_repo.PUBLIC_KINDS
-        result = items_repo.list_items(
-            session,
-            tenant_id=user.tenant_id,
-            current_user_id=user.id,
-            q=q,
-            resource_type=((type,) if type in kinds else ()) if type else kinds,
-            scope="all",
-            page=page,
-            page_size=limit,
-            bbox=box,
+        total, features = _item_page(
+            request, session, user, q=q, box=box, type_=type, limit=limit, page=page
         )
-    b = _base(request)
     links = [{"rel": "self", "type": GEOJSON, "href": str(request.url)}]
-    if page * limit < result.total:
+    if page * limit < total:
         links.append(
             {
                 "rel": "next",
@@ -127,9 +202,9 @@ def list_records(
         )
     body = {
         "type": "FeatureCollection",
-        "features": [serializers.record(base=b, item=i) for i in result.items],
-        "numberMatched": result.total,
-        "numberReturned": len(result.items),
+        "features": features,
+        "numberMatched": total,
+        "numberReturned": len(features),
         "links": links,
     }
     return JSONResponse(body, media_type=GEOJSON)
@@ -142,19 +217,60 @@ def get_record(
     request: Request,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
+    introspect=Depends(get_introspector),
+    bbox_provider=Depends(get_bbox_provider),
+    rls=Depends(get_rls_scope),
 ):
     _check_catalog(catalog_id)
+    if catalog_id == serializers.DATASETS_ID:
+        col = get_readable_collection(
+            session,
+            user,
+            record_id,
+            can_manage_collections=bool(
+                user and has_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
+            ),
+        )  # 404 non-fuyant, même porte que DCAT
+        bbox = _resolve_bbox_degrading(
+            session, col, introspect=introspect, bbox_provider=bbox_provider, rls=rls
+        )
+        return JSONResponse(_dataset_record(request, col, bbox), media_type=GEOJSON)
+    item = _readable_item(session, user, record_id)
+    return JSONResponse(serializers.record(base=_base(request), item=item), media_type=GEOJSON)
+
+
+def _readable_item(session: Session, user, item_id: str):
+    """Même porte que le record : anonyme = publié non déprécié, authentifié = can()."""
     if user is None:
         item = items_repo.get_published_item(
-            session, item_id=record_id, tenant_id=DEFAULT_TENANT_SLUG
+            session, item_id=item_id, tenant_id=DEFAULT_TENANT_SLUG
         )
         if item is None or item.contentStatus == "deprecated":
             raise ApiError(404, ErrorCode.RECORD_NOT_FOUND, "record not found")
     else:
-        item = get_item_service(session, item_id=record_id, user=user)
+        item = get_item_service(session, item_id=item_id, user=user)
         if item.resourceType not in items_repo.PUBLIC_KINDS:
             raise ApiError(404, ErrorCode.RECORD_NOT_FOUND, "record not found")
-    return JSONResponse(serializers.record(base=_base(request), item=item), media_type=GEOJSON)
+    return item
+
+
+@router.get("/items/{item_id}/metadata")
+def get_item_iso_metadata(
+    item_id: str,
+    request: Request,
+    user=Depends(get_current_user_optional),
+    session: Session = Depends(get_session, scope="function"),
+) -> Response:
+    """I07 : fiche ISO 19115/19139 des métadonnées d'un item (validée XSD en CI)."""
+    item = _readable_item(session, user, item_id)
+    base = _base(request)
+    xml = iso19139.item_metadata(
+        item=item,
+        base=base,
+        record_url=f"{base}/records/collections/{serializers.CATALOG_ID}/items/{item.pk}",
+        publisher=_resolve_tenant(session, user).name,
+    )
+    return Response(xml, media_type="application/xml")
 
 
 @router.get("/collections/{collection_id}/metadata")

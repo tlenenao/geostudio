@@ -29,6 +29,7 @@ OPS = {
     "transform.affineWarp",
     "transform.rubberSheet",
     "transform.convertCrsDescription",
+    "transform.demGenerator",
 }
 
 # Pièges : trou, multi, anneau inversé (CW), polygone vide, avec Z, bow-tie invalide, ...
@@ -56,7 +57,12 @@ def table(conn, wkts, name="src"):
         conn.execute(f"INSERT INTO {name} VALUES ({i}, {g})")
 
 
-_METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
+_METRIC = {
+    "transform.cleanAreaGapsOverlaps",
+    "transform.amalgamateAreas",
+    "transform.chop",
+    "transform.demGenerator",
+}
 
 
 def _native(op, params):
@@ -428,6 +434,7 @@ GEOM_OPS = {
         ]
     },
     "transform.rubberSheet": {"controlVectors": [{"source": [0, 0], "target": [0, 0]}]},
+    "transform.demGenerator": {"cellSize": 1},
 }
 
 
@@ -598,3 +605,80 @@ def test_planar_3d_polygon_still_processed_with_z(conn):
     w = "POLYGON Z ((0 0 7, 4 0 7, 4 4 7, 0 4 7, 0 0 7))"
     out = geoms(run(conn, "transform.removeVertices", {"indices": [99]}, [w]))[0]
     assert out.has_z and {c[2] for c in out.exterior.coords} == {7}
+
+
+# ---- E05 : DEMGenerator (triangulation GEOS + interpolation barycentrique) ----------
+
+
+def _dem(conn, params, wkts):
+    out = []
+    for z, w in run(conn, "transform.demGenerator", params, wkts):
+        g = shapely.wkt.loads(w)
+        out.append((round(g.x, 9), round(g.y, 9), g.z, z))
+    return sorted(out)
+
+
+def test_dem_generator_interpolates_a_plane_exactly(conn):
+    # z = 2x + 3y : l'interpolation linéaire par triangle est exacte sur un plan
+    pts = [
+        f"POINT Z ({x} {y} {2 * x + 3 * y})"
+        for x, y in [(0, 0), (10, 0), (0, 10), (10, 10), (4, 6)]
+    ]
+    out = _dem(conn, {"cellSize": 2.5}, pts)
+    assert len(out) == 25
+    for x, y, z, col in out:
+        assert z == pytest.approx(2 * x + 3 * y) and col == pytest.approx(z)
+
+
+def test_dem_generator_keeps_only_grid_nodes_inside_the_triangulation(conn):
+    pts = ["POINT Z (0 0 0)", "POINT Z (10 0 10)", "POINT Z (0 10 0)"]
+    out = _dem(conn, {"cellSize": 5}, pts)
+    assert [(x, y) for x, y, *_ in out] == [(0, 0), (0, 5), (0, 10), (5, 0), (5, 5), (10, 0)]
+    assert dict(((x, y), z) for x, y, z, _ in out)[(5, 5)] == pytest.approx(5.0)
+
+
+def test_dem_generator_reads_altitude_from_a_column_and_line_vertices(conn):
+    conn.execute("CREATE TABLE a (alt DOUBLE, geometry GEOMETRY)")
+    conn.execute(
+        "INSERT INTO a VALUES (1, ST_GeomFromText('LINESTRING (0 0, 4 0)')), "
+        "(1, ST_GeomFromText('POINT (0 4)')), (5, ST_GeomFromText('POINT (4 4)')), "
+        "(NULL, ST_GeomFromText('POINT (2 2)'))"  # altitude absente : point ignoré
+    )
+    OPERATIONS["transform.demGenerator"].execute(
+        conn, input_view="a", view_name="o",
+        params={"cellSize": 4, "zColumn": "alt", "unit": "native"},
+    )  # fmt: skip
+    got = sorted(conn.execute("SELECT ST_X(geometry), ST_Y(geometry), z FROM o").fetchall())
+    assert got == [(0, 0, 1), (0, 4, 1), (4, 0, 1), (4, 4, 5)]
+    with pytest.raises(PipelineRuntimeError, match="introuvable"):
+        OPERATIONS["transform.demGenerator"].execute(
+            conn, input_view="a", view_name="o2",
+            params={"cellSize": 4, "zColumn": "nope", "unit": "native"},
+        )  # fmt: skip
+
+
+def test_dem_generator_errors_and_output_cap(conn, monkeypatch):
+    with pytest.raises(PipelineRuntimeError, match="altitude"):
+        run(
+            conn,
+            "transform.demGenerator",
+            {"cellSize": 1},
+            ["POINT (0 0)", "POINT (1 0)", "POINT (0 1)"],
+        )
+    with pytest.raises(PipelineRuntimeError, match="au moins 3"):
+        run(
+            conn,
+            "transform.demGenerator",
+            {"cellSize": 1},
+            ["POINT Z (0 0 1)", "POINT Z (1 1 1)", "POINT Z (2 2 1)"],
+        )
+    with pytest.raises(PipelineRuntimeError, match="types de géométrie attendus"):
+        run(conn, "transform.demGenerator", {"cellSize": 1}, [SQUARE])
+    monkeypatch.setattr(geom2, "MAX_OUTPUT_ROWS", 10)
+    with pytest.raises(PipelineRuntimeError, match="sortie trop volumineuse"):
+        run(
+            conn,
+            "transform.demGenerator",
+            {"cellSize": 1},
+            ["POINT Z (0 0 0)", "POINT Z (10 0 0)", "POINT Z (0 10 0)"],
+        )

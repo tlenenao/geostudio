@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-03 : trois chemins vers une première app utile, pour un créateur qui n'a encore rien.
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInstanceInfo, useMe } from "../../api/hooks";
 import { useInstantiateTemplate } from "../../api/domains/starter.hooks";
 import { apiErrorMessage } from "../../api/apiErrorMessage";
 import { Button } from "../../ui/kit/Button";
 import { Panel } from "../../ui/kit/Panel";
+import { FirstUseTour } from "./FirstUseTour";
 import { t } from "../../i18n";
 import "../../i18n/domains/misc";
 
@@ -22,6 +24,7 @@ export function StartPanel() {
   const privileges = useMe().data?.privileges ?? [];
   const canData = privileges.includes("data.manage");
   const canApp = privileges.includes("apps.manage");
+  const [tourDialogOpen, setTourDialogOpen] = useState(false);
 
   async function explore() {
     const created = await instantiate.mutateAsync({
@@ -36,7 +39,12 @@ export function StartPanel() {
 
   return (
     <Panel className="flex flex-col gap-3 p-4">
-      <h2 className="text-lg font-semibold text-ink">{t("start.title")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-ink">{t("start.title")}</h2>
+        <Button variant="ghost" size="sm" onClick={() => setTourDialogOpen(true)}>
+          {t("tour.start")}
+        </Button>
+      </div>
       <p className="text-sm text-ink-2">{t("start.lead")}</p>
       <div className="grid gap-3 sm:grid-cols-3">
         {canData && (
@@ -72,6 +80,11 @@ export function StartPanel() {
           {apiErrorMessage(instantiate.error, t("createPage.failed"))}
         </p>
       )}
+      <FirstUseTour
+        open={tourDialogOpen}
+        onOpenChange={setTourDialogOpen}
+        canBrowseTemplates={canApp}
+      />
     </Panel>
   );
 }

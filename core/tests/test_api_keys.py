@@ -450,3 +450,27 @@ def test_export_token_can_post_marked_reads_but_not_write(env, monkeypatch):
     monkeypatch.delenv("CORE_AUTH_MODE")  # la branche jeton d'export suit la branche mock
     token = mint_export_token(tenant_id=tenant_id, user_id=admin_id, job_id="j", item_id="i")
     _assert_read_posts_pass_and_writes_refused(_real_client(Session), token)
+
+
+def test_api_keys_of_one_user_share_their_creator_rate_limit_budget(env):
+    """Z06 : une clé a son propre budget ET consomme celui de son créateur — créer N clés ne
+    donne pas N fois le budget du compte."""
+    from app.ratelimit.limiter import RateLimiter, caller_key, limit_request
+
+    client, Session, (_, admin_id, _) = env
+    k1, t1 = _mint(Session, admin_id)
+    k2, t2 = _mint(Session, admin_id)
+    assert _get(client, t1).status_code == 200
+    assert _get(client, t2).status_code == 200
+    assert caller_key(f"Bearer {t1}", "1.2.3.4") == f"user:apikey:{k1}"
+    assert caller_key(f"Bearer {t2}", "1.2.3.4") == f"user:apikey:{k2}"
+    lim = RateLimiter()
+
+    def hit(token):
+        auth = f"Bearer {token}"
+        return limit_request(lim, auth, caller_key(auth, "1.2.3.4", "sql"), "sql")
+
+    # sql = 10/min par compte : 5 + 5 passent, puis plus rien sur aucune des deux clés
+    assert all(hit(t) for t in (t1, t2) for _ in range(5))
+    assert not hit(t1)
+    assert not hit(t2)

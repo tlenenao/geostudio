@@ -16,5 +16,12 @@ case "${1:-}" in
     esac
     uvx "${TOOLS[@]}" mike deploy --push --update-aliases "${2:?mineure requise}" latest
     exec uvx "${TOOLS[@]}" mike set-default --push latest ;;
-  *) exec uvx "${TOOLS[@]}" mkdocs build --strict -d site ;;
+  *) # M08 : --strict refuse liens et ancres cassés ; un lien vers une page exclue
+     # (plafonné à INFO par mkdocs) serait un 404 publié : refusé ici.
+    log="$(mktemp)"; trap 'rm -f "$log"' EXIT
+    uvx "${TOOLS[@]}" mkdocs build --strict -d site 2>&1 | tee "$log"
+    if grep -q "excluded from the built site" "$log"; then
+      echo "ERREUR : lien ou entrée de nav vers une page exclue du site (exclude_docs)" >&2
+      exit 1
+    fi ;;
 esac

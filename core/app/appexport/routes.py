@@ -19,6 +19,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
+from app.input_model import InputModel
 from app.items import repository as items_repo
 from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
@@ -32,7 +33,7 @@ router = APIRouter()
 _SUPPORTED_MODES = {"static", "connected", "standalone"}
 
 
-class CreateAppExportRequest(BaseModel):
+class CreateAppExportRequest(InputModel):
     itemId: str
     mode: str
 

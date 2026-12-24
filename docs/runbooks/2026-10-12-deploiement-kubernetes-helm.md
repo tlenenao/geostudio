@@ -8,7 +8,7 @@ amd64 **et** arm64 (release multi-arch). Garde-fou : `core/tests/test_helm_chart
 
 | Déployé | Externe (à fournir, via `config.*` et le Secret) |
 |---|---|
-| `core` (migrations : Job hook `pre-install,pre-upgrade` `<release>-migrations`, AUD-033), `worker`, `cdc-worker`, `shell` | Postgres (PostGIS + pgvector, `wal_level=logical`, `max_slot_wal_keep_size` borné — 10GB recommandé, AUD-012), pgbouncer optionnel |
+| `core` (migrations : Job hook `pre-install,pre-upgrade` `<release>-migrations`, AUD-033), `worker`, `cdc-worker`, `shell` | Postgres (PostGIS + pgvector, `wal_level=logical`, `output_plugin_libraries=wal2json,pgoutput,test_decoding` — sans lui le rôle `geostudio_cdc` ne crée pas son slot et le `cdc-worker` boucle en `CrashLoopBackOff`, O08 —, `max_slot_wal_keep_size` borné — 10GB recommandé, AUD-012), pgbouncer optionnel |
 | `export-worker` (`exportWorker.enabled`) | S3 compatible (MinIO) et ses buckets, Keycloak/OIDC, titiler |
 | `otel-lgtm` (`observability.enabled`) | passerelle `/admin/*` (Traefik compose), `appexport-runtime-builder` |
 | Ingress (`ingress.enabled`, deux hôtes : shell et API) | Dashboards Grafana provisionnés (le chart lance `otel-lgtm` nu) |
@@ -25,6 +25,26 @@ helm install gs deploy/helm/geostudio --set secrets.existingSecret=gs-secrets \
   -f mes-valeurs.yaml   # config.CORE_OIDC_*, config.S3_ENDPOINT_URL, config.CORE_BASE_URL, ingress.*, shell.env.VITE_CORE_URL
 ```
 
+## Profils de déploiement (X06)
+
+Trois fichiers de valeurs dans `deploy/helm/geostudio/profiles/`, à passer avant vos propres valeurs :
+
+| Profil | Usage | Contenu |
+|---|---|---|
+| `mini.yaml` | petite instance (équivalent VM 8 Go) | plafonds du préréglage compose `mini` |
+| `standard.yaml` | instance de référence (équivalent VM 16 Go, porte V9) | plafonds du préréglage compose `standard` |
+| `ha.yaml` | **superposé** à `mini` ou `standard` | 2 réplicas `core` + PodDisruptionBudget, 2 `cdc-worker` élus ; préversion **hors support 1.0** (CORE-08, ADR 0019) |
+
+```bash
+helm install gs deploy/helm/geostudio --set secrets.existingSecret=gs-secrets \
+  -f deploy/helm/geostudio/profiles/standard.yaml [-f deploy/helm/geostudio/profiles/ha.yaml] -f mes-valeurs.yaml
+```
+
+Source unique des plafonds : `deploy/sizing/presets.env` (celle d'`install.sh`). `test_helm_chart.py` échoue si
+un profil dérive du préréglage ou si une variable de préréglage n'a pas de contrepartie dans le chart.
+Les plafonds de Postgres, Keycloak et MinIO (`PG_*`, `KEYCLOAK_*`, `MINIO_*`) ne s'appliquent pas : ces services
+sont externes au chart. Sans profil, les défauts de `values.yaml` restent proches de `standard` avec 2 `cdc-worker`.
+
 Les valeurs sont documentées commentaire par commentaire dans `deploy/helm/geostudio/values.yaml`.
 `config.*` = mêmes noms et mêmes défauts que le compose (le test échoue sur toute dérive). Écarts
 volontaires : `CORE_AUTH_MODE=oidc` (le cœur refuse `mock` hors `CORE_ENV=development`),
@@ -37,13 +57,16 @@ variables d'environnement ; chaque workload ne reçoit que les siennes (`secretK
 Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` ; `CDC_DATABASE_URL`
 (connexion **directe** au primaire) si `cdcWorker.enabled` ; `CORE_EXPORT_TOKEN_SECRET` si l'export est activé.
 
-## Invariants (ADR 0019 inchangé : ceci n'est pas la HA réelle, ARC-32)
+## Invariants (ADR 0019 : `core.replicas: 1` supporté en 1.0, N > 1 = préversion HA, CORE-08)
 
-- `cdc-worker` : un seul réplica, stratégie `Recreate`, non configurable (slot de réplication logique).
-- `core.replicas > 1` : le limiteur de débit reste en mémoire par process (budget effectif `N x budget`) ;
-  les migrations tournent une fois par release dans le Job hook, avant les nouveaux pods (`helm upgrade
+- `cdc-worker` : `cdcWorker.replicas: 2` par défaut, `RollingUpdate maxSurge 0` ; un seul consomme le slot,
+  garanti par l'élection `app.cdc.election` (ARC-32, rejoué sur kind par O08).
+- `core.replicas > 1` : limiteur de débit partagé (`CORE_RATELIMIT_BACKEND=postgres`, un seul budget,
+  rejoué sur kind par O08), `PodDisruptionBudget` `minAvailable: 1` rendu ; les migrations tournent une fois par release dans le Job hook, avant les nouveaux pods (`helm upgrade
   --no-hooks` les saute : à proscrire). Le Job ne lit que le Secret (`DATABASE_URL`,
   `CORE_MIGRATION_DATABASE_URL`) : il passe avant la création du ConfigMap.
+- `core` et `shell` : `preStop` `sleep 5` (O08) — le pod reste servi le temps que kube-proxy le retire
+  des endpoints ; sans lui, `rollout restart` de 2 `core` sous sonde a donné 3 erreurs (mesuré sur kind).
 - Sondes = healthchecks du compose : `core` startup 180 s puis `/health` ; `worker`, `cdc-worker`,
   `export-worker` en `exec` (mêmes commandes) ; `shell` `GET /`.
 - Sécurité : `runAsNonRoot`, uid numériques (core/worker/cdc 1001, shell 101 nginx, export-worker 999),
@@ -55,7 +78,9 @@ Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_S
   Traefik, SP-48) et `appexport-runtime` n'existent pas dans le chart : la CSP dynamique et l'export d'app
   autoporté restent propres au compose (la tâche de CSP dynamique ne fait rien sans ce volume).
 - En-têtes de sécurité (AUD-030) : nginx du shell pose HSTS, `X-Frame-Options: DENY` (sauf `/embed/`) et une
-  CSP **statique** `shell.csp`, en `Report-Only` tant que `config.CORE_CSP_MODE` n'est pas `enforce`.
+  CSP **statique** `shell.csp`, imposée par défaut (`config.CORE_CSP_MODE: enforce`, REV-432 ;
+  `report-only` pour observer une CSP élargie avant de l'imposer). Le cœur pose lui-même nosniff,
+  `X-Frame-Options`, HSTS (derrière TLS) et `Cache-Control: no-store` sur les réponses authentifiées.
   `connect-src` reçoit automatiquement les origines de `ingress.apiHost`, de `shell.env.VITE_CORE_URL` et
   de l'autorité OIDC (`shell.env.VITE_OIDC_AUTHORITY`, sinon `config.CORE_OIDC_ISSUER`) ; avant
   d'enforcer, ajouter les hôtes de fonds de carte (`img-src`). `/sandbox/` (frame des extensions
@@ -82,3 +107,6 @@ Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_S
   (valeurs rendues vs compose, secrets, non-root, sondes, commandes, images/version, `cdc` mono-writer).
 - CI lourd : `helm install --wait` sur kind jetable + `curl /health` (core) et `/` (shell), avec PostGIS et
   MinIO jetables (`deploy/helm/ci/smoke-deps.yaml`), `cdc-worker` désactivé (nécessite publication + slot).
+- Rejeu HA (manuel, O08) : `scripts/replay/ha-k8s.sh` — kind jetable 3 nœuds, `core` x2 + `cdc-worker` x2,
+  limiteur partagé, perte brutale/gracieuse, `rollout restart`, écritures sous perte, reprise du leader CDC ;
+  mesures dans `2026-10-14-haute-disponibilite-reelle.md` § 6. Prérequis : `kind`, `helm`, `kubectl`, Docker.

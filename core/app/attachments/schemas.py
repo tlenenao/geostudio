@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 from pydantic import BaseModel, Field
 
+from app.input_model import InputModel
 
-class AttachmentPresignRequest(BaseModel):
+
+class AttachmentPresignRequest(InputModel):
     fieldKey: str
     filename: str
     contentType: str
@@ -15,7 +17,7 @@ class AttachmentPresignResponse(BaseModel):
     key: str
 
 
-class AttachmentConfirmRequest(BaseModel):
+class AttachmentConfirmRequest(InputModel):
     key: str
     fieldKey: str
     filename: str

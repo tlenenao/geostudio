@@ -7,7 +7,7 @@ Tâche 7, documentée dans le message de commit)."""
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
@@ -36,7 +36,8 @@ from app.compliance.service import (
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.enqueue import enqueue
+from app.input_model import InputModel
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import RequirePrivilege, require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.models import Tenant
@@ -47,7 +48,7 @@ router = APIRouter(prefix="/compliance")
 _PURGE_STALE = timedelta(hours=24)
 
 
-class EraseRequest(BaseModel):
+class EraseRequest(InputModel):
     # AUD-094 : confirmation explicite, nom d'utilisateur de la cible.
     confirmUsername: str = Field(min_length=1)
 
@@ -161,7 +162,7 @@ def enable_account(
     return _account_state(target)
 
 
-class PurgeConfirmRequest(BaseModel):
+class PurgeConfirmRequest(InputModel):
     confirmSlug: str
 
 
@@ -175,8 +176,9 @@ class PurgeReceiptResponse(BaseModel):
     requestedByUserId: str
     requestedAt: str
     completedAt: str | None = None  # None tant que la purge n'est pas terminée
-    counts: dict[str, Any]
-    status: str = "done"
+    counts: dict[str, int]
+    # REV-344 : pending (verrou de la route) → running (job) → done/failed.
+    status: Literal["pending", "running", "done", "failed"] = "done"
     error: str | None = None
 
 
@@ -229,6 +231,9 @@ def request_tenant_purge(
         raise ApiError(
             409, ErrorCode.A_PURGE_IS_ALREADY_IN_PROGRESS, "a purge is already in progress"
         )
+    from app.compliance.jobs import purge_tenant_task
+
+    check_backpressure(purge_tenant_task)  # 503 job_queue_full avant tout reçu `pending`
     purge_id = str(uuid.uuid4())
     session.add(
         PurgeReceipt(
@@ -303,7 +308,7 @@ def get_purge_status(
         requestedAt=receipt.requested_at.isoformat(),
         completedAt=receipt.completed_at.isoformat() if receipt.completed_at else None,
         counts=receipt.counts,
-        status=receipt.status,
+        status=cast(Literal["pending", "running", "done", "failed"], receipt.status),
         error=receipt.error,
     )
     if receipt.status in ("pending", "running"):

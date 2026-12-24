@@ -72,7 +72,7 @@ writes; see the variable in `.env.example`.
 
 ## Try it in five minutes
 
-Prerequisites: Docker 24+. To contribute: Node 26 and [uv](https://docs.astral.sh/uv/) (see `CONTRIBUTING.md`).
+Prerequisites: Docker 24+ and openssl. To contribute: Node 26 and [uv](https://docs.astral.sh/uv/) (see `CONTRIBUTING.md`).
 
 ```bash
 ./scripts/bootstrap-env.sh
@@ -108,6 +108,26 @@ docker compose exec core python -m scripts.seed_demo
 ```
 
 Guided first steps: [`docs/guides/demarrage.en.md`](docs/guides/demarrage.en.md).
+
+## Contribute in thirty minutes
+
+Prerequisites: Docker 24+, Node 26, [uv](https://docs.astral.sh/uv/) and `make`
+(or open the repository in the dev container, `.devcontainer/`, which runs the
+first two commands for you).
+
+```bash
+make setup                 # core + shell dependencies, pre-commit hooks
+make test-db               # disposable PostGIS for tests on port 5433
+make test-core MOD=items   # the tests of one core module (here core/app/items)
+./scripts/bootstrap-env.sh
+make stack                 # the full stack (docker compose up -d)
+```
+
+Then `make test` runs only the tests of the modules you changed, `make lint`
+the static gates, `make help` lists every target. The weekly
+`contributor-cold-start` workflow times the first three commands on a blank
+runner (30 min budget). Commit convention, DCO and pull requests:
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Deploy
 

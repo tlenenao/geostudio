@@ -6,21 +6,19 @@ import json
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.collect.kit import build_kit, if_none_match_hits
+from app.collections.access import get_collection_for_read, get_readable_collection
+from app.collections.deps import get_ddl_applier, get_introspector
 from app.collections.domains import check_domain_config, check_rules_config, with_attribute_rules
 from app.collections.provisioning import create_empty_collection
 from app.collections.repository import get_access_facts
-from app.collections.routes import (
-    get_collection_for_read,
-    get_ddl_applier,
-    get_introspector,
-    get_readable_collection,
-)
 from app.collections.schemas import AttributeRule, EmptyCollectionColumn, FieldDomain
 from app.collections.sensitive import masked_fields_for, may_read_sensitive
 from app.configs.geo_limits_dep import get_request_geo_limits
@@ -61,6 +59,8 @@ async def import_xlsform(
     # Même garde que POST /collections/empty (DDL) ; la création de l'App est gardée par
     # create_config_service (privilège du kind).
     content = await file.read(MAX_BYTES + 1)
+    # REV-451 : avant le parseur XLSX ; socket bloquante, hors de la boucle d'événements.
+    await run_in_threadpool(scan_or_reject, (content,))
     try:
         plan = parse_xlsform(content)
     except XlsFormError as exc:

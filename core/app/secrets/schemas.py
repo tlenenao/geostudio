@@ -7,11 +7,20 @@ existantes."""
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, TypeAdapter, field_validator, model_validator
+from pydantic import ConfigDict, Field, TypeAdapter, field_validator, model_validator
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
+from app.input_model import InputModel
+
 NonEmptyStr = Annotated[str, Field(min_length=1)]
+
+
+class _SecretPayload(InputModel):
+    """REV-449 : relu depuis le chiffré (`model_dump` du même modèle, donc sans clé inconnue).
+    Borne plus large que le défaut : jetons, DSN et clés peuvent dépasser 4 Kio."""
+
+    model_config = ConfigDict(str_max_length=16_384)
 
 
 def _check_base_url(value: str | None) -> str | None:
@@ -37,7 +46,7 @@ def _check_base_url(value: str | None) -> str | None:
     return value
 
 
-class _RestScopedPayload(BaseModel):
+class _RestScopedPayload(_SecretPayload):
     """Base des 4 kinds utilisables par `reader.connector.rest` : le secret est
     LIÉ à `baseUrl` ; `params.baseUrl` du nœud doit en porter le préfixe, sinon
     un auteur de pipeline pourrait envoyer le secret à un hôte qu'il contrôle."""
@@ -121,7 +130,7 @@ class OAuth2ClientPayload(_RestScopedPayload):
         return self
 
 
-class MongoDbUriPayload(BaseModel):
+class MongoDbUriPayload(_SecretPayload):
     """URI de connexion MongoDB (`mongodb://` ou `mongodb+srv://`, identifiants inclus) pour
     `reader.mongodb`. Le runtime n'en retient que les hôtes, les identifiants, la base,
     `authSource` et `authMechanism` (SCRAM seulement) : toute autre option (proxy, TLS
@@ -138,7 +147,7 @@ class MongoDbUriPayload(BaseModel):
         return v
 
 
-class PostgresDsnPayload(BaseModel):
+class PostgresDsnPayload(_SecretPayload):
     """DSN Postgres. AUD-081 : les lecteurs ouvrent une session en lecture seule,
     sauf sur Redshift (paramètre `options` refusé) ; utilisez un compte en lecture
     seule pour Redshift."""
@@ -147,7 +156,7 @@ class PostgresDsnPayload(BaseModel):
     dsn: NonEmptyStr
 
 
-class SmtpCredentialsPayload(BaseModel):
+class SmtpCredentialsPayload(_SecretPayload):
     """SMTP credentials for AlertRule email delivery (SP-16b §5). Unlike
     the webhook channel's URL, this comes from an admin-only secret
     (POST /secrets is admin-only, SP-15e) rather than arbitrary per-rule
@@ -193,7 +202,7 @@ def _check_smtp_payload(payload: object) -> None:
             raise ValueError(message)
 
 
-class SnowflakeDsnPayload(BaseModel):
+class SnowflakeDsnPayload(_SecretPayload):
     """DSN SQLAlchemy complet vers un entrepôt Snowflake (GAP-16), forme
     `snowflake://user:password@account/database/schema?warehouse=...&role=...`.
     Kind RETIRÉ (DATA-08) : le pilote n'est plus livré et la création est refusée
@@ -207,7 +216,7 @@ class SnowflakeDsnPayload(BaseModel):
     dsn: NonEmptyStr
 
 
-class BigQueryDsnPayload(BaseModel):
+class BigQueryDsnPayload(_SecretPayload):
     """DSN SQLAlchemy complet vers Google BigQuery, forme
     `bigquery://project/dataset?credentials_base64=<JSON compte de service
     encodé en base64>` — vérifiée directement contre le code source réel de
@@ -246,7 +255,7 @@ class BigQueryDsnPayload(BaseModel):
     dsn: NonEmptyStr
 
 
-class MssqlDsnPayload(BaseModel):
+class MssqlDsnPayload(_SecretPayload):
     """DSN SQLAlchemy complet vers Microsoft SQL Server, forme
     `mssql+pymssql://user:pass@host:port/dbname` (vérifiée directement
     contre le module source réel `sqlalchemy/dialects/mssql/pymssql.py` du
@@ -286,7 +295,7 @@ class MssqlDsnPayload(BaseModel):
     dsn: NonEmptyStr
 
 
-class OracleDsnPayload(BaseModel):
+class OracleDsnPayload(_SecretPayload):
     """DSN SQLAlchemy complet vers Oracle Database, forme
     `oracle+oracledb://user:pass@hostname:port[/dbname][?service_name=<service>]`
     (vérifiée directement contre le module source réel
@@ -323,7 +332,7 @@ class OracleDsnPayload(BaseModel):
     dsn: NonEmptyStr
 
 
-class DatabricksDsnPayload(BaseModel):
+class DatabricksDsnPayload(_SecretPayload):
     """DSN SQLAlchemy vers un entrepôt Databricks SQL (REV-110), forme
     `databricks://token:<jeton>@<hôte>?http_path=<chemin>&catalog=..&schema=..`
     — vérifiée contre `databricks/sqlalchemy/base.py::create_connect_args`
@@ -382,7 +391,7 @@ def _check_bucket_url(value: str | None, scheme: str) -> str | None:
     return value
 
 
-class S3CredentialsPayload(BaseModel):
+class S3CredentialsPayload(_SecretPayload):
     """Identifiants d'accès à un bucket S3 (ou compatible S3 — MinIO, etc. via
     `endpointUrl`) pour `reader.connector.blob` (Task 15, Vague 2 §6.1).
 
@@ -411,7 +420,7 @@ class S3CredentialsPayload(BaseModel):
         return _check_bucket_url(v, "s3")
 
 
-class AzureBlobCredentialsPayload(BaseModel):
+class AzureBlobCredentialsPayload(_SecretPayload):
     """Identifiants d'accès à un compte Azure Blob Storage pour
     `reader.connector.blob` (Task 15, Vague 2 §6.1).
 
@@ -445,7 +454,7 @@ _GCS_TOKEN_URIS = (
 )
 
 
-class GcsCredentialsPayload(BaseModel):
+class GcsCredentialsPayload(_SecretPayload):
     """Compte de service Google Cloud Storage (JSON collé tel quel, tous ses
     champs standard — `type`/`project_id`/`private_key`/`client_email`/...)
     pour `reader.connector.blob` (Task 15, Vague 2 §6.1).
@@ -542,7 +551,7 @@ def _require_bucket_url(payload: Any) -> Any:
     return payload
 
 
-class SecretCreate(BaseModel):
+class SecretCreate(InputModel):
     name: str = Field(min_length=1, max_length=200)
     payload: SecretPayload
 
@@ -557,7 +566,7 @@ class SecretCreate(BaseModel):
         return self
 
 
-class SecretUpdate(BaseModel):
+class SecretUpdate(InputModel):
     payload: SecretPayload
 
     @field_validator("payload")

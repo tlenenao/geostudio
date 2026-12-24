@@ -135,7 +135,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
       return saved?.version;
     },
 
-    async copilotTurn(itemId, payload, onStep, signal): Promise<CopilotTurnResult> {
+    async copilotTurn(itemId, payload, onStep, signal, onToken): Promise<CopilotTurnResult> {
       const plain = () =>
         request<CopilotTurnResult>(
           "POST",
@@ -169,6 +169,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
         for (const { event, data } of events) {
           const parsed = JSON.parse(data) as Record<string, unknown>;
           if (event === "step") onStep(parsed.tool as string);
+          else if (event === "token") onToken?.(parsed.text as string);
           else if (event === "result") {
             void reader.cancel();
             return parsed as unknown as CopilotTurnResult;

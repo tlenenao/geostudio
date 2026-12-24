@@ -65,6 +65,8 @@ jobs:
           BENCH_LLM_API_URL: ${{ secrets.BENCH_A_API_URL }}
           BENCH_LLM_MODEL: ${{ secrets.BENCH_A_MODEL }}
           BENCH_LLM_API_KEY: ${{ secrets.BENCH_A_API_KEY }}
+          # openai (défaut) | anthropic | mistral | ollama : protocole natif (REV-542)
+          BENCH_LLM_PROVIDER: ${{ vars.BENCH_A_PROVIDER }}
         run: scripts/ci/agentic-bench.sh hosted
       - name: vLLM
         if: steps.gate.outputs.run == 'true'

@@ -3,7 +3,7 @@
   "realm": "geostudio",
   "notBefore": 0,
   "defaultSignatureAlgorithm": "RS256",
-  "revokeRefreshToken": false,
+  "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "accessTokenLifespan": 300,
   "accessTokenLifespanForImplicitFlow": 900,
@@ -12,7 +12,7 @@
   "ssoSessionIdleTimeoutRememberMe": 0,
   "ssoSessionMaxLifespanRememberMe": 0,
   "offlineSessionIdleTimeout": 2592000,
-  "offlineSessionMaxLifespanEnabled": false,
+  "offlineSessionMaxLifespanEnabled": true,
   "offlineSessionMaxLifespan": 5184000,
   "clientSessionIdleTimeout": 0,
   "clientSessionMaxLifespan": 0,
@@ -88,6 +88,18 @@
       {
         "name": "geostudio-admin",
         "description": "Administrateur GeoStudio : second facteur (OTP) obligatoire",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "geostudio-mfa-required"
+          ]
+        },
+        "clientRole": false,
+        "attributes": {}
+      },
+      {
+        "name": "geostudio-mfa-required",
+        "description": "Second facteur (OTP) obligatoire : à attribuer à un compte, un groupe ou à inclure dans un rôle composite (S05)",
         "composite": false,
         "clientRole": false,
         "attributes": {}
@@ -428,7 +440,7 @@
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyInitialCounter": 0,
   "otpPolicyDigits": 6,
-  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyLookAheadWindow": 0,
   "otpPolicyPeriod": 30,
   "otpPolicyCodeReusable": false,
   "otpSupportedApplications": [
@@ -597,7 +609,7 @@
       "consentRequired": false,
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "publicClient": true,
       "frontchannelLogout": false,
@@ -682,7 +694,7 @@
         "backchannel.logout.revoke.offline.tokens": "false"
       },
       "authenticationFlowBindingOverrides": {},
-      "fullScopeAllowed": true,
+      "fullScopeAllowed": false,
       "nodeReRegistrationTimeout": -1,
       "defaultClientScopes": [
         "web-origins",
@@ -706,8 +718,7 @@
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
       "redirectUris": [
-        "http://localhost:8300/",
-        "http://localhost:8300/*"
+        "http://localhost:8300/"
       ],
       "webOrigins": [
         "+"
@@ -726,10 +737,10 @@
         "pkce.code.challenge.method": "S256",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
-        "post.logout.redirect.uris": "http://localhost:8300/##http://localhost:8300/*"
+        "post.logout.redirect.uris": "http://localhost:8300/"
       },
       "authenticationFlowBindingOverrides": {},
-      "fullScopeAllowed": true,
+      "fullScopeAllowed": false,
       "nodeReRegistrationTimeout": -1,
       "protocolMappers": [
         {
@@ -753,10 +764,6 @@
         "email"
       ],
       "optionalClientScopes": [
-        "address",
-        "phone",
-        "offline_access",
-        "microprofile-jwt",
         "geostudio-mcp-audience",
         "mcp:write"
       ]
@@ -881,6 +888,17 @@
           "name": "acr loa level",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-acr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
           "consentRequired": false,
           "config": {
             "id.token.claim": "true",
@@ -1465,12 +1483,13 @@
     "strictTransportSecurity": "max-age=31536000; includeSubDomains"
   },
   "smtpServer": {},
-  "eventsEnabled": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 7776000,
   "eventsListeners": [
     "jboss-logging"
   ],
   "enabledEventTypes": [],
-  "adminEventsEnabled": false,
+  "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
   "identityProviders": [],
   "identityProviderMappers": [],
@@ -1484,16 +1503,12 @@
         "subComponents": {},
         "config": {
           "host-sending-registration-request-must-match": [
-            "false"
+            "true"
           ],
           "client-uris-must-match": [
             "true"
           ],
-          "trusted-hosts": [
-            "localhost",
-            "127.0.0.1",
-            "claude.ai"
-          ]
+          "trusted-hosts": []
         }
       },
       {
@@ -1590,12 +1605,15 @@
     "org.keycloak.keys.KeyProvider": [
       {
         "id": "2add8c38-1ad4-4bd4-bd30-27e3186c78d7",
-        "name": "rsa-generated",
+        "name": "rsa-4096-generated",
         "providerId": "rsa-generated",
         "subComponents": {},
         "config": {
           "priority": [
-            "100"
+            "200"
+          ],
+          "keySize": [
+            "4096"
           ]
         }
       },
@@ -2164,7 +2182,7 @@
     },
     {
       "alias": "geostudio browser",
-      "description": "Navigateur GeoStudio : OTP obligatoire pour geostudio-admin (SEC-08)",
+      "description": "Navigateur GeoStudio : OTP obligatoire pour geostudio-mfa-required, inclus dans geostudio-admin (SEC-08, S05)",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
@@ -2266,7 +2284,8 @@
           "requirement": "REQUIRED",
           "priority": 20,
           "autheticatorFlow": false,
-          "userSetupAllowed": false
+          "userSetupAllowed": false,
+          "authenticatorConfig": "geostudio-user-otp-amr"
         }
       ]
     },
@@ -2292,7 +2311,8 @@
           "requirement": "REQUIRED",
           "priority": 20,
           "autheticatorFlow": false,
-          "userSetupAllowed": false
+          "userSetupAllowed": false,
+          "authenticatorConfig": "geostudio-admin-otp-amr"
         }
       ]
     }
@@ -2315,15 +2335,27 @@
     {
       "alias": "geostudio-admin-role",
       "config": {
-        "condUserRole": "geostudio-admin",
+        "condUserRole": "geostudio-mfa-required",
         "negate": "false"
       }
     },
     {
       "alias": "geostudio-not-admin-role",
       "config": {
-        "condUserRole": "geostudio-admin",
+        "condUserRole": "geostudio-mfa-required",
         "negate": "true"
+      }
+    },
+    {
+      "alias": "geostudio-user-otp-amr",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    },
+    {
+      "alias": "geostudio-admin-otp-amr",
+      "config": {
+        "default.reference.value": "otp"
       }
     }
   ],
@@ -2453,5 +2485,5 @@
   "clientPolicies": {
     "policies": []
   },
-  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3)"
+  "passwordPolicy": "length(15) and maxLength(128) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3) and passwordBlacklist(geostudio-passwords.txt)"
 }

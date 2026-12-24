@@ -17,3 +17,7 @@ Quand un compte est anonymisé (RGPD Art. 17), le `oidc_sub` de la ligne `users`
 - Alternatives écartées : (1) sel secret d'instance (HMAC) : ré-identification impossible sans la clé, mais rompt la reconnaissance du compte après restauration ou rotation de clé et ajoute un secret à gérer ; (2) suppression de la ligne : permettrait la recréation silencieuse du compte, donc la perte de la garantie d'effacement effectif.
 - L'effacement côté Keycloak (suppression du compte) est une opération distincte, à la charge de l'exploitant.
 - Si le DPO refuse : basculer sur (1) ; les `erased:` existants, à sens unique, ne sont pas migrables et seraient re-salés à leur prochaine occurrence.
+
+## Complément (2026-12-23, Z01)
+
+Le condensat reste celui décrit ci-dessus (décision DPO toujours attendue). Le reste du tombstone est complété : `locale`/`timezone` effacés, préférences de notification supprimées, et chaque colonne du cœur qui désigne un utilisateur porte une décision d'effacement (`core/app/compliance/user_data.py` : supprimer, révoquer, détacher, conserver sous pseudonyme). Le dossier d'accès couvre toutes ces colonnes (section `records`, colonnes en liste blanche, jamais de jeton ni de secret). `tests/test_compliance_user_data.py` échoue si une nouvelle colonne référence un utilisateur sans décision.

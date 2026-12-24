@@ -6,10 +6,13 @@ a_relation_with_this_name_already_exists
 a_role_holding_admin_collections_manage_is_never_geo_limited_adm
 a_saved_query_has_this_name
 admin_session_revoked
+alert_not_firing
 alert_rule_not_found
 anonymization_lockout
+antivirus_unavailable
 api_key_not_found
 app_export_job_not_found
+job_queue_full
 app_not_found
 arcgis_layer_not_found
 arcgis_service_unavailable
@@ -61,6 +64,7 @@ cron_expression_has_no_future_occurrence
 cron_must_have_exactly_5_fields
 cross_tenant_purge_not_supported
 data_view_sensitive_or_admin_collections_manage_required_for_sen
+database_busy
 dataset_not_found
 datetime_must_be_an_rfc_3339_instant_or_interval
 delete_restricted_by_relation_related_records_exist
@@ -88,6 +92,7 @@ fichier_trop_volumineux_mo
 fichier_trop_volumineux_octets
 fieldkeys_must_match_the_files_one_to_one
 file_de_jobs_indisponible_r_essayez
+file_infected
 file_must_be_an_image
 file_too_large
 file_trigger_not_found
@@ -104,16 +109,20 @@ geo_limit_not_found
 geo_limit_straddling
 geo_limit_unsupported
 geo_limits_require_a_geometry_column_on_postgis
+geocode_job_not_finished
+geocode_result_not_found
 gone
 group_not_found
 group_or_user_not_found
 harvest_source_already_exists
 harvest_source_is_already_running
 harvest_source_not_found
+height_field_must_be_numeric
 http_error
 icon_file_not_found
 icon_not_found
 icon_too_large_limite_octets
+idempotency_key_reused
 idempotent_operation_in_progress
 idempotent_operation_unavailable
 identity_provider_unreachable
@@ -139,6 +148,7 @@ invalid_or_expired_share_link
 invalid_pagination_token
 invalid_pipeline_node
 invalid_pipeline_params
+invalid_raster_reference
 invalid_raster_request
 invalid_slug
 invalid_status
@@ -153,8 +163,10 @@ item_not_found
 jeton_mcp_invalide
 job_already_finished_cannot_be_cancelled
 job_de_g_ocodage_introuvable
+job_failed
 job_is_cannot_be_cancelled
 job_not_found
+job_result_not_ready
 la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e
 le_copilote_a_mis_trop_de_temps_r_pondre
 le_fournisseur_llm_a_r_pondu_une_erreur_http
@@ -246,6 +258,7 @@ run_is_cannot_be_cancelled
 run_is_only_a_failed_run_can_be_retried
 run_not_found
 saved_query_not_found
+second_factor_required
 secret_in_use
 secret_introuvable
 secret_is_not_usable_by_the_current_user
@@ -292,6 +305,7 @@ tileset_not_found
 token_not_found
 too_many_concurrent_aggregates
 too_many_entities_matched_refine_your_filters
+too_many_live_streams
 too_many_notification_streams
 too_many_polygons_max
 too_many_related_records_to_cascade
@@ -335,6 +349,7 @@ validation_failed
 version_not_found
 webhook_disabled_re_enable_it_patch_enabled_true_first
 webhook_not_found
+webhook_secret_unchanged
 webhook_token_not_found
 write_access_required
 zonal_stats_busy

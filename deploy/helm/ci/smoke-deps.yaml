@@ -11,8 +11,8 @@ spec:
     spec:
       containers:
         - name: postgis
-          image: ghcr.io/tlenenao/geostudio-postgis:v0.1.0
-          args: ["-c", "wal_level=logical"]
+          image: ghcr.io/tlenenao/geostudio-postgis:v0.2.0   # PG 16.16 : connaît output_plugin_libraries (vérifié, O08)
+          args: ["-c", "wal_level=logical", "-c", "output_plugin_libraries=wal2json,pgoutput,test_decoding"]
           env:
             - {name: POSTGRES_DB, value: gis}
             - {name: POSTGRES_USER, value: gis}

@@ -4,16 +4,22 @@ import { fr } from "./catalog.fr";
 // et tous les domaines sans que leur contenu entre dans le chemin de démarrage.
 import type { admin } from "./domains/admin";
 import type { automation } from "./domains/automation";
+import type { chart } from "./domains/chart";
+import type { integrations } from "./domains/integrations";
 import type { map } from "./domains/map";
 import type { misc } from "./domains/misc";
+import type { secrets } from "./domains/secrets";
 import type { widgets } from "./domains/widgets";
 
 export type MessageKey =
   | keyof typeof fr
   | keyof typeof admin
   | keyof typeof automation
+  | keyof typeof chart
+  | keyof typeof integrations
   | keyof typeof map
   | keyof typeof misc
+  | keyof typeof secrets
   | keyof typeof widgets;
 
 // Noyau (chemin de démarrage) + domaines enregistrés par leurs consommateurs

@@ -34,7 +34,7 @@ L'installeur demande d'abord **l'entrée réseau** (`INSTALL_INGRESS`) :
 | `tailscale` | aucun port ouvrable | un compte Tailscale, `TS_AUTHKEY` (Funnel) |
 
 Il génère ensuite les secrets forts (dont la clé du coffre), configure Keycloak, active les
-profils optionnels (`raster`, `routing`, `export`, `appexport`, `observability`) et les
+profils optionnels (`raster`, `routing`, `export`, `appexport`, `observability`, `antivirus`) et les
 **sauvegardes chiffrées**, puis écrit `COMPOSE_FILE` et `COMPOSE_PROFILES` dans `.env` : un
 `docker compose …` sans `-f` vise ensuite la même configuration. Variables non interactives :
 `INSTALL_YES=1`, `INSTALL_INGRESS`, `INSTALL_ACME_EMAIL`, `INSTALL_HTTP_BIND`,
@@ -80,7 +80,7 @@ Deux préréglages, choisis par `GEOSTUDIO_SIZE` (table unique : [`deploy/sizing
 | `standard` | 16 Go / 100 Go / 8 vCPU | 3 Go | 1,5 Go | 2 Go (4) | 2 Go | 1,5 Go | 512 Mo | 2,5 Go |
 
 Les plafonds couvrent les services lancés sans profil ; chaque profil ajouté coûte de la mémoire
-en plus (`raster` +1 Go, `export` +1 Go, `observability` ~1,5 Go, `routing` selon l'extrait OSM) :
+en plus (`raster` +1 Go, `export` +1 Go, `observability` ~1,5 Go, `antivirus` ~1,5 Go, `routing` selon l'extrait OSM) :
 en `mini`, au plus un profil lourd. Le préréglage fixe aussi `PG_SHARED_BUFFERS`,
 `PG_EFFECTIVE_CACHE_SIZE`, `PG_MAX_SLOT_WAL_KEEP_SIZE`, `CORE_WORKER_CONCURRENCY` et les `*_CPUS`.
 
@@ -106,6 +106,8 @@ mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'ab
 - **Standards OGC en lecture** (ADR 0033) : WFS 2.0, OGC API Tiles, WMS 1.3.0 et WMTS 1.0.0 sont actifs par défaut
   (`CORE_OWS_ENABLED`, `CORE_OWS_WMS_ENABLED`), y compris sous Helm. Rien n'est exposé tant qu'une collection n'est pas
   publiée (`owsEnabled`) ; pour tout éteindre, poser les deux variables à `false`.
+  Le WFS est en lecture seule : WFS-T est hors périmètre (ADR 0046), l'écriture passe par OGC API Features
+  Part 4 (`/v1/collections/{id}/items`).
 - **Montée de version** : [guide](montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
 - **Sauvegarde / restauration** : [runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md).

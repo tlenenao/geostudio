@@ -6,12 +6,14 @@ import { Button } from "../ui/kit/Button";
 import { ANALYTICS_AGGREGATES, aggregateNeedsP, DEFAULT_PERCENTILE } from "./aggregates";
 import { PercentileInput } from "./PercentileInput";
 import "../i18n/domains/admin";
+import "../i18n/domains/misc";
 import { Input } from "../ui/kit/Input";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 
 // Même regex et plafond que core DatasetPayload (REV-119).
 const METRIC_KEY = /^[a-z][A-Za-z0-9_]{0,63}$/;
 const MAX_METRICS = 50;
+const RATIO = "ratio";
 
 // Éditeur des métriques nommées d'un dataset : clé stable + agrégat + champ.
 // Pas de CEL libre (un seul moteur d'évaluation, cf. spec REV-119).
@@ -26,6 +28,9 @@ export function DatasetMetricsEditor({
 }) {
   const [newKey, setNewKey] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // DATA-13 : un ratio ne référence que des métriques simples (même règle que le cœur).
+  const simpleKeys = Object.keys(metrics).filter((k) => metrics[k].agg !== RATIO);
 
   function patch(key: string, changes: Partial<DatasetMetric>) {
     onChange({ ...metrics, [key]: { ...metrics[key], ...changes } });
@@ -65,7 +70,8 @@ export function DatasetMetricsEditor({
               patch(key, {
                 agg: e.target.value,
                 p: aggregateNeedsP(e.target.value) ? DEFAULT_PERCENTILE : null,
-                field: e.target.value === "count" ? null : m.field,
+                field: e.target.value === "count" || e.target.value === RATIO ? null : m.field,
+                ...(m.agg === RATIO ? { numerator: null, denominator: null } : {}),
               })
             }
           >
@@ -74,8 +80,26 @@ export function DatasetMetricsEditor({
                 {a.label}
               </option>
             ))}
+            <option value={RATIO}>{t("datasetRatio.agg")}</option>
           </NativeSelect>
-          {m.agg !== "count" && (
+          {m.agg === RATIO &&
+            (["numerator", "denominator"] as const).map((side) => (
+              <NativeSelect
+                key={side}
+                aria-label={t(`datasetRatio.${side}Aria`, { key })}
+                className="text-xs"
+                value={m[side] ?? ""}
+                onChange={(e) => patch(key, { [side]: e.target.value || null })}
+              >
+                <option value="">{t("datasetRatio.termPlaceholder")}</option>
+                {simpleKeys.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </NativeSelect>
+            ))}
+          {m.agg !== "count" && m.agg !== RATIO && (
             <NativeSelect
               aria-label={t("datasetMetrics.fieldAria", { key })}
               className="text-xs"

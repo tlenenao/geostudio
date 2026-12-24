@@ -38,9 +38,11 @@ import requests
 import shapely
 import shapely.errors
 import shapely.geometry
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
 from rasterio.enums import Resampling
 from rasterio.io import MemoryFile
+from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.pipelines.egress import EgressBlockedError, build_guarded_session
@@ -48,6 +50,7 @@ from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.sql_ident import quote_ident_duckdb as _qi
 from app.terrain3d.conversion import LOCAL_ONLY_GDAL
+from app.users.models import User
 
 MAX_FILE_BYTES = 256 * 1024 * 1024
 MAX_SOURCE_PIXELS = 100_000_000  # pixels déclarés de la source (bombe de décompression)
@@ -128,7 +131,7 @@ def _local_file(op: str, path: str, magic: Callable[[bytes], bool]) -> str:
     return real
 
 
-def _find_in_dir(op: str, root: str, pattern: re.Pattern, magic) -> str:
+def _find_in_dir(op: str, root: str, pattern: re.Pattern[str], magic) -> str:
     """Premier fichier (ordre alphabétique) du dossier produit dont le nom correspond ;
     liens symboliques et échappements hors du dossier ignorés."""
     _require_file_io(op)
@@ -202,7 +205,7 @@ def _bounded(op: str, fn: Callable[..., Any], *args: Any) -> Any:
 # --------------------------------------------------------------------------- raster -> cellules
 
 
-def _raster_frame(ds, bands: list[int], max_cells: int) -> pd.DataFrame:
+def _raster_frame(ds: Any, bands: list[int], max_cells: int) -> pd.DataFrame:
     if ds.width * ds.height > MAX_SOURCE_PIXELS:
         raise PipelineRuntimeError(
             f"source raster too large ({ds.width}x{ds.height} px, max {MAX_SOURCE_PIXELS})"
@@ -231,7 +234,7 @@ def _raster_frame(ds, bands: list[int], max_cells: int) -> pd.DataFrame:
     return pd.DataFrame(frame)
 
 
-def _srid_of(ds, fallback: int | None) -> int:
+def _srid_of(ds: Any, fallback: int | None) -> int:
     epsg = ds.crs.to_epsg() if ds.crs else None
     srid = epsg or fallback
     if srid is None:
@@ -279,7 +282,17 @@ def _to_geotiff(path: str, driver: str, open_path: str | None, srid: int | None,
 
 
 def _read_raster_item(
-    op, conn, session, user, view_name, p, real, driver, open_path, build=None, metadata=None
+    op: str,
+    conn: DuckDBPyConnection,
+    session: Session,
+    user: User,
+    view_name: str,
+    p: Any,
+    real,
+    driver,
+    open_path,
+    build=None,
+    metadata=None,
 ) -> int:
     """output=rasterItem : publie via app.raster.publish (mêmes gardes que les ops F1).
     `build` = (fonction, args) exécutée dans le fils borné avec le chemin du GeoTIFF à produire
@@ -324,7 +337,9 @@ def _read_raster_item(
     return 4326
 
 
-def _materialize_item(conn, view_name, item_id, w, h, n, srid, metadata=None) -> None:
+def _materialize_item(
+    conn: DuckDBPyConnection, view_name: str, item_id, w, h, n, srid, metadata=None
+) -> None:
     meta = "" if metadata is None else ", CAST(? AS VARCHAR) AS metadata"
     conn.execute(
         f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT CAST(? AS VARCHAR) AS item_id, "
@@ -334,7 +349,9 @@ def _materialize_item(conn, view_name, item_id, w, h, n, srid, metadata=None) ->
     )
 
 
-def _materialize(conn, frame: pd.DataFrame, view_name: str, geom: Literal["xy", "wkb"]) -> None:
+def _materialize(
+    conn: DuckDBPyConnection, frame: pd.DataFrame, view_name: str, geom: Literal["xy", "wkb"]
+) -> None:
     conn.register("_gdal_readers_tmp", frame)
     try:
         if geom == "xy":
@@ -461,13 +478,23 @@ class ReaderLandsat8Params(_ProductParams):
         return self
 
 
-def _finish(conn, view_name: str, result: tuple[pd.DataFrame, int]) -> int:
+def _finish(conn: DuckDBPyConnection, view_name: str, result: tuple[pd.DataFrame, int]) -> int:
     frame, srid = result
     _materialize(conn, frame, view_name, "xy")
     return srid
 
 
-def read_netcdf(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_netcdf(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     p = ReaderNetcdfParams.model_validate(params)
     real = _local_file("reader.netcdf", p.path, _magic_netcdf)
     open_path = f'NETCDF:"{real}":{p.variable}' if p.variable else None
@@ -482,7 +509,17 @@ def read_netcdf(conn, *, session, tenant_id, node_id, params, view_name, user, b
 
 
 def _simple(op: str, driver: str, magic):
-    def reader(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+    def reader(
+        conn: DuckDBPyConnection,
+        *,
+        session: Session,
+        tenant_id: str,
+        node_id: str,
+        params: dict[str, Any],
+        view_name: str,
+        user: User,
+        base_uri: str,
+    ) -> int:
         p = _FileRasterParams.model_validate(params)
         real = _local_file(op, p.path, magic)
         if p.output == "rasterItem":
@@ -510,7 +547,7 @@ def _legacy(p: ReaderSentinel2Params | ReaderLandsat8Params) -> bool:
     )  # fmt: skip
 
 
-def _root_file(op: str, root: str, pattern: re.Pattern) -> str | None:
+def _root_file(op: str, root: str, pattern: re.Pattern[str]) -> str | None:
     """Fichier de métadonnées à la racine du produit (pas de lien, taille bornée), ou None."""
     real_root = _check_path(op, root)
     for name in sorted(os.listdir(real_root)) if os.path.isdir(real_root) else []:
@@ -526,7 +563,7 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _s2_metadata(op: str, root: str) -> dict:
+def _s2_metadata(op: str, root: str) -> dict[str, Any]:
     """MTD_MSIL1C.xml / MTD_MSIL2A.xml : métadonnées utiles + quantification/décalages."""
     from defusedxml import ElementTree
 
@@ -537,7 +574,7 @@ def _s2_metadata(op: str, root: str) -> dict:
         tree = ElementTree.parse(path)
     except Exception as exc:  # noqa: BLE001 — XML hostile ou mal formé (defusedxml)
         raise PipelineRuntimeError(f"{op}: MTD illisible ({exc.__class__.__name__})") from exc
-    meta: dict = {"offsets": {}}
+    meta: dict[str, Any] = {"offsets": {}}
     keys = {"PRODUCT_TYPE": "product_type", "SPACECRAFT_NAME": "spacecraft",
             "PRODUCT_START_TIME": "sensing_time", "PROCESSING_BASELINE": "processing_baseline",
             "Cloud_Coverage_Assessment": "cloud_cover"}  # fmt: skip
@@ -552,7 +589,7 @@ def _s2_metadata(op: str, root: str) -> dict:
     return meta
 
 
-def _s2_scale(op: str, meta: dict, band: str) -> tuple[float, float]:
+def _s2_scale(op: str, meta: dict[str, Any], band: str) -> tuple[float, float]:
     q = meta.get("quantification")
     if not q:
         raise PipelineRuntimeError(f"{op}: réflectance demandée mais MTD sans quantification")
@@ -582,7 +619,7 @@ def _mtl(op: str, root: str) -> dict[str, dict[str, str]]:
     return groups
 
 
-def _mtl_value(groups: dict, key: str, prefer: tuple[str, ...] = ()) -> str | None:
+def _mtl_value(groups: dict[str, Any], key: str, prefer: tuple[str, ...] = ()) -> str | None:
     for g in prefer:
         if key in groups.get(g, {}):
             return groups[g][key]
@@ -592,7 +629,7 @@ def _mtl_value(groups: dict, key: str, prefer: tuple[str, ...] = ()) -> str | No
     return None
 
 
-def _l8_metadata(groups: dict) -> dict:
+def _l8_metadata(groups: dict[str, Any]) -> dict[str, Any]:
     out = {}
     for key, name in (("SPACECRAFT_ID", "spacecraft"), ("DATE_ACQUIRED", "date_acquired"),
                       ("SCENE_CENTER_TIME", "scene_center_time"), ("CLOUD_COVER", "cloud_cover"),
@@ -603,7 +640,7 @@ def _l8_metadata(groups: dict) -> dict:
     return out
 
 
-def _l8_scale(op: str, groups: dict, band: int, surface: bool) -> tuple[float, float]:
+def _l8_scale(op: str, groups: dict[str, Any], band: int, surface: bool) -> tuple[float, float]:
     if band in (10, 11):
         raise PipelineRuntimeError(f"{op}: pas de réflectance pour la bande thermique {band}")
     pref = ("LEVEL2_SURFACE_REFLECTANCE_PARAMETERS",) if surface else (
@@ -700,7 +737,18 @@ def _product_geotiff(layers, quality, mask_spec, srid, out):
     return w, h, len(cols), epsg
 
 
-def _read_product(op, conn, session, user, view_name, p, layers, quality, mask_spec, meta) -> int:
+def _read_product(
+    op: str,
+    conn: DuckDBPyConnection,
+    session: Session,
+    user: User,
+    view_name: str,
+    p: Any,
+    layers,
+    quality,
+    mask_spec,
+    meta,
+) -> int:
     if p.output == "rasterItem":
         build = (_product_geotiff, (layers, quality, mask_spec, p.srid))
         return _read_raster_item(op, conn, session, user, view_name, p, layers[0][1], None, None,
@@ -714,7 +762,17 @@ def _read_product(op, conn, session, user, view_name, p, layers, quality, mask_s
     return srid
 
 
-def read_sentinel2(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_sentinel2(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     op = "reader.sentinel2"
     p = ReaderSentinel2Params.model_validate(params)
 
@@ -748,7 +806,17 @@ def read_sentinel2(conn, *, session, tenant_id, node_id, params, view_name, user
     return _read_product(op, conn, session, user, view_name, p, layers, quality, mask, pub)
 
 
-def read_landsat8(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_landsat8(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     op = "reader.landsat8"
     p = ReaderLandsat8Params.model_validate(params)
 
@@ -812,7 +880,17 @@ def _read_osm(real: str, layer: str, max_features: int) -> pd.DataFrame:
     return out
 
 
-def read_osm(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_osm(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     p = ReaderOsmParams.model_validate(params)
     real = _local_file("reader.osm", p.path, _magic_osm)
     frame = _bounded("reader.osm", _read_osm, real, p.layer, p.maxFeatures)
@@ -842,7 +920,7 @@ class ReaderCityjsonParams(BaseModel):
     srid: int | None = Field(None, ge=1)
 
 
-def _surfaces(geom: dict) -> list:
+def _surfaces(geom: dict[str, Any]) -> list[Any]:
     t, b = geom.get("type"), geom.get("boundaries") or []
     if t in ("MultiSurface", "CompositeSurface"):
         return b
@@ -856,7 +934,9 @@ def _surfaces(geom: dict) -> list:
 _CITY_COLS = ["id", "type", "lod", "attributes", "min_z", "max_z", "error", "geometry"]
 
 
-def _city_object(obj: dict, verts: np.ndarray, lod: str | None, solid3d: bool = False) -> dict:
+def _city_object(
+    obj: dict[str, Any], verts: np.ndarray, lod: str | None, solid3d: bool = False
+) -> dict[str, Any]:
     """Une ligne par objet ; toute entrée dégénérée devient une erreur DE LIGNE (`error`)."""
     geoms = obj.get("geometry") or []
     if lod is not None:
@@ -937,7 +1017,17 @@ def _cityjson_frame(
     return pd.DataFrame(rows, columns=_CITY_COLS), srid
 
 
-def read_cityjson(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_cityjson(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     p = ReaderCityjsonParams.model_validate(params)
     op = "reader.cityjson"
     real = _local_file(op, p.path, lambda h: b"CityJSON" in h or b"cityjson" in h.lower())
@@ -952,7 +1042,7 @@ def read_cityjson(conn, *, session, tenant_id, node_id, params, view_name, user,
 # --------------------------------------------------------------------------- WMS / WCS
 
 
-def _fetch_image(op: str, url: str, query: dict | list[tuple[str, str]]) -> bytes:
+def _fetch_image(op: str, url: str, query: dict[str, Any] | list[tuple[str, str]]) -> bytes:
     if not re.match(r"^https?://", url, re.IGNORECASE):
         raise PipelineRuntimeError(f"{op}: URL http(s) requise")
     deadline = time.monotonic() + WEB_DEADLINE_S
@@ -997,7 +1087,7 @@ def _image_frame(op: str, body: bytes, bbox, srid: int, width: int, height: int)
         return _image_frame_open(op, body, driver, bbox, srid, width, height)
 
 
-def _image_frame_open(op, body, driver, bbox, srid, width, height):
+def _image_frame_open(op: str, body, driver, bbox, srid, width, height):
     with MemoryFile(body) as mem, rasterio.Env(**LOCAL_ONLY_GDAL), mem.open(driver=driver) as ds:
         if ds.width * ds.height > MAX_WEB_PIXELS:
             raise PipelineRuntimeError(f"{op}: image too large")
@@ -1050,7 +1140,17 @@ class ReaderWcsParams(_WebParams):
     version: Literal["1.0.0", "2.0.1"] = "1.0.0"
 
 
-def read_wms(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_wms(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     p = ReaderWmsParams.model_validate(params)
     minx, miny, maxx, maxy = p.bbox
     # WMS 1.3.0 : l'axe de l'EPSG:4326 est lat/lon.
@@ -1067,10 +1167,20 @@ def read_wms(conn, *, session, tenant_id, node_id, params, view_name, user, base
     return srid
 
 
-def read_wcs(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_wcs(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     p = ReaderWcsParams.model_validate(params)
     minx, miny, maxx, maxy = p.bbox
-    query: dict | list[tuple[str, str]]
+    query: dict[str, Any] | list[tuple[str, str]]
     if p.version == "1.0.0":
         query = {
             "service": "WCS", "version": "1.0.0", "request": "GetCoverage",
@@ -1119,7 +1229,7 @@ CONTRACTS: list[OperationContract] = [
     _c("reader.wms", ReaderWmsParams, "python", _PY),
     _c("reader.wcs", ReaderWcsParams, "python", _PY),
 ]
-READERS: dict[str, Callable] = {
+READERS: dict[str, Callable[..., Any]] = {
     "reader.netcdf": read_netcdf,
     "reader.erdasImagine": read_erdas,
     "reader.jpeg2000": read_jp2,
@@ -1131,4 +1241,4 @@ READERS: dict[str, Callable] = {
     "reader.wms": read_wms,
     "reader.wcs": read_wcs,
 }
-WRITERS: dict[str, Callable] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}

@@ -16,7 +16,7 @@ from app.errors import ApiError
 from app.items import repository as repo
 from app.items.schemas import ItemRead, ItemUpdatePatch
 from app.items.slug import InvalidSlugError, SlugCollisionError
-from app.roles.guards import require_privilege
+from app.roles.guards import has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.sharing import repository as sharing_repo
@@ -129,13 +129,25 @@ def update_item_service(
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
         raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
-    if not can(session, user_id=user.id, action="write", item=facts):
+    # REV-410 (S17) : modération — dépublier un item publié, et rien d'autre, sans en être
+    # propriétaire ni éditeur. Un item privé d'autrui reste invisible (404 ci-dessus).
+    can_write = can(session, user_id=user.id, action="write", item=facts)
+    moderation = (
+        not can_write
+        and facts.is_published
+        and patch.model_dump(exclude_none=True) == {"isPublished": False}
+        and has_privilege(session, user, Privilege.ADMIN_ITEMS_MODERATE.value)
+    )
+    if moderation:
+        extra_payload = {**(extra_payload or {}), "moderation": True}
+    elif not can_write:
         raise ApiError(
             403, ErrorCode.NOT_ALLOWED_TO_MODIFY_THIS_ITEM, "not allowed to modify this item"
         )
-    require_kind_privilege(session, user, facts)
-    if patch.isPublished is not None and patch.isPublished != facts.is_published:
-        require_publish_rights(session, user, facts)
+    else:
+        require_kind_privilege(session, user, facts)
+        if patch.isPublished is not None and patch.isPublished != facts.is_published:
+            require_publish_rights(session, user, facts)
     # ARC-05 : statut de contenu et catégories = gouvernance du catalogue.
     if patch.contentStatus is not None or patch.categories is not None:
         require_privilege(session, user, Privilege.CATALOG_MANAGE.value)

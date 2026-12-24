@@ -4,8 +4,27 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.catalog.metadata import validate_language_id, validate_license_id
+from app.input_model import LONG_TEXT_MAX_LENGTH, InputModel
 
 ContentStatus = Literal["none", "authoritative", "deprecated"]
+# REV-464 : types d'item écrits par le cœur — genres de config (configs.schemas.ConfigKind)
+# + items sans document (moissonnage `external`, `raster`). Un type hors liste lèverait à la
+# sérialisation : l'ajouter ici d'abord (le shell le reçoit via le schéma OpenAPI généré).
+ResourceType = Literal[
+    "app",
+    "dashboard",
+    "map",
+    "site",
+    "dataset",
+    "external",
+    "bookmark",
+    "pipeline",
+    "alert",
+    "report",
+    "tileset3d",
+    "terrain3d",
+    "raster",
+]
 
 
 class ItemPermissions(BaseModel):
@@ -27,7 +46,7 @@ class ItemPermissions(BaseModel):
 
 class ItemRead(BaseModel):
     pk: str
-    resourceType: str
+    resourceType: ResourceType
     slug: str | None = None
     title: str
     abstract: str
@@ -46,7 +65,7 @@ class ItemRead(BaseModel):
     language: str = "fr"
     contentStatus: ContentStatus = "none"
     categories: list[str] = []
-    bbox: list[float] | None = None
+    bbox: tuple[float, float, float, float] | None = None
     permissions: ItemPermissions
 
 
@@ -78,9 +97,9 @@ class ItemFacets(BaseModel):
     statuses: list[StatusFacet] = []
 
 
-class ItemUpdatePatch(BaseModel):
+class ItemUpdatePatch(InputModel):
     title: str | None = None
-    abstract: str | None = None
+    abstract: str | None = Field(default=None, max_length=LONG_TEXT_MAX_LENGTH)
     keywords: list[str] | None = None
     isPublished: bool | None = Field(default=None)
     slug: str | None = None

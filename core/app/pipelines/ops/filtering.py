@@ -5,10 +5,12 @@ Le modèle de pipeline n'a pas de ports de sortie nommés (une arête part d'un 
 port) : le « passed/failed » de FME se modélise par deux nœuds `testFilter` aux mêmes tests,
 l'un `output="passed"`, l'autre `output="failed"` — ils partitionnent l'entrée."""
 
-from typing import Literal
+from typing import Any, Literal
 
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field
 
+from app.analytics.duckdb_conn import fetch_row
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ordering import STABLE_SRC, Order, OrderArg, numbered, stable_order
@@ -64,7 +66,9 @@ class TransformNeighborFinderParams(BaseModel):
     )
 
 
-def execute_test_filter(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_test_filter(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformTestFilterParams.model_validate(params)
     for t in p.tests:
         validate_bounded_expr(conn, t)
@@ -77,7 +81,7 @@ def execute_test_filter(conn, *, input_view: str, view_name: str, params: dict) 
 
 
 def compile_sampler(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -118,11 +122,13 @@ def compile_sampler(
 NEIGHBOR_FINDER_MAX_ROWS_WITHOUT_DISTANCE = 5_000
 
 
-def pre_check_neighbor_finder(conn, *, input_view: str, params: dict) -> None:
+def pre_check_neighbor_finder(
+    conn: DuckDBPyConnection, *, input_view: str, params: dict[str, Any]
+) -> None:
     p = TransformNeighborFinderParams.model_validate(params)
     if p.maxDistance is not None:
         return
-    (n,) = conn.execute(f"SELECT count(*) FROM {_qi(input_view)}").fetchone()
+    (n,) = fetch_row(conn, f"SELECT count(*) FROM {_qi(input_view)}")
     if n > NEIGHBOR_FINDER_MAX_ROWS_WITHOUT_DISTANCE:
         raise PipelineRuntimeError(
             f"transform.neighborFinder : {n} lignes sans maxDistance "
@@ -131,7 +137,7 @@ def pre_check_neighbor_finder(conn, *, input_view: str, params: dict) -> None:
 
 
 def compile_neighbor_finder(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,

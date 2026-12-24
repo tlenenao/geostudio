@@ -3,6 +3,10 @@
 en FTPS explicite (certificats de test : bundle.pem dans SSL_CERT_FILE). Gardes exercées : TLS
 exigé par le serveur (clair refusé), egress FTPS, portée `baseUrl` du secret."""
 
+import ftplib
+import io
+import ssl
+
 import httpx
 import pytest
 
@@ -115,12 +119,38 @@ def _read(rs_session, rs_tenant, rs_user, duck):
     )
 
 
-def test_ftps_write_then_read_round_trip(rs_session, rs_tenant, rs_user, duck, loopback_egress):
+def _ftps():
+    """Accès FTPS direct (hors op) : prépare ou vérifie un fichier indépendamment de l'op testée."""
+    ftp = ftplib.FTP_TLS(context=ssl.create_default_context())  # SSL_CERT_FILE = bundle de test
+    ftp.connect("localhost", 21)
+    ftp.login("gs", "gs")
+    ftp.prot_p()
+    return ftp
+
+
+def test_ftps_writer_uploads_and_replaces(rs_session, rs_tenant, rs_user, duck, loopback_egress):
     real_url("ftps")
     _ftp_secret(rs_session, rs_tenant, rs_user)
     _write(rs_session, rs_tenant, rs_user, duck)
     _write(rs_session, rs_tenant, rs_user, duck)  # rejeu idempotent : remplace, ne tronque pas
-    _read(rs_session, rs_tenant, rs_user, duck)
+    buf = io.BytesIO()
+    with _ftps() as ftp:
+        ftp.retrbinary("RETR /towns.csv", buf.write)
+        ftp.delete("/towns.csv")
+    lines = buf.getvalue().decode().splitlines()
+    assert lines[0].replace('"', "") == "id,name" and len(lines) == 3
+
+
+def test_ftps_reader_reads_a_seeded_file(rs_session, rs_tenant, rs_user, duck, loopback_egress):
+    real_url("ftps")
+    with _ftps() as ftp:
+        ftp.storbinary("STOR /towns.csv", io.BytesIO(b"id,name\n1,Nord\n2,Sud\n"))
+    _ftp_secret(rs_session, rs_tenant, rs_user)
+    try:
+        _read(rs_session, rs_tenant, rs_user, duck)
+    finally:
+        with _ftps() as ftp:
+            ftp.delete("/towns.csv")
     rows = duck.execute("SELECT CAST(id AS INT), name FROM out ORDER BY 1").fetchall()
     assert rows == [(1, "Nord"), (2, "Sud")]
 

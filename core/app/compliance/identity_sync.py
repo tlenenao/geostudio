@@ -23,10 +23,17 @@ from app.users.models import User
 logger = logging.getLogger(__name__)
 CLIENT_ID = "geostudio-identity-sync"
 PAGE = 500
+# REV-459 : borne de pagination (200 000 comptes désactivés) ; au-delà le tick échoue
+# plutôt que de boucler, ou de réactiver à tort sur une liste tronquée.
+MAX_PAGES = 400
 _CERTS = "/protocol/openid-connect/certs"
 # Utilisateur technique d'un client à compte de service : jamais un compte GeoStudio.
 _SERVICE_ACCOUNT_PREFIX = "service-account-"
 _warned_last_admins: set[str] = set()
+
+
+class IdentitySyncError(RuntimeError):
+    pass
 
 
 def realm_base_from_jwks(jwks_url: str) -> str | None:
@@ -51,8 +58,8 @@ def fetch_admin_token(client: httpx.Client, realm_base: str, secret: str) -> str
 def fetch_disabled_subs(client: httpx.Client, realm_base: str, token: str) -> set[str]:
     headers = {"Authorization": f"Bearer {token}"}
     disabled: set[str] = set()
-    first = 0
-    while True:
+    for page_number in range(MAX_PAGES):
+        first = page_number * PAGE
         response = client.get(
             f"{_admin_base(realm_base)}/users",
             params={"enabled": "false", "briefRepresentation": "true", "first": first, "max": PAGE},
@@ -69,7 +76,7 @@ def fetch_disabled_subs(client: httpx.Client, realm_base: str, token: str) -> se
         }
         if len(page) < PAGE:
             return disabled
-        first += PAGE
+    raise IdentitySyncError(f"plus de {MAX_PAGES * PAGE} comptes désactivés dans Keycloak")
 
 
 def fetch_deleted_subs(

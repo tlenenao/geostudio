@@ -21,7 +21,8 @@ entrée utilisateur, seulement de cette constante Python, donc son
 interpolation directe dans SET LOCAL ROLE (qui n'accepte pas de paramètre
 lié) ne présente aucun risque d'injection."""
 
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -29,6 +30,9 @@ from sqlalchemy.orm import Session
 
 from app.settings import get_settings
 from app.sharing.geo_limits import GeoLimits, set_geo_limits_guc
+
+# Fabrique de scope RLS injectée dans les routes (`get_rls_scope`, surchargée en test).
+RlsScope = Callable[..., AbstractContextManager[None]]
 
 
 @contextmanager
@@ -38,7 +42,7 @@ def rls_scope(
     *,
     masked: bool = False,
     geo_limits: GeoLimits | None = None,
-):
+) -> Iterator[None]:
     """`geo_limits` (GAP-27, REV-121) : limites géographiques de l'appelant par
     table (app.sharing.geo_limits.resolve_geo_limits), consommées par la policy
     RESTRICTIVE `geo_limit`. None/{} = aucune limite. Les routes ne l'écrivent
@@ -67,6 +71,9 @@ def rls_scope(
         session.info.pop("geo_limits", None)
         try:
             session.execute(text("RESET ROLE"))
+            # REV-455 : la RLS des collections est forcée ; hors scope, le code système ne doit
+            # pas hériter des limites géographiques de l'appelant (même transaction).
+            session.execute(text("SELECT set_config('app.geo_limits', '', true)"))
             if timeout_ms > 0:
                 session.execute(
                     text("SELECT set_config('statement_timeout', :v, true)"),

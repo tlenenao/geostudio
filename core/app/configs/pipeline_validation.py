@@ -148,7 +148,13 @@ def validate_pipeline_payload(session: Session, config: BuilderConfig, *, user: 
     _check_topology(payload.nodes, payload.edges)
 
     for node in payload.nodes:
-        validator = _node_validators.get(node.op)
-        if validator is None:
-            raise ApiError(422, ErrorCode.UNKNOWN_OP, f"unknown op '{node.op}'")
-        validator(session, node, payload.edges, user)
+        validate_node(session, node, payload.edges, user)
+
+
+def validate_node(
+    session: Session, node: PipelineNode, edges: list[PipelineEdge], user: User
+) -> None:
+    validator = _node_validators.get(node.op)
+    if validator is None:
+        raise ApiError(422, ErrorCode.UNKNOWN_OP, f"unknown op '{node.op}'")
+    validator(session, node, edges, user)

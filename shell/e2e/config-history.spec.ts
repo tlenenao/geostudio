@@ -22,3 +22,18 @@ test("restaurer une version antérieure depuis le builder d'app", async ({ page 
   // L'undo est vidé : la restauration n'est pas annulable localement.
   await expect(page.getByRole("button", { name: "Annuler" })).toBeDisabled();
 });
+
+test("F04 : comparer une version antérieure à la courante, sans la restaurer", async ({ page }) => {
+  await mockCore(page);
+  await page.goto("/apps/1/edit");
+
+  await page.getByRole("button", { name: "Comparer" }).click();
+
+  const diff = page.getByRole("region", { name: /Version 1 → version courante \(2\)/ });
+  await expect(diff).toContainText("layout.items[0].props.text");
+  await expect(diff).toContainText('"Titre version 1"');
+  await expect(diff).toContainText('"Titre version 2"');
+
+  await diff.getByRole("button", { name: "Fermer la comparaison" }).click();
+  await expect(diff).toBeHidden();
+});

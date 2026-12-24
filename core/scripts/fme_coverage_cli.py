@@ -40,13 +40,10 @@ _VALID_STATUSES = {
     "implemented",
     "planned_gdal",
     "planned_pdal",
-    "planned_otb",
     "planned_rust",
     "qgis_frozen",
-    "license_blocked",
     "capability_removed",
     "out_of_scope",
-    "unknown",
 }
 
 

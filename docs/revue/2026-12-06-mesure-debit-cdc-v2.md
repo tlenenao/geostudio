@@ -171,3 +171,54 @@ dernier XLogData a été acquitté explicitement, ce qui n'arrive jamais quand c
 une table non suivie. Preuve sur flux réel :
 `test_cdc_consumer_postgis.py::test_idle_ack_advances_the_slot_past_an_untracked_write`
 (rouge si la branche d'acquittement est désactivée).
+
+## Bout en bout jusqu'au lac (O05, 2026-12-23)
+
+Mode `e2e` du même script : le vrai chemin du worker (`CdcBufferManager`, seuil de flush
+`FLUSH_MAX_ROWS = 500`, `app.cdc.main._write_and_upload` = GeoParquet puis envoi S3, flush
+final comme `run()`), sur une table `(id integer PK, v text, geom geometry(Point,4326))`. Le lac
+est **relu** après coup (téléchargement de chaque objet, lecture Parquet) : le script échoue si
+une ligne manque ou est en double. Test : `core/tests/test_measure_cdc_e2e.py` (1 200 lignes,
+3 fichiers attendus ; rouge si le flush final est retiré).
+
+- Machine : la même (Ryzen 7 7435HS, 8 cœurs, 15 Gio, WSL2), sous charge d'autres couloirs.
+- PostgreSQL 16.16 (`geostudio-postgis-ci:latest`, conteneur jetable `gs-plan-J-pg`,
+  `wal_level=logical`) ; MinIO `ghcr.io/tlenenao/geostudio-minio:edge` jetable (`gs-plan-J-minio`),
+  bucket créé puis vidé et supprimé par le script ; slot dédié supprimé en fin de run
+  (`pg_replication_slots` vide vérifié).
+
+Commande :
+
+```
+cd core && CORE_TEST_DATABASE_URL=postgresql+psycopg://gis:gis@localhost:5460/gis_test \
+  CORE_ENV=development CORE_SECRETS_MASTER_KEY=<clé de test de ci.yml> DATABASE_URL=<idem> \
+  S3_ENDPOINT_URL=http://localhost:5461 S3_ACCESS_KEY=… S3_SECRET_KEY=… \
+  uv run python scripts/measure_cdc_consumer_throughput.py 100000 --mode e2e --slot gs_plan_j_o05_slot
+```
+
+| N | run | consommation | dont flush (Parquet + S3) | fichiers | débit bout en bout |
+|---|---|---|---|---|---|
+| 10^5 | 1 | 6,332 s | 4,397 s | 200 | 15 794 lignes/s |
+| 10^5 | 2 | 7,478 s | 5,683 s | 200 | 13 373 lignes/s |
+| 10^5 | 3 | 7,482 s | 5,925 s | 200 | 13 366 lignes/s |
+| 10^6 | 1 | 82,670 s | 64,943 s | 2 000 | 12 096 lignes/s |
+
+Lac relu à chaque run : aucune perte, aucun doublon.
+
+### Constat
+
+- Médiane 10^5 : **13 373 lignes/s** de bout en bout ; linéaire jusqu'à 10^6 (12 096 lignes/s).
+  Un arriéré de 10^5 lignes (gros import) est versé au lac en ~7 s.
+- Le flush synchrone (GeoParquet + envoi S3) prend **~75 %** du temps : c'est le goulot, pas le
+  settle de 100 ms. Un flush de 500 lignes coûte ~25-30 ms.
+- Effet de bord mesuré : **un fichier Parquet par tranche de 500 lignes** (200 fichiers pour
+  10^5 lignes). Sans conséquence sur la justesse (la compaction les fusionne), mais c'est le
+  premier levier si le débit devenait insuffisant : relever `FLUSH_MAX_ROWS` pour un arriéré
+  (moins de fichiers, moins d'allers-retours S3). Non fait : rien ne l'exige à ce débit.
+
+### Limites
+
+- Arriéré vidangé (écritures puis consommation), pas un écrivain concurrent.
+- MinIO local (latence réseau quasi nulle) : un S3 distant allongera surtout la part du flush.
+- Pas mesuré dans le conteneur `cdc-worker` de la stack compose complète : même code et même
+  chemin (`_write_and_upload`), mais process hors conteneur.

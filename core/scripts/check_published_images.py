@@ -36,6 +36,13 @@ def release_images() -> list[str]:
     return [entry["image"] for entry in matrix]
 
 
+def release_platforms() -> dict[str, set[str]]:
+    """Plateformes déclarées par image dans la matrice (R02 : arm64 vérifié, pas supposé)."""
+    doc = yaml.safe_load(BUILD_AND_PUSH.read_text())
+    matrix = doc["jobs"]["build-and-push"]["strategy"]["matrix"]["include"]
+    return {entry["image"]: set(entry["platforms"].split(",")) for entry in matrix}
+
+
 def _fetch_token(image: str) -> str:
     url = f"https://ghcr.io/token?service=ghcr.io&scope=repository:{OWNER}/{image}:pull"
     request = urllib.request.Request(url)  # noqa: S310
@@ -114,16 +121,85 @@ def cosign_verify(image: str, digest: str) -> bool:
     return result.returncode == 0
 
 
+def _attestation_verify(image: str, digest: str, predicate_type: str) -> bool:
+    """Attestation `predicate_type` émise par ce dépôt pour ce digest (exige `gh` et un jeton
+    GH_TOKEN/GITHUB_TOKEN avec `attestations: read`)."""
+    result = subprocess.run(  # noqa: S603
+        [
+            "gh",
+            "attestation",
+            "verify",
+            f"oci://ghcr.io/{OWNER}/{image}@{digest}",
+            "--repo",
+            f"{OWNER}/geostudio",
+            "--predicate-type",
+            predicate_type,
+        ],
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def provenance_verify(image: str, digest: str) -> bool:
+    """M01 : provenance SLSA v1."""
+    return _attestation_verify(image, digest, "https://slsa.dev/provenance/v1")
+
+
+def sbom_verify(image: str, digest: str) -> bool:
+    """M02 : SBOM CycloneDX (type de prédicat posé par actions/attest, src/sbom.ts)."""
+    return _attestation_verify(image, digest, "https://cyclonedx.org/bom")
+
+
 def check_signatures(
-    images: list[str], tag: str, *, resolver=resolve_digest, verifier=cosign_verify
+    images: list[str], tag: str, *, resolver=None, verifier=cosign_verify
 ) -> list[str]:
     """Images dont la signature est invalide ; vérifiée par digest, jamais par tag.
     Un digest introuvable compte comme non signé."""
+    resolver = resolver or resolve_digest
     bad = []
     for image in images:
         digest = resolver(image, tag)
         if not digest or not verifier(image, digest):
             bad.append(image)
+    return bad
+
+
+def platforms_of_index(index: dict) -> set[str]:
+    """`os/arch` d'un index multi-arch, sans les attestations buildx (`unknown/unknown`)."""
+    return {
+        f"{m['platform']['os']}/{m['platform']['architecture']}"
+        for m in index.get("manifests", [])
+        if m.get("platform", {}).get("os", "unknown") != "unknown"
+    }
+
+
+def published_platforms(image: str, tag: str) -> set[str]:
+    try:
+        token = _fetch_token(image)
+        request = urllib.request.Request(  # noqa: S310
+            f"https://ghcr.io/v2/{OWNER}/{image}/manifests/{tag}",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.oci.image.index.v1+json, "
+                "application/vnd.docker.distribution.manifest.list.v2+json",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=10) as resp:  # noqa: S310
+            return platforms_of_index(json.load(resp))
+    except (urllib.error.URLError, KeyError, json.JSONDecodeError):
+        return set()
+
+
+def check_platforms(
+    expected: dict[str, set[str]], tag: str, *, fetcher=published_platforms
+) -> list[str]:
+    """Images publiées sans toutes leurs plateformes déclarées, avec celles qui manquent."""
+    bad = []
+    for image, want in expected.items():
+        missing = want - fetcher(image, tag)
+        if missing:
+            bad.append(f"{image} ({', '.join(sorted(missing))})")
     return bad
 
 
@@ -139,10 +215,20 @@ def main() -> int:
         action="store_true",
         help="Vérifie aussi la signature cosign keyless de chaque image (ADR 0014)",
     )
+    parser.add_argument(
+        "--verify-provenance",
+        action="store_true",
+        help="Vérifie aussi l'attestation de provenance SLSA de chaque image (M01)",
+    )
+    parser.add_argument(
+        "--verify-sbom",
+        action="store_true",
+        help="Vérifie aussi l'attestation SBOM CycloneDX de chaque image (M02, release seulement)",
+    )
     args = parser.parse_args()
 
     images = release_images()
-    missing = check_all(images, args.tag)
+    missing = check_all(images, args.tag, checker=image_exists)
 
     if missing:
         print(
@@ -154,6 +240,16 @@ def main() -> int:
 
     print(f"✓ Les {len(images)} images existent sous le tag '{args.tag}'.")
 
+    incomplete = check_platforms(release_platforms(), args.tag)
+    if incomplete:
+        print(
+            f"✗ {len(incomplete)}/{len(images)} image(s) sans toutes les plateformes "
+            f"déclarées sous le tag '{args.tag}' : {'; '.join(incomplete)}",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"✓ Les {len(images)} images portent toutes leurs plateformes déclarées.")
+
     if args.verify_signatures:
         unsigned = check_signatures(images, args.tag)
         if unsigned:
@@ -164,6 +260,28 @@ def main() -> int:
             )
             return 1
         print(f"✓ Les {len(images)} images portent une signature cosign valide.")
+
+    if args.verify_provenance:
+        bad = check_signatures(images, args.tag, verifier=provenance_verify)
+        if bad:
+            print(
+                f"✗ {len(bad)}/{len(images)} image(s) sans provenance SLSA valide sous le tag "
+                f"'{args.tag}' : {', '.join(bad)}",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"✓ Les {len(images)} images portent une provenance SLSA valide.")
+
+    if args.verify_sbom:
+        bad = check_signatures(images, args.tag, verifier=sbom_verify)
+        if bad:
+            print(
+                f"✗ {len(bad)}/{len(images)} image(s) sans SBOM CycloneDX attesté sous le tag "
+                f"'{args.tag}' : {', '.join(bad)}",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"✓ Les {len(images)} images portent un SBOM CycloneDX attesté.")
     return 0
 
 

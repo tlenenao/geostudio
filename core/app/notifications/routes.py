@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import cast
+
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 
+from app import sse
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
+from app.items.schemas import ResourceType
 from app.notifications import stream
 from app.notifications.models import Notification
 from app.notifications.repository import (
@@ -19,10 +23,12 @@ from app.notifications.repository import (
     set_notification_preference,
 )
 from app.notifications.schemas import (
+    NotificationKind,
     NotificationPage,
     NotificationPreferencePatch,
     NotificationPreferenceRead,
     NotificationRead,
+    NotificationStatus,
     UnreadCount,
 )
 from app.users.models import User
@@ -35,10 +41,10 @@ _VALID_PREFERENCE_VALUES = {"all", "failures_only", "none"}
 def _notification_json(notification: Notification) -> NotificationRead:
     return NotificationRead(
         id=notification.id,
-        kind=notification.kind,
-        status=notification.status,
+        kind=cast(NotificationKind, notification.kind),
+        status=cast(NotificationStatus, notification.status),
         itemId=notification.item_id,
-        itemResourceType=notification.item_resource_type,
+        itemResourceType=cast(ResourceType | None, notification.item_resource_type),
         itemTitle=notification.item_title,
         errorMessage=notification.error_message,
         createdAt=notification.created_at.isoformat(),
@@ -83,7 +89,7 @@ def get_notifications_stream(request: Request, user: User = Depends(get_current_
     return StreamingResponse(
         stream.event_stream(request, user.tenant_id, user.id),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers=sse.SSE_HEADERS,
     )
 
 

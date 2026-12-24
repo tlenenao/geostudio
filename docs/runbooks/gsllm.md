@@ -52,6 +52,14 @@ Checklist de mise en service :
 Ordre conseillé : secrets, portes, `GSLLM_DATA_USE_ACCEPTED`, étiquettes, `GSLLM_ENABLED=true`, **sept jours en
 dry-run** (`GSLLM_PUBLISH` absent), jugement de la précision, puis `GSLLM_PUBLISH=true`.
 
+Fin du dry-run (G01, puis G02) : depuis le worktree d'état (cf. « Lecture quotidienne »),
+`python3 -m gsllm --state "$state" report`. Il donne les jours observés (depuis le premier constat), les appels
+ok/échec par fournisseur, les constats acceptés sur jugés (triage exclu) et la décision : `GSLLM_PUBLISH=true`
+seulement après **7 jours**, **≥ 20 constats jugés** et **≥ 50 % acceptés**, sinon ajuster le panel ou continuer à
+juger. Le contrôle « coût zéro » est structurel (code 1 si un fournisseur appelé est inconnu, désactivé ou sans porte
+économique) : la preuve reste la console de facturation de chaque fournisseur appelé, à relever par Tanguy (montant
+dû = 0) le même jour.
+
 Remise à zéro de Gemini : `reset_hour_utc = 8` vaut minuit heure du Pacifique en hiver (PST) ; en été (PDT) Google
 remet le quota à 07:00 UTC. Le registre local remet alors à zéro une heure **après** Google : la route reste fermée
 une heure de trop, jamais ouverte trop tôt (écart sûr, pas à corriger).
@@ -81,6 +89,12 @@ python3 -m gsllm --state "$state" findings list --status confirmed
 c'est l'état vu depuis ce poste, pas celui du workflow (les budgets et blocages, eux, viennent de l'état). Les noms
 de fichiers d'état sont ceux de la branche (`ledger.json`, `queue.json`, `perf.json`, `coverage.json`,
 `findings.json`). `findings list` masque les issues triées (`kind = triage`, jamais publiables) ; `--all` les montre.
+
+Tableau de bord (G03) : `python3 -m gsllm --state "$state" dashboard --out ../../docs/revue/gsllm-tableau-de-bord.md`
+régénère la page des quotas (utilisé/limite, remise, appels, précision, blocage), du bilan du dry-run et des constats
+publiables (`confirmed`, `single-family`) ou jugés ; les `unverified` et le triage sont comptés, jamais listés
+(la page est un canal de publication, ADR 0041). Elle ne lit que l'état (aucune variable d'environnement, aucun réseau) : à régénérer et committer sur `dev`
+au fil des jugements, jamais à éditer à la main.
 
 ## Que faire d'un constat
 
@@ -115,6 +129,29 @@ l'ancienne chez le fournisseur, puis `python3 -m gsllm status` (la route doit ê
 commit) : 1) `gh variable set GSLLM_ENABLED --body false` ; 2) révoquer la clé chez le fournisseur sans attendre ;
 3) chercher l'exposition (`gh run list`, issues, résumés de job) et la supprimer ; 4) nouvelle clé, `gh secret set` ;
 5) `GSLLM_ENABLED=true`. Une clé dans l'historique git est considérée compromise à jamais (cf. SEC-01).
+
+## Revue trimestrielle des clés
+
+Chaque trimestre (avant le 31 mars, 30 juin, 30 septembre, 31 décembre), Tanguy, par clé de fournisseur actif :
+
+1. tourne la clé (procédure « Rotation » ci-dessus : nouvelle clé sur le même compte, `gh secret set`, révocation de
+   l'ancienne, route `prête` dans `status`) ;
+2. vérifie dans la console du fournisseur qu'aucune autre clé active ne traîne et que le montant dû est 0 ;
+3. revérifie l'offre gratuite (porte économique) et la politique `data_use` du manifeste : si l'une a changé,
+   `enabled = false` dans le manifeste jusqu'à décision ;
+4. met à jour la ligne ci-dessous (date ISO, jamais la valeur de la clé) et la commit sur `dev`.
+
+Journal (un test, `tools/gsllm/tests/test_runbook.py`, exige une ligne par fournisseur `enabled = true`, et aucune
+autre) :
+
+| Clé | Fournisseur | Dernière rotation | Prochaine revue |
+|---|---|---|---|
+| `GROQ_API_KEY` | `groq` | aucune consignée | 2027-03-31 |
+| `GEMINI_API_KEY` | `gemini` | aucune consignée | 2027-03-31 |
+| `NVIDIA_API_KEY` | `nvidia` | aucune consignée | 2027-03-31 |
+| `CLOUDFLARE_API_KEY` | `cloudflare` | aucune consignée | 2027-03-31 |
+
+`CLOUDFLARE_ACCOUNT_ID` n'est pas un secret de connexion : il ne tourne pas, seule `CLOUDFLARE_API_KEY` tourne.
 
 ## Premier vrai run : à vérifier (Task 16)
 

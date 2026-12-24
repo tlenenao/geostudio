@@ -22,11 +22,11 @@ describe("configSchema", () => {
     ]);
   });
 
-  it("chart widget's configSchema covers all 15 scalar props", () => {
+  it("chart widget's configSchema covers all 20 scalar props", () => {
     _resetRegistry();
     registerBuiltinWidgets();
     const chart = listWidgets().find((w) => w.type === "chart");
-    expect(chart?.configSchema).toHaveLength(15);
+    expect(chart?.configSchema).toHaveLength(20);
     expect(chart?.configSchema?.map((p) => p.name)).toContain("chartType");
   });
 

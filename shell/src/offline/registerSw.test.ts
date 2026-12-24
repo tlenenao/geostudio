@@ -61,3 +61,68 @@ test("mise à jour en attente : annoncée ; apply() demande SKIP_WAITING et rech
   swListeners.controllerchange();
   expect(reload).toHaveBeenCalled();
 });
+
+// Q09 : branches updatefound/statechange, page pas encore chargée, refus d'enregistrement.
+test("updatefound : annonce seulement l'installation achevée alors qu'un contrôleur existe", async () => {
+  const { reg } = fakeSw({ controller: true });
+  vi.stubEnv("PROD", true);
+  const onUpdate = vi.fn();
+  registerServiceWorker(onUpdate);
+  await flush();
+  const worker = {
+    state: "installing",
+    handler: () => {},
+    addEventListener(_n: string, h: () => void) {
+      this.handler = h;
+    },
+  };
+  reg.installing = worker;
+  reg.listeners.updatefound();
+  worker.handler(); // encore « installing »
+  expect(onUpdate).not.toHaveBeenCalled();
+  worker.state = "installed";
+  worker.handler();
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  reg.installing = null;
+  reg.listeners.updatefound(); // aucun worker en installation : rien
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+});
+
+test("page pas encore chargée : enregistré au load ; un refus d'enregistrement est silencieux", async () => {
+  const { container } = fakeSw({ controller: false });
+  container.register.mockRejectedValue(new Error("insecure"));
+  vi.stubEnv("PROD", true);
+  vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+  registerServiceWorker(vi.fn());
+  expect(container.register).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event("load"));
+  await flush();
+  expect(container.register).toHaveBeenCalledWith("/sw.js");
+  vi.restoreAllMocks();
+});
+
+test("navigateur sans service worker : rien n'est tenté", () => {
+  vi.stubGlobal("navigator", {});
+  vi.stubEnv("PROD", true);
+  expect(() => registerServiceWorker(vi.fn())).not.toThrow();
+});
+
+test("F08 : un onglet resté ouvert revérifie la version quand il redevient visible", async () => {
+  const { reg } = fakeSw({ controller: true });
+  const update = vi.fn().mockResolvedValue(undefined);
+  Object.assign(reg, { update });
+  vi.stubEnv("PROD", true);
+  const docListeners: Record<string, () => void> = {};
+  vi.stubGlobal("document", {
+    readyState: "complete",
+    visibilityState: "hidden",
+    addEventListener: (n: string, h: () => void) => void (docListeners[n] = h),
+  });
+  registerServiceWorker(vi.fn());
+  await flush();
+  docListeners.visibilitychange();
+  expect(update).not.toHaveBeenCalled(); // caché : rien
+  (document as { visibilityState: string }).visibilityState = "visible";
+  docListeners.visibilitychange();
+  expect(update).toHaveBeenCalledTimes(1);
+});

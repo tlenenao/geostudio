@@ -7,6 +7,7 @@ import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { GeoLimitsSection } from "./GeoLimitsSection";
+import { shareGroupsPayload } from "./sharePayload";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
@@ -40,9 +41,7 @@ export function CollectionSharePanel({
   }, [sharingQuery.data]);
 
   async function submit() {
-    const groups = Object.entries(roles)
-      .filter(([, role]) => role)
-      .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
+    const groups = shareGroupsPayload(roles, sharingQuery.data?.groups);
     try {
       await setSharing.mutateAsync({ public: isPublic, groups });
       onClose();

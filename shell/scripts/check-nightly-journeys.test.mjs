@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { nightlyViolations } from "./check-nightly-journeys.mjs";
+import { nightlyViolations, unclassifiedDirs } from "./check-nightly-journeys.mjs";
 
 const all = Array.from({ length: 10 }, (_, i) => `e2e/journeys/j0${i}/a.spec.ts`);
 
@@ -49,4 +49,21 @@ test("run-suite --specs-file refuse une spec hors des dossiers PARALLEL/SERIAL",
   rmSync(dir, { recursive: true });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /j99\/x\.spec\.ts hors des dossiers PARALLEL\/SERIAL/);
+});
+
+test("un dossier de parcours absent de PARALLEL/SERIAL est signalé (REV-468)", () => {
+  const suite = 'PARALLEL="j01 j02"\nSERIAL="j08"\n';
+  assert.deepEqual(unclassifiedDirs(["j01", "j08"], suite), []);
+  assert.deepEqual(unclassifiedDirs(["j01", "j14", "j08"], suite), [
+    "e2e/journeys/j14 : absent de PARALLEL/SERIAL (scripts/audit/run-suite.sh), jamais rejoué",
+  ]);
+});
+
+test("tous les dossiers de parcours du dépôt sont classés dans run-suite.sh", () => {
+  const r = spawnSync(
+    "node",
+    [fileURLToPath(new URL("./check-nightly-journeys.mjs", import.meta.url))],
+    { encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stderr);
 });

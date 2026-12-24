@@ -10,11 +10,7 @@ from app.audit.models import AuditLog
 from app.geocoding.egress import EgressBlockedError
 from app.geocoding.provider import GeocodeResult
 from app.ratelimit.limiter import _BUDGETS
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 
 class _Stub:
@@ -37,7 +33,7 @@ def test_returns_label_lon_lat(app_client, monkeypatch):
     _use(monkeypatch, stub)
     with app_client:
         result = call_tool(app_client, "geocode", {"query": "tulle", "limit": 3})
-    assert result == {"results": [{"label": "Tulle", "lon": 1.77, "lat": 45.26}]}
+    assert result == {"results": [{"label": "Tulle", "lon": 1.77, "lat": 45.26, "score": None}]}
     assert stub.calls == [("tulle", 3)]
 
 

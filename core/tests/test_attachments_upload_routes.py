@@ -358,3 +358,60 @@ def test_presign_refuses_oversized_or_unsized_attachment(client):
     too_big = 25 * 1024 * 1024 + 1
     assert api.post(url, json={**body, "size": too_big}).status_code == 413
     assert api.post(url, json=body).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "declared",
+    ["image/svg+xml", "text/html", "application/xhtml+xml", "text/xml", "text/javascript"],
+)
+def test_confirm_never_stores_an_active_declared_type_for_unsniffed_content(client, declared):
+    """REV-443 : un champ `file` non reconnu par ses octets ne garde pas un type déclaré
+    que le navigateur exécuterait (SVG, HTML, XML, JS) : il devient octet-stream."""
+    api, _Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-x.svg"
+    s3.heads[key] = {"ContentLength": 64, "ContentType": declared}
+    s3.bodies[key] = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    res = api.post(
+        "/v1/collections/col1/items/f1/attachments",
+        json={"key": key, "fieldKey": "photos", "filename": "x.svg", "contentType": declared},
+    )
+    assert res.status_code == 201
+    assert res.json()["contentType"] == "application/octet-stream"
+
+
+def test_confirm_keeps_an_inert_declared_type_for_unsniffed_content(client):
+    api, _Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-a.csv"
+    s3.heads[key] = {"ContentLength": 8, "ContentType": "text/csv"}
+    s3.bodies[key] = b"a,b\n1,2\n"
+    res = api.post(
+        "/v1/collections/col1/items/f1/attachments",
+        json={"key": key, "fieldKey": "photos", "filename": "a.csv", "contentType": "text/csv"},
+    )
+    assert res.status_code == 201
+    assert res.json()["contentType"] == "text/csv"
+
+
+def test_confirm_rejects_and_discards_an_infected_object(client, fake_clamd):
+    """REV-451 : l'objet présigné est analysé en entier à la confirmation ; positif = supprimé."""
+    from tests.conftest import EICAR
+
+    api, _Session, tenant, _user, s3 = client
+    key = f"{tenant.id}/col1/f1/abc-a.jpg"
+    body = JPEG_HEAD + EICAR
+    s3.heads[key] = {"ContentLength": len(body)}
+    s3.bodies[key] = body
+    s3.get_object = (
+        lambda *, Bucket, Key, Range=None: {  # corps entier, pas la tête de 32 o
+            "Body": io.BytesIO(body if Range is None else body[:32])
+        }
+    )
+
+    res = api.post(
+        "/v1/collections/col1/items/f1/attachments",
+        json={"key": key, "fieldKey": "photos", "filename": "a.jpg", "contentType": "image/jpeg"},
+    )
+    assert res.status_code == 422
+    assert res.json()["code"] == "file_infected"
+    assert key in s3.deleted
+    assert fake_clamd.streams == [body]

@@ -18,13 +18,16 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.collections.deps import get_introspector
 from app.collections.geo_limits_routes import admin_collection
+from app.collections.introspection import Introspector
 from app.collections.models import CollectionIndex
-from app.collections.routes import get_introspector
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.enqueue import enqueue
+from app.input_model import InputModel
+from app.jobs.enqueue import check_backpressure, enqueue
+from app.users.models import User
 
 router = APIRouter(tags=["collection-indexes"])
 
@@ -33,7 +36,7 @@ IndexKind = Literal["btree", "trgm"]
 IndexStatus = Literal["pending", "building", "ready", "failed", "dropping"]
 
 
-class IndexCreate(BaseModel):
+class IndexCreate(InputModel):
     model_config = ConfigDict(extra="forbid")
     field: str = Field(min_length=1, max_length=128)
     kind: IndexKind = "btree"
@@ -85,9 +88,9 @@ def _read(row: CollectionIndex) -> IndexRead:
 @router.get("/collections/{collection_id}/indexes", response_model=IndexList)
 def list_collection_indexes(
     collection_id: str,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-):
+) -> IndexList:
     col = admin_collection(session, user, collection_id)
     rows = session.scalars(
         select(CollectionIndex)
@@ -101,11 +104,11 @@ def list_collection_indexes(
 def create_collection_index(
     collection_id: str,
     body: IndexCreate,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-    introspect=Depends(get_introspector),
+    introspect: Introspector = Depends(get_introspector),
     defer: Callable[[str, str, str], None] = Depends(get_index_task_deferrer),
-):
+) -> IndexRead:
     col = admin_collection(session, user, collection_id)
     info = introspect(session, col.table_name)
     column = next((c for c in info.columns if c.name == body.field), None)
@@ -130,6 +133,9 @@ def create_collection_index(
         )
     ):
         raise ApiError(409, ErrorCode.CONFLICT, "index already declared")
+    from app.collections.jobs import build_collection_index_task
+
+    check_backpressure(build_collection_index_task)  # avant la ligne `pending` (balayage)
     row = CollectionIndex(
         id=uuid.uuid4().hex,
         tenant_id=user.tenant_id,
@@ -162,10 +168,10 @@ def create_collection_index(
 def delete_collection_index(
     collection_id: str,
     index_id: str,
-    user=Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     defer: Callable[[str, str, str], None] = Depends(get_index_task_deferrer),
-):
+) -> IndexRead:
     col = admin_collection(session, user, collection_id)
     row = session.scalar(
         select(CollectionIndex).where(
@@ -176,6 +182,9 @@ def delete_collection_index(
     )
     if row is None:
         raise ApiError(404, ErrorCode.NOT_FOUND, "index not found")
+    from app.collections.jobs import drop_collection_index_task
+
+    check_backpressure(drop_collection_index_task)  # sinon `dropping` relancé par le balayage
     row.status = "dropping"
     write_audit(
         session,

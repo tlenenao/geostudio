@@ -67,6 +67,7 @@ plus.
 | [0022](0022-groupes-externes-alimentes-par-claims.md) | Groupes externes : appartenance alimentée par les claims | acceptée | ARC-24 |
 | [0024](0024-raster-cog-proxy-titiler-authentifie.md) | Raster : COG seul, proxy TiTiler authentifié par `can()` | acceptée | ARC-33 |
 | [0025](0025-routage-valhalla-service-externe.md) | Routage/isochrones : Valhalla (MIT) en service externe | acceptée | ARC-34 |
+| [0026](0026-temps-reel-sse-lecture-seule.md) | Temps réel : une seule voie, SSE en lecture seule (premier cas : widget en direct) | acceptée | REV-114, ARC-35, Z07 |
 | [0027](0027-webhooks-sortants-et-declencheurs.md) | Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle | acceptée | rang 6 FME |
 | [0028](0028-fermeture-fme-statuts-terminaux.md) | Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués | acceptée | Fermeture FME |
 | [0029](0029-collecte-terrain-hors-ligne.md) | Collecte de terrain hors-ligne : file locale idempotente et PWA en liste blanche | acceptée | L8 (AUD-004/070/071) |
@@ -83,6 +84,9 @@ plus.
 | [0042](0042-manifeste-de-composant-v2.md) | Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031 | acceptée | ADR 0040, issue #283 |
 | [0043](0043-ui-generative-ephemere.md) | UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1) | acceptée | ADR 0040, issue #281 |
 | [0044](0044-contrat-api-securite-et-erreurs-rfc7807.md) | Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI | acceptée | issues #312, #310 |
+| [0045](0045-analyse-antivirus-clamav-optionnelle.md) | Analyse antivirus des téléversements : ClamAV optionnel en service séparé | acceptée | REV-451 |
+| [0046](0046-wfs-t-hors-perimetre.md) | WFS transactionnel (WFS-T) hors périmètre : une seule voie d'écriture, OGC API Features Part 4 | acceptée | plan post-nuit, I05 |
+| [0047](0047-registre-local-et-signature-des-extensions.md) | Registre local d'extensions et signature des manifestes tiers (étude) | proposée | ADR 0042 § 8, P09 |
 
-Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
+Le numéro 0023 est réservé (ARC-31 hors ligne, cf. ADR 0028 ; 0026 = ARC-35, temps réel), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.

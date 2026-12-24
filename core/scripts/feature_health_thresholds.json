@@ -8,6 +8,11 @@
     "analytique-agregation-de-donnees-d-une-collection-groupby-multi-champs-mesures-c",
     "automatisation-construire-un-pipeline-etl-no-code-graphe-reader-transform-writer",
     "features-ogc-api-tuiles-vectorielles-mvt-servies-par-le-cur-avec-rls",
-    "features-ogc-api-lister-lire-les-entites-d-une-collection-bbox-filtres-d-attribu"
+    "features-ogc-api-lister-lire-les-entites-d-une-collection-bbox-filtres-d-attribu",
+    "automatisation-analyse-spatiale-du-widget-analyse-catalogue-d-outils-et-ex-cution",
+    "collections-lire-le-detail-d-une-collection-avec-emprise-spatiale",
+    "federation-des-donnees-api-stac-native-landing-conformance-collections-items-rec",
+    "analytique-exploration-automatique-d-une-collection-profil-par-colonne-x-rays",
+    "cartographie-rasters-heberges-cog-tuiles-et-statistiques-par-zone"
   ]
 }

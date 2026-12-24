@@ -9,7 +9,7 @@ from cryptography.exceptions import InvalidTag
 from sqlalchemy import select
 
 from app.audit.models import AuditLog
-from app.db import init_db, make_engine, make_session_factory
+from app.copilot.models import TenantLlmSettings
 from app.secrets import crypto
 from app.secrets import repository as repo
 from app.secrets.rotation import rotate_all_secrets
@@ -20,16 +20,6 @@ from app.users.repository import get_or_create_user
 OLD_KEY = bytes(range(0, 32))
 NEW_KEY = bytes(range(31, 63))
 WRONG_KEY = bytes(range(1, 33))
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
 
 
 @pytest.fixture()
@@ -117,3 +107,46 @@ def test_rotate_all_secrets_aborts_entirely_if_any_secret_fails_to_decrypt(sessi
     after = {s.id: (s.ciphertext, s.nonce) for s in repo.list_all_secrets(session)}
     assert after == before
     assert session.scalars(select(AuditLog)).all() == []
+
+
+def _make_copilot_key(session, *, tenant_id, key):
+    ciphertext, nonce = crypto.encrypt({"apiKey": "sk-test"}, key=key)
+    row = TenantLlmSettings(
+        tenant_id=tenant_id,
+        api_url="https://llm.example",
+        key_ciphertext=ciphertext,
+        key_nonce=nonce,
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def test_rotate_all_secrets_reencrypts_copilot_api_keys(session, two_tenants):
+    """D07 : la clé d'API du copilote (tenant_llm_settings) est chiffrée par la même clé
+    maître ; une rotation qui l'oublierait la rendrait indéchiffrable (InvalidTag)."""
+    tenant_a, user_a, tenant_b, _ = two_tenants
+    _make_secret(session, tenant_id=tenant_a.id, created_by=user_a.id, name="a1", key=OLD_KEY)
+    _make_copilot_key(session, tenant_id=tenant_b.id, key=OLD_KEY)
+    session.add(TenantLlmSettings(tenant_id=tenant_a.id, model="m"))  # sans clé : ignorée
+    session.flush()
+
+    result = rotate_all_secrets(session, old_key=OLD_KEY, new_key=NEW_KEY)
+
+    row = session.get(TenantLlmSettings, tenant_b.id)
+    assert crypto.decrypt(row.key_ciphertext, row.key_nonce, key=NEW_KEY) == {"apiKey": "sk-test"}
+    assert result.total == 2
+    assert result.rotated_by_tenant == {tenant_a.id: 1, tenant_b.id: 1}
+
+
+def test_rotate_all_secrets_aborts_if_a_copilot_key_fails_to_decrypt(session, two_tenants):
+    tenant_a, user_a, tenant_b, _ = two_tenants
+    _make_secret(session, tenant_id=tenant_a.id, created_by=user_a.id, name="a1", key=OLD_KEY)
+    _make_copilot_key(session, tenant_id=tenant_b.id, key=WRONG_KEY)
+    before = {s.id: (s.ciphertext, s.nonce) for s in repo.list_all_secrets(session)}
+
+    with pytest.raises(InvalidTag):
+        rotate_all_secrets(session, old_key=OLD_KEY, new_key=NEW_KEY)
+
+    session.expire_all()
+    assert {s.id: (s.ciphertext, s.nonce) for s in repo.list_all_secrets(session)} == before

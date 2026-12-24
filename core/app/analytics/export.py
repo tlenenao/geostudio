@@ -46,6 +46,7 @@ EXPORT_MEDIA_TYPES = {
     "gpkg": "application/geopackage+sqlite3",
     "parquet": "application/vnd.apache.parquet",
     "fgb": "application/flatgeobuf",
+    "pmtiles": "application/vnd.pmtiles",
 }
 
 
@@ -182,6 +183,34 @@ def features_to_flatgeobuf(features: list[dict[str, Any]]) -> bytes:
         return out.read_bytes()
 
 
+class NoGeometryToTileError(ValueError):
+    """E06 : rien à tuiler (sélection vide ou sans géométrie) ; GDAL refuse un PMTiles vide."""
+
+
+# ponytail: zoom 0-12 figé (MapLibre surzoome au-delà) ; un réglage par export si on en a besoin.
+_PMTILES_MAX_ZOOM = 12
+
+
+def features_to_pmtiles(features: list[dict[str, Any]]) -> bytes:
+    """E06 : tuiles vectorielles MVT en PMTiles v3 (driver GDAL, reprojeté en 3857),
+    une couche `features` ; les entités sans géométrie n'ont pas de tuile."""
+    with_geometry = [f for f in features if f.get("geometry")]
+    frame = _frame(with_geometry) if with_geometry else None
+    if frame is None or bool((frame.geometry.isna() | frame.geometry.is_empty).all()):
+        raise NoGeometryToTileError("no geometry to tile, refine your filters")
+    with tempfile.TemporaryDirectory(prefix="gs-export-") as scratch_dir:
+        out = Path(scratch_dir) / "out.pmtiles"
+        frame.to_file(
+            out,
+            driver="PMTiles",
+            engine="pyogrio",
+            layer="features",
+            MINZOOM=0,
+            MAXZOOM=_PMTILES_MAX_ZOOM,
+        )
+        return out.read_bytes()
+
+
 class StreamingFeatureWriter:
     """REV-324 : écrit CSV / GeoJSON page par page dans un fichier ouvert en texte
     (mémoire O(page)). Équivalent à `features_to_format` ; `with_geometry` (la
@@ -250,4 +279,6 @@ def features_to_format(
         return features_to_geoparquet(features)
     if format == "fgb":
         return features_to_flatgeobuf(features)
+    if format == "pmtiles":
+        return features_to_pmtiles(features)
     raise ValueError(f"unsupported feature format '{format}'")

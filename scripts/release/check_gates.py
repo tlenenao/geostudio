@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Portes go/no-go de la 1.0 (feuille de route 2026-12-06 § 2, V1-V12), sur preuves réelles.
+"""Portes go/no-go de la 1.0 (feuille de route 2026-12-06 § 2, V1-V13), sur preuves réelles.
 
 Sources : historique des workflows GitHub (gh run list / gh run view, lecture seule), alertes
 de sécurité (gh api, lecture seule), fichiers du dépôt, preuves humaines déposées sous
@@ -28,7 +28,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 VERT, ATTENTE, PROPRIETAIRE, ROUGE = "vert", "attente", "proprietaire", "rouge"
 _SEVERITY = {VERT: 0, ATTENTE: 1, PROPRIETAIRE: 2, ROUGE: 3}
-GATE_IDS = tuple(f"V{i}" for i in range(1, 13))
+GATE_IDS = tuple(f"V{i}" for i in range(1, 14))
 RUN_FIELDS = "conclusion,createdAt,databaseId,event,headBranch,headSha,status"
 Gh = Callable[[list[str]], Any]
 
@@ -376,6 +376,8 @@ def gate_v12(ctx: Context) -> Gate:
 
 PIPELINE_SCALE = "docs/revue/portes-1.0/pipeline-scale.json"
 NIGHTLY_LIST = "shell/e2e/journeys/nightly.txt"
+# Q15 : référence LCP/INP de la nocturne (scripts/perf-report.mjs --baseline, régression > 10 %).
+PERF_BASELINE = "shell/e2e/journeys/t03/perf-baseline.json"
 V9_NIGHTLY_SPECS = ("e2e/journeys/t03/lcp-routes.spec.ts", "e2e/journeys/t03/inp-dashboard.spec.ts")
 _BUG_CALL = re.compile(r"^\s*bug\(", re.M)
 PLAYWRIGHT_CONFIGS = ("playwright.config.ts", "playwright.journeys.config.ts")
@@ -444,7 +446,10 @@ def nightly_specs_gate(root: Path) -> Gate:
     missing = [spec for spec in V9_NIGHTLY_SPECS if spec not in listed]
     if missing:
         return Gate("V9", ROUGE, [f"nocturne sans {spec}" for spec in missing])
-    return Gate("V9", VERT, ["LCP et INP mesurés chaque nuit (nightly.txt)"])
+    if not (root / PERF_BASELINE).exists():
+        msg = f"référence LCP/INP non déposée ({PERF_BASELINE}) : régression > 10 % non armée"
+        return Gate("V9", PROPRIETAIRE, [msg])
+    return Gate("V9", VERT, ["LCP et INP mesurés chaque nuit, régression > 10 % bloquante"])
 
 
 def gate_v9(ctx: Context) -> Gate:
@@ -589,7 +594,73 @@ def gate_v11(ctx: Context) -> Gate:
     )
 
 
-# Les 12 portes de la feuille de route 1.0 § 2.
+PERSONAS_JSON = "shell/e2e/journeys/personas.json"
+# Mêmes personas que shell/scripts/check-persona-gates.mjs (promesse 1.0, UX-19).
+PERSONA_IDS = (
+    "decideur",
+    "analyste-sig",
+    "data-engineer",
+    "admin-systeme",
+    "dev-tiers",
+    "auditeur-securite",
+)
+
+
+def persona_journeys_gate(root: Path) -> Gate:
+    """Rejeu de check-persona-gates.mjs : chaque persona a une promesse et un parcours nocturne."""
+    nightly = root / NIGHTLY_LIST
+    try:
+        personas = json.loads((root / PERSONAS_JSON).read_text(encoding="utf-8"))
+        listed = {
+            line.strip()
+            for line in nightly.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        problems, evidence = [], []
+        for pid in PERSONA_IDS:
+            entry = personas.get(pid)
+            if not isinstance(entry, dict):
+                problems.append(f"persona {pid} absent de personas.json")
+                continue
+            journeys = entry.get("journeys") or []
+            if not str(entry.get("promise") or "").strip():
+                problems.append(f"persona {pid} : promesse vide")
+            problems += [
+                f"persona {pid} : {j} introuvable"
+                for j in journeys
+                if not (root / "shell" / j).exists()
+            ]
+            nights = [j for j in journeys if j in listed]
+            if nights:
+                evidence.append(f"{pid} : {len(nights)} parcours nocturne(s)")
+            else:
+                problems.append(f"persona {pid} : aucun parcours dans nightly.txt")
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        return Gate("V13", ROUGE, [f"personas.json ou nightly.txt illisible : {exc!r}"])
+    return Gate("V13", ROUGE if problems else VERT, problems or evidence)
+
+
+def gate_v13(ctx: Context) -> Gate:
+    nights = workflow_runs(ctx.gh, "nightly-journeys.yml", branch="main", event="schedule")
+    return combine(
+        "V13",
+        [
+            persona_journeys_gate(ctx.root),
+            streak_gate(
+                "V13",
+                "nightly-journeys.yml",
+                nights,
+                min_runs=7,
+                min_span_days=6,
+                max_gap_days=1.5,
+                now=ctx.now,
+            ),
+            personas_gate(ctx.root),
+        ],
+    )
+
+
+# Les 13 portes de la feuille de route 1.0 § 2.
 GATES: dict[str, Callable[[Context], Gate]] = {
     "V1": gate_v1,
     "V2": gate_v2,
@@ -603,6 +674,7 @@ GATES: dict[str, Callable[[Context], Gate]] = {
     "V10": gate_v10,
     "V11": gate_v11,
     "V12": gate_v12,
+    "V13": gate_v13,
 }
 
 
@@ -683,7 +755,7 @@ def main(
     only = {g.strip() for g in args.only.split(",") if g.strip()} or None
     unknown = sorted((only or set()) - set(GATE_IDS))
     if unknown:
-        parser.error(f"porte(s) inconnue(s) : {', '.join(unknown)} (attendu : V1 à V12)")
+        parser.error(f"porte(s) inconnue(s) : {', '.join(unknown)} (attendu : V1 à V13)")
     results = run_gates(ctx, GATES if gates is None else gates, only)
     report = render(results, ctx)
     sys.stdout.write(report)

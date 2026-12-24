@@ -4,7 +4,10 @@
 // « conditions » posées par e2e/journeys/t03) depuis les rapports JSON de Playwright, en
 // markdown pour le résumé du job nocturne. Un rapport illisible est signalé, jamais bloquant :
 // la porte, ce sont les assertions des specs elles-mêmes.
-import { readFileSync } from "node:fs";
+// Q15 : avec --baseline, compare en plus les annotations « perf » (clé=valeur, ms) à la référence
+// committée et sort en erreur sur toute régression > 10 % (fermé par défaut : référence, mesure
+// ou clé manquante = échec). --write-baseline écrit les mesures du run comme nouvelle référence.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export function perfRows(report) {
@@ -30,6 +33,48 @@ export function perfRows(report) {
   return rows;
 }
 
+export function perfMetrics(report) {
+  const out = {};
+  const walk = (suite) => {
+    for (const spec of suite.specs ?? [])
+      for (const t of spec.tests ?? [])
+        for (const a of t.annotations ?? []) {
+          if (a.type !== "perf") continue;
+          const m = /^([^=]+)=(\d+(?:\.\d+)?)$/.exec(a.description ?? "");
+          if (!m) throw new Error(`annotation perf malformée : ${a.description}`);
+          out[m[1]] = Number(m[2]);
+        }
+    for (const s of suite.suites ?? []) walk(s);
+  };
+  for (const s of report.suites ?? []) walk(s);
+  return out;
+}
+
+export const TOLERANCE = 0.1;
+// ponytail: plancher de bruit absolu par famille (ms) ; Event Timing ne rapporte rien sous 16 ms,
+// 5 chargements LCP à froid bougent de quelques dizaines de ms. Bouton de calibrage du runner.
+export const NOISE_FLOOR_MS = { lcp: 50, inp: 16 };
+
+export function regressions(metrics, baseline, tolerance = TOLERANCE) {
+  const ref = baseline.metrics ?? {};
+  const problems = [];
+  for (const [key, base] of Object.entries(ref)) {
+    const v = metrics[key];
+    if (v === undefined) {
+      problems.push(`${key} : mesure absente (référence ${base} ms)`);
+      continue;
+    }
+    const floor = NOISE_FLOOR_MS[key.split(":")[0]] ?? 0;
+    if (v > base * (1 + tolerance) && v - base > floor)
+      problems.push(
+        `${key} : ${v} ms > référence ${base} ms + ${tolerance * 100} % (${Math.round(((v - base) / Math.max(base, 1)) * 100)} %)`,
+      );
+  }
+  for (const key of Object.keys(metrics))
+    if (!(key in ref)) problems.push(`${key} : métrique sans référence (${metrics[key]} ms)`);
+  return problems;
+}
+
 const cell = (s) => s.replaceAll("|", "\\|");
 
 export function toMarkdown(rows) {
@@ -49,13 +94,45 @@ export function toMarkdown(rows) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const opt = (name) => {
+    const i = args.indexOf(name);
+    return i < 0 ? null : args.splice(i, 2)[1];
+  };
+  const baselinePath = opt("--baseline");
+  const writePath = opt("--write-baseline");
   const rows = [];
-  for (const f of process.argv.slice(2)) {
+  const metrics = {};
+  let unreadable = false;
+  for (const f of args) {
     try {
-      rows.push(...perfRows(JSON.parse(readFileSync(f, "utf-8"))));
+      const report = JSON.parse(readFileSync(f, "utf-8"));
+      rows.push(...perfRows(report));
+      Object.assign(metrics, perfMetrics(report));
     } catch (e) {
+      unreadable = true;
       console.error(`rapport illisible ${f} : ${e.message}`);
     }
   }
   process.stdout.write(toMarkdown(rows));
+  const proposed =
+    JSON.stringify({ measured_at: new Date().toISOString().slice(0, 10), metrics }, null, 2) + "\n";
+  if (writePath) writeFileSync(writePath, proposed);
+  if (baselinePath) {
+    let problems;
+    if (!existsSync(baselinePath))
+      problems = [`référence absente (${baselinePath}) ; proposée d'après ce run :\n${proposed}`];
+    else problems = regressions(metrics, JSON.parse(readFileSync(baselinePath, "utf-8")));
+    if (unreadable) problems.push("rapport illisible : régression non vérifiable");
+    process.stdout.write(
+      [
+        "",
+        "## Régression contre la référence (Q15)",
+        "",
+        ...(problems.length ? problems.map((p) => `- ${p}`) : ["Aucune régression > 10 %."]),
+        "",
+      ].join("\n"),
+    );
+    if (problems.length) process.exitCode = 1;
+  }
 }

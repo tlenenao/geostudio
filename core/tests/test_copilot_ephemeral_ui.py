@@ -295,6 +295,23 @@ def test_reader_confirms_the_save_and_the_dashboard_is_created(client, monkeypat
     assert audit["argsSha256"] == args_sha256(save["arguments"])
 
 
+def test_save_audit_links_the_created_app_to_the_rendered_document(client, monkeypatch):  # noqa: F811
+    """P01 : la conversion est traçable de bout en bout. L'audit du tour de confirmation porte le
+    `uiSha256` du document rendu (celui du tour d'origine) ; l'appel MCP `create_item` du même tour
+    est audité (même `turnId`)."""
+    rendered = _save_as(client, monkeypatch)
+    assert _confirm(client, rendered["saveAs"]).status_code == 200
+    turn = _audit(client)
+    assert turn["uiSha256"] == rendered["uiSha256"]
+    s = next(client.app.dependency_overrides[db.get_session]())
+    calls = s.scalars(
+        select(AuditLog).where(
+            AuditLog.action == "mcp.tool_call", AuditLog.object_id == "create_item"
+        )
+    ).all()
+    assert [c.payload.get("turnId") for c in calls] == [turn["turnId"]]
+
+
 def test_reader_save_refuses_tampered_or_other_writes(client, monkeypatch):  # noqa: F811
     save = _save_as(client, monkeypatch)
     save = save["saveAs"]

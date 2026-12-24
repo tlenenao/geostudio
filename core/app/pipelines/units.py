@@ -209,7 +209,7 @@ def run_in_local_metric_frame(
     )
 
 
-def _check_frame_extent(op: str, bbox: tuple, lon0: float, lat0: float) -> None:
+def _check_frame_extent(op: str, bbox: tuple[Any, ...], lon0: float, lat0: float) -> None:
     xmin, ymin, xmax, ymax = bbox[:4]
     corners = [(xmin, ymin), (xmin, ymax), (xmax, ymin), (xmax, ymax)]
     radius = max(_GEOD.inv(lon0, lat0, x, y)[2] for x, y in corners)

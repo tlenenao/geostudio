@@ -53,18 +53,64 @@ def test_alert_query_rejects_groupby():
         BuilderConfig.model_validate(_base_alert(query={"groupBy": "region", "agg": "count"}))
 
 
-def test_alert_query_rejects_more_than_one_measure():
+def test_alert_query_rejects_dimensions():
+    """DATA-13 : `dimensions` devient un groupBy à l'évaluation, refusé comme lui."""
     with pytest.raises(ValidationError):
-        BuilderConfig.model_validate(
-            _base_alert(
-                query={
-                    "measures": [
-                        {"field": "a", "agg": "count", "label": "x"},
-                        {"field": "b", "agg": "sum", "label": "y"},
-                    ],
-                }
-            )
+        BuilderConfig.model_validate(_base_alert(query={"dimensions": ["zone"], "agg": "count"}))
+
+
+def test_alert_query_accepts_several_measures_for_a_composite_threshold():
+    # K05 : seuil composé — chaque mesure est liée par son libellé dans la condition.
+    config = BuilderConfig.model_validate(
+        _base_alert(
+            query={
+                "measures": [
+                    {"field": "a", "agg": "count", "label": "x"},
+                    {"field": "b", "agg": "sum", "label": "y"},
+                ],
+            },
+            condition={"expr": "x > 10 AND y < 5"},
         )
+    )
+    assert len(config.alert.query.measures) == 2
+
+
+def test_alert_query_rejects_more_than_five_measures():
+    measures = [{"agg": "count", "label": f"m{i}"} for i in range(6)]
+    with pytest.raises(ValidationError, match="at most 5 measures"):
+        BuilderConfig.model_validate(_base_alert(query={"measures": measures}))
+
+
+def test_alert_query_rejects_duplicate_measure_labels():
+    # Sans libellé explicite, deux `count` prennent le même libellé dérivé.
+    with pytest.raises(ValidationError, match="distinct labels"):
+        BuilderConfig.model_validate(
+            _base_alert(query={"measures": [{"agg": "count"}, {"agg": "count"}]})
+        )
+
+
+def test_alert_window_and_for_evaluations_are_bounded():
+    ok = BuilderConfig.model_validate(
+        _base_alert(
+            window={"field": "reported_at", "minutes": 60},
+            condition={"expr": "value > 1", "forEvaluations": 3},
+        )
+    )
+    assert ok.alert.window.minutes == 60 and ok.alert.condition.forEvaluations == 3
+    for bad in (
+        {"window": {"field": "reported_at", "minutes": 0}},
+        {"condition": {"expr": "value > 1", "forEvaluations": 0}},
+        {"condition": {"expr": "value > 1", "forEvaluations": 101}},
+    ):
+        with pytest.raises(ValidationError):
+            BuilderConfig.model_validate(_base_alert(**bad))
+
+
+def test_alert_silence_requires_an_aware_datetime():
+    ok = BuilderConfig.model_validate(_base_alert(silencedUntil="2026-12-31T10:00:00Z"))
+    assert ok.alert.silencedUntil.tzinfo is not None
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(silencedUntil="2026-12-31T10:00:00"))
 
 
 def test_alert_refresh_policy_rejects_invalid_cron():
@@ -81,6 +127,36 @@ def test_alert_email_channel_requires_smtp_secret_name():
         )
     )
     assert config.alert.channels[0].smtpSecretName == "smtp-main"
+
+
+@pytest.mark.parametrize(
+    "to",
+    [
+        "",
+        "ops",
+        "ops@example",
+        "a@x.fr, b@y.fr",
+        "a@x.fr;b@y.fr",
+        "Ops <ops@x.fr>",
+        "a@x.fr\nBcc: z@y.fr",
+        "a@x.fr\n",
+    ],
+)
+def test_alert_email_recipient_is_a_single_address_rev445(to):
+    channel = {"kind": "email", "to": to, "smtpSecretName": "smtp-main"}
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(channels=[channel]))
+    # Relecture d'une config stockée avant la garde : jamais rendue illisible.
+    config = BuilderConfig.model_validate(
+        _base_alert(channels=[channel]), context={"lenient": True}
+    )
+    assert config.alert.channels[0].to == to
+
+
+def test_alert_email_recipient_is_bounded_rev445():
+    channel = {"kind": "email", "to": "a" * 250 + "@x.fr", "smtpSecretName": "smtp-main"}
+    with pytest.raises(ValidationError):
+        BuilderConfig.model_validate(_base_alert(channels=[channel]))
 
 
 def test_alert_message_template_rejects_an_unknown_placeholder():
@@ -165,3 +241,22 @@ def test_render_message_template_substitutes_simple_fields_only():
     for bad in ("{value:300000000}", "{value!s}", "{ruleName.upper}", "{ruleName[0]}", "{x}"):
         with pytest.raises(ValueError):
             render_message_template(bad, values)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"messageTemplate": "x" * 2001},
+        {"channels": [{"kind": "email", "to": "a" * 321, "smtpSecretName": "smtp"}]},
+        {"channels": [{"kind": "webhook", "url": "https://h.test/" + "a" * 2048}]},
+    ],
+)
+def test_alert_strings_are_bounded_at_write(overrides):
+    """REV-449 : bornes posées à l'écriture (document_validation), jamais à la relecture."""
+    from app.configs.document_validation import validate_document
+    from app.errors import ApiError
+
+    # relecture (contexte lenient, comme configs/repository.py) : lisible
+    config = BuilderConfig.model_validate(_base_alert(**overrides), context={"lenient": True})
+    with pytest.raises(ApiError, match="at most"):
+        validate_document(config)

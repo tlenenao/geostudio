@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app import observability
 from app.egress_guard import embedded_ipv4
 from app.net_pin import ValidatedIp, send_pinned
 from app.ratelimit.limiter import PgRateLimiter, make_rate_limiter
@@ -36,6 +37,9 @@ MAX_RESPONSE_BYTES = 5_242_880
 RATE_LIMIT_PER_MIN = 100
 _TIMEOUT_S = 15.0
 _UNAVAILABLE = "Le service de routage est indisponible."
+# Les tuiles Valhalla sont construites depuis un extrait OpenStreetMap (ADR 0025) : l'ODbL exige
+# la mention sur tout résultat affiché ; chaque réponse du client la porte (REST, MCP, widget).
+ATTRIBUTION = "© les contributeurs d'OpenStreetMap (ODbL)"
 
 
 class RoutingUnavailable(Exception):
@@ -47,7 +51,12 @@ class RoutingError(Exception):
 
 
 class _EgressBlocked(Exception):
-    pass
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        # REV-430 : jumelle de egress_guard.check_url, refus journalisé.
+        observability.security_event(
+            "egress.denied", allowlist="CORE_ROUTING_URL", reason=reason.split(" : ")[0]
+        )
 
 
 def _configured_url() -> str:
@@ -271,6 +280,7 @@ class Valhalla:
                 "duration_s": trip["summary"]["time"],
                 "geometry": {"type": "LineString", "coordinates": line},
                 "legs": legs,
+                "attribution": ATTRIBUTION,
             }
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise RoutingUnavailable(_UNAVAILABLE) from exc
@@ -305,7 +315,7 @@ class Valhalla:
             ]
         except (KeyError, TypeError) as exc:
             raise RoutingUnavailable(_UNAVAILABLE) from exc
-        return {"type": "FeatureCollection", "features": features}
+        return {"type": "FeatureCollection", "features": features, "attribution": ATTRIBUTION}
 
     def service_area(
         self, origins: list[dict], minutes: list[float], costing: str = "auto"
@@ -317,7 +327,7 @@ class Valhalla:
             for f in self.isochrone(origin, minutes, costing)["features"]:
                 f["properties"]["origin_index"] = index
                 features.append(f)
-        return {"type": "FeatureCollection", "features": features}
+        return {"type": "FeatureCollection", "features": features, "attribution": ATTRIBUTION}
 
     def matrix(self, sources: list[dict], targets: list[dict], costing: str = "auto") -> dict:
         if not (1 <= len(sources) <= MAX_MATRIX_SIDE and 1 <= len(targets) <= MAX_MATRIX_SIDE):
@@ -340,7 +350,7 @@ class Valhalla:
             ]
         except (KeyError, TypeError) as exc:
             raise RoutingUnavailable(_UNAVAILABLE) from exc
-        return {"matrix": rows}
+        return {"matrix": rows, "attribution": ATTRIBUTION}
 
 
 def get_routing(throttle: Callable[[], None] | None = None) -> Valhalla:

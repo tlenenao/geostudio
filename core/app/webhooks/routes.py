@@ -4,10 +4,10 @@ Tout est gardé par le privilège `automation.manage` ; un déclencheur exige en
 l'écriture sur le pipeline visé. Le secret de signature n'est jamais renvoyé."""
 
 import uuid
-from datetime import UTC, datetime
-from typing import Literal
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
@@ -19,6 +19,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.outbox.emit import EVENT_TYPES
 from app.outbox.models import FileTrigger, OutboundWebhook, OutboxEvent
 from app.pipelines.service import require_pipeline_access, require_pipeline_config
@@ -54,15 +55,25 @@ def _iso(d: datetime | None) -> str | None:
     return d.replace(tzinfo=UTC).isoformat() if d else None
 
 
-class WebhookCreate(BaseModel):
+class WebhookCreate(InputModel):
     url: str = Field(min_length=1, max_length=2048)
     eventTypes: list[EventType] = Field(min_length=1)
     secretName: str = Field(min_length=1)  # secret `bearer_token` du coffre : clé HMAC
 
 
-class WebhookUpdate(BaseModel):
+class WebhookUpdate(InputModel):
     eventTypes: list[EventType] | None = Field(default=None, min_length=1)
     enabled: bool | None = None  # true = réactivation (remet le compteur d'échecs à zéro)
+
+
+class SecretRotation(InputModel):
+    secretName: str = Field(min_length=1)  # nouveau secret `bearer_token` du coffre
+    # Durée pendant laquelle l'ancien secret signe encore (`*-Previous`) ; 0 = coupure
+    # immédiate (fuite suspectée). Borne : une semaine.
+    graceHours: int = Field(default=24, ge=0, le=168)
+
+
+DeliveryStatus = Literal["pending", "delivered", "failed", "forbidden"]
 
 
 class WebhookRead(BaseModel):
@@ -70,6 +81,8 @@ class WebhookRead(BaseModel):
     url: str
     eventTypes: list[str]
     secretName: str
+    previousSecretName: str | None
+    previousSecretExpiresAt: str | None
     enabled: bool
     consecutiveFailures: int
     disabledReason: str | None
@@ -79,6 +92,8 @@ class WebhookRead(BaseModel):
 class DeliveryRead(BaseModel):
     id: str
     eventType: str
+    # Corps envoyé : identifiants seuls, jamais de valeur de champ (cf. guide des webhooks).
+    payload: dict[str, Any]
     status: str
     attempts: int
     lastError: str | None
@@ -93,6 +108,8 @@ def _read(h: OutboundWebhook) -> WebhookRead:
         url=h.url,
         eventTypes=list(h.event_types),
         secretName=h.secret_name,
+        previousSecretName=h.previous_secret_name,
+        previousSecretExpiresAt=_iso(h.previous_secret_expires_at),
         enabled=h.enabled,
         consecutiveFailures=h.consecutive_failures,
         disabledReason=h.disabled_reason,
@@ -214,6 +231,55 @@ def update_webhook(
     return _read(hook)
 
 
+@router.post("/webhooks/{webhook_id}/rotate-secret", response_model=WebhookRead)
+def rotate_webhook_secret(
+    webhook_id: str,
+    body: SecretRotation,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+) -> WebhookRead:
+    """X04 : `secretName` devient la clé de signature ; l'ancienne signe encore les en-têtes
+    `X-GeoStudio-Signature*-Previous` pendant `graceHours`, le temps de basculer le récepteur."""
+    _guard(session, user)
+    hook = _get(session, user, webhook_id)
+    if body.secretName == hook.secret_name:
+        raise ApiError(
+            422, ErrorCode.WEBHOOK_SECRET_UNCHANGED, "le nouveau secret doit différer de l'actuel"
+        )
+    # La livraison lit le secret au nom du créateur du webhook (delivery.deliver_one) :
+    # le valider pour lui, pas pour l'appelant, sinon chaque livraison échouerait.
+    owner = session.get(User, hook.created_by)
+    if owner is None or not owner.is_active:
+        raise ApiError(
+            422, ErrorCode.SECRET_INTROUVABLE, "le créateur du webhook ne peut plus signer"
+        )
+    _require_secret(session, owner, body.secretName, "bearer_token")
+    previous = hook.secret_name if body.graceHours > 0 else None
+    hook.previous_secret_name = previous
+    hook.previous_secret_expires_at = (
+        datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=body.graceHours)
+        if previous
+        else None
+    )
+    hook.secret_name = body.secretName
+    write_audit(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="webhook.rotate_secret",
+        object_type="outbound_webhook",
+        object_id=hook.id,
+        payload={
+            "secretName": body.secretName,
+            "previousSecretName": previous,
+            "graceHours": body.graceHours,
+        },
+    )
+    session.commit()
+    return _read(hook)
+
+
 @router.delete("/webhooks/{webhook_id}", status_code=204)
 def delete_webhook(
     webhook_id: str,
@@ -240,21 +306,23 @@ def delete_webhook(
 def list_deliveries(
     webhook_id: str,
     limit: int = 100,
+    status: DeliveryStatus | None = Query(default=None),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
 ) -> list[DeliveryRead]:
     _guard(session, user)
     hook = _get(session, user, webhook_id)
+    query = select(OutboxEvent).where(OutboxEvent.webhook_id == hook.id)
+    if status is not None:
+        query = query.where(OutboxEvent.status == status)
     rows = session.scalars(
-        select(OutboxEvent)
-        .where(OutboxEvent.webhook_id == hook.id)
-        .order_by(OutboxEvent.created_at.desc())
-        .limit(max(1, min(limit, 500)))
+        query.order_by(OutboxEvent.created_at.desc()).limit(max(1, min(limit, 500)))
     )
     return [
         DeliveryRead(
             id=e.id,
             eventType=e.event_type,
+            payload=e.payload or {},
             status=e.status,
             attempts=e.attempts,
             lastError=e.last_error,
@@ -308,7 +376,7 @@ def replay_delivery(
 # --- déclencheurs fichier S3 ---
 
 
-class FileTriggerCreate(BaseModel):
+class FileTriggerCreate(InputModel):
     pipelineItemId: str
     secretName: str = Field(min_length=1)  # s3_credentials lié à un bucket
     prefix: str = Field(min_length=1)  # s3://bucket/préfixe/

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hygiène et chemins réels de la CI (V4, REV-400, gel desktop-etl)."""
 
+import re
 import subprocess
 import sys
 import time
@@ -30,10 +31,14 @@ def test_cold_install_script_enforces_the_v4_gate():
         ":local",
         "@sha256:",
         "cold-install.spec.ts",
-        "api/alertmanager/grafana/api/v2/alerts",
+        "v1/provisioning/folder/cold-install/rule-groups/probe",
+        "until curl -fsk -o /dev/null https://${HOST}/",
         "set-password",
     ):
         assert needle in script, needle
+    # R07 : Grafana 13 n'accepte aucun POST d'alerte sur son Alertmanager interne (la route
+    # /alertmanager/grafana/api/v2/alerts n'existe qu'en GET : 400 « bad request data »).
+    assert "api/v2/alerts" not in script
     assert "docker compose build" not in script and " --build" not in script
 
 
@@ -97,30 +102,45 @@ def test_ci_checks_never_pipe_into_grep_q():
         assert "| grep -q" not in script and "| grep -vq" not in script, name
 
 
-# Une PR de fork nommée « dev » n'est pas la PR dev → main : elle rejoue la CI complète.
+# REV-400 / R13 (PR dev -> main sans doublon) : gardé par test_skip_audit.py.
+
+
+# R04 : hors ci.yml (R13, promotion.yml), un workflow lancé par push sur dev et par
+# pull_request saute ses jobs sur la PR dev → main. Une PR de fork nommée « dev » n'est pas la
+# PR dev → main : elle rejoue tout.
 DEV_PR = (
     "github.event_name == 'pull_request' && github.head_ref == 'dev'"
     " && github.event.pull_request.head.repo.full_name == github.repository"
 )
 SKIP_ON_DEV_PR = f"!({DEV_PR})"
-LIGHT_JOBS = {"commitlint", "dev-push-verdict", "release-freeze"}
 
 
-def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
-    """REV-400 : push sur dev conservé (seul CI automatique de dev) ; la PR dev → main ne
-    rejoue pas les jobs lourds, elle reprend le verdict du run push du même SHA."""
-    wf = _load("ci.yml")
-    assert _on(wf)["push"]["branches"] == ["main", "dev"]
-    for name, job in wf["jobs"].items():
-        if name in LIGHT_JOBS:
+# Gardes de sécurité : leur verdict doit rester visible sur la PR dev → main (rien ne
+# reprend celui du run push) et CodeQL y compare ses alertes à la base main.
+SECURITY_GATES = ("gitleaks.yml", "codeql.yml")
+
+
+def test_no_workflow_reruns_on_the_dev_pr_what_push_on_dev_already_ran():
+    """R04 (REV-400) : tout workflow déclenché à la fois par `push` sur dev et par
+    `pull_request` saute ses jobs sur la PR dev → main (même SHA, déjà jugé au push)."""
+    for path in sorted(WF.glob("*.yml")):
+        if path.name == "ci.yml" or path.name in SECURITY_GATES:
+            continue  # ci.yml : verdict repris par dev-push-verdict ; gardes : test suivant
+        wf = _load(path.name)
+        on = _on(wf)
+        if "pull_request" not in on or "dev" not in ((on.get("push") or {}).get("branches") or []):
             continue
-        assert SKIP_ON_DEV_PR in str(job.get("if", "")), name
-    verdict = wf["jobs"]["dev-push-verdict"]
-    assert verdict["if"] == DEV_PR
-    assert verdict["permissions"] == {"actions": "read"}
-    run = " ".join(s.get("run", "") for s in verdict["steps"])
-    assert "|| line=" in run  # gh transitoire : nouvel essai au lieu d'un échec sous -e
-    assert "--event push" in run and "github.event.pull_request.head.sha" in str(verdict)
+        for name, job in wf["jobs"].items():
+            assert SKIP_ON_DEV_PR in str(job.get("if", "")), f"{path.name}:{name}"
+
+
+def test_security_gates_still_run_on_the_dev_pr():
+    """Revue R04 : gitleaks et CodeQL ne sont pas dédoublonnés sur la PR dev → main."""
+    for name in SECURITY_GATES:
+        wf = _load(name)
+        assert "pull_request" in _on(wf), name
+        for job_name, job in wf["jobs"].items():
+            assert "head_ref" not in str(job.get("if", "")), f"{name}:{job_name}"
 
 
 def test_desktop_etl_is_frozen_to_manual_runs():
@@ -182,6 +202,30 @@ def test_tiles_bench_runs_weekly_with_the_p4_gate():
     runs = " ".join(s.get("run", "") for s in job["steps"])
     assert "scripts/measure_tiles.py" in runs and "--gate" in runs
     assert "${{" not in runs  # entrées libres jamais réinjectées dans un run:
+
+
+def test_contributor_cold_start_pulls_through_the_mirror_without_token():
+    """R08 : `make test-db` construit deploy/postgis (base Docker Hub) ; un pull anonyme
+    depuis un runner partagé finit en 429. Miroir sans jeton : `make` enveloppe npm/uv,
+    invisibles pour la garde #298 (test_supply_chain_guards), donc aucune session à fermer."""
+    steps = _load("contributor-cold-start.yml")["jobs"]["cold-start"]["steps"]
+    uses = [str(s.get("uses", "")) for s in steps]
+    mirror = uses.index("./.github/actions/docker-mirror")
+    # M06 : `make dev` (cible du démarrage à froid) dépend de `test-db`.
+    test_db = next(
+        i for i, s in enumerate(steps) if re.search(r"make (dev|test-db)\b", s.get("run", ""))
+    )
+    assert mirror < test_db
+    assert not (steps[mirror].get("with") or {}).get("dockerhub-token")
+
+
+def test_try_five_minutes_pulls_like_a_blank_machine():
+    """O01 (#272) : une machine vierge n'a pas de compte Docker Hub ; « Essayer » mesuré avec
+    un login authentifié cacherait un quota anonyme insuffisant. Miroir public seul."""
+    steps = _load("cold-install.yml")["jobs"]["try-five-minutes"]["steps"]
+    mirror = next(s for s in steps if s.get("uses") == "./.github/actions/docker-mirror")
+    assert not (mirror.get("with") or {}).get("dockerhub-token")
+    assert "secrets." not in str(steps)
 
 
 def test_release_freeze_job_checks_the_floor_range():
@@ -275,10 +319,96 @@ def test_workflow_audit_job_runs_actionlint_and_zizmor():
     import re
 
     job = _load("ci.yml")["jobs"]["workflow-audit"]
-    assert SKIP_ON_DEV_PR in str(job.get("if", ""))
     run = " ".join(s.get("run", "") for s in job["steps"])
     hooks = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text())["repos"]
     image = next(h["entry"] for r in hooks for h in r["hooks"] if h["id"] == "actionlint")
     assert f"{image} " in run, "même image actionlint qu'en pre-commit"
     assert re.search(r"uvx zizmor==\d+\.\d+\.\d+ --offline --min-severity medium \.github/", run)
     assert (REPO / ".github/zizmor.yml").is_file()
+
+
+def test_e2e_flaky_replays_nightly_and_proposes_quarantine():
+    # T05 (V10) : rejeu nocturne de l'E2E mock en --repeat-each, instables proposés en
+    # quarantaine (jamais écrits dans e2e/quarantine.json), échec notifié par issue.
+    wf = _load("e2e-flaky.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert wf["permissions"] == {}
+    steps = wf["jobs"]["replay"]["steps"]
+    runs = " ".join(s.get("run", "") for s in steps)
+    assert "--repeat-each=" in runs and "--reporter=json" in runs
+    assert "scripts/detect-flaky-e2e.mjs" in runs
+    assert "${{" not in runs
+    # Le code de sortie du script (1 = instables, exception = rapport cassé) doit survivre au
+    # `| tee` : sans `shell: bash` (-eo pipefail), le défaut `bash -e` garde celui de tee.
+    detect = next(s for s in steps if "detect-flaky-e2e.mjs" in s.get("run", ""))
+    assert detect.get("shell") == "bash" or "pipefail" in detect["run"]
+    notify = wf["jobs"]["notify"]
+    assert "schedule" in notify["if"] and notify["permissions"]["issues"] == "write"
+    assert "notify-drill-failure.sh" in " ".join(s.get("run", "") for s in notify["steps"])
+
+
+def test_chaos_runs_weekly_on_published_images_and_reports_failures():
+    """T07 : les tests de chaos (scripts/replay/chaos.sh) tournent chaque semaine et sur
+    demande, sans entrée libre réinjectée dans un run:, et un échec ouvre/commente une issue."""
+    wf = _load("chaos.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert "pull_request_target" not in on and wf["permissions"] == {}
+    job = wf["jobs"]["chaos"]
+    assert job["timeout-minutes"] <= 60
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    assert "scripts/replay/chaos.sh" in runs and "notify-drill-failure.sh" in runs
+    assert "${{" not in runs
+    notify = next(s for s in job["steps"] if "notify-drill-failure.sh" in s.get("run", ""))
+    assert notify["if"] == "failure()" and notify["env"]["NOTIFY_LABEL"] == "chaos"
+
+
+def test_ci_caches_npm_and_uv():
+    """M07 (#276) : setup-node ne met npm en cache que si on le lui demande (pas de
+    `packageManager` dans shell/package.json) ; setup-uv le fait seul (`enable-cache: auto`)
+    tant qu'on ne l'éteint pas."""
+    for name, job in _load("ci.yml")["jobs"].items():
+        for step in job.get("steps", []):
+            uses = step.get("uses", "")
+            if uses.startswith("actions/setup-node@"):
+                assert step["with"].get("cache") == "npm", name
+                assert step["with"].get("cache-dependency-path") == "shell/package-lock.json"
+            if uses.startswith("astral-sh/setup-uv@"):
+                assert (step.get("with") or {}).get("enable-cache") in (None, "auto", True), name
+
+
+def test_shell_check_aggregates_unit_and_e2e_jobs():
+    """M07 (#276) : unitaires et E2E en parallèle ; `shell` (check requis) reste le verdict et
+    ne passe que si les deux sont verts, jamais « skipped »."""
+    jobs = _load("ci.yml")["jobs"]
+    shell = jobs["shell"]
+    assert shell["needs"] == ["shell-unit", "shell-e2e"]
+    assert shell["if"] == "always()"  # R13 : ci.yml ne tourne plus sur la PR dev → main
+    run = " ".join(s.get("run", "") for s in shell["steps"])
+    for dep in shell["needs"]:
+        assert f'[ "${{{{ needs.{dep}.result }}}}" = "success" ]' in run
+    unit = " ".join(s.get("run", "") for s in jobs["shell-unit"]["steps"])
+    e2e = " ".join(s.get("run", "") for s in jobs["shell-e2e"]["steps"])
+    assert "npm run test -- --coverage" in unit and "check-bundle-size" in unit
+    assert "npm run e2e" in e2e and "npm run e2e" not in unit
+
+
+def test_main_protection_enforces_admins_and_only_requires_produced_checks():
+    """R03 (REV-406/408) : la protection versionnée de `main` s'applique aussi
+    au propriétaire, exige une PR, accepte le commit de fusion, et chaque
+    check requis est un job de `ci.yml` (un check jamais produit bloquerait
+    toute fusion, administrateur compris)."""
+    import json
+
+    spec = json.loads((REPO / ".github/branch-protection/main.json").read_text())
+    assert spec["enforce_admins"] is True
+    assert spec["required_pull_request_reviews"] is not None
+    assert spec.get("required_linear_history", False) is False
+    assert spec["allow_force_pushes"] is False and spec["allow_deletions"] is False
+    contexts = spec["required_status_checks"]["contexts"]
+    # R13 : ci.yml ne tourne plus sur la PR dev → main ; ses checks requis sont ceux du run push
+    # de dev sur le même SHA, dont promotion.yml (dev-push-verdict) reprend le verdict.
+    jobs = set(_load("ci.yml")["jobs"]) | set(_load("promotion.yml")["jobs"])
+    assert set(contexts) <= jobs, set(contexts) - jobs
+    assert "dev-push-verdict" in contexts

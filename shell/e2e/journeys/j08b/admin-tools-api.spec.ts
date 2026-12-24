@@ -11,13 +11,18 @@ test.beforeAll(async () => {
   admin = await apiFor("admin");
 });
 
+// REV-442 : le jeton de lancement est POSTé en formulaire, jamais dans l'URL.
+function postToken(url: string, token: string): Promise<Response> {
+  return fetch(url, { method: "POST", body: new URLSearchParams({ token }), redirect: "manual" });
+}
+
 async function session(tool: string): Promise<{ cookie: string; setCookie: string; loc: string }> {
   const launch = await admin.send("POST", `/v1/admin-tools/launch/${tool}`);
   expect(launch.status).toBe(200);
-  const r = await fetch(launch.body.url, { redirect: "manual" });
-  expect(r.status).toBe(302);
+  const r = await postToken(launch.body.url, launch.body.token);
+  expect(r.status).toBe(303);
   const setCookie = r.headers.get("set-cookie") ?? "";
-  const cookie = /gs_admin_session=([^;]+)/.exec(setCookie)?.[1] ?? "";
+  const cookie = /__Host-gs_admin_session=([^;]+)/.exec(setCookie)?.[1] ?? "";
   return { cookie, setCookie, loc: r.headers.get("location") ?? "" };
 }
 
@@ -25,7 +30,7 @@ async function gateway(path: string, cookie?: string): Promise<{ status: number;
   const ctx = await request.newContext({
     baseURL: "https://localhost",
     ignoreHTTPSErrors: true,
-    extraHTTPHeaders: cookie ? { cookie: `gs_admin_session=${cookie}` } : {},
+    extraHTTPHeaders: cookie ? { cookie: `__Host-gs_admin_session=${cookie}` } : {},
   });
   const r = await ctx.get(path);
   const out = { status: r.status(), text: (await r.text()).slice(0, 300) };
@@ -37,7 +42,8 @@ test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateu
   for (const tool of ["titiler", "grafana"]) {
     const r = await admin.send("POST", `/v1/admin-tools/launch/${tool}`);
     expect(r.status).toBe(200);
-    expect(r.body.url).toContain(`/v1/admin-tools/session/${tool}?_at=`);
+    expect(r.body.url).toMatch(new RegExp(`/v1/admin-tools/session/${tool}$`));
+    expect(r.body.token).toBeTruthy();
   }
   for (const persona of ["reader", "creator", "analyst"] as const) {
     const api = await apiFor(persona);
@@ -48,22 +54,24 @@ test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateu
   expect((await admin.send("POST", "/v1/admin-tools/launch/redis")).status).toBe(422);
 });
 
-test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min ; jeton d'un autre outil ou falsifié refusé", async () => {
+test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/ sans Domain (__Host-), 30 min ; jeton d'un autre outil ou falsifié refusé", async () => {
   const s = await session("titiler");
   expect(s.setCookie).toMatch(/HttpOnly/i);
   expect(s.setCookie).toMatch(/Secure/i);
   expect(s.setCookie).toMatch(/SameSite=strict/i);
-  expect(s.setCookie).toMatch(/Path=\/admin/);
+  expect(s.setCookie).toMatch(/^__Host-gs_admin_session=/);
+  expect(s.setCookie).toMatch(/Path=\/(;|$)/);
+  expect(s.setCookie).not.toMatch(/Domain=/i);
   expect(s.setCookie).toMatch(/Max-Age=1800/);
   const launch = await admin.send("POST", "/v1/admin-tools/launch/titiler");
   const wrongTool = (launch.body.url as string).replace("/session/titiler", "/session/grafana");
-  expect((await fetch(wrongTool, { redirect: "manual" })).status).toBe(401);
-  expect((await fetch(`${CORE_URL}/v1/admin-tools/session/titiler?_at=x`)).status).toBe(401);
+  expect((await postToken(wrongTool, launch.body.token)).status).toBe(401);
+  expect((await postToken(`${CORE_URL}/v1/admin-tools/session/titiler`, "x")).status).toBe(401);
   expect((await fetch(`${CORE_URL}/v1/admin-tools/verify`)).status).toBe(403);
   expect(
     (
       await fetch(`${CORE_URL}/v1/admin-tools/verify`, {
-        headers: { cookie: "gs_admin_session=zzz" },
+        headers: { cookie: "__Host-gs_admin_session=zzz" },
       })
     ).status,
   ).toBe(403);
@@ -89,7 +97,8 @@ test("révocation : retirer settings.instance.manage à un porteur invalide imm�
   const launch = await u.api.send("POST", "/v1/admin-tools/launch/grafana");
   expect(launch.status).toBe(200);
   const r = await fetch(launch.body.url, { redirect: "manual" });
-  const cookie = /gs_admin_session=([^;]+)/.exec(r.headers.get("set-cookie") ?? "")?.[1] ?? "";
+  const cookie =
+    /__Host-gs_admin_session=([^;]+)/.exec(r.headers.get("set-cookie") ?? "")?.[1] ?? "";
   expect((await gateway("/admin/grafana/", cookie)).status).toBe(200);
   const reader = await roleIdBySlug(admin, "reader");
   expect((await admin.send("PATCH", `/v1/users/${u.id}`, { roleId: reader })).status).toBe(200);

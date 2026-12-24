@@ -15,7 +15,7 @@
 3. **ETS exécutées (job `ogc-conformance`) :** `ogcapi-features-1.0` (Part 1 + Part 2), `ogcapi-tiles-1.0`,
    `wms13` (informative : le WMS n'a pas de `/conformance`). Images et digests : script CI.
 4. **Frontières gelées (non comblées en 1.0) :** WFS 2.0 = lecture seule, une `typeName`, pas de
-   WFS-T (l'écriture est OGC API Features Part 4, ADR 0018) ; WMS = rendu « aperçu » sans étiquettes
+   WFS-T (l'écriture est OGC API Features Part 4, ADR 0018 ; décision dédiée : ADR 0046) ; WMS = rendu « aperçu » sans étiquettes
    ni antialiasing (GEO-12) ; pas de FeatureServer, pas de WCS, pas de CSW ; un seul TMS
    (WebMercatorQuad) ; cql2-json non supporté.
 5. **STAC :** chaque item vecteur porte un asset `data` (entité GeoJSON via OGC API Features) ; les
@@ -83,3 +83,33 @@ zéro PASS, ou plus de SKIP que de PASS (cas « 3 PASS + 40 SKIP » du premier p
 - Le cache de tuiles (GEO-06) a une porte P4 **non attestée** (mesure indicative 10^5, `Tiles bench` jamais joué).
 - Aucune ETS publiée pour Records : preuve pytest ; WFS 2.0, cql2-json, STAC 1.1, TMS supplémentaires et PMTiles
   restent des frontières gelées.
+
+## Amendement I01 (2026-12-23) : OGC API Processes Part 1
+
+Quand `CORE_ETL_ENABLED` monte les pipelines, `/conformance` annonce Processes `core`,
+`ogc-process-description` et `json` (surface `processes` du registre). Preuve : `pytest:tests/test_ogc_processes.py`
+(l'ETS `ets-ogcapi-processes10` n'est pas jouée par `ogc-conformance.sh`). Exécution **asynchrone seule**
+(`async-execute`) ; non annoncées : `job-list`, `dismiss`, `callback`, `oas30` (le document `/v1/api` reste celui
+des Features). Les processus sont les pipelines lisibles par l'appelant, jamais anonymes : aucune exposition
+nouvelle (mêmes gardes que `/pipelines/{id}/run`).
+
+## Amendement I02 (2026-12-23) : OGC API Maps et Coverages, sous-ensemble raster non annoncé
+
+Sous `CORE_RASTER_ENABLED`, chaque raster COG hébergé (ADR 0024) sert `GET /v1/raster/{id}/map` (Maps Part 1
+`core` : `bbox` CRS84, `width`/`height`, PNG/JPEG, rendu en CRS84) et `GET /v1/raster/{id}/coverage` (Coverages :
+valeurs brutes en GeoTIFF dans le CRS natif, `bbox` CRS84, `width`+`height`, lecture native plafonnée à 4096 px).
+Rendu par le proxy TiTiler, mêmes gardes que les tuiles. **Aucune classe annoncée** : la ressource est
+`/raster/{id}` et non `/collections/{id}` (les collections OGC restent les tables vecteur), aucune ETS n'est
+jouée et Coverages Part 1 n'est pas une norme publiée. Preuve fonctionnelle : `tests/test_raster_ogc_maps_coverages.py`.
+La frontière « pas de WCS » (§ 4) est inchangée.
+
+## Amendement I03 (2026-12-23) : Records aligné sur STAC et DCAT-AP
+
+`/records/collections` expose deux collections de records : `catalog` (items du catalogue, AUD-048) et
+`datasets` (collections de données). Un record `datasets` est construit depuis les **mêmes champs** de la
+collection que la Collection STAC et le Dataset DCAT-AP (licence au format STAC : SPDX sinon `proprietary` ;
+dates d'emprise temporelle au format DCAT ; thème INSPIRE ; contact), derrière la **même porte de lecture**
+(`list_visible_collections`, `get_readable_collection`, 404 non fuyant) et la même emprise ; il pointe vers
+les trois autres représentations (`alternate` STAC et DCAT-AP, `describedby` ISO 19139, `items` Features).
+Aucune classe nouvelle : les classes Records déjà annoncées couvrent les deux collections, preuve
+`tests/test_records_datasets.py` en plus de `tests/test_records_routes.py`. Pas de CSW (§ 4 inchangé).

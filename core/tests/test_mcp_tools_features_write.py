@@ -244,3 +244,70 @@ def test_query_features_etag_is_accepted_by_update_feature(app_client):  # noqa:
         s.execute(text("DELETE FROM groups"))
         s.commit()
     assert titre == "relu"
+
+
+# --- REV-544 : delete_feature en deux temps (proposition signée, puis confirmation) ---
+
+
+def _incident_row(app_client):  # noqa: F811
+    with app_client.session_factory() as s:
+        return [str(i) for i in s.execute(text("SELECT id FROM incidents")).scalars()]
+
+
+def test_delete_feature_needs_the_signed_confirmation(app_client):  # noqa: F811
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        feat = call_tool(app_client, "query_features", {"collectionId": cid})["features"][0]
+        args = {"collectionId": cid, "fid": str(feat["id"]), "expectedEtag": feat["etag"]}
+        proposal = call_tool(app_client, "delete_feature", args)
+        assert proposal["confirmationRequired"] is True and proposal["confirmToken"]
+        assert _incident_row(app_client) == [str(feat["id"])]  # rien supprimé
+        done = call_tool(
+            app_client, "delete_feature", {**args, "confirmToken": proposal["confirmToken"]}
+        )
+    assert done == {"id": str(feat["id"]), "deleted": True}
+    assert _incident_row(app_client) == []
+    with app_client.session_factory() as s:
+        ops = s.execute(text("SELECT op FROM entity_history ORDER BY id")).scalars().all()
+        audit = s.execute(
+            text("SELECT object_id FROM audit_log WHERE action = 'feature.delete'")
+        ).scalars()
+    assert ops[-1] == "delete" and list(audit) == [str(feat["id"])]
+
+
+def test_delete_feature_token_is_bound_to_its_arguments(app_client):  # noqa: F811
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        feat = call_tool(app_client, "query_features", {"collectionId": cid})["features"][0]
+        args = {"collectionId": cid, "fid": str(feat["id"]), "expectedEtag": "*"}
+        token = call_tool(app_client, "delete_feature", args)["confirmToken"]
+        err = call_tool_expecting_error(
+            app_client,
+            "delete_feature",
+            {**args, "expectedEtag": feat["etag"], "confirmToken": token},
+        )
+        assert "confirmation" in err
+        assert call_tool_expecting_error(
+            app_client, "delete_feature", {**args, "confirmToken": "1.x"}
+        )
+    assert _incident_row(app_client) == [str(feat["id"])]
+
+
+def test_delete_feature_refuses_a_stale_etag_before_proposing(app_client):  # noqa: F811
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        fid = _incident_row(app_client)[0]
+        err = call_tool_expecting_error(
+            app_client, "delete_feature", {"collectionId": cid, "fid": fid, "expectedEtag": '"x"'}
+        )
+    assert "precondition failed" in err
+
+
+def test_delete_feature_refused_in_read_only_mode(app_client, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        err = call_tool_expecting_error(
+            app_client, "delete_feature", {"collectionId": cid, "fid": "1", "expectedEtag": "*"}
+        )
+    assert "lecture seule" in err

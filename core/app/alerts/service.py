@@ -27,12 +27,14 @@ from sqlalchemy.orm import Session
 
 from app.alerts import jobs as alerts_jobs
 from app.alerts import repository as alerts_repo
+from app.alerts.models import AlertEvaluation
 from app.alerts.repository import _PENDING_RECLAIM_MINUTES
+from app.audit.writer import write_audit
 from app.configs import repository as configs_repo
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.items import repository as items_repo
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -67,6 +69,7 @@ def evaluate_alert_now_service(session: Session, *, user: User, item_id: str) ->
         if (datetime.now(UTC) - created_at) < timedelta(minutes=_PENDING_RECLAIM_MINUTES):
             return latest.id, False
 
+    check_backpressure(alerts_jobs.evaluate_alert_task)  # avant l'évaluation `pending`
     evaluation = alerts_repo.create_evaluation(
         session, tenant_id=user.tenant_id, alert_rule_item_id=item_id
     )
@@ -76,3 +79,31 @@ def evaluate_alert_now_service(session: Session, *, user: User, item_id: str) ->
     # list_due_rules après _PENDING_RECLAIM_MINUTES.
     enqueue(alerts_jobs.evaluate_alert_task, evaluation_id=evaluation.id, tenant_id=user.tenant_id)
     return evaluation.id, True
+
+
+def acknowledge_alert_service(
+    session: Session, *, user: User, item_id: str, actor_kind: str = "user"
+) -> AlertEvaluation:
+    """K05 : accusé de réception de l'épisode `firing` en cours (REST et MCP). 409 si la
+    règle n'est pas en alerte ou si l'épisode est déjà accusé. Commit avant de rendre."""
+    _require_alert_rule_config(session, item_id)
+    _require_alert_write_access(session, user=user, item_id=item_id)
+    evaluation = alerts_repo.acknowledge_latest_firing(
+        session, tenant_id=user.tenant_id, alert_rule_item_id=item_id, user_id=user.id
+    )
+    if evaluation is None:
+        raise ApiError(
+            409, ErrorCode.ALERT_NOT_FIRING, "alert is not firing or already acknowledged"
+        )
+    write_audit(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        actor_kind=actor_kind,
+        action="alert.acknowledge",
+        object_type="item",
+        object_id=item_id,
+        payload={"evaluationId": evaluation.id},
+    )
+    session.commit()
+    return evaluation

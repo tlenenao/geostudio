@@ -1,59 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 
-import pytest
-from fastapi.testclient import TestClient
 from mcp.server.fastmcp import FastMCP
 
-from app import db
-from app.db import init_db, make_engine, make_session_factory, request_scoped_session
-from app.main import create_app
 from app.mcp.tools import READ_ONLY_TOOLS, register_tools
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
 
 READ_ONLY_MESSAGE = "Mode démo : lecture seule, écritures désactivées."
-
-
-@pytest.fixture()
-def app_client(core_db, monkeypatch, tmp_path):
-    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
-    # l'app partagent la même base de test (core_db).
-    db_url = core_db
-    monkeypatch.setenv("DATABASE_URL", db_url)
-    engine = make_engine(db_url)
-    init_db(engine)
-    Session = make_session_factory(engine)
-
-    with Session() as setup_session:
-        tenant = get_or_create_default_tenant(setup_session)
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
-        setup_session.commit()
-
-    app = create_app()
-
-    def override_session():
-        with request_scoped_session(Session) as session:
-            yield session
-
-    app.dependency_overrides[db.get_session] = override_session
-
-    test_client = TestClient(app, base_url="http://localhost:8200")
-    test_client.session_factory = Session  # type: ignore[attr-defined]
-    test_client.tenant = tenant  # type: ignore[attr-defined]
-    test_client.mock_user = mock_user  # type: ignore[attr-defined]
-    yield test_client
-    engine.dispose()
 
 
 def call_tool(test_client, name: str, arguments: dict) -> dict:
@@ -160,9 +112,11 @@ def test_read_only_tools_constant_matches_the_write_tools(monkeypatch):
         "delete_secret",
         "create_alert_rule",
         "run_alert_rule",
+        "acknowledge_alert",  # K05
         "fix_item_dependencies",  # DEPS : ajouté dans le même geste que son garde
         "create_feature",
         "update_feature",
+        "delete_feature",
         "create_collection",
         "export_collection",
     }

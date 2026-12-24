@@ -21,9 +21,6 @@ ce que la refonte cherche à supprimer.
 
 import itertools
 
-import pytest
-
-from app.db import init_db, make_engine, make_session_factory
 from app.items.models import Item
 from app.sharing.authorization import AccessFacts, can, decide
 from app.sharing.models import CollectionShare, Group, GroupMember, ItemShare
@@ -39,16 +36,6 @@ ROLE_SETS = [
     frozenset({"manager"}),
     frozenset({"viewer", "manager"}),
 ]
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
 
 
 def test_decide_owner_can_everything():

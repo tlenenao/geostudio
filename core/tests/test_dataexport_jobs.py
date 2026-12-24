@@ -156,6 +156,18 @@ def test_job_done_uploads_pages_and_notifies(env):
     assert (n.kind, n.status, n.item_id) == ("data_export", "success", None)
 
 
+def test_report_triggered_export_does_not_write_a_data_export_notification(env):
+    # K04 : jumelle de test_report_triggered_export_does_not_write_an_export_notification —
+    # un export lancé par un rapport XLSX est notifié en kind="report" par le balayage des
+    # rapports, jamais ici (sinon double notification pour le même événement).
+    factory, ids, _s3, _repo = env
+    job_id = _new_job(factory, ids, query={"reportItemId": "report-1"})
+    dx_jobs.run_collection_export(job_id, ids[0])
+    assert _job(factory, ids, job_id).status == "done"
+    with factory() as s:
+        assert s.scalars(select(Notification)).first() is None
+
+
 def test_unmasked_job_keeps_sensitive_columns(env):
     factory, ids, _s3, repo = env
     dx_jobs.run_collection_export(_new_job(factory, ids, masked=False), ids[0])

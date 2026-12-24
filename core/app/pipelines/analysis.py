@@ -16,12 +16,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
-from app.auth.dependency import is_raster_enabled
+from app.auth.dependency import is_raster_enabled, is_routing_enabled
 from app.collections.introspection import (
     ColumnInfo,
     Introspector,
@@ -31,10 +31,15 @@ from app.collections.introspection import (
 from app.collections.provisioning import create_empty_collection
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelineEdge, PipelineNode, PipelinePayload
+from app.input_model import InputModel
 from app.pipelines import compiler
-from app.pipelines.runtime import PipelineRuntimeError, preview_pipeline, run_pipeline
+from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ops import routing as routing_op
+from app.pipelines.ops.routing import CostingName
+from app.pipelines.runtime import preview_pipeline, run_pipeline
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
+from app.routing.client import MAX_CONTOUR_MINUTES, MAX_CONTOURS
 from app.settings import get_settings
 from app.users.models import User
 
@@ -146,6 +151,72 @@ class ZonalStatsArgs(BaseModel):
     )
 
 
+class JoinAttributesArgs(BaseModel):
+    predicate: Literal["intersects", "within", "contains", "dwithin"] = Field(
+        "intersects",
+        title="Relation",
+        description="intersects = touche ou recouvre ; within = contenue dans ; contains = contient ; "
+        "dwithin = à moins de la distance donnée.",
+    )
+    distance: float | None = Field(
+        None,
+        gt=0,
+        le=1_000_000,
+        title="Distance (m)",
+        description="Pour dwithin seulement, en mètres.",
+    )
+    how: Literal["left", "inner"] = Field(
+        "left",
+        title="Entités sans correspondance",
+        description="left = gardées (attributs vides) ; inner = retirées.",
+    )
+    match: Literal["first", "largestOverlap", "all"] = Field(
+        "first",
+        title="Plusieurs correspondances",
+        description="first = la première ; largestOverlap = la plus grande surface commune ; "
+        "all = une ligne par correspondance.",
+    )
+    prefix: str = Field(
+        "join_",
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,30}$",
+        title="Préfixe",
+        description="Préfixe des champs rapportés du second jeu.",
+    )
+
+    @model_validator(mode="after")
+    def _distance_for_dwithin(self) -> "JoinAttributesArgs":
+        if (self.predicate == "dwithin") != (self.distance is not None):
+            raise ValueError("distance est requise pour dwithin, et seulement pour lui")
+        return self
+
+
+class IsochroneArgs(BaseModel):
+    minutes: list[float] = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_CONTOURS,
+        title="Durées (minutes)",
+        description=f"1 à {MAX_CONTOURS} durées de trajet, séparées par des virgules (ex. 5, 10, 15 ; "
+        f"au plus {MAX_CONTOUR_MINUTES} min).",
+    )
+    costing: CostingName = Field("auto", title="Mode", description="auto = voiture.")
+
+    @model_validator(mode="after")
+    def _bounds(self) -> "IsochroneArgs":
+        if any(not 0 < m <= MAX_CONTOUR_MINUTES for m in self.minutes):
+            raise ValueError(f"durées attendues entre 0 et {MAX_CONTOUR_MINUTES} minutes")
+        return self
+
+
+def _join_added(a: BaseModel, other: TableInfo | None) -> list[tuple[str, str]]:
+    assert other is not None
+    return [
+        (f"{a.prefix}{c.name}", _SQL_TYPE[c.type])  # type: ignore[attr-defined]
+        for c in _prop_columns(other)
+        if c.type in _SQL_TYPE
+    ]
+
+
 @dataclass(frozen=True)
 class AnalysisTool:
     name: str
@@ -159,7 +230,9 @@ class AnalysisTool:
     op_params: Callable[[BaseModel], dict[str, Any]] = lambda a: a.model_dump()
     # colonnes propriétés conservées en sortie (None = toutes) et colonnes ajoutées
     keep: Callable[[BaseModel, list[str]], list[str]] = lambda a, cols: cols
-    added: Callable[[BaseModel], list[tuple[str, str]]] = lambda a: []
+    added: Callable[[BaseModel, TableInfo | None], list[tuple[str, str]]] = lambda a, o: []
+    # aperçu éphémère borné par l'op elle-même (routage : PREVIEW_ROWS origines) ; None = aucun
+    preview_cap: int | None = None
     # capacité d'instance optionnelle (outil absent du catalogue et refusé si éteinte)
     enabled: Callable[[], bool] = lambda: True
 
@@ -204,7 +277,7 @@ TOOLS: dict[str, AnalysisTool] = {
             "transform.countWithin",
             CountWithinArgs,
             needs_other=True,
-            added=lambda a: [(a.countColumn, "bigint")],  # type: ignore[attr-defined]
+            added=lambda a, o: [(a.countColumn, "bigint")],  # type: ignore[attr-defined]
         ),
         AnalysisTool(
             "dissolve",
@@ -268,11 +341,37 @@ TOOLS: dict[str, AnalysisTool] = {
                 "band": a.band,  # type: ignore[attr-defined]
                 "stats": a.stats,  # type: ignore[attr-defined]
             },
-            added=lambda a: [
+            added=lambda a, o: [
                 (f"zonal_{s}", "double precision")
                 for s in dict.fromkeys(a.stats)  # type: ignore[attr-defined]
             ],
             enabled=is_raster_enabled,
+        ),
+        AnalysisTool(
+            "joinAttributes",
+            "Jointure spatiale",
+            "Rapporte les champs d'un second jeu sur chaque entité selon leur relation spatiale "
+            "(intersecte, contenue, contient, à moins de N mètres).",
+            "transform.spatialJoin",
+            JoinAttributesArgs,
+            needs_other=True,
+            op_params=lambda a: {**a.model_dump(exclude_none=True), "outputGeometry": "left"},
+            added=_join_added,
+        ),
+        AnalysisTool(
+            "isochrone",
+            "Isochrones",
+            "Zone atteignable depuis chaque entité en N minutes (une ligne par durée). Aperçu : "
+            f"{routing_op.PREVIEW_ROWS} premières entités ; en collection : au plus {routing_op.MAX_ROWS}.",
+            "transform.isochrone",
+            IsochroneArgs,
+            out_geometry=_POLYGON,
+            added=lambda a, o: [
+                ("contour_minutes", "double precision"),
+                ("routing_status", "text"),
+            ],
+            preview_cap=routing_op.PREVIEW_ROWS,
+            enabled=is_routing_enabled,
         ),
     ]
 }
@@ -295,7 +394,7 @@ def tool_catalog() -> list[dict[str, Any]]:
 # --- exécution ----------------------------------------------------------------------------------------
 
 
-class AnalysisRequest(BaseModel):
+class AnalysisRequest(InputModel):
     tool: str
     params: dict[str, Any] = Field(default_factory=dict)
     otherCollectionId: str | None = None
@@ -337,9 +436,9 @@ def _validate(
     for field in getattr(args, "groupBy", []):
         if field not in visible:
             raise AnalysisError(f"champ de regroupement inconnu ou non lisible : '{field}'")
-    cc = getattr(args, "countColumn", None)
-    if cc is not None and (not _IDENT.match(cc) or cc in _RESERVED_COLUMNS or cc in visible):
-        raise AnalysisError(f"nom de colonne de comptage invalide ou déjà utilisé : '{cc}'")
+    for cc, _type in tool.added(args, other):
+        if not _IDENT.match(cc) or cc in _RESERVED_COLUMNS or cc in visible:
+            raise AnalysisError(f"nom de colonne ajoutée invalide ou déjà utilisé : '{cc}'")
     if feature_count is not None and feature_count > max_features():
         raise AnalysisError(
             f"collection trop volumineuse pour l'analyse ({feature_count} > {max_features()} entités)"
@@ -349,7 +448,9 @@ def _validate(
     return tool, args
 
 
-def _srids(tool: AnalysisTool, op_params: dict, info: TableInfo, other: TableInfo | None) -> int:
+def _srids(
+    tool: AnalysisTool, op_params: dict[str, Any], info: TableInfo, other: TableInfo | None
+) -> int:
     try:
         return compiler.transform_output_srid(
             tool.op,
@@ -363,7 +464,7 @@ def _srids(tool: AnalysisTool, op_params: dict, info: TableInfo, other: TableInf
 
 def _payload(
     tool: AnalysisTool,
-    op_params: dict,
+    op_params: dict[str, Any],
     req: AnalysisRequest,
     *,
     source_id: str,
@@ -483,7 +584,7 @@ def run_analysis(
         columns = [
             EmptyCollectionColumn(name=n, sqlType=_SQL_TYPE[by_name[n].type])  # type: ignore[arg-type]
             for n in keep
-        ] + [EmptyCollectionColumn(name=n, sqlType=t) for n, t in tool.added(args)]  # type: ignore[arg-type]
+        ] + [EmptyCollectionColumn(name=n, sqlType=t) for n, t in tool.added(args, other_info)]  # type: ignore[arg-type]
         assert apply_ddl is not None
         target = create_empty_collection(
             session,
@@ -502,7 +603,7 @@ def run_analysis(
             req,
             source_id=source.id,
             out_srid=out_srid,
-            keep_columns=[*keep, *[n for n, _t in tool.added(args)]],
+            keep_columns=[*keep, *[n for n, _t in tool.added(args, other_info)]],
             target_collection_id=target.id,
         )
         stats = run_pipeline(
@@ -564,7 +665,10 @@ def run_analysis(
         base_uri=base_uri,
         limit=req.limit + 1,
     )
-    truncated = len(rows) > req.limit
+    truncated = len(rows) > req.limit or (
+        tool.preview_cap is not None
+        and (source.feature_count is None or source.feature_count > tool.preview_cap)
+    )
     features = []
     for row in rows[: req.limit]:
         geometry = row.pop("geometry", None)

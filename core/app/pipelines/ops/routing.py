@@ -12,9 +12,11 @@ l'aperçu n'en traite que PREVIEW_ROWS."""
 import functools
 import json
 import threading
-from typing import Literal
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pandas as pd
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field
 
 from app.audit.writer import write_audit
@@ -31,6 +33,9 @@ from app.routing.client import (
 from app.routing.gate import can_route
 from app.sql_ident import quote_ident_duckdb as _qi
 
+if TYPE_CHECKING:
+    from app.pipelines.connector_runtime import SecretResolver
+
 MAX_ROWS = 500  # lignes par nœud ; avec <= 4 contours : <= 2000 lignes de sortie par nœud
 PREVIEW_ROWS = 5
 RATE_WAIT_S = 600.0  # un run attend un créneau du budget partagé (100/min/utilisateur)
@@ -38,13 +43,13 @@ RATE_WAIT_S = 600.0  # un run attend un créneau du budget partagé (100/min/uti
 _SLOTS = threading.BoundedSemaphore(4)
 
 
-def _slotted(fn):
+def _slotted[F: Callable[..., Any]](fn: F) -> F:
     @functools.wraps(fn)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         with _SLOTS:
             return fn(*args, **kwargs)
 
-    return wrapper
+    return cast(F, wrapper)
 
 
 CostingName = Literal["auto", "bicycle", "pedestrian", "truck", "bus", "motor_scooter"]
@@ -69,13 +74,19 @@ class TransformRouteParams(BaseModel):
     costing: CostingName = "auto"
 
 
-def _output_srid(params: dict, *, op: str, input_srid: int, join_srid: int | None = None) -> int:
+def _output_srid(
+    params: dict[str, Any], *, op: str, input_srid: int, join_srid: int | None = None
+) -> int:
     return 4326
 
 
 def _origins(
-    conn, input_view: str, extra: list[str], preview: bool, input_srid: int | None = None
-) -> list[tuple]:
+    conn: DuckDBPyConnection,
+    input_view: str,
+    extra: list[str],
+    preview: bool,
+    input_srid: int | None = None,
+) -> list[tuple[Any, ...]]:
     cols = [d[0] for d in conn.execute(f"DESCRIBE {_qi(input_view)}").fetchall()]
     if "geometry" not in cols:
         raise PipelineRuntimeError("transform: input has no 'geometry' column")
@@ -102,7 +113,9 @@ def _origins(
     return rows
 
 
-def _authorized_routing(secret_resolver, *, op: str, costing: str, calls: int) -> Valhalla:
+def _authorized_routing(
+    secret_resolver: "SecretResolver | None", *, op: str, costing: str, calls: int
+) -> Valhalla:
     """Même porte que REST/MCP (`can_route`, analytics.view) sur l'acteur du run, une ligne
     d'audit par nœud (commitée avant les appels amont), et chaque requête amont consomme le
     budget partagé `rate_window` (le run attend un créneau plutôt que de saturer Valhalla)."""
@@ -124,20 +137,20 @@ def _authorized_routing(secret_resolver, *, op: str, costing: str, calls: int) -
     return get_routing(lambda: rate_window.acquire(user.id, RATE_WAIT_S))
 
 
-def row_dest(row: tuple) -> tuple:
+def row_dest(row: tuple[Any, ...]) -> tuple[Any, ...]:
     return row[3], row[4]
 
 
-def _origin(row: tuple) -> dict | None:
+def _origin(row: tuple[Any, ...]) -> dict[str, Any] | None:
     return None if row[1] is None or row[2] is None else {"lon": row[1], "lat": row[2]}
 
 
 def _materialize(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
     view_name: str,
-    results: list[dict],
+    results: list[dict[str, Any]],
     extra_cols: list[str],
     inner_join: bool,
 ) -> None:
@@ -159,24 +172,24 @@ def _materialize(
         conn.unregister("_routing_results")
 
 
-def _columns(conn, view: str) -> list[str]:
+def _columns(conn: DuckDBPyConnection, view: str) -> list[str]:
     return [d[0] for d in conn.execute(f"DESCRIBE {_qi(view)}").fetchall()]
 
 
 @_slotted
 def execute_isochrone(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
     view_name: str,
-    params: dict,
-    secret_resolver=None,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
     preview: bool = False,
     input_srid: int | None = None,
 ) -> None:
     p = TransformIsochroneParams.model_validate(params)
     rows = _origins(conn, input_view, [], preview, input_srid)
-    results: list[dict] = []
+    results: list[dict[str, Any]] = []
     try:
         routing = _authorized_routing(
             secret_resolver,
@@ -226,18 +239,18 @@ def execute_isochrone(
 
 @_slotted
 def execute_route(
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
     view_name: str,
-    params: dict,
-    secret_resolver=None,
+    params: dict[str, Any],
+    secret_resolver: "SecretResolver | None" = None,
     preview: bool = False,
     input_srid: int | None = None,
 ) -> None:
     p = TransformRouteParams.model_validate(params)
     rows = _origins(conn, input_view, [p.destLonColumn, p.destLatColumn], preview, input_srid)
-    results: list[dict] = []
+    results: list[dict[str, Any]] = []
     try:
         routing = _authorized_routing(
             secret_resolver,

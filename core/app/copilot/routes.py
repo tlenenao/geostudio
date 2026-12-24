@@ -22,7 +22,7 @@ from app.auth.dependency import get_current_user
 from app.copilot import governance
 from app.copilot.confirm_token import ConfirmTokenError, sign_confirmation, verify_confirmation
 from app.copilot.egress import EgressBlockedError
-from app.copilot.llm_provider import LLMTurn, get_llm_provider
+from app.copilot.llm_provider import LLMTurn, OnToken, get_llm_provider
 from app.copilot.mcp_loopback import McpLoopbackError, McpLoopbackSession
 from app.copilot.mcp_token import McpTokenError, mcp_token_subject
 from app.copilot.surfaces import SURFACES
@@ -31,6 +31,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, code_for_status
 from app.i18n_core import negotiate_locale, translate_detail
+from app.input_model import InputModel
 from app.users.models import User
 
 router = APIRouter()
@@ -86,14 +87,19 @@ RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi"
 # ADR 0043 § 4 : montage d'une extension à hôtes ou effets déclarés, confirmé par clic humain et
 # jeton signé (utilisateur, id d'extension, uiSha256, 600 s). Nom réservé, comme le précédent.
 MOUNT_EXTENSION_OP = "mountExtension"
-_RESERVED_OPS = frozenset({RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP})
+# P03 : `confirmWrite` et `openCreatedItem` sont aussi émis par le cœur seul (proposition signée,
+# item créé) ; relayés depuis le LLM, ils feraient afficher au shell une confirmation ou une
+# navigation que le cœur n'a pas produite.
+_RESERVED_OPS = frozenset(
+    {RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP, "confirmWrite", "openCreatedItem"}
+)
 # ADR 0043 § 5 : « Enregistrer comme application » = `create_item` signé avec le document.
 SAVE_AS_TITLE_CHARS = 120
 SAVE_AS_DEFAULT_TITLE = "Tableau de bord du copilote"
 _SAVE_AS_KEYS = frozenset({"kind", "title", "config"})
 
 
-class CopilotMessage(BaseModel):
+class CopilotMessage(InputModel):
     # Le rôle est borné : le shell n'envoie que user/assistant (types.ts),
     # et un "system" piloté par le client serait réinjecté tel quel dans
     # `messages` — il réécrirait la consigne du copilote.
@@ -101,7 +107,7 @@ class CopilotMessage(BaseModel):
     content: str = Field(max_length=MAX_HISTORY_MESSAGE_CHARS)
 
 
-class ConfirmWrite(BaseModel):
+class ConfirmWrite(InputModel):
     name: str = Field(max_length=64)
     arguments: dict[str, Any]
     # AUD-102 : jeton émis avec la proposition (sha256 des arguments lié à
@@ -116,7 +122,7 @@ class ConfirmWrite(BaseModel):
         return value
 
 
-class CopilotTurnRequest(BaseModel):
+class CopilotTurnRequest(InputModel):
     # `itemId` est absent quand le copilote sert une surface sans item ouvert
     # (SQL Lab, requête visuelle) : ces deux surfaces ne portent pas de
     # config d'item, seulement l'état de leur formulaire (`currentConfig`).
@@ -265,24 +271,10 @@ _SURFACE_INTROS["reader"] = (
     "réponds en une ou deux phrases avec les chiffres obtenus."
 )
 
-# Outils serveur proposés par surface (surface absente = toute l'allowlist). `reader` et
-# `map_editor` n'offrent AUCUN outil d'écriture ; `create` ajoute les deux créations (toujours
-# confirmées par jeton signé, cf. COPILOT_WRITE_TOOL_NAMES).
-_READER_TOOLS = frozenset(
-    {"search_catalog", "list_items", "explain_dataset", "run_analytics_query"}
-)
-_SURFACE_SERVER_TOOLS: dict[str, frozenset[str]] = {
-    "reader": _READER_TOOLS,
-    "map_editor": _READER_TOOLS,
-    "create": _READER_TOOLS | {"create_item", "create_form_app"},
-}
-
 
 def _allowed_server_tools(surface: str) -> frozenset[str]:
-    allowed = _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES)
-    if SURFACES[surface].compose_ui:
-        return allowed | {"compose_ui"}
-    return allowed - {"compose_ui"}
+    caps = SURFACES[surface]
+    return caps.server_tools | {"compose_ui"} if caps.compose_ui else caps.server_tools
 
 
 def _system_message(
@@ -375,6 +367,7 @@ async def _run_turn(
     tenant_id: str = "",
     on_step: Callable[[str], Awaitable[None]] | None = None,
     ui_trace: dict[str, Any] | None = None,
+    on_token: OnToken | None = None,
 ) -> CopilotTurnResponse:
     try:
         server_tools_raw = await mcp_session.list_tools()
@@ -428,8 +421,26 @@ async def _run_turn(
         # travail rendrait bien le 504 à l'heure mais **abandonnerait**
         # l'appel — le thread tiendrait un jeton du pool jusqu'à son propre
         # timeout, épuisable en répétant des tours lents.
+        streamed: list[str] = []
         try:
-            turn: LLMTurn = await provider.chat(messages, all_tools)
+            if on_token is None:
+                turn: LLMTurn = await provider.chat(messages, all_tools)
+            else:
+                turn = await provider.chat(messages, all_tools, on_token=_tee(streamed, on_token))
+        except asyncio.CancelledError:
+            # REV-548 : l'usage n'arrive qu'en fin de réponse ; un appel coupé (déconnexion SSE,
+            # échéance du tour) est estimé plutôt que perdu pour le quota.
+            if session is not None:
+                partial = LLMTurn(
+                    text="",
+                    prompt_tokens=_estimate_tokens(json.dumps([messages, all_tools])),
+                    completion_tokens=_estimate_tokens("".join(streamed)),
+                    model=getattr(provider, "model", ""),
+                )
+                await _in_thread_to_completion(
+                    _record_usage_and_commit, session, tenant_id, user_id, request.surface, partial
+                )
+            raise
         except (
             httpx.HTTPError,
             EgressBlockedError,
@@ -469,7 +480,7 @@ async def _run_turn(
         for tc in turn.tool_calls:
             refusal = None
             if tc.name in _RESERVED_OPS:
-                refusal = "refused: reserved name, call compose_ui instead"
+                refusal = "refused: reserved name"
             elif tc.name == "compose_ui" and "uiSha256" in ui_trace:
                 refusal = "refused: a single ephemeral UI per turn"
             if refusal is not None:
@@ -529,6 +540,20 @@ async def _run_turn(
         reply="Désolé, je n'ai pas réussi à conclure cette demande — reformule ou simplifie.",
         clientOps=[],
     )
+
+
+def _tee(received: list[str], on_token: OnToken) -> OnToken:
+    async def relay(fragment: str) -> None:
+        received.append(fragment)
+        await on_token(fragment)
+
+    return relay
+
+
+def _estimate_tokens(text: str) -> int:
+    # ponytail: ~4 caractères par jeton (ordre de grandeur OpenAI), sans tokenizer ; suffit pour
+    # un quota, à remplacer par le tokenizer du modèle si la facturation exacte compte.
+    return -(-len(text) // 4)
 
 
 def _ephemeral_ui_op(text: str | None, user_id: str, title: str = "") -> ClientOp | None:
@@ -681,6 +706,7 @@ async def _run_confirmed_write(
     tools_called: list[str],
     user_id: str,
     surface: str,
+    ui_trace: dict[str, Any],
 ) -> CopilotTurnResponse:
     if confirm.name not in ALLOWED_MCP_TOOL_NAMES or confirm.name not in COPILOT_WRITE_TOOL_NAMES:
         raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
@@ -698,6 +724,9 @@ async def _run_confirmed_write(
         raise ApiError(
             403, ErrorCode.CONFIRMATION_REFUS_E, f"Confirmation refusée : {exc}."
         ) from exc
+    if _is_ephemeral_save(confirm, surface):
+        # P01 : l'audit du tour relie l'app créée au document éphémère rendu (même empreinte).
+        ui_trace["uiSha256"] = args_sha256(confirm.arguments["config"])
     tools_called.append(confirm.name)
     try:
         result = await mcp_session.call_tool(confirm.name, confirm.arguments)
@@ -747,8 +776,9 @@ async def copilot_turn_stream(
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     """GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
-    d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
-    (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits."""
+    d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), le texte du modèle
+    arrive mot à mot (`token`, REV-543), puis le résultat (`result`) ou l'erreur (`error`).
+    Déconnexion du client : tour annulé, quota (appel coupé estimé, REV-548) et audit écrits."""
     queue: asyncio.Queue[str | None] = asyncio.Queue()
     locale = negotiate_locale(request.headers.get("accept-language"))
 
@@ -758,9 +788,12 @@ async def copilot_turn_stream(
     async def on_step(tool: str) -> None:
         await queue.put(frame("step", {"tool": tool}))
 
+    async def on_token(fragment: str) -> None:  # REV-543 : texte mot à mot
+        await queue.put(frame("token", {"text": fragment}))
+
     async def run() -> None:
         try:
-            result = await _execute_turn(body, user, session, on_step=on_step)
+            result = await _execute_turn(body, user, session, on_step=on_step, on_token=on_token)
             await queue.put(frame("result", result.model_dump()))
         except HTTPException as exc:
             # Comme le problem+json de la route non diffusée : code, Retry-After, detail traduit.
@@ -815,6 +848,7 @@ async def _execute_turn(
     user: User,
     session: Session,
     on_step: Callable[[str], Awaitable[None]] | None = None,
+    on_token: OnToken | None = None,
 ) -> CopilotTurnResponse:
     # Le jeton MCP du corps agira à la place de l'appelant : il doit
     # d'abord être prouvé lui appartenir, sinon la route vérifie une
@@ -846,7 +880,7 @@ async def _execute_turn(
             return _run_confirmed_mount(body.confirmWrite, user.id, body.surface)
         if body.confirmWrite is not None:
             return await _run_confirmed_write(
-                body.confirmWrite, mcp_session, tools_called, user.id, body.surface
+                body.confirmWrite, mcp_session, tools_called, user.id, body.surface, ui_trace
             )
         return await asyncio.wait_for(
             _run_turn(
@@ -858,6 +892,7 @@ async def _execute_turn(
                 tenant_id=user.tenant_id,
                 on_step=on_step,
                 ui_trace=ui_trace,
+                on_token=on_token,
             ),
             timeout=TURN_TIMEOUT_SECONDS,
         )

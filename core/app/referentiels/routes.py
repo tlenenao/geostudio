@@ -13,6 +13,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.geocoding.egress import EgressBlockedError
+from app.input_model import InputModel
 from app.referentiels.service import fetch_geojson, load_communes
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
@@ -21,7 +22,7 @@ from app.users.models import User
 router = APIRouter(prefix="/referentiels", tags=["referentiels"])
 
 
-class CommunesLoadBody(BaseModel):
+class CommunesLoadBody(InputModel):
     departement: str = Field(min_length=2, max_length=3)
 
 

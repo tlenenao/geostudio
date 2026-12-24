@@ -20,13 +20,14 @@ de sommets en amont est la vraie borne. Upgrade : exécution en sous-process si 
 import math
 import time
 from collections.abc import Callable
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
 import shapely
 import shapely.ops
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from shapely.geometry import LineString, MultiLineString, Polygon
 from shapely.strtree import STRtree
@@ -50,8 +51,8 @@ MAX_AREA_FEATURES = 2_000  # polygones par groupe pour l'Intersector (faces en O
 RUBBER_CHUNK = 4_000_000  # sommets×contrôles par bloc (~100 Mo de temporaires)
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 
 class _Strict(BaseModel):
@@ -75,7 +76,7 @@ class _Budget:
                 f"{self.op}: sortie trop volumineuse ({n} > {MAX_OUTPUT_ROWS} géométries)"
             )
 
-    def bound(self, geoms: list, *, topological: bool = True) -> None:
+    def bound(self, geoms: list[Any], *, topological: bool = True) -> None:
         if topological and len(geoms) > MAX_FEATURES:
             raise PipelineRuntimeError(
                 f"{self.op}: trop d'entités ({len(geoms)} > {MAX_FEATURES}) pour une op topologique"
@@ -85,19 +86,19 @@ class _Budget:
             raise PipelineRuntimeError(f"{self.op}: trop de sommets ({n} > {MAX_VERTICES})")
 
 
-def _loads(frame: pd.DataFrame) -> list:
+def _loads(frame: pd.DataFrame) -> list[Any]:
     return [shapely.wkb.loads(bytes(w)) for w in frame["geometry"]]
 
 
-def _dump(g) -> bytes:
+def _dump(g: Any) -> bytes:
     return shapely.wkb.dumps(g)
 
 
-def _fam(g) -> str:
+def _fam(g: Any) -> str:
     return g.geom_type.removeprefix("Multi")
 
 
-def _require(op: str, geoms: list, families: set[str]) -> None:
+def _require(op: str, geoms: list[Any], families: set[str]) -> None:
     bad = sorted({g.geom_type for g in geoms if _fam(g) not in families})
     if bad:
         raise PipelineRuntimeError(
@@ -105,11 +106,13 @@ def _require(op: str, geoms: list, families: set[str]) -> None:
         )
 
 
-def _parts(g) -> list:
+def _parts(g: Any) -> list[Any]:
     return [p for p in shapely.get_parts(g) if not p.is_empty]
 
 
-def _rowwise(conn, input_view, view_name, op, fn) -> None:
+def _rowwise(
+    conn: DuckDBPyConnection, input_view: str, view_name: str, op: str, fn: Callable[..., Any]
+) -> None:
     """Applique `fn(geom) -> list[geom]` à chaque ligne : 0 sortie = ligne écartée, n sorties =
     n lignes aux attributs recopiés."""
     df = _read_geometry_rows(conn, input_view)
@@ -142,11 +145,13 @@ class TransformTriangulatePolygonParams(_Strict):
     l'opération de triangulation de Delaunay)."""
 
 
-def _exec_triangulate_polygon(conn, *, input_view, view_name, params) -> None:
+def _exec_triangulate_polygon(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     TransformTriangulatePolygonParams.model_validate(params)
     op = "transform.triangulatePolygon"
 
-    def fn(g):
+    def fn(g: Any):
         _require(op, [g], {"Polygon"})
         if g.is_empty:
             return []
@@ -163,7 +168,7 @@ def _exec_triangulate_polygon(conn, *, input_view, view_name, params) -> None:
 # --------------------------------------------------------------------------------------
 
 
-def _reject_nonplanar_z(op: str, g) -> None:
+def _reject_nonplanar_z(op: str, g: Any) -> None:
     """Revue finale FME, I5 : une surface Z invalide en 2D (faces verticales, solide
     `reader.cityjson`) serait détruite par une réparation ou un filtre de surface planaire
     (make_valid, `area > 0`) : refus explicite plutôt que perte silencieuse."""
@@ -174,7 +179,7 @@ def _reject_nonplanar_z(op: str, g) -> None:
         )
 
 
-def _reject_z(op: str, geoms: list) -> None:
+def _reject_z(op: str, geoms: list[Any]) -> None:
     """Op de couverture planaire (union/différence de surfaces) : aucune entrée Z acceptée."""
     if any(g.has_z for g in geoms):
         raise PipelineRuntimeError(
@@ -182,7 +187,7 @@ def _reject_z(op: str, geoms: list) -> None:
         )
 
 
-def _valid_area(g, op: str):
+def _valid_area(g: Any, op: str):
     """Résultat d'une reconstruction : un polygone devenu invalide est réparé (make_valid) et
     réduit à sa partie surfacique (vide si elle disparaît). Surface Z non planaire : refus."""
     if g.is_empty or g.is_valid or _fam(g) != "Polygon":
@@ -192,7 +197,7 @@ def _valid_area(g, op: str):
     return shapely.union_all(ps) if ps else Polygon()
 
 
-def _rebuild(g, f: Callable[[np.ndarray, bool], np.ndarray]):
+def _rebuild(g: Any, f: Callable[[np.ndarray, bool], np.ndarray]):
     """Reconstruit `g` en passant la liste de sommets de chaque ligne/anneau (anneau sans son
     sommet de fermeture) à `f`. Résultat dégénéré (<2 sommets ligne, <3 anneau) → vide."""
     if g.is_empty or g.geom_type in ("Point", "MultiPoint"):
@@ -226,7 +231,9 @@ class TransformRemoveVerticesParams(_Strict):
     mode: Literal["remove", "keep"] = "remove"
 
 
-def _exec_remove_vertices(conn, *, input_view, view_name, params) -> None:
+def _exec_remove_vertices(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformRemoveVerticesParams.model_validate(params)
 
     def f(c: np.ndarray, closed: bool) -> np.ndarray:
@@ -282,7 +289,9 @@ def _despike(c: np.ndarray, closed: bool, thr_deg: float) -> np.ndarray:
     return c
 
 
-def _exec_remove_spikes(conn, *, input_view, view_name, params) -> None:
+def _exec_remove_spikes(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformRemoveSpikesParams.model_validate(params)
     _rowwise(
         conn,
@@ -322,25 +331,27 @@ class TransformCleanAreaGapsOverlapsParams(_Strict):
     groupBy: list[str] = Field(default_factory=list)
 
 
-def _polygonal(g):
+def _polygonal(g: Any):
     g = shapely.make_valid(g) if not g.is_valid else g
     ps = [q for q in _parts(g) if q.geom_type == "Polygon" and q.area > 0]
     return shapely.union_all(ps) if ps else Polygon()
 
 
-def _on_grid(geoms: list, grid: float | None) -> list:
+def _on_grid(geoms: list[Any], grid: float | None) -> list[Any]:
     return [shapely.set_precision(g, grid) for g in geoms] if grid else geoms
 
 
-def _clean_coverage(geoms: list, p: TransformCleanAreaGapsOverlapsParams, b: _Budget) -> list:
+def _clean_coverage(
+    geoms: list[Any], p: TransformCleanAreaGapsOverlapsParams, b: _Budget
+) -> list[Any]:
     # Repère métrique (unit=meters) : des arêtes droites en lat/lon y deviennent quasi
     # colinéaires ; découpe/fermeture n'y retombent pas exactement sur les arêtes voisines —
     # GEOS lève TopologyException ou laisse des sommets quasi confondus, invalides une fois
     # ramenés en degrés (revue T12, I1). Opérations ensemblistes à grille fixe
     # (snap-rounding) et sortie sur la grille dans ce seul cas ; natif inchangé.
     grid = METRIC_GRID_M if p.unit == "meters" else None
-    done: list = []
-    tree_geoms: list = []
+    done: list[Any] = []
+    tree_geoms: list[Any] = []
     for g in geoms:
         b.check()
         g = _polygonal(g)
@@ -386,7 +397,9 @@ def _clean_coverage(geoms: list, p: TransformCleanAreaGapsOverlapsParams, b: _Bu
     return _on_grid(done, grid)
 
 
-def _exec_clean_gaps_overlaps(conn, *, input_view, view_name, params) -> None:
+def _exec_clean_gaps_overlaps(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformCleanAreaGapsOverlapsParams.model_validate(params)
     op = "transform.cleanAreaGapsOverlaps"
     df = _read_geometry_rows(conn, input_view)
@@ -412,7 +425,16 @@ def _exec_clean_gaps_overlaps(conn, *, input_view, view_name, params) -> None:
 # --------------------------------------------------------------------------------------
 
 
-def _group_op(conn, input_view, view_name, op, group_by, build, families, topological=True):
+def _group_op(
+    conn: DuckDBPyConnection,
+    input_view: str,
+    view_name: str,
+    op: str,
+    group_by,
+    build,
+    families,
+    topological: bool = True,
+) -> None:
     """`build(geoms, budget) -> list[geom]` ; une ligne par géométrie, colonnes groupBy +
     geometry."""
     df = _read_geometry_rows(conn, input_view)
@@ -453,10 +475,12 @@ class TransformAmalgamateAreasParams(_Strict):
     groupBy: list[str] = Field(default_factory=list)
 
 
-def _exec_amalgamate_areas(conn, *, input_view, view_name, params) -> None:
+def _exec_amalgamate_areas(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformAmalgamateAreasParams.model_validate(params)
 
-    def build(geoms, b):
+    def build(geoms: list[Any], b: Any):
         if not geoms:
             return []
         _reject_z("transform.amalgamateAreas", geoms)
@@ -496,7 +520,9 @@ class TransformBuildAreasParams(_Strict):
     groupBy: list[str] = Field(default_factory=list)
 
 
-def _exec_build_areas(conn, *, input_view, view_name, params) -> None:
+def _exec_build_areas(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformBuildAreasParams.model_validate(params)
     _group_op(
         conn,
@@ -517,7 +543,9 @@ class TransformCombineLinesParams(_Strict):
     groupBy: list[str] = Field(default_factory=list)
 
 
-def _exec_combine_lines(conn, *, input_view, view_name, params) -> None:
+def _exec_combine_lines(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformCombineLinesParams.model_validate(params)
     _group_op(
         conn,
@@ -542,11 +570,13 @@ class TransformExtractDonutHolesParams(_Strict):
     écartés."""
 
 
-def _exec_extract_donut_holes(conn, *, input_view, view_name, params) -> None:
+def _exec_extract_donut_holes(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     TransformExtractDonutHolesParams.model_validate(params)
     op = "transform.extractDonutHoles"
 
-    def fn(g):
+    def fn(g: Any):
         _require(op, [g], {"Polygon"})
         return [Polygon(r) for q in _parts(g) for r in q.interiors]
 
@@ -579,7 +609,7 @@ class TransformChopParams(_Strict):
         return self
 
 
-def _chop_line(line: LineString, p: TransformChopParams) -> list:
+def _chop_line(line: LineString, p: TransformChopParams) -> list[Any]:
     pieces = [line]
     if p.maxLength is not None and line.length > p.maxLength:
         n = math.ceil(line.length / p.maxLength)
@@ -602,7 +632,7 @@ def _chop_line(line: LineString, p: TransformChopParams) -> list:
     return pieces
 
 
-def _chop_area(poly, max_v: int, depth: int = 0) -> list:
+def _chop_area(poly, max_v: int, depth: int = 0) -> list[Any]:
     if shapely.get_num_coordinates(poly) <= max_v:
         return [poly]
     if depth > 40:
@@ -623,11 +653,13 @@ def _chop_area(poly, max_v: int, depth: int = 0) -> list:
     return out
 
 
-def _exec_chop(conn, *, input_view, view_name, params) -> None:
+def _exec_chop(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformChopParams.model_validate(params)
     op = "transform.chop"
 
-    def fn(g):
+    def fn(g: Any):
         _require(op, [g], {"Point", "LineString", "Polygon"})
         if g.is_empty or _fam(g) == "Point":
             return [g]
@@ -660,7 +692,7 @@ class _Unconvertible(Exception):
     pass
 
 
-def _coerce(g, target: str) -> list:
+def _coerce(g: Any, target: str) -> list[Any]:
     if g.is_empty:
         raise _Unconvertible("géométrie vide")
     fam = _fam(g) if g.geom_type != "GeometryCollection" else None
@@ -695,7 +727,9 @@ def _coerce(g, target: str) -> list:
     return [cls(parts)]
 
 
-def _exec_coerce_geometry(conn, *, input_view, view_name, params) -> None:
+def _exec_coerce_geometry(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformCoerceGeometryParams.model_validate(params)
     df = _read_geometry_rows(conn, input_view)
     idx: list[int] = []
@@ -734,11 +768,11 @@ class TransformIntersectorParams(_Strict):
     groupBy: list[str] = Field(default_factory=list)
 
 
-def _node_lines(geoms: list, b: _Budget) -> list[list]:
+def _node_lines(geoms: list[Any], b: _Budget) -> list[list[Any]]:
     tree = STRtree(geoms)
     scale = max(1.0, max(abs(v) for g in geoms for v in g.bounds))
     tol = 1e-9 * scale
-    res: list[list] = []
+    res: list[list[Any]] = []
     total = 0
     for i, g in enumerate(geoms):
         b.check()
@@ -758,7 +792,7 @@ def _node_lines(geoms: list, b: _Budget) -> list[list]:
     return res
 
 
-def _node_areas(geoms: list, b: _Budget) -> list[list]:
+def _node_areas(geoms: list[Any], b: _Budget) -> list[list[Any]]:
     if len(geoms) > MAX_AREA_FEATURES:
         raise PipelineRuntimeError(
             f"transform.intersector: trop de polygones par groupe ({len(geoms)} > "
@@ -771,7 +805,7 @@ def _node_areas(geoms: list, b: _Budget) -> list[list]:
     if not faces:
         return [[] for _ in geoms]
     tree = STRtree(faces)
-    res: list[list] = []
+    res: list[list[Any]] = []
     total = 0
     for g in geoms:
         b.check()
@@ -787,7 +821,9 @@ def _node_areas(geoms: list, b: _Budget) -> list[list]:
     return res
 
 
-def _exec_intersector(conn, *, input_view, view_name, params) -> None:
+def _exec_intersector(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformIntersectorParams.model_validate(params)
     op = "transform.intersector"
     df = _read_geometry_rows(conn, input_view)
@@ -825,11 +861,13 @@ class TransformLineOnAreaOverlayerParams(_Strict):
     groupBy: list[str] = Field(default_factory=list)
 
 
-def _lines_only(g) -> list:
+def _lines_only(g: Any) -> list[Any]:
     return [q for q in _parts(g) if q.geom_type == "LineString" and q.length > 0]
 
 
-def _exec_line_on_area_overlayer(conn, *, input_view, view_name, params) -> None:
+def _exec_line_on_area_overlayer(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformLineOnAreaOverlayerParams.model_validate(params)
     op = "transform.lineOnAreaOverlayer"
     df = _read_geometry_rows(conn, input_view)
@@ -902,7 +940,7 @@ class ControlVector(_Strict):
 
     @field_validator("source", "target")
     @classmethod
-    def _finite(cls, v):
+    def _finite(cls, v: Any):
         if not all(math.isfinite(c) for c in v):
             raise ValueError("coordonnée non finie")
         return v
@@ -926,11 +964,17 @@ class TransformRubberSheetParams(_Strict):
     power: float = Field(2.0, gt=0, le=10)
 
 
-def _warp_rows(conn, input_view, view_name, op, move: Callable[[np.ndarray], np.ndarray]):
+def _warp_rows(
+    conn: DuckDBPyConnection,
+    input_view: str,
+    view_name: str,
+    op: str,
+    move: Callable[[np.ndarray], np.ndarray],
+) -> None:
     def f(xy: np.ndarray) -> np.ndarray:
         return move(np.asarray(xy[:, :2], dtype=float))
 
-    def fn(g):
+    def fn(g: Any):
         if g.is_empty:
             return [g]
         return [
@@ -940,7 +984,9 @@ def _warp_rows(conn, input_view, view_name, op, move: Callable[[np.ndarray], np.
     _rowwise(conn, input_view, view_name, op, fn)
 
 
-def _exec_affine_warp(conn, *, input_view, view_name, params) -> None:
+def _exec_affine_warp(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformAffineWarpParams.model_validate(params)
     src = np.array([v.source for v in p.controlVectors])
     dst = np.array([v.target for v in p.controlVectors])
@@ -959,7 +1005,9 @@ def _exec_affine_warp(conn, *, input_view, view_name, params) -> None:
     )
 
 
-def _exec_rubber_sheet(conn, *, input_view, view_name, params) -> None:
+def _exec_rubber_sheet(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformRubberSheetParams.model_validate(params)
     src = np.array([v.source for v in p.controlVectors])
     disp = np.array([v.target for v in p.controlVectors]) - src
@@ -1022,7 +1070,9 @@ def _convert_crs(text: str, fmt: str) -> str | None:
         return None
 
 
-def _exec_convert_crs_description(conn, *, input_view, view_name, params) -> None:
+def _exec_convert_crs_description(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformConvertCrsDescriptionParams.model_validate(params)
     cols = [d[0] for d in conn.execute(f"SELECT * FROM {_qi(input_view)} LIMIT 0").description]
     if p.sourceColumn not in cols:
@@ -1055,6 +1105,88 @@ def _exec_convert_crs_description(conn, *, input_view, view_name, params) -> Non
         )
     finally:
         conn.unregister("_crs_map_tmp")
+
+
+# --------------------------------------------------------------------------------------
+# DEMGenerator (E05) — triangulation de Delaunay GEOS + interpolation barycentrique
+# --------------------------------------------------------------------------------------
+
+
+class TransformDemGeneratorParams(_Strict):
+    """Construit un modèle numérique de terrain : triangulation de Delaunay (GEOS) des points
+    d'altitude connue, puis échantillonnage linéaire de chaque triangle sur une grille régulière
+    de pas `cellSize` alignée sur le coin bas-gauche de l'emprise. Une ligne par nœud de grille
+    situé dans la triangulation : point 3D et colonne `z`. Altitude lue sur le Z des géométries,
+    ou dans la colonne `zColumn` (ligne à altitude NULL ignorée). Points et sommets de lignes
+    sont des points de masse ; écart FME (DEMGenerator) : les lignes de rupture ne contraignent
+    pas la triangulation, pas de sortie raster ni triangles. Altitudes d'un même XY moyennées.
+    `cellSize` en mètres au sol par défaut (`unit`)."""
+
+    cellSize: float = Field(gt=0)
+    zColumn: str | None = Field(None, min_length=1)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut, repère azimutal local unique) ; "
+        "native = unités du CRS d'entrée.",
+    )
+
+
+def _exec_dem_generator(conn, *, input_view, view_name, params) -> None:
+    p = TransformDemGeneratorParams.model_validate(params)
+    op = "transform.demGenerator"
+    df = _read_geometry_rows(conn, input_view)
+    if p.zColumn is not None and p.zColumn not in df.columns:
+        raise PipelineRuntimeError(f"{op}: colonne d'altitude {p.zColumn!r} introuvable")
+    b = _Budget(op)
+    geoms = _loads(df) if not df.empty else []
+    _require(op, geoms, {"Point", "LineString"})
+    b.bound(geoms)
+    chunks = []
+    for i, g in enumerate(geoms):
+        c = shapely.get_coordinates(g, include_z=True)
+        if p.zColumn is not None:
+            z = df[p.zColumn].iloc[i]
+            c[:, 2] = np.nan if pd.isna(z) else float(z)
+        elif not g.has_z and not g.is_empty:
+            raise PipelineRuntimeError(f"{op}: altitude absente (géométrie sans Z, pas de zColumn)")
+        chunks.append(c)
+    pts = np.vstack(chunks) if chunks else np.empty((0, 3))
+    pts = pd.DataFrame(pts[~np.isnan(pts).any(axis=1)], columns=["x", "y", "z"])
+    pts = pts.groupby(["x", "y"], as_index=False)["z"].mean()
+    if pts.empty:
+        conn.execute(
+            f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT "
+            "CAST(NULL AS DOUBLE) AS z, CAST(NULL AS GEOMETRY) AS geometry WHERE false"
+        )
+        return
+    xy = pts[["x", "y"]].to_numpy()
+    tris = _parts(shapely.delaunay_triangles(shapely.multipoints(xy)))
+    if not tris:
+        raise PipelineRuntimeError(f"{op}: il faut au moins 3 points d'altitude non alignés")
+    zmap = dict(zip(map(tuple, xy), pts["z"], strict=True))
+    tc = np.array([shapely.get_coordinates(t)[:3] for t in tris])  # (T, 3, 2)
+    tz = np.array([[zmap[tuple(v)] for v in t] for t in tc])
+    b.check()
+    (x0, y0), (x1, y1) = xy.min(axis=0), xy.max(axis=0)
+    nx = math.floor((x1 - x0) / p.cellSize + 1e-9) + 1
+    ny = math.floor((y1 - y0) / p.cellSize + 1e-9) + 1
+    b.out(nx * ny)
+    gx, gy = (
+        a.ravel()
+        for a in np.meshgrid(x0 + np.arange(nx) * p.cellSize, y0 + np.arange(ny) * p.cellSize)
+    )
+    gi, ti = STRtree(tris).query(shapely.points(gx, gy), predicate="intersects")
+    gi, first = np.unique(gi, return_index=True)  # nœud sur une arête partagée : 1er triangle
+    ti = ti[first]
+    b.check()
+    (ax, ay), (bx, by), (cx, cy) = (tc[ti, k].T for k in range(3))
+    px, py = gx[gi], gy[gi]
+    d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d
+    l2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d
+    z = l1 * tz[ti, 0] + l2 * tz[ti, 1] + (1 - l1 - l2) * tz[ti, 2]
+    out = pd.DataFrame({"z": z, "geometry": list(shapely.to_wkb(shapely.points(px, py, z)))})
+    _write_geometry_rows(conn, out, view_name=view_name)
 
 
 # --------------------------------------------------------------------------------------
@@ -1092,9 +1224,15 @@ _SHAPELY_OPS: list[tuple[str, type[BaseModel], Callable[..., None]]] = [
     ("transform.coerceGeometry", TransformCoerceGeometryParams, _exec_coerce_geometry),
     ("transform.affineWarp", TransformAffineWarpParams, _exec_affine_warp),
     ("transform.rubberSheet", TransformRubberSheetParams, _exec_rubber_sheet),
+    ("transform.demGenerator", TransformDemGeneratorParams, _exec_dem_generator),
 ]
 
-_METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
+_METRIC = {
+    "transform.cleanAreaGapsOverlaps",
+    "transform.amalgamateAreas",
+    "transform.chop",
+    "transform.demGenerator",
+}
 
 CONTRACTS += [
     OperationContract(

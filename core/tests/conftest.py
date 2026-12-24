@@ -4,10 +4,11 @@ ce conftest porte aussi l'infra PostGIS (`pg_engine`…) et la clé de test fixe
 de secrets (SP-15e, ci-dessous)."""
 
 import gc
+import json
 import os
 import re
+import statistics
 import weakref
-import zlib
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 from hypothesis import settings as _hyp_settings
 from sqlalchemy import Engine, create_engine, event, text
 
-from app.db import Base, core_table_names, make_session_factory
+from app.db import Base, core_table_names, make_session_factory, psycopg_url
 from app.tile_proxy import clear_cache as _clear_tile_proxy_cache
 
 # v0.3-A : profil unique des oracles — reproductible (derandomize), aucune base
@@ -73,8 +74,15 @@ os.environ.setdefault("CORE_DEFAULT_ROLE", "creator")
 # AUD-029 : la suite exerce le corps du run en processus (monkeypatch) ; l'isolation réelle
 # est testée explicitement (tests/test_pipeline_isolation.py, test_pipeline_jobs_isolation.py).
 os.environ.setdefault("CORE_ETL_RUN_ISOLATION", "inline")
+# Même pilote que le cœur pour toute la suite (fixtures et lectures directes de la variable) :
+# une URL `postgresql://` y sélectionnait psycopg2 et faisait échouer
+# test_scope_preserves_original_sql_error, longtemps classé « intermittent ».
+if os.environ.get("CORE_TEST_DATABASE_URL"):
+    os.environ["CORE_TEST_DATABASE_URL"] = psycopg_url(os.environ["CORE_TEST_DATABASE_URL"])
 
+# T08 : après les défauts d'environnement ci-dessus (la clé du coffre est lue à l'import).
 from app.settings import reset_settings  # noqa: E402
+from tests import factories  # noqa: E402
 
 _original_setenv = pytest.MonkeyPatch.setenv
 _original_delenv = pytest.MonkeyPatch.delenv
@@ -117,6 +125,55 @@ def experimental_ops(monkeypatch):
     monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 
 
+# Fichier de test EICAR, assemblé à l'exécution : jamais contigu dans le dépôt (un antivirus de
+# poste ne met pas ce conftest en quarantaine).
+EICAR = rb"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+
+
+@pytest.fixture
+def fake_clamd(monkeypatch):
+    """REV-451 : faux clamd (protocole INSTREAM) sur 127.0.0.1 ; CORE_CLAMAV_ADDRESS le pointe.
+    Répond FOUND si le flux contient la chaîne EICAR, OK sinon (ou `reply` s'il est posé) ;
+    `streams` garde chaque flux reçu."""
+    import socket
+    import struct
+    import threading
+    from types import SimpleNamespace
+
+    server = socket.create_server(("127.0.0.1", 0))
+    state = SimpleNamespace(streams=[], reply=None)
+
+    def _recv_exact(conn, n):
+        data = b""
+        while len(data) < n and (part := conn.recv(n - len(data))):
+            data += part
+        return data
+
+    def _serve():
+        while True:
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                return
+            with conn:
+                if _recv_exact(conn, 10) != b"zINSTREAM\0":
+                    continue
+                stream = b""
+                while size := struct.unpack("!I", _recv_exact(conn, 4))[0]:
+                    stream += _recv_exact(conn, size)
+                state.streams.append(stream)
+                found = b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE" in stream
+                reply = state.reply or (
+                    b"stream: Eicar-Test-Signature FOUND\0" if found else b"stream: OK\0"
+                )
+                conn.sendall(reply)
+
+    threading.Thread(target=_serve, daemon=True).start()
+    monkeypatch.setenv("CORE_CLAMAV_ADDRESS", f"127.0.0.1:{server.getsockname()[1]}")
+    yield state
+    server.close()
+
+
 _WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")
 
 
@@ -140,12 +197,25 @@ def _implicit_if_match(request, monkeypatch):
     monkeypatch.setattr(TestClient, "request", patched)
 
 
-def shard_of(nodeid: str, total: int) -> int:
-    """Index (0-based) du shard d'un test. Hachage stable du FICHIER (pas du
-    nodeid) : les fixtures de module et les tests couplés d'un même fichier
-    restent ensemble. ponytail: pas d'équilibrage par durée ; pytest-split si
-    un shard dérive."""
-    return zlib.crc32(nodeid.split("::")[0].encode()) % total
+# M07 (#276) : durée moyenne de chaque fichier en CI (scripts/ci/core_shard_durations.py).
+SHARD_DURATIONS: dict[str, float] = json.loads(
+    (Path(__file__).parent / "shard_durations.json").read_text()
+)
+
+
+def assign_shards(files: list[str], total: int, weights: dict[str, float]) -> dict[str, int]:
+    """Fichier -> index (0-based) de shard. Par FICHIER : fixtures de module et tests
+    couplés restent ensemble. Plus long d'abord, vers le shard le moins chargé (LPT) ; un
+    fichier absent des mesures pèse la médiane. Chaque shard collecte la même suite, donc
+    calcule la même répartition."""
+    default = statistics.median(weights.values()) if weights else 1.0
+    loads = [0.0] * total
+    out: dict[str, int] = {}
+    for f in sorted(set(files), key=lambda f: (-weights.get(f, default), f)):
+        i = min(range(total), key=lambda k: (loads[k], k))
+        out[f] = i
+        loads[i] += weights.get(f, default)
+    return out
 
 
 def pytest_collection_modifyitems(config, items):
@@ -155,7 +225,8 @@ def pytest_collection_modifyitems(config, items):
     if not spec:
         return
     index, total = (int(x) for x in spec.split("/"))
-    kept = [i for i in items if shard_of(i.nodeid, total) == index - 1]
+    shard = assign_shards([i.nodeid.split("::")[0] for i in items], total, SHARD_DURATIONS)
+    kept = [i for i in items if shard[i.nodeid.split("::")[0]] == index - 1]
     config.hook.pytest_deselected(items=[i for i in items if i not in kept])
     items[:] = kept
 
@@ -173,6 +244,45 @@ def test_db_url():
     return url
 
 
+def _ensure_rls_roles(conn) -> None:
+    for role in ("gis_rls", "gis_rls_masked"):
+        conn.execute(
+            text(
+                f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') "
+                f"THEN CREATE ROLE {role} NOLOGIN; END IF; END $$;"
+            )
+        )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _rls_roles_survive_downgrades():
+    """Les rôles RLS sont globaux au cluster : le downgrade de 0042/0008 qu'un test de migration
+    joue dans une base jetable du MÊME cluster les supprime dès qu'aucune autre base ne leur
+    accorde de privilège. pg_engine (session) ne les recrée pas : tout test DDL/RLS suivant du
+    même processus échouait en `role "gis_rls" does not exist` (shard CI selon l'ordre des
+    fichiers). Toutes les suites appellent `alembic.command.downgrade` : on rétablit
+    l'invariant juste après, sans toucher aux migrations."""
+    from alembic import command
+
+    original = command.downgrade
+
+    def downgrade(*args, **kwargs):
+        try:
+            return original(*args, **kwargs)
+        finally:
+            if url := os.environ.get("CORE_TEST_DATABASE_URL"):
+                engine = create_engine(url)
+                try:
+                    with engine.begin() as conn:
+                        _ensure_rls_roles(conn)
+                finally:
+                    engine.dispose()
+
+    command.downgrade = downgrade
+    yield
+    command.downgrade = original
+
+
 @pytest.fixture(scope="session")
 def pg_engine(test_db_url):
     url = test_db_url
@@ -185,18 +295,7 @@ def pg_engine(test_db_url):
     # DDL qui exercent sync_masked_role_grants() (Task 3) contournent aussi
     # la migration, révisé en revue de la Task 3.
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gis_rls') "
-                "THEN CREATE ROLE gis_rls NOLOGIN; END IF; END $$;"
-            )
-        )
-        conn.execute(
-            text(
-                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gis_rls_masked') "
-                "THEN CREATE ROLE gis_rls_masked NOLOGIN; END IF; END $$;"
-            )
-        )
+        _ensure_rls_roles(conn)
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
         # GEO-06 : apply_collection_ddl pose un trigger sur app_bump_tile_version(), dont la
@@ -399,3 +498,66 @@ def core_db(_core_schema, test_db_url, monkeypatch):
                     ),
                     {"pids": list(pids)},
                 )
+
+
+# T08 : fixtures de données communes, fabriquées par tests/factories.py. Un fichier qui
+# définit sa propre fixture du même nom garde la main (résolution pytest au plus proche).
+@pytest.fixture()
+def session_factory(core_db):
+    return factories.session_factory(core_db)
+
+
+@pytest.fixture()
+def session(session_factory):
+    with session_factory() as s:
+        yield s
+
+
+@pytest.fixture()
+def tenant(session):
+    # Commité : l'audit passe par une session séparée (FK audit_log.tenant_id).
+    return factories.tenant(session, commit=True)
+
+
+@pytest.fixture()
+def user(session, tenant):
+    # Utilisateur réel : `created_by` des secrets est une vraie FK vers `users.id`.
+    return factories.user(session, tenant_id=tenant.id, sub="u1", commit=True)
+
+
+@pytest.fixture()
+def tenant_and_user(session):
+    return factories.tenant_and_user(session)
+
+
+@pytest.fixture()
+def app_client(core_db, monkeypatch):
+    """Client HTTP de l'app en mode mock, agissant comme `factories.mock_user`.
+
+    Attributs posés : `session_factory`, `tenant`, `mock_user` (voir les tests MCP).
+    """
+    from app import db
+    from app.db import request_scoped_session
+    from app.main import create_app
+
+    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
+    monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
+    # create_app() construit son propre moteur depuis DATABASE_URL (posé par core_db) :
+    # la fixture et l'app partagent la même base de test.
+    Session = factories.session_factory(core_db)
+    with Session() as setup_session:
+        tenant = factories.tenant(setup_session)
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id, commit=True)
+
+    app = create_app()
+
+    def override_session():
+        with request_scoped_session(Session) as session:
+            yield session
+
+    app.dependency_overrides[db.get_session] = override_session
+    test_client = TestClient(app, base_url="http://localhost:8200")
+    test_client.session_factory = Session  # type: ignore[attr-defined]
+    test_client.tenant = tenant  # type: ignore[attr-defined]
+    test_client.mock_user = mock_user  # type: ignore[attr-defined]
+    return test_client

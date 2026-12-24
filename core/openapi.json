@@ -34,8 +34,10 @@
         "type": "object"
       },
       "AddMemberRequest": {
+        "additionalProperties": false,
         "properties": {
           "userId": {
+            "maxLength": 4096,
             "title": "Userid",
             "type": "string"
           }
@@ -47,15 +49,28 @@
         "type": "object"
       },
       "AggregateMeasure": {
+        "additionalProperties": false,
         "properties": {
           "agg": {
             "default": "count",
+            "maxLength": 4096,
             "title": "Agg",
             "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AggregateTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -67,6 +82,7 @@
           "label": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -78,6 +94,7 @@
           "metric": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -85,6 +102,16 @@
               }
             ],
             "title": "Metric"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AggregateTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "p": {
             "anyOf": [
@@ -102,9 +129,11 @@
         "type": "object"
       },
       "AggregateRequestBody": {
+        "additionalProperties": false,
         "properties": {
           "agg": {
             "default": "count",
+            "maxLength": 4096,
             "title": "Agg",
             "type": "string"
           },
@@ -165,9 +194,25 @@
             ],
             "title": "Bucket"
           },
+          "dimensions": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -178,6 +223,7 @@
           },
           "filters": {
             "additionalProperties": {
+              "maxLength": 4096,
               "type": "string"
             },
             "default": {},
@@ -199,10 +245,12 @@
           "groupBy": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -250,6 +298,7 @@
           "orderBy": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -283,6 +332,7 @@
           "split": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -294,6 +344,7 @@
           "timeZone": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -366,6 +417,43 @@
         "title": "AggregateResponse",
         "type": "object"
       },
+      "AggregateTerm": {
+        "additionalProperties": false,
+        "description": "DATA-13 : terme (num\u00e9rateur/d\u00e9nominateur) d'une mesure `ratio`.",
+        "properties": {
+          "agg": {
+            "default": "count",
+            "maxLength": 4096,
+            "title": "Agg",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "p": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P"
+          }
+        },
+        "title": "AggregateTerm",
+        "type": "object"
+      },
       "AlertChannelEmail": {
         "properties": {
           "kind": {
@@ -425,6 +513,13 @@
           "expr": {
             "title": "Expr",
             "type": "string"
+          },
+          "forEvaluations": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Forevaluations",
+            "type": "integer"
           }
         },
         "required": [
@@ -473,6 +568,28 @@
           },
           "refreshPolicy": {
             "$ref": "#/components/schemas/PipelineRefreshPolicy"
+          },
+          "silencedUntil": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silenceduntil"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -502,7 +619,30 @@
         "title": "AlertRuleSummary",
         "type": "object"
       },
+      "AlertWindow": {
+        "description": "K05 : fen\u00eatre glissante \u2014 seules les lignes dont `field` (date/heure) tombe dans les\n`minutes` pr\u00e9c\u00e9dant l'\u00e9valuation sont agr\u00e9g\u00e9es. Type du champ v\u00e9rifi\u00e9 \u00e0 l'\u00e9valuation.",
+        "properties": {
+          "field": {
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 525600.0,
+            "minimum": 1.0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "minutes"
+        ],
+        "title": "AlertWindow",
+        "type": "object"
+      },
       "AnalysisRequest": {
+        "additionalProperties": false,
         "properties": {
           "limit": {
             "default": 1000,
@@ -514,6 +654,7 @@
           "otherCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -539,6 +680,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
               },
@@ -550,6 +692,7 @@
             "title": "Title"
           },
           "tool": {
+            "maxLength": 4096,
             "title": "Tool",
             "type": "string"
           }
@@ -561,6 +704,7 @@
         "type": "object"
       },
       "ApiKeyCreate": {
+        "additionalProperties": false,
         "properties": {
           "expiresInDays": {
             "default": 90,
@@ -584,6 +728,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "maxItems": 50,
@@ -684,11 +829,13 @@
         "type": "object"
       },
       "ApiKeyPayload": {
+        "additionalProperties": false,
         "description": "`location=\"query\"` couvre les jetons en param\u00e8tre d'URL (ex.\n`?token=...` d'un ArcGIS Feature Service, cl\u00e9 GeoServer sur un WFS) ;\n`location=\"header\"` couvre le cas g\u00e9n\u00e9rique (`X-API-Key`, etc.).",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -698,6 +845,7 @@
             "title": "Baseurl"
           },
           "key": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -717,6 +865,7 @@
             "type": "string"
           },
           "value": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Value",
             "type": "string"
@@ -924,20 +1073,25 @@
         "type": "object"
       },
       "AttachmentConfirmRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
+            "maxLength": 4096,
             "title": "Contenttype",
             "type": "string"
           },
           "fieldKey": {
+            "maxLength": 4096,
             "title": "Fieldkey",
             "type": "string"
           },
           "filename": {
+            "maxLength": 4096,
             "title": "Filename",
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "title": "Key",
             "type": "string"
           }
@@ -952,9 +1106,11 @@
         "type": "object"
       },
       "AttachmentFieldSpec": {
+        "additionalProperties": false,
         "description": "Un champ `attachment` d\u00e9clar\u00e9 sur une collection (chantier 4.12) \u2014\npas une colonne SQL r\u00e9elle, juste un slot nomm\u00e9 fusionn\u00e9 dans\nGET /collections/{id}/schema (app/collections/schema_json.py).",
         "properties": {
           "key": {
+            "maxLength": 4096,
             "title": "Key",
             "type": "string"
           },
@@ -976,6 +1132,7 @@
             "title": "Kind"
           },
           "label": {
+            "maxLength": 4096,
             "title": "Label",
             "type": "string"
           },
@@ -1009,16 +1166,20 @@
         "type": "object"
       },
       "AttachmentPresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
+            "maxLength": 4096,
             "title": "Contenttype",
             "type": "string"
           },
           "fieldKey": {
+            "maxLength": 4096,
             "title": "Fieldkey",
             "type": "string"
           },
           "filename": {
+            "maxLength": 4096,
             "title": "Filename",
             "type": "string"
           },
@@ -1106,6 +1267,7 @@
           "field": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -1115,6 +1277,7 @@
             "title": "Field"
           },
           "id": {
+            "maxLength": 4096,
             "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
             "title": "Id",
             "type": "string"
@@ -1277,14 +1440,17 @@
         "type": "object"
       },
       "AzureBlobCredentialsPayload": {
+        "additionalProperties": false,
         "description": "Identifiants d'acc\u00e8s \u00e0 un compte Azure Blob Storage pour\n`reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.azure_credentials.AzureCredentialsWithoutDefaults`\n(`azure_storage_account_name`/`azure_storage_account_key`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9) : ce module construit un\n`AzureCredentialsWithoutDefaults(...)` \u00e0 partir de ces 2 champs \u2014 c'est\ncette classe qui produisait les kwargs adlfs.\nKind RETIR\u00c9 (DATA-08) : `reader.connector.blob` est restreint \u00e0 s3:// ; la cr\u00e9ation est\nrefus\u00e9e (422 `retired_secret_kind`), la classe subsiste pour lire les secrets existants.\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "accountKey": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Accountkey",
             "type": "string"
           },
           "accountName": {
+            "maxLength": 16384,
             "pattern": "^[a-z0-9]{3,24}$",
             "title": "Accountname",
             "type": "string"
@@ -1292,6 +1458,7 @@
           "bucketUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -1328,6 +1495,7 @@
         "type": "object"
       },
       "BasemapCreate": {
+        "additionalProperties": false,
         "properties": {
           "label": {
             "maxLength": 120,
@@ -1392,11 +1560,13 @@
         "type": "object"
       },
       "BasicAuthPayload": {
+        "additionalProperties": false,
         "description": "Couvre aussi un WFS/WMS/WMTS/CSW gat\u00e9 par HTTP Basic Auth, et le flux\nArcGIS Enterprise `generateToken` si un connecteur choisit de faire\nl'\u00e9change de jeton lui-m\u00eame \u2014 le coffre ne porte que le mat\u00e9riel brut.",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -1412,11 +1582,13 @@
             "type": "string"
           },
           "password": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Password",
             "type": "string"
           },
           "username": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Username",
             "type": "string"
@@ -1430,9 +1602,11 @@
         "type": "object"
       },
       "BatchRequest": {
+        "additionalProperties": false,
         "properties": {
           "addresses": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "maxItems": 500,
@@ -1484,6 +1658,11 @@
             "title": "Address",
             "type": "string"
           },
+          "corrected": {
+            "default": false,
+            "title": "Corrected",
+            "type": "boolean"
+          },
           "label": {
             "anyOf": [
               {
@@ -1517,6 +1696,17 @@
             ],
             "title": "Lon"
           },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
           "status": {
             "enum": [
               "trouv\u00e9",
@@ -1535,10 +1725,12 @@
         "type": "object"
       },
       "BearerTokenPayload": {
+        "additionalProperties": false,
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -1554,6 +1746,7 @@
             "type": "string"
           },
           "token": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Token",
             "type": "string"
@@ -1566,9 +1759,11 @@
         "type": "object"
       },
       "BigQueryDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers Google BigQuery, forme\n`bigquery://project/dataset?credentials_base64=<JSON compte de service\nencod\u00e9 en base64>` \u2014 v\u00e9rifi\u00e9e directement contre le code source r\u00e9el de\n`sqlalchemy-bigquery` (googleapis/python-bigquery-sqlalchemy, modules\n`parse_url.py`/`base.py`/`_helpers.py`, pas seulement son README, pi\u00e8ge\nCLAUDE.md n\u00b03), pas contre sa documentation. Pas de `credentials_path` :\nun chemin de fichier sur disque ne survivrait pas au trajet secret\nchiffr\u00e9 -> cha\u00eene opaque -> DSN (design GAP-16 \u00a712/Vague 2 \u00a76.1) \u2014\n`credentials_base64` embarque le JSON du compte de service int\u00e9gralement\ndans la cha\u00eene de connexion, round-trippable comme n'importe quel autre\nDSN opaque de ce module. Comme postgres_dsn/snowflake_dsn : le c\u0153ur ne\nparse ni ne valide ce DSN, il le passe tel quel \u00e0 sa.create_engine().\n\nDiff\u00e9rence de comportement v\u00e9rifi\u00e9e empiriquement par rapport \u00e0\npostgres_dsn/snowflake_dsn : `sa.create_engine()` n'est PAS totalement\nparesseux pour ce dialecte \u2014 il construit localement un objet\n`google.auth.service_account.Credentials` (et un client BigQuery) d\u00e8s\nl'appel, sans y faire pour autant le moindre appel r\u00e9seau tant qu'un\nJSON de compte de service bien form\u00e9 (champs `client_email`/\n`token_uri`/`private_key` pr\u00e9sents, cl\u00e9 RSA syntaxiquement valide) lui\nest fourni ; un JSON malform\u00e9 y \u00e9choue *localement* avant tout appel\nr\u00e9seau.\n\nMise en garde distincte de postgres_dsn/snowflake_dsn : le mot de passe\nd'un DSN Postgres/Snowflake est masqu\u00e9 par `str(url)` de SQLAlchemy\n(`URL.__str__` conna\u00eet le champ password) \u2014 `credentials_base64`, lui,\nest un param\u00e8tre de requ\u00eate ordinaire aux yeux de SQLAlchemy et n'est\nJAMAIS masqu\u00e9 par cette m\u00e9thode. Aucun code de ce d\u00e9p\u00f4t n'appelle\n`str(engine.url)`/`str(engine)` sur un engine bigquery (v\u00e9rifi\u00e9 par\ngrep, 2026-09-21) ; \u00e0 ne jamais introduire pour ce DSN pr\u00e9cis sans\nmasquage explicite au pr\u00e9alable.\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -1584,6 +1779,19 @@
           "dsn"
         ],
         "title": "BigQueryDsnPayload",
+        "type": "object"
+      },
+      "Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post",
         "type": "object"
       },
       "Body_create_map_icon_v1_map_icons_post": {
@@ -2319,6 +2527,90 @@
             "default": "",
             "title": "Title"
           },
+          "tsAnomalyZ": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 0,
+            "title": "Tsanomalyz"
+          },
+          "tsResample": {
+            "anyOf": [
+              {
+                "enum": [
+                  "",
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "quarter",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Tsresample"
+          },
+          "tsResampleAgg": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sum",
+                  "mean",
+                  "min",
+                  "max",
+                  "last"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "sum",
+            "title": "Tsresampleagg"
+          },
+          "tsWindow": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 0,
+            "title": "Tswindow"
+          },
+          "tsWindowAgg": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sum",
+                  "mean",
+                  "min",
+                  "max"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "mean",
+            "title": "Tswindowagg"
+          },
           "valueField": {
             "anyOf": [
               {
@@ -2396,6 +2688,7 @@
         "type": "object"
       },
       "ClaimMappingCreate": {
+        "additionalProperties": false,
         "properties": {
           "claimValue": {
             "maxLength": 256,
@@ -2404,6 +2697,7 @@
             "type": "string"
           },
           "groupId": {
+            "maxLength": 4096,
             "title": "Groupid",
             "type": "string"
           }
@@ -2498,9 +2792,11 @@
         "type": "object"
       },
       "CollectionCreate": {
+        "additionalProperties": false,
         "properties": {
           "description": {
             "default": "",
+            "maxLength": 20000,
             "title": "Description",
             "type": "string"
           },
@@ -2518,6 +2814,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2585,6 +2882,7 @@
         "type": "object"
       },
       "CollectionPatch": {
+        "additionalProperties": false,
         "properties": {
           "attachmentFields": {
             "anyOf": [
@@ -2617,6 +2915,7 @@
           "contact": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2628,6 +2927,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -2675,6 +2975,7 @@
           "inspireTheme": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2698,6 +2999,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "maxItems": 50,
@@ -2712,6 +3014,7 @@
           "language": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2723,6 +3026,7 @@
           "license": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2734,6 +3038,7 @@
           "licenseUri": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2745,6 +3050,7 @@
           "lineage": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -2778,6 +3084,7 @@
           "producer": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2790,6 +3097,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -2837,6 +3145,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2848,6 +3157,7 @@
           "updateFrequency": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -2859,6 +3169,7 @@
           "version": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3080,6 +3391,7 @@
         "type": "object"
       },
       "CommunesLoadBody": {
+        "additionalProperties": false,
         "properties": {
           "departement": {
             "maxLength": 3,
@@ -3215,6 +3527,7 @@
         "type": "object"
       },
       "ConfirmWrite": {
+        "additionalProperties": false,
         "properties": {
           "arguments": {
             "additionalProperties": true,
@@ -3275,6 +3588,7 @@
         "type": "object"
       },
       "CopilotMessage": {
+        "additionalProperties": false,
         "properties": {
           "content": {
             "maxLength": 8000,
@@ -3298,6 +3612,7 @@
         "type": "object"
       },
       "CopilotTurnRequest": {
+        "additionalProperties": false,
         "properties": {
           "clientTools": {
             "items": {
@@ -3403,12 +3718,15 @@
         "type": "object"
       },
       "CreateAppExportRequest": {
+        "additionalProperties": false,
         "properties": {
           "itemId": {
+            "maxLength": 4096,
             "title": "Itemid",
             "type": "string"
           },
           "mode": {
+            "maxLength": 4096,
             "title": "Mode",
             "type": "string"
           }
@@ -3434,6 +3752,7 @@
         "type": "object"
       },
       "CreateConfigRequest": {
+        "additionalProperties": false,
         "properties": {
           "config": {
             "$ref": "#/components/schemas/BuilderConfig"
@@ -3441,6 +3760,7 @@
           "slug": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -3450,6 +3770,7 @@
             "title": "Slug"
           },
           "title": {
+            "maxLength": 4096,
             "title": "Title",
             "type": "string"
           }
@@ -3462,6 +3783,7 @@
         "type": "object"
       },
       "CreateExportRequest": {
+        "additionalProperties": false,
         "properties": {
           "atlas": {
             "default": false,
@@ -3494,10 +3816,12 @@
             "title": "Entityid"
           },
           "format": {
+            "maxLength": 4096,
             "title": "Format",
             "type": "string"
           },
           "itemId": {
+            "maxLength": 4096,
             "title": "Itemid",
             "type": "string"
           }
@@ -3523,6 +3847,7 @@
         "type": "object"
       },
       "CreateGroupRequest": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 200,
@@ -3538,10 +3863,12 @@
         "type": "object"
       },
       "CreateShareLinkRequest": {
+        "additionalProperties": false,
         "properties": {
           "allowedOrigins": {
             "default": [],
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "title": "Allowedorigins",
@@ -3641,6 +3968,17 @@
             "title": "Layer",
             "type": "string"
           },
+          "live": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live"
+          },
           "query": {
             "additionalProperties": true,
             "title": "Query",
@@ -3678,9 +4016,11 @@
         "type": "object"
       },
       "DatabricksDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy vers un entrep\u00f4t Databricks SQL (REV-110), forme\n`databricks://token:<jeton>@<h\u00f4te>?http_path=<chemin>&catalog=..&schema=..`\n\u2014 v\u00e9rifi\u00e9e contre `databricks/sqlalchemy/base.py::create_connect_args`\n(databricks-sqlalchemy 2.0.10 install\u00e9 : h\u00f4te = `server_hostname`, mot de\npasse = jeton d'acc\u00e8s, `http_path` lu dans la requ\u00eate). `http_path` est\nobligatoire (le pilote \u00e9chouerait sinon \u00e0 la connexion) : refus\u00e9 ici. L'h\u00f4te\nest un vrai nom DNS : garde d'egress SSRF appliqu\u00e9e comme pour Postgres.\nComme les autres DSN, `query` n'est valid\u00e9e SELECT-only qu'avec le dialecte\nDuckDB (heuristique, cf. ReaderConnectorDatabricksParams).\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -3837,12 +4177,80 @@
         "title": "DatasetCrossFilterLinkSpatial",
         "type": "object"
       },
+      "DatasetDimension": {
+        "description": "DATA-13 : dimension nomm\u00e9e d'un dataset (axe d'analyse r\u00e9utilisable), r\u00e9solue en\ngroupBy (+ bucket temporel) par app.analytics.aggregate.resolve_dimensions.",
+        "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "quarter",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "field": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "DatasetDimension",
+        "type": "object"
+      },
       "DatasetMetric": {
         "description": "REV-119 / GAP-25 : m\u00e9trique nomm\u00e9e d'un dataset (field + agg, r\u00e9solue en\n`AggregateMeasure` avant ex\u00e9cution ; pas de CEL libre : un seul moteur).",
         "properties": {
           "agg": {
             "title": "Agg",
             "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
           },
           "description": {
             "anyOf": [
@@ -3887,6 +4295,17 @@
               }
             ],
             "title": "Label"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
           },
           "p": {
             "anyOf": [
@@ -3968,6 +4387,13 @@
             },
             "title": "Crossfilterlinks",
             "type": "array"
+          },
+          "dimensions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DatasetDimension"
+            },
+            "title": "Dimensions",
+            "type": "object"
           },
           "filters": {
             "additionalProperties": {
@@ -4123,6 +4549,11 @@
             ],
             "title": "Nextattemptat"
           },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -4131,6 +4562,7 @@
         "required": [
           "id",
           "eventType",
+          "payload",
           "status",
           "attempts",
           "lastError",
@@ -4168,6 +4600,13 @@
             "title": "Nodes",
             "type": "array"
           },
+          "renderedDependencies": {
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            },
+            "title": "Rendereddependencies",
+            "type": "array"
+          },
           "sharingChecked": {
             "title": "Sharingchecked",
             "type": "boolean"
@@ -4186,6 +4625,7 @@
           "edges",
           "hiddenCount",
           "sharingChecked",
+          "renderedDependencies",
           "truncated",
           "issues"
         ],
@@ -4235,6 +4675,7 @@
         "type": "object"
       },
       "DerivedDashboardRequest": {
+        "additionalProperties": false,
         "properties": {
           "title": {
             "anyOf": [
@@ -4308,6 +4749,7 @@
         "type": "object"
       },
       "EmptyCollectionColumn": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 59,
@@ -4344,6 +4786,7 @@
         "type": "object"
       },
       "EmptyCollectionCreate": {
+        "additionalProperties": false,
         "properties": {
           "columns": {
             "items": {
@@ -4385,6 +4828,7 @@
             "title": "Srid"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -4404,8 +4848,10 @@
         "type": "object"
       },
       "EraseRequest": {
+        "additionalProperties": false,
         "properties": {
           "confirmUsername": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Confirmusername",
             "type": "string"
@@ -4428,8 +4874,10 @@
           "a_role_holding_admin_collections_manage_is_never_geo_limited_adm",
           "a_saved_query_has_this_name",
           "admin_session_revoked",
+          "alert_not_firing",
           "alert_rule_not_found",
           "anonymization_lockout",
+          "antivirus_unavailable",
           "api_key_not_found",
           "app_export_job_not_found",
           "app_not_found",
@@ -4483,6 +4931,7 @@
           "cron_must_have_exactly_5_fields",
           "cross_tenant_purge_not_supported",
           "data_view_sensitive_or_admin_collections_manage_required_for_sen",
+          "database_busy",
           "dataset_not_found",
           "datetime_must_be_an_rfc_3339_instant_or_interval",
           "delete_restricted_by_relation_related_records_exist",
@@ -4510,6 +4959,7 @@
           "fichier_trop_volumineux_octets",
           "fieldkeys_must_match_the_files_one_to_one",
           "file_de_jobs_indisponible_r_essayez",
+          "file_infected",
           "file_must_be_an_image",
           "file_too_large",
           "file_trigger_not_found",
@@ -4526,16 +4976,20 @@
           "geo_limit_straddling",
           "geo_limit_unsupported",
           "geo_limits_require_a_geometry_column_on_postgis",
+          "geocode_job_not_finished",
+          "geocode_result_not_found",
           "gone",
           "group_not_found",
           "group_or_user_not_found",
           "harvest_source_already_exists",
           "harvest_source_is_already_running",
           "harvest_source_not_found",
+          "height_field_must_be_numeric",
           "http_error",
           "icon_file_not_found",
           "icon_not_found",
           "icon_too_large_limite_octets",
+          "idempotency_key_reused",
           "idempotent_operation_in_progress",
           "idempotent_operation_unavailable",
           "identity_provider_unreachable",
@@ -4561,6 +5015,7 @@
           "invalid_pagination_token",
           "invalid_pipeline_node",
           "invalid_pipeline_params",
+          "invalid_raster_reference",
           "invalid_raster_request",
           "invalid_slug",
           "invalid_status",
@@ -4575,8 +5030,11 @@
           "jeton_mcp_invalide",
           "job_already_finished_cannot_be_cancelled",
           "job_de_g_ocodage_introuvable",
+          "job_failed",
           "job_is_cannot_be_cancelled",
           "job_not_found",
+          "job_queue_full",
+          "job_result_not_ready",
           "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e",
           "le_copilote_a_mis_trop_de_temps_r_pondre",
           "le_fournisseur_llm_a_r_pondu_une_erreur_http",
@@ -4668,6 +5126,7 @@
           "run_is_only_a_failed_run_can_be_retried",
           "run_not_found",
           "saved_query_not_found",
+          "second_factor_required",
           "secret_in_use",
           "secret_introuvable",
           "secret_is_not_usable_by_the_current_user",
@@ -4714,6 +5173,7 @@
           "token_not_found",
           "too_many_concurrent_aggregates",
           "too_many_entities_matched_refine_your_filters",
+          "too_many_live_streams",
           "too_many_notification_streams",
           "too_many_polygons_max",
           "too_many_related_records_to_cascade",
@@ -4757,6 +5217,7 @@
           "version_not_found",
           "webhook_disabled_re_enable_it_patch_enabled_true_first",
           "webhook_not_found",
+          "webhook_secret_unchanged",
           "webhook_token_not_found",
           "write_access_required",
           "zonal_stats_busy",
@@ -4785,6 +5246,39 @@
       },
       "EvaluationStatus": {
         "properties": {
+          "acknowledgedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgedat"
+          },
+          "acknowledgedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgedby"
+          },
+          "conditionMet": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditionmet"
+          },
           "createdAt": {
             "title": "Createdat",
             "type": "string"
@@ -4857,6 +5351,57 @@
         "title": "EvaluationStatus",
         "type": "object"
       },
+      "ExecuteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "enum": [
+                  "raw",
+                  "document"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          },
+          "subscriber": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscriber"
+          }
+        },
+        "title": "ExecuteRequest",
+        "type": "object"
+      },
       "ExportJobStatus": {
         "properties": {
           "error": {
@@ -4886,6 +5431,14 @@
             "title": "Resulturl"
           },
           "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "error",
+              "cancel_requested",
+              "cancelled"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -4913,12 +5466,48 @@
         "title": "ExprBinding",
         "type": "object"
       },
+      "ExtensionCapabilities": {
+        "additionalProperties": false,
+        "description": "P08 : capacit\u00e9s du contrat DOM v2 (ADR 0042 \u00a7 8), absentes du contrat v1 gel\u00e9.",
+        "properties": {
+          "actionPayloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Actionpayloads",
+            "type": "object"
+          },
+          "eventPayloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Eventpayloads",
+            "type": "object"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionCapability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ExtensionCapabilities",
+        "type": "object"
+      },
       "ExtensionCreate": {
+        "additionalProperties": false,
         "properties": {
           "actions": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -4928,6 +5517,16 @@
               }
             ],
             "title": "Actions"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "connectHosts": {
             "items": {
@@ -4946,6 +5545,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -4988,11 +5588,13 @@
             "type": "string"
           },
           "label": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Label",
             "type": "string"
           },
           "moduleUrl": {
+            "maxLength": 4096,
             "minLength": 1,
             "pattern": "^https://[^\\s]+$",
             "title": "Moduleurl",
@@ -5013,12 +5615,16 @@
             "type": "array"
           },
           "sdkVersion": {
-            "const": 1,
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Sdkversion",
             "type": "integer"
           },
           "tag": {
+            "maxLength": 4096,
             "minLength": 1,
             "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$",
             "title": "Tag",
@@ -5037,11 +5643,13 @@
         "type": "object"
       },
       "ExtensionPatch": {
+        "additionalProperties": false,
         "properties": {
           "actions": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5051,6 +5659,16 @@
               }
             ],
             "title": "Actions"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "composable": {
             "anyOf": [
@@ -5105,6 +5723,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5163,6 +5782,7 @@
           "label": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
               },
@@ -5175,6 +5795,7 @@
           "moduleUrl": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "pattern": "^https://[^\\s]+$",
                 "type": "string"
@@ -5212,7 +5833,10 @@
           "sdkVersion": {
             "anyOf": [
               {
-                "const": 1,
+                "enum": [
+                  1,
+                  2
+                ],
                 "type": "integer"
               },
               {
@@ -5224,6 +5848,7 @@
           "tag": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "minLength": 1,
                 "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$",
                 "type": "string"
@@ -5239,11 +5864,13 @@
         "type": "object"
       },
       "ExtensionPermissions": {
+        "additionalProperties": false,
         "properties": {
           "collections": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -5261,15 +5888,18 @@
         "type": "object"
       },
       "ExtensionProp": {
+        "additionalProperties": false,
         "properties": {
           "default": {
             "title": "Default"
           },
           "label": {
+            "maxLength": 4096,
             "title": "Label",
             "type": "string"
           },
           "name": {
+            "maxLength": 4096,
             "title": "Name",
             "type": "string"
           },
@@ -5293,6 +5923,7 @@
         "type": "object"
       },
       "ExtensionSize": {
+        "additionalProperties": false,
         "properties": {
           "h": {
             "exclusiveMinimum": 0.0,
@@ -5347,6 +5978,7 @@
             "anyOf": [
               {
                 "additionalProperties": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "object"
@@ -5393,6 +6025,7 @@
                 "items": {
                   "anyOf": [
                     {
+                      "maxLength": 4096,
                       "type": "string"
                     },
                     {
@@ -5419,17 +6052,21 @@
         "type": "object"
       },
       "FileTriggerCreate": {
+        "additionalProperties": false,
         "properties": {
           "pipelineItemId": {
+            "maxLength": 4096,
             "title": "Pipelineitemid",
             "type": "string"
           },
           "prefix": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Prefix",
             "type": "string"
           },
           "secretName": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Secretname",
             "type": "string"
@@ -5581,9 +6218,11 @@
         "type": "object"
       },
       "FixRequest": {
+        "additionalProperties": false,
         "properties": {
           "fixIds": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "maxItems": 100,
@@ -5998,11 +6637,13 @@
         "type": "object"
       },
       "GcsCredentialsPayload": {
+        "additionalProperties": false,
         "description": "Compte de service Google Cloud Storage (JSON coll\u00e9 tel quel, tous ses\nchamps standard \u2014 `type`/`project_id`/`private_key`/`client_email`/...)\npour `reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nCe module ne mappe pas champ \u00e0 champ : il passe `json.dumps(serviceAccountInfo)`\n\u00e0 `GcpServiceAccountCredentials.parse_native_representation()` \u2014 v\u00e9rifi\u00e9\nempiriquement que cette m\u00e9thode ignore silencieusement les champs du JSON\nnon repris par le dataclass (`client_id`, `auth_provider_x509_cert_url`,\n`universe_domain`, etc., pi\u00e8ge CLAUDE.md n\u00b03 : pas suppos\u00e9, test\u00e9), donc\nun JSON de compte de service copi\u00e9-coll\u00e9 tel quel depuis la console GCP\nfonctionne sans filtrage manuel.\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "bucketUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -6046,6 +6687,7 @@
         "type": "object"
       },
       "GeoLimitPut": {
+        "additionalProperties": false,
         "properties": {
           "geometry": {
             "additionalProperties": true,
@@ -6092,6 +6734,42 @@
         "title": "GeoLimitRead",
         "type": "object"
       },
+      "GeocodeCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lon",
+          "lat"
+        ],
+        "title": "GeocodeCorrection",
+        "type": "object"
+      },
       "GeocodeJobOut": {
         "properties": {
           "error": {
@@ -6124,6 +6802,16 @@
           "processed": {
             "title": "Processed",
             "type": "integer"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "results": {
             "anyOf": [
@@ -6161,9 +6849,11 @@
         "type": "object"
       },
       "GeocodeJobRequest": {
+        "additionalProperties": false,
         "properties": {
           "addresses": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "maxItems": 5000,
@@ -6207,6 +6897,17 @@
           "lon": {
             "title": "Lon",
             "type": "number"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           }
         },
         "required": [
@@ -6329,6 +7030,7 @@
         "type": "object"
       },
       "GroupShare": {
+        "additionalProperties": false,
         "properties": {
           "expiresAt": {
             "anyOf": [
@@ -6343,12 +7045,14 @@
             "title": "Expiresat"
           },
           "groupId": {
+            "maxLength": 4096,
             "title": "Groupid",
             "type": "string"
           },
           "name": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -6375,6 +7079,7 @@
         "type": "object"
       },
       "HarvestSourceCreate": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "default": true,
@@ -6432,6 +7137,7 @@
         "type": "object"
       },
       "HarvestSourcePatch": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "anyOf": [
@@ -6861,10 +7567,12 @@
         "type": "object"
       },
       "IngestionJobCreate": {
+        "additionalProperties": false,
         "properties": {
           "collectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -6874,6 +7582,7 @@
             "title": "Collectionid"
           },
           "collectionTitle": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Collectiontitle",
             "type": "string"
@@ -6901,6 +7610,7 @@
             "title": "Geometrymode"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -6908,6 +7618,7 @@
           "latField": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -6919,6 +7630,7 @@
           "layerName": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -6930,6 +7642,7 @@
           "lonField": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -6941,6 +7654,7 @@
           "wktField": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7044,6 +7758,7 @@
         "type": "object"
       },
       "InspectRequest": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -7052,6 +7767,7 @@
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
@@ -7059,6 +7775,7 @@
           "layerName": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7126,9 +7843,11 @@
         "type": "object"
       },
       "IsochroneRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -7342,9 +8061,22 @@
           "bbox": {
             "anyOf": [
               {
-                "items": {
-                  "type": "number"
-                },
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
                 "type": "array"
               },
               {
@@ -7420,6 +8152,21 @@
             "type": "string"
           },
           "resourceType": {
+            "enum": [
+              "app",
+              "dashboard",
+              "map",
+              "site",
+              "dataset",
+              "external",
+              "bookmark",
+              "pipeline",
+              "alert",
+              "report",
+              "tileset3d",
+              "terrain3d",
+              "raster"
+            ],
             "title": "Resourcetype",
             "type": "string"
           },
@@ -7471,10 +8218,12 @@
         "type": "object"
       },
       "ItemUpdatePatch": {
+        "additionalProperties": false,
         "properties": {
           "abstract": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -7487,6 +8236,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -7528,6 +8278,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -7541,6 +8292,7 @@
           "language": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7552,6 +8304,7 @@
           "license": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7563,6 +8316,7 @@
           "slug": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7574,6 +8328,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -7623,14 +8378,20 @@
         "type": "object"
       },
       "LaunchAdminToolResponse": {
+        "description": "REV-442 (ASVS V14.2.1) : le jeton de lancement n'est jamais dans l'URL\n(journaux du proxy, historique, Referer) ; le shell le POSTe en champ\nde formulaire `token` vers `url`.",
         "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
           "url": {
             "title": "Url",
             "type": "string"
           }
         },
         "required": [
-          "url"
+          "url",
+          "token"
         ],
         "title": "LaunchAdminToolResponse",
         "type": "object"
@@ -8022,6 +8783,7 @@
         "type": "object"
       },
       "LlmSettingsWrite": {
+        "additionalProperties": false,
         "properties": {
           "apiKey": {
             "anyOf": [
@@ -8747,9 +9509,11 @@
         "type": "object"
       },
       "MatrixRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -9078,6 +9842,7 @@
         "type": "object"
       },
       "MongoDbUriPayload": {
+        "additionalProperties": false,
         "description": "URI de connexion MongoDB (`mongodb://` ou `mongodb+srv://`, identifiants inclus) pour\n`reader.mongodb`. Le runtime n'en retient que les h\u00f4tes, les identifiants, la base,\n`authSource` et `authMechanism` (SCRAM seulement) : toute autre option (proxy, TLS\nd\u00e9sactiv\u00e9, fichiers de certificat\u2026) est ignor\u00e9e ; TLS est toujours exig\u00e9.",
         "properties": {
           "kind": {
@@ -9087,6 +9852,7 @@
             "type": "string"
           },
           "uri": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Uri",
             "type": "string"
@@ -9099,9 +9865,11 @@
         "type": "object"
       },
       "MssqlDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers Microsoft SQL Server, forme\n`mssql+pymssql://user:pass@host:port/dbname` (v\u00e9rifi\u00e9e directement\ncontre le module source r\u00e9el `sqlalchemy/dialects/mssql/pymssql.py` du\nd\u00e9p\u00f4t sqlalchemy/sqlalchemy, docstring `:connectstring:` +\nl'exemple `\"mssql+pymssql://user:pass@host/db\"` du docstring de\n`sqlalchemy/dialects/mssql/base.py`, pas seulement la doc publi\u00e9e \u2014\npi\u00e8ge CLAUDE.md n\u00b03). Driver retenu : `pymssql` (pur Python, s'appuie\nsur FreeTDS embarqu\u00e9 dans ses wheels officielles) plut\u00f4t que `pyodbc`\n(n\u00e9cessiterait `unixodbc` + un driver ODBC syst\u00e8me sur l'image du\nworker) \u2014 aucune limitation bloquante trouv\u00e9e qui imposerait pyodbc.\nComme postgres_dsn/snowflake_dsn/bigquery_dsn : le c\u0153ur ne parse ni ne\nvalide ce DSN, il le passe tel quel \u00e0 sa.create_engine() ; comme\npostgres_dsn/snowflake_dsn (et contrairement \u00e0 bigquery_dsn),\nsa.create_engine() reste paresseux pour ce dialecte \u2014 aucun appel\nr\u00e9seau avant .connect(), et le mot de passe est masqu\u00e9 par\n`str(engine.url)`.\n\nLimitation document\u00e9e \u00e0 conna\u00eetre avant d'\u00e9crire `query` (analogue \u00e0 la\nr\u00e9serve SAMPLE/TOP/MINUS de SnowflakeDsnPayload, mais dans l'autre sens) :\n`query` est valid\u00e9e SELECT-only en la parsant avec le dialecte SQL de\nDuckDB (app.pipelines.connector_runtime), pas le T-SQL r\u00e9el. `TOP n`\nn'est pas reconnu par le parseur DuckDB et est donc rejet\u00e9 ici, alors\nqu'il serait valide sur un vrai SQL Server \u2014 \u00e0 reformuler en\n`ORDER BY ... OFFSET n ROWS FETCH NEXT m ROWS ONLY`. Un identifiant entre\ncrochets `[col]` (syntaxe T-SQL propri\u00e9taire) passe la validation DuckDB\ntant qu'il ne contient ni espace ni caract\u00e8re sp\u00e9cial (`[id]` accept\u00e9,\n`[my column]` rejet\u00e9 \u2014 v\u00e9rifi\u00e9 empiriquement contre le vrai parseur, pas\nsuppos\u00e9) ; reformuler en guillemets doubles (`\"my column\"`) si besoin\nd'un identifiant \u00e0 espace. \u00c0 l'inverse, `LIMIT n` est accept\u00e9 ici (syntaxe DuckDB valide)\nmais n'est PAS du T-SQL valide \u2014 SQL Server ne conna\u00eet pas la clause\nLIMIT \u2014 et une requ\u00eate qui passe cette validation peut donc \u00e9chouer\nc\u00f4t\u00e9 serveur avec une erreur explicite au moment de l'ex\u00e9cution.\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -9269,8 +10037,10 @@
         "type": "object"
       },
       "NotificationPreferencePatch": {
+        "additionalProperties": false,
         "properties": {
           "value": {
+            "maxLength": 4096,
             "title": "Value",
             "type": "string"
           }
@@ -9329,6 +10099,21 @@
           "itemResourceType": {
             "anyOf": [
               {
+                "enum": [
+                  "app",
+                  "dashboard",
+                  "map",
+                  "site",
+                  "dataset",
+                  "external",
+                  "bookmark",
+                  "pipeline",
+                  "alert",
+                  "report",
+                  "tileset3d",
+                  "terrain3d",
+                  "raster"
+                ],
                 "type": "string"
               },
               {
@@ -9342,6 +10127,21 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "ingestion",
+              "pipeline",
+              "export",
+              "appexport",
+              "report",
+              "alert",
+              "harvest",
+              "tileset3d",
+              "terrain3d",
+              "raster",
+              "data_export",
+              "submission",
+              "webhook_disabled"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -9357,6 +10157,10 @@
             "title": "Readat"
           },
           "status": {
+            "enum": [
+              "success",
+              "failure"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -9376,11 +10180,13 @@
         "type": "object"
       },
       "OAuth2ClientCredentialsPayload": {
+        "additionalProperties": false,
         "description": "Flux OAuth2 client-credentials \u2014 couvre notamment l'\u00ab app login \u00bb\nArcGIS Online et toute API tierce gat\u00e9e par ce flux standard. Le coffre\nstocke les identifiants client, jamais le jeton d'acc\u00e8s obtenu.",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -9390,11 +10196,13 @@
             "title": "Baseurl"
           },
           "clientId": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientid",
             "type": "string"
           },
           "clientSecret": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientsecret",
             "type": "string"
@@ -9406,6 +10214,7 @@
             "type": "string"
           },
           "tokenUrl": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Tokenurl",
             "type": "string"
@@ -9420,11 +10229,13 @@
         "type": "object"
       },
       "OAuth2ClientPayload": {
+        "additionalProperties": false,
         "description": "Client OAuth2 g\u00e9n\u00e9rique (voie R FME) : `client_credentials` (application seule) ou\n`refresh_token` (compte utilisateur d\u00e9l\u00e9gu\u00e9 : Dropbox, Box, OneDrive\u2026). Le runtime\n\u00e9change ces identifiants contre un jeton d'acc\u00e8s \u00e0 l'ex\u00e9cution (cache m\u00e9moire court,\njamais persist\u00e9) ; si le fournisseur renvoie un nouveau `refreshToken`, il est r\u00e9\u00e9crit\ndans le coffre. `tokenUrl` est fix\u00e9 par le cr\u00e9ateur du secret (jamais par le n\u0153ud) et\npasse par la garde d'egress ; le jeton obtenu n'est envoy\u00e9 que sous `baseUrl`.",
         "properties": {
           "baseUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -9434,11 +10245,13 @@
             "title": "Baseurl"
           },
           "clientId": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientid",
             "type": "string"
           },
           "clientSecret": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Clientsecret",
             "type": "string"
@@ -9461,6 +10274,7 @@
           "refreshToken": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -9472,6 +10286,7 @@
           "scope": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -9481,6 +10296,7 @@
             "title": "Scope"
           },
           "tokenUrl": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Tokenurl",
             "type": "string"
@@ -9495,9 +10311,11 @@
         "type": "object"
       },
       "OracleDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers Oracle Database, forme\n`oracle+oracledb://user:pass@hostname:port[/dbname][?service_name=<service>]`\n(v\u00e9rifi\u00e9e directement contre le module source r\u00e9el\n`sqlalchemy/dialects/oracle/oracledb.py` du d\u00e9p\u00f4t sqlalchemy/sqlalchemy \u2014\ndocstring `:connectstring:` en t\u00eate de module \u2014, pas seulement la doc\npubli\u00e9e, pi\u00e8ge CLAUDE.md n\u00b03). Driver retenu : `python-oracledb` (le\ndriver officiel qui remplace cx_Oracle), en mode **thin** \u2014 pur Python,\naucune biblioth\u00e8que cliente Oracle native \u00e0 installer sur l'image du\nworker. V\u00e9rifi\u00e9 empiriquement (pas seulement lu dans la doc) : le mode\nthin est celui utilis\u00e9 par d\u00e9faut par `sa.create_engine()` pour ce\ndialecte \u2014 `OracleDialect_oracledb.__init__` (code source r\u00e9el) n'appelle\n`oracledb.init_oracle_client()` (qui bascule en mode thick) que si\n`thick_mode` est explicitement vrai ; par d\u00e9faut (`thick_mode=None`),\naucun appel de ce type n'a lieu, et `oracledb.is_thin_mode()` renvoie\n`True` sans configuration apr\u00e8s un simple `sa.create_engine(...)` sans\nconnexion. Ce module n'a donc besoin d'aucune initialisation\nsuppl\u00e9mentaire dans `materialize_oracle_connector`.\n\nComme postgres_dsn/snowflake_dsn/mssql_dsn (et contrairement \u00e0\nbigquery_dsn) : le c\u0153ur ne parse ni ne valide ce DSN, il le passe tel\nquel \u00e0 sa.create_engine() ; sa.create_engine() reste paresseux pour ce\ndialecte \u2014 v\u00e9rifi\u00e9 empiriquement (aucun appel r\u00e9seau avant .connect(),\nretour en configuration locale seulement) \u2014 et le mot de passe est\nmasqu\u00e9 par `str(engine.url)`.\n\n`query` est valid\u00e9e SELECT-only en la parsant avec le dialecte SQL de\nDuckDB (app.pipelines.connector_runtime), pas le vrai SQL Oracle (PL/SQL)\n\u2014 m\u00eame heuristique de d\u00e9fense en profondeur que les autres DSN de ce\nmodule, m\u00eames limites potentielles non v\u00e9rifi\u00e9es ici (ex. `ROWNUM`/\n`FETCH FIRST n ROWS ONLY`, pseudo-colonnes Oracle) : une requ\u00eate accept\u00e9e\nici peut malgr\u00e9 tout \u00e9chouer c\u00f4t\u00e9 serveur avec une erreur explicite.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -9601,6 +10419,7 @@
         "type": "object"
       },
       "PipelineDraftPreviewRequest": {
+        "additionalProperties": false,
         "properties": {
           "params": {
             "anyOf": [
@@ -9823,6 +10642,7 @@
         "type": "object"
       },
       "PipelinePreviewRequest": {
+        "additionalProperties": false,
         "properties": {
           "params": {
             "anyOf": [
@@ -9940,6 +10760,7 @@
         "type": "object"
       },
       "Point": {
+        "additionalProperties": false,
         "properties": {
           "lat": {
             "maximum": 90.0,
@@ -10040,9 +10861,11 @@
         "type": "object"
       },
       "PostgresDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN Postgres. AUD-081 : les lecteurs ouvrent une session en lecture seule,\nsauf sur Redshift (param\u00e8tre `options` refus\u00e9) ; utilisez un compte en lecture\nseule pour Redshift.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -10061,6 +10884,7 @@
         "type": "object"
       },
       "PreferencesBody": {
+        "additionalProperties": false,
         "properties": {
           "locale": {
             "anyOf": [
@@ -10080,6 +10904,7 @@
           "timezone": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10093,6 +10918,7 @@
         "type": "object"
       },
       "PresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
             "maxLength": 100,
@@ -10320,8 +11146,10 @@
         "type": "object"
       },
       "PurgeConfirmRequest": {
+        "additionalProperties": false,
         "properties": {
           "confirmSlug": {
+            "maxLength": 4096,
             "title": "Confirmslug",
             "type": "string"
           }
@@ -10346,7 +11174,9 @@
             "title": "Completedat"
           },
           "counts": {
-            "additionalProperties": true,
+            "additionalProperties": {
+              "type": "integer"
+            },
             "title": "Counts",
             "type": "object"
           },
@@ -10375,6 +11205,12 @@
           },
           "status": {
             "default": "done",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -10404,6 +11240,173 @@
           "jobId"
         ],
         "title": "PurgeTriggeredResponse",
+        "type": "object"
+      },
+      "QgsImportBody": {
+        "additionalProperties": false,
+        "properties": {
+          "qgs": {
+            "maxLength": 10000000,
+            "minLength": 1,
+            "title": "Qgs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qgs"
+        ],
+        "title": "QgsImportBody",
+        "type": "object"
+      },
+      "QgsImportResult": {
+        "properties": {
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/QgsLayer"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layers",
+          "skipped"
+        ],
+        "title": "QgsImportResult",
+        "type": "object"
+      },
+      "QgsLayer": {
+        "properties": {
+          "geometryKind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "point",
+                  "line",
+                  "polygon"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometrykind"
+          },
+          "kind": {
+            "enum": [
+              "raster",
+              "vector"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paint": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paint"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "sourceName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcename"
+          },
+          "tilesUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilesurl"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "visible",
+          "kind"
+        ],
+        "title": "QgsLayer",
+        "type": "object"
+      },
+      "QualityReport": {
+        "description": "Rapport de qualit\u00e9 d'un lot termin\u00e9 : lignes trouv\u00e9es par bande de score, lignes\ncorrig\u00e9es \u00e0 la main, et index des lignes \u00e0 revoir (non trouv\u00e9es, en erreur, ou de score\n< RELIABLE_SCORE).",
+        "properties": {
+          "corrected": {
+            "title": "Corrected",
+            "type": "integer"
+          },
+          "doubtful": {
+            "title": "Doubtful",
+            "type": "integer"
+          },
+          "reliable": {
+            "title": "Reliable",
+            "type": "integer"
+          },
+          "review": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Review",
+            "type": "array"
+          },
+          "to_check": {
+            "title": "To Check",
+            "type": "integer"
+          },
+          "unscored": {
+            "title": "Unscored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reliable",
+          "to_check",
+          "doubtful",
+          "unscored",
+          "corrected",
+          "review"
+        ],
+        "title": "QualityReport",
         "type": "object"
       },
       "QualityReportOut": {
@@ -10446,6 +11449,17 @@
             "title": "Id",
             "type": "string"
           },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -10480,6 +11494,7 @@
           "collectionId",
           "status",
           "checked",
+          "score",
           "summary",
           "violations",
           "error",
@@ -10487,6 +11502,86 @@
           "finishedAt"
         ],
         "title": "QualityReportOut",
+        "type": "object"
+      },
+      "QualityScoreOut": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/QualityScorePoint"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "previousScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousscore"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          }
+        },
+        "required": [
+          "score",
+          "previousScore",
+          "trend",
+          "history"
+        ],
+        "title": "QualityScoreOut",
+        "type": "object"
+      },
+      "QualityScorePoint": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "reportId": {
+            "title": "Reportid",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reportId",
+          "createdAt",
+          "score",
+          "checked"
+        ],
+        "title": "QualityScorePoint",
         "type": "object"
       },
       "RasterBand": {
@@ -10708,6 +11803,7 @@
         "type": "object"
       },
       "RasterPresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
             "default": "image/tiff",
@@ -10753,22 +11849,14 @@
         "title": "RasterPresignResponse",
         "type": "object"
       },
-      "RasterUploadCreate": {
+      "RasterReferenceCreate": {
+        "additionalProperties": false,
+        "description": "E08 : COG distant enregistr\u00e9 par r\u00e9f\u00e9rence (aucune copie dans le bucket).",
         "properties": {
-          "filename": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Filename",
-            "type": "string"
-          },
-          "key": {
-            "minLength": 1,
-            "title": "Key",
-            "type": "string"
-          },
           "limitCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10778,6 +11866,67 @@
             "title": "Limitcollectionid"
           },
           "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "title"
+        ],
+        "title": "RasterReferenceCreate",
+        "type": "object"
+      },
+      "RasterReferenceCreated": {
+        "properties": {
+          "itemId": {
+            "title": "Itemid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId"
+        ],
+        "title": "RasterReferenceCreated",
+        "type": "object"
+      },
+      "RasterUploadCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "limitCollectionId": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limitcollectionid"
+          },
+          "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -10802,6 +11951,68 @@
           "jobId"
         ],
         "title": "RasterUploadCreated",
+        "type": "object"
+      },
+      "RateLimitGroup": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "perCaller": {
+            "title": "Percaller",
+            "type": "integer"
+          },
+          "perTenant": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pertenant"
+          }
+        },
+        "required": [
+          "group",
+          "perCaller",
+          "perTenant"
+        ],
+        "title": "RateLimitGroup",
+        "type": "object"
+      },
+      "RateLimits": {
+        "description": "Z06 : budgets de d\u00e9bit en vigueur, par minute. \u00ab Appelant \u00bb = utilisateur v\u00e9rifi\u00e9, cl\u00e9\nd'API (budget propre, imput\u00e9 aussi \u00e0 son cr\u00e9ateur) ou IP pour l'anonyme. Configuration\nseule : jamais de compteur ni de cl\u00e9 d'appelant.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RateLimitGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "tenantMultiplier": {
+            "title": "Tenantmultiplier",
+            "type": "integer"
+          },
+          "windowSeconds": {
+            "title": "Windowseconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windowSeconds",
+          "backend",
+          "tenantMultiplier",
+          "groups"
+        ],
+        "title": "RateLimits",
         "type": "object"
       },
       "ReaderStateEntry": {
@@ -10859,6 +12070,7 @@
         "type": "object"
       },
       "RejectBody": {
+        "additionalProperties": false,
         "properties": {
           "reason": {
             "default": "",
@@ -10868,6 +12080,34 @@
           }
         },
         "title": "RejectBody",
+        "type": "object"
+      },
+      "RelatedFeature": {
+        "additionalProperties": true,
+        "description": "REV-464 : entit\u00e9 GeoJSON li\u00e9e ; `type`/`geometry` passent tels quels (extra).",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "title": "Properties",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "properties"
+        ],
+        "title": "RelatedFeature",
         "type": "object"
       },
       "RelatedRecords": {
@@ -10886,8 +12126,7 @@
           },
           "features": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/RelatedFeature"
             },
             "title": "Features",
             "type": "array"
@@ -10916,12 +12155,14 @@
           "direction",
           "collectionId",
           "features",
-          "numberReturned"
+          "numberReturned",
+          "numberMatched"
         ],
         "title": "RelatedRecords",
         "type": "object"
       },
       "RelationCreate": {
+        "additionalProperties": false,
         "properties": {
           "cardinality": {
             "enum": [
@@ -10933,12 +12174,14 @@
             "type": "string"
           },
           "childCollectionId": {
+            "maxLength": 4096,
             "title": "Childcollectionid",
             "type": "string"
           },
           "childKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10950,6 +12193,7 @@
           "linkChildKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10961,6 +12205,7 @@
           "linkCollectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10972,6 +12217,7 @@
           "linkParentKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -10996,12 +12242,14 @@
             "type": "string"
           },
           "parentCollectionId": {
+            "maxLength": 4096,
             "title": "Parentcollectionid",
             "type": "string"
           },
           "parentKey": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -11114,6 +12362,7 @@
         "type": "object"
       },
       "RenameGroupRequest": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 200,
@@ -11149,6 +12398,31 @@
           "offline"
         ],
         "title": "Rendering",
+        "type": "object"
+      },
+      "ReportPageLayout": {
+        "description": "K04 : feuille du rendu planifi\u00e9, prioritaire sur la `printLayout` de l'app vis\u00e9e. Seuls\nles r\u00e9glages appliqu\u00e9s par le worker (viewport + page PDF) ; titre, l\u00e9gende et cartouche\nrestent ceux de l'app (rendus par le shell).",
+        "properties": {
+          "orientation": {
+            "default": "portrait",
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "pageSize": {
+            "default": "a4",
+            "enum": [
+              "a4",
+              "a3"
+            ],
+            "title": "Pagesize",
+            "type": "string"
+          }
+        },
+        "title": "ReportPageLayout",
         "type": "object"
       },
       "ReportRetry": {
@@ -11216,6 +12490,15 @@
             "title": "Resulturl"
           },
           "status": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "error",
+              "cancel_requested",
+              "cancelled",
+              "unknown"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -11234,8 +12517,15 @@
       "ReportSchedulePayload": {
         "properties": {
           "bookmarkItemId": {
-            "title": "Bookmarkitemid",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bookmarkitemid"
           },
           "channels": {
             "items": {
@@ -11255,17 +12545,40 @@
                 }
               ]
             },
+            "maxItems": 20,
             "title": "Channels",
             "type": "array"
+          },
+          "collectionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collectionid"
           },
           "format": {
             "default": "pdf",
             "enum": [
               "pdf",
-              "png"
+              "png",
+              "xlsx"
             ],
             "title": "Format",
             "type": "string"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportPageLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "refreshPolicy": {
             "$ref": "#/components/schemas/PipelineRefreshPolicy"
@@ -11282,7 +12595,6 @@
           }
         },
         "required": [
-          "bookmarkItemId",
           "refreshPolicy"
         ],
         "title": "ReportSchedulePayload",
@@ -11317,6 +12629,7 @@
         "type": "object"
       },
       "RetryRequest": {
+        "additionalProperties": false,
         "properties": {
           "fromStart": {
             "default": false,
@@ -11385,6 +12698,7 @@
         "type": "object"
       },
       "RoleCreate": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 80,
@@ -11394,6 +12708,7 @@
           },
           "privileges": {
             "items": {
+              "maxLength": 4096,
               "type": "string"
             },
             "title": "Privileges",
@@ -11408,6 +12723,7 @@
         "type": "object"
       },
       "RolePatch": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "anyOf": [
@@ -11426,6 +12742,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -11500,6 +12817,7 @@
         "type": "object"
       },
       "RollbackRequest": {
+        "additionalProperties": false,
         "properties": {
           "version": {
             "title": "Version",
@@ -11513,9 +12831,11 @@
         "type": "object"
       },
       "RouteRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -11537,6 +12857,7 @@
         "type": "object"
       },
       "RunRequest": {
+        "additionalProperties": false,
         "description": "Corps optionnel de POST /pipelines/{id}/run et /trigger (ARC-K2/F3).\n\nLes `params` sont conserv\u00e9s EN CLAIR dans pipeline_runs et l'audit : n'y mettez\njamais de secret (utilisez le coffre de secrets des connecteurs).",
         "properties": {
           "params": {
@@ -11661,6 +12982,16 @@
             "title": "Startedat"
           },
           "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "succeeded_with_rejects",
+              "failed",
+              "cancel_requested",
+              "cancelled",
+              "retrying"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -11677,14 +13008,17 @@
         "type": "object"
       },
       "S3CredentialsPayload": {
+        "additionalProperties": false,
         "description": "Identifiants d'acc\u00e8s \u00e0 un bucket S3 (ou compatible S3 \u2014 MinIO, etc. via\n`endpointUrl`) pour `reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s \u2014 pas devin\u00e9s \u2014 sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.aws_credentials.AwsCredentials`\n(`aws_access_key_id`/`aws_secret_access_key`/`endpoint_url`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9, pi\u00e8ge CLAUDE.md n\u00b03) : ce module\nconstruit un `AwsCredentials(...)` directement \u00e0 partir de ces 3 champs\net le passe tel quel \u00e0 `dlt.sources.filesystem.filesystem(credentials=)` \u2014\nc'est CETTE classe, jamais ce payload, qui sait produire les kwargs r\u00e9els\nde s3fs (`.to_s3fs_credentials()` \u2192 `key`/`secret`/`endpoint_url`).\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "awsAccessKeyId": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Awsaccesskeyid",
             "type": "string"
           },
           "awsSecretAccessKey": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Awssecretaccesskey",
             "type": "string"
@@ -11692,6 +13026,7 @@
           "bucketUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -11703,6 +13038,7 @@
           "endpointUrl": {
             "anyOf": [
               {
+                "maxLength": 16384,
                 "type": "string"
               },
               {
@@ -11764,6 +13100,7 @@
         "type": "object"
       },
       "SavedQueryBody": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 120,
@@ -11837,6 +13174,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -11850,6 +13188,7 @@
           "datetime": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -11862,6 +13201,7 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 4096,
                   "type": "string"
                 },
                 "type": "array"
@@ -11890,6 +13230,7 @@
           "token": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -11903,6 +13244,7 @@
         "type": "object"
       },
       "SecretCreate": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 200,
@@ -11992,7 +13334,31 @@
         "title": "SecretCreate",
         "type": "object"
       },
+      "SecretRotation": {
+        "additionalProperties": false,
+        "properties": {
+          "graceHours": {
+            "default": 24,
+            "maximum": 168.0,
+            "minimum": 0.0,
+            "title": "Gracehours",
+            "type": "integer"
+          },
+          "secretName": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Secretname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secretName"
+        ],
+        "title": "SecretRotation",
+        "type": "object"
+      },
       "SecretUpdate": {
+        "additionalProperties": false,
         "properties": {
           "payload": {
             "discriminator": {
@@ -12095,9 +13461,11 @@
         "type": "object"
       },
       "ServiceAreaRequest": {
+        "additionalProperties": false,
         "properties": {
           "costing": {
             "default": "auto",
+            "maxLength": 4096,
             "pattern": "^(auto|bicycle|pedestrian|truck|bus|motor_scooter)$",
             "title": "Costing",
             "type": "string"
@@ -12193,6 +13561,7 @@
         "type": "object"
       },
       "Sharing": {
+        "additionalProperties": false,
         "properties": {
           "groups": {
             "items": {
@@ -12240,6 +13609,7 @@
         "type": "object"
       },
       "SldExportBody": {
+        "additionalProperties": false,
         "properties": {
           "geometryKind": {
             "default": "polygon",
@@ -12287,6 +13657,7 @@
         "type": "object"
       },
       "SldImportBody": {
+        "additionalProperties": false,
         "properties": {
           "geometryKind": {
             "default": "polygon",
@@ -12334,14 +13705,17 @@
         "type": "object"
       },
       "SmtpCredentialsPayload": {
+        "additionalProperties": false,
         "description": "SMTP credentials for AlertRule email delivery (SP-16b \u00a75). Unlike\nthe webhook channel's URL, this comes from an admin-only secret\n(POST /secrets is admin-only, SP-15e) rather than arbitrary per-rule\nuser input \u2014 no egress guard applies to it (Global Constraints,\nSP-16b plan), same trust model as postgres_dsn.",
         "properties": {
           "fromAddress": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Fromaddress",
             "type": "string"
           },
           "host": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Host",
             "type": "string"
@@ -12353,6 +13727,7 @@
             "type": "string"
           },
           "password": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Password",
             "type": "string"
@@ -12367,6 +13742,7 @@
             "type": "boolean"
           },
           "username": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Username",
             "type": "string"
@@ -12383,9 +13759,11 @@
         "type": "object"
       },
       "SnowflakeDsnPayload": {
+        "additionalProperties": false,
         "description": "DSN SQLAlchemy complet vers un entrep\u00f4t Snowflake (GAP-16), forme\n`snowflake://user:password@account/database/schema?warehouse=...&role=...`.\nKind RETIR\u00c9 (DATA-08) : le pilote n'est plus livr\u00e9 et la cr\u00e9ation est refus\u00e9e\n(422 `retired_secret_kind`) ; la classe subsiste pour lire/lister les secrets existants.\nComme postgres_dsn : le c\u0153ur ne parse ni ne valide ce DSN, il le passe\ntel quel \u00e0 sa.create_engine().\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
+            "maxLength": 16384,
             "minLength": 1,
             "title": "Dsn",
             "type": "string"
@@ -12447,8 +13825,10 @@
         "type": "object"
       },
       "SqlQueryBody": {
+        "additionalProperties": false,
         "properties": {
           "sql": {
+            "maxLength": 20000,
             "title": "Sql",
             "type": "string"
           }
@@ -12555,6 +13935,7 @@
             "type": "object"
           },
           "label": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Label",
             "type": "string"
@@ -12562,6 +13943,7 @@
           "value": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -12583,6 +13965,7 @@
         "description": "Sous-types d'une collection : une colonne discriminante, et par valeur des d\u00e9fauts\net des domaines propres (qui l'emportent sur ceux du champ).",
         "properties": {
           "field": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Field",
             "type": "string"
@@ -12782,6 +14165,7 @@
         "type": "object"
       },
       "TargetCollectionRequest": {
+        "additionalProperties": false,
         "properties": {
           "pipeline": {
             "$ref": "#/components/schemas/PipelinePayload"
@@ -12793,6 +14177,7 @@
             "type": "string"
           },
           "writerNodeId": {
+            "maxLength": 4096,
             "title": "Writernodeid",
             "type": "string"
           }
@@ -12806,6 +14191,7 @@
         "type": "object"
       },
       "TemplateInstanceRequest": {
+        "additionalProperties": false,
         "properties": {
           "slug": {
             "anyOf": [
@@ -12838,6 +14224,7 @@
         "type": "object"
       },
       "TenantLimitsBody": {
+        "additionalProperties": false,
         "description": "SP-L4 : plafonds propres au tenant ; `null` retombe sur la limite d'instance.",
         "properties": {
           "maxActiveRuns": {
@@ -12960,6 +14347,7 @@
         "type": "object"
       },
       "Terrain3DPresignRequest": {
+        "additionalProperties": false,
         "properties": {
           "contentType": {
             "default": "application/octet-stream",
@@ -13006,6 +14394,7 @@
         "type": "object"
       },
       "Terrain3DUploadCreate": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -13014,11 +14403,13 @@
             "type": "string"
           },
           "key": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Key",
             "type": "string"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -13077,6 +14468,7 @@
         "type": "object"
       },
       "Tileset3DCompleteRequest": {
+        "additionalProperties": false,
         "properties": {
           "parts": {
             "items": {
@@ -13091,6 +14483,50 @@
           "parts"
         ],
         "title": "Tileset3DCompleteRequest",
+        "type": "object"
+      },
+      "Tileset3DFromCollectionCreate": {
+        "additionalProperties": false,
+        "description": "I06 : tuilage serveur d'une collection de b\u00e2timents (emprises extrud\u00e9es).",
+        "properties": {
+          "collectionId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "defaultHeight": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Defaultheight",
+            "type": "number"
+          },
+          "heightField": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heightfield"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collectionId",
+          "title"
+        ],
+        "title": "Tileset3DFromCollectionCreate",
         "type": "object"
       },
       "Tileset3DJobStatus": {
@@ -13131,8 +14567,10 @@
         "type": "object"
       },
       "Tileset3DPartInput": {
+        "additionalProperties": false,
         "properties": {
           "etag": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Etag",
             "type": "string"
@@ -13192,6 +14630,7 @@
         "type": "object"
       },
       "Tileset3DUploadCreate": {
+        "additionalProperties": false,
         "properties": {
           "filename": {
             "maxLength": 255,
@@ -13200,6 +14639,7 @@
             "type": "string"
           },
           "title": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Title",
             "type": "string"
@@ -13299,9 +14739,10 @@
         "type": "object"
       },
       "TokenCreate": {
+        "additionalProperties": false,
         "properties": {
           "expiresInDays": {
-            "maximum": 365.0,
+            "maximum": 90.0,
             "minimum": 1.0,
             "title": "Expiresindays",
             "type": "integer"
@@ -13522,6 +14963,9 @@
             ],
             "title": "Maxusers"
           },
+          "rateLimits": {
+            "$ref": "#/components/schemas/RateLimits"
+          },
           "storageBytes": {
             "title": "Storagebytes",
             "type": "integer"
@@ -13540,7 +14984,8 @@
           "maxCollections",
           "maxStorageBytes",
           "maxUsers",
-          "maxActiveRuns"
+          "maxActiveRuns",
+          "rateLimits"
         ],
         "title": "UsageSnapshotResponse",
         "type": "object"
@@ -13716,8 +15161,10 @@
         "type": "object"
       },
       "UserRolePatch": {
+        "additionalProperties": false,
         "properties": {
           "roleId": {
+            "maxLength": 4096,
             "title": "Roleid",
             "type": "string"
           }
@@ -13844,7 +15291,10 @@
             "type": "array"
           },
           "domContract": {
-            "const": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Domcontract",
             "type": "integer"
           },
@@ -13915,6 +15365,7 @@
         "type": "object"
       },
       "WebhookCreate": {
+        "additionalProperties": false,
         "properties": {
           "eventTypes": {
             "items": {
@@ -13935,6 +15386,7 @@
             "type": "array"
           },
           "secretName": {
+            "maxLength": 4096,
             "minLength": 1,
             "title": "Secretname",
             "type": "string"
@@ -13997,6 +15449,28 @@
             "title": "Id",
             "type": "string"
           },
+          "previousSecretExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previoussecretexpiresat"
+          },
+          "previousSecretName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previoussecretname"
+          },
           "secretName": {
             "title": "Secretname",
             "type": "string"
@@ -14011,6 +15485,8 @@
           "url",
           "eventTypes",
           "secretName",
+          "previousSecretName",
+          "previousSecretExpiresAt",
           "enabled",
           "consecutiveFailures",
           "disabledReason",
@@ -14073,6 +15549,7 @@
         "type": "object"
       },
       "WebhookUpdate": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "anyOf": [
@@ -14520,6 +15997,7 @@
         "type": "object"
       },
       "ZonalStatsRequest": {
+        "additionalProperties": false,
         "properties": {
           "band": {
             "default": 1,
@@ -14530,6 +16008,7 @@
           "collectionId": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -14596,7 +16075,7 @@
     "securitySchemes": {
       "adminSession": {
         "in": "cookie",
-        "name": "gs_admin_session",
+        "name": "__Host-gs_admin_session",
         "type": "apiKey"
       },
       "bearerAuth": {
@@ -14772,8 +16251,8 @@
       }
     },
     "/v1/admin-tools/session/{tool}": {
-      "get": {
-        "operationId": "bootstrap_admin_tool_session_v1_admin_tools_session__tool__get",
+      "post": {
+        "operationId": "bootstrap_admin_tool_session_v1_admin_tools_session__tool__post",
         "parameters": [
           {
             "in": "path",
@@ -14787,17 +16266,18 @@
               "title": "Tool",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "_at",
-            "required": true,
-            "schema": {
-              "title": " At",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_bootstrap_admin_tool_session_v1_admin_tools_session__tool__post"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -14843,7 +16323,7 @@
         "parameters": [
           {
             "in": "cookie",
-            "name": "gs_admin_session",
+            "name": "__Host-gs_admin_session",
             "required": false,
             "schema": {
               "anyOf": [
@@ -14854,7 +16334,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Gs Admin Session"
+              "title": "  Host-Gs Admin Session"
             }
           }
         ],
@@ -15225,6 +16705,84 @@
           "admin"
         ],
         "x-required-privilege": "admin.quotas.manage"
+      }
+    },
+    "/v1/alerts/{item_id}/acknowledge": {
+      "post": {
+        "description": "K05 : accus\u00e9 de r\u00e9ception de l'\u00e9pisode `firing` en cours \u2014 arr\u00eate les relances de\nnotification et la livraison diff\u00e9r\u00e9e d'un silence. M\u00eame service que l'outil MCP\nacknowledge_alert ; m\u00eame garde que /evaluate (\"write\").",
+        "operationId": "acknowledge_alert_v1_alerts__item_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Acknowledge Alert",
+        "tags": [
+          "alerts"
+        ]
       }
     },
     "/v1/alerts/{item_id}/evaluate": {
@@ -20790,6 +22348,112 @@
         ]
       }
     },
+    "/v1/collections/{collection_id}/quality-score": {
+      "get": {
+        "description": "K08 : score du dernier rapport termin\u00e9 et tendance. L'historique ne m\u00eale jamais vue\nmasqu\u00e9e et non masqu\u00e9e (r\u00e8gles sensibles retir\u00e9es = autre d\u00e9nominateur de r\u00e8gles).",
+        "operationId": "get_quality_score_v1_collections__collection_id__quality_score_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 2,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Quality Score",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
     "/v1/collections/{collection_id}/queryables": {
       "get": {
         "description": "OGC API Features Part 3 (AUD-041) : propri\u00e9t\u00e9s filtrables (CQL2 / filtres simples),\nm\u00eame porte de lecture et m\u00eame masquage que /items. Les colonnes list/unsupported\nne sont pas filtrables (_where les refuse) donc absentes.",
@@ -23674,6 +25338,93 @@
         ]
       }
     },
+    "/v1/configs/{config_id}/revisions/{version}": {
+      "get": {
+        "description": "F04 : contenu d'une version pass\u00e9e, pour la comparer \u00e0 la courante. Lecture seule.",
+        "operationId": "get_revision_v1_configs__config_id__revisions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "title": "Config Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Revision",
+        "tags": [
+          "configs"
+        ]
+      }
+    },
     "/v1/configs/{config_id}/rollback": {
       "post": {
         "operationId": "rollback_config_v1_configs__config_id__rollback_post",
@@ -23763,6 +25514,7 @@
     },
     "/v1/conformance": {
       "get": {
+        "description": "Classes de conformit\u00e9 OGC annonc\u00e9es, chacune adoss\u00e9e \u00e0 une preuve ex\u00e9cut\u00e9e (ADR 0032).\n\nWFS-T (WFS 2.0 transactionnel) est hors p\u00e9rim\u00e8tre (ADR 0046) : `/v1/ows/wfs` est en lecture\nseule (`ImplementsTransactionalWFS` = FALSE). L'\u00e9criture passe par OGC API Features Part 4,\n`http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete`.",
         "operationId": "conformance_v1_conformance_get",
         "responses": {
           "200": {
@@ -24071,7 +25823,7 @@
     },
     "/v1/copilot/turn/stream": {
       "post": {
-        "description": "GEO-19 : m\u00eames gardes que /copilot/turn (via `_execute_turn`, m\u00eames bornes de dur\u00e9e et\nd'it\u00e9rations) ; chaque appel d'outil est annonc\u00e9 avant ex\u00e9cution (`step`), puis le r\u00e9sultat\n(`result`) ou l'erreur (`error`). D\u00e9connexion du client : tour annul\u00e9, quota et audit \u00e9crits.",
+        "description": "GEO-19 : m\u00eames gardes que /copilot/turn (via `_execute_turn`, m\u00eames bornes de dur\u00e9e et\nd'it\u00e9rations) ; chaque appel d'outil est annonc\u00e9 avant ex\u00e9cution (`step`), le texte du mod\u00e8le\narrive mot \u00e0 mot (`token`, REV-543), puis le r\u00e9sultat (`result`) ou l'erreur (`error`).\nD\u00e9connexion du client : tour annul\u00e9, quota (appel coup\u00e9 estim\u00e9, REV-548) et audit \u00e9crits.",
         "operationId": "copilot_turn_stream_v1_copilot_turn_stream_post",
         "requestBody": {
           "content": {
@@ -24870,6 +26622,25 @@
     "/v1/export": {
       "post": {
         "operationId": "create_export_route_v1_export_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -25944,6 +27715,104 @@
         "tags": [
           "geocoding"
         ]
+      }
+    },
+    "/v1/geocode/jobs/{job_id}/results/{index}": {
+      "patch": {
+        "description": "K06 : correction manuelle d'une ligne d'un lot termin\u00e9 (point pos\u00e9 \u00e0 la main ;\nsans libell\u00e9, l'adresse saisie sert de libell\u00e9). La ligne passe `trouv\u00e9`, `corrected`.",
+        "operationId": "correct_geocode_result_v1_geocode_jobs__job_id__results__index__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocodeCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocodeJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Correct Geocode Result",
+        "tags": [
+          "geocoding"
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/geocode/reverse": {
@@ -28255,6 +30124,25 @@
               "title": "Item Id",
               "type": "string"
             }
+          },
+          {
+            "description": "REV-500 : simule la seule audience anonyme (\u00ab et si je publiais ? \u00bb), sans rien \u00e9crire ; les correctifs restent ceux de l'\u00e9tat r\u00e9el.",
+            "in": "query",
+            "name": "audience",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "anonymous",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "REV-500 : simule la seule audience anonyme (\u00ab et si je publiais ? \u00bb), sans rien \u00e9crire ; les correctifs restent ceux de l'\u00e9tat r\u00e9el.",
+              "title": "Audience"
+            }
           }
         ],
         "responses": {
@@ -28649,6 +30537,73 @@
         ]
       }
     },
+    "/v1/items/{item_id}/metadata": {
+      "get": {
+        "description": "I07 : fiche ISO 19115/19139 des m\u00e9tadonn\u00e9es d'un item (valid\u00e9e XSD en CI).",
+        "operationId": "get_item_iso_metadata_v1_items__item_id__metadata_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Get Item Iso Metadata",
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/v1/items/{item_id}/share-links": {
       "get": {
         "operationId": "list_share_links_route_v1_items__item_id__share_links_get",
@@ -28739,6 +30694,23 @@
             "schema": {
               "title": "Item Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -29202,6 +31174,241 @@
         ]
       }
     },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_status_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Job Status V1 Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Job Status",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}/results": {
+      "get": {
+        "operationId": "get_job_results_v1_jobs__job_id__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Job Results",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/live/collections": {
+      "get": {
+        "description": "SSE : version de chaque collection demand\u00e9e, \u00e0 l'ouverture puis \u00e0 chaque changement.",
+        "operationId": "stream_collection_versions_v1_live_collections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stream Collection Versions",
+        "tags": [
+          "live"
+        ]
+      }
+    },
     "/v1/map-icons": {
       "get": {
         "operationId": "list_map_icons_v1_map_icons_get",
@@ -29502,6 +31709,95 @@
         ]
       }
     },
+    "/v1/maps/{item_id}/export/gpkg": {
+      "get": {
+        "operationId": "export_map_gpkg_v1_maps__item_id__export_gpkg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geopackage+sqlite3": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Export Map Gpkg",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "get_me_v1_me_get",
@@ -29704,6 +32000,66 @@
           }
         ],
         "summary": "Put Preferences",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/sign-out": {
+      "post": {
+        "description": "REV-423 : appel\u00e9e par le shell \u00e0 la d\u00e9connexion ; tout jeton OIDC \u00e9mis avant cet instant\nest d\u00e9sormais refus\u00e9 (REST et /mcp), m\u00eame s'il n'a pas expir\u00e9.",
+        "operationId": "sign_out_v1_me_sign_out_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sign Out",
         "tags": [
           "me"
         ]
@@ -32035,6 +34391,275 @@
         ]
       }
     },
+    "/v1/processes": {
+      "get": {
+        "operationId": "list_processes_v1_processes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Processes V1 Processes Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Processes",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/processes/{process_id}": {
+      "get": {
+        "operationId": "describe_process_v1_processes__process_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "process_id",
+            "required": true,
+            "schema": {
+              "title": "Process Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Describe Process V1 Processes  Process Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Describe Process",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
+    "/v1/processes/{process_id}/execution": {
+      "post": {
+        "operationId": "execute_process_v1_processes__process_id__execution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "process_id",
+            "required": true,
+            "schema": {
+              "title": "Process Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prefer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ExecuteRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Execute Process",
+        "tags": [
+          "ogc-processes"
+        ]
+      }
+    },
     "/v1/public/configs/by-item/{item_id}": {
       "get": {
         "operationId": "get_public_config_by_item_v1_public_configs_by_item__item_id__get",
@@ -32743,6 +35368,86 @@
         ]
       }
     },
+    "/v1/raster/references": {
+      "post": {
+        "description": "E08 : enregistre un COG distant par r\u00e9f\u00e9rence, sans copie ni quota de stockage. Synchrone :\nseuls l'en-t\u00eate et le plus petit aper\u00e7u sont lus (Range), sous d\u00e9lai GDAL born\u00e9.",
+        "operationId": "create_raster_reference_v1_raster_references_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RasterReferenceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RasterReferenceCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Raster Reference",
+        "tags": [
+          "raster"
+        ],
+        "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
+        "x-stability-level": "alpha"
+      }
+    },
     "/v1/raster/uploads": {
       "post": {
         "operationId": "create_raster_upload_v1_raster_uploads_post",
@@ -33145,6 +35850,378 @@
           {}
         ],
         "summary": "Download Raster Cog",
+        "tags": [
+          "raster"
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
+      }
+    },
+    "/v1/raster/{item_id}/coverage": {
+      "get": {
+        "description": "OGC API Coverages (core, bbox, scaling) : valeurs brutes en GeoTIFF, CRS natif du\nraster. Sans width/height, lecture native plafonn\u00e9e \u00e0 4096 px de c\u00f4t\u00e9 (max_size).",
+        "operationId": "read_raster_coverage_v1_raster__item_id__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox-crs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox-Crs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Width"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Height"
+            }
+          },
+          {
+            "in": "query",
+            "name": "f",
+            "required": false,
+            "schema": {
+              "default": "geotiff",
+              "title": "F",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
+          },
+          {}
+        ],
+        "summary": "Read Raster Coverage",
+        "tags": [
+          "raster"
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
+      }
+    },
+    "/v1/raster/{item_id}/map": {
+      "get": {
+        "description": "OGC API Maps Part 1 (core) : image du raster sur une emprise CRS84, rendue en CRS84.",
+        "operationId": "read_raster_map_v1_raster__item_id__map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox-crs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox-Crs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Width"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Height"
+            }
+          },
+          {
+            "in": "query",
+            "name": "f",
+            "required": false,
+            "schema": {
+              "default": "png",
+              "title": "F",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rescale",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rescale"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colormap_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Colormap Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bidx",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bidx"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
+          },
+          {}
+        ],
+        "summary": "Read Raster Map",
         "tags": [
           "raster"
         ],
@@ -33725,6 +36802,22 @@
               "title": "Page",
               "type": "integer"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
           }
         ],
         "responses": {
@@ -33770,6 +36863,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
           },
           {}
         ],
@@ -33800,6 +36896,22 @@
               "title": "Record Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Share-Link-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Link-Token"
+            }
           }
         ],
         "responses": {
@@ -33845,6 +36957,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "shareLinkToken": []
           },
           {}
         ],
@@ -36379,6 +39494,83 @@
         ]
       }
     },
+    "/v1/styles/qgs/import": {
+      "post": {
+        "description": "REV-541 : projet QGIS -> couches transportables (fonction pure, aucune \u00e9criture).",
+        "operationId": "import_qgs_v1_styles_qgs_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QgsImportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QgsImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Import Qgs",
+        "tags": [
+          "styles"
+        ]
+      }
+    },
     "/v1/styles/sld": {
       "post": {
         "operationId": "export_sld_v1_styles_sld_post",
@@ -37047,6 +40239,86 @@
         ]
       }
     },
+    "/v1/tileset3d/from-collection": {
+      "post": {
+        "description": "I06 : tuilage serveur d'une collection de b\u00e2timents en 3D Tiles. M\u00eame privil\u00e8ge\nque le t\u00e9l\u00e9versement (l'item cr\u00e9\u00e9 est un tileset3d), lecture de la collection exig\u00e9e ;\nle job se suit par GET /tileset3d/uploads/{jobId}.",
+        "operationId": "create_tileset3d_from_collection_v1_tileset3d_from_collection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Tileset3DFromCollectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tileset3DUploadCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Tileset3D From Collection",
+        "tags": [
+          "tileset3d"
+        ],
+        "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
+        "x-stability-level": "alpha"
+      }
+    },
     "/v1/tileset3d/uploads": {
       "post": {
         "operationId": "create_tileset3d_upload_v1_tileset3d_uploads_post",
@@ -37475,6 +40747,25 @@
     "/v1/uploads": {
       "post": {
         "operationId": "create_upload_job_v1_uploads_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -38733,6 +42024,28 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "delivered",
+                    "failed",
+                    "forbidden"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
           }
         ],
         "responses": {
@@ -38886,6 +42199,94 @@
           }
         ],
         "summary": "Replay Delivery",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "description": "X04 : `secretName` devient la cl\u00e9 de signature ; l'ancienne signe encore les en-t\u00eates\n`X-GeoStudio-Signature*-Previous` pendant `graceHours`, le temps de basculer le r\u00e9cepteur.",
+        "operationId": "rotate_webhook_secret_v1_webhooks__webhook_id__rotate_secret_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretRotation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Any other error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Rotate Webhook Secret",
         "tags": [
           "webhooks"
         ]

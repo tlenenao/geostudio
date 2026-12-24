@@ -20,7 +20,18 @@ test("DEPS : appliquer un correctif invalide la config de chaque kind consommate
   await waitFor(() => expect(client.applyDependencyFixes).toHaveBeenCalled());
   await waitFor(() => {
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: string[] }).queryKey[0]);
-    for (const k of ["app", "map", "pipeline", "dataset", "dependencies"])
+    for (const k of [
+      "app",
+      "map",
+      "pipeline",
+      "dataset",
+      "dependencies",
+      // REV-504 : listes, vue d'impact et vérifications de publication encore montées
+      "items",
+      "impact",
+      "publish-check",
+      "publish-check-maps",
+    ])
       expect(keys).toContain(k);
   });
 });

@@ -13,9 +13,8 @@ from app.copilot.egress import EgressBlockedError
 from app.copilot.llm_provider import LLMTurn
 from app.mcp.tools import register_tools
 from app.users.repository import get_or_create_user
+from tests import factories
 from tests.test_mcp_tools_create import (  # noqa: F401
-    _seed_item,
-    app_client,
     call_tool,
     call_tool_expecting_error,
 )
@@ -63,7 +62,9 @@ def test_schema_declares_item_question_and_fields():
 
 
 def test_generates_a_fenced_expression_and_lists_fields_in_the_prompt(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     provider = _StubLLMProvider('```cel\nvars.statut == "ouvert"\n```')
     _stub(monkeypatch, provider)
     with app_client:
@@ -85,7 +86,9 @@ def test_refuses_an_item_the_caller_cannot_see(app_client, monkeypatch):
         )
         session.commit()
         other_id = other.id
-    item_id = _seed_item(app_client, owner_id=other_id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=other_id
+    )
     _stub(monkeypatch, _StubLLMProvider("true"))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -93,7 +96,9 @@ def test_refuses_an_item_the_caller_cannot_see(app_client, monkeypatch):
 
 
 def test_rejects_a_syntactically_broken_draft(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("vars.statut =="))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -101,7 +106,9 @@ def test_rejects_a_syntactically_broken_draft(app_client, monkeypatch):
 
 
 def test_rejects_a_draft_referencing_an_unknown_field(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider('vars.inconnu == "x" && user.name == "a"'))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -119,7 +126,9 @@ def test_rejects_a_draft_referencing_an_unknown_field(app_client, monkeypatch):
     ],
 )
 def test_rejects_unknown_field_via_spaced_or_bracket_form(app_client, monkeypatch, draft):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -129,7 +138,9 @@ def test_rejects_unknown_field_via_spaced_or_bracket_form(app_client, monkeypatc
 
 @pytest.mark.parametrize("draft", ["vars[x] == 1", "user[vars.statut] == 1"])
 def test_rejects_non_literal_index(app_client, monkeypatch, draft):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -137,7 +148,9 @@ def test_rejects_non_literal_index(app_client, monkeypatch, draft):
 
 
 def test_accepts_known_field_via_spaced_and_bracket_forms(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     draft = 'vars . statut == "a" && vars ["statut"] != "b"'
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
@@ -146,7 +159,9 @@ def test_accepts_known_field_via_spaced_and_bracket_forms(app_client, monkeypatc
 
 
 def test_empty_llm_answer_is_an_error(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("   "))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -154,7 +169,9 @@ def test_empty_llm_answer_is_an_error(app_client, monkeypatch):
 
 
 def test_llm_egress_failures_become_a_generic_refusal(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     with app_client:  # un TestClient ne se réentre pas : un seul bloc, boucle dedans
         for exc in (EgressBlockedError("10.0.0.1"), httpx.ConnectError("boom")):
             _stub(monkeypatch, _FailingLLMProvider(exc))
@@ -164,7 +181,9 @@ def test_llm_egress_failures_become_a_generic_refusal(app_client, monkeypatch):
 
 
 def test_bounds_question_and_field_list(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("true"))
     with app_client:
         long_q = call_tool_expecting_error(
@@ -180,7 +199,9 @@ def test_bounds_question_and_field_list(app_client, monkeypatch):
 
 
 def test_computed_column_context_accepts_record_field_and_refuses_unknown(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     args = _args(item_id, availableFields=["record.population"], context="computedColumn")
     _stub(monkeypatch, _StubLLMProvider("record.population * 2"))
     with app_client:
@@ -193,7 +214,9 @@ def test_computed_column_context_accepts_record_field_and_refuses_unknown(app_cl
 
 
 def test_record_root_refused_outside_computed_column(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("record.population > 1"))
     with app_client:
         error = call_tool_expecting_error(
@@ -205,7 +228,9 @@ def test_record_root_refused_outside_computed_column(app_client, monkeypatch):
 
 
 def test_action_condition_allows_ctx_root(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("ctx.selected == 1"))
     with app_client:
         result = call_tool(
@@ -217,7 +242,9 @@ def test_action_condition_allows_ctx_root(app_client, monkeypatch):
 
 
 def test_string_literal_is_not_a_reference(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     draft = '"vars.inconnue" == vars.statut'
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
@@ -229,7 +256,9 @@ def test_string_literal_is_not_a_reference(app_client, monkeypatch):
     "draft", ['vars["inconnu"]["b"] == 1', "vars.statut[vars.x] == 1", 'vars["statut"][x] == 1']
 )
 def test_chained_access_is_fully_traversed(app_client, monkeypatch, draft):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -237,7 +266,9 @@ def test_chained_access_is_fully_traversed(app_client, monkeypatch, draft):
 
 
 def test_chained_known_access_passes(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     draft = 'vars["statut"]["b"][0] == 1'
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
@@ -257,7 +288,9 @@ def test_raw_string_literal_does_not_hide_a_reference():
 
 @pytest.mark.parametrize("draft", ["size(vars) > 0", "has(record) && vars.statut == 1"])
 def test_bare_root_is_refused(app_client, monkeypatch, draft):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider(draft))
     with app_client:
         error = call_tool_expecting_error(app_client, "generate_cel_expression", _args(item_id))
@@ -265,7 +298,9 @@ def test_bare_root_is_refused(app_client, monkeypatch, draft):
 
 
 def test_action_condition_allows_record_root(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("record.nom == 'A'"))
     with app_client:
         result = call_tool(
@@ -277,7 +312,9 @@ def test_action_condition_allows_record_root(app_client, monkeypatch):
 
 
 def test_binding_context_accepts_vars_and_refuses_record(app_client, monkeypatch):
-    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    item_id = factories.seed_item(
+        app_client.session_factory, tenant_id=app_client.tenant.id, owner_id=app_client.mock_user.id
+    )
     _stub(monkeypatch, _StubLLMProvider("vars.statut"))
     with app_client:
         assert call_tool(

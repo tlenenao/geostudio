@@ -49,10 +49,35 @@ def test_nothing_changed_is_a_noop():
     assert out.returncode == 0 and "Aucun test" in out.stdout
 
 
-def test_devcontainer_runs_setup_and_pins_image():
+def test_devcontainer_runs_make_dev_and_pins_image():
     cfg = json.loads((REPO / ".devcontainer/devcontainer.json").read_text())
-    assert "make setup" in cfg["postCreateCommand"]
+    assert "make dev" in cfg["postCreateCommand"]
     assert "@sha256:" in cfg["image"]
+    # shell (publié "8300:8300" ; traefik ne sert que websecure + Host(DOMAIN)), cœur,
+    # Keycloak, base de test
+    assert {8300, 8200, 8180, 5433} <= set(cfg["forwardPorts"])
+    assert 80 not in cfg["forwardPorts"]
+
+
+def test_make_dev_is_one_command_for_deps_test_db_and_healthy_stack():
+    # M06/V12 : une seule commande, de zéro à une stack saine + base de test prête
+    out = _dry("dev")
+    order = ["npm ci", "uv sync", "gs-test-db", "bootstrap-env.sh", "docker compose up -d --wait"]
+    positions = [out.find(step) for step in order]
+    assert -1 not in positions, out
+    assert positions == sorted(positions), out
+    assert "--wait-timeout" in out  # sinon --wait attend sans fin un service jamais sain
+    assert "Shell : http://localhost:8300" in out  # port publié du shell, pas traefik:80
+
+
+def test_stack_bootstraps_env_instead_of_failing_without_it():
+    assert "bootstrap-env.sh" in _dry("stack")
+
+
+def test_cold_start_job_runs_make_dev_within_30_minutes():
+    wf = (REPO / ".github/workflows/contributor-cold-start.yml").read_text()
+    assert "run: make dev" in wf and "make test-core MOD=items" in wf
+    assert "1800" in wf  # budget total mesuré, pas seulement le timeout du job
 
 
 def test_missing_base_fails_loudly():

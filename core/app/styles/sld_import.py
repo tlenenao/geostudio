@@ -123,6 +123,15 @@ def sld_to_paint(
         parsed.append((test, sym))
     if not parsed:
         raise SldImportError("aucune règle exploitable pour ce type de géométrie")
+    return rules_to_paint(parsed, geometry_kind, skipped), skipped
+
+
+def rules_to_paint(
+    parsed: list[tuple[tuple, dict[str, Any]]],
+    geometry_kind: Literal["point", "line", "polygon"],
+    skipped: list[str],
+) -> dict[str, Any]:
+    """Règles (test, symbole) non vides -> paint MapLibre ; partagé avec l'import `.qgs`."""
     prefix = _PREFIX[geometry_kind]
     first = parsed[0][1]
     color: Any = first["color"]
@@ -159,4 +168,4 @@ def sld_to_paint(
             paint["circle-radius"] = first["size"] / 2
         if first["stroke"]:
             paint["circle-stroke-color"] = first["stroke"]
-    return paint, skipped
+    return paint

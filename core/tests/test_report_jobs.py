@@ -14,7 +14,6 @@ from app.alerts.notify import NotifyError
 from app.audit.models import AuditLog
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
-from app.db import init_db, make_engine, make_session_factory
 from app.export import repository as export_repo
 from app.items import repository as items_repo
 from app.items.models import Item
@@ -25,6 +24,7 @@ from app.reports import jobs as report_jobs
 from app.reports import repository as reports_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+from tests import factories
 
 
 @pytest.fixture(autouse=True)
@@ -33,12 +33,6 @@ def _export_enabled(monkeypatch):
     coupée (revue finale SP-17b, I3) — ces tests décrivent une instance où
     elle est active ; le cas coupé a son propre test."""
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "true")
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
 
 
 @pytest.fixture(autouse=True)
@@ -101,7 +95,7 @@ def _seed_report(session, *, tenant_id, owner_id, bookmark_item_id) -> str:
 
 
 def test_trigger_creates_export_job_and_report_run_for_due_report(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -147,7 +141,7 @@ def test_trigger_creates_export_job_and_report_run_for_due_report(core_db, monke
 
 
 def test_trigger_skips_report_and_audits_when_owner_lost_bookmark_access(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -201,7 +195,7 @@ def test_trigger_skips_report_and_audits_when_owner_lost_bookmark_access(core_db
 
 
 def test_trigger_skips_report_and_audits_when_owner_lost_app_access(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -272,7 +266,7 @@ def test_failed_trigger_still_records_a_run_so_cron_cadence_is_respected(core_db
     # ligne d'audit, aucune ligne report_runs. list_due_reports dérivant
     # « dû ? » de get_latest_run, le rapport était rejugé dû à CHAQUE
     # balayage de 5 minutes au lieu de respecter son cron hebdomadaire.
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -351,7 +345,7 @@ def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(co
     # write_audit et les session.commit() de la boucle ne l'étaient pas — un
     # incident transitoire sur le premier rapport abandonnait tous les
     # suivants, pour tous les tenants, et sautait reclaim_stuck_jobs.
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -429,7 +423,7 @@ def test_trigger_audits_unexpected_error_raised_inside_the_loop_body(core_db, mo
     # Second chemin d'I1 : l'erreur inattendue survient AVANT le commit
     # (ici encode_analytics_context), donc le filet large doit annuler les
     # écritures partielles, auditer « erreur interne » et continuer.
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -485,7 +479,7 @@ def test_trigger_audits_unexpected_error_raised_inside_the_loop_body(core_db, mo
 
 
 def test_notify_sends_webhook_with_result_url_and_marks_notified(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -554,7 +548,7 @@ def test_notify_sends_webhook_with_result_url_and_marks_notified(core_db, monkey
 
 
 def test_notify_marks_notified_even_when_channel_fails(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -630,7 +624,7 @@ def test_notify_marks_notified_when_channel_raises_a_non_notify_error(core_db, m
     # l'exception s'échappait avant mark_notified et bloquait la notification
     # de TOUS les tenants pour toujours (list_unnotified_runs est
     # cross-tenant, non ordonnée, rejouée toutes les 5 minutes).
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -709,7 +703,7 @@ def test_notify_marks_notified_when_channel_raises_a_non_notify_error(core_db, m
 def test_notify_marks_notified_when_presigned_url_raises(core_db, monkeypatch):
     # Second chemin du même filet : l'échec vient d'AVANT la boucle de canaux
     # (_presigned_url_for_job lit os.environ["S3_ENDPOINT_URL"]).
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -778,7 +772,7 @@ def test_notify_marks_notified_when_presigned_url_raises(core_db, monkeypatch):
 
 
 def test_notify_skips_runs_whose_export_job_is_still_pending(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -830,7 +824,7 @@ def test_sweep_reclaims_a_stale_pending_render_then_notifies_the_failure(core_db
     ce test fige le parcours de bout en bout (jusque-là seuls les morceaux l'étaient)."""
     from datetime import UTC, datetime, timedelta
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -879,7 +873,7 @@ def test_trigger_fails_report_without_deferring_when_export_capability_is_disabl
     # "running"), et is_export_enabled() côté render_export_task ne s'exécute
     # jamais puisque rien ne dépile.
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "false")
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -937,23 +931,26 @@ def test_presigned_url_for_notification_uses_a_seven_day_ttl(monkeypatch):
     # avant d'être lu.
     captured = {}
 
-    def _fake_presign(client, *, bucket, key, expires_in=3600):
-        captured.update({"bucket": bucket, "key": key, "expires_in": expires_in})
+    def _fake_presign(client, *, bucket, key, expires_in=3600, filename=None):
+        captured.update(
+            {"bucket": bucket, "key": key, "expires_in": expires_in, "filename": filename}
+        )
         return "https://s3.test/presigned"
 
     monkeypatch.setattr(report_jobs, "generate_presigned_get_url", _fake_presign)
     monkeypatch.setattr(report_jobs, "s3_client_from_env", lambda: object())
 
-    job = type("_Job", (), {"status": "done", "result_key": "renders/job-1.pdf"})()
+    job = reports_repo.RunJob("done", "renders/job-1.xlsx", None, filename="Parcelles.xlsx")
     assert report_jobs._presigned_url_for_job(job) == "https://s3.test/presigned"
     assert captured["expires_in"] == 604_800
+    assert captured["filename"] == "Parcelles.xlsx"  # K04 : nom lisible du classeur
 
 
 def test_presigned_url_is_none_for_a_job_that_is_not_done(monkeypatch):
     monkeypatch.setattr(
         report_jobs, "s3_client_from_env", lambda: pytest.fail("ne doit pas être appelé")
     )
-    job = type("_Job", (), {"status": "error", "result_key": None})()
+    job = reports_repo.RunJob("error", None, None)
     assert report_jobs._presigned_url_for_job(job) is None
 
 
@@ -979,7 +976,7 @@ def test_notify_writes_a_notification_independently_of_configured_channels(core_
     # revalidation Pydantic déclenchée en passant une instance déjà du bon
     # type — vérifié empiriquement), portant `report.channels == []`. Le
     # reste du test (items/export/run réels) est inchangé.
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1038,7 +1035,7 @@ def test_notify_writes_a_notification_independently_of_configured_channels(core_
 
 
 def test_trigger_failure_writes_a_failure_notification(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1091,7 +1088,7 @@ def test_record_trigger_failure_survives_a_notification_write_that_poisons_its_o
     échouer le session.commit() qui suit, perdant le run+audit déjà en
     attente. Après le correctif (session isolée dans _notify), le run+audit
     survivent intacts, et le session.commit() de l'appelant ne lève jamais."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1164,7 +1161,7 @@ def test_notify_pending_reports_survives_a_notification_write_that_poisons_its_o
     session entre l'écriture de notification et le mark_notified/commit du
     `finally`. Même falsification que le test ci-dessus (SAWarning-as-error
     sous pytest, IntegrityError hors), appliquée à ce second appelant."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1235,7 +1232,7 @@ def test_notify_pending_reports_survives_a_notification_write_that_poisons_its_o
 
 
 def test_notify_sends_email_and_marks_notified(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1303,7 +1300,7 @@ def test_trigger_skips_a_report_whose_config_vanishes_between_listing_and_fetch(
     ne relit jamais la config au moment du déclenchement — un config
     supprimé/reconverti entre les deux doit être ignoré, pas planter le
     sweep pour les autres tenants."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1342,7 +1339,7 @@ def test_trigger_fails_report_when_bookmark_config_is_missing(core_db, monkeypat
     """jobs.py:195-197 : le bookmark référencé est un item lisible (les
     access facts existent) mais n'a plus de config `bookmark` — distinct du
     cas "bookmark not readable" (access facts absents), déjà couvert."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1378,7 +1375,7 @@ def test_notify_pending_reports_closes_a_run_with_no_export_job(core_db, monkeyp
     """jobs.py:313-320 : filet de sécurité pour un run de déclenchement
     échoué (export_job_id=None) que _record_trigger_failure n'aurait, par
     hypothèse, pas déjà marqué notifié — rien à notifier, on le clôt."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1430,3 +1427,215 @@ def test_sweep_report_schedules_task_runs_trigger_then_notify_outside_read_only_
     report_jobs.sweep_report_schedules_task(timestamp=0)
     assert [c[0] for c in called] == ["trigger", "notify"]
     assert called[0][1] is called[1][1]
+
+
+# --- K04 : format XLSX (export sec d'une collection) et mise en page -----------------------
+
+
+def _seed_collection(session, *, tenant_id, owner_id, is_public=False) -> str:
+    from app.collections import repository as collections_repo
+
+    return collections_repo.create_collection(
+        session,
+        tenant_id=tenant_id,
+        owner_id=owner_id,
+        table_name="k04_parcels",
+        title="Parcelles",
+        description="",
+        is_public=is_public,
+        pk_column="id",
+        geometry_column=None,
+        geometry_type=None,
+        srid=None,
+    ).id
+
+
+def _seed_xlsx_report(session, *, tenant_id, owner_id, collection_id) -> str:
+    item = items_repo.create_item(
+        session, tenant_id=tenant_id, owner_id=owner_id, resource_type="report", title="Export"
+    )
+    config = BuilderConfig.model_validate(
+        {
+            "kind": "report",
+            "report": {
+                "format": "xlsx",
+                "collectionId": collection_id,
+                "refreshPolicy": {"enabled": True, "cron": "*/5 * * * *"},
+                "channels": [{"kind": "webhook", "url": "https://example.test/hook"}],
+            },
+        }
+    )
+    configs_repo.create_config(session, config, item_id=item.id, tenant_id=tenant_id)
+    return item.id
+
+
+def _user(s, tenant, sub):
+    return get_or_create_user(
+        s,
+        tenant_id=tenant.id,
+        oidc_sub=sub,
+        username=sub,
+        email=None,
+        first_name="",
+        last_name="",
+    )
+
+
+def test_trigger_xlsx_report_queues_a_masked_collection_export_as_the_owner(core_db, monkeypatch):
+    from app.dataexport import repository as dataexport_repo
+
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        collection_id = _seed_collection(s, tenant_id=tenant.id, owner_id=owner.id)
+        report_id = _seed_xlsx_report(
+            s, tenant_id=tenant.id, owner_id=owner.id, collection_id=collection_id
+        )
+        s.commit()
+
+    deferred = []
+    monkeypatch.setattr(
+        report_jobs,
+        "run_collection_export",
+        type("_T", (), {"defer": staticmethod(lambda **kw: deferred.append(kw))}),
+    )
+    report_jobs._trigger_due_reports(Session)
+
+    with Session() as s:
+        run = reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id)
+        assert run is not None and run.export_job_id is None
+        job = dataexport_repo.get_job(s, run.data_export_job_id, tenant.id)
+        assert job is not None
+        assert (job.format, job.collection_id) == ("xlsx", collection_id)
+        assert job.requested_by == owner.id
+        # Le fichier part par e-mail/webhook : colonnes sensibles toujours masquées.
+        assert job.masked is True
+        assert job.query == {"reportItemId": report_id}  # pas de double notification
+        # Lien de notification valable 7 jours : le fichier ne doit pas être purgé avant.
+        assert job.expires_at - job.created_at >= timedelta(days=7)
+    assert deferred == [{"job_id": job.id, "tenant_id": tenant.id}]
+
+
+def test_trigger_xlsx_report_fails_when_owner_cannot_read_the_collection(core_db, monkeypatch):
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        other = _user(s, tenant, "bob")
+        collection_id = _seed_collection(s, tenant_id=tenant.id, owner_id=other.id)
+        report_id = _seed_xlsx_report(
+            s, tenant_id=tenant.id, owner_id=owner.id, collection_id=collection_id
+        )
+        s.commit()
+
+    deferred = []
+    monkeypatch.setattr(
+        report_jobs,
+        "run_collection_export",
+        type("_T", (), {"defer": staticmethod(lambda **kw: deferred.append(kw))}),
+    )
+    report_jobs._trigger_due_reports(Session)
+
+    assert deferred == []
+    with Session() as s:
+        run = reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id)
+        assert run is not None and run.data_export_job_id is None and run.export_job_id is None
+        audit = s.scalars(
+            select(AuditLog).where(AuditLog.action == "report.run", AuditLog.object_id == report_id)
+        ).one()
+        assert audit.payload["error"] == "collection not readable by report owner"
+
+
+def test_trigger_passes_the_report_layout_to_the_render(core_db, monkeypatch):
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        app_item = items_repo.create_item(
+            s, tenant_id=tenant.id, owner_id=owner.id, resource_type="app", title="Dashboard"
+        )
+        bookmark_id = _seed_bookmark(s, tenant_id=tenant.id, owner_id=owner.id, app_id=app_item.id)
+        report_id = items_repo.create_item(
+            s, tenant_id=tenant.id, owner_id=owner.id, resource_type="report", title="A3"
+        ).id
+        config = BuilderConfig.model_validate(
+            {
+                "kind": "report",
+                "report": {
+                    "bookmarkItemId": bookmark_id,
+                    "layout": {"pageSize": "a3", "orientation": "landscape"},
+                    "refreshPolicy": {"enabled": True, "cron": "*/5 * * * *"},
+                    "channels": [{"kind": "webhook", "url": "https://example.test/hook"}],
+                },
+            }
+        )
+        configs_repo.create_config(s, config, item_id=report_id, tenant_id=tenant.id)
+        s.commit()
+
+    monkeypatch.setattr(
+        report_jobs,
+        "render_export_task",
+        type("_T", (), {"defer": staticmethod(lambda **kw: None)}),
+    )
+    report_jobs._trigger_due_reports(Session)
+
+    with Session() as s:
+        run = reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id)
+        job = export_repo.get_job(s, tenant_id=tenant.id, job_id=run.export_job_id)
+        assert job.layout_override == {"pageSize": "a3", "orientation": "landscape"}
+
+
+def test_notify_xlsx_run_sends_the_file_link_once_the_export_is_done(core_db, monkeypatch):
+    from app.dataexport import repository as dataexport_repo
+
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        owner = _user(s, tenant, "alice")
+        collection_id = _seed_collection(s, tenant_id=tenant.id, owner_id=owner.id)
+        report_id = _seed_xlsx_report(
+            s, tenant_id=tenant.id, owner_id=owner.id, collection_id=collection_id
+        )
+        job = dataexport_repo.create_job(
+            s,
+            tenant_id=tenant.id,
+            collection_id=collection_id,
+            requested_by=owner.id,
+            fmt="xlsx",
+            masked=True,
+        )
+        run = reports_repo.create_run(
+            s,
+            tenant_id=tenant.id,
+            report_item_id=report_id,
+            export_job_id=None,
+            data_export_job_id=job.id,
+        )
+        s.commit()
+
+    sent = []
+    monkeypatch.setattr(
+        report_jobs,
+        "send_webhook",
+        lambda channel, *, payload, **_kw: sent.append(payload),
+    )
+    monkeypatch.setattr(
+        report_jobs,
+        "_presigned_url_for_job",
+        lambda job: f"https://s3.test/{job.filename}" if job.status == "done" else None,
+    )
+    report_jobs._notify_pending_reports(Session)
+    assert sent == []  # export encore en attente : on repassera au tick suivant
+
+    with Session() as s:
+        dataexport_repo.mark_running(s, job.id)
+        dataexport_repo.mark_done(s, job.id, result_key="k.xlsx", filename="Parcelles.xlsx")
+        s.commit()
+    report_jobs._notify_pending_reports(Session)
+
+    assert len(sent) == 1
+    assert sent[0]["status"] == "done"
+    assert sent[0]["resultUrl"] == "https://s3.test/Parcelles.xlsx"
+    with Session() as s:
+        assert reports_repo.get_run(s, tenant_id=tenant.id, run_id=run.id).notified_at is not None

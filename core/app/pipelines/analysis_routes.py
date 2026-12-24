@@ -5,27 +5,29 @@ planifiée, tout est synchrone et borné), derrière l'authentification. Lecture
 champs masqués)."""
 
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
+from app.collections.access import get_collection_for_read
+from app.collections.deps import get_ddl_applier, get_introspector
 from app.collections.introspection import Introspector
-from app.collections.routes import get_collection_for_read, get_ddl_applier, get_introspector
 from app.collections.sensitive import masked_fields_for
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
 from app.errors import ValidationHTTPException
-from app.features.routes import get_analytics_base_uri
+from app.features.deps import get_analytics_base_uri
 from app.pipelines.analysis import (
     AnalysisError,
     AnalysisRequest,
     run_analysis,
     tool_catalog,
 )
-from app.pipelines.runtime import PipelineRuntimeError
+from app.pipelines.errors import PipelineRuntimeError
 from app.settings import get_settings
-from app.sharing.geo_limits import refuse_if_geo_limited
+from app.sharing.geo_limits import GeoLimits, refuse_if_geo_limited
 from app.users.models import User
 
 router = APIRouter()
@@ -38,7 +40,7 @@ def _error(field: str, code: str, message: str) -> ValidationHTTPException:
 
 
 @router.get("/analysis/tools")
-def list_analysis_tools(user: User = Depends(get_current_user)) -> dict:
+def list_analysis_tools(user: User = Depends(get_current_user)) -> dict[str, Any]:
     return {"tools": tool_catalog()}
 
 
@@ -49,10 +51,10 @@ def run_collection_analysis(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     introspect: Introspector = Depends(get_introspector),
-    apply_ddl: Callable = Depends(get_ddl_applier),
+    apply_ddl: Callable[..., Any] = Depends(get_ddl_applier),
     base_uri: str = Depends(get_analytics_base_uri),
-    geo_limits=Depends(get_request_geo_limits),
-) -> dict:
+    geo_limits: GeoLimits = Depends(get_request_geo_limits),
+) -> dict[str, Any]:
     source = get_collection_for_read(session, user, collection_id)
     other = (
         get_collection_for_read(session, user, body.otherCollectionId)

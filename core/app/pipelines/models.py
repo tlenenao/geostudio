@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import datetime
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
@@ -52,11 +53,11 @@ class PipelineRun(Base):
     # collections/models.py sur attachment_fields — le contournement du
     # piège de comparaison PG pour un type json vit côté test
     # (tests/test_model_alembic_parity.py::_compare_server_default), pas ici.
-    node_stats: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    node_stats: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     # ARC-K2/F3 : valeurs effectives des paramètres de run publiés (défauts
     # résolus) — le run historisé garde ses paramètres. NULL = run antérieur.
-    params: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    params: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     # ARC-K2/F5 : numéro d'exécution (1 = première ; incrémenté à chaque reprise
     # automatique du MÊME run), échéance de la prochaine reprise (statut
     # `retrying`), et run racine dont les points de reprise sont réutilisés

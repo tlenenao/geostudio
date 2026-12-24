@@ -10,6 +10,7 @@ from app.items import repository as items_repo
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+from tests import factories
 from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error
 
 
@@ -24,15 +25,7 @@ def app_client(core_db, monkeypatch, tmp_path):
     Session = make_session_factory(engine)
     with Session() as setup_session:
         tenant = get_or_create_default_tenant(setup_session)
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        mock_user = factories.mock_user(setup_session, tenant_id=tenant.id)
         setup_session.commit()
         tenant_id, user_id = tenant.id, mock_user.id
 
@@ -261,3 +254,18 @@ def test_run_alert_rule_404s_for_a_read_only_user(app_client):
             client, "run_alert_rule", {"alertRuleId": alert_item_id}
         )
     assert "alert rule not found" in error_text
+
+
+def test_acknowledge_alert_acknowledges_the_firing_episode_once(app_client):
+    # K05 : même service que POST /alerts/{id}/acknowledge.
+    client, Session, tenant_id, user_id = app_client
+    alert_item_id, _dataset_item_id = _seed_alert_rule(
+        Session, tenant_id=tenant_id, owner_id=user_id
+    )
+    with client:
+        result = call_tool(client, "acknowledge_alert", {"alertRuleId": alert_item_id})
+        again = call_tool_expecting_error(
+            client, "acknowledge_alert", {"alertRuleId": alert_item_id}
+        )
+    assert result["acknowledgedBy"] == user_id
+    assert "already acknowledged" in again

@@ -36,11 +36,11 @@ test("seedDraft never overwrites an already-seeded draft", () => {
   expect(result.current.draft).toEqual(config("A"));
 });
 
-test("canUndo flips true once the coalesce window elapses after a setDraft call", () => {
+test("canUndo flips true as soon as a setDraft call opens a burst (F03)", () => {
   const { result } = renderHook(() => useUndoableDraft<AppConfig>());
   act(() => result.current.seedDraft(config("A")));
   act(() => result.current.setDraft(config("B")));
-  expect(result.current.canUndo).toBe(false); // still pending
+  expect(result.current.canUndo).toBe(true); // pending, but undo() flushes it first
   void act(() => vi.advanceTimersByTime(400));
   expect(result.current.canUndo).toBe(true);
 });
@@ -197,4 +197,34 @@ test("resetDraft annule un burst d'édition encore en attente", () => {
   void act(() => vi.advanceTimersByTime(500)); // le timer ne doit rien flusher
 
   expect(result.current.canUndo).toBe(false);
+});
+
+// F03 : l'éditeur de cartes réécrit `view` à chaque déplacement de caméra.
+// Ces écritures ne sont pas des modifications annulables (record: false) et
+// la caméra courante survit à undo/redo (option `carry`).
+type Doc = { label: string; view: number };
+
+test("F03 : setDraft(…, { record: false }) n'ouvre aucune étape d'annulation", () => {
+  const { result } = renderHook(() => useUndoableDraft<Doc>());
+  act(() => result.current.seedDraft({ label: "A", view: 0 }));
+  act(() => result.current.setDraft({ label: "A", view: 1 }, { record: false }));
+  void act(() => vi.advanceTimersByTime(400));
+  expect(result.current.draft).toEqual({ label: "A", view: 1 });
+  expect(result.current.canUndo).toBe(false);
+});
+
+test("F03 : undo/redo appliquent `carry` pour garder la caméra courante", () => {
+  const { result } = renderHook(() =>
+    useUndoableDraft<Doc>({ carry: (restored, current) => ({ ...restored, view: current.view }) }),
+  );
+  act(() => result.current.seedDraft({ label: "A", view: 0 }));
+  act(() => result.current.setDraft((d) => (d ? { ...d, label: "B" } : d)));
+  void act(() => vi.advanceTimersByTime(400));
+  act(() => result.current.setDraft((d) => (d ? { ...d, view: 7 } : d), { record: false }));
+  act(() => result.current.undo());
+  expect(result.current.draft).toEqual({ label: "A", view: 7 });
+  act(() => result.current.setDraft((d) => (d ? { ...d, view: 9 } : d), { record: false }));
+  expect(result.current.canRedo).toBe(true); // une écriture non enregistrée ne purge pas le rétablir
+  act(() => result.current.redo());
+  expect(result.current.draft).toEqual({ label: "B", view: 9 });
 });

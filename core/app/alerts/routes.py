@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.alerts import repository as alerts_repo
-from app.alerts.service import evaluate_alert_now_service
+from app.alerts.models import AlertEvaluation
+from app.alerts.service import acknowledge_alert_service, evaluate_alert_now_service
 from app.auth.dependency import get_current_user
 from app.configs import repository as configs_repo
 from app.db import get_session
@@ -34,9 +35,28 @@ class EvaluationStatus(BaseModel):
     state: str
     transitioned: bool
     error: str | None
-    notifyStatus: str | None = None  # P20.01 : None | "delivered" | "failed"
+    notifyStatus: str | None = None  # P20.01 : None | "delivered" | "failed" | "silenced" (K05)
     notifyError: str | None = None
+    conditionMet: bool | None = None  # K05 : la condition tenait (persistance forEvaluations)
+    acknowledgedBy: str | None = None  # K05 : accusé de réception de l'épisode
+    acknowledgedAt: str | None = None
     createdAt: str
+
+
+def _evaluation_status(r: AlertEvaluation) -> EvaluationStatus:
+    return EvaluationStatus(
+        id=r.id,
+        value=r.value,
+        state=r.state,
+        transitioned=r.transitioned,
+        error=r.error,
+        notifyStatus=r.notify_status,
+        notifyError=r.notify_error,
+        conditionMet=r.condition_met,
+        acknowledgedBy=r.acknowledged_by,
+        acknowledgedAt=r.acknowledged_at.isoformat() if r.acknowledged_at else None,
+        createdAt=r.created_at.isoformat(),
+    )
 
 
 @router.get("/datasets/{item_id}/alerts", response_model=list[AlertRuleSummary])
@@ -112,16 +132,18 @@ def get_alert_evaluations(
     rows = alerts_repo.list_evaluations(
         session, tenant_id=user.tenant_id, alert_rule_item_id=item_id, limit=limit, offset=offset
     )
-    return [
-        EvaluationStatus(
-            id=r.id,
-            value=r.value,
-            state=r.state,
-            transitioned=r.transitioned,
-            error=r.error,
-            notifyStatus=r.notify_status,
-            notifyError=r.notify_error,
-            createdAt=r.created_at.isoformat(),
-        )
-        for r in rows
-    ]
+    return [_evaluation_status(r) for r in rows]
+
+
+@router.post("/alerts/{item_id}/acknowledge", response_model=EvaluationStatus)
+def acknowledge_alert(
+    item_id: str,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+) -> EvaluationStatus:
+    """K05 : accusé de réception de l'épisode `firing` en cours — arrête les relances de
+    notification et la livraison différée d'un silence. Même service que l'outil MCP
+    acknowledge_alert ; même garde que /evaluate ("write")."""
+    evaluation = acknowledge_alert_service(session, user=user, item_id=item_id)
+    session.commit()
+    return _evaluation_status(evaluation)

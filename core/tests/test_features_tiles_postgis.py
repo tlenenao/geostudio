@@ -686,3 +686,54 @@ def test_bin_stat_requires_a_numeric_field(pg_app):
     assert client.get(base + "&stat=sum&field=nope").status_code == 400
     assert client.get(base + "&stat=median").status_code == 422
     assert client.get(base + "&bins=1").status_code == 422
+
+
+def _feature_count(mvt: bytes) -> int:
+    return sum(1 for _, layer in _pb(mvt) for lf, _ in _pb(layer) if lf == 2)
+
+
+@pytest.mark.parametrize("n", [50_000, 500_000])
+def test_real_cap_measured_at_50k_and_500k(pg_app, monkeypatch, n):
+    """O06 / REV-412 : plafond RÉEL (5000) et agrégation par défaut (z <= 7), mesurés à 50k
+    et 500k points répartis sur la tuile z5/16/11. À z5 la somme des `point_count` vaut
+    exactement le nombre d'entités de la tuile (aucune cellule comptée deux fois, ratio 10
+    entre les deux jeux) ; à z8 la tuile la plus dense est plafonnée à 5000 entités à 500k
+    seulement. Comptes, jamais de durée (piège n°7)."""
+    from app.features import tiles as tiles_module
+
+    assert tiles_module.MAX_TILE_FEATURES == 5000
+    client, _, Session = pg_app
+    monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "7")
+    with Session() as s:
+        s.execute(
+            text(
+                "INSERT INTO demo_incidents (titre, geom) SELECT 'p', ST_SetSRID(ST_MakePoint("
+                "1.0 + 9.0 * ((g * 7919) % 100003) / 100003.0, "
+                "42.0 + 6.0 * ((g * 104729) % 99991) / 99991.0), 4326) "
+                "FROM generate_series(1::bigint, :n) g"
+            ),
+            {"n": n},
+        )
+        s.commit()
+    low = client.get("/v1/collections/demo_incidents/tiles/5/16/11.mvt")
+    assert low.status_code == 200, low.text
+    assert low.headers.get("X-Tile-Aggregated") == "true"
+    assert sum(c[0] for c in _decode_cells(low.content)) == n
+    # z8, tuile (129, 94) : lon 1,41..2,81, lat 47,04..47,99, ~2,5 % du jeu.
+    with Session() as s:
+        inside = s.execute(
+            text(
+                "SELECT count(*) FROM demo_incidents WHERE geom && "
+                "ST_Transform(ST_TileEnvelope(8, 129, 94), 4326)"
+            )
+        ).scalar()
+    high = client.get("/v1/collections/demo_incidents/tiles/8/129/94.mvt")
+    assert high.status_code == 200 and "X-Tile-Aggregated" not in high.headers
+    if n == 50_000:
+        assert inside < 5000
+        assert "X-Tile-Truncated" not in high.headers
+        assert _feature_count(high.content) == inside
+    else:
+        assert inside > 5000
+        assert high.headers.get("X-Tile-Truncated") == "true"
+        assert _feature_count(high.content) == 5000

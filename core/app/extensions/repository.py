@@ -30,6 +30,7 @@ def create_extension(
     connect_hosts: list[str] | None = None,
     img_hosts: list[str] | None = None,
     isolation: str = "sandbox",
+    capabilities: dict | None = None,
 ) -> Extension:
     ext = Extension(
         id=id,
@@ -48,6 +49,7 @@ def create_extension(
         connect_hosts=connect_hosts or [],
         img_hosts=img_hosts or [],
         isolation=isolation,
+        capabilities=capabilities,
     )
     session.add(ext)
     session.flush()

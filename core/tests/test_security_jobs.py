@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 import yaml  # import de test uniquement — jamais en production, cf. spec §2.4
 
-from app.db import init_db, make_engine, make_session_factory
 from app.security import jobs as security_jobs
 from app.security.service import CspAllowlist
 from app.security.traefik_render import render_dynamic_conf
+from tests import factories
 
 SHELL = "https://geo.example.fr"
 
@@ -24,12 +24,6 @@ def _csp_directives(header_value: str) -> dict[str, list[str]]:
         if parts:
             directives[parts[0]] = parts[1:]
     return directives
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
 
 
 def test_render_dynamic_conf_produces_parseable_yaml_enforce_mode():
@@ -87,7 +81,7 @@ def test_refresh_csp_dynamic_conf_task_writes_the_rendered_file(core_db, tmp_pat
     pas de marqueur postgis : la tâche ne fait qu'agréger des tables
     relationnelles simples (cf. test_security_service.py) et écrire un
     fichier, aucune fonctionnalité spécifique à PostGIS."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "dynamic-conf.yml"
     monkeypatch.setenv("CORE_CSP_MODE", "enforce")
@@ -106,7 +100,7 @@ def test_refresh_csp_dynamic_conf_task_is_a_noop_without_the_traefik_volume(
     """AUD-030 : en Helm il n'y a ni Traefik ni volume /csp-dynamic ; le
     makedirs à la racine d'un conteneur non-root échouait toutes les 5 min,
     soit un job en échec permanent (et l'alerte ops-jobs-failed)."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "absent" / "dynamic-conf.yml"
     monkeypatch.setattr(security_jobs, "CSP_DYNAMIC_CONF_PATH", str(target))
@@ -143,14 +137,15 @@ def test_rendered_conf_is_valid_yaml_with_two_middlewares_and_directives():
     mws = doc["http"]["middlewares"]
     assert set(mws) == {"csp-dynamic", "csp-dynamic-sandbox"}
     main = mws["csp-dynamic"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    for directive in ("base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"):
+    # REV-432 : `base-uri 'none'` (le shell ne pose aucun <base>).
+    for directive in ("base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'"):
         assert directive in main
     assert any(tok == "https://t.example" for tok in main.replace(";", " ").split())
 
 
 def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):
     # AUD-089 : Traefik ne doit jamais lire un fichier à moitié écrit.
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "dynamic-conf.yml"
     monkeypatch.setattr(security_jobs, "CSP_DYNAMIC_CONF_PATH", str(target))
@@ -232,7 +227,7 @@ def test_shell_csp_never_carries_sandboxed_extension_origins():
 
 
 def test_refresh_task_passes_the_public_shell_origin(core_db, tmp_path, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "dynamic-conf.yml"
     monkeypatch.setattr(security_jobs, "CSP_DYNAMIC_CONF_PATH", str(target))
@@ -258,3 +253,15 @@ def test_boot_refresh_never_fails_the_worker_start(monkeypatch, caplog):
     monkeypatch.setattr(refresh_csp_dynamic_conf, "refresh_csp_dynamic_conf_task", boom)
     assert refresh_csp_dynamic_conf.main() == 0
     assert "base indisponible" in caplog.text
+
+
+def test_rendered_conf_pins_tls_12_minimum_and_aead_suites():
+    """REV-434 : options TLS par défaut de Traefik (provider fichier = seul moyen) — TLS 1.2
+    minimum, suites TLS 1.2 limitées à ECDHE + AEAD (aucune CBC, RC4 ni 3DES)."""
+    doc = yaml.safe_load(render_dynamic_conf(CspAllowlist(), mode="enforce", shell_origin=SHELL))
+    opts = doc["tls"]["options"]["default"]
+    assert opts["minVersion"] == "VersionTLS12"
+    suites = opts["cipherSuites"]
+    assert suites and all(
+        s.startswith("TLS_ECDHE_") and ("_GCM_" in s or "CHACHA20_POLY1305" in s) for s in suites
+    )

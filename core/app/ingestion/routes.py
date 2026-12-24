@@ -5,13 +5,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy.orm import Session
 
+from app import idempotency
+from app.antivirus import file_chunks, scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.collections.access import get_readable_collection
 from app.collections.repository import get_access_facts
-from app.collections.routes import get_readable_collection
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -140,11 +142,17 @@ def inspect_upload(
         except ClientError as exc:
             raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
         if body.filename.lower().endswith(".jsonl"):
+            # REV-451 : seule une tête est lue ici ; le fichier entier est analysé par le worker.
             try:
                 fields = read_jsonlines_header_fields(head)
             except IngestionParseError as exc:
                 raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
             return InspectResponse(layers=[], fields=fields)
+        # REV-451 : analysé avant tout parseur ; positif = source supprimée.
+        scan_or_reject(
+            file_chunks(path),
+            discard=lambda: s3.delete_object(Bucket=bucket, Key=body.key),
+        )
         return _inspect(body, path)
 
 
@@ -206,6 +214,8 @@ def _inspect(body: InspectRequest, content: Path) -> InspectResponse:
 )
 def create_upload_job(
     body: IngestionJobCreate,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias=idempotency.HEADER, max_length=128),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),
@@ -223,9 +233,6 @@ def create_upload_job(
     # cette route crée réellement.
     if body.collectionId is None:
         require_privilege(session, user, Privilege.MAPS_MANAGE.value)
-        # REV-282d : échec rapide à la création du job (le worker les recontrôle).
-        check_quota_or_raise(session, tenant_id=user.tenant_id, kind="collections")
-        check_quota_or_raise(session, tenant_id=user.tenant_id, kind="items")
     else:
         # ARC-13 : un ajout n'écrit que des entités — droit d'écriture sur la collection
         # (404 si elle n'est pas lisible, 403 sinon), revérifié par le worker à l'exécution.
@@ -245,10 +252,27 @@ def create_upload_job(
     # etc.) ferait sinon lire par le worker un objet S3 hors de son tenant
     # (confused deputy) sous son propre job/collection/tenant courant.
     _check_upload_key(user, body.key)
+    # Z04 : un rejeu avec la même clé retrouve le job d'origine au lieu du 409 ci-dessous.
+    claimed, replay = idempotency.begin(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        scope="upload",
+        raw_key=idempotency_key,
+        request=body.model_dump(mode="json"),
+    )
+    if replay is not None:
+        idempotency.mark_replay(response)
+        return IngestionJobCreated(**replay)
     if repo.key_in_use(session, tenant_id=user.tenant_id, key=body.key):
         # Jumelle terrain3d (AUD-151) : un job supprime sa source ; rejouer la clé d'un autre
         # job ferait lire/supprimer son objet.
         raise ApiError(409, ErrorCode.UPLOAD_KEY_ALREADY_USED, "upload key already used")
+    if body.collectionId is None:
+        # REV-282d : échec rapide à la création du job (le worker les recontrôle). Après la
+        # réservation Z04 : un rejeu n'est pas refusé par le quota que son propre job a consommé.
+        check_quota_or_raise(session, tenant_id=user.tenant_id, kind="collections")
+        check_quota_or_raise(session, tenant_id=user.tenant_id, kind="items")
     # SP-58 Tâche 5 (GAP-73/GAP-11) : cette route ne connaissait jusqu'ici
     # pas la taille de l'objet déjà téléversé (upload direct présigné) —
     # head_object est le seul moyen de l'apprendre, même patron que
@@ -279,6 +303,7 @@ def create_upload_job(
         object_id=job.id,
         payload={"filename": body.filename, "collectionTitle": body.collectionTitle},
     )
+    idempotency.record(session, claimed, {"jobId": job.id})
     # Commit avant de déférer : procrastinate insère la tâche via sa propre
     # connexion, hors de cette transaction SQLAlchemy — un worker pourrait la
     # ramasser avant le commit implicite de fin de requête et ne pas trouver
@@ -290,6 +315,7 @@ def create_upload_job(
         defer_task(job.id, user.tenant_id)
     except HTTPException:  # 503 : file indisponible, le job n'est pas laissé orphelin
         repo.mark_enqueue_failed(session, job_id=job.id)
+        idempotency.release(session, claimed)
         session.commit()
         raise
     return IngestionJobCreated(jobId=job.id)

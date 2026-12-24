@@ -20,7 +20,7 @@ que ce garde-fou existant empêche déjà par ailleurs."""
 
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.audit.chain import audit_maintenance
@@ -28,10 +28,8 @@ from app.audit.models import AuditLog
 from app.audit.writer import write_audit
 from app.compliance.accounts import last_anti_lockout_privilege, revoke_user_credentials
 from app.compliance.journal import schedule_erasure_journal
+from app.compliance.user_data import delete_user_rows
 from app.history.service import erase_actor
-from app.notifications.models import Notification
-from app.saved_queries.models import SavedQuery
-from app.sharing.models import GroupMember
 from app.users.models import User
 from app.users.repository import erased_sub
 
@@ -94,12 +92,13 @@ def anonymize_user(
     user.email = None
     user.first_name = ""
     user.last_name = ""
+    user.locale = None
+    user.timezone = None
     user.oidc_sub = erased_sub(user.oidc_sub)
     user.erased_at = datetime.now(UTC)
 
-    session.execute(delete(Notification).where(Notification.recipient_user_id == user_id))
-    session.execute(delete(GroupMember).where(GroupMember.user_id == user_id))
-    session.execute(delete(SavedQuery).where(SavedQuery.owner_id == user_id))  # AUD-062
+    # Z01 : notifications, groupes, requêtes enregistrées (AUD-062), préférences.
+    delete_user_rows(session, tenant_id=tenant_id, user_id=user_id)
     # AUD-094 / revue SP-L2 I3 : plus rien n'agit au nom du compte effacé.
     revoke_user_credentials(
         session, tenant_id=tenant_id, user_id=user_id, reason="compte créateur effacé"

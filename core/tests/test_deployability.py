@@ -483,7 +483,13 @@ def _env_key_node(node: ast.AST) -> ast.AST | None:
         ):
             return node.args[0]
         return None
-    if isinstance(node, ast.Subscript) and _is_os_attr(node.value, "environ"):
+    # `os.environ[KEY] = …` est une écriture (ex. DLT_USE_JSON forcé par app.pipelines), pas une
+    # lecture à câbler ni à déclarer dans Settings.
+    if (
+        isinstance(node, ast.Subscript)
+        and _is_os_attr(node.value, "environ")
+        and not isinstance(node.ctx, ast.Store)
+    ):
         return node.slice
     return None
 
@@ -950,7 +956,7 @@ PIDS_DEFAULTS = {"postgis": "1024", "core": "1024", "worker": "1024", "etl-worke
 
 
 @pytest.mark.parametrize("service", sorted(MEM_LIMITS))
-def test_long_running_services_have_resolved_cpu_and_pids_limits(service):
+def test_long_running_services_have_documented_cpu_and_pids_limits(service):
     """REV-385 (AUD-184) : mémoire seule ne borne ni un fork bomb ni la saturation CPU.
     `cpus` et `pids_limit` à valeur RÉSOLUE sans `.env` + noms documentés (piège n°2)."""
     svc = services(BASE)[service]
@@ -1235,6 +1241,21 @@ def test_revoked_age_recipient_is_configured_nowhere():
         and REVOKED_AGE_RECIPIENT in p.read_text(errors="ignore")
     )
     assert offenders == [], offenders
+
+
+def test_security_md_documents_every_revoked_age_recipient_with_proof():
+    """REV-171 / S01 : la révocation est écrite, pas seulement codée. Chaque clé refusée par
+    backup.sh figure dans SECURITY.md avec sa preuve de correspondance (age-keygen -y)."""
+    line = next(
+        line
+        for line in BACKUP_SH.read_text().splitlines()
+        if line.startswith("REVOKED_AGE_RECIPIENTS=")
+    )
+    revoked = line.split("(", 1)[1].rstrip(")").split()
+    security = (REPO / "SECURITY.md").read_text()
+    assert revoked and REVOKED_AGE_RECIPIENT in revoked
+    assert [r for r in revoked if r not in security] == []
+    assert "age-keygen -y" in security
 
 
 # Mots-clés de tags mouvants : comme `latest`, ils avancent à chaque nouvelle
@@ -1705,6 +1726,28 @@ def test_bootstrap_env_generates_a_well_formed_core_secrets_master_key(tmp_path)
     )
 
 
+def test_bootstrap_env_without_openssl_fails_before_writing_env(tmp_path):
+    """O01 (#272) : openssl manquant faisait échouer le script après `cp .env.example .env` ;
+    le .env laissé avec les mots de passe d'exemple rendait le second lancement muet
+    (« .env existe déjà »). Prérequis vérifié d'abord, aucun .env écrit."""
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(BOOTSTRAP_ENV_SH, tmp_path / "scripts" / "bootstrap-env.sh")
+    shutil.copy(ENV_EXAMPLE, tmp_path / ".env.example")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for tool in ("cp", "sed", "tr", "head", "rm", "dirname"):
+        (bin_ / tool).symlink_to(shutil.which(tool))
+    r = subprocess.run(
+        [shutil.which("bash"), "scripts/bootstrap-env.sh"],
+        cwd=tmp_path,
+        env={"PATH": str(bin_)},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode != 0 and "openssl" in r.stderr, r
+    assert not (tmp_path / ".env").exists()
+
+
 def test_keycloak_router_carries_security_and_rate_limit_middlewares():
     """SP-42/F-infra-ci-02 (critical) : le routeur `keycloak` en production
     ne portait aucun middleware — ni `security-headers@docker` (en-têtes de
@@ -1733,7 +1776,8 @@ def test_prod_minio_is_routable_on_a_dedicated_s3_hostname():
     labels = _traefik_labels(services(PROD)["minio"])
     assert "S3_PUBLIC_HOST" in labels["traefik.http.routers.minio-s3.rule"]
     assert labels["traefik.http.services.minio-s3.loadbalancer.server.port"] == "9000"
-    assert "traefik.http.routers.minio-s3.middlewares" not in labels
+    # REV-432 : en-têtes de sécurité, mais ni CSP ni frein de débit (téléchargements/envois signés).
+    assert labels["traefik.http.routers.minio-s3.middlewares"] == "security-headers@docker"
     assert "S3_PUBLIC_HOST" in documented_env_vars(include_commented=True)
 
 
@@ -1766,6 +1810,22 @@ def test_security_headers_middleware_defines_the_expected_directives():
     assert (
         "traefik.http.middlewares.security-headers.headers.referrerPolicy" in labels
     )
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_hsts_covers_subdomains_on_every_header_middleware(compose):
+    """REV-432 (ASVS V3.4.1) : HSTS sans includeSubDomains laissait les sous-domaines en clair."""
+    labels = {**_traefik_labels(services(compose)["core"]), **_traefik_labels(services(compose)["shell"])}
+    for mw in ("security-headers", "security-headers-embed"):
+        assert labels[f"traefik.http.middlewares.{mw}.headers.stsIncludeSubdomains"] == "true", mw
+
+
+def test_prod_grafana_and_mcp_discovery_carry_a_csp():
+    """REV-432 : Grafana pose sa propre CSP (la CSP du shell casserait son UI) ; la découverte
+    MCP reçoit la CSP dynamique comme le routeur du cœur."""
+    assert services(BASE)["otel-lgtm"]["environment"]["GF_SECURITY_CONTENT_SECURITY_POLICY"] == "true"
+    labels = _traefik_labels(services(PROD)["core"])
+    assert "csp-dynamic@file" in _router_middlewares(labels, "mcp-discovery")
 
 
 def test_rate_limit_middleware_defines_average_and_burst():
@@ -1813,10 +1873,12 @@ def test_ropc_never_reaches_a_production_realm():
     rouvrir ROPC."""
     realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
     ropc = {c["clientId"] for c in realm["clients"] if c.get("directAccessGrantsEnabled")}
-    assert ropc <= {"admin-cli"}, ropc
+    assert ropc == set(), ropc  # REV-421 : admin-cli du realm applicatif compris
     assert "geostudio-e2e" not in {c["clientId"] for c in realm["clients"]}
     install = (REPO / "scripts/install.sh").read_text()
-    assert "-s directAccessGrantsEnabled=false" in install
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert 'sync_shell_client "$kc"' in install
+    assert "-s directAccessGrantsEnabled=false" in common  # sync_shell_client (S03)
     allowed = {REPO / "scripts/audit/seed-personas.sh", KEYCLOAK_REALM_JSON}  # realm : vérifié ci-dessus
     roots = [REPO / "scripts", REPO / "deploy", REPO / ".github"]
     files = [p for r in roots for p in r.rglob("*") if p.is_file()]
@@ -2176,7 +2238,8 @@ def test_raster_capability_is_wired_by_value():
 # L'etl-worker (voie ETL, X1 : D8, ETL actif par défaut) en fait partie aussi.
 DEFAULT_SERVICES = {
     "postgis", "pgbouncer", "minio", "core", "worker", "etl-worker", "cdc-worker", "keycloak", "shell",
-    "traefik", "csp-dynamic-conf-init", "minio-data-init", "db-init", "keycloak-db-check",
+    "traefik", "csp-dynamic-conf-init", "minio-data-init", "minio-init", "db-init",
+    "keycloak-db-check",
 }
 
 
@@ -2754,6 +2817,24 @@ def test_every_alert_rule_links_to_its_runbook_section():
         assert uid in sections, f"section « ## {uid} » absente du runbook"
 
 
+ALERT_DRILL_SH = REPO / "scripts/replay/alert-drill.sh"
+
+
+def test_alert_drill_replays_the_real_alerting_provisioning():
+    """O10 : le runbook d'astreinte proposait un POST sur l'Alertmanager de Grafana, refusé par
+    Grafana 13 (400, R07) : la vérification de bout en bout ne marchait pas. Le drill passe par une
+    règle sonde (label slo → politique → contact point) avec le provisioning réel du compose."""
+    script = ALERT_DRILL_SH.read_text()
+    compose = yaml.safe_load(BASE.read_text())
+    mounts = [v for v in compose["services"]["otel-lgtm"]["volumes"] if "/alerting" in v]
+    assert mounts and all(f'"$PWD/{m.removeprefix("./")}"' in script for m in mounts)
+    assert "rule-groups/probe" in script and '\\"slo\\":\\"probe\\"' in script
+    assert "ALERT_DRILL_FALSIFY" in script and "delay_s" in script
+    runbook = ASTREINTE_RUNBOOK.read_text()
+    assert "api/v2/alerts" not in runbook
+    assert "scripts/replay/alert-drill.sh" in runbook
+
+
 def test_publish_edge_triggers_only_on_merge_to_main():
     """Rebuild sur CHAQUE exécution de CI (chaque push, chaque PR) inonderait
     le registre d'images pour des commits jamais mergés — vérifié contre
@@ -3105,7 +3186,9 @@ def test_prod_traefik_reaches_docker_only_through_a_read_only_socket_proxy():
 
 
 def test_keycloak_realm_scopes_dynamic_client_registration_with_trusted_hosts():
-    """P08.08 : DCR anonyme cadré (hôtes des redirect_uris) et documenté."""
+    """REV-415 : DCR anonyme fermé par défaut (aucun hôte de confiance, hôte émetteur exigé :
+    Keycloak répond « Host not trusted » à toute demande, vérifié sur 26.8.2) ; l'ouverture est
+    un opt-in de l'opérateur (KEYCLOAK_MCP_DCR_TRUSTED_HOSTS, ligne commentée), documenté."""
     realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
     policies = realm["components"][
         "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy"
@@ -3114,8 +3197,13 @@ def test_keycloak_realm_scopes_dynamic_client_registration_with_trusted_hosts():
         p for p in policies if p["providerId"] == "trusted-hosts" and p["subType"] == "anonymous"
     ]
     assert len(trusted) == 1
-    assert trusted[0]["config"]["client-uris-must-match"] == ["true"]
-    assert "Trusted Hosts" in (REPO / "deploy/keycloak/README.md").read_text()
+    config = trusted[0]["config"]
+    assert config.get("trusted-hosts", []) == []
+    assert config["host-sending-registration-request-must-match"] == ["true"]
+    assert config["client-uris-must-match"] == ["true"]
+    assert "KEYCLOAK_MCP_DCR_TRUSTED_HOSTS" not in documented_env_vars(include_commented=False)
+    assert "KEYCLOAK_MCP_DCR_TRUSTED_HOSTS" in documented_env_vars()
+    assert "KEYCLOAK_MCP_DCR_TRUSTED_HOSTS" in (REPO / "deploy/keycloak/README.md").read_text()
 
 
 # ─── P17 : passerelle d'administration (RC-14) ─────────────────────────
@@ -3180,6 +3268,7 @@ LONG_LIVED_EXEMPTIONS = {
     "appexport-runtime-builder": "one-shot (build du runtime, aucun restart voulu)",
     "csp-dynamic-conf-init": "one-shot (init de propriété du volume)",
     "minio-data-init": "one-shot (chown du volume minio-data, AUD-179)",
+    "minio-init": "one-shot (comptes MinIO par service, REV-438)",
     "db-init": "one-shot (rôles Postgres à moindre privilège, SEC-02)",
     "keycloak-db-check": "one-shot (garde de migration de la base Keycloak, SEC-02)",
     "docker-socket-proxy": "image sans shell ni wget : sonde impossible (restart seul)",
@@ -3302,6 +3391,21 @@ def test_routing_is_wired_by_value_and_valhalla_is_profile_gated_and_unpublished
     assert "CORE_ROUTING_URL" in documented_env_vars()
 
 
+def test_antivirus_is_wired_by_value_and_clamav_is_profile_gated_and_unpublished():
+    """REV-451 : CORE_CLAMAV_ADDRESS dans core ET worker (l'import analyse sa source dans le
+    worker ; etl-worker hérite de l'ancre), vide par défaut ; clamd derrière le profil
+    `antivirus`, jamais publié, plafonds de flux au moins égaux au plafond d'import."""
+    svc = services(BASE)
+    for name in ("core", "worker", "etl-worker"):
+        assert svc[name]["environment"]["CORE_CLAMAV_ADDRESS"] == "${CORE_CLAMAV_ADDRESS:-}", name
+    clamav = svc["clamav"]
+    assert clamav["profiles"] == ["antivirus"]
+    assert not clamav.get("ports")
+    assert clamav["environment"]["CLAMD_CONF_StreamMaxLength"] == "512M"
+    assert "@sha256:" in clamav["image"]
+    assert "CORE_CLAMAV_ADDRESS" in documented_env_vars()
+
+
 def test_experimental_ops_flag_is_wired_by_value_and_off_by_default():
     """Piège n°2 (lot 9) : CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED dans `core` (catalogue,
     écriture) ET `worker` (exécution), défaut éteint, documenté et présent dans le chart Helm."""
@@ -3364,6 +3468,30 @@ def test_dependabot_watches_every_dockerfile_directory():
     docker = next(u for u in cfg["updates"] if u["package-ecosystem"] == "docker")
     watched = {d.strip("/") for d in docker["directories"]}
     assert {str(p.parent.relative_to(REPO)) for p in DOCKERFILES} <= watched
+
+
+def test_dependabot_groups_minor_and_patch_on_every_ecosystem():
+    """M05 : une PR groupée par écosystème pour les montées mineures/correctives ; une version
+    majeure reste isolée (sa casse ne bloque pas tout le lot)."""
+    cfg = yaml.safe_load((REPO / ".github/dependabot.yml").read_text())
+    bad = []
+    for u in cfg["updates"]:
+        groups = u.get("groups") or {}
+        types = [g.get("update-types") for g in groups.values()]
+        if not groups or any(t != ["minor", "patch"] for t in types):
+            bad.append(u["package-ecosystem"])
+    assert bad == []
+
+
+def test_ci_runs_every_job_on_dependabot_pull_requests():
+    """M05 : le test de montée d'une PR Dependabot groupée EST la CI complète (migrations,
+    suites, stack-smoke construite depuis les sources). Aucun job ne doit l'écarter."""
+    wf = yaml.safe_load(CI.read_text())
+    triggers = wf.get("on", wf.get(True))
+    assert "pull_request" in triggers
+    assert "paths" not in (triggers["pull_request"] or {})
+    skipping = [n for n, j in wf["jobs"].items() if "dependabot" in str(j.get("if", ""))]
+    assert skipping == []
 
 
 def test_minio_build_verifies_the_upstream_commit():
@@ -3517,18 +3645,27 @@ def test_ingress_traefik_command_keeps_every_prod_flag(mode):
 
 def test_acme_overlay_terminates_tls_on_the_web_entrypoint():
     """OPS-01/SEC-23 : tous les routeurs de l'overlay prod sont sur `web` ; en ACME, `web`
-    écoute :443 avec le résolveur Let's Encrypt par défaut et :80 redirige vers HTTPS."""
+    écoute :443 avec le résolveur Let's Encrypt par défaut. REV-434 : :80 ne redirige que le
+    shell ; l'API (/api, dont /mcp), la découverte MCP et S3 (autre hôte) n'y ont aucun routeur
+    (404 en clair) : un client qui y envoie un jeton doit échouer, pas être redirigé en silence."""
     traefik = services(INGRESS["acme"])["traefik"]
     cmd = traefik["command"]
     for flag in (
         "--entrypoints.web.address=:443",
         "--entrypoints.web.http.tls.certresolver=letsencrypt",
         "--entrypoints.http.address=:80",
-        "--entrypoints.http.http.redirections.entrypoint.to=web",
-        "--entrypoints.http.http.redirections.entrypoint.scheme=https",
         "--certificatesresolvers.letsencrypt.acme.tlschallenge=true",
     ):
         assert flag in cmd, flag
+    assert not any("redirections" in f for f in cmd)
+    labels = _traefik_labels(traefik)
+    rule = labels["traefik.http.routers.http-to-https.rule"]
+    assert rule.startswith("Host(`${GEOSTUDIO_PUBLIC_HOST}`)")
+    assert "!PathPrefix(`/api`)" in rule and "!PathPrefix(`/.well-known`)" in rule
+    assert labels["traefik.http.routers.http-to-https.entrypoints"] == "http"
+    assert labels["traefik.http.routers.http-to-https.service"] == "noop@internal"
+    assert _router_middlewares(labels, "http-to-https") == ["https-redirect"]
+    assert labels["traefik.http.middlewares.https-redirect.redirectscheme.scheme"] == "https"
     assert any(f.startswith("--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?") for f in cmd)
     assert traefik["ports"] == ["80:80", "443:443"]
     assert "traefik-certs:/certs" in traefik["volumes"]
@@ -3976,6 +4113,49 @@ def test_restore_drill_runs_on_published_images_by_default():
     assert "DRILL_IMAGE_TAG: edge" in wf
 
 
+PITR_DRILL_SH = REPO / "scripts" / "replay" / "pitr-drill.sh"
+
+
+def test_pitr_drill_refuses_the_reference_project_before_touching_docker(tmp_path):
+    """O04 : le drill PITR détruit son projet ; jamais celui de la stack de référence."""
+    log = tmp_path / "docker.log"
+    _fake(tmp_path / "bin", "docker", f'echo "$*" >>{log}\n')
+    r = subprocess.run(
+        ["bash", str(PITR_DRILL_SH)],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "PITR_DRILL_PROJECT": "geostudio"},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 2 and "refus" in r.stderr
+    assert not log.exists()
+
+
+def test_pitr_drill_replays_the_runbook_on_the_real_overlay_weekly():
+    """O04 : le drill suit le runbook (sauvegarde de base réelle, déchiffrement age, recovery.signal,
+    cible temporelle) sur la vraie surcouche ; une rangée écrite après T doit être absente, et le
+    drill lui-même est falsifiable. Il tourne chaque semaine avec le drill quotidien."""
+    text = PITR_DRILL_SH.read_text()
+    for needle in (
+        "docker-compose.yml:deploy/pitr/docker-compose.pitr.yml",
+        "deploy/pitr/base-backup.sh",
+        "pg-wal-ship once",
+        "age -d -i /key",
+        "recovery.signal",
+        "recovery_target_time",
+        "recovery_target_action = '\\''promote'\\''",
+        "PITR_DRILL_FALSIFY",
+        "down -v",
+    ):
+        assert needle in text, needle
+    runbook = (REPO / "docs/runbooks/2026-12-06-pitr-archivage-wal.md").read_text()
+    assert "scripts/replay/pitr-drill.sh" in runbook
+    assert "non couverte par le drill hebdomadaire" not in runbook
+    wf = yaml.safe_load((REPO / ".github/workflows/restore-drill.yml").read_text())
+    steps = wf["jobs"]["pitr"]["steps"]
+    assert any(s.get("run", "").startswith("scripts/replay/pitr-drill.sh") for s in steps)
+    assert any("notify-drill-failure.sh" in s.get("run", "") and s.get("if") == "failure()" for s in steps)
+
+
 # ─── SEC-02 : moindre privilège en base (v0.4, couloir D) ───────────────────────
 
 SUPERUSER_CLIENTS = {"postgis", "db-init", "keycloak-db-check", "backup"}
@@ -4064,7 +4244,7 @@ def test_role_passwords_are_generated_by_every_script_that_writes_an_env():
     for name in ("install.sh", "upgrade.sh"):
         text = (REPO / "scripts" / name).read_text()
         assert re.search(r"^\s*ensure_generated_secrets$", text, flags=re.M), name
-    for name in ("drill.sh", "ha-failover.sh"):
+    for name in ("drill.sh", "ha-failover.sh", "chaos.sh"):
         assert "$(role_password_lines)" in (REPO / "scripts/replay" / name).read_text(), name
 
 
@@ -4112,11 +4292,136 @@ def test_shipped_realm_is_hardened():
     realm = _realm()
     assert realm["sslRequired"] == "external"
     policy = realm.get("passwordPolicy", "")
-    for rule in ("length(12)", "notUsername", "notEmail", "passwordHistory"):
+    for rule in ("notUsername", "notEmail", "passwordHistory"):
         assert rule in policy, rule
     assert "users" not in realm, "comptes de démonstration dans le realm livré"
     shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
     assert shell["directAccessGrantsEnabled"] is False
+
+
+PASSWORD_BLACKLIST = REPO / "deploy/keycloak/password-blacklists/geostudio-passwords.txt"
+PASSWORD_BLACKLIST_MOUNT = (
+    "./deploy/keycloak/password-blacklists/geostudio-passwords.txt:"
+    "/opt/keycloak/data/password-blacklists/geostudio-passwords.txt:ro"
+)
+
+
+def test_password_policy_follows_asvs_v6_2():
+    """REV-418 : longueur (15 min., 64 caractères au moins acceptés), ni règle de composition
+    (V6.2.5), mots de passe courants et divulgués refusés (V6.2.4, V6.2.12). Le realm livré et
+    la resynchronisation d'install.sh/upgrade.sh portent la même politique."""
+    policy = _realm()["passwordPolicy"]
+    rules = dict(re.findall(r"(\w+)\(([^)]*)\)", policy))
+    assert int(rules["length"]) >= 15
+    assert int(rules["maxLength"]) >= 64
+    assert not {"upperCase", "lowerCase", "digits", "specialChars"} & rules.keys()
+    assert rules["passwordBlacklist"] == PASSWORD_BLACKLIST.name
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert f'REALM_PASSWORD_POLICY="{policy}"' in common
+
+
+def test_password_blacklist_is_lowercase_and_mounted_wherever_keycloak_runs():
+    """Keycloak compare en minuscules et refuse une politique dont le fichier manque : chaque
+    définition du service le monte (le prod remplace la liste des volumes par `!override`)."""
+    words = PASSWORD_BLACKLIST.read_text().splitlines()
+    assert len(words) > 10_000
+    assert all(w and w == w.lower() and w.strip() == w for w in words)
+    assert {"123456", "password", "1qaz2wsx3edc4rfv"} <= set(words)
+    for path in (BASE, PROD, REPO / "deploy/drill/docker-compose.drill.yml"):
+        assert PASSWORD_BLACKLIST_MOUNT in services(path)["keycloak"]["volumes"], path.name
+
+
+def test_realm_signing_key_is_rsa_4096():
+    """REV-425 : clé de signature RSA 4096 (ASVS V11.2.3) au realm livré ; une instance
+    existante reçoit une nouvelle clé prioritaire du même nom (rotation sans coupure)."""
+    providers = _realm()["components"]["org.keycloak.keys.KeyProvider"]
+    rsa = [p for p in providers if p["providerId"] == "rsa-generated"]
+    assert rsa and all(p["config"].get("keySize") == ["4096"] for p in rsa)
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert f"name={rsa[0]['name']}" in common and """'config.keySize=["4096"]'""" in common
+
+
+REV421_SHELL_SCOPES_OUT = {"address", "phone", "offline_access", "microprofile-jwt"}
+
+
+def test_realm_clients_and_tokens_are_hardened():
+    """REV-421 (ASVS V7.3.2, V10.4.1, V10.4.5, V10.4.8, V10.4.11) : redirections exactes, refresh
+    tournés à usage unique, sessions hors ligne bornées, aucun client à portée pleine. Une instance
+    existante reçoit les mêmes réglages (sync_realm_hardening, sync_shell_client)."""
+    realm = _realm()
+    assert realm["revokeRefreshToken"] is True and realm["refreshTokenMaxReuse"] == 0
+    assert realm["offlineSessionMaxLifespanEnabled"] is True
+    assert 0 < realm["offlineSessionMaxLifespan"] <= 60 * 86400
+    for client in realm["clients"]:
+        # Keycloak remet fullScopeAllowed à true sur admin-cli et security-admin-console à
+        # l'import (vérifié sur 26.8.2) : seuls nos clients sont contraints ici.
+        if client["clientId"].startswith("geostudio-"):
+            assert client["fullScopeAllowed"] is False, client["clientId"]
+        # Seuls les chemins relatifs des consoles intégrées de Keycloak gardent un joker.
+        absolute = [u for u in client.get("redirectUris", []) if not u.startswith("/")]
+        assert not [u for u in absolute if "*" in u], client["clientId"]
+        assert "*" not in client.get("attributes", {}).get("post.logout.redirect.uris", "")
+    shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
+    assert shell["redirectUris"] == ["http://localhost:8300/"]
+    assert not REV421_SHELL_SCOPES_OUT & set(shell["optionalClientScopes"])
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    for knob in (
+        "revokeRefreshToken=true",
+        "refreshTokenMaxReuse=0",
+        "offlineSessionMaxLifespanEnabled=true",
+        "clientId=admin-cli",
+        "fullScopeAllowed=false",
+    ):
+        assert knob in common, knob
+    assert all(name in common for name in REV421_SHELL_SCOPES_OUT)
+
+
+def test_realm_records_login_and_admin_events():
+    """REV-430 (ASVS V16.3.1) : événements de connexion (succès, échec) et d'administration
+    conservés 90 jours ; une instance existante les reçoit aussi (sync_realm_hardening).
+    `enabledEventTypes` vide = jeu par défaut de Keycloak (LOGIN, LOGIN_ERROR, LOGOUT… vérifié
+    sur 26.8.2)."""
+    realm = _realm()
+    assert realm["eventsEnabled"] is True and realm["adminEventsEnabled"] is True
+    assert realm["eventsExpiration"] == 90 * 86400
+    assert realm["enabledEventTypes"] == []
+    common = (REPO / "scripts/lib/common.sh").read_text()
+    assert "-s eventsEnabled=true -s eventsExpiration=7776000 -s adminEventsEnabled=true" in common
+
+
+def test_shipped_realm_requires_otp_by_role_and_maps_amr():
+    """S05/REV-419 (ASVS V6.3.3, V6.5.5, V10.3.4) : OTP exigé de geostudio-mfa-required (inclus
+    dans geostudio-admin, attribuable à tout rôle ou groupe), référence `otp` sur les deux
+    formulaires OTP, `amr` dans le jeton (lu par le cœur), aucune fenêtre d'anticipation."""
+    realm = _realm()
+    assert realm["otpPolicyLookAheadWindow"] == 0
+    roles = {r["name"]: r for r in realm["roles"]["realm"]}
+    assert "geostudio-mfa-required" in roles
+    assert roles["geostudio-admin"]["composites"]["realm"] == ["geostudio-mfa-required"]
+    configs = {c["alias"]: c["config"] for c in realm["authenticatorConfig"]}
+    flows = {f["alias"]: f for f in realm["authenticationFlows"]}
+    for flow in ("geostudio admin OTP", "geostudio browser Browser - Conditional OTP"):
+        execs = {e.get("authenticator"): e for e in flows[flow]["authenticationExecutions"]}
+        role = configs[execs["conditional-user-role"]["authenticatorConfig"]]
+        assert role["condUserRole"] == "geostudio-mfa-required", flow
+        otp = configs[execs["auth-otp-form"]["authenticatorConfig"]]
+        assert otp["default.reference.value"] == "otp", flow
+    acr = next(s for s in realm["clientScopes"] if s["name"] == "acr")
+    assert "oidc-amr-mapper" in {m["protocolMapper"] for m in acr["protocolMappers"]}
+    assert "acr" in realm["defaultDefaultClientScopes"]
+
+
+def test_backup_exports_the_realm_with_the_automation_client():
+    """REV-414 : l'OTP imposé au compte `admin` du realm master coupe le grant mot de passe ;
+    la sauvegarde passe par le client de service, secret hors de la ligne de commande."""
+    env = services(PROD)["backup"]["environment"]
+    assert env["KEYCLOAK_CLIENT_ID"] == "geostudio-automation"
+    assert env["KEYCLOAK_CLIENT_SECRET"] == "${KC_AUTOMATION_CLIENT_SECRET}"
+    assert "KEYCLOAK_ADMIN_PASSWORD" not in env
+    assert "KC_AUTOMATION_CLIENT_SECRET=" in ENV_EXAMPLE.read_text()
+    text = BACKUP_SH.read_text()
+    assert "grant_type=client_credentials" in text
+    assert "client_secret=${KEYCLOAK_CLIENT_SECRET" not in text
 
 
 def test_admins_must_pass_an_otp():
@@ -4130,7 +4435,7 @@ def test_admins_must_pass_an_otp():
     assert by_auth["auth-otp-form"]["requirement"] == "REQUIRED"
     configs = {c["alias"]: c["config"] for c in realm["authenticatorConfig"]}
     assert configs[by_auth["conditional-user-role"]["authenticatorConfig"]] == {
-        "condUserRole": "geostudio-admin",
+        "condUserRole": "geostudio-mfa-required",  # S05 : composite de geostudio-admin
         "negate": "false",
     }
     reachable = {

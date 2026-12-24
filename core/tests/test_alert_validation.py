@@ -5,7 +5,7 @@ from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 
 def _client_and_user(core_db, monkeypatch):
@@ -25,15 +25,7 @@ def _client_and_user(core_db, monkeypatch):
         # must be created with this exact oidc_sub for ownership checks
         # (app.sharing.authorization.can) to line up with items created
         # directly through the repository in tests below.
-        user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        user = factories.mock_user(s, tenant_id=tenant.id)
         s.commit()
     client = TestClient(app)
     client.headers["Authorization"] = "Bearer mock:alice"

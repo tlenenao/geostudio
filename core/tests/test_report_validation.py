@@ -8,12 +8,7 @@ from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _report_config(bookmark_item_id: str) -> BuilderConfig:
@@ -30,7 +25,7 @@ def _report_config(bookmark_item_id: str) -> BuilderConfig:
 
 
 def test_ignores_non_report_kind(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -55,7 +50,7 @@ def test_ignores_non_report_kind(core_db):
 
 
 def test_rejects_unreadable_bookmark(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -74,7 +69,7 @@ def test_rejects_unreadable_bookmark(core_db):
 
 
 def test_rejects_bookmark_item_id_pointing_at_non_bookmark(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -101,7 +96,7 @@ def test_rejects_bookmark_item_id_pointing_at_non_bookmark(core_db):
 
 
 def test_accepts_readable_bookmark(core_db):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -129,7 +124,7 @@ def test_rejects_bookmark_whose_target_app_the_editor_cannot_read(core_db):
     # c01-014 : bookmark lisible (public), app cible privée d'un autre utilisateur.
     from app.configs import repository as configs_repo
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         users = {
@@ -198,15 +193,7 @@ def _client_and_tenant(core_db, monkeypatch, tmp_path):
     Session = make_session_factory(engine)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
-        user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        user = factories.mock_user(s, tenant_id=tenant.id)
         bookmark = items_repo.create_item(
             s,
             tenant_id=tenant.id,
@@ -307,3 +294,97 @@ def test_rejects_a_six_field_cron_on_write_only():
     with pytest.raises(HTTPException) as exc:
         validate_report_payload(None, config, user=None)  # type: ignore[arg-type]
     assert exc.value.status_code == 422 and "5 fields" in str(exc.value.detail)
+
+
+def test_xlsx_report_requires_an_editor_who_can_read_the_collection(core_db):
+    # K04 : le classeur part chez les destinataires choisis par qui édite le rapport ; il doit
+    # lui-même lire la collection (jumelle de c01-014 pour l'app cible d'un rendu).
+    import app.collections.dataset_validation  # noqa: F401  (enregistre la vérification)
+    from app.collections import repository as collections_repo
+
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        alice, bob = (
+            get_or_create_user(
+                s,
+                tenant_id=tenant.id,
+                oidc_sub=name,
+                username=name,
+                email=None,
+                first_name="",
+                last_name="",
+            )
+            for name in ("alice", "bob")
+        )
+        col = collections_repo.create_collection(
+            s,
+            tenant_id=tenant.id,
+            owner_id=bob.id,
+            table_name="k04_secret",
+            title="Secret",
+            description="",
+            is_public=False,
+            pk_column="id",
+            geometry_column=None,
+            geometry_type=None,
+            srid=None,
+        )
+        s.commit()
+        config = BuilderConfig.model_validate(
+            {
+                "kind": "report",
+                "report": {
+                    "format": "xlsx",
+                    "collectionId": col.id,
+                    "refreshPolicy": {"enabled": True, "cron": "0 8 * * MON"},
+                    "channels": [{"kind": "webhook", "url": "https://example.test/hook"}],
+                },
+            }
+        )
+        validate_report_payload(s, config, user=bob)  # le propriétaire de la collection passe
+        with pytest.raises(HTTPException) as exc:
+            validate_report_payload(s, config, user=alice)
+        assert exc.value.status_code == 422
+        assert "collection not found" in exc.value.detail
+
+
+def test_a_collection_exported_by_an_xlsx_report_is_reported_as_referenced(core_db):
+    # K04 : supprimer la collection orphelinerait le rapport (même garde 409 que pour un dataset).
+    from app.configs import repository as configs_repo
+
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        user = get_or_create_user(
+            s,
+            tenant_id=tenant.id,
+            oidc_sub="a",
+            username="alice",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        report = items_repo.create_item(
+            s, tenant_id=tenant.id, owner_id=user.id, resource_type="report", title="R"
+        )
+        config = BuilderConfig.model_validate(
+            {
+                "kind": "report",
+                "report": {
+                    "format": "xlsx",
+                    "collectionId": "parcels",
+                    "refreshPolicy": {"enabled": True, "cron": "0 8 * * MON"},
+                    "channels": [{"kind": "webhook", "url": "https://example.test/hook"}],
+                },
+            }
+        )
+        configs_repo.create_config(s, config, item_id=report.id, tenant_id=tenant.id)
+        s.commit()
+        assert configs_repo.find_referencing_config_kinds(
+            s, tenant_id=tenant.id, collection_id="parcels"
+        ) == ["report"]
+        assert (
+            configs_repo.find_referencing_config_kinds(s, tenant_id=tenant.id, collection_id="x")
+            == []
+        )

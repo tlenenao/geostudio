@@ -19,9 +19,9 @@ from app.analytics.export import (
 )
 from app.auth.dependency import is_read_only_mode
 from app.collections import repository as collections_repo
+from app.collections.access import get_collection_for_read
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.introspection_pg import introspect_table
-from app.collections.routes import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.dataexport import repository as repo
 from app.dataexport.models import CollectionExportJob
@@ -136,6 +136,10 @@ def _build_file(factory, job, scratch: Path) -> tuple[Path | bytes, str, str]:
 
 
 def _notify(factory, job, *, title: str, status: str, error: str | None = None) -> None:
+    if (job.query or {}).get("reportItemId"):
+        # K04 : export d'un rapport XLSX, notifié en kind="report" par app.reports.jobs (jumelle
+        # du page_id d'app.export.jobs) — jamais deux notifications pour le même événement.
+        return
     notify_best_effort(
         factory,
         tenant_id=job.tenant_id,

@@ -15,7 +15,7 @@ export default defineConfig({
   // `page.route` des mocks ; seul `collect-offline.spec.ts` le réautorise.
   use: { baseURL: `http://localhost:${PORT}`, locale: "fr-FR", serviceWorkers: "block" },
   retries: 0, // QDC-07 : jamais de réessai ; instable = quarantaine datée
-  grepInvert: quarantineGrepInvert(),
+  grepInvert: quarantineGrepInvert("e2e"),
   // Tâche 36 (SP-C6, D16) : la suite existante n'avait aucun tableau
   // `projects` (un seul projet implicite, chromium desktop). On l'explicite
   // ici pour ajouter un second projet mobile tactile SANS dupliquer
@@ -26,7 +26,15 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: [/map-touch\.spec\.ts/, /touch-map\.spec\.ts/, /e2e\/journeys\//],
+      // visual-regression : références liées à l'image Playwright épinglée
+      // (polices de repli, anticrénelage) -> `npm run e2e:visual`, jamais ici.
+      testIgnore: [
+        /map-touch\.spec\.ts/,
+        /touch-map\.spec\.ts/,
+        /mobile-shared-dashboard\.spec\.ts/,
+        /e2e\/journeys\//,
+        /visual-regression\.spec\.ts/,
+      ],
     },
     {
       name: "mobile-touch",
@@ -36,7 +44,7 @@ export default defineConfig({
       // émulation tactile/viewport mais on force chromium, seul navigateur
       // disponible.
       use: { ...devices["iPhone 13"], defaultBrowserType: "chromium", hasTouch: true },
-      testMatch: /e2e\/(map-touch|touch-map)\.spec\.ts$/, // pas e2e/journeys/j12/map-touch.spec.ts (suite d'audit, config dédiée)
+      testMatch: /e2e\/(map-touch|touch-map|mobile-shared-dashboard)\.spec\.ts$/, // pas e2e/journeys/j12/map-touch.spec.ts (suite d'audit, config dédiée)
     },
     {
       // REV-286 (c) : émulation tablette (810 px, mode « 2 volets » du

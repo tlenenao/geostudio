@@ -256,18 +256,18 @@ test.describe("j13 suppression et références", () => {
 });
 
 test.describe("j13 administration et modération", () => {
-  // REV-410 (ouvert) : l'Administrateur ne voit ni ne modère les items privés d'autrui — décision
-  // produit de modération attendue. Le test d'intention (« l'Administrateur peut dépublier »)
-  // est retiré tant que la décision n'est pas prise ; le constat ci-dessous fige le comportement réel.
-  test("constat j13-009 : Administrateur 403 sur la dépublication, 404 sur un item privé d'autrui", async () => {
-    const pub = await mkItem(creator, `${TAG}-moderate-obs`);
+  // REV-410 (S17) : l'Administrateur (privilège admin.items.moderate) dépublie un item publié
+  // par autrui — et rien d'autre : ni suppression, ni lecture d'un item privé d'autrui (D13).
+  test("j13-009 : l'Administrateur dépublie un item publié par un autre utilisateur", async () => {
+    const pub = await mkItem(creator, `${TAG}-moderate`);
     expect((await creator.send("PATCH", `/v1/items/${pub.pk}`, { isPublished: true })).status).toBe(
       200,
     );
     expect((await admin.send("PATCH", `/v1/items/${pub.pk}`, { isPublished: false })).status).toBe(
-      403,
+      200,
     );
-    expect((await admin.send("DELETE", `/v1/items/${pub.pk}`)).status).toBe(403);
+    expect(await anon(`/v1/public/items/${pub.pk}`)).toBe(404);
+    expect((await admin.send("DELETE", `/v1/items/${pub.pk}`)).status).toBe(404);
     const priv = await mkItem(creator, `${TAG}-private-obs`);
     expect((await admin.get(`/v1/items/${priv.pk}`)).status).toBe(404);
     expect((await admin.send("DELETE", `/v1/items/${priv.pk}`)).status).toBe(404);

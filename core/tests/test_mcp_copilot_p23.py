@@ -16,11 +16,7 @@ from app.copilot.llm_provider import LLMNotConfiguredError, LLMTurn, ToolCall, g
 from app.mcp.tools import register_tools
 from app.mcp.tools.harness import instrument
 from tests.test_copilot_routes import client  # noqa: F401
-from tests.test_mcp_tools_create import (  # noqa: F401,F811
-    app_client,
-    call_tool_expecting_error,
-    call_tool_raw,
-)
+from tests.test_mcp_tools_create import call_tool_expecting_error, call_tool_raw  # noqa: F401,F811
 
 
 def _turn(c, **over):
@@ -157,7 +153,14 @@ PARITY: dict[str, tuple[str, object]] = {
     "configs": (MCP, ["get_app_config", "save_app_config", "create_item"]),
     "collections": (
         MCP,
-        ["search_collections", "query_features", "create_feature", "update_feature"],
+        [
+            "search_collections",
+            "query_features",
+            "create_feature",
+            "update_feature",
+            "delete_feature",
+            "get_export",
+        ],
     ),
     "datasets": (
         MCP,
@@ -165,7 +168,10 @@ PARITY: dict[str, tuple[str, object]] = {
     ),
     "analytics": (MCP, ["run_analytics_query"]),
     "groups": (MCP, ["list_groups", "create_group", "add_group_member"]),
-    "alerts": (MCP, ["create_alert_rule", "explain_alert_rule", "run_alert_rule"]),
+    "alerts": (
+        MCP,
+        ["create_alert_rule", "explain_alert_rule", "run_alert_rule", "acknowledge_alert"],
+    ),
     "reports": (MCP, ["explain_report_schedule"]),
     "secrets": (MCP, ["delete_secret"]),
     "me": (MCP, ["whoami"]),
@@ -231,6 +237,13 @@ PARITY: dict[str, tuple[str, object]] = {
     "tileset3d": ("excluded", "téléversement binaire de tuiles 3D : pas de canal MCP"),
     "terrain3d": ("excluded", "téléversement binaire de MNT : pas de canal MCP"),
     "referentiels": ("excluded", "import IGN déclenché par un humain depuis l'espace Données"),
+    "processes": (
+        "excluded",
+        "OGC API Processes pour clients OGC ; un agent passe par les pipelines",
+    ),
+    "jobs": ("excluded", "statut et résultats des jobs OGC API Processes, même périmètre"),
+    "live": ("excluded", "flux SSE de versions pour l'UI, sans donnée : pas de canal MCP"),
+    "maps": ("excluded", "export GeoPackage d'une carte, fichier à télécharger : UI"),
 }
 
 

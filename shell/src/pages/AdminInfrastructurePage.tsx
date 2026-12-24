@@ -43,6 +43,23 @@ function Probe({
   );
 }
 
+// REV-442 : le jeton de lancement part dans le corps d'un POST, jamais dans l'URL.
+function openWithPostedToken(url: string, token: string): void {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = url;
+  form.target = "_blank";
+  form.rel = "noopener";
+  const field = document.createElement("input");
+  field.type = "hidden";
+  field.name = "token";
+  field.value = token;
+  form.appendChild(field);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
+}
+
 function minioUrl(): string {
   return `${window.location.protocol}//${window.location.hostname}:9001`;
 }
@@ -89,9 +106,7 @@ export function AdminInfrastructurePage() {
                         title={t("infrastructure.newTab")}
                         onClick={() => {
                           launch.mutateAsync(tool).then(
-                            ({ url }) => {
-                              window.open(url, "_blank", "noopener");
-                            },
+                            ({ url, token }) => openWithPostedToken(url, token),
                             () => {},
                           );
                         }}
@@ -224,6 +239,41 @@ export function AdminInfrastructurePage() {
                       {t("infrastructure.usageActiveRunsLimit", { limit: usage.maxActiveRuns })}
                     </p>
                   )}
+                </div>
+              )}
+              {usage?.rateLimits && (
+                <div className="flex flex-col gap-1 text-sm text-ink-2">
+                  <table className="text-left">
+                    <caption className="text-left font-medium text-ink">
+                      {t("infrastructure.rateLimitsHeading")}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("infrastructure.rateLimitsGroup")}</th>
+                        <th scope="col">{t("infrastructure.rateLimitsPerCaller")}</th>
+                        <th scope="col">{t("infrastructure.rateLimitsPerTenant")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {usage.rateLimits.groups.map((g) => (
+                        <tr key={g.group}>
+                          <th scope="row" className="font-normal">
+                            {g.group}
+                          </th>
+                          <td>{g.perCaller}</td>
+                          <td>{g.perTenant ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p>{t("infrastructure.rateLimitsNote")}</p>
+                  <p>
+                    {usage.rateLimits.tenantMultiplier > 0
+                      ? t("infrastructure.rateLimitsTenantOn", {
+                          multiplier: usage.rateLimits.tenantMultiplier,
+                        })
+                      : t("infrastructure.rateLimitsTenantOff")}
+                  </p>
                 </div>
               )}
               {launch.isError && (

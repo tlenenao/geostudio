@@ -103,7 +103,7 @@ test("le pont ignore les messages qui ne viennent pas du parent ou d'un autre pr
       data: { gs: 1, type: "init", manifest: MANIFEST, state: STATE },
     }),
   );
-  fromParent({ gs: 2, type: "init", manifest: MANIFEST, state: STATE });
+  fromParent({ gs: 3, type: "init", manifest: MANIFEST, state: STATE });
   expect(document.head.querySelector("script[type=module]")).toBeNull();
 });
 
@@ -145,4 +145,79 @@ test("un init ou un state mal formé est refusé par une erreur, sans lever", ()
   // Les ponts des tests précédents écoutent encore window : on vérifie la nature, pas le nombre.
   expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed state message" });
   expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed init message" });
+});
+
+// P08 : protocole v2 (contrat DOM v2), négocié par l'enveloppe de l'init ; le salut reste en v1.
+test("le pont sert le contrat DOM v2 sur un init du protocole 2 et relaie la sélection", async () => {
+  const CF = { ds: { w1: { field: "kind", value: "a", originSourceId: "w1" } } };
+  fromParent({
+    gs: 2,
+    type: "init",
+    manifest: { ...MANIFEST, tag: "probe-bridge-v2" },
+    state: { ...STATE, crossFilter: CF },
+  });
+  const ready = vi.fn();
+  customElements.define(
+    "probe-bridge-v2",
+    class extends HTMLElement {
+      reset = vi.fn();
+      connectedCallback() {
+        this.addEventListener("gs:ready", (e) => ready((e as CustomEvent).detail));
+      }
+    },
+  );
+  await vi.waitFor(() => expect(document.querySelector("probe-bridge-v2")).not.toBeNull());
+  // Les ponts des tests précédents restés sans init montent aussi : on vise le dernier.
+  const all = document.querySelectorAll("probe-bridge-v2");
+  const el = all[all.length - 1] as HTMLElement & Record<string, any>;
+  expect(el.sdkVersion).toBe(2);
+  expect(el.crossFilter).toEqual(CF);
+  expect(ready).toHaveBeenCalledWith({ sdkVersion: 2 });
+
+  el.setSelection("ds", "kind", ["a", "b"]);
+  el.clearSelection("ds");
+  el.setVariable("n", 5);
+  expect(posted).toContainEqual({
+    gs: 2,
+    type: "setSelection",
+    datasetId: "ds",
+    field: "kind",
+    value: ["a", "b"],
+  });
+  expect(posted).toContainEqual({ gs: 2, type: "clearSelection", datasetId: "ds" });
+  expect(posted).toContainEqual({ gs: 2, type: "setVariable", name: "n", value: 5 });
+
+  // Après un init v2, un message de l'autre protocole est ignoré.
+  fromParent({ gs: 1, type: "action", name: "reset", payload: { to: 1 } });
+  expect(el.reset).not.toHaveBeenCalled();
+  fromParent({ gs: 2, type: "action", name: "reset", payload: { to: 0 } });
+  expect(el.reset).toHaveBeenCalledWith({ to: 0 });
+  fromParent({ gs: 2, type: "state", state: { ...STATE, crossFilter: {} } });
+  expect(el.crossFilter).toEqual({});
+});
+
+test("le parent v2 valide la sélection et refuse ses messages sous le protocole 1", () => {
+  const m = { events: [] };
+  const sel = (value: unknown) => ({
+    gs: 2,
+    type: "setSelection",
+    datasetId: "d",
+    field: "f",
+    value,
+  });
+  expect(parseFrameMessage(sel("a"), m, 2)).not.toBeNull();
+  expect(parseFrameMessage(sel(["a", "b"]), m, 2)).not.toBeNull();
+  expect(parseFrameMessage(sel({ from: "1", to: "2" }), m, 2)).not.toBeNull();
+  expect(parseFrameMessage(sel(3), m, 2)).toBeNull();
+  expect(parseFrameMessage(sel(["a", 1]), m, 2)).toBeNull();
+  expect(parseFrameMessage(sel({ from: "1" }), m, 2)).toBeNull();
+  expect(parseFrameMessage({ ...sel("a"), field: 1 }, m, 2)).toBeNull();
+  expect(parseFrameMessage({ gs: 2, type: "clearSelection", datasetId: "d" }, m, 2)).not.toBeNull();
+  expect(parseFrameMessage({ gs: 2, type: "clearSelection" }, m, 2)).toBeNull();
+  // Contrat v1 gelé : ni l'enveloppe 2 ni la sélection n'y passent.
+  expect(parseFrameMessage({ ...sel("a"), gs: 1 }, m)).toBeNull();
+  expect(parseFrameMessage(sel("a"), m)).toBeNull();
+  expect(parseFrameMessage({ gs: 1, type: "setVariable", name: "n", value: 1 }, m, 2)).toBeNull();
+  // Le salut précède la négociation : toujours en enveloppe 1.
+  expect(parseFrameMessage({ gs: 1, type: "hello" }, m, 2)).toEqual({ gs: 1, type: "hello" });
 });

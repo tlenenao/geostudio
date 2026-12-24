@@ -63,6 +63,7 @@ type ItemsMethods = Pick<
   | "revokeShareLink"
   | "listConfigRevisions"
   | "rollbackConfig"
+  | "getConfigRevision"
   | "createBookmarkItem"
   | "getBookmarkConfig"
 >;
@@ -323,6 +324,12 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
       // REV-271 : le cache dataset (5 min) porte l'ancien contenu ET l'ancienne
       // version — sans cette invalidation `onRestored` relirait l'état d'avant.
       base.invalidateDatasetCache(pk);
+    },
+
+    async getConfigRevision(pk: string, version: number): Promise<unknown> {
+      const { id } = await request<{ id: string }>("GET", `/configs/by-item/${pk}`);
+      const r = await request<{ config: unknown }>("GET", `/configs/${id}/revisions/${version}`);
+      return r.config;
     },
 
     async createBookmarkItem(input: CreateBookmarkInput): Promise<Item> {

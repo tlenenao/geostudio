@@ -146,3 +146,73 @@ def test_quality_check_requires_a_rule_and_masks_sensitive_rules(pg):
     got = client.get(f"/v1/collections/qc_parcelles/quality-checks/{report.id}")
     assert got.status_code == 200 and got.json()["checked"] == 2
     assert client.get("/v1/collections/qc_parcelles/quality-checks/nope").status_code == 404
+
+
+def test_score_and_trend_per_collection(pg):
+    """K08 : score = part des entités qui passent toutes les règles ; tendance entre deux
+    rapports terminés ; une entité en double violation ne compte qu'une fois."""
+    client, Session, ids = pg
+    assert (
+        client.patch("/v1/collections/qc_parcelles", json={"attributeRules": RULES}).status_code
+        == 200
+    )
+    empty = client.get("/v1/collections/qc_parcelles/quality-score").json()
+    assert empty == {"score": None, "previousScore": None, "trend": None, "history": []}
+    with Session() as s:
+        # -1 viole surface-positive ; 'trop-long-nom' viole nom-court ET (surface 100) ratio.
+        s.execute(
+            text(
+                "INSERT INTO qc_parcelles (nom, surface) VALUES "
+                "('a', -1.0), ('trop-long-nom', 100.0), ('c', 5.0), ('d', 6.0)"
+            )
+        )
+        s.commit()
+    first, _ = _run(client, Session, ids)
+    assert first.score == 50.0
+    with Session() as s:
+        s.execute(text("UPDATE qc_parcelles SET surface = 1.0 WHERE nom = 'a'"))
+        s.commit()
+    second, _ = _run(client, Session, ids)
+    assert second.score == 75.0
+    got = client.get("/v1/collections/qc_parcelles/quality-score").json()
+    assert got["score"] == 75.0 and got["previousScore"] == 50.0 and got["trend"] == "up"
+    assert [h["score"] for h in got["history"]] == [50.0, 75.0]  # chronologique
+    assert got["history"][1]["reportId"] == second.id
+    listed = client.get(f"/v1/collections/qc_parcelles/quality-checks/{second.id}").json()
+    assert listed["score"] == 75.0
+    # Un rapport de la vue masquée (autre jeu de règles) ne pollue pas la tendance.
+    with Session() as s:
+        masked = quality_repo.create_report(
+            s,
+            tenant_id=ids[0],
+            collection_id=second.collection_id,
+            requested_by=ids[1],
+            masked=True,
+        )
+        quality_repo.mark_done(s, masked.id, checked=4, summary={}, violations=[], score=10.0)
+        s.commit()
+    again = client.get("/v1/collections/qc_parcelles/quality-score").json()
+    assert again["score"] == 75.0 and len(again["history"]) == 2
+
+
+def test_quality_check_refused_when_queue_full_leaves_no_pending_report(pg, monkeypatch):
+    """Z05 : un 503 job_queue_full ne laisse aucun rapport `pending` que le balayage relancerait
+    (sinon le client réessaie, crée un 2e rapport, et les deux finissent par tourner)."""
+    from procrastinate import testing
+
+    from app.jobs import app as jobs_app
+    from app.settings import get_settings
+
+    client, Session, _ = pg
+    client.patch("/v1/collections/qc_parcelles", json={"attributeRules": RULES})
+    monkeypatch.setenv("CORE_JOB_QUEUE_MAX_TODO", "1")
+    get_settings.cache_clear()
+    try:
+        with jobs_app.replace_connector(testing.InMemoryConnector()):
+            quality_jobs.run_quality_check_task.configure().defer(report_id="x", tenant_id="t")
+            r = client.post("/v1/collections/qc_parcelles/quality-checks")
+    finally:
+        get_settings.cache_clear()
+    assert r.status_code == 503 and r.json()["code"] == "job_queue_full", r.text
+    with Session() as s:
+        assert s.execute(text("SELECT count(*) FROM quality_reports")).scalar() == 0

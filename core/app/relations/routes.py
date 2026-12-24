@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user, get_current_user_optional
-from app.collections.routes import get_collection_for_read
+from app.collections.access import get_collection_for_read
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.features.routes import get_rls_scope
+from app.features.deps import get_rls_scope
 from app.relations import service
 from app.relations.models import CollectionRelation
 from app.relations.schemas import RelatedRecords, RelationCreate, RelationOut

@@ -475,7 +475,7 @@ def test_drape_lines_and_polygons_in_3d(renv, conn):
 
 
 def test_drape_geometry_reprojects_and_caps(renv, conn, monkeypatch):
-    from app.pipelines.ops import raster_processing as raster2
+    from app.pipelines.ops.raster_processing import overlay as raster2
 
     a = _dem(renv)
     conn.execute("CREATE TABLE src (n INT, geometry GEOMETRY)")

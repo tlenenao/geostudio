@@ -85,6 +85,27 @@ test("advanced option JSON deep-merges over the built option", () => {
   expect(series(opt)).toHaveLength(2);
 });
 
+test("advanced option JSON never rewires a prototype (REV-431)", () => {
+  const opt = buildOption(
+    {
+      chartType: "bar",
+      categoryField: "region",
+      title: "Base",
+      advancedOption:
+        '{"__proto__": {"polluted": 1}, "title": {"__proto__": {"polluted": 1}, ' +
+        '"constructor": {"prototype": {"polluted": 1}}}, "prototype": 1}',
+    },
+    wide,
+  ) as Record<string, any>;
+  expect(Object.getPrototypeOf(opt)).toBe(Object.prototype);
+  expect(Object.getPrototypeOf(opt.title)).toBe(Object.prototype);
+  expect(opt.polluted).toBeUndefined();
+  expect(opt.title.polluted).toBeUndefined();
+  expect(Object.hasOwn(opt, "prototype")).toBe(false);
+  expect(Object.hasOwn(opt.title, "constructor")).toBe(false);
+  expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+});
+
 test("invalid advanced JSON is ignored, not thrown", () => {
   const opt = buildOption(
     { chartType: "bar", categoryField: "region", advancedOption: "{ not json" },
@@ -368,4 +389,192 @@ test("resolveClickFilter: sankey resolves source or target depending on the clic
     }),
   ).toEqual({ field: "destination", value: "Lyon" });
   expect(resolveClickFilter("sankey", props, { dataType: "edge", name: "Paris" })).toBeNull();
+});
+
+// K02 : opérateurs de séries temporelles (line/area/bar).
+const daily: DataRecord[] = [
+  { id: "1", properties: { day: "2026-01-01 00:00:00", count: 10 } },
+  { id: "2", properties: { day: "2026-01-02 00:00:00", count: 10 } },
+  { id: "3", properties: { day: "2026-01-04 00:00:00", count: 10 } },
+  { id: "4", properties: { day: "2026-01-05 00:00:00", count: 10 } },
+  { id: "5", properties: { day: "2026-01-06 00:00:00", count: 10 } },
+  { id: "6", properties: { day: "2026-01-07 00:00:00", count: 10 } },
+  { id: "7", properties: { day: "2026-01-08 00:00:00", count: 10 } },
+  { id: "8", properties: { day: "2026-01-09 00:00:00", count: 10 } },
+  { id: "9", properties: { day: "2026-01-10 00:00:00", count: 90 } },
+];
+
+test("sans opérateur, une série line reste inchangée (dataset + encode)", () => {
+  const opt = buildOption({ chartType: "line", categoryField: "day" }, daily);
+  expect(series(opt)).toHaveLength(1);
+  expect(series(opt)[0].encode).toEqual({ x: "day", y: "count" });
+});
+
+test("rééchantillonnage : buckets comblés sur l'axe et dans la série", () => {
+  const opt = buildOption(
+    { chartType: "line", categoryField: "day", tsResample: "day", tsResampleAgg: "sum" },
+    daily,
+  );
+  const xAxis = (opt as { xAxis: { data: string[] } }).xAxis;
+  expect(xAxis.data).toHaveLength(10);
+  expect(xAxis.data[2]).toBe("2026-01-03");
+  expect(series(opt)[0].data[2]).toEqual(["2026-01-03", 0]);
+});
+
+test("fenêtre glissante : série supplémentaire en pointillés", () => {
+  const opt = buildOption(
+    { chartType: "line", categoryField: "day", tsWindow: 2, tsWindowAgg: "mean" },
+    daily,
+  );
+  expect(series(opt)).toHaveLength(2);
+  expect(series(opt)[1].data[0]).toEqual(["2026-01-01 00:00:00", null]);
+  expect(series(opt)[1].data[8]).toEqual(["2026-01-10 00:00:00", 50]);
+  expect(series(opt)[1].lineStyle).toEqual({ type: "dashed" });
+});
+
+test("anomalies : nuage des points dont |z| atteint le seuil", () => {
+  const opt = buildOption({ chartType: "bar", categoryField: "day", tsAnomalyZ: 2 }, daily);
+  const anomalies = series(opt).find((s) => s.type === "scatter");
+  expect(anomalies.data).toEqual([["2026-01-10 00:00:00", 90]]);
+  expect(series(opt)[0].type).toBe("bar");
+});
+
+test("les opérateurs ne s'appliquent pas aux types non temporels", () => {
+  const opt = buildOption({ chartType: "pie", categoryField: "day", tsWindow: 2 }, daily);
+  expect(series(opt)).toHaveLength(1);
+  expect(series(opt)[0].type).toBe("pie");
+});
+
+test("agrégat inconnu (valeur liée hors vocabulaire) : repli sur le défaut, jamais undefined", () => {
+  const opt = buildOption(
+    { chartType: "line", categoryField: "day", tsResample: "day", tsResampleAgg: "median" },
+    daily,
+  );
+  expect(series(opt)[0].data[2]).toEqual(["2026-01-03", 0]);
+});
+
+test("resolveClickFilter: no cross-filter while a resample grain is active (bucket label ≠ raw value)", () => {
+  const props = { categoryField: "ts", tsResample: "week" };
+  expect(resolveClickFilter("line", props, { name: "2026-01-05" })).toBeNull();
+  expect(
+    resolveClickFilter("bar", { ...props, tsResample: "hour" }, { name: "2026-01-01T10:00" }),
+  ).toBeNull();
+  // window / anomalies alone keep raw x labels → the filter still resolves
+  expect(resolveClickFilter("line", { categoryField: "ts", tsWindow: 3 }, { name: "d1" })).toEqual({
+    field: "ts",
+    value: "d1",
+  });
+  // pie ignores ts operators → unchanged
+  expect(resolveClickFilter("pie", props, { name: "Nord" })).toEqual({
+    field: "ts",
+    value: "Nord",
+  });
+});
+
+// Q09 : branches de repli (champs absents, valeurs non numériques, configurations partielles).
+const rec = (properties: Record<string, unknown>, id: string | number = 0): DataRecord => ({
+  id,
+  properties,
+});
+
+test("sans enregistrement : catégorie et séries vides, aucun plantage pour chaque type", () => {
+  for (const chartType of ["bar", "pie", "gauge", "radar", "heatmap", "boxplot", "funnel"]) {
+    expect(() => buildOption({ chartType }, [])).not.toThrow();
+  }
+  expect(series(buildOption({ chartType: "gauge" }, []))[0].data).toEqual([{ value: 0, name: "" }]);
+  expect(series(buildOption({ chartType: "pie" }, []))[0].encode).toEqual({
+    itemName: "",
+    value: "",
+  });
+});
+
+test("catégorie déduite : 1re colonne non numérique, sinon la 1re colonne", () => {
+  const allNumeric = buildOption({ chartType: "bar" }, [rec({ a: 1, b: 2 })]);
+  expect(series(allNumeric).map((s) => s.encode.x)).toEqual(["a"]);
+});
+
+test("valeurs non numériques et catégories absentes : 0 et chaîne vide", () => {
+  const rows = [rec({ v: "x" }), rec({ k: "b", v: "3" })];
+  const funnel = buildOption({ chartType: "funnel", categoryField: "k", valueField: "v" }, rows);
+  expect(series(funnel)[0].data).toEqual([
+    { name: "", value: 0 },
+    { name: "b", value: 3 },
+  ]);
+  const heat = buildOption({ chartType: "heatmap", categoryField: "k" }, rows) as {
+    xAxis: { data: string[] };
+  };
+  expect(heat.xAxis.data).toEqual(["", "b"]);
+  const radar = buildOption({ chartType: "radar", categoryField: "k" }, rows) as {
+    radar: { indicator: { name: string }[] };
+  };
+  expect(radar.radar.indicator.map((i) => i.name)).toEqual(["", "b"]);
+  const box = buildOption({ chartType: "boxplot", categoryField: "k" }, rows) as {
+    xAxis: { data: string[] };
+  };
+  expect(box.xAxis.data).toEqual(["", "b"]);
+});
+
+test("format de l'axe : unité seule, format seul, valeur non numérique", () => {
+  const fmtOf = (props: object) =>
+    (
+      buildOption({ chartType: "bar", ...props }, wide) as {
+        yAxis: { axisLabel: { formatter: (v: unknown) => string } };
+      }
+    ).yAxis.axisLabel.formatter;
+  expect(fmtOf({ yAxisUnit: "km" })(1234.5)).toBe("1234.5 km");
+  expect(fmtOf({ yAxisFormat: "grouped" })("n/a")).toBe("n/a");
+  expect(fmtOf({ yAxisFormat: "grouped" })(1234)).toMatch(/1.234/);
+});
+
+test("histogramme : bornes non numériques rendues telles quelles", () => {
+  const opt = buildOption({ chartType: "histogram" }, [rec({ bucketStart: "a", count: 2 })]) as {
+    xAxis: { data: string[] };
+  };
+  expect(opt.xAxis.data).toEqual(["NaN–NaN"]);
+});
+
+test("sankey sans encodings ni champ valeur : nœuds et liens vides, valeur 0", () => {
+  const opt = buildOption({ chartType: "sankey" }, [rec({ s: "A" })]);
+  expect(series(opt)[0].links).toEqual([{ source: "", target: "", value: 0 }]);
+});
+
+test("treemap : chemin manquant => « — », valeur déduite, sans niveaux => racines vides", () => {
+  const rows = [rec({ r: "N", v: 2 }), rec({ v: 3 })];
+  const tree = series(buildOption({ chartType: "treemap", encodings: { levels: ["r"] } }, rows))[0]
+    .data;
+  expect(tree).toEqual([
+    { name: "N", value: 2 },
+    { name: "—", value: 3 },
+  ]);
+  expect(series(buildOption({ chartType: "sunburst" }, rows))[0].data).toEqual([]);
+});
+
+test("advancedOption non objet (tableau JSON) : ignoré", () => {
+  const opt = buildOption({ chartType: "bar", advancedOption: "[1]" }, wide);
+  expect(Array.isArray(opt)).toBe(false);
+  expect(series(opt)).toHaveLength(2);
+});
+
+test("resolveClickFilter : cas limites sankey et treemap", () => {
+  const sankey = { encodings: { source: "s", target: "t" } };
+  expect(resolveClickFilter("sankey", sankey, { dataType: "edge", name: "A" })).toBeNull();
+  expect(resolveClickFilter("sankey", {}, { dataType: "node", name: "A" })).toBeNull();
+  expect(
+    resolveClickFilter("sankey", sankey, {
+      dataType: "node",
+      name: "B",
+      data: { _role: "target" },
+    }),
+  ).toEqual({ field: "t", value: "B" });
+  const tm = { encodings: { levels: ["a", "b"] } };
+  expect(resolveClickFilter("treemap", { encodings: {} }, { name: "x" })).toBeNull();
+  expect(resolveClickFilter("treemap", tm, {})).toBeNull();
+  expect(resolveClickFilter("treemap", tm, { name: "x" })).toEqual({ field: "a", value: "x" });
+  expect(
+    resolveClickFilter("sunburst", tm, {
+      name: "y",
+      treePathInfo: [{ name: "" }, { name: "" }, { name: "" }, { name: "" }],
+    }),
+  ).toEqual({ field: "b", value: "y" });
+  expect(resolveClickFilter("bar", { categoryField: "c" }, {})).toEqual({ field: "c", value: "" });
 });

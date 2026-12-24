@@ -111,6 +111,20 @@ def _append_results(session: Session, job_id: str, new: list[dict]) -> None:
     )
 
 
+def set_result(session: Session, job_id: str, index: int, row: dict) -> bool:
+    """K06 : remplace la ligne `index` d'un lot terminé (jsonb_set : deux corrections
+    concurrentes sur des lignes différentes ne s'écrasent pas)."""
+    res = session.execute(
+        text(
+            "UPDATE geocode_jobs SET results = jsonb_set(results::jsonb, CAST(:path AS text[]), "
+            "CAST(:row AS jsonb))::json, updated_at = :now "
+            "WHERE id = :id AND status = 'succeeded' AND json_array_length(results) > :i"
+        ),
+        {"path": f"{{{index}}}", "row": json.dumps(row), "now": utcnow(), "id": job_id, "i": index},
+    )
+    return bool(res.rowcount)  # type: ignore[attr-defined]
+
+
 @app.task(queue="dataexport")
 def run_geocode_job(job_id: str, tenant_id: str) -> None:
     factory = session_factory()

@@ -475,3 +475,15 @@ def test_upload_over_the_storage_quota_is_refused_and_the_object_removed(env, mo
     response = _upload(client)
     assert response.status_code == 413, response.text
     assert fake_s3.objects == {}
+
+
+def test_an_infected_icon_is_refused_and_nothing_is_stored(env, fake_clamd):
+    """REV-451 : analyse antivirus avant stockage."""
+    from tests.conftest import EICAR
+
+    app, client, _Session, _tenant, alice, fake_s3 = env
+    _as(app, alice)
+    res = _upload(client, PNG_BYTES + EICAR)
+    assert res.status_code == 422
+    assert res.json()["code"] == "file_infected"
+    assert fake_s3.objects == {}

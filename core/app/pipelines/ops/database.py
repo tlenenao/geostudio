@@ -11,6 +11,7 @@ import threading
 from typing import Any
 
 import duckdb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field
 
 from app.analytics.sql_sandbox import SqlSandboxError, parse_ast, validate_select_only
@@ -33,7 +34,7 @@ class TransformSqlExecutorParams(BaseModel):
     sql: str = Field(..., min_length=1, max_length=20_000)
 
 
-def _existing_names(conn) -> set[str]:
+def _existing_names(conn: DuckDBPyConnection) -> set[str]:
     return {
         str(r[0]).lower()
         for r in conn.execute(
@@ -42,7 +43,7 @@ def _existing_names(conn) -> set[str]:
     }
 
 
-def _check_tables(conn, ast: dict[str, Any]) -> None:
+def _check_tables(conn: DuckDBPyConnection, ast: dict[str, Any]) -> None:
     ctes: set[str] = set()
     refs: list[dict[str, Any]] = []
 
@@ -81,7 +82,9 @@ def _check_tables(conn, ast: dict[str, Any]) -> None:
             raise SqlSandboxError(f"only the input table '{_INPUT}' may be queried (got '{name}')")
 
 
-def execute_sql_executor(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_sql_executor(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformSqlExecutorParams.model_validate(params)
     ast = parse_ast(conn, p.sql)
     validate_select_only(ast)

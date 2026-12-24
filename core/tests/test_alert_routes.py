@@ -9,7 +9,7 @@ from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 
 def _setup(core_db, monkeypatch, *, extra_evaluations: int = 0):
@@ -30,15 +30,7 @@ def _setup(core_db, monkeypatch, *, extra_evaluations: int = 0):
         # (app.sharing.authorization.can) to line up with items created
         # directly through the repository below (same idiom as
         # test_alert_validation.py).
-        user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        user = factories.mock_user(s, tenant_id=tenant.id)
         dataset_item = items_repo.create_item(
             s,
             tenant_id=tenant.id,
@@ -173,15 +165,7 @@ def test_evaluate_alert_now_reuses_a_recent_pending_evaluation(core_db, monkeypa
     Session = make_session_factory(engine)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
-        user = get_or_create_user(
-            s,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
+        user = factories.mock_user(s, tenant_id=tenant.id)
         dataset_item = items_repo.create_item(
             s, tenant_id=tenant.id, owner_id=user.id, resource_type="dataset", title="Dataset"
         )
@@ -239,3 +223,35 @@ def test_evaluation_status_exposes_delivery_failure(monkeypatch):
         createdAt="2026-10-02T00:00:00",
     )
     assert s.model_dump()["notifyStatus"] == "failed"
+
+
+def test_acknowledge_marks_the_firing_episode_and_is_listed(core_db, monkeypatch):
+    # K05 : accusé de réception de l'épisode en cours (dernière évaluation "firing").
+    client, _dataset_item_id, rule_item_id = _setup(core_db, monkeypatch)
+    resp = client.post(f"/v1/alerts/{rule_item_id}/acknowledge")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["state"] == "firing"
+    assert body["acknowledgedBy"] and body["acknowledgedAt"]
+    listed = client.get(f"/v1/alerts/{rule_item_id}/evaluations").json()
+    assert listed[0]["acknowledgedBy"] == body["acknowledgedBy"]
+
+
+def test_acknowledge_ignores_a_pending_evaluation_ahead_of_the_firing_one(core_db, monkeypatch):
+    client, _dataset_item_id, rule_item_id = _setup(core_db, monkeypatch, extra_evaluations=1)
+    resp = client.post(f"/v1/alerts/{rule_item_id}/acknowledge")
+    assert resp.status_code == 200 and resp.json()["state"] == "firing"
+
+
+def test_acknowledge_refuses_a_rule_that_is_not_firing(core_db, monkeypatch):
+    client, _dataset_item_id, rule_item_id = _setup(core_db, monkeypatch)
+    assert client.post(f"/v1/alerts/{rule_item_id}/acknowledge").status_code == 200
+    # Déjà accusée : 409, pas un second accusé qui écraserait l'auteur.
+    resp = client.post(f"/v1/alerts/{rule_item_id}/acknowledge")
+    assert resp.status_code == 409
+    assert resp.json()["code"] == "alert_not_firing"
+
+
+def test_acknowledge_404s_for_an_unknown_rule(core_db, monkeypatch):
+    client, *_ = _setup(core_db, monkeypatch)
+    assert client.post("/v1/alerts/nope/acknowledge").status_code == 404

@@ -15,6 +15,11 @@ export function registerServiceWorker(onUpdateReady: (apply: () => void) => void
   const start = () => {
     sw.register("/sw.js")
       .then((reg) => {
+        // F08 : le navigateur ne revérifie /sw.js qu'aux navigations ; une SPA restée ouverte
+        // des jours ne verrait jamais la nouvelle version. Revérifiée au retour sur l'onglet.
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") void reg.update().catch(() => undefined);
+        });
         // Seule une MISE À JOUR (un contrôleur existe déjà) est annoncée, pas la 1re installation.
         if (reg.waiting && sw.controller) announce(reg.waiting);
         reg.addEventListener("updatefound", () => {

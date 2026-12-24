@@ -26,8 +26,8 @@ services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 - **Sécurité auto-évaluée** (pas d'audit externe) : modèle de menace
   (`docs/securite/modele-de-menace.md`), DAST bloquant en CI (`scripts/ci/dast.sh`), matrice OWASP
   ASVS niveau 2 (`docs/securite/asvs-l2.md`). Les notes de version reprennent cette mention.
-- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 108 conformes, 92 partielles,
-  21 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
+- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 179 conformes, 39 partielles,
+  3 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
 - En base, le cœur tourne sous un rôle sans superutilisateur ni contournement de RLS ; Keycloak a
   sa propre base ; le realm livré impose TLS hors réseau local, une politique de mot de passe et
   l'OTP pour les administrateurs ; un compte désactivé dans Keycloak perd en une minute ses clés
@@ -44,9 +44,38 @@ published by every instance at `/.well-known/security.txt` (RFC 9116).
 
 Include the affected component and version, steps to reproduce and the potential impact.
 
-This is a single-maintainer project: there is no SLA and no bug bounty. Expect a best-effort
-acknowledgment and, for a confirmed report, a fix in the next release with a coordinated
-disclosure date agreed with you.
+This is a single-maintainer project: there is no contractual SLA and no bug bounty. Expect an
+acknowledgment within 7 days and, for a confirmed report, a fix within the target delays below,
+with a coordinated disclosure date agreed with you.
+
+## Délais de correction
+
+Objectifs de correction (ASVS V15.1.1, REV-426), comptés à partir de la confirmation d'une
+vulnérabilité dans le code GeoStudio, ou de la publication d'un correctif amont pour un composant
+tiers (dépendance Python ou npm, image de base, Keycloak, MinIO, PostGIS). La sévérité suit le
+score CVSS publié, réévalué selon l'exposition réelle dans GeoStudio. Le correctif sort dans une
+version de la ligne `1.x` (pas de rétroportage, D11).
+
+| Sévérité | Code GeoStudio | Composant tiers | CVSS |
+|---|---|---|---|
+| Critique | 7 jours | 7 jours | 9,0 à 10 |
+| Haute | 30 jours | 30 jours | 7,0 à 8,9 |
+| Moyenne | 90 jours | 90 jours | 4,0 à 6,9 |
+| Basse | 180 jours | 180 jours | moins de 4,0 |
+
+Portes qui détectent les composants à corriger (V15.2.1) :
+
+- **pip-audit** `--strict` (job `core-deps-audit` de `.github/workflows/ci.yml`) : toute
+  vulnérabilité connue d'une dépendance Python bloque ; chaque exception est commentée ;
+- **npm audit** (job `shell-deps-audit`) : niveaux haut et critique bloquants, exceptions dans la
+  liste `ALLOWLIST` de `shell/scripts/check-npm-audit.mjs` ;
+- **Trivy** sur les images publiées : CRITICAL corrigeable bloquant à la release, exceptions dans
+  `.trivyignore` ;
+- **Dependabot** (`.github/dependabot.yml`) : alertes et mises à jour de sécurité pour uv, npm,
+  GitHub Actions, Docker, Compose et Helm.
+
+Une exception qui dépasse le délai de sa sévérité est corrigée, ou justifiée par écrit
+(non-exploitabilité dans GeoStudio) dans le fichier d'exceptions concerné.
 
 ## Exposed test `age` key (SEC-01)
 
@@ -60,6 +89,19 @@ release digests would all change); the key is **revoked** instead:
   `age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6`;
 - no shipped configuration uses it (`core/tests/test_deployability.py` enforces this);
 - the restore drill generates a fresh throwaway key on every run and never stores it.
+
+**Proof of revocation** (verified 2026-12-23, REV-171 closed on that basis): the private key
+in each of the two commits derives to exactly the revoked recipient above, so the refusal
+covers the only exposed key. Anyone can check it without printing the secret:
+
+```bash
+for c in 0b4733a1 b4402f6c; do
+  git show "$c" | grep -o 'AGE-SECRET-KEY-1[0-9A-Z]*' | sort -u | age-keygen -y
+done   # each line prints age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6
+```
+
+The refusal is tested (`core/tests/test_backup_streaming.py`, and the WAL shipping loop reads
+the same list in `core/tests/test_deployability.py`).
 
 If you ever set `BACKUP_AGE_RECIPIENT` to that value, generate a new pair with `age-keygen`,
 update `.env`, and delete every archive encrypted for the old key: anyone can decrypt them.
@@ -105,7 +147,9 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   [`docs/runbooks/2026-10-18-collecte-hors-ligne.md`](docs/runbooks/2026-10-18-collecte-hors-ligne.md).
   Revoking the Keycloak session of a lost device stops sending, not local reading.
   Unsent entries expire 30 days after creation; signing out on the device
-  clears form kits and, when nothing is waiting to be sent, the local queue.
+  clears form kits and, when nothing is waiting to be sent, the local queue
+  (otherwise it asks for confirmation and keeps it); "Clear local data" in the
+  offline entries list erases them on demand.
   A collection patched with `offlineEnabled: false` (ADR 0038 option 5, meant
   for C3 data) is flagged `offline: false` in its schema and collect kits: the
   shell then never queues an entry nor keeps the kit on the device (an app form
@@ -119,6 +163,13 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   header of the embed page discloses it to anyone holding the token. Whoever
   holds the token can still read the shared data through the API: revoke the
   link to cut access.
+- **The API description is public in production, by decision (REV-452, 2026-12-23).** `/api/docs`
+  (Swagger UI) and `/api/openapi.json` are served without authentication, with no switch to turn them off.
+  The source code is public, so the schema discloses nothing the repository does not; it carries no data,
+  only operation shapes, and every operation keeps its own authorization (ADR 0044 documents the security
+  of each one). The document is also load-bearing: the OGC API and STAC landing pages link it as
+  `service-desc`, and the blocking DAST reads it. An operator who still wants it hidden can deny those two
+  paths at the reverse proxy, at the cost of OGC/STAC client discovery.
 - **No real screen reader or touch device in the test suite.** Accessibility
   and touch behaviour are verified through automated Playwright specs
   (accessibility tree, emulated touch events); NVDA/JAWS/VoiceOver and real
@@ -130,16 +181,17 @@ Secret scanning (with push protection) and Dependabot security updates are **ena
 repository; CI runs CodeQL, gitleaks on the full git history, and Trivy on released images
 (a SARIF report stays informational; a separate step blocks the release on fixable CRITICAL
 vulnerabilities, with exceptions listed in `.trivyignore`). GitHub private vulnerability reporting was
-verified **not yet enabled** on 2026-12-06; it is a prerequisite of the `v0.2.1` tag.
+verified **not yet enabled** on 2026-12-23 (#280, owner action OA-01).
 
-### Owner actions still to do on GitHub / Docker Hub (#296, #298)
+### Owner actions on GitHub / Docker Hub (#280, #296, #298, REV-486)
 
-These settings are not readable from the code and are **not yet verified**:
+Repository settings are not readable from the code. They are tracked, with their last verified
+state and the exact command, in a single table: `docs/runbooks/actions-proprietaire.md`. In short:
 
-- Settings → Actions → General → *Workflow permissions* must be **Read repository contents and
-  packages permissions** (read-only default). Every workflow now declares `permissions:` at the top
-  level, so this setting is a second line of defence, not the only one.
-- The Docker Hub access token behind `DOCKERHUB_TOKEN` must be scoped **Read-only** (a pull quota is
+- Settings → Actions → General → *Workflow permissions* is **read-only** (verified 2026-12-23).
+  Every workflow also declares `permissions:` at the top level, so this setting is a second line of
+  defence, not the only one.
+- The Docker Hub access token behind `DOCKERHUB_TOKEN` must be scoped **Read-only** (OA-07; a pull quota is
   all CI needs; no job pushes to Docker Hub). `.github/actions/docker-mirror` logs in inside a
   temporary `DOCKER_CONFIG` and `docker-mirror/logout` removes it before third-party code runs; jobs
   that pull images late (`restore-drill`, `cold-install`, `nightly-journeys`, `connectors-real`,

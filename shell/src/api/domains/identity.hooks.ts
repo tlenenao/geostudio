@@ -55,11 +55,15 @@ export function useDeleteRole() {
   });
 }
 
-export function useUsers(params: { page: number; pageSize: number; q?: string }) {
+export function useUsers(
+  params: { page: number; pageSize: number; q?: string },
+  opts?: { enabled?: boolean },
+) {
   const client = useItemClientInternal();
   return useQuery({
     queryKey: ["users", params],
     queryFn: () => client.listUsers(params),
+    enabled: opts?.enabled ?? true,
   });
 }
 

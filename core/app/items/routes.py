@@ -13,9 +13,12 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
+from app import idempotency
+from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
 from app.bbox import parse_bbox_floats
+from app.clock import naive_utcnow
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -36,6 +39,7 @@ from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can
+from app.sharing.models import ShareLink
 from app.sharing.schemas import (
     CreateShareLinkRequest,
     ResolvedShareLink,
@@ -49,6 +53,7 @@ from app.sharing.share_links import (
     mint_share_link_token,
     share_link_secret_configured,
 )
+from app.upload_sniff import HEAD_BYTES, allowed_for_kind, sniff_content_type
 from app.users.models import User
 
 router = APIRouter()
@@ -189,13 +194,16 @@ def upload_thumbnail(
         )
     require_kind_privilege(session, user, facts)
 
-    content_type = file.content_type or "application/octet-stream"
-    if not content_type.startswith("image/"):
-        raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
     # Borné à limite + 1 octet : jamais un upload non borné en RAM.
     content = file.file.read(_MAX_THUMBNAIL_BYTES + 1)
     if len(content) > _MAX_THUMBNAIL_BYTES:
         raise ApiError(413, ErrorCode.THUMBNAIL_TOO_LARGE, "thumbnail too large")
+    scan_or_reject((content,))  # REV-451
+    # REV-443 : le type vient des octets (JPEG/PNG/GIF/WebP), jamais de l'en-tête déclaré ;
+    # un SVG (scriptable) est refusé.
+    content_type = sniff_content_type(content[:HEAD_BYTES])
+    if content_type is None or not allowed_for_kind(content_type, "image"):
+        raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
 
     key = f"{item_id}.bin"
     store.upload(key, content, content_type)
@@ -217,7 +225,16 @@ def read_thumbnail(
     if key is None:
         raise ApiError(404, ErrorCode.NO_THUMBNAIL, "no thumbnail")
     content, content_type = store.read(key)
-    return Response(content=content, media_type=content_type)
+    # Mêmes en-têtes que la jumelle publique (app/public/routes.py) : une vignette ancienne
+    # (SVG accepté avant REV-443) ouverte dans l'origine du cœur n'exécute rien.
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.get("/items/{item_id}/sharing", response_model=Sharing)
@@ -264,6 +281,8 @@ def _require_share_access(session: Session, *, item_id: str, user: User) -> None
 def create_share_link_route(
     item_id: str,
     body: CreateShareLinkRequest,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias=idempotency.HEADER, max_length=128),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
 ) -> ShareLinkCreated:
@@ -275,6 +294,25 @@ def create_share_link_route(
             ErrorCode.SHARE_LINKS_UNAVAILABLE_CORE_SHARE_LINK_TOKEN_SECRET_IS_NOT_CONF,
             "share links unavailable: CORE_SHARE_LINK_TOKEN_SECRET is not configured",
         )
+    # Z04 : le jeton (capacité) n'est jamais stocké ; un rejeu re-signe un jeton pour le même
+    # lien, à la même échéance. Lien révoqué ou expiré depuis : 404, jamais ressuscité.
+    claimed, replay = idempotency.begin(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        scope=f"share_link:{item_id}",
+        raw_key=idempotency_key,
+        request=body.model_dump(mode="json"),
+    )
+    if replay is not None:
+        link = sharing_repo.get_active_share_link(
+            session, tenant_id=user.tenant_id, link_id=replay["linkId"]
+        )
+        if link is None:
+            raise ApiError(404, ErrorCode.SHARE_LINK_NOT_FOUND, "share link not found")
+        idempotency.mark_replay(response)
+        remaining = link.expires_at - naive_utcnow()
+        return _share_link_created(link, item_id, max(1, int(remaining.total_seconds())))
     ttl_seconds = body.ttlDays * 86400
     link = sharing_repo.create_share_link(
         session,
@@ -284,9 +322,7 @@ def create_share_link_route(
         ttl_seconds=ttl_seconds,
         allowed_origins=body.allowedOrigins,
     )
-    token = mint_share_link_token(
-        share_link_id=link.id, tenant_id=user.tenant_id, item_id=item_id, ttl_seconds=ttl_seconds
-    )
+    idempotency.record(session, claimed, {"linkId": link.id})
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -300,6 +336,13 @@ def create_share_link_route(
             "ttlDays": body.ttlDays,
             "allowedOrigins": body.allowedOrigins,
         },
+    )
+    return _share_link_created(link, item_id, ttl_seconds)
+
+
+def _share_link_created(link: ShareLink, item_id: str, ttl_seconds: int) -> ShareLinkCreated:
+    token = mint_share_link_token(
+        share_link_id=link.id, tenant_id=link.tenant_id, item_id=item_id, ttl_seconds=ttl_seconds
     )
     # j13-011 : le lien partageable est une PAGE du shell (route publique
     # /embed/:token, domaine public PUBLIC_BASE_URL), pas l'URL JSON de l'API

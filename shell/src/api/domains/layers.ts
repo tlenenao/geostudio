@@ -10,10 +10,11 @@ import type {
   MapIconOut,
   MapTimePlayerConfig,
   PrintLayoutConfig,
+  QgisProjectImport,
   TenantBasemapOut,
 } from "../types";
 import type { ItemClientBase, RawMapLayer } from "../base";
-import { ensureOk, parseErrorResponse, toFrontLayer } from "../base";
+import { ensureOk, parseErrorResponse, requestBlob, toFrontLayer } from "../base";
 import { ifMatchHeader } from "../ifMatch";
 import { ApiError } from "../ApiError";
 import { defaultBasemapStyle } from "../../map/basemaps";
@@ -33,6 +34,8 @@ type LayersMethods = Pick<
   | "deleteMapIcon"
   | "fetchMapIconBlob"
   | "importSldPaint"
+  | "exportMapGpkg"
+  | "importQgisProject"
 >;
 
 export function createLayersMethods(base: ItemClientBase): LayersMethods {
@@ -228,6 +231,18 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
         sld,
         geometryKind,
       }),
+    exportMapGpkg: (itemId: string) =>
+      requestBlob(
+        coreUrl,
+        base.getToken,
+        "GET",
+        `/maps/${encodeURIComponent(itemId)}/export/gpkg`,
+        undefined,
+        undefined,
+        base.renewToken,
+      ),
+    importQgisProject: (qgs: string) =>
+      request<QgisProjectImport>("POST", "/styles/qgs/import", { qgs }),
     async fetchMapIconBlob(iconId: string) {
       // `request()` fait toujours res.json() : cette route renvoie des
       // octets, donc fetch direct, avec le même en-tête d'autorisation.

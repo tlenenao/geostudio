@@ -52,6 +52,11 @@
     "put_tenant_limits"
    ],
    [
+    "/v1/alerts/{item_id}/acknowledge",
+    "POST",
+    "acknowledge_alert"
+   ],
+   [
     "/v1/alerts/{item_id}/evaluate",
     "POST",
     "evaluate_alert_now"
@@ -337,6 +342,11 @@
     "get_quality_check"
    ],
    [
+    "/v1/collections/{collection_id}/quality-score",
+    "GET",
+    "get_quality_score"
+   ],
+   [
     "/v1/collections/{collection_id}/queryables",
     "GET",
     "get_queryables"
@@ -497,6 +507,11 @@
     "list_revisions"
    ],
    [
+    "/v1/configs/{config_id}/revisions/{version}",
+    "GET",
+    "get_revision"
+   ],
+   [
     "/v1/configs/{config_id}/rollback",
     "POST",
     "rollback_config"
@@ -615,6 +630,11 @@
     "/v1/geocode/jobs/{job_id}",
     "GET",
     "get_geocode_job"
+   ],
+   [
+    "/v1/geocode/jobs/{job_id}/results/{index}",
+    "PATCH",
+    "correct_geocode_result"
    ],
    [
     "/v1/geocode/reverse",
@@ -777,6 +797,11 @@
     "item_lineage"
    ],
    [
+    "/v1/items/{item_id}/metadata",
+    "GET",
+    "get_item_iso_metadata"
+   ],
+   [
     "/v1/items/{item_id}/share-links",
     "GET",
     "list_share_links_route"
@@ -812,6 +837,11 @@
     "upload_thumbnail"
    ],
    [
+    "/v1/live/collections",
+    "GET",
+    "stream_collection_versions"
+   ],
+   [
     "/v1/map-icons",
     "GET",
     "list_map_icons"
@@ -832,6 +862,11 @@
     "read_map_icon_file"
    ],
    [
+    "/v1/maps/{item_id}/export/gpkg",
+    "GET",
+    "export_map_gpkg"
+   ],
+   [
     "/v1/me",
     "GET",
     "get_me"
@@ -845,6 +880,11 @@
     "/v1/me/preferences",
     "PUT",
     "put_preferences"
+   ],
+   [
+    "/v1/me/sign-out",
+    "POST",
+    "sign_out"
    ],
    [
     "/v1/metadata-catalog",
@@ -1192,6 +1232,11 @@
     "search_post"
    ],
    [
+    "/v1/styles/qgs/import",
+    "POST",
+    "import_qgs"
+   ],
+   [
     "/v1/styles/sld",
     "POST",
     "export_sld"
@@ -1297,6 +1342,11 @@
     "replay_delivery"
    ],
    [
+    "/v1/webhooks/{webhook_id}/rotate-secret",
+    "POST",
+    "rotate_webhook_secret"
+   ],
+   [
     "/v1/xlsform/import",
     "POST",
     "import_xlsform"
@@ -1305,6 +1355,7 @@
   "middleware": [
    "RequestIdMiddleware",
    "ProxyHeadersMiddleware",
+   "SecurityHeadersMiddleware",
    "BaseHTTPMiddleware:rate_limit_guard",
    "BaseHTTPMiddleware:body_limit",
    "BaseHTTPMiddleware:read_only_guard"
@@ -1319,14 +1370,16 @@
    "fastapi.exceptions.RequestValidationError",
    "fastapi.exceptions.WebSocketRequestValidationError",
    "sqlalchemy.exc.DataError",
+   "sqlalchemy.exc.OperationalError",
+   "sqlalchemy.exc.TimeoutError",
    "starlette.exceptions.HTTPException"
   ],
   "dependency_overrides": [
    "app.attachments.routes.get_entity_checker",
    "app.auth.routes.get_provider_host_resolver",
    "app.db.get_session",
-   "app.features.routes.get_export_job_starter",
-   "app.features.routes.get_relation_hooks"
+   "app.features.deps.get_export_job_starter",
+   "app.features.deps.get_relation_hooks"
   ]
  },
  "all_on": {
@@ -1368,7 +1421,7 @@
    ],
    [
     "/v1/admin-tools/session/{tool}",
-    "GET",
+    "POST",
     "bootstrap_admin_tool_session"
    ],
    [
@@ -1395,6 +1448,11 @@
     "/v1/admin/usage/limits",
     "PUT",
     "put_tenant_limits"
+   ],
+   [
+    "/v1/alerts/{item_id}/acknowledge",
+    "POST",
+    "acknowledge_alert"
    ],
    [
     "/v1/alerts/{item_id}/evaluate",
@@ -1692,6 +1750,11 @@
     "get_quality_check"
    ],
    [
+    "/v1/collections/{collection_id}/quality-score",
+    "GET",
+    "get_quality_score"
+   ],
+   [
     "/v1/collections/{collection_id}/queryables",
     "GET",
     "get_queryables"
@@ -1852,6 +1915,11 @@
     "list_revisions"
    ],
    [
+    "/v1/configs/{config_id}/revisions/{version}",
+    "GET",
+    "get_revision"
+   ],
+   [
     "/v1/configs/{config_id}/rollback",
     "POST",
     "rollback_config"
@@ -1995,6 +2063,11 @@
     "/v1/geocode/jobs/{job_id}",
     "GET",
     "get_geocode_job"
+   ],
+   [
+    "/v1/geocode/jobs/{job_id}/results/{index}",
+    "PATCH",
+    "correct_geocode_result"
    ],
    [
     "/v1/geocode/reverse",
@@ -2157,6 +2230,11 @@
     "item_lineage"
    ],
    [
+    "/v1/items/{item_id}/metadata",
+    "GET",
+    "get_item_iso_metadata"
+   ],
+   [
     "/v1/items/{item_id}/share-links",
     "GET",
     "list_share_links_route"
@@ -2192,6 +2270,21 @@
     "upload_thumbnail"
    ],
    [
+    "/v1/jobs/{job_id}",
+    "GET",
+    "get_job_status"
+   ],
+   [
+    "/v1/jobs/{job_id}/results",
+    "GET",
+    "get_job_results"
+   ],
+   [
+    "/v1/live/collections",
+    "GET",
+    "stream_collection_versions"
+   ],
+   [
     "/v1/map-icons",
     "GET",
     "list_map_icons"
@@ -2212,6 +2305,11 @@
     "read_map_icon_file"
    ],
    [
+    "/v1/maps/{item_id}/export/gpkg",
+    "GET",
+    "export_map_gpkg"
+   ],
+   [
     "/v1/me",
     "GET",
     "get_me"
@@ -2225,6 +2323,11 @@
     "/v1/me/preferences",
     "PUT",
     "put_preferences"
+   ],
+   [
+    "/v1/me/sign-out",
+    "POST",
+    "sign_out"
    ],
    [
     "/v1/metadata-catalog",
@@ -2367,6 +2470,21 @@
     "delete_webhook_token_route"
    ],
    [
+    "/v1/processes",
+    "GET",
+    "list_processes"
+   ],
+   [
+    "/v1/processes/{process_id}",
+    "GET",
+    "describe_process"
+   ],
+   [
+    "/v1/processes/{process_id}/execution",
+    "POST",
+    "execute_process"
+   ],
+   [
     "/v1/public/configs/by-item/{item_id}",
     "GET",
     "get_public_config_by_item"
@@ -2452,6 +2570,11 @@
     "public_kit"
    ],
    [
+    "/v1/raster/references",
+    "POST",
+    "create_raster_reference"
+   ],
+   [
     "/v1/raster/uploads",
     "POST",
     "create_raster_upload"
@@ -2475,6 +2598,16 @@
     "/v1/raster/{item_id}/cog",
     "GET",
     "download_raster_cog"
+   ],
+   [
+    "/v1/raster/{item_id}/coverage",
+    "GET",
+    "read_raster_coverage"
+   ],
+   [
+    "/v1/raster/{item_id}/map",
+    "GET",
+    "read_raster_map"
    ],
    [
     "/v1/raster/{item_id}/point",
@@ -2687,6 +2820,11 @@
     "search_post"
    ],
    [
+    "/v1/styles/qgs/import",
+    "POST",
+    "import_qgs"
+   ],
+   [
     "/v1/styles/sld",
     "POST",
     "export_sld"
@@ -2730,6 +2868,11 @@
     "/v1/tileMatrixSets/{tms_id}",
     "GET",
     "get_tile_matrix_set"
+   ],
+   [
+    "/v1/tileset3d/from-collection",
+    "POST",
+    "create_tileset3d_from_collection"
    ],
    [
     "/v1/tileset3d/uploads",
@@ -2837,6 +2980,11 @@
     "replay_delivery"
    ],
    [
+    "/v1/webhooks/{webhook_id}/rotate-secret",
+    "POST",
+    "rotate_webhook_secret"
+   ],
+   [
     "/v1/xlsform/import",
     "POST",
     "import_xlsform"
@@ -2846,6 +2994,7 @@
    "_ListedOriginsCORS",
    "RequestIdMiddleware",
    "ProxyHeadersMiddleware",
+   "SecurityHeadersMiddleware",
    "BaseHTTPMiddleware:appexport_cors",
    "BaseHTTPMiddleware:rate_limit_guard",
    "BaseHTTPMiddleware:body_limit",
@@ -2861,6 +3010,8 @@
    "fastapi.exceptions.RequestValidationError",
    "fastapi.exceptions.WebSocketRequestValidationError",
    "sqlalchemy.exc.DataError",
+   "sqlalchemy.exc.OperationalError",
+   "sqlalchemy.exc.TimeoutError",
    "starlette.exceptions.HTTPException"
   ],
   "dependency_overrides": [
@@ -2868,11 +3019,11 @@
    "app.attachments.routes.get_entity_checker",
    "app.attachments.routes.get_s3_client",
    "app.auth.routes.get_provider_host_resolver",
-   "app.collections.routes.get_s3_client",
+   "app.collections.deps.get_s3_client",
    "app.db.get_session",
    "app.export.routes.get_exports_bucket",
-   "app.features.routes.get_export_job_starter",
-   "app.features.routes.get_relation_hooks",
+   "app.features.deps.get_export_job_starter",
+   "app.features.deps.get_relation_hooks",
    "app.ingestion.routes.get_s3_client",
    "app.ingestion.routes.get_uploads_bucket",
    "app.instance.routes.get_s3_client",

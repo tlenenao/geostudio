@@ -82,3 +82,40 @@ test("aucune action permise : pas de panneau", async () => {
   renderPanel(true, ["maps.manage"]);
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull());
 });
+
+test("F05 : visite guidée pas à pas, dernière étape vers la galerie de gabarits", async () => {
+  renderPanel(true);
+  await userEvent.click(await screen.findByRole("button", { name: "Visite guidée" }));
+  const dialog = await screen.findByRole("dialog", { name: "Bienvenue dans GeoStudio" });
+  expect(dialog).toHaveTextContent("Étape 1 sur 4");
+  expect(screen.queryByRole("button", { name: "Précédent" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+  expect(await screen.findByRole("dialog", { name: "Créer" })).toHaveTextContent("Étape 2 sur 4");
+  await userEvent.click(screen.getByRole("button", { name: "Précédent" }));
+  expect(await screen.findByRole("dialog", { name: "Bienvenue dans GeoStudio" })).toBeTruthy();
+  for (let i = 0; i < 3; i++)
+    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Étape 4 sur 4");
+  expect(screen.queryByRole("button", { name: "Suivant" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Parcourir les gabarits" }));
+  expect(navigate).toHaveBeenCalledWith("/create");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("F05 : sans apps.manage, la visite se termine sans proposer la galerie", async () => {
+  renderPanel(true, ["maps.manage", "data.manage"]);
+  await userEvent.click(await screen.findByRole("button", { name: "Visite guidée" }));
+  for (let i = 0; i < 3; i++)
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+  expect(screen.queryByRole("button", { name: "Parcourir les gabarits" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Terminer" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("F05 : apps.manage seul suffit pour proposer la galerie (même garde que le lien du panneau)", async () => {
+  renderPanel(true, ["apps.manage"]);
+  await userEvent.click(await screen.findByRole("button", { name: "Visite guidée" }));
+  for (let i = 0; i < 3; i++)
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+  expect(screen.getByRole("button", { name: "Parcourir les gabarits" })).toBeTruthy();
+});

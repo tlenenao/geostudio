@@ -56,6 +56,7 @@ Options, all environment variables except `--abandon`:
 | Option | Effect |
 |---|---|
 | `GEOSTUDIO_ALLOW_UNPINNED=1` | version without a GitHub Release (`edge`): images pulled by tag, no digests |
+| `GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1` | release after v0.6.0 whose pinned compose has no cosign bundle (refused otherwise: possible downgrade) |
 | `GEOSTUDIO_ALLOW_DOWNGRADE=1` | allows a target version older than the installed one (refused by default: an applied migration cannot be undone) |
 | `GEOSTUDIO_WAIT_TRIES` | number of 5 s tries while waiting for the core (60 by default) |
 | `--abandon` | clears the marker of an interrupted upgrade, after a manual restore |

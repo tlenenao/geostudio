@@ -96,6 +96,9 @@ _ZONAL_RE = re.compile(r"^/v1/raster/[^/]+/zonal-stats$")
 _PUBLIC_SUBMIT_RE = re.compile(r"^/v1/public/submit/[^/]+$")
 # L8 : kit et défi PoW de la page de collecte, même budget par IP que le POST.
 _PUBLIC_SUBMIT_READ_RE = re.compile(r"^/v1/public/submit/[^/]+/(kit|challenge)$")
+# REV-490 (Z06) : lecture de config par item, servie aussi en anonyme (carte publiée, site
+# public) — sondage d'ids borné. Une app en charge en lit une poignée, 300/min reste large.
+_CONFIG_READ_RE = re.compile(r"^/v1/(public/)?configs/by-item/[^/]+$")
 
 # Budgets par groupe de coût réel (requêtes / 60s). Réutilise _EXPORT_PATH_RE
 # de app.main pour le groupe "jobs" plutôt que de le redéfinir ici.
@@ -122,8 +125,23 @@ _BUDGETS = {
     # ARC-34 : compté par appel amont Valhalla (REST, MCP, ops de pipeline), pas par route ;
     # route_group ne le renvoie jamais, seul app.routing.client le consomme.
     "routing": 100,
+    "config-read": 300,
 }
-_WINDOW_SECONDS = 60.0
+WINDOW_SECONDS = 60.0
+# Z06 : groupe jumeau « plafond agrégé du tenant » (budget appelant x multiplicateur).
+TENANT_SUFFIX = ":tenant"
+
+
+def effective_budgets() -> dict[str, int]:
+    """Budgets par minute en vigueur : par appelant (sujet vérifié, clé d'API, ou IP), puis,
+    si CORE_RATELIMIT_TENANT_MULTIPLIER > 0, `<groupe>:tenant` pour l'agrégat d'un tenant."""
+    s = get_settings()
+    budgets = {**_BUDGETS, "share-link": s.core_ratelimit_share_link_per_min}
+    if s.core_ratelimit_tenant_multiplier > 0:
+        budgets |= {
+            g + TENANT_SUFFIX: n * s.core_ratelimit_tenant_multiplier for g, n in budgets.items()
+        }
+    return budgets
 
 
 def ip_bucket(host: str | None) -> str:
@@ -145,11 +163,12 @@ def ip_bucket(host: str | None) -> str:
 # AVANT l'authentification) ne fait confiance qu'à ce registre : un jeton jamais validé est
 # compté sur l'IP, donc varier le jeton ne donne plus de budget neuf, et tous les jetons
 # rafraîchis d'un même utilisateur partagent un budget. Aucune validation ici (pas de JWKS).
-# ponytail: registre par process ; sur un autre réplica, la 1re requête d'un jeton est
-# comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
+# REV-404 : en backend Postgres, le registre est aussi partagé entre réplicas
+# (`rate_limit_verified_tokens`, SHA-256 du jeton seulement) ; le registre mémoire reste le
+# premier niveau, la base n'est lue qu'à son défaut et écrite à la 1re validation par process.
 _VERIFIED_MAX = 10_000
 _VERIFIED_TTL_S = 300.0
-_verified: OrderedDict[str, tuple[str, float]] = OrderedDict()
+_verified: OrderedDict[str, tuple[str, str | None, str | None, float]] = OrderedDict()
 _verified_lock = threading.Lock()
 
 
@@ -157,22 +176,90 @@ def _token_digest(auth_header: str) -> str:
     return hashlib.sha256(auth_header.encode()).hexdigest()
 
 
-def remember_verified_caller(auth_header: str, subject: str) -> None:
-    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user)."""
-    key = _token_digest(auth_header)
+def _remember_locally(
+    key: str, subject: str, tenant_id: str | None, owner: str | None, ttl: float
+) -> None:
     with _verified_lock:
-        _verified[key] = (subject, time.monotonic() + _VERIFIED_TTL_S)
+        _verified[key] = (subject, tenant_id, owner, time.monotonic() + ttl)
         _verified.move_to_end(key)
         while len(_verified) > _VERIFIED_MAX:
             _verified.popitem(last=False)
 
 
-def _verified_subject(auth_header: str) -> str | None:
+def remember_verified_caller(
+    auth_header: str, subject: str, tenant_id: str | None = None, owner: str | None = None
+) -> None:
+    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user). `tenant_id`
+    rattache l'appelant au plafond agrégé de son tenant (Z06). `owner` : créateur d'une clé
+    d'API, dont le budget est AUSSI consommé (sinon N clés = N budgets pour un seul compte).
+    I/O bloquante en backend Postgres (1re validation du jeton par process, REV-404) : jamais
+    sur la boucle."""
+    key = _token_digest(auth_header)
     with _verified_lock:
-        entry = _verified.get(_token_digest(auth_header))
-    if entry is None or entry[1] < time.monotonic():
+        entry = _verified.get(key)
+    known = (
+        entry is not None
+        and entry[3] >= time.monotonic()
+        and entry[:3] == (subject, tenant_id, owner)
+    )
+    _remember_locally(key, subject, tenant_id, owner, _VERIFIED_TTL_S)
+    engine = shared_engine()
+    if known or engine is None:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = 250"))
+            # ponytail: purge des expirés à chaque écriture (une par jeton et par process) ;
+            # index sur expires_at si la table grossit au point de le mesurer.
+            conn.execute(text("DELETE FROM rate_limit_verified_tokens WHERE expires_at < now()"))
+            conn.execute(
+                text(
+                    "INSERT INTO rate_limit_verified_tokens "
+                    "(token_hash, subject, tenant, owner, expires_at) "
+                    "VALUES (:k, :s, :t, :o, now() + make_interval(secs => :ttl)) "
+                    "ON CONFLICT (token_hash) DO UPDATE "
+                    "SET subject = EXCLUDED.subject, tenant = EXCLUDED.tenant, "
+                    "owner = EXCLUDED.owner, expires_at = EXCLUDED.expires_at"
+                ),
+                {"k": key, "s": subject, "t": tenant_id, "o": owner, "ttl": _VERIFIED_TTL_S},
+            )
+    except Exception:
+        logger.warning("ratelimit: registre partagé des jetons indisponible", exc_info=True)
+
+
+def _verified_entry(auth_header: str) -> tuple[str, str | None, str | None] | None:
+    """(sujet, tenant, créateur) d'un jeton déjà validé : registre local, sinon (backend
+    Postgres) registre partagé entre réplicas, avec tenant et créateur (Z06 × REV-404)."""
+    key = _token_digest(auth_header)
+    with _verified_lock:
+        entry = _verified.get(key)
+    if entry is not None and entry[3] >= time.monotonic():
+        return entry[0], entry[1], entry[2]
+    engine = shared_engine()
+    if engine is None:
         return None
-    return entry[0]
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = 250"))
+            row = conn.execute(
+                text(
+                    "SELECT subject, tenant, owner, EXTRACT(EPOCH FROM expires_at - now()) "
+                    "FROM rate_limit_verified_tokens WHERE token_hash = :k AND expires_at > now()"
+                ),
+                {"k": key},
+            ).first()
+    except Exception:
+        logger.warning("ratelimit: registre partagé des jetons indisponible", exc_info=True)
+        return None
+    if row is None:
+        return None
+    _remember_locally(key, row[0], row[1], row[2], float(row[3]))
+    return str(row[0]), row[1], row[2]
+
+
+def _verified_subject(auth_header: str) -> str | None:
+    entry = _verified_entry(auth_header)
+    return entry[0] if entry else None
 
 
 def caller_key(
@@ -243,6 +330,8 @@ def route_group(
         return "tiles"
     if method == "POST" and _ZONAL_RE.match(path):
         return "zonal"
+    if method == "GET" and _CONFIG_READ_RE.match(path):
+        return "config-read"
     if (method == "POST" and _PUBLIC_SUBMIT_RE.match(path)) or (
         method == "GET" and _PUBLIC_SUBMIT_READ_RE.match(path)
     ):
@@ -282,15 +371,12 @@ class RateLimiter:
 
     def __init__(self) -> None:
         self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
-        # REV-299 (b) : seuil share-link réglable (défaut 60/min).
-        self._budgets = {
-            **_BUDGETS,
-            "share-link": get_settings().core_ratelimit_share_link_per_min,
-        }
+        # REV-299 (b) : seuil share-link réglable (défaut 60/min) ; Z06 : plafonds de tenant.
+        self._budgets = effective_budgets()
         self._calls_since_sweep = 0
 
     def _purge(self, bucket: deque[float], now: float) -> None:
-        while bucket and now - bucket[0] > _WINDOW_SECONDS:
+        while bucket and now - bucket[0] > WINDOW_SECONDS:
             bucket.popleft()
 
     def _sweep(self, now: float) -> None:
@@ -323,6 +409,30 @@ class RateLimiter:
             self._sweep(now)
             self._calls_since_sweep = 0
         return allowed
+
+
+def limit_request(
+    limiter: RateLimiter, auth_header: str | None, caller_key_value: str, group: str
+) -> bool:
+    """Budget de l'appelant, puis (Z06) plafond agrégé de son tenant s'il est activé. Seul un
+    appelant vérifié (`user:`) a un tenant connu : l'anonyme ne consomme jamais l'agrégat (un
+    seul anonyme pourrait sinon priver tout le tenant). Un appelant déjà refusé sur son propre
+    budget ne décompte pas l'agrégat : il faut `multiplicateur` appelants pour l'épuiser.
+    Une clé d'API consomme aussi le budget de son créateur : multiplier les clés ne multiplie
+    pas le budget d'un compte."""
+    if not limiter.allow(caller_key_value, group):
+        return False
+    if not auth_header or not caller_key_value.startswith("user:"):
+        return True
+    entry = _verified_entry(auth_header)
+    if entry is None:
+        return True
+    if entry[2] is not None and not limiter.allow(f"user:{entry[2]}", group):
+        return False
+    tenant_group = group + TENANT_SUFFIX
+    if tenant_group not in limiter._budgets or entry[1] is None:
+        return True
+    return limiter.allow(f"tenant:{entry[1]}", tenant_group)
 
 
 # Disjoncteur : après un échec Postgres, on reste en repli local ce nombre de secondes plutôt
@@ -396,7 +506,7 @@ class PgRateLimiter(RateLimiter):
         return time.monotonic() < self._open_until
 
     def _allow_pg(self, key: str, group: str, budget: int) -> bool:
-        window = int(time.time() // _WINDOW_SECONDS)
+        window = int(time.time() // WINDOW_SECONDS)
         key_hash = hashlib.sha256(key.encode()).hexdigest()
         with self._engine.begin() as conn:
             conn.execute(text(f"SET LOCAL statement_timeout = {int(self._timeout_ms)}"))

@@ -15,11 +15,19 @@ import { useItemClient } from "../api/ItemClientProvider";
 import type { ConfigRevisionInfo } from "../api/types";
 import { t } from "../i18n";
 import { formatDateTime } from "../lib/format";
+import { diffJson, type JsonChange } from "../lib/jsonDiff";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import "../i18n/domains/misc";
 
 const formatDate = formatDateTime;
+
+// F04 : une valeur longue (une couche entière) est tronquée ; le chemin suffit à la retrouver.
+function formatValue(v: unknown): string {
+  if (v === undefined) return "—";
+  const s = JSON.stringify(v);
+  return s.length > 120 ? `${s.slice(0, 117)}…` : s;
+}
 
 export function ConfigHistoryPanel({
   pk,
@@ -37,6 +45,12 @@ export function ConfigHistoryPanel({
   const [restoreError, setRestoreError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingVersion, setPendingVersion] = useState<number | null>(null);
+  const [comparison, setComparison] = useState<{
+    version: number;
+    current: number;
+    changes: JsonChange[];
+  } | null>(null);
+  const [compareError, setCompareError] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +89,23 @@ export function ConfigHistoryPanel({
   const latest = revisions?.[0]?.version ?? null;
   const current = currentVersion ?? latest;
 
+  // F04 : comparer est une lecture pure (GET de deux versions), jamais une écriture.
+  async function compare(version: number, against: number) {
+    const getRevision = client.getConfigRevision;
+    if (!getRevision) return;
+    setCompareError(false);
+    try {
+      const [before, after] = await Promise.all([
+        getRevision(pk, version),
+        getRevision(pk, against),
+      ]);
+      setComparison({ version, current: against, changes: diffJson(before, after) });
+    } catch {
+      setComparison(null);
+      setCompareError(true);
+    }
+  }
+
   async function restore(version: number) {
     // Confirmation systématique, sans chercher à savoir si le brouillon est
     // modifié : aucun des cinq éditeurs ne porte de drapeau « sale », et une
@@ -82,6 +113,7 @@ export function ConfigHistoryPanel({
     // (spec SP-23 §3.4).
     setBusy(true);
     setRestoreError(false);
+    setComparison(null);
     try {
       await client.rollbackConfig(pk, version);
       // Une restauration est une écriture, et toute écriture de ce dépôt
@@ -123,6 +155,11 @@ export function ConfigHistoryPanel({
           {t("configHistory.restoreError")}
         </p>
       )}
+      {compareError && (
+        <p role="alert" className="text-sm text-danger">
+          {t("configHistory.compareError")}
+        </p>
+      )}
       {!loadError && revisions !== null && revisions.length === 0 && (
         <p className="text-sm text-ink-2">{t("configHistory.empty")}</p>
       )}
@@ -138,18 +175,62 @@ export function ConfigHistoryPanel({
             {r.version === current ? (
               <span className="text-xs text-ink-2">{t("configHistory.currentLabel")}</span>
             ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setPendingVersion(r.version)}
-              >
-                {t("configHistory.restoreButton")}
-              </Button>
+              <>
+                {client.getConfigRevision && current !== null && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void compare(r.version, current)}
+                  >
+                    {t("configHistory.compareButton")}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setPendingVersion(r.version)}
+                >
+                  {t("configHistory.restoreButton")}
+                </Button>
+              </>
             )}
           </li>
         ))}
       </ul>
+      {comparison && (
+        <section
+          aria-label={t("configHistory.compareHeading", {
+            version: comparison.version,
+            current: comparison.current,
+          })}
+          className="flex flex-col gap-1 rounded border border-rule p-2 text-sm"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-medium">
+              {t("configHistory.compareHeading", {
+                version: comparison.version,
+                current: comparison.current,
+              })}
+            </h3>
+            <Button size="sm" variant="ghost" onClick={() => setComparison(null)}>
+              {t("configHistory.compareClose")}
+            </Button>
+          </div>
+          {comparison.changes.length === 0 ? (
+            <p className="text-ink-2">{t("configHistory.compareEmpty")}</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {comparison.changes.map((c) => (
+                <li key={c.path} className="break-all">
+                  <code>{c.path || "/"}</code> : <span>{formatValue(c.before)}</span> →{" "}
+                  <span>{formatValue(c.after)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <ConfirmDialog
         open={pendingVersion !== null}
         title={t("configHistory.confirmTitle")}

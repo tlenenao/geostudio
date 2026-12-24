@@ -4,11 +4,13 @@ CORE_EXPORT_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête — même patron que app.pipelines.routes)."""
 
 from collections.abc import Callable
+from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import idempotency
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.configs import repository as configs_repo
@@ -17,6 +19,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.export import repository as export_repo
 from app.export.jobs import render_export_task
+from app.export.repository import ExportStatus
 
 # Réutilise le placeholder générique d'app.ingestion.routes (`raise
 # RuntimeError(...)` par défaut, overridé dans app.main quand S3_* est
@@ -26,6 +29,7 @@ from app.export.jobs import render_export_task
 # SP-17a, finding Important task 7, fix round 1).
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
+from app.input_model import InputModel
 from app.items import repository as items_repo
 from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
@@ -37,7 +41,7 @@ from app.users.models import User
 router = APIRouter()
 
 
-class CreateExportRequest(BaseModel):
+class CreateExportRequest(InputModel):
     itemId: str
     format: str
     # ARC-26 / ARC-30 (PDF d'app seulement) : fiche d'une entité, ou atlas.
@@ -55,7 +59,7 @@ class CreateExportResponse(BaseModel):
 
 class ExportJobStatus(BaseModel):
     id: str
-    status: str
+    status: ExportStatus
     resultUrl: str | None
     error: str | None
 
@@ -80,6 +84,8 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
 @router.post("/export", response_model=CreateExportResponse, status_code=202)
 def create_export_route(
     body: CreateExportRequest,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias=idempotency.HEADER, max_length=128),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),
@@ -105,6 +111,18 @@ def create_export_route(
                 ErrorCode.ENTITYID_ATLAS_REQUIRE_AN_APP_WITH_PRINTLAYOUT_ATLAS,
                 "entityId/atlas require an app with printLayout.atlas",
             )
+    # Z04 : réservée après les contrôles d'accès (un rejeu ne contourne pas un droit retiré).
+    claimed, replay = idempotency.begin(
+        session,
+        tenant_id=user.tenant_id,
+        actor_id=user.id,
+        scope="export",
+        raw_key=idempotency_key,
+        request=body.model_dump(mode="json"),
+    )
+    if replay is not None:
+        idempotency.mark_replay(response)
+        return CreateExportResponse(**replay)
     job = export_repo.create_job(
         session,
         tenant_id=user.tenant_id,
@@ -124,12 +142,14 @@ def create_export_route(
         object_id=job.id,
         payload={"itemId": body.itemId, "format": body.format, "scope": scope},
     )
+    idempotency.record(session, claimed, {"jobId": job.id})
     # Commit avant de déférer : même raison que run_pipeline_route.
     session.commit()
     try:
         defer_task(job.id, user.tenant_id)
     except HTTPException:  # 503 : file indisponible, le job n'est pas laissé orphelin
         export_repo.mark_enqueue_failed(session, job_id=job.id)
+        idempotency.release(session, claimed)  # le rejeu doit créer un job neuf
         session.commit()
         raise
     return CreateExportResponse(jobId=job.id)
@@ -152,7 +172,9 @@ def get_export_job_route(
     result_url = None
     if job.status == "done" and job.result_key:
         result_url = generate_presigned_get_url(s3, bucket=bucket, key=job.result_key)
-    return ExportJobStatus(id=job.id, status=job.status, resultUrl=result_url, error=job.error)
+    return ExportJobStatus(
+        id=job.id, status=cast(ExportStatus, job.status), resultUrl=result_url, error=job.error
+    )
 
 
 @router.post("/export/jobs/{job_id}/cancel", response_model=ExportJobStatus)
@@ -169,7 +191,9 @@ def cancel_export_job_route(
     ):
         raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     if job.status in ("cancelled", "cancel_requested"):
-        return ExportJobStatus(id=job.id, status=job.status, resultUrl=None, error=job.error)
+        return ExportJobStatus(
+            id=job.id, status=cast(ExportStatus, job.status), resultUrl=None, error=job.error
+        )
     new_status = export_repo.request_cancel(session, job_id=job_id)
     if new_status is None:
         raise ApiError(
@@ -186,4 +210,6 @@ def cancel_export_job_route(
         payload={"status": new_status},
     )
     session.commit()
-    return ExportJobStatus(id=job.id, status=new_status, resultUrl=None, error=None)
+    return ExportJobStatus(
+        id=job.id, status=cast(ExportStatus, new_status), resultUrl=None, error=None
+    )

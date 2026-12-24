@@ -5,7 +5,7 @@ par requête : cf. design §3.2 et ce plan, Global Constraints)."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import croniter
@@ -16,18 +16,20 @@ from sqlalchemy.orm import Session
 from app.analytics.sql_sandbox import SqlSandboxError
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.collections.deps import get_ddl_applier, get_introspector
 from app.collections.introspection import Introspector
 from app.collections.provisioning import create_empty_collection
-from app.collections.routes import get_ddl_applier, get_introspector
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelinePayload
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.pipelines import repository as pipelines_repo
+from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.models import PipelineRun
 from app.pipelines.ops.contracts import ops_catalog
 from app.pipelines.runtime import (
-    PipelineRuntimeError,
     describe_pipeline_output,
     preview_pipeline,
 )
@@ -62,7 +64,7 @@ class RunResponse(BaseModel):
     runId: str
 
 
-class RunRequest(BaseModel):
+class RunRequest(InputModel):
     """Corps optionnel de POST /pipelines/{id}/run et /trigger (ARC-K2/F3).
 
     Les `params` sont conservés EN CLAIR dans pipeline_runs et l'audit : n'y mettez
@@ -71,14 +73,27 @@ class RunRequest(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+# REV-464 : statuts écrits sur pipeline_runs (défaut `queued`, transitions de repository/jobs).
+PipelineRunStatus = Literal[
+    "queued",
+    "running",
+    "succeeded",
+    "succeeded_with_rejects",
+    "failed",
+    "cancel_requested",
+    "cancelled",
+    "retrying",
+]
+
+
 class RunStatus(BaseModel):
     id: str
-    status: str
+    status: PipelineRunStatus
     startedAt: str | None
     finishedAt: str | None
     error: str | None
-    nodeStats: dict
-    params: dict | None = None
+    nodeStats: dict[str, Any]
+    params: dict[str, Any] | None = None
     attempt: int = 1
     nextRetryAt: str | None = None
     resumeOf: str | None = None
@@ -100,7 +115,7 @@ class WebhookTokenSummary(BaseModel):
     lastUsedAt: str | None
 
 
-class PipelinePreviewRequest(BaseModel):
+class PipelinePreviewRequest(InputModel):
     pipeline: PipelinePayload | None = None
     # Valeurs de `{{param.x}}` pour l'aperçu (défauts déclarés sinon).
     params: dict[str, Any] | None = None
@@ -117,7 +132,7 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
 
 
 @router.get("/pipelines/ops")
-def get_pipeline_ops(user: User = Depends(get_current_user)) -> dict:
+def get_pipeline_ops(user: User = Depends(get_current_user)) -> dict[str, Any]:
     return ops_catalog()
 
 
@@ -152,7 +167,7 @@ def get_pipeline_next_run(
     return NextRunResponse(nextRun=next_tick.isoformat(), scheduleSuspended=suspended)
 
 
-class RetryRequest(BaseModel):
+class RetryRequest(InputModel):
     # True : rejoue tout depuis le début (« Rejouer ») ; False : reprend au nœud en échec.
     fromStart: bool = False
 
@@ -199,7 +214,7 @@ def _shows_lake_lag(session: Session, user: User) -> bool:
     return has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
 
 
-def _node_stats_for(node_stats: dict, show_lag: bool) -> dict:
+def _node_stats_for(node_stats: dict[str, Any], show_lag: bool) -> dict[str, Any]:
     """DATA-03 (revue T19) : `lakeLagBytes` est persisté dans node_stats quand un
     exploitant lance le run ; il n'est rendu qu'à un LECTEUR exploitant
     (`settings.instance.manage`), comme sur /aggregate."""
@@ -211,10 +226,11 @@ def _node_stats_for(node_stats: dict, show_lag: bool) -> dict:
     }
 
 
-def _run_status(r, *, show_lag: bool) -> RunStatus:
+def _run_status(r: PipelineRun, *, show_lag: bool) -> RunStatus:
     return RunStatus(
         id=r.id,
-        status=r.status,
+        # Colonne texte ; ses valeurs sont celles du Literal (REV-464), revalidées par pydantic.
+        status=cast(PipelineRunStatus, r.status),
         startedAt=iso_utc(r.started_at),
         finishedAt=iso_utc(r.finished_at),
         error=r.error,
@@ -346,8 +362,12 @@ def _preview_kwargs(session: Session, user: User) -> dict[str, Any]:
 
 
 def _run_preview(
-    session: Session, user: User, payload: PipelinePayload, up_to: str, params: dict | None
-) -> list[dict]:
+    session: Session,
+    user: User,
+    payload: PipelinePayload,
+    up_to: str,
+    params: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
     try:
         return preview_pipeline(
             **_preview_kwargs(session, user), payload=payload, up_to=up_to, params=params
@@ -386,7 +406,7 @@ _GEOM_MULTI = {
 _RESERVED_TARGET_COLUMNS = {"geometry", "id", "tenant_id", "geom"}
 
 
-class TargetCollectionRequest(BaseModel):
+class TargetCollectionRequest(InputModel):
     title: str = Field(min_length=1, max_length=200)
     pipeline: PipelinePayload
     writerNodeId: str
@@ -411,7 +431,7 @@ def create_pipeline_target_collection_route(
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
     introspect: Introspector = Depends(get_introspector),
-    apply_ddl: Callable = Depends(get_ddl_applier),
+    apply_ddl: Callable[..., Any] = Depends(get_ddl_applier),
 ) -> TargetCollectionCreated:
     """AUD-088 F2 : crée une collection vide au schéma du flux qui alimente un writer."""
     pred = next((e.from_ for e in body.pipeline.edges if e.to == body.writerNodeId), None)
@@ -460,7 +480,7 @@ def create_pipeline_target_collection_route(
     return TargetCollectionCreated(collectionId=target.id)
 
 
-class PipelineDraftPreviewRequest(BaseModel):
+class PipelineDraftPreviewRequest(InputModel):
     pipeline: PipelinePayload
     params: dict[str, Any] | None = None
 
@@ -474,7 +494,7 @@ def preview_unsaved_pipeline_route(
     upTo: str = Query(...),
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """AUD-009 : aperçu d'un pipeline jamais enregistré (pas encore d'item). Même porte que
     la création d'un pipeline ; les lectures restent soumises à can() nœud par nœud."""
     return _run_preview(session, user, body.pipeline, upTo, body.params)
@@ -487,7 +507,7 @@ def preview_pipeline_route(
     body: PipelinePreviewRequest | None = None,
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     require_pipeline_access(session, user=user, item_id=item_id, action="write")
     config = require_pipeline_config(session, item_id)
     payload = body.pipeline if body and body.pipeline is not None else config.config.pipeline

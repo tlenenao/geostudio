@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -151,6 +152,141 @@ def cmd_status(c: Ctx) -> int:
         c.say(f"{r['route']} [{r['family']}] : {r['state']} | {dims} | réserve {r['reserve']:.0%} | "
               f"remise dans {r['hours_to_reset']} h | pression {r['pressure']} | ok/échec {r['ok']}/{r['fail']} | précision {prec}")
     c.say(f"file : {doc['queue']} job(s) ; constats : {doc['findings']} dont {pending} publiable(s) non jugé(s)")
+    return 0
+
+
+# -- report (G01: dry-run observation, G02's publication criterion) -------------------
+OBSERVATION_DAYS, MIN_JUDGED, MIN_ACCEPT_RATE = 7, 20, 0.5
+_DECISIONS = {"publish": "ouvrir la publication : gh variable set GSLLM_PUBLISH --body true",
+              "adjust_panel": "précision < 50 % : ajuster le panel avant toute publication",
+              "insufficient_sample": f"moins de {MIN_JUDGED} constats jugés : continuer à juger",
+              "observation_in_progress": f"moins de {OBSERVATION_DAYS} jours observés : continuer le dry-run"}
+
+
+def _report_doc(st: dict, providers: dict, now: float) -> dict:
+    calls: dict[str, dict[str, int]] = {}
+    for key, s in _perf(st.get("perf.json")).items():
+        row = calls.setdefault(key.split("/", 1)[0], {"ok": 0, "fail": 0})
+        row["ok"], row["fail"] = row["ok"] + s["ok"], row["fail"] + s["fail"]
+    usage = (st.get("ledger.json") or {}).get("usage")
+    called = {k.split("/", 1)[0] for k in (usage if isinstance(usage, dict) else {})}
+    called |= {pid for pid, r in calls.items() if r["ok"] + r["fail"]}
+    # Zero cost, structurally: every provider ever called is enabled and behind an economic gate.
+    # ponytail: the providers' billing consoles stay the proof; this only catches a paid route by construction.
+    violations = sorted(pid for pid in called if pid not in providers or not providers[pid].enabled
+                        or not providers[pid].requires_env_true)
+    everything = [e for e in (st.get("findings.json") or {}).values() if isinstance(e, dict)]
+    judged = [e for e in everything if not _is_triage(e) and e.get("human") in ("accepted", "rejected")]
+    accepted = sum(1 for e in judged if e["human"] == "accepted")
+    seen = [e["first_seen"] for e in everything if type(e.get("first_seen")) in (int, float)]
+    days = round((now - min(seen)) / 86400, 1) if seen else 0.0
+    rate = round(accepted / len(judged), 3) if judged else None
+    decision = ("observation_in_progress" if days < OBSERVATION_DAYS else "insufficient_sample"
+                if len(judged) < MIN_JUDGED else "publish" if accepted / len(judged) >= MIN_ACCEPT_RATE
+                else "adjust_panel")
+    return {"observed_days": days, "calls": calls, "judged": len(judged), "accepted": accepted, "accept_rate": rate,
+            "decision": decision, "cost_violations": violations, "coverage": _coverage_doc(st.get("coverage.json"))}
+
+
+def _coverage_doc(coverage) -> dict:
+    """G04: audited (module, theme) pairs of the closed catalogue; off-catalogue keys and triage are ignored."""
+    rules, cov = load_rules(), coverage if isinstance(coverage, dict) else {}
+    modules = {}
+    for m in rules.modules:
+        seen = [v for t in rules.themes if type(v := cov.get(f"{m}|{t}")) in (int, float) and math.isfinite(v)]
+        modules[m] = {"audited": len(seen), "last": max(seen, default=None)}
+    return {"pairs": len(rules.modules) * len(rules.themes), "themes": len(rules.themes),
+            "audited": sum(r["audited"] for r in modules.values()), "modules": modules}
+
+
+def cmd_report(c: Ctx) -> int:
+    doc = _report_doc(_state(c), _providers(c), c.clock())
+    rate, violations = doc["accept_rate"], doc["cost_violations"]
+    if c.args.json:
+        c.say(json.dumps(doc, ensure_ascii=False, indent=2))
+    else:
+        c.say(f"observation : {doc['observed_days']} jour(s) (premier constat)")
+        c.say(*(clean(f"{pid} : {r['ok']} ok / {r['fail']} échec") for pid, r in sorted(doc["calls"].items())))
+        c.say(f"constats acceptés : {doc['accepted']}/{doc['judged']}" + ("" if rate is None else f" ({rate:.0%})"))
+        c.say(f"décision : {_DECISIONS[doc['decision']]}")
+        cov = doc["coverage"]
+        c.say(f"couverture : {cov['audited']}/{cov['pairs']} paires module × thème auditées ; jamais : "
+              + (", ".join(m for m, r in cov["modules"].items() if not r["audited"]) or "aucun module"))
+        c.say("coût zéro : " + ("toutes les routes appelées sont derrière une porte économique" if not violations
+                                else "VIOLATION, fournisseur(s) sans porte économique : " + clean(", ".join(violations))))
+    return 1 if violations else 0
+
+
+# -- dashboard (G03: Markdown page generated into docs/, from the state only) ---------
+def _cell(text) -> str:
+    """Untrusted text in a Markdown table cell: defanged, one line, pipes escaped."""
+    return " ".join(defang(str(text), max_chars=100, allowed_hosts=()).split()).replace("|", "\\|")
+
+
+def _day(ts) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d") if type(ts) in (int, float) else "-"
+
+
+def cmd_dashboard(c: Ctx) -> int:
+    st, providers, now = _state(c), _providers(c), c.clock()
+    ledger, perf = Ledger(st.get("ledger.json"), clock=c.clock), _perf(st.get("perf.json"))
+    # Empty env: the page must not depend on where it is generated (keys, consent, gates live in CI).
+    router = Router(providers, ledger, {}, perf, clock=c.clock)
+    lines = [f"# Tableau de bord gsllm — {datetime.fromtimestamp(now, timezone.utc):%Y-%m-%d %H:%M} UTC", "",
+             ("> Page générée par `python3 -m gsllm --state <état> dashboard --out <page>` (ADR 0041, runbook "
+              "`docs/runbooks/gsllm.md`) depuis la branche `automation/state` : ne pas éditer à la main. "
+              "L'état d'une route ne lit que le registre ; clés, consentement et portes se lisent avec `status` en CI."),
+             "", "## Quotas", "",
+             "| Route | Famille | Utilisé / limite | Remise dans | Appels | Précision | État |",
+             "|---|---|---|---|---|---|---|"]
+    for p in providers.values():
+        for m in p.models:
+            r = Route(p, m)
+            s = perf.get(r.key, dict.fromkeys(PERF_FIELDS, 0))
+            judged = s["accepted"] + s["rejected"]
+            dims = ", ".join(f"{d} {ledger.used(r.key, d, p.reset_hour_utc)}/{v}" for d, v in m.limits.items())
+            hours = round((ledger.window("rpd", p.reset_hour_utc, now)[1] - now) / 3600, 1)
+            state = "désactivé" if not p.enabled else router.quota_issue(r) or "disponible"
+            prec = "-" if not judged else f"{s['accepted'] / judged:.0%}".replace("%", " %")
+            lines.append(f"| {_cell(r.key)} | {_cell(m.family)} | {dims} | {hours} h | {s['ok']} ok / {s['fail']} échec "
+                         f"| {prec} | {_cell(state)} |")
+    rep = _report_doc(st, providers, now)
+    rate = "-" if rep["accept_rate"] is None else f"{rep['accept_rate']:.0%}".replace("%", " %")
+    jobs = (st.get("queue.json") or {}).get("jobs")
+    lines += ["", "## Bilan du dry-run", "",
+              f"- observation : {rep['observed_days']} jour(s) depuis le premier constat",
+              *(f"- {_cell(pid)} : {r['ok']} ok / {r['fail']} échec" for pid, r in sorted(rep["calls"].items())),
+              f"- constats acceptés : {rep['accepted']}/{rep['judged']} ({rate})",
+              f"- décision : {_DECISIONS[rep['decision']]}",
+              "- coût zéro : " + ("toutes les routes appelées sont derrière une porte économique"
+                                  if not rep["cost_violations"] else
+                                  "VIOLATION, " + _cell(", ".join(rep["cost_violations"]))),
+              f"- file : {len(jobs) if isinstance(jobs, list) else 0} job(s)"]
+    cov = rep["coverage"]
+    lines += ["", "## Couverture des audits", "",
+              f"{cov['audited']}/{cov['pairs']} paires module × thème auditées au moins une fois.", "",
+              "| Module | Thèmes audités | Dernier audit |", "|---|---|---|"]
+    lines += [f"| {m} | {r['audited']}/{cov['themes']} | {_day(r['last'])} |" for m, r in cov["modules"].items()]
+    store = {fp: e for fp, e in (st.get("findings.json") or {}).items() if isinstance(e, dict) and _FP.match(fp)}
+    kept = [(fp, e) for fp, e in store.items() if not _is_triage(e)]
+    counts: dict[str, int] = {}
+    for _, e in kept:
+        counts[_cell(e.get("status"))] = counts.get(_cell(e.get("status")), 0) + 1
+    # ADR 0041: docs/ is a publication channel, so only the verified survivor or a human verdict is listed.
+    listed = sorted(((fp, e) for fp, e in kept if e.get("status") in PUBLISHABLE or e.get("human") is not None),
+                    key=lambda x: (x[1].get("first_seen") if type(x[1].get("first_seen")) in (int, float) else 0, x[0]))
+    lines += ["", "## Constats", "",
+              "Par statut : " + (", ".join(f"{k} : {v}" for k, v in sorted(counts.items())) or "aucun")
+              + f" ; triage : {len(store) - len(kept)} (jamais publiable, non listé) ; "
+              + f"non vérifiés : {len(kept) - len(listed)} (comptés, non listés).",
+              "Chaque affirmation est une sortie de modèle non fiable (texte neutralisé) : une hypothèse à reproduire.",
+              "", "| Empreinte | Statut | Jugement | Vu le | Affirmation |", "|---|---|---|---|---|"]
+    lines += [f"| {fp} | {_cell(e.get('status'))} | {_cell(e.get('human') or '-')} | {_day(e.get('first_seen'))} "
+              f"| {_cell(_claim(e))} |" for fp, e in listed]
+    out = Path(c.args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(clean(ln) + "\n" for ln in lines), encoding="utf-8")
+    c.say(f"dashboard : {len(listed)} constat(s) -> {out}")
     return 0
 
 
@@ -298,7 +434,8 @@ def cmd_tick(c: Ctx) -> int:
                 continue
         tick = Tick(queue=queue, coverage=coverage, modules=() if c.args.no_rotation else rules.modules,
                     themes=rules.themes, is_runnable=routable(router), max_seconds=c.args.max_seconds,
-                    max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint)
+                    max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint,
+                    idle_jobs=c.args.idle_jobs, min_age=c.args.rotation_min_age_hours * 3600)
         tick.run()
     finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
         verdicts = tick.report.verdicts if tick is not None else []
@@ -461,10 +598,17 @@ def _common(defaults: bool) -> argparse.ArgumentParser:
     return p
 
 
-def _positive(v: str) -> int:
+def _positive(v: str, floor: int = 1) -> int:
     n = int(v)
-    if n < 1:
-        raise argparse.ArgumentTypeError("entier >= 1 attendu")
+    if n < floor:
+        raise argparse.ArgumentTypeError(f"entier >= {floor} attendu")
+    return n
+
+
+def _non_negative(v: str) -> float:
+    n = float(v)
+    if not math.isfinite(n) or n < 0:
+        raise argparse.ArgumentTypeError("nombre fini >= 0 attendu")
     return n
 
 
@@ -479,6 +623,8 @@ def _parser() -> argparse.ArgumentParser:
         return p
 
     add(sub, "status", cmd_status).add_argument("--json", action="store_true")
+    add(sub, "report", cmd_report).add_argument("--json", action="store_true")
+    add(sub, "dashboard", cmd_dashboard).add_argument("--out", required=True, help="page Markdown générée")
     prov = sub.add_parser("providers").add_subparsers(dest="sub", required=True)
     add(prov, "check", cmd_providers_check).add_argument("--live", action="store_true")
     add(prov, "sync", cmd_providers_sync).add_argument("id")
@@ -495,6 +641,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--bot-login", default="app/github-actions", help="auteur des issues du bot, jamais trié")
     p.add_argument("--max-seconds", type=_positive, default=1500)
     p.add_argument("--max-jobs", type=_positive, default=12)
+    p.add_argument("--idle-jobs", type=lambda v: _positive(v, 0), default=2,
+                   help="file vide : au plus N audits de rotation par tick (cadence adaptative)")
+    p.add_argument("--rotation-min-age-hours", type=_non_negative, default=24.0,
+                   help="un couple module|thème audité depuis moins de N heures n'est pas réaudité")
     p.add_argument("--no-rotation", action="store_true",
                    help="aucun audit de rotation : seuls les jobs en file tournent (revue de PR)")
     fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)

@@ -40,3 +40,15 @@ test("un titre absent du fichier échoue (quarantaine orpheline)", () => {
   const [v] = quarantineViolations([entry({ title: "renommé" })], opts("2026-12-06"));
   assert.match(v, /titre introuvable/);
 });
+
+test("une date impossible échoue au lieu de ne jamais expirer", () => {
+  for (const since of ["2026-13-45", "2026-02-30"]) {
+    const [v] = quarantineViolations([entry({ since })], opts("2026-12-06"));
+    assert.match(v, /since invalide/);
+  }
+});
+
+test("une date future échoue (elle repousserait l'expiration)", () => {
+  const [v] = quarantineViolations([entry({ since: "2027-06-01" })], opts("2026-12-06"));
+  assert.match(v, /dans le futur/);
+});

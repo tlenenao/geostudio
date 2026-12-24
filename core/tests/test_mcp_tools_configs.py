@@ -1,60 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 
-import pytest
-from fastapi.testclient import TestClient
-
-from app import db
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
-from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.items import repository as items_repo
-from app.main import create_app
-from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def app_client(core_db, monkeypatch, tmp_path):
-    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
-    # l'app partagent la même base de test (core_db).
-    db_url = core_db
-    monkeypatch.setenv("DATABASE_URL", db_url)
-    engine = make_engine(db_url)
-    init_db(engine)
-    Session = make_session_factory(engine)
-
-    with Session() as setup_session:
-        tenant = get_or_create_default_tenant(setup_session)
-        # CORE_AUTH_MODE=mock always resolves this exact identity (see
-        # app/auth/dependency.py's mock branch and MockTokenVerifier).
-        mock_user = get_or_create_user(
-            setup_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-        )
-        setup_session.commit()
-
-    app = create_app()
-
-    def override_session():
-        with request_scoped_session(Session) as session:
-            yield session
-
-    app.dependency_overrides[db.get_session] = override_session
-
-    test_client = TestClient(app, base_url="http://localhost:8200")
-    test_client.session_factory = Session  # type: ignore[attr-defined]
-    test_client.tenant = tenant  # type: ignore[attr-defined]
-    test_client.mock_user = mock_user  # type: ignore[attr-defined]
-    yield test_client
-    engine.dispose()
 
 
 def call_tool(test_client, name: str, arguments: dict) -> dict:
@@ -119,19 +69,6 @@ def call_tool_raw(test_client, name: str, arguments: dict) -> dict:
     body_line = next(line for line in call_response.text.splitlines() if line.startswith("data: "))
     payload = json.loads(body_line.removeprefix("data: "))
     return payload["result"]
-
-
-def _seed_item(test_client, *, owner_id, title="Item") -> str:
-    with test_client.session_factory() as session:
-        item = items_repo.create_item(
-            session,
-            tenant_id=test_client.tenant.id,
-            owner_id=owner_id,
-            resource_type="app",
-            title=title,
-        )
-        session.commit()
-        return item.id
 
 
 def _config_body(widget="map") -> dict:
@@ -331,3 +268,29 @@ def test_save_app_config_rejects_map_item_id_that_is_not_a_map(app_client):
         )
 
     assert "mapItemId" in error_text
+
+
+def test_get_app_config_exposes_the_implicit_page(app_client):
+    """REV-488 : sans `pages`, le `layout` racine EST la page implicite « page-1 » du shell."""
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    with app_client:
+        result = call_tool(app_client, "get_app_config", {"itemId": item_id})
+    assert result["effectivePages"] == [
+        {"id": "page-1", "name": "Page 1", "implicit": True, "layoutPath": "config.layout"}
+    ]
+
+
+def test_get_app_config_lists_explicit_pages(app_client):
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    layout = _config_body()["layout"]
+    body = {**_config_body(), "pages": [{"id": "p1", "name": "A", "layout": layout}]}
+    with app_client:
+        call_tool(
+            app_client,
+            "save_app_config",
+            {"itemId": item_id, "config": body, "expectedVersion": 1},
+        )
+        result = call_tool(app_client, "get_app_config", {"itemId": item_id})
+    assert result["effectivePages"] == [
+        {"id": "p1", "name": "A", "implicit": False, "layoutPath": "config.pages[0].layout"}
+    ]

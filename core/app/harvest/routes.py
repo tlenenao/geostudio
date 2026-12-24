@@ -16,6 +16,7 @@ from app.analytics.aggregate import (
 from app.analytics.duckdb_conn import open_spatial_connection
 from app.analytics.export import (
     EXPORT_MEDIA_TYPES,
+    NoGeometryToTileError,
     export_filename,
     features_to_format,
     rows_to_format,
@@ -27,7 +28,7 @@ from app.configs import repository as configs_repo
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, ValidationHTTPException
-from app.features.routes import EXPORT_ITEMS_CAP as _EXPORT_ITEMS_CAP
+from app.features.analytics_routes import EXPORT_ITEMS_CAP as _EXPORT_ITEMS_CAP
 from app.filter_values import fold_query_filters
 from app.harvest import live_query
 from app.harvest import repository as repo
@@ -36,7 +37,7 @@ from app.harvest.egress import EgressBlockedError, build_guarded_client
 from app.harvest.jobs import run_harvest_task
 from app.harvest.schemas import HarvestSourceCreate, HarvestSourcePatch
 from app.items import repository as items_repo
-from app.jobs.enqueue import enqueue
+from app.jobs.enqueue import check_backpressure, enqueue
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import can, decide
@@ -438,6 +439,7 @@ def run_source(
         raise ApiError(
             409, ErrorCode.HARVEST_SOURCE_IS_ALREADY_RUNNING, "harvest source is already running"
         )
+    check_backpressure(run_harvest_task)  # avant l'audit « run » : rien d'engagé sur 503
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -637,7 +639,11 @@ def export_dataset_arcgis_aggregate(
     )
 
 
-_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
+_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb", "pmtiles"}
+# E06 : aucun job côté ArcGIS, le tuilage PMTiles (~0,8 s / 1 000 entités) se fait dans
+# la requête ; plafond synchrone bas (~4 s) au lieu des 100 000 du plafond général.
+# ponytail: plafond fixe ; passer par un job (comme l'export de collection) si besoin.
+_ARCGIS_PMTILES_SYNC_MAX = 5_000
 
 
 @router.get("/datasets/{item_id}/arcgis/export/items")
@@ -667,6 +673,7 @@ def export_dataset_arcgis_items(
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
     filters = {**filters, **_dataset_filters(session, item_id)}  # DATA-13
 
+    cap = _ARCGIS_PMTILES_SYNC_MAX if format == "pmtiles" else _EXPORT_ITEMS_CAP
     features: list[dict] = []
     offset = 0
     limit = _MAX_LIMIT
@@ -678,7 +685,7 @@ def export_dataset_arcgis_items(
             raw = live_query.fetch_query(client, external_url, params)
             page_features = raw.get("features", []) if isinstance(raw, dict) else []
             features.extend(page_features)
-            if len(features) > _EXPORT_ITEMS_CAP:
+            if len(features) > cap:
                 raise ApiError(
                     413,
                     ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
@@ -721,7 +728,12 @@ def export_dataset_arcgis_items(
         finally:
             conn.close()
     else:
-        content = features_to_format(features, format=format)
+        try:
+            content = features_to_format(features, format=format)
+        except NoGeometryToTileError as exc:
+            raise ValidationHTTPException(
+                [{"field": "format", "code": "no_geometry", "message": str(exc)}], status_code=422
+            ) from exc
     item = items_repo.get_item(session, tenant_id=user.tenant_id, item_id=item_id)
     filename = export_filename(item.title if item else item_id, format=format)
     write_audit(

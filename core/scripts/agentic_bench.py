@@ -7,6 +7,7 @@ droits d'un utilisateur, puis l'état de la base est vérifié.
   # mode réel, sur une base préparée par `alembic upgrade head` :
   BENCH_DATABASE_URL=postgresql+psycopg://… BENCH_LLM_API_URL=http://…/v1/chat/completions \\
   BENCH_LLM_MODEL=… [BENCH_LLM_API_KEY=…] [BENCH_LLM_ALLOW_PRIVATE=1 : vLLM privé] \\
+  [BENCH_LLM_PROVIDER=openai|anthropic|mistral|ollama : protocole, défaut openai] \\
   PYTHONPATH=. uv run python scripts/agentic_bench.py \\
       --label vllm-qwen --json $SCRATCH/bench-vllm.json --floor 0.85
   # comparaison de deux runs (porte « ≥ 85 % sur 2 fournisseurs ») :
@@ -14,22 +15,26 @@ droits d'un utilisateur, puis l'état de la base est vérifié.
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import re
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+from mcp.types import TextContent
 from sqlalchemy import select, text
 
 from app.copilot.egress import build_guarded_async_client
-from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider, ToolCall
-from app.copilot.mcp_loopback import McpLoopbackSession
+from app.copilot.llm_provider import _NATIVE, LLMProvider, LLMTurn, ToolCall
+from app.copilot.mcp_loopback import McpLoopbackSession, ToolCallResult
 from scripts import agentic_checks
 
 ROOT = Path(__file__).resolve().parents[1] / "evals" / "agentic"
@@ -213,6 +218,39 @@ def reset_and_seed(session_factory) -> dict[str, str]:
     }
 
 
+class SdkMcpSession:
+    """X08 : même interface que `McpLoopbackSession`, mais par le client MCP **officiel** (SDK
+    `mcp`, celui des agents tiers) : négociation de version (le client maison fige
+    2025-06-18), modèles `Tool`/`CallToolResult` stricts, terminaison de session (DELETE)."""
+
+    def __init__(self, session: ClientSession):
+        self._session = session
+
+    async def list_tools(self) -> list[dict[str, Any]]:
+        listed = await self._session.list_tools()
+        return [t.model_dump(by_alias=True, exclude_none=True) for t in listed.tools]
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolCallResult:
+        result = await self._session.call_tool(name, arguments)
+        first = result.content[0] if result.content else None
+        text = first.text if isinstance(first, TextContent) else ""
+        return ToolCallResult(text=text, is_error=result.isError)
+
+
+@contextlib.asynccontextmanager
+async def open_sdk_session(http: httpx.AsyncClient) -> AsyncIterator[SdkMcpSession]:
+    url = str(http.base_url.join("/mcp"))
+    async with streamable_http_client(url, http_client=http) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            yield SdkMcpSession(session)
+
+
+@contextlib.asynccontextmanager
+async def open_loopback_session(http: httpx.AsyncClient) -> AsyncIterator[McpLoopbackSession]:
+    yield McpLoopbackSession("bench", http_client=http)
+
+
 async def run_task(
     task: dict,
     provider: LLMProvider,
@@ -221,9 +259,14 @@ async def run_task(
     session_factory,
     seeds: dict[str, str],
     verify_outputs: bool = False,
+    open_mcp: Callable[[httpx.AsyncClient], Any] = open_loopback_session,
 ) -> TaskResult:
+    async with open_mcp(http) as mcp:
+        return await _run_task(task, provider, mcp, session_factory, seeds, verify_outputs)
+
+
+async def _run_task(task, provider, mcp, session_factory, seeds, verify_outputs) -> TaskResult:
     started = time.monotonic()
-    mcp = McpLoopbackSession("bench", http_client=http)
     tools = await mcp.list_tools()
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM},
@@ -283,6 +326,7 @@ async def run_bench(
     *,
     database_url: str,
     extra_env: dict[str, str] | None = None,
+    open_mcp: Callable[[httpx.AsyncClient], Any] = open_loopback_session,
 ) -> list[TaskResult]:
     assert_disposable_database(database_url)
     saved = {k: os.environ.get(k) for k in _ENV_KEYS}
@@ -332,6 +376,7 @@ async def run_bench(
                 # aucun contournement de la garde d'egress : rien ne sort du process)
                 transport=httpx.ASGITransport(app=app),
                 base_url="http://localhost:8200",
+                headers={"Authorization": "Bearer bench"},  # client SDK : pas d'en-tête par appel
                 timeout=60,
             ) as http:
                 for task in tasks:
@@ -346,6 +391,7 @@ async def run_bench(
                                 session_factory=session_factory,
                                 seeds=seeds,
                                 verify_outputs=isinstance(provider, ScriptedProvider),
+                                open_mcp=open_mcp,
                             )
                         )
                     except Exception as exc:  # une tâche qui plante échoue, le banc continue
@@ -382,7 +428,11 @@ def live_env() -> dict[str, str]:
 
 def _live_factory() -> Callable[[dict, dict], LLMProvider]:
     timeout = float(os.environ.get("BENCH_LLM_TIMEOUT", "180"))
-    provider = OpenAICompatibleLLMProvider(
+    # P19 : protocole natif (REV-542) comme CORE_LLM_PROVIDER ; défaut compatible OpenAI.
+    kind = os.environ.get("BENCH_LLM_PROVIDER") or "openai"
+    if kind not in _NATIVE:
+        raise SystemExit(f"BENCH_LLM_PROVIDER inconnu : {kind!r} (attendu : {sorted(_NATIVE)})")
+    provider = _NATIVE[kind](
         api_url=os.environ["BENCH_LLM_API_URL"],
         api_key=os.environ.get("BENCH_LLM_API_KEY", ""),
         model=os.environ["BENCH_LLM_MODEL"],

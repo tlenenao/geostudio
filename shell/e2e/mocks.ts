@@ -945,6 +945,23 @@ export async function mockCore(page: Page) {
     ]);
   });
 
+  // F04 : contenu d'une version, pour la comparaison (version 1 / 2 d'item "1").
+  await page.route("https://core.test/**/configs/*/revisions/*", async (route) => {
+    const version = Number(route.request().url().split("/").pop());
+    await fulfillTyped(
+      route,
+      "/v1/configs/{config_id}/revisions/{version}",
+      "get",
+      configRead({
+        id: "cfg-1",
+        itemId: "1",
+        kind: "app",
+        version,
+        config: version === 1 ? APP_CONFIG_V1 : APP_CONFIG_V2,
+      }),
+    );
+  });
+
   await page.route("https://core.test/**/configs/*/rollback", async (route) => {
     const body = await route.request().postDataJSON();
     if (body?.version === 1) rolledBackToVersion1 = true;
@@ -1365,7 +1382,7 @@ export async function mockWowStarter(
   const DASH_ITEM = {
     ...MAP_ITEM,
     pk: "dash-wow",
-    resourceType: "dashboard",
+    resourceType: "dashboard" as const,
     title: "Chantiers — tableau de bord",
   };
   const DASH_CONFIG: ConfigInput = {
@@ -1445,6 +1462,7 @@ export async function mockWowStarter(
       edges: [],
       hiddenCount: 0,
       sharingChecked: true,
+      renderedDependencies: [],
       truncated: false,
       issues:
         opts.fixed && opts.fixed.count > 0
@@ -1544,9 +1562,16 @@ export async function mockCopilotTurn(
 ): Promise<void> {
   await page.route("https://core.test/v1/copilot/turn/stream", async (route) => {
     const { message } = route.request().postDataJSON() as { message: string };
+    const result = reply(message);
+    // REV-543 : le texte arrive aussi mot à mot (`token`), avant le résultat qui le remplace.
+    const tokens = String(result.reply ?? "")
+      .split(/(?<= )/)
+      .map((text) => `event: token\ndata: ${JSON.stringify({ text })}\n\n`)
+      .join("");
     const body =
       'event: step\ndata: {"tool":"search_catalog"}\n\n' +
-      `event: result\ndata: ${JSON.stringify(reply(message))}\n\n`;
+      tokens +
+      `event: result\ndata: ${JSON.stringify(result)}\n\n`;
     await fulfillRaw(route, { status: 200, contentType: "text/event-stream", body });
   });
 }

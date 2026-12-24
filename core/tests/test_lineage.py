@@ -420,3 +420,49 @@ def test_walk_honours_max_depth_and_allowed():
     assert service._walk(adj, a) == {b: 1, c: 2}
     assert service._walk(adj, a, max_depth=1) == {b: 1}
     assert service._walk(adj, a, allowed={a, c}) == {}
+
+
+def test_build_graph_is_cached_until_the_tenant_changes(world):
+    """REV-501 : un graphe inchangé n'est jamais relu (aucune lecture des révisions de config) ;
+    toute écriture (config, titre, suppression) l'invalide, quel que soit le process écrivain."""
+    from sqlalchemy import select
+
+    from app.items.models import Item as ItemModel
+
+    Session, tenant = world["Session"], world["tenant"]
+    m = _seed(world)["map1"]
+    with Session() as s:
+        first = service.build_graph(s, tenant_id=tenant)
+        statements: list[str] = []
+
+        def _count(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        event.listen(s.get_bind(), "before_cursor_execute", _count)
+        again = service.build_graph(s, tenant_id=tenant)
+        event.remove(s.get_bind(), "before_cursor_execute", _count)
+    assert again is first
+    assert not any("config_revisions" in st for st in statements), statements
+
+    with Session() as s:  # nouvelle révision courante : la référence disparaît
+        cfg = s.scalars(select(Config).where(Config.item_id == m)).one()
+        s.add(
+            ConfigRevision(
+                tenant_id=tenant, config_id=cfg.id, version=2, data={"kind": "map", "map": {}}
+            )
+        )
+        cfg.current_version = 2
+        s.commit()
+    with Session() as s:
+        g = service.build_graph(s, tenant_id=tenant)
+        assert ("item", m) not in g.uses
+        s.get(ItemModel, m).title = "Renommée"
+        s.commit()
+    with Session() as s:
+        g = service.build_graph(s, tenant_id=tenant)
+        assert g.titles[("item", m)] == "Renommée"
+        s.query(ConfigRevision).filter(ConfigRevision.config_id == cfg.id).delete()
+        s.delete(s.get(ItemModel, m))  # la config suit (ON DELETE CASCADE)
+        s.commit()
+    with Session() as s:
+        assert ("item", m) not in service.build_graph(s, tenant_id=tenant).titles

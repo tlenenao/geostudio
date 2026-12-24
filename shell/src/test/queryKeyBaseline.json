@@ -1,5 +1,4 @@
 {
-  "src/api/domains/alerts.hooks.ts": 5,
   "src/api/domains/apiKeys.hooks.ts": 3,
   "src/api/domains/apps.hooks.ts": 2,
   "src/api/domains/collectionIndexes.hooks.ts": 3,

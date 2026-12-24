@@ -3,7 +3,10 @@ name: CI
 on:
   push:
     branches: [main, dev]
+  # R13 (#317) : la PR dev -> main ne rejoue pas ce workflow (19 doublons « skipped ») ;
+  # promotion.yml reprend le verdict du run push du même SHA (REV-400).
   pull_request:
+    branches-ignore: [main]
 
 # P27.13 : un nouveau push sur une PR annule les runs obsolètes ; jamais sur
 # push (dev/main) — chaque commit y garde son verdict complet.
@@ -18,7 +21,6 @@ permissions:
 
 jobs:
   migrations:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -51,18 +53,20 @@ jobs:
       - run: uv run alembic upgrade head
       - run: uv run alembic downgrade base
 
-  # Suite cœur répartie en 4 shards (par fichier, hachage stable — voir
-  # core/tests/conftest.py, CORE_TEST_SHARD) : la suite monolithique frôlait
-  # puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15 le
-  # 2026-10-13). Chaque shard a sa propre base postgis.
+  # Suite cœur répartie en 8 shards (par fichier, équilibrés par les durées mesurées
+  # core/tests/shard_durations.json — voir core/tests/conftest.py, CORE_TEST_SHARD) : la
+  # suite monolithique frôlait puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15
+  # le 2026-10-13). Chaque shard a sa propre base postgis. M07 (#276) : le hachage laissait
+  # un shard sur 4 à ~1 400 s (chemin critique du run, médiane ~23 min) ; LPT sur 8 shards
+  # vise ~430 s de pytest chacun. Mesure : durée des jobs via
+  # `gh api repos/OWNER/REPO/actions/runs/RUN/jobs`.
   core-tests:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: core
@@ -76,7 +80,7 @@ jobs:
       # helm est préinstallé sur ubuntu-latest : son absence fait échouer au lieu de skipper.
       GEOSTUDIO_REQUIRE_HELM: "1"
       GEOSTUDIO_REQUIRE_CHROMIUM: "1"
-      CORE_TEST_SHARD: ${{ matrix.shard }}/4
+      CORE_TEST_SHARD: ${{ matrix.shard }}/8
       COVERAGE_FILE: cov-shard-${{ matrix.shard }}.dat
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -117,7 +121,6 @@ jobs:
   # Test MinIO réel (CORS, bucket, URL présignées) : l'image est construite depuis les sources
   # AGPL (deploy/minio), le skip est interdit (CORE_REQUIRE_S3).
   core-s3-real:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -174,7 +177,7 @@ jobs:
   # (`api-types-drift`, `feature-health`) ne sont plus sautés en silence.
   core:
     needs: [core-tests, core-s3-real]
-    if: ${{ always() && !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -195,7 +198,7 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py app/jobs/enqueue.py app/settings.py app/error_codes.py app/clock.py app/items app/sharing
+      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py app/jobs/enqueue.py app/settings.py app/error_codes.py app/clock.py app/items app/sharing app/collections app/features app/pipelines --exclude '^app/pipelines/(collection_writer|connector_runtime|http_call_runtime|runtime|ops/(attrs|cloudfiles|dbio|gdal_readers|geometry|messaging|raster_processing/__init__|raster_processing/bands|raster_processing/base|raster_processing/cells|raster_processing/georef|raster_processing/imagery|raster_processing/overlay|raster_processing/terrain|srid_join_topojson))\.py$'
       # P27.09 : retention.py (rotation des sauvegardes) vit hors de
       # `testpaths = ["tests"]` — sans cette ligne, aucun job ne le garde.
       - run: uv run pytest --no-cov ../deploy/backup/test_retention.py
@@ -215,13 +218,14 @@ jobs:
       - name: Mypy (périmètre large, cliquet sans régression)
         run: (uv run mypy app/ || true) | uv run python scripts/mypy_ratchet.py .mypy-baseline.json
       - run: uv run lint-imports
+      # M04 (#276) : code mort (fonctions/classes/méthodes de app/), vulture hors uv.lock.
+      - run: uv run --with vulture==2.14 python scripts/check_dead_code.py
 
   # GEO-01 / ADR 0032 : conformité vérifiée par les outils officiels (TeamEngine en conteneurs
   # épinglés par digest, stac-api-validator, SHACL DCAT-AP, XSD ISO 19139) contre un vrai process
   # `core` (auth mock, OWS/WMS allumés, sans Traefik/Keycloak/MinIO). Toute classe annoncée par
   # app/features/conformance.py doit être couverte ici (tests/test_conformance_registry.py).
   ogc-conformance:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -285,7 +289,6 @@ jobs:
         run: cat core-conformance.log
 
   core-deps-audit:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -300,8 +303,9 @@ jobs:
       # Risques acceptés (décision du propriétaire, 2026-12-22), sans correctif publié.
       # Chaque --ignore-vuln est justifié ici et expire : test_supply_chain_guards.py échoue
       # passé PIP_AUDIT_EXPIRES. Retirer dès qu'un correctif existe.
-      # - orjson 3.13.0 (dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt
-      #   (connecteurs de pipelines), jamais importé par app/ ; aucun correctif amont.
+      # - orjson (<= 3.13.0, dernière version) PYSEC-2026-4403/4404/4405/4406 : transitif via dlt,
+      #   qui l'importe en dur ; app/pipelines force DLT_USE_JSON=simplejson (R09), les données
+      #   des connecteurs n'y passent jamais. Aucun correctif amont (docs/supply-chain.md).
       # - pillow CVE-2026-137940 : ImageMath uniquement ; app/ows/render.py n'utilise que
       #   Image et ImageDraw (inatteignable).
       # PIP_AUDIT_EXPIRES: 2027-03-01
@@ -314,7 +318,6 @@ jobs:
       - run: uv run python scripts/check_licenses.py license-exceptions.json
 
   api-types-drift:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: core
@@ -326,6 +329,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: uv sync
         working-directory: core
       - run: uv run python scripts/export_openapi.py openapi.json
@@ -339,6 +344,8 @@ jobs:
         working-directory: shell
       # CORE-02 : le contrat committé est celui de l'export (tous flags allumés), types TS compris.
       - run: git diff --exit-code -- core/openapi.json shell/src/api/generated/core-schema.d.ts
+      # X02 : le client Python généré est construit (roue + sdist) à chaque PR, pas seulement au tag.
+      - run: uv build clients/python --out-dir "$RUNNER_TEMP/geostudio-client"
       - name: références générées fraîches (QDC-15)
         run: uv run python scripts/gen_reference_docs.py --check
         working-directory: core
@@ -349,7 +356,6 @@ jobs:
 
   # GEO-03 / CORE-16 (ADR 0030) : aucune rupture du contrat REST sans ligne assumée.
   api-breaking:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: api-types-drift
@@ -371,9 +377,25 @@ jobs:
           tar -xzf /tmp/oasdiff.tgz -C /tmp oasdiff
           sudo install /tmp/oasdiff /usr/local/bin/oasdiff
       - run: scripts/check_api_breaking.sh
+      # X07 : journal public des changements d'API à jour des tags publiés.
+      - run: python3 scripts/release/api_changelog.py --check
 
+  # M07 (#276) : unitaires et E2E en parallèle (233 s de vitest + 425 s de Playwright en
+  # série faisaient de `shell` le 2e chemin critique). `shell` reste le check requis.
   shell:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    needs: [shell-unit, shell-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Unitaires et E2E du shell doivent être verts
+        run: |
+          echo "shell-unit : ${{ needs.shell-unit.result }}"
+          echo "shell-e2e : ${{ needs.shell-e2e.result }}"
+          [ "${{ needs.shell-unit.result }}" = "success" ]
+          [ "${{ needs.shell-e2e.result }}" = "success" ]
+
+  shell-unit:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -386,10 +408,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
-      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs
+      # M04 (#276) : fichiers orphelins et dépendances inutilisées (config : knip.jsonc).
+      - run: npx --yes knip@6.57.0 --no-progress --include files,dependencies,unlisted
+      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/detect-flaky-e2e.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs scripts/check-coverage.test.mjs scripts/strip-openapi-extensions.test.mjs scripts/check-visual-image.test.mjs
       - run: npx vitest run --config scripts/vitest.scripts.config.mjs
       - run: node --test ../sdk/build.test.mjs
       - run: npm pack --dry-run
@@ -400,14 +426,57 @@ jobs:
         with:
           name: shell-coverage
           path: shell/coverage/coverage-summary.json
-      - run: npm run build:export-runtime
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
       - run: npm run build
       - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold .bundle-chunk-budgets.json
 
+  shell-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
+      - run: npm ci
+      - run: npm run build:export-runtime
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  # T01 : régression visuelle, hors de `npm run e2e` — les références PNG ne valent que
+  # dans l'image où elles ont été générées (polices de repli, anticrénelage). Image épinglée
+  # sur la version @playwright/test du lockfile (garde : scripts/check-visual-image.test.mjs) ;
+  # régénération locale : shell/scripts/e2e-visual-docker.sh --update-snapshots.
+  shell-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run e2e:visual
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shell-visual-diff
+          path: shell/test-results/
+
   shell-e2e-oidc:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -431,6 +500,10 @@ jobs:
           KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
+          MINIO_APP_PASSWORD=ciminioapppassword
+          MINIO_EXPORT_PASSWORD=ciminioexportpassword
+          MINIO_CDC_PASSWORD=ciminiocdcpassword
+          MINIO_TITILER_PASSWORD=ciminiotitilerpassword
           KC_PASSWORD=ci-keycloak-password
           CORE_AUTH_MODE=oidc
           CORE_SECRETS_MASTER_KEY=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
@@ -468,6 +541,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
         working-directory: shell
       - run: npx playwright install --with-deps chromium
@@ -487,7 +562,6 @@ jobs:
   # l'API et export d'app contre les vrais conteneurs (auth mock : l'OIDC est
   # couvert par shell-e2e-oidc).
   stack-smoke:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -511,6 +585,10 @@ jobs:
           KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
+          MINIO_APP_PASSWORD=ciminioapppassword
+          MINIO_EXPORT_PASSWORD=ciminioexportpassword
+          MINIO_CDC_PASSWORD=ciminiocdcpassword
+          MINIO_TITILER_PASSWORD=ciminiotitilerpassword
           KC_PASSWORD=ci-keycloak-password
           CORE_AUTH_MODE=mock
           CORE_ENV=development
@@ -541,7 +619,6 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail=200 core worker etl-worker cdc-worker shell minio
 
   shell-deps-audit:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -554,6 +631,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
       # npm audit sort 1 dès qu'il trouve une vulnérabilité : seul ce code est toléré
       # (le script juge). Tout autre code (réseau, crash) fait échouer le job.
@@ -563,7 +642,6 @@ jobs:
       - run: node --test scripts/check-licenses.test.mjs scripts/check-npm-audit.test.mjs
 
   feature-health:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [core, shell]
@@ -650,6 +728,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
       - run: npm ci
         working-directory: shell
       - name: commitlint (plage de commits de la PR)
@@ -678,7 +758,6 @@ jobs:
   # (offline, sans jeton) audite la sécurité des workflows ; exceptions dans .github/zizmor.yml
   # ou en commentaire `zizmor: ignore[...]` justifié. Montée en exigence : --min-severity low.
   workflow-audit:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -692,7 +771,6 @@ jobs:
       - run: uvx zizmor==1.33.1 --offline --min-severity medium .github/
 
   claude-md-size:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # Miroir CI du hook local `claude-md-size` (.pre-commit-config.yaml) —
     # garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP
     # (CLAUDE.md gonflé à 2324 lignes malgré une règle déjà écrite en prose).
@@ -706,31 +784,24 @@ jobs:
       - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
       - run: python3 scripts/check_versions.py
 
-  # REV-400 : la PR dev → main ne rejoue pas la CI ; elle reprend le verdict du run `push` du
-  # même SHA sur dev (ce run existe : push sur dev conservé). Les checks requis de main doivent
-  # inclure ce job (réglage GitHub, cf. backlog REV-400). Run push absent (PR d'un fork nommée
-  # `dev`, SHA jamais poussé sur dev) ou en cours : on attend, borné ; échoué/annulé : échec.
-  dev-push-verdict:
-    if: github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository
+  # R13 : jobs attendus = tous ceux de ce workflow ; un job ignoré hors liste blanche commentée
+  # (scripts/ci/skip_audit.py) fait échouer le run. Résumé « N exécutés / M ignorés par
+  # conception » dans le résumé du run et en annotation.
+  skip-audit:
+    needs: [migrations, core-tests, core-s3-real, core, ogc-conformance, core-deps-audit, api-types-drift, api-breaking, shell, shell-unit, shell-e2e, shell-visual, shell-e2e-oidc, stack-smoke, shell-deps-audit, feature-health, commitlint, release-freeze, workflow-audit, claude-md-size]
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
     permissions:
       actions: read
     steps:
-      - name: Verdict du run push de dev pour ce SHA
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Jobs ignorés de ce run
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          for _ in $(seq 1 85); do
-            line="$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 --json status,conclusion,url \
-              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')" || line="error (gh run list en échec, nouvel essai)"
-            echo "$line"
-            case "$line" in
-              "completed success "*) exit 0 ;;
-              completed*) echo "::error::run push de dev en échec : ${line##* }"; exit 1 ;;
-            esac
-            sleep 60
-          done
-          echo "::error::aucun run push terminé pour ${SHA}"; exit 1
+          RUN_ID: ${{ github.run_id }}
+        shell: bash  # -eo pipefail : un `gh` en échec rend le job rouge
+        run: gh run view "$RUN_ID" --json event,workflowName,jobs | python3 scripts/ci/skip_audit.py

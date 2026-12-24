@@ -2,4 +2,7 @@
 # est refusé à l'entrée de la file. Modules = répertoires de premier niveau du dépôt qui portent du code
 # ou de la doc (vérifié par `ls` à la racine) ; sql/, examples/ et tools/ sont volontairement exclus.
 themes = ["correctness", "security", "tests", "docs-drift", "concurrency", "i18n-a11y"]
-modules = ["core", "shell", "sdk", "desktop-etl", "deploy", "scripts", "docs"]
+# G04 : migrations, workflows CI et ADR sont des surfaces à part entière (sinon noyées dans core/ et docs/,
+# dont la fenêtre d'audit ne les atteint presque jamais) ; leur couverture se lit dans `report`/`dashboard`.
+modules = ["core", "shell", "sdk", "desktop-etl", "deploy", "scripts", "docs",
+           "core/alembic", ".github/workflows", "docs/adr"]

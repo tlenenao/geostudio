@@ -113,7 +113,15 @@ def test_export_filename_falls_back_to_export_for_an_empty_title():
 
 
 def test_export_media_types_cover_all_formats():
-    assert set(EXPORT_MEDIA_TYPES) == {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
+    assert set(EXPORT_MEDIA_TYPES) == {
+        "csv",
+        "xlsx",
+        "geojson",
+        "gpkg",
+        "parquet",
+        "fgb",
+        "pmtiles",
+    }
 
 
 def test_features_to_format_geojson_encodes_datetime_decimal_and_uuid_properties():

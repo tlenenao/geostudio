@@ -24,6 +24,7 @@ Toute décision passe par **une seule porte**, `can(utilisateur, action, objet)`
 privilège du rôle + droit sur l'objet (propriétaire, partage, publication). Le
 shell n'affiche que ce que le cœur autorise, mais c'est toujours le cœur qui
 tranche.
+Privilège exigé par chaque route : [référence générée](../reference/privileges-par-route.md).
 
 ## Partager un objet
 
@@ -42,7 +43,8 @@ OIDC), **publication** pour un accès anonyme, **lien de partage** avec échéan
 
 - **Audit** : toute écriture est tracée (`audit_log` append-only) ; *Usage* (`/tasks`)
   résume l'activité.
-- **Quotas** par tenant (items, collections, stockage, utilisateurs).
+- **Quotas** par tenant (items, collections, stockage, utilisateurs), éteints par défaut :
+  [limites et validation](limites-et-validation.md).
 - **Sauvegardes** chiffrées planifiées et restauration scriptée :
   [runbooks](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/).
 - **Conformité (RGPD)** : anonymisation d'un utilisateur, export de ses données,

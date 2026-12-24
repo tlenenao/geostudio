@@ -20,7 +20,8 @@ réintroduite, une ligne de ce tableau qui diverge du code font échouer la suit
 **retirée** (`REMOVED_OPS`, refus explicite avec remplacement conseillé). Aucune op n'est
 « expérimentale non vérifiée ».
 
-Preuve récente : `connectors-real` vert le 2026-12-22 sur les 5 familles (run 51016728153) ;
+Preuve récente : `connectors-real` vert sur les 5 familles le 2026-12-22 (run 51016728153) et le
+2026-12-23 (run 51275716955) ; un test réel dédié par op depuis P21 (2026-12-23) ;
 `core-s3-real` (job de `ci.yml`, MinIO construit depuis les sources) vert le 2026-12-22 (run
 51143863134). Les services sont des conteneurs jetables du runner (`scripts/ci/real-services.sh
 up|down`) : aucune ressource externe créée, aucun secret dans le dépôt. Le cron hebdomadaire de
@@ -30,7 +31,7 @@ preuves ci-dessus viennent des déclenchements `pull_request`.
 | Op | Classe | Preuve / remplacement |
 |---|---|---|
 | `writer.email` | qualifiée | `test_real_mail_ftp.py` (Mailpit, STARTTLS) — famille `mail-ftp` |
-| `reader.ftp` | qualifiée | `test_real_mail_ftp.py` (pure-ftpd TLS, aller-retour) — `mail-ftp` |
+| `reader.ftp` | qualifiée | `test_real_mail_ftp.py` (pure-ftpd TLS, lecture d'un fichier déposé hors op) — `mail-ftp` |
 | `writer.ftp` | qualifiée | `test_real_mail_ftp.py` — `mail-ftp` |
 | `writer.rabbitmq` | qualifiée | `test_real_nosql_mq.py` (RabbitMQ TLS, confirmations) — `nosql-mq` |
 | `reader.mongodb` | qualifiée | `test_real_nosql_mq.py` (MongoDB TLS) — `nosql-mq` |

@@ -6,9 +6,10 @@
 
 | Outil | Accès | Description |
 |---|---|---|
+| `acknowledge_alert` | écriture | Acknowledge the current firing episode of an AlertRule — stops notification retries and the delivery deferred by a silence until the rule recovers. Same service as POST… |
 | `add_group_member` | écriture | Add a member to a sharing group — mirrors POST /groups/{id}/members. Only the group's creator may add a member (repository-enforced) — raises rather than silently no-op-ing on… |
 | `compose_ui` | lecture | Validate an ephemeral UI answer (a restricted dashboard AppConfig) shown in the chat. Rules: kind "dashboard", schemaVersion of `schema://config/dashboard`, one `layout` (no… |
-| `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53. |
+| `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". K05 : up to 5 `query.measures`, each bound by its label in `condition.expr` (composite threshold);… |
 | `create_bookmark` | écriture | Save a named analytics view (time range/extent/cross-filter) on an app page — mirrors POST /configs with kind="bookmark". SP-14m. |
 | `create_collection` | écriture | Create an empty collection (PostGIS table) — mirrors POST /collections/empty. columns: [{"name", "sqlType"}] with sqlType one of text, integer, bigint, double precision,… |
 | `create_dataset` | écriture | Create a shared dataset (source collection or arcgis) — mirrors POST /configs with kind="dataset" (the path itemClient.ts::createDatasetItem uses). SP-14l. `filters` (DATA-13)… |
@@ -17,12 +18,13 @@
 | `create_group` | écriture | Create a sharing group — mirrors POST /groups. |
 | `create_item` | écriture | Create a new app or dashboard — mirrors POST /configs, including its privilege guard (apps.manage, app.roles.kind_registry:: privilege_for_kind). The item's owner is always the… |
 | `create_pipeline` | écriture | Create a Pipeline (reader/transform/writer graph) — mirrors POST /configs with kind="pipeline". Only registered when CORE_ETL_ENABLED is on. SP-15a. |
+| `delete_feature` | écriture | Delete one feature — mirrors DELETE /collections/{id}/items/{fid} (same permissions, relations restrict/cascade, attachments, history, audit). IRREVERSIBLE: the history cannot… |
 | `delete_secret` | écriture | Delete a connector secret — mirrors DELETE /secrets/{id}. |
 | `explain_alert_rule` | lecture | Describe an AlertRule (dataset, condition, schedule, current state) without evaluating it — mirrors explain_pipeline's shape. Registered unconditionally (no capability flag).… |
 | `explain_dataset` | lecture | Describe a dataset's queryable fields before calling run_analytics_query — author metadata (columns/timeField/ reactsToExtent) plus introspected field name+type, so an agent… |
 | `explain_pipeline` | lecture | Describe a Pipeline's graph (nodes/ops/edges) without running it — mirrors explain_dataset's shape. Only registered when CORE_ETL_ENABLED is on. SP-15a. |
 | `explain_report_schedule` | lecture | Describe a ReportSchedule (target bookmark, cron, channels, last run) without triggering it — mirrors explain_alert_rule's shape. Registered unconditionally (no capability… |
-| `export_collection` | écriture | Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the REST… |
+| `export_collection` | écriture | Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb, pmtiles), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the… |
 | `fix_item_dependencies` | écriture | Apply fixes proposed by get_item_dependencies (by `fix.id`, 1 to 100), under the caller's own rights: grant read access to a dependency (viewer share to a group, make it… |
 | `generate_attribute_rule` | lecture | Generate a CEL attribute rule draft ({id, kind, field, expression, message, mode}) for a collection from a natural-language question. The collection's columns are the CEL… |
 | `generate_cel_expression` | lecture | Generate a CEL expression draft from a natural-language question, for the given context (visibleWhen, computedColumn, actionCondition, binding). Only the references listed in… |
@@ -30,8 +32,9 @@
 | `generate_visual_query` | lecture | Generate structured filters/join/summary (matching the visual query wizard's FilterRow[]/JoinConfig/SummaryConfig shapes) from a natural-language question — never creates or… |
 | `geocode` | lecture | Geocode a postal address or place name (3-200 characters) into coordinates. Returns {"results": [{"label", "lon", "lat"}]}, at most `limit` (1-10) entries. Read-only. REV-102. |
 | `geocode_batch` | lecture | Geocode up to 500 addresses (3-200 characters each) in one call. Returns {"results": [{"address", "status", "label", "lon", "lat"}], "found", "not_found", "errors"}; status is… |
-| `get_app_config` | lecture | Get the app/dashboard config for an item — mirrors GET /configs/by-item/{id}. |
+| `get_app_config` | lecture | Get the app/dashboard config for an item — mirrors GET /configs/by-item/{id}. `effectivePages` lists the pages the app shows: without `config.pages`, the top-level… |
 | `get_config_history` | lecture | List the saved versions of an item's config (version number and date) — mirrors GET /v1/configs/{id}/revisions. Use it to pick an `expectedVersion` or to tell the user what a… |
+| `get_export` | lecture | Status of an export started by export_collection — mirrors GET statusPath, same permissions. When done, a csv/geojson file of at most 256 KiB is returned inline in `content`;… |
 | `get_item` | lecture | Get one catalog item by id — mirrors GET /items/{id}. |
 | `get_item_dependencies` | lecture | Analyse an item's dependencies — what it uses and what uses it (depth 5) — and list inconsistencies: `missing_access` (a dependency that the item's audience — one of its… |
 | `get_item_impact` | lecture | List what depends on an item (type="item", default) or a collection (type="collection") — i.e. what would break if it were deleted: visible dependents (transitive, with depth)… |

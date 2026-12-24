@@ -1,0 +1,17 @@
+# Profil « mini » (X06) : plafonds du préréglage compose `mini` de deploy/sizing/presets.env (VM 8 Go),
+# source unique gardée par core/tests/test_helm_chart.py. Postgres, Keycloak et MinIO sont externes
+# au chart : leurs plafonds (PG_*, KEYCLOAK_*, MINIO_*) se règlent chez leur fournisseur.
+#   helm install gs deploy/helm/geostudio -f deploy/helm/geostudio/profiles/mini.yaml -f mes-valeurs.yaml
+core:
+  resources: {limits: {memory: 1024Mi, cpu: "2"}}            # CORE_MEM_LIMIT, CORE_CPUS
+worker:
+  concurrency: 2                                             # CORE_WORKER_CONCURRENCY
+  resources: {limits: {memory: 1024Mi, cpu: "2"}}            # WORKER_MEM_LIMIT, WORKER_CPUS
+etlWorker:
+  concurrency: 1                                             # CORE_ETL_WORKER_CONCURRENCY
+  runMemoryMb: 0                                             # CORE_ETL_RUN_MEMORY_MB
+  duckdbMemoryLimit: "512MB"                                 # CORE_ETL_DUCKDB_MEMORY_LIMIT
+  resources: {limits: {memory: 1536Mi}}                      # ETL_WORKER_MEM_LIMIT
+cdcWorker:
+  replicas: 1                                                # un seul cdc-worker, comme le compose
+  resources: {limits: {memory: 640Mi, cpu: "1"}}             # CDC_WORKER_MEM_LIMIT, CDC_WORKER_CPUS

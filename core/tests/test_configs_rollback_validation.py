@@ -156,3 +156,43 @@ def test_rollback_to_a_version_with_unknown_widget_is_rejected(client):
     assert rollback.status_code == 422
     assert "hologram" in rollback.json()["detail"]
     assert client.get(f"/v1/configs/{created['id']}").json()["version"] == 3
+
+
+def test_a_past_revision_can_be_read_without_writing_a_version(client):
+    """F04 : comparer une version passée à la courante exige de lire son
+    contenu ; la lecture n'écrit rien (contrairement au rollback)."""
+    dataset_item_id = _create_dataset_item(client)
+    created = client.post("/v1/configs", json=_alert_body(dataset_item_id)).json()
+    changed = _alert_body(dataset_item_id)["config"]
+    changed["alert"]["condition"]["expr"] = "value > 5"
+    update = client.put(f"/v1/configs/{created['id']}", json=changed, headers={"If-Match": '"1"'})
+    assert update.status_code == 200
+
+    v1 = client.get(f"/v1/configs/{created['id']}/revisions/1")
+    assert v1.status_code == 200
+    assert v1.json()["version"] == 1
+    assert v1.json()["config"]["alert"]["condition"]["expr"] == "value > 100"
+    assert client.get(f"/v1/configs/{created['id']}").json()["version"] == 2
+
+    missing = client.get(f"/v1/configs/{created['id']}/revisions/9")
+    assert missing.status_code == 404
+
+
+def test_a_past_revision_is_hidden_from_a_user_who_cannot_read_the_item(client):
+    dataset_item_id = _create_dataset_item(client)
+    created = client.post("/v1/configs", json=_alert_body(dataset_item_id)).json()
+    with client.session_factory() as s:
+        other = get_or_create_user(
+            s,
+            tenant_id=client.tenant.id,
+            oidc_sub="sub-2",
+            username="bob",
+            email="bob@example.com",
+            first_name="Bob",
+            last_name="Roe",
+        )
+        s.commit()
+        s.refresh(other)
+        s.expunge(other)
+    client.app.dependency_overrides[get_current_user] = lambda: other
+    assert client.get(f"/v1/configs/{created['id']}/revisions/1").status_code == 404

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type {
   CrossFilterLink,
+  DatasetDimension,
   DatasetMetric,
   DataRecord,
   DatasetColumnMeta,
@@ -216,6 +217,7 @@ export type ResolvedDataset = {
   reactsToExtent: boolean;
   crossFilterLinks: CrossFilterLink[];
   metrics: Record<string, DatasetMetric>;
+  dimensions: Record<string, DatasetDimension>;
   // DATA-13 : filtre de présentation du dataset, appliqué avec ses métriques.
   filters: Record<string, string>;
   sourcePipelineId: string | null;
@@ -347,6 +349,9 @@ export function createBase(opts: {
   // frais (renouvellement silencieux) ; undefined = session perdue (l'appelant
   // a alors déjà déclenché la reconnexion). La requête n'est rejouée qu'une fois.
   onUnauthorized?: () => Promise<string | undefined>;
+  // S05 : le cœur refuse un administrateur dont le jeton ne prouve pas l'OTP (enrôlement à la
+  // connexion même, ou OTP jamais configuré) ; l'appelant force une connexion complète.
+  onSecondFactorRequired?: () => void;
 }): ItemClientBase {
   // SP-57b : point unique de redéfinition — l'API du cœur est versionnée
   // sous /v1 (health/mcp exceptés, jamais atteints par ce client). Tous les
@@ -422,7 +427,9 @@ export function createBase(opts: {
       if (fresh) res = await send(fresh);
     }
     if (!res.ok) {
-      throw await parseErrorResponse(res);
+      const error = await parseErrorResponse(res);
+      if (error.code === "second_factor_required") opts.onSecondFactorRequired?.();
+      throw error;
     }
     if (res.status === 204) return undefined as T;
     return readBody(() => res.json() as Promise<T>);
@@ -456,18 +463,7 @@ export function createBase(opts: {
     const data = await request<{
       version?: number;
       config?: {
-        dataset?: {
-          source: "collection" | "arcgis";
-          collectionId?: string | null;
-          arcgisItemId?: string | null;
-          columns?: Record<string, DatasetColumnMeta>;
-          timeField?: string | null;
-          reactsToExtent?: boolean;
-          crossFilterLinks?: CrossFilterLink[];
-          metrics?: Record<string, DatasetMetric>;
-          filters?: Record<string, string>;
-          sourcePipelineId?: string | null;
-        } | null;
+        dataset?: (Partial<ResolvedDataset> & Pick<ResolvedDataset, "source">) | null;
       };
     }>("GET", `/configs/by-item/${pk}`);
     const dataset = data.config?.dataset;
@@ -481,6 +477,7 @@ export function createBase(opts: {
       reactsToExtent: dataset.reactsToExtent ?? false,
       crossFilterLinks: dataset.crossFilterLinks ?? [],
       metrics: dataset.metrics ?? {},
+      dimensions: dataset.dimensions ?? {},
       filters: dataset.filters ?? {},
       sourcePipelineId: dataset.sourcePipelineId ?? null,
       version: data.version,

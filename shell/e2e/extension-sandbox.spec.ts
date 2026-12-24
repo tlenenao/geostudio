@@ -14,7 +14,7 @@ const PROBE_JS = readFileSync(
 const SRI = "sha384-" + createHash("sha384").update(PROBE_JS).digest("base64");
 const TOKEN = "mock-token";
 
-async function openAppWithProbe(page: Page, isolation: "sandbox" | "trusted") {
+async function openAppWithProbe(page: Page, isolation: "sandbox" | "trusted", sdkVersion = 1) {
   await mockCore(page);
   await page.route(PROBE_URL, (route) =>
     route.fulfill({
@@ -37,7 +37,10 @@ async function openAppWithProbe(page: Page, isolation: "sandbox" | "trusted") {
             actions: [],
             defaultSize: { w: 2, h: 2 },
             permissions: { collections: "all" },
-            sdkVersion: 1,
+            sdkVersion,
+            ...(sdkVersion === 2
+              ? { capabilities: { selection: { emits: true, consumes: true } } }
+              : {}),
             integrity: SRI,
             connectHosts: [],
             imgHosts: [],
@@ -58,6 +61,7 @@ async function openAppWithProbe(page: Page, isolation: "sandbox" | "trusted") {
           schemaVersion: 2,
           kind: "app",
           theme: {},
+          interactions: "auto",
           dataSources: [],
           messages: [],
           layout: {
@@ -85,7 +89,7 @@ test("en sandbox, l'extension ne lit ni le shell, ni le jeton, ni l'API hors can
   page.on("request", (r) => {
     const auth = r.headers()["authorization"];
     if (auth) shellAuth.push(auth);
-    if (r.url().startsWith("https://core.test") && r.frame() === sandboxFrame(page))
+    if (new URL(r.url()).origin === "https://core.test" && r.frame() === sandboxFrame(page))
       frameToCore.push(r.url());
   });
   // Posé dans chaque frame avant ses scripts : enregistre tout message reçu par la frame d'extension
@@ -135,4 +139,35 @@ test("falsification : la même sonde servie in-DOM (trusted) atteint le shell et
   expect(report.localStorage.ok).toBe(true);
   expect(report.sessionStorage.ok).toBe(true);
   expect(report.api.ok).toBe(true);
+});
+
+// P08 : contrat DOM v2 en vrai navigateur — la sélection posée dans la frame traverse le protocole
+// v2, atteint le filtrage croisé du shell et revient à l'élément par `crossFilter`.
+test("v2 : la sélection de l'extension sandboxée fait l'aller-retour par le filtrage croisé", async ({
+  page,
+}) => {
+  await openAppWithProbe(page, "sandbox", 2);
+  await expect.poll(() => sandboxFrame(page)?.url() ?? null).not.toBeNull();
+  const frame = sandboxFrame(page)!;
+  await expect(frame.getByText("probe:done")).toBeVisible();
+  type V2 = HTMLElement & {
+    sdkVersion: number;
+    crossFilter: unknown;
+    setSelection(datasetId: string, field: string, value: unknown): void;
+  };
+  const sdkVersion = await frame.evaluate(() => {
+    const el = document.querySelector("sandbox-probe-widget") as V2;
+    el.setSelection("ds", "kind", ["a", "b"]);
+    return el.sdkVersion;
+  });
+  expect(sdkVersion).toBe(2);
+  await expect
+    .poll(() =>
+      frame.evaluate(() =>
+        JSON.stringify((document.querySelector("sandbox-probe-widget") as V2).crossFilter),
+      ),
+    )
+    .toBe(
+      JSON.stringify({ ds: { w1: { field: "kind", value: ["a", "b"], originSourceId: "w1" } } }),
+    );
 });

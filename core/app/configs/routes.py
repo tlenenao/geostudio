@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from opentelemetry import metrics
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -39,6 +38,7 @@ from app.configs.widget_registry import validate_widget_types, with_warnings
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.service import IF_MATCH_REQUIRED_DETAIL
@@ -59,13 +59,13 @@ _apps_runtime_executions_counter = _meter.create_counter(
 )
 
 
-class CreateConfigRequest(BaseModel):
+class CreateConfigRequest(InputModel):
     title: str
     config: BuilderConfig
     slug: str | None = None
 
 
-class RollbackRequest(BaseModel):
+class RollbackRequest(InputModel):
     version: int
 
 
@@ -305,6 +305,24 @@ def list_revisions(
     return repo.list_revisions(session, config_id)
 
 
+@router.get("/configs/{config_id}/revisions/{version}", response_model=ConfigRead)
+def get_revision(
+    config_id: str,
+    version: int,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+) -> ConfigRead:
+    """F04 : contenu d'une version passée, pour la comparer à la courante. Lecture seule."""
+    existing = repo.get_config(session, config_id)
+    if existing is None or existing.itemId is None:
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
+    _require_access(session, user=user, item_id=existing.itemId, action="read")
+    config = repo.get_revision_config(session, config_id, version)
+    if config is None:
+        raise ApiError(404, ErrorCode.CONFIG_OR_VERSION_NOT_FOUND, "config or version not found")
+    return existing.model_copy(update={"version": version, "config": config, "warnings": []})
+
+
 @router.post("/configs/{config_id}/rollback", response_model=ConfigRead)
 def rollback_config(
     config_id: str,
@@ -441,7 +459,11 @@ def _anonymous_can_read_map(session: Session, item_id: str) -> bool:
     facts = items_repo.get_access_facts(
         session, tenant_id=read_tenant_id(session, None, None), item_id=item_id
     )
-    return facts is not None and anonymous_can_read(facts) and facts.resource_type == "map"
+    if facts is None or not anonymous_can_read(facts) or facts.resource_type != "map":
+        return False
+    # REV-490 : un item déprécié n'est plus servi en anonyme, comme `/public/items`.
+    item = items_repo.get_published_item(session, item_id=item_id, tenant_id=facts.tenant_id)
+    return item is not None and item.contentStatus != "deprecated"
 
 
 @router.get("/configs/by-item/{item_id}", response_model=ConfigRead)

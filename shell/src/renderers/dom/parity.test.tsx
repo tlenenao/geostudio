@@ -4,6 +4,7 @@
 // sous-ensemble ignorée : un `button` de sélection (liste) est réduit à son texte.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +13,20 @@ import type { AppConfig, DataRecord, ItemClient, WidgetItem } from "../../api/ty
 import { AppRenderer } from "../../builder/AppRenderer";
 import { registerBuiltinWidgets } from "../../builder/widgets";
 import { renderDocument, type DomManifest, type DomSourceState } from "./renderDocument";
+
+// P06 : tracés hors jsdom (canvas, WebGL) remplacés des deux côtés par la même doublure ; l'arbre
+// d'accessibilité (surface nommée, légende, tableau, avis) reste celui des deux renderers.
+vi.mock("../../builder/echartsSetup", () => ({
+  echarts: {
+    init: () => ({ on() {}, setOption() {}, resize() {}, dispose() {} }),
+  },
+}));
+vi.mock("maplibre-gl", async () => {
+  const { MockMap } = await import("../../test/MockMaplibreMap");
+  return { Map: MockMap, ScaleControl: class {}, setWorkerUrl: () => {} };
+});
+// Outils de mesure et de croquis : interaction hors sous-ensemble DOM, comme la sélection.
+vi.mock("../../map/MapMeasureSketchToolbar", () => ({ MapMeasureSketchToolbar: () => null }));
 
 vi.mock("../../auth/useAuth", () => ({
   useAuth: () => ({ isAuthenticated: true, username: "u", getAccessToken: () => "t" }),
@@ -27,6 +42,15 @@ const manifests: Record<string, DomManifest> = Object.fromEntries(
   Object.entries(CAPS).map(([id, c]) => [id, { ...c, id, runtime: { kind: "builtin" } }]),
 );
 registerBuiltinWidgets();
+// La case Radix mesure sa taille ; jsdom n'a pas ResizeObserver (stub local, piège 10).
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 type Sem = string | { role: string; name?: string; children: Sem[] };
 
@@ -41,7 +65,17 @@ const IMPLICIT: Record<string, string> = {
   LI: "listitem",
   P: "paragraph",
   BUTTON: "button",
+  FORM: "form",
+  SELECT: "combobox",
+  OPTION: "option",
+  A: "link",
 };
+
+function implicitRole(node: Element): string | undefined {
+  if (node.tagName !== "INPUT") return IMPLICIT[node.tagName];
+  const type = node.getAttribute("type");
+  return type === "checkbox" ? "checkbox" : type === "number" ? "spinbutton" : "textbox";
+}
 
 /** Arbre sémantique : éléments à rôle ou à nom gardés, le reste aplati, textes fusionnés. */
 function sem(node: Node): Sem[] {
@@ -50,8 +84,10 @@ function sem(node: Node): Sem[] {
     return s ? [s] : [];
   }
   if (!(node instanceof Element)) return [];
+  // Hors de l'arbre d'accessibilité (champ non pertinent, entrée miroir d'une case Radix).
+  if (node.hasAttribute("hidden") || node.getAttribute("aria-hidden") === "true") return [];
   const children = merge([...node.childNodes].flatMap(sem));
-  const role = node.getAttribute("role") ?? IMPLICIT[node.tagName];
+  const role = node.getAttribute("role") ?? implicitRole(node);
   const name = node.getAttribute("aria-label") ?? undefined;
   if (role === "button" || role === "presentation" || (!role && !name)) return children;
   return [{ role: role ?? "generic", ...(name ? { name } : {}), children }];
@@ -79,7 +115,9 @@ function domSem(host: Element): Sem[] {
 
 type Source = { records: DataRecord[]; error?: boolean; total?: number | null };
 
-async function both(items: WidgetItem[], source: Source) {
+type Act = (root: HTMLElement) => Promise<void>;
+
+async function both(items: WidgetItem[], source: Source, act?: Act) {
   const config = {
     kind: "app",
     theme: {},
@@ -96,7 +134,12 @@ async function both(items: WidgetItem[], source: Source) {
         .fn()
         .mockResolvedValue({ records: source.records, total: source.total }),
     }),
-    featuresUrl: vi.fn().mockReturnValue(""),
+    // La carte React dessine la source par URL (légende, avis) ; le DOM, par ses lignes.
+    featuresUrl: vi.fn().mockReturnValue("https://core.test/collections/l/items"),
+    // Formulaire : sans schéma (pas de domaines), écriture permise, instance en écriture.
+    getCollectionSchema: vi.fn().mockRejectedValue(new Error("absent")),
+    getCollectionPermission: vi.fn().mockResolvedValue(true),
+    getInstanceInfo: vi.fn().mockResolvedValue({ readOnly: false }),
   } as unknown as ItemClient;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container, unmount } = render(
@@ -110,13 +153,26 @@ async function both(items: WidgetItem[], source: Source) {
   await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull());
   // Chargement React terminé quand aucun indicateur de chargement ne reste.
   await waitFor(() => expect(container.textContent).not.toMatch(/Chargement/));
+  if (act) await act(container);
   const react = [...container.querySelectorAll("[data-col]")].map((cell) => sem(cell));
   unmount();
 
   const dom = document.createElement("div");
   const state: DomSourceState = { records: source.records, total: source.total ?? null };
   if (source.error) state.error = true;
-  renderDocument(dom, { layout: { items } }, { manifests, data: { s: state }, locale: "fr" });
+  document.body.append(dom);
+  renderDocument(
+    dom,
+    { layout: { items } },
+    {
+      manifests,
+      data: { s: state },
+      locale: "fr",
+      effects: { writeFeatures: vi.fn(), openUrl: vi.fn() },
+    },
+  );
+  if (act) await act(dom);
+  dom.remove();
   return { react, dom: [...dom.children].map(domSem), hosts: [...dom.children] };
 }
 
@@ -198,8 +254,119 @@ describe("parité AppRenderer / renderDocument (arbre sémantique)", () => {
   });
 });
 
+// P05 (ADR 0042 § 8) : widgets à effet sous la même porte de parité.
+const FIELDS = [
+  { name: "nom", type: "string", label: "Nom", order: 0, hidden: false, required: true },
+  { name: "pop", type: "integer", label: "Pop", order: 1, hidden: false, required: false },
+  { name: "ok", type: "boolean", label: "Vérifié", order: 2, hidden: false, required: false },
+  { name: "jour", type: "date", label: "Jour", order: 3, hidden: false, required: false },
+  {
+    name: "etat",
+    type: "enum",
+    label: "État",
+    order: 4,
+    hidden: false,
+    required: true,
+    values: ["a", "b"],
+    hint: "Choisir",
+  },
+  {
+    name: "motif",
+    type: "string",
+    label: "Motif",
+    order: 5,
+    hidden: false,
+    required: false,
+    visibleWhen: "ok == true",
+  },
+];
+const EFFECTFUL = items(
+  { widget: "button", props: { label: "Site", href: "https://ex.org" } },
+  { widget: "form", props: { dataSourceId: "s", fields: FIELDS, submitLabel: "Créer" } },
+);
+
+describe("parité des widgets à effet (formulaire, bouton)", () => {
+  it("rendu initial : même arbre", async () => {
+    const { react, dom } = await both(EFFECTFUL, { records });
+    expect(dom).toEqual(react);
+  });
+
+  it("envoi d'un formulaire invalide : même résumé, mêmes erreurs par champ", async () => {
+    const submit: Act = async (root) => {
+      const user = userEvent.setup();
+      await user.click(root.querySelector('button[type="submit"]')!);
+      await waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+    };
+    const { react, dom } = await both(EFFECTFUL, { records }, submit);
+    expect(dom).toEqual(react);
+  });
+
+  it("le renderer DOM porte le rôle et le nom déclarés par le manifeste", async () => {
+    const { hosts } = await both(EFFECTFUL, { records });
+    expect(hosts.map((h) => h.firstElementChild!.getAttribute("role"))).toEqual(["button", "form"]);
+    expect(hosts.map((h) => h.firstElementChild!.getAttribute("aria-label"))).toEqual([
+      "Site",
+      "Formulaire",
+    ]);
+  });
+});
+
+// P06 (ADR 0042 § 8) : graphique et carte sous la même porte de parité.
+const VISUAL = items(
+  {
+    widget: "chart",
+    props: { dataSourceId: "s", title: "Pop", categoryField: "nom", valueField: "pop" },
+  },
+  { widget: "chart", props: { dataSourceId: "s", chartType: "pie", categoryField: "nom" } },
+  { widget: "chart", props: { dataSourceId: "s", chartType: "gauge", valueField: "pop" } },
+  { widget: "map", props: { dataSourceId: "s" } },
+  { widget: "map", props: { center: [4.8, 45.7], zoom: 9 } },
+);
+const geoRecords: DataRecord[] = records.map((r, i) => ({
+  ...r,
+  geometry: { type: "Point", coordinates: [4 + i, 45] },
+}));
+// Le graphique React est chargé à la demande : attendre ses surfaces.
+const surfaces: Act = async (root) => {
+  await waitFor(() => expect(root.querySelectorAll('[role="img"]')).toHaveLength(3));
+};
+
+describe("parité du graphique et de la carte", () => {
+  it("données présentes : même arbre (surface nommée, bascule du tableau, légende)", async () => {
+    const { react, dom } = await both(VISUAL, { records: geoRecords }, surfaces);
+    expect(dom).toEqual(react);
+  });
+
+  it("tableau du graphique ouvert : mêmes en-têtes et mêmes lignes", async () => {
+    const open: Act = async (root) => {
+      await surfaces(root);
+      const user = userEvent.setup();
+      for (const b of root.querySelectorAll("button[aria-controls]")) await user.click(b);
+      await waitFor(() => expect(root.querySelector("caption")).not.toBeNull());
+    };
+    const { react, dom } = await both(VISUAL, { records: geoRecords }, open);
+    expect(dom).toEqual(react);
+  });
+
+  it("échantillon (total serveur au-delà des lignes) : même avis", async () => {
+    const { react, dom } = await both(VISUAL, { records: geoRecords, total: 50 }, surfaces);
+    expect(dom).toEqual(react);
+  });
+
+  it("source vide ou en erreur : mêmes messages", async () => {
+    const ws = items(
+      { widget: "chart", props: { dataSourceId: "s", categoryField: "nom" } },
+      { widget: "map", props: { dataSourceId: "s" } },
+    );
+    for (const source of [{ records: [] }, { records: [], error: true }]) {
+      const { react, dom } = await both(ws, source);
+      expect(dom).toEqual(react);
+    }
+  });
+});
+
 describe("30 natifs : rendu DOM ou emplacement étiqueté, jamais autre chose", () => {
-  const SUBSET = ["text", "indicator", "table", "list"];
+  const SUBSET = ["text", "indicator", "table", "list", "button", "form", "chart", "map"];
 
   it("les 30 natifs sont couverts par le fichier de capacités", () => {
     expect(Object.keys(manifests)).toHaveLength(30);
@@ -212,6 +379,7 @@ describe("30 natifs : rendu DOM ou emplacement étiqueté, jamais autre chose", 
       { layout: { items: items({ widget: type, props: {} }) } },
       { manifests, data: {}, locale: "fr" },
     );
+    // Sans effet fourni par l'hôte : seuls les natifs sans effet sont rendus.
     const supported = SUBSET.includes(type) && manifests[type].capabilities.effects.length === 0;
     if (supported) {
       expect(dom.firstElementChild!.tagName).toBe(`GS-DOM-${type.toUpperCase()}`);

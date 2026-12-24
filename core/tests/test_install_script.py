@@ -66,9 +66,33 @@ if [ "$1" = "compose" ]; then
         # sur stdin par le shell du conteneur, passé par KC_CLI_PASSWORD).
         if [ "$1" = "sh" ]; then
           [ "${FAKE_KC_AUTH_FAILS:-0}" = "1" ] && exit 1
+          # S02 : le client de service n'authentifie qu'une fois créé.
+          case "$*" in *"--client geostudio-automation"*)
+            [ "${FAKE_KC_AUTOMATION_OK:-0}" = "1" ] && exit 0
+            grep -q "kcadm.sh create clients -r master" "$FAKE_BIN_LOG" 2>/dev/null && exit 0
+            exit 1 ;;
+          esac
           exit 0
         fi
         sub="$2"
+        if [ "$sub" = "get" ] && [ "$3" = "components" ]; then
+          [ "${FAKE_KC_RSA4096_EXISTS:-0}" = "1" ] && echo '[{"id":"rsa-4096-id"}]' || echo "[]"
+          exit 0
+        fi
+        if [ "$sub" = "get" ] && printf '%s' "$*" | grep -q -- "-r master"; then
+          case "$3" in
+            clients)
+              { [ "${FAKE_KC_AUTOMATION_OK:-0}" = "1" ] || grep -q "kcadm.sh create clients -r master" "$FAKE_BIN_LOG" 2>/dev/null; } \
+                && echo '[{"id":"automation-client-id"}]' || echo "[]" ;;
+            client-scopes) echo '[{"id":"master-admin-api-id","name":"kc-admin-api"}]' ;;
+            users) echo '[{"id":"master-admin-id"}]' ;;
+            users/master-admin-id/credentials)
+              if [ "${FAKE_KC_MASTER_OTP:-0}" = "1" ]; then echo '[{"type":"password"},{"type":"otp"}]'
+              else echo '[{"type":"password"}]'; fi ;;
+            users/master-admin-id) echo '{"id":"master-admin-id","requiredActions":["UPDATE_PASSWORD"]}' ;;
+          esac
+          exit 0
+        fi
         case "$sub" in
           config)
             [ "${FAKE_KC_AUTH_FAILS:-0}" = "1" ] && exit 1
@@ -77,7 +101,7 @@ if [ "$1" = "compose" ]; then
           get)
             resource="$3"
             if printf '%s' "$*" | grep -q "clientId=geostudio-identity-sync"; then
-              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
+              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients -r geostudio" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
             elif [ "$resource" = "clients" ]; then
               if [ "${FAKE_KC_SHELL_CLIENT_MISSING:-0}" = "1" ]; then
                 echo "[]"
@@ -86,10 +110,12 @@ if [ "$1" = "compose" ]; then
               fi
             elif [ "$resource" = "client-scopes" ]; then
               if [ "${FAKE_KC_MCP_WRITE_EXISTS:-0}" = "1" ]; then
-                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
+                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"},{"id":"acr-scope-id","name":"acr"}]'
               else
-                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
+                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"},{"id":"acr-scope-id","name":"acr"}]'
               fi
+            elif printf '%s' "$resource" | grep -q "protocol-mappers/models$"; then
+              echo '[{"protocolMapper":"oidc-acr-mapper"}]'
             elif [ "$resource" = "authentication/flows" ]; then
               if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
                 echo '[{"alias":"geostudio browser"}]'
@@ -97,10 +123,11 @@ if [ "$1" = "compose" ]; then
                 echo '[{"alias":"browser"}]'
               fi
             elif printf '%s' "$resource" | grep -q "^authentication/flows/.*/executions$"; then
-              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+              # S05 : les sous-flux OTP (« … OTP/executions ») ont leurs exécutions, créées ou non.
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ] || printf '%s' "$resource" | grep -q "OTP/executions$"; then
                 cfg='"authenticationConfig":"cfg-id"'
                 [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
-                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]"
+                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"id\":\"cond-exec-id\",\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"id\":\"otp-exec-id\",\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\",\"authenticationConfig\":null}]"
                 exit 0
               fi
               echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
@@ -215,6 +242,21 @@ elif filt == 'any(.[]; .displayName == "Condition - user role" and .requirement 
 elif filt == 'any(.[]; .displayName == "OTP Form" and .requirement == "REQUIRED")':
     ok = any(e.get("displayName") == "OTP Form" and e.get("requirement") == "REQUIRED" for e in data)
     print("true" if ok else "false")
+elif filt == '[.[].type] | index("otp") != null':
+    print("true" if any(c.get("type") == "otp" for c in data) else "false")
+elif filt == '{requiredActions: ((.requiredActions // []) + ["CONFIGURE_TOTP"] | unique)}':
+    actions = sorted(set(data.get("requiredActions") or []) | {"CONFIGURE_TOTP"})
+    print(json.dumps({"requiredActions": actions}))
+elif filt == '.[] | select(.name | IN("address", "phone", "offline_access", "microprofile-jwt")) | .id':
+    out = {"address", "phone", "offline_access", "microprofile-jwt"}
+    print("\\n".join(s["id"] for s in data if s.get("name") in out))
+elif filt == '.[] | select(.displayName == $n) | .authenticationConfig // empty':
+    n = args[args.index("--arg") + 2]
+    print("\\n".join(e.get("authenticationConfig") or "" for e in data if e["displayName"] == n))
+elif filt == '.[] | select(.name == "acr") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "acr"))
+elif filt == '[.[].protocolMapper] | index("oidc-amr-mapper") != null':
+    print("true" if any(m.get("protocolMapper") == "oidc-amr-mapper" for m in data) else "false")
 elif filt == ".[] | select(.displayName == $n) | .id":
     n = args[args.index("--arg") + 2]
     print("\\n".join(e["id"] for e in data if e["displayName"] == n))
@@ -226,6 +268,11 @@ else:
 _FAKE_CURL = r"""#!/bin/sh
 echo "curl $*" >> "$FAKE_BIN_LOG"
 [ "${FAKE_CURL_FAIL:-0}" = "1" ] && exit 22
+# Bundle M01 : curl sans -f, -w '%{http_code}' ; 404 = absent, 000 + code d'erreur = réseau.
+case "$*" in *.sigstore.json*)
+  [ "${FAKE_CURL_NO_BUNDLE:-0}" = "1" ] && { printf 404; exit 0; }
+  [ "${FAKE_CURL_BUNDLE_NETERR:-0}" = "1" ] && { printf 000; exit 6; } ;;
+esac
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
 v=$(printf '%s' "$*" | sed -n 's|.*/download/\([^/]*\)/.*|\1|p')
@@ -233,11 +280,14 @@ img=ghcr.io/tlenenao/geostudio
 [ -n "$out" ] && printf '%s\n' "# geostudio-version: $v" services: \
   "  backup:" "    image: $img-backup@sha256:$(printf %064d 1)" \
   "  core:" "    image: $img-core@sha256:$(printf %064d 0)" > "$out"
+case "$*" in *http_code*) printf 200 ;; esac
 exit 0
 """
 
 _FAKE_COSIGN = r"""#!/bin/sh
 echo "cosign $*" >> "$FAKE_BIN_LOG"
+# FAKE_COSIGN_FAIL = images non signées ; FAKE_COSIGN_BLOB_FAIL = compose épinglé (M01).
+if [ "$1" = "verify-blob" ]; then [ "${FAKE_COSIGN_BLOB_FAIL:-0}" = "1" ] && exit 1; exit 0; fi
 [ "${FAKE_COSIGN_FAIL:-0}" = "1" ] && exit 1
 exit 0
 """
@@ -546,8 +596,20 @@ def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_work
     assert "get clients -r geostudio -q clientId=geostudio-shell" in log
     assert (
         "update clients/shell-client-fake-id -r geostudio "
-        '-s redirectUris=["https://geostudio-test.example/",'
-        '"https://geostudio-test.example/*"] -s webOrigins=["+"]'
+        '-s redirectUris=["https://geostudio-test.example/"] -s webOrigins=["+"] '
+        "-s directAccessGrantsEnabled=false -s fullScopeAllowed=false"
+    ) in log
+
+
+def test_install_closes_anonymous_dcr(install_workdir, fake_bin_path):
+    """REV-415 : l'installeur (re)pose la politique Trusted Hosts fermée (aucun hôte)."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        "-s subType=anonymous "
+        '-s config."host-sending-registration-request-must-match"=["true"] '
+        '-s config."client-uris-must-match"=["true"] -s config."trusted-hosts"=[]'
     ) in log
 
 
@@ -578,8 +640,8 @@ def test_install_refreshes_redirect_uris_even_when_admin_account_already_exists(
     assert result.returncode == 0, result.stderr
     assert (
         "update clients/shell-client-fake-id -r geostudio "
-        '-s redirectUris=["https://geostudio-test.example/",'
-        '"https://geostudio-test.example/*"] -s webOrigins=["+"]'
+        '-s redirectUris=["https://geostudio-test.example/"] -s webOrigins=["+"] '
+        "-s directAccessGrantsEnabled=false -s fullScopeAllowed=false"
     ) in log
 
 
@@ -610,8 +672,7 @@ def test_install_refreshes_post_logout_redirect_uris_every_run(install_workdir, 
 
     assert result.returncode == 0, result.stderr
     assert (
-        'STDIN_BODY: {"attributes":{"post.logout.redirect.uris":'
-        '"https://geostudio-test.example/##https://geostudio-test.example/*"}}'
+        'STDIN_BODY: {"attributes":{"post.logout.redirect.uris":"https://geostudio-test.example/"}}'
     ) in log
 
 
@@ -743,6 +804,33 @@ def test_install_generates_empty_hmac_secrets_in_an_existing_env_and_keeps_set_o
     assert values["CORE_ADMIN_TOOLS_TOKEN_SECRET"] == "deja-pose"
 
 
+def test_install_locks_down_an_existing_env_and_generates_the_minio_accounts(
+    install_workdir, fake_bin_path
+):
+    """REV-438 : un .env d'avant les comptes MinIO par service reçoit leurs mots de passe, et
+    n'est plus lisible que par son propriétaire (install.sh ET upgrade.sh, via common.sh)."""
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        "".join(
+            line + "\n"
+            for line in env_path.read_text().splitlines()
+            if not line.startswith("MINIO_") or line.startswith(("MINIO_USER", "MINIO_PASSWORD"))
+        )
+    )
+    env_path.chmod(0o644)
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert stat.S_IMODE(env_path.stat().st_mode) == 0o600
+    values = dict(line.split("=", 1) for line in env_path.read_text().splitlines() if "=" in line)
+    for var in (
+        "MINIO_APP_PASSWORD",
+        "MINIO_EXPORT_PASSWORD",
+        "MINIO_CDC_PASSWORD",
+        "MINIO_TITILER_PASSWORD",
+    ):
+        assert len(values[var]) >= 32, var
+
+
 def test_install_pins_the_image_tag_passed_by_the_caller(install_workdir, fake_bin_path):
     """P08.01 : GEOSTUDIO_VERSION (le tag que le playbook vient de checkout)
     l'emporte sur la valeur de .env ; `latest` est signalé."""
@@ -827,7 +915,7 @@ def test_install_reuses_an_existing_mcp_write_scope(install_workdir, fake_bin_pa
         install_workdir, fake_bin_path, extra_env={"FAKE_KC_MCP_WRITE_EXISTS": "1"}
     )
     assert result.returncode == 0, result.stderr
-    assert "create client-scopes" not in log
+    assert "create client-scopes -r" not in log  # S05 : seul le mappeur amr s'ajoute à `acr`
     assert "optional-client-scopes/existing-mcp-write-id -r geostudio" in log
 
 
@@ -1521,6 +1609,98 @@ def test_fetch_digests_says_curl_is_missing(tmp_path):
     assert result.returncode == 1 and "curl introuvable" in result.stderr
 
 
+def _fetch(tmp_path, fake_bin_path, version="v1.2.3", **env):
+    bin_dir, log = fake_bin_path
+    full = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_BIN_LOG": str(log)}
+    full.pop("GEOSTUDIO_VERIFY_SIGNATURES", None)
+    full.pop("GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS", None)
+    result = subprocess.run(
+        ["bash", "-c", f'source "{REPO}/scripts/lib/common.sh"; fetch_digests {version}'],
+        cwd=tmp_path,
+        env={**full, **env},
+        capture_output=True,
+        text=True,
+    )
+    return result, log.read_text()
+
+
+def test_fetch_digests_verifies_the_cosign_bundle_of_the_pinned_compose(tmp_path, fake_bin_path):
+    """M01 : le compose épinglé est signé par release.yml ; vérifié avant d'être adopté."""
+    result, log = _fetch(tmp_path, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "releases/download/v1.2.3/docker-compose.digests.yml.sigstore.json" in log
+    blob = next(line for line in log.splitlines() if line.startswith("cosign verify-blob"))
+    assert "--bundle docker-compose.digests.yml.sigstore.json" in blob
+    assert "release\\.yml@refs/tags/v" in blob and "docker-compose.digests.yml.new" in blob
+    assert (tmp_path / "docker-compose.digests.yml").exists()
+    assert not list(tmp_path.glob("*.sigstore.json")) and not list(tmp_path.glob("*.new"))
+
+
+def test_fetch_digests_refuses_a_compose_whose_bundle_does_not_verify(tmp_path, fake_bin_path):
+    (tmp_path / "docker-compose.digests.yml").write_text("# previous\n")
+    result, _ = _fetch(tmp_path, fake_bin_path, FAKE_COSIGN_BLOB_FAIL="1")
+    assert result.returncode == 1
+    assert "Signature" in result.stderr and "docs.sigstore.dev" in result.stderr
+    assert not (tmp_path / "docker-compose.digests.yml").exists()
+    assert not list(tmp_path.glob("*.sigstore.json")) and not list(tmp_path.glob("*.new"))
+
+
+@pytest.mark.parametrize("version", ["v0.6.0", "v0.2.0-rc4"])
+def test_fetch_digests_warns_on_a_release_older_than_the_signed_assets(
+    tmp_path, fake_bin_path, version
+):
+    """Releases antérieures à M01 (<= v0.6.0) : pas de bundle, avertissement."""
+    result, log = _fetch(tmp_path, fake_bin_path, version, FAKE_CURL_NO_BUNDLE="1")
+    assert result.returncode == 0, result.stderr
+    assert "non signé" in result.stderr and "verify-blob" not in log
+    assert (tmp_path / "docker-compose.digests.yml").exists()
+
+
+def test_fetch_digests_refuses_a_recent_release_without_bundle(tmp_path, fake_bin_path):
+    """Revue M01 : bundle supprimé + compose aux anciens digests = rétrogradation, refusée."""
+    (tmp_path / "docker-compose.digests.yml").write_text("# previous\n")
+    result, log = _fetch(tmp_path, fake_bin_path, "v0.6.1", FAKE_CURL_NO_BUNDLE="1")
+    assert result.returncode == 1
+    assert "GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS" in result.stderr and "verify-blob" not in log
+    assert not (tmp_path / "docker-compose.digests.yml").exists()
+    assert not list(tmp_path.glob("*.sigstore.json")) and not list(tmp_path.glob("*.new"))
+
+
+def test_fetch_digests_accepts_a_recent_release_without_bundle_on_explicit_opt_out(
+    tmp_path, fake_bin_path
+):
+    result, _ = _fetch(
+        tmp_path,
+        fake_bin_path,
+        "v0.7.0",
+        FAKE_CURL_NO_BUNDLE="1",
+        GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS="1",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "non signé" in result.stderr
+
+
+def test_fetch_digests_does_not_take_a_network_error_for_a_missing_bundle(tmp_path, fake_bin_path):
+    """Erreur réseau / 5xx sur le bundle : arrêt, même avec l'opt-out des releases non signées."""
+    for version in ("v0.6.0", "v0.7.0"):
+        result, log = _fetch(
+            tmp_path,
+            fake_bin_path,
+            version,
+            FAKE_CURL_BUNDLE_NETERR="1",
+            GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS="1",
+        )
+        assert result.returncode == 1, version
+        assert "injoignable" in result.stderr and "verify-blob" not in log
+        assert not (tmp_path / "docker-compose.digests.yml").exists()
+
+
+def test_fetch_digests_skips_the_bundle_check_when_signatures_are_disabled(tmp_path, fake_bin_path):
+    result, log = _fetch(tmp_path, fake_bin_path, GEOSTUDIO_VERIFY_SIGNATURES="0")
+    assert result.returncode == 0, result.stderr
+    assert "verify-blob" not in log
+
+
 def test_install_generates_the_database_role_passwords(install_workdir, fake_bin_path):
     """SEC-02 : un .env antérieur à la v0.4 n'a pas les mots de passe des rôles séparés."""
     result, _ = _run_install(install_workdir, fake_bin_path)
@@ -1559,9 +1739,59 @@ def test_install_resyncs_realm_hardening_every_run(install_workdir, fake_bin_pat
     result, log = _run_install(install_workdir, fake_bin_path)
     assert result.returncode == 0, result.stderr
     assert "update realms/geostudio -s sslRequired=external" in log
-    assert "passwordPolicy=length(12)" in log
+    assert "passwordPolicy=length(15)" in log and "passwordBlacklist(" in log
     assert "create roles -r geostudio -s name=geostudio-admin" in log
     assert "add-roles -r geostudio --uid created-fake-id --rolename geostudio-admin" in log
+
+
+def test_install_rotates_in_a_4096_bit_signing_key_once(install_workdir, fake_bin_path):
+    """REV-425 : une instance existante reçoit une clé RSA 4096 prioritaire ; pas de doublon."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "create components -r geostudio -s name=rsa-4096-generated" in log
+    assert 'config.keySize=["4096"]' in log
+    fake_bin_path[1].write_text("")
+    _, log2 = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_RSA4096_EXISTS": "1"}
+    )
+    assert "create components" not in log2
+
+
+def _env_values(workdir) -> dict[str, str]:
+    lines = (workdir / ".env").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def test_install_bootstraps_the_automation_client_then_imposes_otp_on_master_admin(
+    install_workdir, fake_bin_path
+):
+    """REV-414 : premier passage par le mot de passe admin, qui crée le client de service du
+    realm master ; puis l'action requise CONFIGURE_TOTP est posée sur `admin` (grant mot de
+    passe refusé ensuite : « Account is not fully set up », vérifié sur Keycloak 26.8.2)."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    secret = _env_values(install_workdir)["KC_AUTOMATION_CLIENT_SECRET"]
+    assert len(secret) >= 32
+    assert "create clients -r master -f -" in log
+    assert "--uusername service-account-geostudio-automation --rolename admin" in log
+    assert "update clients/automation-client-id/default-client-scopes/master-admin-api-id" in log
+    assert "update users/master-admin-id -r master -f -" in log
+    assert 'STDIN_BODY: {"requiredActions": ["CONFIGURE_TOTP", "UPDATE_PASSWORD"]}' in log
+    assert not any(secret in line for line in log.splitlines() if line.startswith("docker "))
+
+
+def test_install_uses_the_automation_client_and_keeps_a_configured_otp(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_KC_AUTOMATION_OK": "1", "FAKE_KC_MASTER_OTP": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--user admin" not in log
+    assert "create clients -r master" not in log
+    assert "update users/master-admin-id" not in log
 
 
 def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path):
@@ -1576,6 +1806,24 @@ def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path)
     _, log2 = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_FLOW_EXISTS": "1"})
     assert "flows/browser/copy" not in log2
     assert "-s browserFlow=geostudio browser" in log2
+
+
+def test_install_requires_otp_by_role_and_puts_amr_in_tokens(install_workdir, fake_bin_path):
+    """S05/REV-419 : OTP imposé au rôle geostudio-mfa-required (inclus dans geostudio-admin),
+    référence `otp` sur le formulaire OTP, mappeur `amr` sur la portée `acr`, sans anticipation."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "-s otpPolicyLookAheadWindow=0" in log
+    assert "create roles -r geostudio -s name=geostudio-mfa-required" in log
+    assert "--rname geostudio-admin --rolename geostudio-mfa-required" in log
+    assert "update authentication/config/cfg-id -r geostudio -f -" in log
+    assert '"condUserRole":"geostudio-mfa-required","negate":"false"' in log
+    assert '"condUserRole":"geostudio-mfa-required","negate":"true"' in log
+    assert "create authentication/executions/otp-exec-id/config -r geostudio -f -" in log
+    assert '{"alias":"geostudio-admin-otp-amr","config":{"default.reference.value":"otp"}}' in log
+    assert "create client-scopes/acr-scope-id/protocol-mappers/models" in log
+    assert "-s protocolMapper=oidc-amr-mapper" in log
+    assert log.index("oidc-amr-mapper") < log.index("-s browserFlow=geostudio browser")
 
 
 def test_install_refuses_a_half_created_admin_otp_flow(install_workdir, fake_bin_path):
@@ -1622,9 +1870,7 @@ def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(
 def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, fake_bin_path):
     result, _ = _run_install(install_workdir, fake_bin_path)
     password = result.stdout.split("mot de passe temporaire : ", 1)[1].split()[0]
-    assert len(password) >= 12
-    assert any(c.isupper() for c in password) and any(c.islower() for c in password)
-    assert any(c.isdigit() for c in password)
+    assert 15 <= len(password) <= 128  # REV-418 : length(15) and maxLength(128)
 
 
 def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdir, fake_bin_path):
@@ -1694,3 +1940,27 @@ def test_every_installer_env_knob_is_documented_in_the_deployment_guide(guide):
 def test_deployment_guide_warns_the_backup_private_key_is_shown_once(guide):
     """OPS-02 : la clé privée age n'est stockée nulle part ; le guide doit le dire avant l'install."""
     assert "AGE-SECRET-KEY-" in (REPO / guide).read_text(encoding="utf-8")
+
+
+def test_install_wires_clamd_with_the_antivirus_profile(install_workdir, fake_bin_path):
+    """REV-451 : le profil démarre clamd ET pose son adresse (piège n°2)."""
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_PROFILES": "antivirus", "FAKE_COMPOSE_PROFILES": "antivirus"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "CORE_CLAMAV_ADDRESS=clamav:3310" in (install_workdir / ".env").read_text().splitlines()
+    assert "--profile antivirus up -d" in log
+
+
+def test_install_clears_the_clamd_address_when_the_antivirus_profile_is_unchecked(
+    install_workdir, fake_bin_path
+):
+    """Sans le profil, une adresse clamd restée posée refuserait tout téléversement (fermé)."""
+    _seed_env(install_workdir, CORE_CLAMAV_ADDRESS="clamav:3310")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_CLAMAV_ADDRESS=" in lines
+    assert "CORE_CLAMAV_ADDRESS=clamav:3310" not in lines

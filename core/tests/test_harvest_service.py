@@ -4,15 +4,14 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy import text
 
-from app.db import Base, init_db, make_engine, make_session_factory
+from app.db import Base, make_session_factory
 from app.harvest import repository as harvest_repo
 from app.harvest import service
 from app.harvest.connectors.base import HarvestedRecord
 from app.harvest.models import HarvestRecord
 from app.ingestion.importer import ImportResult
 from app.items import repository as items_repo
-from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
+from tests import factories
 
 RECORD_A = HarvestedRecord(
     external_id="buildings",
@@ -51,31 +50,6 @@ METADATA_ONLY_REC = HarvestedRecord(
     external_url="https://geonetwork.example.com/csw?request=GetRecordById&id=iso-1",
     items_url=None,
 )
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
-
-
-@pytest.fixture()
-def tenant_and_user(session):
-    tenant = get_or_create_default_tenant(session)
-    user = get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
 
 
 def _fake_connector(records, *, copy_bytes=None, copy_error=None):
@@ -419,17 +393,7 @@ def pg_session(core_db, pg_engine):
 
 @pytest.fixture()
 def pg_tenant_and_user(pg_session):
-    tenant = get_or_create_default_tenant(pg_session)
-    user = get_or_create_user(
-        pg_session,
-        tenant_id=tenant.id,
-        oidc_sub="a",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
+    return factories.tenant_and_user(pg_session)
 
 
 @pytest.mark.postgis

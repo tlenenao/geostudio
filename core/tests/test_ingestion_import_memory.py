@@ -46,8 +46,22 @@ def test_ogr_and_geoparquet_read_by_windows(tmp_path, monkeypatch):
     import shapely
 
     from app.ingestion import parsers
+    from app.ingestion.parsers import base as parsers_base
+    from app.ingestion.parsers import ogr as parsers_ogr
+    from app.ingestion.parsers import parquet as parsers_parquet
 
-    monkeypatch.setattr(parsers, "_BATCH_ROWS", 2)
+    monkeypatch.setattr(parsers_base, "_BATCH_ROWS", 2)
+    # Q04 : compter les fenêtres réellement lues (sinon un réglage relu ailleurs passe inaperçu).
+    windows: list[str] = []
+    real_read, real_to_gdf = parsers_ogr.pyogrio.raw.read, parsers_parquet._arrow_to_geopandas
+    monkeypatch.setattr(
+        parsers_ogr.pyogrio.raw, "read", lambda *a, **k: windows.append("ogr") or real_read(*a, **k)
+    )
+    monkeypatch.setattr(
+        parsers_parquet,
+        "_arrow_to_geopandas",
+        lambda t: windows.append("parquet") or real_to_gdf(t),
+    )
     gdf = gpd.GeoDataFrame(
         {"n": [0, 1, 2, 3, 4]},
         geometry=shapely.points([(i, 1.0) for i in range(5)]),
@@ -63,6 +77,7 @@ def test_ogr_and_geoparquet_read_by_windows(tmp_path, monkeypatch):
     ):
         assert [p["n"] for _g, p in rows] == [0, 1, 2, 3, 4]
         assert [g.x for g, _p in rows] == [0.0, 1.0, 2.0, 3.0, 4.0]
+    assert windows == ["ogr"] * 3 + ["parquet"] * 3
 
 
 def test_xml_generic_streams_the_same_records_as_the_dom(monkeypatch):

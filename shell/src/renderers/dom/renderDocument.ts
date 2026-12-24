@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-// Second renderer, DOM sans framework (ADR 0042 § 6) : rend le sous-ensemble sans effet d'un
-// document `EphemeralUi` (ADR 0043 § 1) en DOM natif, à partir du seul manifeste v2. Aucune lecture
-// de données (l'hôte fournit `data` déjà résolu), aucun HTML interprété (`textContent` seulement),
-// ni React ni `builder/widgets/**` (bloc ESLint dédié dans `eslint.config.js`).
+// Second renderer, DOM sans framework (ADR 0042 § 6) : rend un sous-ensemble d'un document
+// `EphemeralUi` (ADR 0043 § 1) en DOM natif, à partir du seul manifeste v2. Aucune lecture ni
+// écriture de données par lui-même (l'hôte fournit `data` déjà résolu et les effets déclarés),
+// aucun HTML interprété (`textContent` seulement), ni React ni `builder/widgets/**` (bloc ESLint
+// dédié dans `eslint.config.js`).
 import type { DataRecord, WidgetItem } from "../../api/types";
 import { evaluateExpression } from "../../builder/expr";
-import { t, type MessageKey } from "../../i18n";
+import { GRID_COLS, styleForPos } from "../../builder/grid";
+import {
+  isFieldVisible,
+  localizeField,
+  validateField,
+  type FormField,
+} from "../../builder/widgets/form/formLogic";
+import { plural, t, type MessageKey } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { formatNumber } from "../../lib/format";
+import { el, status } from "./nodes";
+import { renderChart, renderMap } from "./visual";
 
 // ponytail: sous-ensemble structurel de `ComponentManifest` (core/app/extensions/manifest.py) ;
 // à remplacer par le type de `core-schema.d.ts` dès sa régénération par le couloir A.
@@ -31,24 +41,31 @@ export type DomDocument = {
 
 export type DomSourceState = { records: DataRecord[]; total?: number | null; error?: boolean };
 
+/** Effets exécutés par l'hôte (P05, ADR 0042 § 8) : le renderer n'a aucun accès réseau. */
+export type DomEffects = {
+  /** Création d'une entité dans la collection de la source `dataSourceId`. */
+  writeFeatures?: (input: {
+    dataSourceId: string;
+    feature: { type: "Feature"; properties: Record<string, unknown>; geometry: null };
+    idempotencyKey: string;
+  }) => Promise<unknown>;
+  openUrl?: (href: string) => void;
+};
+
 export type RenderOptions = {
   manifests: Record<string, DomManifest>;
   data: Record<string, DomSourceState>;
   locale: "fr" | "en";
   variables?: Record<string, unknown>;
+  effects?: DomEffects;
+  /** Grille de 12 colonnes à la position `lg` (x/y/w/h), comme `GridCanvas` : rendu de rapport.
+   *  Sans elle, pile d'une colonne (export statique et intégration, ADR 0042 § 6). */
+  grid?: boolean;
 };
 
 type Props = Record<string, unknown>;
-type Ctx = { data?: DomSourceState; variables: Record<string, unknown> };
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+// `effects` ne contient que les effets déclarés par le manifeste du widget.
+type Ctx = { data?: DomSourceState; variables: Record<string, unknown>; effects: DomEffects };
 
 function show(v: unknown): string {
   if (v === null || v === undefined) return "";
@@ -96,12 +113,6 @@ function sourceState(
 
 const errorKey: Record<string, MessageKey> = { indicator: "widgetIndicator.error" };
 
-function status(text: string): HTMLElement {
-  const p = el("p", text);
-  p.setAttribute("role", "status");
-  return p;
-}
-
 // `data` = la source prête quand le type en dépend (cf. `SOURCE_STATES`).
 // Le premier élément porte rôle et nom ; les suivants (avis) sont ses frères dans l'hôte.
 type Renderer = (
@@ -111,7 +122,12 @@ type Renderer = (
 ) => HTMLElement | [HTMLElement, ...HTMLElement[]];
 
 // Types qui affichent un état de source (true = « aucune donnée » si vide), comme en React.
-const SOURCE_STATES: Record<string, boolean> = { indicator: false, table: true, list: true };
+const SOURCE_STATES: Record<string, boolean> = {
+  indicator: false,
+  table: true,
+  list: true,
+  chart: true,
+};
 
 // Sous-ensemble initial (ADR 0042 § 6). `root` porte le rôle et le nom déclarés par le manifeste.
 const RENDERERS: Record<string, Renderer> = {
@@ -124,7 +140,8 @@ const RENDERERS: Record<string, Renderer> = {
   },
   indicator: (props, ctx, data) => {
     const root = el("div");
-    const value = aggregate(data, String(props.agg ?? "count"), String(props.field ?? ""));
+    const agg = String(props.agg ?? "count");
+    const value = aggregate(data, agg, String(props.field ?? ""));
     const line = el("div");
     line.append(el("span", formatNumber(value, 6)));
     const critical = String(props.criticalWhen ?? "");
@@ -144,6 +161,10 @@ const RENDERERS: Record<string, Renderer> = {
       line.append(dot);
     }
     root.append(line, el("span", String(props.label ?? "")));
+    // V1 / #275 : comme `SampleBadge` (React) ; ici pas de bascule serveur, l'avis suffit.
+    const { total } = data;
+    if (agg !== "count" && total != null && total > data.records.length)
+      root.append(status(t("widgetData.sampled", { count: data.records.length, total })));
     return root;
   },
   table: (props, ctx, { records }) => {
@@ -183,7 +204,258 @@ const RENDERERS: Record<string, Renderer> = {
     for (const r of records) ul.append(el("li", show(r.properties[field] ?? r.id)));
     return ul;
   },
+  button: (props, ctx) => {
+    const button = el("button", String(props.label ?? t("widgetIndex.buttonPaletteLabel")));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const href = String(props.href ?? "");
+      if (href && isSafeHref(href)) ctx.effects.openUrl?.(href);
+    });
+    return button;
+  },
+  form: (props, ctx) => renderForm(props, ctx),
+  chart: (props, _ctx, data) => renderChart(props, data),
+  map: (props, ctx) => renderMap(props, ctx.data),
 };
+
+// Même liste que `isSafeHref` (builder/widgets/hero.tsx, import interdit ici) : AUD-064.
+function isSafeHref(href: string): boolean {
+  try {
+    return ["http:", "https:", "mailto:"].includes(new URL(href, window.location.origin).protocol);
+  } catch {
+    return false;
+  }
+}
+
+// Champs que le formulaire DOM sait saisir (création seule, sans géométrie ni média).
+const FORM_TYPES = new Set(["string", "integer", "number", "boolean", "date", "datetime", "enum"]);
+
+function formFields(props: Props): FormField[] {
+  return ((props.fields as FormField[] | undefined) ?? [])
+    .filter((f) => !f.hidden && f.type !== "unsupported" && f.type !== "list")
+    .sort((a, b) => a.order - b.order)
+    .map(localizeField);
+}
+
+// Hors sous-ensemble = emplacement étiqueté, jamais un formulaire partiel : géométrie, collecte
+// mobile, « mes saisies », pièces jointes, choix multiples ou options restent dans AppRenderer.
+// ponytail: domaines et sous-types du schéma courant non lus (aucun accès réseau ici) ; le cœur
+// valide l'écriture. Un hôte qui les veut fournira le schéma résolu, comme `data`.
+function formSupported(props: Props): boolean {
+  return (
+    String(props.dataSourceId ?? "") !== "" &&
+    !props.geometryType &&
+    props.mobile !== true &&
+    props.showMyEntries !== true &&
+    formFields(props).every((f) => FORM_TYPES.has(f.type) && !f.options && !f.multiple)
+  );
+}
+
+// Graphique : la comparaison de périodes lit un dataset (requête de l'hôte React) ; carte : carte
+// référencée, couches additionnelles, terrain, symbologie et popups restent dans AppRenderer.
+const SUPPORTS: Record<string, (props: Props) => boolean> = {
+  form: formSupported,
+  chart: (props) => !(props.compareEnabled && ["line", "area"].includes(String(props.chartType))),
+  map: (props) =>
+    !props.mapItemId &&
+    !(props.layers as unknown[] | undefined)?.length &&
+    !props.terrain &&
+    !props.symbology &&
+    !props.popup,
+};
+
+function fieldControl(f: FormField): HTMLInputElement | HTMLSelectElement {
+  let control: HTMLInputElement | HTMLSelectElement;
+  if (f.type === "enum") {
+    control = el("select");
+    for (const v of ["", ...(f.values ?? [])]) {
+      const option = el("option", v);
+      option.value = v;
+      control.append(option);
+    }
+  } else {
+    control = el("input");
+    control.type =
+      f.type === "boolean"
+        ? "checkbox"
+        : f.type === "integer" || f.type === "number"
+          ? "number"
+          : f.type === "date"
+            ? "date"
+            : f.type === "datetime"
+              ? "datetime-local"
+              : "text";
+  }
+  control.id = `field-${f.name}`;
+  control.setAttribute("aria-label", f.label);
+  // D32 : `aria-required` seul, jamais la validation native (comme FieldInput).
+  if (f.required) control.setAttribute("aria-required", "true");
+  return control;
+}
+
+function readControl(control: HTMLInputElement | HTMLSelectElement): unknown {
+  if (control instanceof HTMLInputElement && control.type === "checkbox") return control.checked;
+  if (control.type === "number") return control.value === "" ? undefined : Number(control.value);
+  return control.value;
+}
+
+// Formulaire de création (même structure et mêmes messages que `FormComponent`, form/formLogic).
+function renderForm(props: Props, ctx: Ctx): HTMLElement {
+  const fields = formFields(props);
+  const names = fields.map((f) => f.name);
+  const rows = fields.map((f) => {
+    const label = el("label");
+    label.append(f.label + (f.required ? " *" : ""));
+    if (f.hint) label.append(el("span", f.hint));
+    const control = fieldControl(f);
+    const error = el("span");
+    error.id = `field-${f.name}-error`;
+    label.append(control);
+    return { f, label, control, error };
+  });
+  const form = el("form");
+  form.noValidate = true;
+  const summarySlot = el("div");
+  const submit = el("button", String(props.submitLabel || t("widgetForm.submitDefault")));
+  submit.type = "submit";
+  const reset = el("button", t("widgetForm.reset"));
+  reset.type = "button";
+  const footer = el("div");
+  footer.append(submit, reset);
+  const failure = el("p", t("widgetForm.saveFailed"));
+  failure.setAttribute("role", "alert");
+  form.append(summarySlot, ...rows.map((r) => r.label), footer);
+
+  let values: Record<string, unknown> = {};
+  let touched = new Set<string>();
+  let serverErrors: Record<string, string> = {};
+  let summaryNames: string[] | null = null;
+  let idempotencyKey = crypto.randomUUID();
+
+  const visible = () => rows.filter((r) => isFieldVisible(r.f, values, names));
+  const errorFor = (f: FormField) =>
+    (touched.has(f.name) ? validateField(f, values[f.name]) : null) ?? serverErrors[f.name] ?? null;
+
+  function update(genericError = false): void {
+    const shown = visible();
+    for (const r of rows) {
+      r.label.hidden = !shown.includes(r);
+      const message = r.label.hidden ? null : errorFor(r.f);
+      r.error.textContent = message ?? "";
+      if (summaryNames?.length) r.error.removeAttribute("role");
+      else r.error.setAttribute("role", "alert");
+      if (message) {
+        r.control.setAttribute("aria-invalid", "true");
+        r.control.setAttribute("aria-describedby", r.error.id);
+        r.label.append(r.error);
+      } else {
+        r.control.removeAttribute("aria-invalid");
+        r.control.removeAttribute("aria-describedby");
+        r.error.remove();
+      }
+    }
+    const invalid = shown.filter((r) => summaryNames?.includes(r.f.name));
+    summarySlot.replaceChildren();
+    if (invalid.length) {
+      const title = t(
+        plural(invalid.length, "widgetForm.errorSummaryOne", "widgetForm.errorSummaryMany"),
+        { count: invalid.length },
+      );
+      const box = el("div");
+      box.setAttribute("role", "alert");
+      box.setAttribute("aria-label", title);
+      const list = el("ul");
+      for (const r of invalid) {
+        const a = el("a", r.f.label);
+        a.href = `#${r.control.id}`;
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          r.control.focus();
+        });
+        const li = el("li");
+        li.append(a);
+        list.append(li);
+      }
+      box.append(el("p", title), list);
+      summarySlot.append(box);
+    }
+    if (genericError) form.append(failure);
+    else failure.remove();
+  }
+
+  for (const r of rows) {
+    const onChange = () => {
+      const v = readControl(r.control);
+      values = { ...values, [r.f.name]: v };
+      update(failure.isConnected);
+    };
+    r.control.addEventListener("input", onChange);
+    r.control.addEventListener("change", onChange);
+    r.control.addEventListener("blur", () => {
+      touched.add(r.f.name);
+      update(failure.isConnected);
+    });
+  }
+
+  function resetAll(): void {
+    values = {};
+    touched = new Set();
+    serverErrors = {};
+    summaryNames = null;
+    idempotencyKey = crypto.randomUUID();
+    for (const r of rows) {
+      if (r.control instanceof HTMLInputElement) r.control.checked = false;
+      r.control.value = "";
+    }
+    update();
+  }
+  reset.addEventListener("click", resetAll);
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    void (async () => {
+      const shown = visible();
+      touched = new Set(shown.map((r) => r.f.name));
+      const invalid = shown.filter((r) => validateField(r.f, values[r.f.name]) !== null);
+      summaryNames = invalid.map((r) => r.f.name);
+      update();
+      if (invalid[0]) {
+        invalid[0].control.focus();
+        return;
+      }
+      serverErrors = {};
+      const properties: Record<string, unknown> = {};
+      for (const r of shown)
+        if (values[r.f.name] !== undefined) properties[r.f.name] = values[r.f.name];
+      submit.disabled = true;
+      try {
+        await ctx.effects.writeFeatures!({
+          dataSourceId: String(props.dataSourceId),
+          feature: { type: "Feature", properties, geometry: null },
+          idempotencyKey,
+        });
+        resetAll();
+      } catch (err) {
+        // Erreurs par champ (forme de `FeatureValidationError.errors`), sinon message générique.
+        const errors = (err as { errors?: unknown } | null)?.errors;
+        const byField: Record<string, string> = {};
+        if (Array.isArray(errors))
+          for (const fe of errors as { field?: unknown; message?: unknown }[])
+            byField[String(fe.field)] = String(fe.message);
+        serverErrors = byField;
+        const serverInvalid = shown.filter((r) => r.f.name in byField);
+        summaryNames = serverInvalid.map((r) => r.f.name);
+        const unshown = Object.keys(byField).some((k) => !shown.some((r) => r.f.name === k));
+        update(!Array.isArray(errors) || unshown);
+        serverInvalid[0]?.control.focus();
+      } finally {
+        submit.disabled = false;
+      }
+    })();
+  });
+  update();
+  return form;
+}
 
 /** Types rendus par ce renderer (les autres deviennent un emplacement étiqueté). */
 export const DOM_SUBSET: readonly string[] = Object.keys(RENDERERS);
@@ -195,12 +467,16 @@ function defineHost(tag: string): void {
 function renderItem(item: WidgetItem, opts: RenderOptions): HTMLElement {
   const manifest = opts.manifests[item.widget];
   const render = RENDERERS[item.widget];
-  // Échec fermé : rendu seulement si natif connu, à `effects: []`, et dans le sous-ensemble.
+  const props = item.props ?? {};
+  const provided = (opts.effects ?? {}) as Record<string, unknown>;
+  // Échec fermé : rendu seulement si natif connu, dans le sous-ensemble (props comprises), et si
+  // l'hôte fournit chacun des effets que le manifeste déclare (P05, ADR 0042 § 8).
   if (
     !render ||
     !manifest ||
     manifest.runtime.kind !== "builtin" ||
-    manifest.capabilities.effects.length > 0
+    !manifest.capabilities.effects.every((e) => typeof provided[e] === "function") ||
+    SUPPORTS[item.widget]?.(props) === false
   ) {
     const note = el(
       "div",
@@ -209,9 +485,16 @@ function renderItem(item: WidgetItem, opts: RenderOptions): HTMLElement {
     note.setAttribute("role", "note");
     return note;
   }
-  const props = item.props ?? {};
   const dsId = String(props.dataSourceId ?? "");
-  const ctx: Ctx = { data: dsId ? opts.data[dsId] : undefined, variables: opts.variables ?? {} };
+  // Le widget ne reçoit que les effets déclarés par son manifeste.
+  const effects = Object.fromEntries(
+    manifest.capabilities.effects.map((e) => [e, provided[e]]),
+  ) as DomEffects;
+  const ctx: Ctx = {
+    data: dsId ? opts.data[dsId] : undefined,
+    variables: opts.variables ?? {},
+    effects,
+  };
   const state =
     item.widget in SOURCE_STATES
       ? sourceState(item.widget, props, ctx, SOURCE_STATES[item.widget])
@@ -241,5 +524,17 @@ function renderItem(item: WidgetItem, opts: RenderOptions): HTMLElement {
 export function renderDocument(container: Element, doc: DomDocument, opts: RenderOptions): void {
   const items = doc.pages?.[0]?.layout.items ?? doc.layout?.items ?? [];
   const ordered = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
-  container.replaceChildren(...ordered.map((item) => renderItem(item, opts)));
+  const hosts = ordered.map((item) => {
+    const host = renderItem(item, opts);
+    if (opts.grid)
+      Object.assign(host.style, styleForPos(item), { minWidth: "0", overflow: "hidden" });
+    return host;
+  });
+  if (opts.grid && container instanceof HTMLElement)
+    Object.assign(container.style, {
+      display: "grid",
+      gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
+      gridAutoRows: "40px",
+    });
+  container.replaceChildren(...hosts);
 }

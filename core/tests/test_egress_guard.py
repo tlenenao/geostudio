@@ -81,3 +81,39 @@ def test_geocoding_keeps_its_default_allowlist(monkeypatch):
     monkeypatch.delenv("CORE_GEOCODING_EGRESS_ALLOWLIST", raising=False)
     with pytest.raises(mod.EgressBlockedError, match="allowlist"):
         mod.assert_egress_allowed("http://8.8.8.8/")
+
+
+# REV-437 : ports filtrés (80/443 par défaut) et allowlist d'instance, sur les 6 domaines.
+@pytest.mark.parametrize("module_name", MODULES)
+def test_every_domain_guard_refuses_non_default_port(monkeypatch, module_name):
+    mod = importlib.import_module(module_name)
+    monkeypatch.setenv("CORE_GEOCODING_EGRESS_ALLOWLIST", "")
+    mod.assert_egress_allowed("https://8.8.8.8:443/x")
+    mod.assert_egress_allowed("http://8.8.8.8/x")
+    with pytest.raises(mod.EgressBlockedError, match="port"):
+        mod.assert_egress_allowed("http://8.8.8.8:6379/x")
+
+
+def test_allowed_ports_are_configurable(monkeypatch):
+    mod = importlib.import_module("app.pipelines.egress")
+    monkeypatch.setenv("CORE_EGRESS_ALLOWED_PORTS", "443, 8443")
+    mod.assert_egress_allowed("https://8.8.8.8:8443/x")
+    with pytest.raises(mod.EgressBlockedError, match="port"):
+        mod.assert_egress_allowed("http://8.8.8.8/x")
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+def test_instance_allowlist_applies_to_every_domain(monkeypatch, module_name):
+    mod = importlib.import_module(module_name)
+    monkeypatch.setenv("CORE_GEOCODING_EGRESS_ALLOWLIST", "")
+    monkeypatch.setenv("CORE_EGRESS_ALLOWLIST", "8.8.4.4")
+    mod.assert_egress_allowed("https://8.8.4.4/x")
+    with pytest.raises(mod.EgressBlockedError, match="allowlist"):
+        mod.assert_egress_allowed("https://8.8.8.8/x")
+
+
+def test_private_llm_endpoint_keeps_its_explicit_port(monkeypatch):
+    mod = importlib.import_module("app.copilot.egress")
+    monkeypatch.setenv("CORE_LLM_ALLOW_PRIVATE_ENDPOINT", "true")
+    monkeypatch.setenv("CORE_LLM_API_URL", "http://10.0.0.5:11434/v1")
+    mod.assert_egress_allowed("http://10.0.0.5:11434/v1/chat", instance=True)

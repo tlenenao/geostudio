@@ -16,6 +16,7 @@ from app.copilot.egress import EgressBlockedError, assert_egress_allowed
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -44,7 +45,7 @@ class LlmSettingsRead(BaseModel):
     dailyTokenLimit: int | None = None
 
 
-class LlmSettingsWrite(BaseModel):
+class LlmSettingsWrite(InputModel):
     model: str | None = Field(default=None, max_length=128)
     apiUrl: str | None = Field(default=None, max_length=512)
     apiKey: str | None = Field(default=None, max_length=512)  # absente = conserver

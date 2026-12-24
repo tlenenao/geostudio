@@ -11,7 +11,12 @@ from urllib.parse import urlparse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider
+from app.copilot.llm_provider import (
+    LLMProvider,
+    LLMTurn,
+    OpenAICompatibleLLMProvider,
+    instance_api_url,
+)
 from app.copilot.models import LlmUsage, TenantLlmSettings
 from app.secrets.crypto import decrypt, encrypt
 from app.settings import get_settings as get_app_settings
@@ -94,10 +99,8 @@ def effective_provider_host(session: Session, tenant_id: str) -> str | None:
     row = get_settings(session, tenant_id)
     if row is not None and row.api_url and row.key_ciphertext and row.key_nonce:
         return urlparse(row.api_url).hostname
-    app_settings = get_app_settings()
-    if app_settings.core_llm_provider == "openai":
-        return urlparse(app_settings.core_llm_api_url or "").hostname
-    return None
+    url = instance_api_url()
+    return urlparse(url).hostname if url else None
 
 
 def daily_limit(session: Session, tenant_id: str) -> int | None:

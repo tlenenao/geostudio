@@ -8,11 +8,16 @@ en process, matérialise `view_name` — même contrat de sortie qu'un nœud `co
 TABLE/VIEW nommée `view_name`, lisible par le nœud suivant), `runtime.py` ne voit aucune
 différence."""
 
+from collections.abc import Callable
+from typing import Any
+
 import pandas as pd
 import shapely.ops
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from shapely.geometry import GeometryCollection, MultiPoint
 
+from app.analytics.duckdb_conn import fetch_row
 from app.pipelines.errors import PipelineRuntimeError
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -22,7 +27,7 @@ MAX_GEOMETRY_ROWS = 1_000_000
 MAX_GEOMETRY_VERTICES = 20_000_000
 
 
-def _read_geometry_rows(conn, input_view: str) -> pd.DataFrame:
+def _read_geometry_rows(conn: DuckDBPyConnection, input_view: str) -> pd.DataFrame:
     """Lit toutes les colonnes de `input_view`, la géométrie sérialisée en WKB (bytearray,
     consommable par shapely.wkb.loads). Les lignes à géométrie NULL sont écartées en SQL
     (REV-196) : aucune op de ce module n'a de sens sur une géométrie absente, et un NULL
@@ -30,10 +35,11 @@ def _read_geometry_rows(conn, input_view: str) -> pd.DataFrame:
     cols = [d[0] for d in conn.execute(f"SELECT * FROM {_qi(input_view)} LIMIT 0").description]
     if "geometry" not in cols:
         raise PipelineRuntimeError(f"input has no 'geometry' column (columns: {cols})")
-    n, vertices = conn.execute(
+    n, vertices = fetch_row(
+        conn,
         f"SELECT count(*), coalesce(sum(ST_NPoints(geometry)), 0) "
-        f"FROM {_qi(input_view)} WHERE geometry IS NOT NULL"
-    ).fetchone()
+        f"FROM {_qi(input_view)} WHERE geometry IS NOT NULL",
+    )
     if n > MAX_GEOMETRY_ROWS:
         raise PipelineRuntimeError(
             f"entrée trop volumineuse pour cette opération : {n} lignes (max {MAX_GEOMETRY_ROWS})"
@@ -51,7 +57,7 @@ def _read_geometry_rows(conn, input_view: str) -> pd.DataFrame:
     ).fetchdf()
 
 
-def _write_geometry_rows(conn, df: pd.DataFrame, *, view_name: str) -> None:
+def _write_geometry_rows(conn: DuckDBPyConnection, df: pd.DataFrame, *, view_name: str) -> None:
     """Matérialise `df` (colonne `geometry` en WKB shapely.wkb.dumps) en TEMP TABLE
     `view_name`."""
     conn.register("_execute_tmp_df", df)
@@ -63,7 +69,7 @@ def _write_geometry_rows(conn, df: pd.DataFrame, *, view_name: str) -> None:
     conn.unregister("_execute_tmp_df")
 
 
-def _reinsert_null_geometry(conn, *, input_view: str, view_name: str) -> None:
+def _reinsert_null_geometry(conn: DuckDBPyConnection, *, input_view: str, view_name: str) -> None:
     """Op n→n : réinsère les lignes à géométrie NULL écartées par `_read_geometry_rows`
     (AUD-077) — perte silencieuse sinon."""
     conn.execute(
@@ -87,7 +93,12 @@ def _group_frames(df: pd.DataFrame, group_by: list[str]) -> list[pd.DataFrame]:
     return [frame for _, frame in df.groupby(group_by, dropna=False, sort=False)]
 
 
-def _apply_per_group(df: pd.DataFrame, group_by: list[str], one, columns: list[str]):
+def _apply_per_group(
+    df: pd.DataFrame,
+    group_by: list[str],
+    one: Callable[[pd.DataFrame], pd.DataFrame],
+    columns: list[str],
+) -> pd.DataFrame:
     """Applique `one(frame) -> DataFrame` à chaque groupe de `df` et concatène. Entrée vide
     (ou aucun groupe ne produisant de ligne) -> 0 ligne, colonnes `columns` typées comme
     en entrée (REV-196 : jamais de ligne fantôme ni d'IndexError)."""
@@ -97,7 +108,9 @@ def _apply_per_group(df: pd.DataFrame, group_by: list[str], one, columns: list[s
     return out if not out.empty else df[columns].iloc[0:0]
 
 
-def _execute_triangulate(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def _execute_triangulate(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     from app.pipelines.ops.schemas import TransformTriangulateParams
 
     p = TransformTriangulateParams.model_validate(params)
@@ -125,7 +138,9 @@ def _execute_triangulate(conn, *, input_view: str, view_name: str, params: dict)
     _write_geometry_rows(conn, out, view_name=view_name)
 
 
-def _execute_densify(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def _execute_densify(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     from app.pipelines.ops.schemas import TransformDensifyParams
 
     p = TransformDensifyParams.model_validate(params)
@@ -144,7 +159,7 @@ def _execute_densify(conn, *, input_view: str, view_name: str, params: dict) -> 
 
 
 def _execute_minimum_bounding_circle(
-    conn, *, input_view: str, view_name: str, params: dict
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
 ) -> None:
     from app.pipelines.ops.schemas import TransformMinimumBoundingCircleParams
 

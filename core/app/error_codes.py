@@ -12,6 +12,7 @@ from enum import StrEnum
 class ErrorCode(StrEnum):
     # Génériques (repli par statut HTTP et réponses construites par le cœur lui-même).
     BAD_REQUEST = "bad_request"
+    DATABASE_BUSY = "database_busy"
     UNAUTHORIZED = "unauthorized"
     FORBIDDEN = "forbidden"
     NOT_FOUND = "not_found"
@@ -39,6 +40,7 @@ class ErrorCode(StrEnum):
     READ_ONLY_MODE = "read_only_mode"
     BODY_TOO_LARGE = "body_too_large"
     TOO_MANY_NOTIFICATION_STREAMS = "too_many_notification_streams"
+    TOO_MANY_LIVE_STREAMS = "too_many_live_streams"
     TILE_AGGREGATION_TIMED_OUT = "tile_aggregation_timed_out"
     IF_MATCH_REQUIRED = "if_match_required"
     INVALID_GEO_LIMIT = "invalid_geo_limit"
@@ -65,15 +67,19 @@ class ErrorCode(StrEnum):
     INVALID_COLUMN_NAME = "invalid_column_name"
     INVALID_PIPELINE_PARAMS = "invalid_pipeline_params"
     INVALID_RASTER_REQUEST = "invalid_raster_request"
+    INVALID_RASTER_REFERENCE = "invalid_raster_reference"
     ZONAL_STATS_BUSY = "zonal_stats_busy"
     ZONAL_STATS_FAILED = "zonal_stats_failed"
     ROUTING_UNAVAILABLE = "routing_unavailable"
+    ANTIVIRUS_UNAVAILABLE = "antivirus_unavailable"  # REV-451 : clamd configuré, injoignable
     ROUTING_FAILED = "routing_failed"
     SECRET_IN_USE = "secret_in_use"
+    SECOND_FACTOR_REQUIRED = "second_factor_required"
     INVALID_TRIGGER_CONFIG = "invalid_trigger_config"
     INVALID_XLSFORM = "invalid_xlsform"
     # BEGIN CODES (zone réécrite par le codemod de migration, triée)
     ADMIN_SESSION_REVOKED = "admin_session_revoked"
+    ALERT_NOT_FIRING = "alert_not_firing"
     ALERT_RULE_NOT_FOUND = "alert_rule_not_found"
     API_KEY_NOT_FOUND = "api_key_not_found"
     APP_EXPORT_JOB_NOT_FOUND = "app_export_job_not_found"
@@ -180,6 +186,7 @@ class ErrorCode(StrEnum):
     FIELDKEYS_MUST_MATCH_THE_FILES_ONE_TO_ONE = "fieldkeys_must_match_the_files_one_to_one"
     FILES_TOO_LARGE_25_MB_TOTAL = "files_too_large_25_mb_total"
     FILE_DE_JOBS_INDISPONIBLE_R_ESSAYEZ = "file_de_jobs_indisponible_r_essayez"
+    FILE_INFECTED = "file_infected"  # REV-451 : refusé par l'antivirus
     FILE_MUST_BE_AN_IMAGE = "file_must_be_an_image"
     FILE_TOO_LARGE = "file_too_large"
     FILE_TRIGGER_NOT_FOUND = "file_trigger_not_found"
@@ -189,6 +196,8 @@ class ErrorCode(StrEnum):
     )
     FUSEAU_HORAIRE_INCONNU = "fuseau_horaire_inconnu"
     GARDE_D_EGRESS_LLM_CIBLE_BLOQU_E = "garde_d_egress_llm_cible_bloqu_e"
+    GEOCODE_JOB_NOT_FINISHED = "geocode_job_not_finished"
+    GEOCODE_RESULT_NOT_FOUND = "geocode_result_not_found"
     GEO_LIMITS_REQUIRE_A_GEOMETRY_COLUMN_ON_POSTGIS = (
         "geo_limits_require_a_geometry_column_on_postgis"
     )
@@ -204,9 +213,11 @@ class ErrorCode(StrEnum):
     HARVEST_SOURCE_ALREADY_EXISTS = "harvest_source_already_exists"
     HARVEST_SOURCE_IS_ALREADY_RUNNING = "harvest_source_is_already_running"
     HARVEST_SOURCE_NOT_FOUND = "harvest_source_not_found"
+    HEIGHT_FIELD_MUST_BE_NUMERIC = "height_field_must_be_numeric"
     ICON_FILE_NOT_FOUND = "icon_file_not_found"
     ICON_NOT_FOUND = "icon_not_found"
     ICON_TOO_LARGE_LIMITE_OCTETS = "icon_too_large_limite_octets"
+    IDEMPOTENCY_KEY_REUSED = "idempotency_key_reused"
     IDEMPOTENT_OPERATION_IN_PROGRESS = "idempotent_operation_in_progress"
     IDEMPOTENT_OPERATION_UNAVAILABLE = "idempotent_operation_unavailable"
     IDENTITY_PROVIDER_UNREACHABLE = "identity_provider_unreachable"
@@ -232,7 +243,10 @@ class ErrorCode(StrEnum):
     JOB_ALREADY_FINISHED_CANNOT_BE_CANCELLED = "job_already_finished_cannot_be_cancelled"
     JOB_DE_G_OCODAGE_INTROUVABLE = "job_de_g_ocodage_introuvable"
     JOB_IS_CANNOT_BE_CANCELLED = "job_is_cannot_be_cancelled"
+    JOB_FAILED = "job_failed"
     JOB_NOT_FOUND = "job_not_found"
+    JOB_RESULT_NOT_READY = "job_result_not_ready"
+    JOB_QUEUE_FULL = "job_queue_full"
     LA_VERSION_N_EST_PLUS_VALIDE_ET_NE_PEUT_PAS_TRE_RESTAUR_E = (
         "la_version_n_est_plus_valide_et_ne_peut_pas_tre_restaur_e"
     )
@@ -441,6 +455,7 @@ class ErrorCode(StrEnum):
         "webhook_disabled_re_enable_it_patch_enabled_true_first"
     )
     WEBHOOK_NOT_FOUND = "webhook_not_found"
+    WEBHOOK_SECRET_UNCHANGED = "webhook_secret_unchanged"
     WEBHOOK_TOKEN_NOT_FOUND = "webhook_token_not_found"
     WRITE_ACCESS_REQUIRED = "write_access_required"
     # END CODES

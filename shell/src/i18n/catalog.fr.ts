@@ -35,9 +35,11 @@ export const fr = {
   "docTitle.reportNew": "Nouveau rapport",
   "docTitle.reportEdit": "Édition du rapport",
   "docTitle.sqlLab": "SQL Lab",
+  "docTitle.notebook": "Carnet de données",
   "docTitle.adminExtensions": "Extensions",
   "docTitle.adminCollections": "Collections",
   "docTitle.adminHarvest": "Moissonnage",
+  "docTitle.adminWebhooks": "Webhooks sortants",
   "docTitle.adminRoles": "Rôles",
   "docTitle.adminUsers": "Utilisateurs",
   "docTitle.adminCompliance": "Conformité",
@@ -73,6 +75,29 @@ export const fr = {
   "commandPalette.searchAria": "Rechercher une action",
   "commandPalette.newItemAction": "Nouvel élément",
   "commandPalette.triggerLabel": "Rechercher",
+  "commandPalette.filterLabel": "Filtrer les résultats",
+  "commandPalette.kindAll": "Tout",
+  "commandPalette.kindItems": "Éléments",
+  "commandPalette.kindCollections": "Collections",
+  "commandPalette.kindUsers": "Utilisateurs",
+  "commandPalette.kindDocs": "Documentation",
+  "commandPalette.groupActions": "Actions",
+  "guides.20260713EcrireUnWidgetWebComponent": "Écrire un widget Web Component pour GeoStudio",
+  "guides.administrationEtRoles": "Administration, rôles et partage",
+  "guides.applicationsNoCode": "Construire une app, un dashboard ou un site sans code",
+  "guides.copiloteReponsesInteractives": "Réponses interactives du copilote",
+  "guides.demarrage": "Démarrer avec GeoStudio",
+  "guides.deploiement": "Déployer GeoStudio",
+  "guides.ecrireUnTraducteurGenui": "Écrire un traducteur GenUI",
+  "guides.importerEtCartographier": "Importer des données et en faire une carte",
+  "guides.mcpOutils": "Catalogue des outils MCP",
+  "guides.mcp": "Piloter GeoStudio avec un agent IA (MCP)",
+  "guides.monteeDeVersion": "Monter de version",
+  "guides.notesDeVersion10": "Notes de version GeoStudio 1.0",
+  "guides.pipelines": "Automatiser avec les pipelines",
+  "guides.webhooksSignature": "Vérifier la signature des webhooks sortants",
+  "guides.limitesEtValidation": "Limites et validation des entrées",
+  "guides.televersements": "Téléversements : types, tailles, fichiers refusés",
   "topbar.actions": "Actions",
   "topbar.help": "Aide",
 
@@ -107,12 +132,17 @@ export const fr = {
   "toast.reportScheduleSaved": "Rapport planifié enregistré",
 
   // AccountMenu
+  "account.installApp": "Installer l'application",
   "account.menu": "Compte",
   "account.roleAdmin": "Administrateur",
   "account.roleAnalyst": "Analyste",
   "account.roleCreator": "Créateur",
   "account.roleReader": "Lecteur",
   "account.signOut": "Déconnexion",
+  "account.signOutUnsentTitle": "Se déconnecter avec des saisies non envoyées ?",
+  "account.signOutUnsentMessage":
+    "Vos saisies hors ligne non envoyées restent sur cet appareil, en clair, jusqu'à votre prochaine connexion ici ou leur expiration à 30 jours. Sur un appareil partagé, synchronisez-les ou effacez-les avant de partir.",
+  "account.signOutUnsentConfirm": "Se déconnecter",
 
   // Notifications (SP-39, chantier 4.19)
   "notifications.bell": "Notifications",
@@ -199,10 +229,13 @@ export const fr = {
 
   // Motif partagé : indicateur de chargement générique (role="status").
   "common.loading": "Chargement…",
+  "common.extensionUnavailable": "Extension indisponible",
 
   // Motifs partagés supplémentaires (SP-57a, lot builder/widgets) : états
   // génériques de données répétés à l'identique par presque tous les widgets.
   "common.dataError": "Erreur de données",
+  "common.dataErrorNoAccess":
+    "Ces données ne vous sont pas partagées : demandez au propriétaire de l'élément de vous y donner accès.",
   "common.noData": "Aucune donnée",
   "common.sourceMissing": "Source de données introuvable",
 

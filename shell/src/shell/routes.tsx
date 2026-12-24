@@ -88,6 +88,9 @@ const ReportEditPage = lazy(() =>
 const SqlLabPage = lazy(() =>
   import("../pages/SqlLabPage").then((m) => ({ default: m.SqlLabPage })),
 );
+const NotebookPage = lazy(() =>
+  import("../pages/NotebookPage").then((m) => ({ default: m.NotebookPage })),
+);
 const AdminExtensionsPage = lazy(() =>
   import("../pages/AdminExtensionsPage").then((m) => ({ default: m.AdminExtensionsPage })),
 );
@@ -99,6 +102,9 @@ const CollectionsAdminPage = lazy(() =>
 );
 const HarvestSourcesAdminPage = lazy(() =>
   import("../pages/HarvestSourcesAdminPage").then((m) => ({ default: m.HarvestSourcesAdminPage })),
+);
+const AdminWebhooksPage = lazy(() =>
+  import("../pages/AdminWebhooksPage").then((m) => ({ default: m.AdminWebhooksPage })),
 );
 const RolesAdminPage = lazy(() =>
   import("../pages/RolesAdminPage").then((m) => ({ default: m.RolesAdminPage })),
@@ -351,6 +357,17 @@ function routeElements() {
           }
         />
         <Route
+          path="/analytics/notebook"
+          element={
+            <RequirePrivilege
+              privilege="analytics.sql_lab.access"
+              deniedMessage={t("routes.analystOnly")}
+            >
+              <NotebookPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
           path="/admin/extensions"
           element={
             <RequirePrivilege
@@ -380,6 +397,14 @@ function routeElements() {
               deniedMessage={t("routes.adminOnly")}
             >
               <HarvestSourcesAdminPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/admin/webhooks"
+          element={
+            <RequirePrivilege privilege="automation.manage" deniedMessage={t("routes.adminOnly")}>
+              <AdminWebhooksPage />
             </RequirePrivilege>
           }
         />

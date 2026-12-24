@@ -6,12 +6,14 @@ Agrégé par app.pipelines.ops.contracts.LANE_MODULES ; ne jamais importer contr
 registries au niveau module (cycle d'import)."""
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Any, Literal
 
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
 from shapely.validation import explain_validity
 
+from app.analytics.duckdb_conn import fetch_row
 from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.attrs import _columns, _create_view, _no_clash, _udf
@@ -27,8 +29,8 @@ from app.pipelines.units import (
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 _DUCKDB = "MIT (DuckDB)"
 _RID = '"__gs_rid"'
@@ -48,7 +50,9 @@ class TransformValidateGeometryParams(BaseModel):
     reasonColumn: OutputColumn | None = None
 
 
-def execute_validate_geometry(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_validate_geometry(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformValidateGeometryParams.model_validate(params)
     have = _columns(conn, input_view)
     extra = [p.reasonColumn] if p.reasonColumn else []
@@ -98,7 +102,13 @@ _SPHEROID = {
 
 
 def execute_measure(
-    conn, *, input_view: str, view_name: str, params: dict, input_srid: int | None = None, **_
+    conn: DuckDBPyConnection,
+    *,
+    input_view: str,
+    view_name: str,
+    params: dict[str, Any],
+    input_srid: int | None = None,
+    **_: Any,
 ) -> None:
     p = TransformMeasureParams.model_validate(params)
     _no_clash("transform.measure", _columns(conn, input_view), p.column)
@@ -149,7 +159,7 @@ class TransformSpatialJoinParams(BaseModel):
 
 
 def compile_spatial_join(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -262,7 +272,9 @@ class TransformAssertParams(BaseModel):
     freshness: AssertFreshness | None = None
 
 
-def execute_assert(conn, *, input_view: str, view_name: str, params: dict) -> None:
+def execute_assert(
+    conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
+) -> None:
     p = TransformAssertParams.model_validate(params)
     have = _columns(conn, input_view)
     wanted = [*p.nonNullColumns, *p.uniqueColumns, *([p.freshness.column] if p.freshness else [])]
@@ -272,26 +284,27 @@ def execute_assert(conn, *, input_view: str, view_name: str, params: dict) -> No
     src = _qi(input_view)
     failures: list[str] = []
     for col in p.nonNullColumns:
-        n = conn.execute(f"SELECT count(*) FROM {src} WHERE {_qi(col)} IS NULL").fetchone()[0]
+        n = fetch_row(conn, f"SELECT count(*) FROM {src} WHERE {_qi(col)} IS NULL")[0]
         if n:
             failures.append(f"nonNull({col}) : {n} ligne(s)")
     for col in p.uniqueColumns:
-        n = conn.execute(
+        n = fetch_row(
+            conn,
             f"SELECT count(*) FROM (SELECT {_qi(col)} FROM {src} WHERE {_qi(col)} IS NOT NULL "
-            f"GROUP BY 1 HAVING count(*) > 1)"
-        ).fetchone()[0]
+            f"GROUP BY 1 HAVING count(*) > 1)",
+        )[0]
         if n:
             failures.append(f"unique({col}) : {n} valeur(s) en double")
-    rows = conn.execute(f"SELECT count(*) FROM {src}").fetchone()[0]
+    rows = fetch_row(conn, f"SELECT count(*) FROM {src}")[0]
     if p.minRows is not None and rows < p.minRows:
         failures.append(f"minRows={p.minRows} : {rows} ligne(s)")
     if p.maxRows is not None and rows > p.maxRows:
         failures.append(f"maxRows={p.maxRows} : {rows} ligne(s)")
     if p.freshness:
         col = p.freshness.column
-        col_type = conn.execute(
-            f"SELECT column_type FROM (DESCRIBE {src}) WHERE column_name = ?", [col]
-        ).fetchone()[0]
+        col_type = fetch_row(
+            conn, f"SELECT column_type FROM (DESCRIBE {src}) WHERE column_name = ?", [col]
+        )[0]
         if not (col_type == "DATE" or col_type.startswith("TIMESTAMP")):
             raise PipelineRuntimeError(
                 f"transform.assert: freshness({col}) attend une colonne DATE ou TIMESTAMP "
@@ -300,10 +313,11 @@ def execute_assert(conn, *, input_view: str, view_name: str, params: dict) -> No
         if rows == 0:
             failures.append(f"freshness({col}) : aucune ligne pour évaluer la fraîcheur")
         else:
-            fresh = conn.execute(
+            fresh = fetch_row(
+                conn,
                 f"SELECT max({_qi(col)}) >= now() - to_seconds(CAST(? AS DOUBLE)) FROM {src}",
                 [p.freshness.maxAgeHours * 3600],
-            ).fetchone()[0]
+            )[0]
             if not fresh:
                 failures.append(f"freshness({col}) > {p.freshness.maxAgeHours} h")
     if failures:
@@ -311,7 +325,7 @@ def execute_assert(conn, *, input_view: str, view_name: str, params: dict) -> No
     _create_view(conn, view_name, f"SELECT * FROM {src}")
 
 
-def _c(op, schema, **kw) -> OperationContract:
+def _c(op: str, schema: type[BaseModel], **kw: Any) -> OperationContract:
     return OperationContract(
         op=f"transform.{op}",
         kind="transform",

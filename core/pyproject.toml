@@ -119,6 +119,7 @@ dev = [
     # reader.connector.rest sans réseau (dlt utilise
     # `requests`, pas httpx — un mock httpx type respx
     # n'intercepterait rien).
+    "jsonschema>=4.20",  # T04 : contrat cœur-shell validé contre core/openapi.json, dep de test uniquement
     "hypothesis>=6.100",  # v0.3-A (DATA-09/QDC-03) : oracles de justesse par génération, MPL-2.0, dep de test uniquement
     "pyyaml>=6.0",  # SP-21 : tests/test_deployability.py lit les docker-compose*.yml
     # et release.yml. Présent en transitif jusqu'ici — un import
@@ -359,6 +360,8 @@ layers = [
     # et d'app.users. Ses routes ont besoin de get_current_user : exemption nommée.
     "app.apikeys",
     "app.audit",
+    # app.idempotency (Z04) : clés `Idempotency-Key` des écritures REST (import, export, partage).
+    "app.idempotency",
     "app.users",
     # app.outbox (ARC4-F6) : modèles + `emit` transactionnel, couche BASSE appelée par
     # items/pipelines/public_submit ; la livraison est dans app.webhooks (couche haute).
@@ -380,6 +383,9 @@ ignore_imports = [
     # L8 : le défi de preuve de travail dérive sa clé HMAC de la clé maîtresse du coffre (lecture
     # d'une fonction pure, aucun accès aux secrets stockés) — pas de nouveau secret à configurer.
     "app.collect.pow -> app.secrets.crypto",
+    # D07 : la rotation de la clé maître rechiffre aussi la clé d'API du copilote
+    # (tenant_llm_settings), chiffrée par la même clé — lecture du seul modèle.
+    "app.secrets.rotation -> app.copilot.models",
     # P26.03 : le quota d'items est contrôlé au point unique de création
     # (items.repository.create_item) ; quotas.service n'importe que items.models.
     "app.items.repository -> app.quotas.service",
@@ -451,6 +457,10 @@ ignore_imports = [
     # ensure_built_in_roles(). Même classe de tension que l'exemption
     # ci-dessus : aucune place linéaire ne satisfait les deux sens à la fois.
     "app.users.repository -> app.roles.repository",
+    # Revue S05 : le second facteur se fonde sur les privilèges `admin.*` du rôle (un rôle
+    # sur mesure administre sans `is_admin`) — même tension, même arête vers get_role.
+    "app.auth.dependency -> app.roles.repository",
+    "app.auth.dependency -> app.roles.privileges",
     # app.attachments est placé entre app.features et app.collections
     # (app.features::remove_feature importe app.attachments normalement
     # pour la cascade de suppression — aucune exemption nécessaire dans ce
@@ -513,6 +523,7 @@ ignore_imports = [
     "app.db -> app.relations.models",
     "app.db -> app.public_submit.models",
     "app.db -> app.outbox.models",
+    "app.db -> app.idempotency",
 ]
 
 # AUD-125 : les modules racine utilitaires et les feuilles du socle n'importent aucun
@@ -526,9 +537,11 @@ source_modules = [
     "app.clock",
     "app.net_pin",
     "app.jwks",
+    "app.hmac_jwt",
     "app.tile_proxy",
     "app.i18n_core",
     "app.bbox",
+    "app.input_model",
     "app.errors",
     "app.settings",
     "app.filter_values",
@@ -538,10 +551,14 @@ source_modules = [
     "app.ogc_crs",
     "app.api_contract",
     "app.egress_guard",
+    # REV-451 : client clamd ; appelé par les routes de téléversement et le worker d'import.
+    "app.antivirus",
     "app.job_errors",
     "app.jobs.after_commit",
     "app.jobs.engine",
     "app.ratelimit.limiter",
+    # Z07 (ADR 0026) : voie unique du temps réel (SSE), consommée par notifications et features.
+    "app.sse",
     # C02 (ADR 0043 § 7) : traducteurs GenUI purs, validateur EphemeralUi injecté par l'appelant.
     "app.genui",
 ]

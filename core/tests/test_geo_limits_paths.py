@@ -82,7 +82,7 @@ _ALLOWED_WITHOUT_KEYWORD = {"features/rls.py", "appexport/freeze.py", "appexport
 def test_only_known_modules_switch_to_the_rls_role():
     """Un `SET LOCAL ROLE gis_rls` hors rls_scope ne poserait pas app.geo_limits
     (= non limité). Seuls rls.py et le fournisseur d'emprise (qui la pose à la main)."""
-    allowed = {"features/rls.py", "collections/routes.py"}
+    allowed = {"features/rls.py", "collections/deps.py"}
     found = {
         p.relative_to(APP_DIR).as_posix()
         for p in APP_DIR.rglob("*.py")
@@ -128,7 +128,7 @@ def test_geometry_column_alter_has_a_single_entry_point():
 _RAW_TABLE_READS = {
     "sharing/geo_limits.py": 1,  # geo_source lui-même
     "features/repository.py": 4,  # _straddle_gate + 2 DELETE + lock_feature (aucune géométrie lue)
-    "collections/routes.py": 1,  # compteur physique à l'enregistrement, hors scope utilisateur
+    "collections/deps.py": 1,  # compteur physique à l'enregistrement, hors scope utilisateur
     "collections/ddl.py": 1,  # contrôle de tenant à l'enregistrement (DDL, hors scope utilisateur)
     "cdc/backfill.py": 1,  # lac CDC, système
     # ARC-21 : contrôles d'intégrité (restrict/cascade/1-1) au rang propriétaire, tenant explicite ;

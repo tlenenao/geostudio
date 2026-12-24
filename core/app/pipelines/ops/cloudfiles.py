@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 import pandas as pd
 import shapely.geometry
 import shapely.wkb
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
@@ -32,10 +33,11 @@ from app.pipelines import egress
 from app.pipelines.errors import PipelineCancelledError, PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 MAX_BYTES = 100 * 1024 * 1024
 DEADLINE_S = 120.0
@@ -55,7 +57,7 @@ def _max_rows() -> int:
 # --------------------------------------------------------------------------- secret
 
 
-def _resolve_secret(op: str, session, tenant_id, user, name: str | None):
+def _resolve_secret(op: str, session: Session, tenant_id: str, user: User, name: str | None):
     if not name:
         return None
     from app.pipelines.connector_runtime import PostgresSecretResolver
@@ -74,7 +76,7 @@ def _resolve_secret(op: str, session, tenant_id, user, name: str | None):
 # --------------------------------------------------------------------------- matérialisation
 
 
-def _materialize(conn, frame: pd.DataFrame, view_name: str, op: str) -> None:
+def _materialize(conn: DuckDBPyConnection, frame: pd.DataFrame, view_name: str, op: str) -> None:
     conn.register("_cf_tmp", frame)
     try:
         select = ", ".join(
@@ -88,8 +90,8 @@ def _materialize(conn, frame: pd.DataFrame, view_name: str, op: str) -> None:
         conn.unregister("_cf_tmp")
 
 
-def _features_frame(features: list, op: str) -> pd.DataFrame:
-    rows: list[dict] = []
+def _features_frame(features: list[Any], op: str) -> pd.DataFrame:
+    rows: list[dict[str, Any]] = []
     for f in features:
         props = {
             k: json.dumps(v) if isinstance(v, (dict, list)) else v
@@ -227,7 +229,17 @@ def _ftps_connect(op: str, p: _FtpTarget, payload) -> ftplib.FTP_TLS:
     return ftp
 
 
-def read_ftp(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
+def read_ftp(
+    conn: DuckDBPyConnection,
+    *,
+    session: Session,
+    tenant_id: str,
+    node_id: str,
+    params: dict[str, Any],
+    view_name: str,
+    user: User,
+    base_uri: str,
+) -> int:
     op = "reader.ftp"
     p = ReaderFtpParams.model_validate(params)
     payload = _resolve_secret(op, session, tenant_id, user, p.secretName)
@@ -268,13 +280,13 @@ def _serialize(frame: pd.DataFrame, fmt: str) -> bytes:
 
 
 def write_ftp(
-    session,
-    conn,
+    session: Session,
+    conn: DuckDBPyConnection,
     *,
     node,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
-    user,
+    user: User,
     should_cancel: Callable[[], bool] | None = None,
     **_extra: Any,
 ):

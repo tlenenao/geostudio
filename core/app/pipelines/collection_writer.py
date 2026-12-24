@@ -19,9 +19,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from duckdb import DuckDBPyConnection
 from sqlalchemy import Table, text
 from sqlalchemy.orm import Session
 
+from app.analytics.duckdb_conn import fetch_row
 from app.analytics.profile import _stat_selects  # lecture seule : mêmes stats que le profil
 from app.audit.writer import write_audit
 from app.collections import repository as collections_repo
@@ -38,6 +40,7 @@ from app.quotas.service import QuotaExceededError
 from app.relations.service import check_rows, parent_key_blocker, relations_of
 from app.sql_ident import quote_ident
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
 
 _STATUS_OK = {"upsert": {"inserted", "updated"}, "update": {"updated"}, "delete": {"deleted"}}
 _KEY_TYPES = {"string", "integer", "number", "boolean", "date", "enum"}
@@ -89,7 +92,11 @@ def _bind(col: ColumnInfo, v: Any) -> Any:
 
 
 def quality_report(
-    conn, view: str, info: TableInfo, row_count: int, sensitive: frozenset[str] = frozenset()
+    conn: DuckDBPyConnection,
+    view: str,
+    info: TableInfo,
+    row_count: int,
+    sensitive: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Taux de nulls (+ distincts/min/max) des colonnes de l'entrée présentes dans la cible,
     avec les agrégats de `analytics.profile._stat_selects` appliqués à la vue du run. Jamais
@@ -104,7 +111,9 @@ def quality_report(
         return {"rowCount": row_count, "columns": []}
     selects = [s for i, c in enumerate(cols) for s in _stat_selects(i, c.name, c.type)]
     cur = conn.execute(f"SELECT {', '.join(selects)} FROM {_qi(view)}")
-    stats = dict(zip([d[0] for d in cur.description], cur.fetchone(), strict=True))
+    row = cur.fetchone()
+    assert row is not None  # agrégat : toujours une ligne
+    stats = dict(zip([d[0] for d in cur.description], row, strict=True))
     out = []
     for i, c in enumerate(cols):
         n = int(stats[f"n{i}"])
@@ -193,7 +202,9 @@ def _sync_quarantine_shares(session: Session, target, col_id: str) -> None:
     )
 
 
-def _store_rejects(session: Session, target, rejects: list[tuple], run_id: str | None) -> str:
+def _store_rejects(
+    session: Session, target, rejects: list[tuple[Any, ...]], run_id: str | None
+) -> str:
     qid = _ensure_quarantine(session, target)
     t = quote_ident(session, qid)
     session.execute(
@@ -216,8 +227,8 @@ def _store_rejects(session: Session, target, rejects: list[tuple], run_id: str |
 
 
 def _snapshots(
-    session: Session, info: TableInfo, tenant_id: str, pks: list
-) -> dict[Any, dict | None]:
+    session: Session, info: TableInfo, tenant_id: str, pks: list[Any]
+) -> dict[Any, dict[str, Any] | None]:
     """pk -> instantané {properties, geometry} (jamais découpé : rôle courant, pas de géo-limite
     puisque ces modes sont refusés sous limite géographique)."""
     if not pks:
@@ -248,7 +259,11 @@ def _snapshots(
 
 
 def _lookup(
-    session: Session, info: TableInfo, tenant_id: str, keys: list[ColumnInfo], batch: list[tuple]
+    session: Session,
+    info: TableInfo,
+    tenant_id: str,
+    keys: list[ColumnInfo],
+    batch: list[tuple[Any, ...]],
 ):
     """Lignes de la cible portant l'une des clés du lot : norm(clé) -> [pk, ...].
     Lecture en rôle propriétaire avec filtre `tenant_id` explicite : sous `gis_rls` les policies
@@ -273,7 +288,7 @@ def _lookup(
         ),
         params,
     ).all()
-    out: dict[tuple, list] = {}
+    out: dict[tuple[Any, ...], list[Any]] = {}
     for r in rows:
         out.setdefault(tuple(_norm(k, v) for k, v in zip(keys, r[1:], strict=True)), []).append(
             r[0]
@@ -321,7 +336,7 @@ def _update_stmt(session: Session, info: TableInfo, cols: list[ColumnInfo], has_
     )
 
 
-def _journal(session, collection, ops: list[tuple], actor_id: str) -> None:
+def _journal(session: Session, collection, ops: list[tuple[Any, ...]], actor_id: str) -> None:
     """ARC-15 : une ligne `entity_history` par entité modifiée/supprimée (même transaction).
     ponytail: pas de purge de quota par entité (200) à l'écriture ; `history.purge_expired` borne
     par l'âge. À ajouter si une entité très mise à jour pose problème."""
@@ -347,14 +362,14 @@ def _journal(session, collection, ops: list[tuple], actor_id: str) -> None:
 
 def write_rows(
     session: Session,
-    conn,
+    conn: DuckDBPyConnection,
     *,
     input_view: str,
-    p,
+    p: Any,
     collection,
     info: TableInfo,
     tenant_id: str,
-    user,
+    user: User,
     geo_limits,
     node_id: str,
     run_id: str | None,
@@ -376,7 +391,7 @@ def write_rows(
         else f"ST_Transform(geometry, 'EPSG:{int(srid)}', 'EPSG:4326', true)"
     )
     select_list = f"* EXCLUDE (geometry), ST_AsGeoJSON({gj}) AS geometry" if has_geom_in else "*"
-    n_in = conn.execute(f"SELECT COUNT(*) FROM {_qi(input_view)}").fetchone()[0]
+    n_in = fetch_row(conn, f"SELECT COUNT(*) FROM {_qi(input_view)}")[0]
     sensitive = frozenset(collection.sensitive_fields or ())
     res.quality = quality_report(conn, input_view, info, n_in, sensitive)
     cursor = conn.execute(f"SELECT {select_list} FROM {_qi(input_view)}")
@@ -425,10 +440,10 @@ def write_rows(
             f"writer.collection : colonne(s) obligatoire(s) absente(s) de l'entrée : {missing}"
         )
 
-    rejects: list[tuple] = []
-    seen: set[tuple] = set()
+    rejects: list[tuple[Any, ...]] = []
+    seen: set[tuple[Any, ...]] = set()
 
-    def reject(raw_row: dict, rule: str, message: str) -> None:
+    def reject(raw_row: dict[str, Any], rule: str, message: str) -> None:
         res.rejected += 1
         res.rejects_by_rule[rule] = res.rejects_by_rule.get(rule, 0) + 1
         # GAP-22 : la quarantaine est lisible par des groupes qui ne lisent pas forcément les champs
@@ -447,8 +462,10 @@ def write_rows(
         raws = cursor.fetchmany(batch_size)
         if not raws:
             break
-        journal: list[tuple] = []
-        batch: list[dict] = []  # lignes retenues : {props, geom, key(norm), bound, status}
+        journal: list[tuple[Any, ...]] = []
+        batch: list[
+            dict[str, Any]
+        ] = []  # lignes retenues : {props, geom, key(norm), bound, status}
         for raw in raws:
             row = dict(zip(cols, raw, strict=True))
             source = dict(row)
@@ -596,11 +613,21 @@ def write_rows(
                 ),
                 {"d": delta, "i": collection.id},
             )
+    history.emit_bulk_changed(
+        session,
+        tenant_id=tenant_id,
+        collection_id=collection.id,
+        source="pipeline",
+        inserted=res.inserted,
+        updated=res.updated,
+        deleted=res.deleted + (res.replace_purged or 0),  # `replace` : la purge compte
+        run_id=run_id,
+    )
     return res
 
 
 def _match_and_write(
-    session,
+    session: Session,
     info,
     keys,
     mode,
@@ -609,10 +636,10 @@ def _match_and_write(
     res: WriteResult,
     *,
     scope,
-    tenant_id,
+    tenant_id: str,
     veto=None,
     reject=None,
-) -> list[tuple]:
+) -> list[tuple[Any, ...]]:
     """Un lot : lectures en propriétaire (clés, avant/après), écritures sous `scope()` (RLS).
     Renvoie les lignes de journal ARC-15 (écrites par l'appelant, hors RLS)."""
     existing = _lookup(session, info, tenant_id, keys, [b["bound"] for b in batch])
@@ -626,7 +653,7 @@ def _match_and_write(
                 to_insert.append(b)
         else:
             to_update += [(pk, b) for pk in pks]
-    journal: list[tuple] = []
+    journal: list[tuple[Any, ...]] = []
     t = quote_ident(session, info.table_name)
     pk_col = quote_ident(session, info.pk_column)
     if to_delete:

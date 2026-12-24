@@ -35,7 +35,7 @@ from app.attachments.models import Attachment
 from app.attachments.routes import get_attachments_bucket
 from app.collect.models import CollectClientOp
 from app.collections.ddl import forget_tile_versions
-from app.collections.models import Collection
+from app.collections.models import Collection, TileCacheEntry
 from app.collections.publication import remove_table_from_publication
 from app.compliance.journal import schedule_erasure_journal
 from app.compliance.models import PurgeReceipt
@@ -47,6 +47,7 @@ from app.extensions.models import Extension
 from app.geocoding.models import GeocodeJob
 from app.harvest.models import HarvestRecord, HarvestSource
 from app.history.models import EntityHistory
+from app.idempotency import IdempotencyKey
 from app.ingestion.models import IngestionJob
 from app.ingestion.routes import get_uploads_bucket
 from app.items.models import Item
@@ -226,6 +227,7 @@ def purge_tenant(
     counts["entity_history"] = _delete_all(session, EntityHistory, tenant_id)  # ARC-15
     counts["collection_relations"] = _delete_all(session, CollectionRelation, tenant_id)  # ARC-21
     counts["collect_client_ops"] = _delete_all(session, CollectClientOp, tenant_id)  # L8
+    counts["idempotency_keys"] = _delete_all(session, IdempotencyKey, tenant_id)  # Z04
     # ARC4-F6 : outbox, déclencheurs fichier (+ clés d'idempotence), destinations (ordre FK)
     counts["outbox"] = _delete_all(session, OutboxEvent, tenant_id)
     counts["file_trigger_seen"] = _delete_all(session, FileTriggerSeen, tenant_id)
@@ -287,6 +289,7 @@ def purge_tenant(
         session.execute(text(f'DROP TABLE IF EXISTS public."{col.table_name}" CASCADE'))
         dropped_tables += 1
     forget_tile_versions(session, [col.table_name for col in collections])  # GEO-06
+    counts["tile_cache_entries"] = _delete_all(session, TileCacheEntry, tenant_id)  # O06
     counts["collection_dynamic_tables_dropped"] = dropped_tables
     session.execute(delete(Collection).where(Collection.tenant_id == tenant_id))
     session.flush()

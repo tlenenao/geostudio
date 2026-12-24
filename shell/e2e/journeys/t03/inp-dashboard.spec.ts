@@ -170,6 +170,8 @@ test.describe("inp-dashboard (V9)", () => {
       type: "mesure",
       description: `INP p75=${Math.round(v)} ms (runs ${runs.map((r) => `${Math.round(r.inp)}/${r.observed}`).join(" ")})`,
     });
+    // Q15 : comparée à perf-baseline.json par scripts/perf-report.mjs --baseline.
+    testInfo.annotations.push({ type: "perf", description: `inp:dashboard=${Math.round(v)}` });
     expect(v).toBeLessThan(INP_P75_MAX);
   });
 });

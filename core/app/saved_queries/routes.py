@@ -15,6 +15,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.input_model import InputModel
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.saved_queries.models import SavedQuery
@@ -26,7 +27,7 @@ MAX_PER_USER = 200
 MAX_SQL_CHARS = 20_000
 
 
-class SavedQueryBody(BaseModel):
+class SavedQueryBody(InputModel):
     name: str = Field(min_length=1, max_length=120)
     sql: str = Field(min_length=1, max_length=MAX_SQL_CHARS)
 

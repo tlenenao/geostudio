@@ -3,36 +3,17 @@ import procrastinate
 import pytest
 from sqlalchemy import text
 
-from app.db import Base, init_db, make_engine, make_session_factory
+from app.db import Base, make_session_factory
 from app.items import repository as repo
 from app.search.providers import FakeProvider
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-@pytest.fixture()
-def session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    Session = make_session_factory(engine)
-    with Session() as s:
-        yield s
-    engine.dispose()
+from tests import factories
 
 
 @pytest.fixture()
 def tenant_and_user(session):
-    tenant = get_or_create_default_tenant(session)
-    user = get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="sub-1",
-        username="alice",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    return tenant, user
+    return factories.tenant_and_user(session, sub="sub-1")
 
 
 @pytest.fixture()

@@ -124,3 +124,60 @@ it("REV-290 : fetchUrl authenticated vers un hôte tiers est refusé (jamais de 
   ).rejects.toThrow(/not served by the core/);
   expect(fetchSpy).not.toHaveBeenCalled();
 });
+
+// Q09 : branches restantes du rejeu sur 401 et du jeton de lien de partage.
+it("authFetch et requestBlob : renouvellement vide => pas de rejeu, le 401 est rendu tel quel", async () => {
+  const fetchSpy = vi.fn().mockImplementation(async () => unauthorized());
+  vi.stubGlobal("fetch", fetchSpy);
+  const renew = vi.fn().mockResolvedValue(undefined);
+  const base = createBase({ coreUrl: "http://c", getToken: () => "old", onUnauthorized: renew });
+  expect((await base.authFetch("http://c/v1/x")).status).toBe(401);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  await expect(
+    requestBlob("http://c/v1", () => "old", "GET", "/y", undefined, undefined, renew),
+  ).rejects.toMatchObject({ status: 401 });
+  expect(fetchSpy).toHaveBeenCalledTimes(2);
+});
+
+it("fetchGeoJsonPage relaie le jeton de lien de partage et normalise les entités", async () => {
+  const fetchSpy = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ features: [{ id: "a" }, { properties: { n: 1 } }] }), {
+      status: 200,
+    }),
+  );
+  vi.stubGlobal("fetch", fetchSpy);
+  const base = createBase({
+    coreUrl: "http://c",
+    getToken: () => undefined,
+    getShareLinkToken: () => "share-1",
+  });
+  const page = await base.fetchGeoJsonPage("http://c/v1/collections/c1/items");
+  expect(new Headers(fetchSpy.mock.calls[0][1].headers).get("X-Share-Link-Token")).toBe("share-1");
+  expect(page.records).toEqual([
+    { id: "a", properties: {}, geometry: undefined },
+    { id: 1, properties: { n: 1 }, geometry: undefined },
+  ]);
+  expect(page.total).toBeNull();
+});
+
+it("S05 : un 403 second_factor_required déclenche la reconnexion, l'erreur remonte", async () => {
+  const problem = JSON.stringify({ status: 403, code: "second_factor_required", detail: "otp" });
+  const forbidden = (code: string) =>
+    new Response(problem.replace("second_factor_required", code), {
+      status: 403,
+      headers: { "Content-Type": "application/problem+json" },
+    });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(forbidden("second_factor_required"))
+      .mockResolvedValueOnce(forbidden("forbidden")),
+  );
+  const onSecondFactorRequired = vi.fn();
+  const base = createBase({ coreUrl: "http://c", getToken: () => "t", onSecondFactorRequired });
+  await expect(base.request("GET", "/me")).rejects.toMatchObject({ status: 403 });
+  expect(onSecondFactorRequired).toHaveBeenCalledTimes(1);
+  await expect(base.request("GET", "/x")).rejects.toMatchObject({ status: 403 });
+  expect(onSecondFactorRequired).toHaveBeenCalledTimes(1);
+});

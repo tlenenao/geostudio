@@ -17,6 +17,10 @@ from app.items import repository as items_repo
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops import raster_processing as r2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
+from app.pipelines.ops.raster_processing import base as rbase
+from app.pipelines.ops.raster_processing import cells as rcells
+from app.pipelines.ops.raster_processing import imagery as rimg
+from app.pipelines.ops.raster_processing import overlay as roverlay
 from app.pipelines.registries import READERS
 from app.raster import publish
 from app.raster.models import RasterAsset
@@ -70,7 +74,7 @@ def env(core_db, tmp_path, monkeypatch):
         shutil.copyfile(path, dest)
         paths[key] = str(dest)
 
-    monkeypatch.setattr(r2, "open_asset", opener)
+    monkeypatch.setattr(rbase, "open_asset", opener)
     monkeypatch.setattr(publish, "_upload", upload)
     e = Env()
     e.tmp, e.paths = tmp_path, paths
@@ -186,12 +190,27 @@ def test_contracts_and_catalog(monkeypatch):
         "transform.rasterGcpSet",
         "transform.rasterGcpExtract",
         "transform.surfaceDrape",
+        "transform.rasterTerrain",
+        "transform.rasterResample",
+        "transform.rasterToPolygons",
     }
     monkeypatch.setenv("CORE_RASTER_ENABLED", "false")
     assert not OPS & set(ops_catalog())
     monkeypatch.setenv("CORE_RASTER_ENABLED", "true")
     assert OPS <= set(ops_catalog())
     assert all(c.engine_license for c in r2.CONTRACTS)
+
+
+def test_split_modules_stay_small_and_constants_are_not_reexported():
+    """Q02 : le module de voie (1797 lignes) est découpé par famille ; aucun morceau ne
+    redevient un fourre-tout, et les plafonds ne sont pas réexportés par le paquet (un
+    monkeypatch de `r2.MAX_PIXELS` serait silencieusement sans effet)."""
+    from pathlib import Path
+
+    files = Path(r2.__file__).parent.glob("*.py")
+    sizes = {f.name: len(f.read_text().splitlines()) for f in files}
+    assert len(sizes) == 8 and max(sizes.values()) <= 500, sizes
+    assert not [n for n in vars(r2) if n.startswith("MAX_") or n in {"BLOCK", "open_asset"}]
 
 
 # ------------------------------------------------------------ portes communes
@@ -257,13 +276,13 @@ def test_publish_needs_catalog_manage_and_preview_never_publishes(env):
 
 def test_caps_pixels_rows_and_timeout(env, monkeypatch):
     a = env.add("a", RAMP)
-    monkeypatch.setattr(r2, "MAX_PIXELS", 10)
+    monkeypatch.setattr(rbase, "MAX_PIXELS", 10)
     with pytest.raises(PipelineRuntimeError, match="trop grand"):
         run(env, "transform.rasterStats", {}, [a])
-    monkeypatch.setattr(r2, "MAX_PIXELS", 4_000_000)
+    monkeypatch.setattr(rbase, "MAX_PIXELS", 4_000_000)
     with pytest.raises(PipelineRuntimeError, match="more than"):
-        run(env, "transform.rasterStats", {}, [a] * (r2.MAX_ROWS + 1))
-    monkeypatch.setattr(r2, "MAX_SECONDS", -1.0)
+        run(env, "transform.rasterStats", {}, [a] * (rbase.MAX_ROWS + 1))
+    monkeypatch.setattr(rbase, "MAX_SECONDS", -1.0)
     with pytest.raises(PipelineRuntimeError, match="délai"):
         run(env, "transform.rasterStats", {}, [a])
 
@@ -356,7 +375,7 @@ def test_mosaic_first_last_and_alignment(env, monkeypatch):
         run(env, "transform.rasterMosaic", {}, [a, off])
     with pytest.raises(PipelineRuntimeError, match="deux rasters"):
         run(env, "transform.rasterMosaic", {}, [a])
-    monkeypatch.setattr(r2, "MAX_OUT_PIXELS", 80)
+    monkeypatch.setattr(rcells, "MAX_OUT_PIXELS", 80)
     with pytest.raises(PipelineRuntimeError, match="trop grande"):
         run(env, "transform.rasterMosaic", {}, [a, b])
 
@@ -393,7 +412,7 @@ def test_pyramid_levels(env):
 
 
 def test_stats_match_numpy_across_blocks(env, monkeypatch):
-    monkeypatch.setattr(r2, "BLOCK", 3)  # force la combinaison multi-blocs
+    monkeypatch.setattr(rbase, "BLOCK", 3)  # force la combinaison multi-blocs
     d = np.array(RAMP)
     d[0, :] = -9999
     two = np.stack([d, RAMP * 2])
@@ -460,11 +479,11 @@ def test_extract_png_gtiff_and_limits(env, monkeypatch):
     blob = bytes(rows(c, "SELECT raster_blob FROM out")[0][0])
     with rasterio.MemoryFile(blob) as m, m.open() as ds:
         np.testing.assert_array_equal(ds.read(1), RAMP)
-    monkeypatch.setattr(r2, "MAX_BLOB_PIXELS", 10)
+    monkeypatch.setattr(rimg, "MAX_BLOB_PIXELS", 10)
     with pytest.raises(PipelineRuntimeError, match="trop grand"):
         run(env, "transform.rasterExtract", {}, [u8])
-    monkeypatch.setattr(r2, "MAX_BLOB_PIXELS", 1_000_000)
-    monkeypatch.setattr(r2, "MAX_BLOB_BYTES", 10)
+    monkeypatch.setattr(rimg, "MAX_BLOB_PIXELS", 1_000_000)
+    monkeypatch.setattr(rimg, "MAX_BLOB_BYTES", 10)
     c = run(env, "transform.rasterExtract", {}, [u8])
     assert "volumineuse" in rows(c, "SELECT raster_error FROM out")[0][0]
 
@@ -491,15 +510,15 @@ def test_tiler_png_tiles_and_cap(env, monkeypatch):
         ds = m.open()
         assert (ds.width, ds.height, ds.count) == (256, 256, 2)
         assert ds.read(2).max() == 255 and ds.read(1).max() == 100
-    monkeypatch.setattr(r2, "MAX_TILES", 1)
+    monkeypatch.setattr(rimg, "MAX_TILES", 1)
     with pytest.raises(PipelineRuntimeError, match="tuiles"):
         run(env, "transform.webMapTiler", {"minZoom": 5, "maxZoom": 8}, [a])
     f = env.add("f", RAMP)
-    monkeypatch.setattr(r2, "MAX_TILES", 256)
+    monkeypatch.setattr(rimg, "MAX_TILES", 256)
     run(env, "transform.webMapTiler", {"minZoom": 6, "maxZoom": 6}, [f])  # float: stats de l'asset
     with pytest.raises(ValueError):
         run(env, "transform.webMapTiler", {"minZoom": 7, "maxZoom": 6}, [a])
-    monkeypatch.setattr(r2, "MAX_TILE_BYTES", 10)
+    monkeypatch.setattr(rimg, "MAX_TILE_BYTES", 10)
     with pytest.raises(PipelineRuntimeError, match="volumineuses"):
         run(env, "transform.webMapTiler", {"minZoom": 5, "maxZoom": 5}, [a])
 
@@ -708,7 +727,7 @@ def test_image_fetch_egress_guard_is_real(env):
 def test_image_fetch_publishes_georeferenced_image_and_row_errors(env, monkeypatch):
     png = _png()
     monkeypatch.setattr(
-        r2, "_fetch", lambda url, run=None: png if url.endswith("ok.png") else b"<html>"
+        rimg, "_fetch", lambda url, run=None: png if url.endswith("ok.png") else b"<html>"
     )
     c = run(
         env,
@@ -732,7 +751,7 @@ def test_image_fetch_publishes_georeferenced_image_and_row_errors(env, monkeypat
             col="url",
             preview=True,
         )
-    monkeypatch.setattr(r2, "MAX_PIXELS", 4)
+    monkeypatch.setattr(rbase, "MAX_PIXELS", 4)
     c = run(env, "transform.imageFetch", {"bounds": [0, 0, 4, 4]}, ["http://x/ok.png"], col="url")
     assert "trop grande" in rows(c, "SELECT raster_error FROM out")[0][0]
 
@@ -752,11 +771,11 @@ def test_image_fetch_size_cap_streams(monkeypatch):
         def __exit__(self, *a): ...
 
     monkeypatch.setattr(
-        r2, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
+        rimg, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
     )
-    monkeypatch.setattr(r2, "MAX_IMAGE_BYTES", 50)
-    with pytest.raises(r2._RowError, match="volumineuse"):
-        r2._fetch("http://x/")
+    monkeypatch.setattr(rimg, "MAX_IMAGE_BYTES", 50)
+    with pytest.raises(rbase._RowError, match="volumineuse"):
+        rimg._fetch("http://x/")
 
 
 def test_output_item_cap_and_limit_collection_inheritance(env, monkeypatch):
@@ -769,7 +788,7 @@ def test_output_item_cap_and_limit_collection_inheritance(env, monkeypatch):
     b = env.add("b", RAMP, limit="col-2")
     c = run(env, "transform.rasterCalc", {"otherItemId": b, "operation": "add"}, [a])
     assert "limites différentes" in rows(c, "SELECT raster_error FROM out")[0][0]
-    monkeypatch.setattr(r2, "MAX_OUT_ITEMS", 2)
+    monkeypatch.setattr(rbase, "MAX_OUT_ITEMS", 2)
     with pytest.raises(PipelineRuntimeError, match="plus de 2 rasters"):
         run(env, "transform.rasterPyramid", {"levels": 3}, [env.add("p", np.ones((16, 16)))])
 
@@ -777,7 +796,7 @@ def test_output_item_cap_and_limit_collection_inheritance(env, monkeypatch):
 def test_failed_run_deletes_published_s3_keys(env, monkeypatch):
     deleted: list[str] = []
     monkeypatch.setattr(publish, "delete_key", deleted.append)
-    monkeypatch.setattr(r2, "MAX_OUT_ITEMS", 2)
+    monkeypatch.setattr(rbase, "MAX_OUT_ITEMS", 2)
     a = env.add("a", np.ones((16, 16)))
     with pytest.raises(PipelineRuntimeError, match="plus de 2 rasters"):
         run(env, "transform.rasterPyramid", {"levels": 3}, [a])
@@ -830,16 +849,16 @@ def test_image_fetch_drip_feed_is_bounded_by_node_deadline(env, monkeypatch):
         def __exit__(self, *a): ...
 
     monkeypatch.setattr(
-        r2, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
+        rimg, "build_guarded_session", lambda: SimpleNamespace(get=lambda *a, **k: Resp())
     )
-    monkeypatch.setattr(r2, "MAX_SECONDS", 0.2)
+    monkeypatch.setattr(rbase, "MAX_SECONDS", 0.2)
     with pytest.raises(PipelineRuntimeError, match="délai"):
         run(env, "transform.imageFetch", {"bounds": [0, 0, 1, 1]}, ["http://x/slow"], col="url")
 
 
 def test_image_fetch_checks_publish_privilege_before_network(env, monkeypatch):
     calls: list[str] = []
-    monkeypatch.setattr(r2, "_fetch", lambda url, run=None: calls.append(url) or b"")
+    monkeypatch.setattr(rimg, "_fetch", lambda url, run=None: calls.append(url) or b"")
     set_user_role(
         env.s,
         tenant_id=env.tid,
@@ -866,3 +885,112 @@ def test_masked_value_column_absent_from_input_is_refused(env):
     c.execute("CREATE TABLE src (geometry GEOMETRY)")  # `secret` masqué : absent de la vue
     with pytest.raises(PipelineRuntimeError, match="no 'secret' column"):
         run(env, "transform.vectorOnRaster", {"itemId": a, "valueColumn": "secret"}, conn=c)
+
+
+# ------------------------------------------- E05 : terrain, rééchantillonnage, polygones
+
+# plan incliné en CRS métrique : z = 10 * colonne, cellule 10 m -> pente 45°, exposition ouest
+PLANE = np.tile(np.arange(8) * 10.0, (8, 1))
+_M = {"crs": "EPSG:3857", "res": 10.0, "x0": 0.0, "y0": 1000.0}
+
+
+def _first(env, c):
+    return published(env, rows(c, "SELECT raster_item_id FROM out")[0][0])
+
+
+def test_terrain_slope_aspect_on_a_plane(env):
+    a = env.add("dem", PLANE, **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "slope"}, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 45.0, rtol=1e-6)
+    assert data.mask[0, 3] and data.mask[3, 0] and data.mask[7, 7]  # bords : voisinage incomplet
+    params = {"product": "slope", "slopeUnit": "percent", "zFactor": 2.0}
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", params, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 200.0, rtol=1e-6)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "aspect"}, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 270.0, rtol=1e-6)
+    flat = env.add("flat", np.full((8, 8), 5.0), **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "aspect"}, [flat]))
+    assert data.mask.all()  # exposition indéfinie sur le plat
+
+
+def test_terrain_hillshade_light_direction(env):
+    a = env.add("dem", PLANE, **_M)
+
+    def shade(**kw):
+        params = {"product": "hillshade", **kw}
+        return _first(env, run(env, "transform.rasterTerrain", params, [a]))[0][3, 3]
+
+    assert shade(azimuth=270, altitude=45) == pytest.approx(255.0, abs=1e-3)  # face éclairée
+    assert shade(azimuth=90, altitude=45) == pytest.approx(0.0, abs=1e-3)  # face à l'ombre
+    expected = 255 * (0.5 + np.sqrt(0.5)) / np.sqrt(2)
+    assert shade() == pytest.approx(expected, rel=1e-5)  # défaut 315°/45°
+
+
+def test_terrain_nodata_and_geographic_scaling(env):
+    z = PLANE.copy()
+    z[4, 4] = -9999.0
+    a = env.add("dem", z, **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "slope"}, [a]))
+    assert data.mask[3:6, 3:6].all() and not data.mask[2, 2]  # nodata contamine son voisinage
+    g = env.add("geo", PLANE, res=0.001, y0=45.0)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "slope"}, [g]))
+    lat = 45.0 - 0.0035  # centre de la ligne 3
+    expected = np.degrees(np.arctan(10 / (0.001 * 111320 * np.cos(np.radians(lat)))))
+    assert data[3, 3] == pytest.approx(expected, rel=1e-3)
+    with pytest.raises(ValueError):
+        run(env, "transform.rasterTerrain", {"product": "slope", "zFactor": 0}, [a])
+    with pytest.raises(PipelineRuntimeError, match="bande"):
+        run(env, "transform.rasterTerrain", {"product": "slope", "band": 2}, [a])
+
+
+def test_resample_scale_cell_size_and_cap(env, monkeypatch):
+    a = env.add("a", RAMP)
+    c = run(env, "transform.rasterResample", {"scalePercent": 50, "method": "average"}, [a])
+    assert rows(c, "SELECT raster_width, raster_height FROM out") == [(4, 4)]
+    data, ds, _ = _first(env, c)
+    assert abs(ds.res[0] - 0.02) < 1e-9 and ds.bounds == pytest.approx((2.0, 48.92, 2.08, 49.0))
+    assert data[0, 0] == pytest.approx(RAMP[:2, :2].mean())
+    c = run(env, "transform.rasterResample", {"cellSize": 0.005, "method": "nearest"}, [a])
+    data, ds, _ = _first(env, c)
+    assert data.shape == (16, 16) and data[1, 1] == RAMP[0, 0] and data[15, 15] == RAMP[7, 7]
+    for bad in ({}, {"cellSize": 0.01, "scalePercent": 50}, {"cellSize": -1}):
+        with pytest.raises(ValueError):
+            run(env, "transform.rasterResample", bad, [a])
+    monkeypatch.setattr(rcells, "MAX_OUT_PIXELS", 100)
+    with pytest.raises(PipelineRuntimeError, match="trop grand"):
+        run(env, "transform.rasterResample", {"scalePercent": 200}, [a])
+
+
+def test_raster_to_polygons_groups_contiguous_cells(env, monkeypatch):
+    nd = -9999.0
+    a = env.add("a", [[1, 1, 2], [1, 2, 2], [nd, 2, 2]])
+    c = run(env, "transform.rasterToPolygons", {}, [a])
+    assert OPERATIONS["transform.rasterToPolygons"].output_srid({}, op="x", input_srid=0) == 4326
+    got = rows(c, "SELECT source_item_id, value, ST_Area(geometry) FROM out ORDER BY value")
+    assert [(g[0], g[1]) for g in got] == [(a, 1.0), (a, 2.0)]
+    assert got[0][2] == pytest.approx(3e-4) and got[1][2] == pytest.approx(5e-4)
+    m = env.add("m", [[7, 7], [7, 7]], crs="EPSG:3857", res=1000.0, x0=1e6, y0=0.0)
+    c = run(env, "transform.rasterToPolygons", {}, [m])
+    ((xmin, ymax),) = rows(c, "SELECT ST_XMin(geometry), ST_YMax(geometry) FROM out")
+    # 1 000 km à l'est en Web Mercator = 8,9832° de longitude : la sortie est en EPSG:4326
+    assert xmin == pytest.approx(8.983152841, rel=1e-8) and ymax == pytest.approx(0.0, abs=1e-9)
+    monkeypatch.setattr(roverlay, "MAX_GEOMS", 1)
+    with pytest.raises(PipelineRuntimeError, match="polygones"):
+        run(env, "transform.rasterToPolygons", {}, [a])
+
+
+def test_aspect_and_hillshade_north_south_orientation(env):
+    # z croît vers le sud (lignes vers le bas) : la pente descend vers le NORD -> exposition 0°
+    south_up = np.tile((np.arange(8) * 10.0)[:, None], (1, 8))
+    a = env.add("dem", south_up, **_M)
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", {"product": "aspect"}, [a]))
+    np.testing.assert_allclose(data[1:-1, 1:-1], 0.0, atol=1e-6)
+    params = {"product": "hillshade", "azimuth": 0, "altitude": 45}  # lumière du nord
+    data, _, _ = _first(env, run(env, "transform.rasterTerrain", params, [a]))
+    assert data[3, 3] == pytest.approx(255.0, abs=1e-3)
+    # jumelle : surfaceDrape partage la convention (exposition 0° ici aussi)
+    c = _conn()
+    c.execute("CREATE TABLE src (geometry GEOMETRY)")
+    c.execute("INSERT INTO src VALUES (ST_Point(35, 965))")  # col 3, ligne 3
+    run(env, "transform.surfaceDrape", {"itemId": a}, conn=c, srid=3857)
+    assert rows(c, "SELECT drape_aspect FROM out")[0][0] == pytest.approx(0.0, abs=1e-6)

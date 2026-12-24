@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef } from "react";
+import {
+  isCrossFilterValue,
+  useAnalyticsContext,
+  useClearCrossFilter,
+  useSetCrossFilter,
+} from "../AnalyticsContext";
 import type { WidgetContext } from "../registry";
 import type { WcWidgetManifest } from "./manifest";
 
@@ -7,12 +13,18 @@ import type { WcWidgetManifest } from "./manifest";
 export const SDK_VERSION = 1;
 
 export function makeWcHost(manifest: WcWidgetManifest) {
+  // P08 : contrat DOM v2 pour `sdkVersion: 2` ; tout autre manifeste reçoit le v1 gelé.
+  const sdkVersion = manifest.sdkVersion === 2 ? 2 : SDK_VERSION;
   return function WcHost({ props, ctx }: { props: Record<string, unknown>; ctx: WidgetContext }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const elRef = useRef<HTMLElement | null>(null);
     // Les méthodes d'écriture du contrat lisent toujours le contexte courant : références stables.
     const ctxRef = useRef(ctx);
     ctxRef.current = ctx;
+    // Portée de sélection (`selection.emits`/`consumes`) déjà appliquée par WidgetHost.
+    const { crossFilter } = useAnalyticsContext();
+    const setCrossFilter = useSetCrossFilter();
+    const clearCrossFilter = useClearCrossFilter();
     const readyRef = useRef(false);
 
     useEffect(() => {
@@ -38,7 +50,7 @@ export function makeWcHost(manifest: WcWidgetManifest) {
       el.theme = ctx.theme;
       el.mode = ctx.mode;
       el.breakpoint = ctx.breakpoint;
-      el.sdkVersion = SDK_VERSION;
+      el.sdkVersion = sdkVersion;
       el.setVariable = (name: string, value: unknown) => {
         const c = ctxRef.current;
         // Inerte en édition (le builder n'est pas un runtime) et pour un nom inconnu de l'app.
@@ -54,9 +66,25 @@ export function makeWcHost(manifest: WcWidgetManifest) {
         if (c.mode === "edit" || !c.setFilter) return;
         c.setFilter(sourceId, query);
       };
+      if (sdkVersion === 2) {
+        el.crossFilter = crossFilter;
+        // Origine = id du widget (une entrée par émetteur, AUD-059) ; inerte en édition.
+        el.setSelection = (datasetId: unknown, field: unknown, value: unknown) => {
+          const c = ctxRef.current;
+          if (c.mode === "edit" || !c.widgetId) return;
+          if (typeof datasetId !== "string" || typeof field !== "string") return;
+          if (!isCrossFilterValue(value)) return;
+          setCrossFilter(datasetId, field, value, c.widgetId);
+        };
+        el.clearSelection = (datasetId: unknown) => {
+          const c = ctxRef.current;
+          if (c.mode === "edit" || !c.widgetId || typeof datasetId !== "string") return;
+          clearCrossFilter(datasetId, c.widgetId);
+        };
+      }
       if (!readyRef.current) {
         readyRef.current = true;
-        el.dispatchEvent(new CustomEvent("gs:ready", { detail: { sdkVersion: SDK_VERSION } }));
+        el.dispatchEvent(new CustomEvent("gs:ready", { detail: { sdkVersion } }));
       }
     });
 

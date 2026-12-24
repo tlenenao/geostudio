@@ -77,6 +77,7 @@ export const admin = {
   "roles.privilege.complianceManage": "Purger toutes les données d'un tenant (RGPD, irréversible)",
   "roles.privilege.dataViewSensitive": "Voir les champs sensibles",
   "roles.privilege.adminQuotasManage": "Modifier les plafonds (quotas) du tenant",
+  "roles.privilege.adminItemsModerate": "Dépublier un item publié par autrui (modération)",
   "roles.privilege.itemsPublish": "Publier un item (public ou catalogue)",
   // Repli défensif quand /roles/catalog renvoie une labelKey absente de ce
   // catalogue (dérive cœur/shell) — jamais une case à cocher sans libellé
@@ -90,57 +91,6 @@ export const admin = {
   "roles.detail": "Détail",
 
   // AdminExtensionsPage
-  "extensions.title": "Extensions",
-  "extensions.loadError": "Échec du chargement des extensions.",
-  "extensions.updateError": "Échec de la mise à jour de l'extension.",
-  "extensions.columnLabel": "Étiquette",
-  "extensions.columnTag": "Balise",
-  "extensions.columnModule": "Module",
-  "extensions.columnActive": "Actif",
-  "extensions.activeAria": "Actif : {label}",
-  "extensions.detail": "Détail",
-  "extensions.emptyTitle": "Aucune extension enregistrée.",
-  "extensions.emptyDescription": "Enregistrez un widget tiers avec le formulaire ci-dessous.",
-  "extensions.registerTitle": "Enregistrer une extension",
-  "extensions.fieldId": "Identifiant",
-  "extensions.fieldTag": "Balise",
-  "extensions.fieldLabel": "Étiquette",
-  "extensions.fieldModuleUrl": "URL du module (https)",
-  "extensions.fieldIntegrity": "Empreinte SRI (integrity)",
-  "extensions.registerButton": "Enregistrer",
-  "extensions.registerError": "Échec de l'enregistrement de l'extension.",
-  "extensions.columnActions": "Actions",
-  "extensions.deleteButton": "Supprimer",
-  "extensions.deleteAria": "Supprimer : {label}",
-  "extensions.deleteTitle": "Supprimer l'extension",
-  "extensions.deleteMessage":
-    "L'extension « {label} » sera retirée du catalogue. Les applications qui l'utilisent ne l'afficheront plus.",
-  "extensions.deleteError": "Échec de la suppression de l'extension.",
-  "extensions.columnIntegrity": "Intégrité",
-  "extensions.integrityPinned": "Épinglée (SRI)",
-  "extensions.integrityMissing": "Sans intégrité",
-  "extensions.integrityRequired":
-    "Empreinte SRI obligatoire : ajoutez « integrity » (sha384-…) avant d'activer ou de modifier cette extension.",
-  "extensions.trustedOriginNotAllowed":
-    "Mode « trusted » refusé : l'origine du module n'est pas autorisée par l'opérateur (CORE_EXTENSIONS_TRUSTED_ORIGINS). Retirez « isolation » ou passez-la à « sandbox ».",
-  "extensions.integrityMissingHint":
-    "Extension sans empreinte SRI : ajoutez « integrity » au manifeste (openssl dgst -sha384 -binary module.js | openssl base64 -A, préfixé par sha384-).",
-  "extensions.editButton": "Modifier",
-  "extensions.editAria": "Modifier : {label}",
-  "extensions.jsonImportTitle": "Importer un manifeste (JSON)",
-  "extensions.jsonEditTitle": "Modifier le manifeste : {label}",
-  "extensions.jsonHelp":
-    "Manifeste complet : propriétés, événements, actions, permissions, sdkVersion, integrity (sha384-…), connectHosts et imgHosts (origines https ajoutées à la CSP). Le code tiers s'exécute avec votre session : ne déclarez que des extensions de confiance.",
-  "extensions.jsonLabel": "Manifeste JSON",
-  "extensions.jsonInvalid": "Le manifeste n'est pas un JSON valide.",
-  "extensions.jsonIdLocked": "L'identifiant d'une extension existante ne peut pas être modifié.",
-  "extensions.jsonImportButton": "Importer le manifeste",
-  "extensions.jsonUpdateButton": "Mettre à jour",
-  "extensions.jsonCancel": "Annuler",
-  "extensions.jsonSaved": "Manifeste enregistré.",
-  "extensions.linkActivity": "Activité →",
-  "extensions.linkExtensions": "Extensions →",
-  "extensions.linkCopilot": "IA et consommation →",
   "llm.title": "IA et consommation",
   "llm.heading": "IA : consommation et fournisseur",
   "llm.detail": "Aide",
@@ -179,12 +129,6 @@ export const admin = {
   "llm.removeConfirmTitle": "Supprimer les réglages du fournisseur ?",
   "llm.removeConfirmMessage":
     "La clé d'API enregistrée sera effacée et le tenant reviendra au fournisseur de l'instance.",
-  "extensions.linkInfrastructure": "Outils d'infrastructure →",
-  "extensions.linkRoles": "Rôles et privilèges →",
-  "extensions.linkUsers": "Utilisateurs →",
-  "extensions.linkCollections": "Collections →",
-  "extensions.linkHarvest": "Moissonnage →",
-  "extensions.linkCompliance": "Conformité (RGPD) →",
 
   // AdminInfrastructurePage
   "infrastructure.title": "Infrastructure",
@@ -214,6 +158,16 @@ export const admin = {
   "infrastructure.usageStorage": "Stockage : {size}",
   "infrastructure.usageStorageWithLimit": "Stockage : {size} / {limitSize}",
   "infrastructure.usageAlert": "Seuil d'alerte atteint (80 %)",
+  "infrastructure.rateLimitsHeading": "Limites de débit (requêtes par minute)",
+  "infrastructure.rateLimitsGroup": "Groupe",
+  "infrastructure.rateLimitsPerCaller": "Par appelant",
+  "infrastructure.rateLimitsPerTenant": "Par tenant",
+  "infrastructure.rateLimitsNote":
+    "Appelant : utilisateur connecté, clé d'API (budget propre, imputé aussi à son créateur) ou adresse IP en anonyme.",
+  "infrastructure.rateLimitsTenantOn":
+    "Plafond par tenant : {multiplier} × le budget par appelant, partagé par tous ses utilisateurs et clés.",
+  "infrastructure.rateLimitsTenantOff":
+    "Plafond par tenant désactivé (CORE_RATELIMIT_TENANT_MULTIPLIER=0).",
   "infrastructure.usageNoLimit": "pas de limite configurée",
 
   // CollectionsAdminPage

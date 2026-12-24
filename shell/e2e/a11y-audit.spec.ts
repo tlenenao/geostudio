@@ -243,6 +243,14 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "SqlLabPage");
   });
 
+  test("NotebookPage (famille Analytique, K01)", async ({ page }) => {
+    await mockCore(page);
+    await mockMe(page, ANALYST_ME);
+    await page.goto("/analytics/notebook");
+    await expect(page.getByRole("heading", { name: "Carnet de données" })).toBeVisible();
+    await runAxeAudit(page, "NotebookPage");
+  });
+
   test("DataPage (espace Données)", async ({ page }) => {
     await mockCore(page);
     await page.goto("/data");
@@ -561,6 +569,18 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "HarvestSourcesAdminPage");
   });
 
+  test("AdminWebhooksPage (famille Administration — webhooks sortants)", async ({ page }) => {
+    await mockCore(page);
+    await mockMe(page, ADMIN_ME);
+    await page.route("https://core.test/v1/webhooks", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await fulfillTyped(route, "/v1/webhooks", "get", []);
+    });
+    await page.goto("/admin/webhooks");
+    await expect(page.getByRole("heading", { name: "Webhooks sortants" })).toBeVisible();
+    await runAxeAudit(page, "AdminWebhooksPage");
+  });
+
   // --- Tâche 7/SP-C2 (D43) : routes jusqu'ici non auditées, fixture triviale
   // (déjà mockée ailleurs par mockCore()/mocks.ts, ou réutilisant une
   // fixture d'une autre spec E2E telle quelle). -----------------------------
@@ -731,7 +751,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
 
     const card = page.getByRole("region", { name: "Voici la synthèse demandée." });
     await expect(card.getByText("Synthèse", { exact: true })).toBeVisible();
-    const mount = card.getByRole("button", { name: "Confirmer" });
+    const mount = card.getByRole("button", { name: "Monter le composant tiers" });
     await expect(mount).toHaveAccessibleDescription(/acme\.meteo/);
     const focusInCard = () => card.evaluate((el) => el.contains(document.activeElement));
     // Le focus n'est pas volé par la carte : il reste hors d'elle, dans le panneau du chat.
@@ -813,6 +833,8 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     });
     await page.goto("/embed/e2e-audit-embed-token");
     await expect(page.locator("body")).not.toContainText("Chargement");
+    // P07 : l'audit porte sur le renderer DOM (document du sous-ensemble), pas sur AppRenderer.
+    await expect(page.locator('[data-renderer="dom"] gs-dom-table')).toBeVisible();
     await runAxeAudit(page, "EmbedRoute");
   });
 

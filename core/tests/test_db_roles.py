@@ -16,6 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
 from alembic import command
+from app.collections.ddl import _GEO_LIMIT_FUNCTION_SQL
 from scripts import db_roles
 from scripts.db_roles import RoleNames
 from scripts.ensure_procrastinate_schema import ensure_schema
@@ -228,6 +229,8 @@ def legacy_v02_instance(role_sandbox, monkeypatch):
         )
         conn.execute(sa.text("INSERT INTO user_entity VALUES ('k1', 'r1')"))
         conn.execute(sa.text("CREATE TABLE databasechangelog (id varchar(255))"))
+        # v0.2 : le runtime (superutilisateur) créait la fonction à la 1re collection géo.
+        conn.execute(sa.text(_GEO_LIMIT_FUNCTION_SQL))
     eng.dispose()
     return role_sandbox
 
@@ -292,6 +295,9 @@ def test_runtime_can_write_platform_tables_after_transfer(legacy_v02_instance):
             "INSERT INTO procrastinate_jobs (queue_name, task_name) VALUES ('etl', 'sec.test')"
         )
         assert conn.execute("SELECT count(*) FROM legacy_coll").fetchone()[0] == 0
+        # R02 (V5) : montée réelle v0.2.0 -> edge, 1er import GeoJSON en échec « must be owner
+        # of function app_geo_limit » (ensure_geo_limit_policy la recrée au runtime).
+        conn.execute(_GEO_LIMIT_FUNCTION_SQL)
 
 
 def test_transfer_gives_the_runtime_the_geo_limit_function_it_replaces_at_runtime(
@@ -411,3 +417,23 @@ def test_monitor_reads_the_pitr_ages_through_a_definer_function_only(role_sandbo
     assert ship_age is not None and base_age is not None
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         _scalar(role_sandbox.url_for(role_sandbox.names.app), "SELECT * FROM geostudio_pitr_ages()")
+
+
+def test_each_role_carries_its_own_transaction_bounds(role_sandbox):
+    """REV-405 : bornes posées par rôle (le worker partage le runtime, jobs longs : plafond large ;
+    migrateur et CDC sans statement_timeout : migrations longues, walsender)."""
+    _bootstrap(role_sandbox)
+    n = role_sandbox.names
+    expected = {
+        n.app: ("1h", "15min"),
+        n.migrator: ("0", "15min"),
+        n.cdc: ("0", "15min"),
+        n.monitor: ("30s", "1min"),
+    }
+    for role, bounds in expected.items():
+        with psycopg.connect(_plain(role_sandbox.url_for(role))) as conn:
+            got = conn.execute(
+                "SELECT current_setting('statement_timeout'), "
+                "current_setting('idle_in_transaction_session_timeout')"
+            ).fetchone()
+        assert got == bounds, role

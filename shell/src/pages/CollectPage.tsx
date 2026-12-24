@@ -23,6 +23,7 @@ import { Button } from "../ui/kit/Button";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/widgets";
 import "../i18n/domains/misc";
+import { AccessibilityLink } from "./accessibility/AccessibilityLink";
 import { outboxErrorMessage, useOfflineConsent } from "../offline/offlineConsent";
 import { OutboxList } from "../offline/OutboxList";
 import { publicTransport } from "../offline/transport";
@@ -108,6 +109,9 @@ export function CollectPage({ token }: { token: string }) {
       )}
       {kit && <CollectForm key={token} kit={kit} token={token} outbox={outbox} />}
       {outbox && <OutboxList api={outbox} />}
+      <p>
+        <AccessibilityLink />
+      </p>
     </main>
   );
 }

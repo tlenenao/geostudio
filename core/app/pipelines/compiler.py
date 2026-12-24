@@ -8,6 +8,8 @@ transform, exécuté comme sa propre TEMP VIEW par le runtime (Task 8) — ce
 module ne touche jamais une connexion DuckDB, il ne fait que construire des
 chaînes de caractères, testable en pur."""
 
+from typing import Any
+
 from app.configs.schemas import PipelineEdge, PipelineNode
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.schemas import (
@@ -115,7 +117,7 @@ def secondary_predecessor_id(node_id: str, edges: list[PipelineEdge]) -> str | N
 
 
 def _compile_filter(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -126,7 +128,7 @@ def _compile_filter(
 
 
 def _compile_select(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -140,7 +142,7 @@ def _compile_select(
 
 
 def _compile_derive(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -151,7 +153,7 @@ def _compile_derive(
 
 
 def _compile_aggregate(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -166,7 +168,7 @@ def _compile_aggregate(
 
 
 def _compile_join(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -199,7 +201,7 @@ def _compile_join(
 
 
 def _compile_buffer(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -237,7 +239,7 @@ def _compile_buffer(
 
 
 def _compile_reproject(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -273,7 +275,7 @@ def _guarded(view: str, mode: str) -> str:
 
 
 def _compile_intersection(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -294,7 +296,7 @@ def _compile_intersection(
 
 
 def _compile_count_within(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -327,7 +329,7 @@ def _compile_count_within(
 
 
 def _compile_h3_aggregate(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -349,7 +351,7 @@ def _compile_h3_aggregate(
 
 
 def _compile_merge(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -361,7 +363,7 @@ def _compile_merge(
 
 
 def _compile_scale_geometry(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -375,7 +377,7 @@ def _compile_scale_geometry(
 
 
 def _compile_swap_coordinates(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -389,7 +391,7 @@ def _compile_swap_coordinates(
 
 
 def _compile_translate_geometry(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -406,7 +408,7 @@ def _compile_translate_geometry(
 
 
 def _compile_rotate_geometry(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -427,7 +429,7 @@ def _compile_rotate_geometry(
 
 
 def _compile_create_geometry(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -443,7 +445,7 @@ def _compile_create_geometry(
 
 
 def _compile_round_coordinates(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -463,7 +465,7 @@ def _compile_round_coordinates(
 
 
 def _compile_concat_coordinates(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -478,7 +480,7 @@ def _compile_concat_coordinates(
 
 
 def _compile_extract_coordinates(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -492,7 +494,7 @@ def _compile_extract_coordinates(
 
 
 def _compile_extract_elevation(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -503,7 +505,7 @@ def _compile_extract_elevation(
 
 
 def _compile_extract_dimension(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -517,7 +519,7 @@ def _compile_extract_dimension(
 
 
 def _compile_count_vertices(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -528,7 +530,7 @@ def _compile_count_vertices(
 
 
 def _compile_extract_srid(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -540,7 +542,7 @@ def _compile_extract_srid(
 
 
 def _compile_set_srid(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -551,7 +553,7 @@ def _compile_set_srid(
 
 
 def _compile_reproject_attribute(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -568,7 +570,7 @@ def _compile_reproject_attribute(
 
 
 def _compile_format_coordinates(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -589,7 +591,7 @@ def _compile_format_coordinates(
 
 
 def _compile_bulk_remove_attributes(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -601,7 +603,7 @@ def _compile_bulk_remove_attributes(
 
 
 def _compile_bulk_rename_attributes(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -618,7 +620,7 @@ def _compile_bulk_rename_attributes(
 
 
 def _compile_scan_schema(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -629,7 +631,7 @@ def _compile_scan_schema(
 
 
 def _compile_explode_list(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -641,7 +643,7 @@ def _compile_explode_list(
 
 
 def _compile_explode_geometry(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -655,7 +657,7 @@ def _compile_explode_geometry(
 
 
 def _compile_centroid(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -666,7 +668,7 @@ def _compile_centroid(
 
 
 def _compile_convex_hull(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -679,7 +681,7 @@ def _compile_convex_hull(
 
 
 def _compile_simplify(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -697,7 +699,7 @@ def _compile_simplify(
 
 
 def _compile_bounding_geometry(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -709,7 +711,7 @@ def _compile_bounding_geometry(
 
 
 def _compile_expose_attributes(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -721,7 +723,7 @@ def _compile_expose_attributes(
 
 
 def _compile_validate_attributes(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -759,7 +761,7 @@ def _compile_validate_attributes(
     return f"SELECT *, {', '.join(extra_cols)} FROM {_qi(input_view)}"
 
 
-def sort_keys(params: dict, *, input_view: str, alias: str = "") -> list[str]:
+def sort_keys(params: dict[str, Any], *, input_view: str, alias: str = "") -> list[str]:
     """Clés ORDER BY de transform.sort ; `alias` qualifie les colonnes (ordre hérité, DATA-02)."""
     p = TransformSortParams.model_validate(params)
     q = f"{alias}." if alias else ""
@@ -782,13 +784,13 @@ def sort_keys(params: dict, *, input_view: str, alias: str = "") -> list[str]:
     return order_parts
 
 
-def sort_columns(params: dict) -> set[str]:
+def sort_columns(params: dict[str, Any]) -> set[str]:
     p = TransformSortParams.model_validate(params)
     return {k.column for k in p.by} | ({"geometry"} if p.bySpatialHilbert else set())
 
 
 def _compile_sort(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -804,7 +806,7 @@ def _compile_sort(
 
 
 def _compile_detect_changes(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -873,7 +875,7 @@ def _compile_detect_changes(
 
 
 def _compile_merge_children(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -910,7 +912,7 @@ def _compile_merge_children(
 
 
 def _compile_map_schema(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -927,7 +929,7 @@ def _compile_map_schema(
 
 
 def _compile_snap_to_layer(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -975,7 +977,7 @@ def _compile_snap_to_layer(
 
 
 def _compile_resolve_overlaps(
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -995,7 +997,7 @@ def _compile_resolve_overlaps(
 
 def compile_transform_sql(
     op: str,
-    params: dict,
+    params: dict[str, Any],
     *,
     input_view: str,
     join_view: str | None = None,
@@ -1010,7 +1012,11 @@ def compile_transform_sql(
     contract = OPERATIONS.get(op)
     if contract is None or contract.compile is None:
         raise ValueError(f"'{op}' is not a transform op")
-    kwargs: dict = {"input_view": input_view, "join_view": join_view, "input_srid": input_srid}
+    kwargs: dict[str, Any] = {
+        "input_view": input_view,
+        "join_view": join_view,
+        "input_srid": input_srid,
+    }
     if contract.needs_columns:
         kwargs["input_columns"] = input_columns
         kwargs["join_columns"] = join_columns
@@ -1021,7 +1027,7 @@ def compile_transform_sql(
 
 
 def _output_srid_reproject(
-    params: dict,
+    params: dict[str, Any],
     *,
     op: str,
     input_srid: int,
@@ -1032,7 +1038,7 @@ def _output_srid_reproject(
 
 
 def _output_srid_reconcile_join(
-    params: dict,
+    params: dict[str, Any],
     *,
     op: str,
     input_srid: int,
@@ -1048,7 +1054,7 @@ def _output_srid_reconcile_join(
 
 
 def _output_srid_h3_aggregate(
-    params: dict,
+    params: dict[str, Any],
     *,
     op: str,
     input_srid: int,
@@ -1063,7 +1069,7 @@ def _output_srid_h3_aggregate(
 
 
 def _output_srid_set_srid(
-    params: dict,
+    params: dict[str, Any],
     *,
     op: str,
     input_srid: int,
@@ -1075,7 +1081,7 @@ def _output_srid_set_srid(
 
 def transform_output_srid(
     op: str,
-    params: dict,
+    params: dict[str, Any],
     *,
     input_srid: int,
     join_srid: int | None = None,

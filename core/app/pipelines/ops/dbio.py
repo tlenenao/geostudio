@@ -21,6 +21,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from duckdb import DuckDBPyConnection
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
@@ -28,10 +29,11 @@ from app.audit.writer import write_audit
 from app.pipelines.errors import PipelineCancelledError, PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.sql_ident import quote_ident_duckdb as _qi
+from app.users.models import User
 
 CONTRACTS: list[OperationContract] = []
-READERS: dict[str, Callable] = {}
-WRITERS: dict[str, Callable] = {}
+READERS: dict[str, Callable[..., Any]] = {}
+WRITERS: dict[str, Callable[..., Any]] = {}
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_$]*"
 _TABLE_RE = re.compile(rf"^({_IDENT}\.)?{_IDENT}$")
@@ -100,13 +102,13 @@ def _dsn_engine(dsn: str):
 
 
 def _external_write(
-    session,
-    conn,
+    session: Session,
+    conn: DuckDBPyConnection,
     *,
     node,
-    view_by_node: dict,
+    view_by_node: dict[str, Any],
     tenant_id: str,
-    user,
+    user: User,
     model: type[_ExternalWriteParams],
     update: bool,
     should_cancel: Callable[[], bool] | None = None,
@@ -201,13 +203,13 @@ def _external_write(
     )
 
 
-def _write_update(session, conn, **kw):
+def _write_update(session: Session, conn: DuckDBPyConnection, **kw):
     return _external_write(
         session, conn, model=WriterConnectorPostgresUpdateParams, update=True, **kw
     )
 
 
-def _write_delete(session, conn, **kw):
+def _write_delete(session: Session, conn: DuckDBPyConnection, **kw):
     return _external_write(
         session, conn, model=WriterConnectorPostgresDeleteParams, update=False, **kw
     )

@@ -20,12 +20,7 @@ from app.pipelines import jobs as pipeline_jobs
 from app.pipelines import repository as pipelines_repo
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
-
-
-def _make_session(core_db):
-    engine = make_engine(core_db)
-    init_db(engine)
-    return make_session_factory(engine)
+from tests import factories
 
 
 def _pipeline_body(refresh_policy=None):
@@ -78,7 +73,7 @@ def _backdate_config(session, item_id, when):
 
 
 def test_sweep_defers_run_pipeline_task_for_a_due_pipeline(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -111,7 +106,7 @@ def test_sweep_defers_run_pipeline_task_for_a_due_pipeline(core_db, monkeypatch)
 
 
 def test_sweep_defers_nothing_when_no_pipeline_is_due(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -146,7 +141,7 @@ def test_sweep_defers_nothing_when_no_pipeline_is_due(core_db, monkeypatch):
 
 
 def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -219,7 +214,7 @@ def test_sweep_commits_run_before_deferring(core_db, monkeypatch, tmp_path):
 
 
 def test_sweep_short_circuits_when_etl_disabled(core_db, monkeypatch):
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -252,7 +247,7 @@ def test_sweep_fails_the_stale_running_run_it_replaces(core_db, monkeypatch):
 
     from app.pipelines.models import PipelineRun
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -292,7 +287,7 @@ def test_sweep_writes_pipeline_run_audit_with_schedule_actor(core_db, monkeypatc
 
     from app.audit.models import AuditLog
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -325,7 +320,7 @@ def test_sweep_does_not_create_a_run_when_one_became_active_after_the_due_check(
     """REV-310 (jumelle cron) : le balayage passe par la même création atomique
     que POST /run — un run actif apparu entre le calcul « dû » et l'insertion
     (déclenchement manuel concurrent) est respecté, pas doublé."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -363,7 +358,7 @@ def test_never_run_yearly_cron_waits_for_its_first_occurrence_not_the_first_swee
     """REV-312 (j06b-013) : « 1er janvier 3h », horloge figée — un pipeline sans run
     antérieur n'est pas exécuté au premier balayage mais à son échéance, comptée
     depuis la création/activation de la config."""
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     created = datetime(2026, 10, 10, 12, 0, tzinfo=UTC)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
@@ -395,7 +390,7 @@ def test_sweep_keeps_stale_reclaim_when_first_due_pipeline_conflicts(core_db, mo
     """Le rollback sur PipelineRunActive n'annule pas la clôture des runs périmés."""
     from app.pipelines.models import PipelineRun
 
-    Session = _make_session(core_db)
+    Session = factories.session_factory(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

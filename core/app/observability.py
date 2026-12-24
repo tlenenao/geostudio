@@ -16,6 +16,7 @@ import logging
 import re
 import sys
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from opentelemetry import metrics, trace
@@ -35,8 +36,43 @@ _request_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("reques
 _REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
+# REV-430 : acteur de la requête, rempli par get_current_user. Un dict mutable posé par le
+# middleware : get_current_user tourne dans un fil (copie du contexte), une nouvelle valeur
+# posée là n'en remonterait pas, une mutation du même dict, si.
+_actor: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "actor", default=None
+)
+_security_logger = logging.getLogger("geostudio.security")
+# Statuts HTTP journalisés comme événements de sécurité (ASVS V16.3.1 à V16.3.3).
+_SECURITY_STATUSES = {401: "auth.unauthenticated", 403: "authz.forbidden", 429: "rate_limited"}
+
+
 def current_request_id() -> str | None:
     return _request_id.get()
+
+
+def security_event(event: str, **fields: Any) -> None:
+    """Événement de sécurité structuré (logger `geostudio.security`, REV-430) : acteur et
+    `request_id` de la requête en cours ajoutés. Jamais de jeton, mot de passe ni corps de
+    requête dans `fields` (docs/securite/journalisation.md)."""
+    payload: dict[str, Any] = {"event": event, **(_actor.get() or {}), **fields}
+    _security_logger.warning(event, extra={"security": payload})
+
+
+def _route_template(scope) -> str | None:
+    """Chemin dont chaque paramètre de route est remplacé par son nom
+    (`/v1/public/submit/{token}/kit`), jamais le chemin brut : des jetons capacitaires vivent
+    dans le chemin. Refus avant routage (rate_limit_guard) : paramètres inconnus -> None."""
+    if "endpoint" not in scope:  # posé par le routage
+        return None
+    params = {str(v): "{" + k + "}" for k, v in (scope.get("path_params") or {}).items()}
+    # Par segment : un `id=1` ne réécrit pas `/v1`. Un paramètre `{x:path}` (avec « / ») : remplacé
+    # tel quel.
+    path = "/".join(params.get(seg, seg) for seg in scope["path"].split("/"))
+    for value, placeholder in params.items():
+        if "/" in value:
+            path = path.replace(value, placeholder)
+    return path
 
 
 class RequestIdMiddleware:
@@ -58,10 +94,23 @@ class RequestIdMiddleware:
             candidate = ""
         rid = candidate if _REQUEST_ID_RE.fullmatch(candidate) else uuid.uuid4().hex
         _request_id.set(rid)
+        _actor.set({})
         trace.get_current_span().set_attribute("http.request_id", rid)
 
         async def send_with_id(message):
             if message["type"] == "http.response.start":
+                event = _SECURITY_STATUSES.get(message["status"])
+                if event:
+                    # scope["client"] lu ici : ProxyHeadersMiddleware (plus interne) l'a déjà
+                    # remplacé par l'IP réelle d'un client derrière un proxy de confiance.
+                    client = scope.get("client")
+                    security_event(
+                        event,
+                        status=message["status"],
+                        method=scope["method"],
+                        path=_route_template(scope),
+                        ip=client[0] if client else None,
+                    )
                 headers = [(k, v) for k, v in message.get("headers", []) if k != b"x-request-id"]
                 headers.append((b"x-request-id", rid.encode("ascii")))
                 message = {**message, "headers": headers}
@@ -76,6 +125,9 @@ def tag_current_span_with_user(user: Any) -> None:
     span = trace.get_current_span()
     span.set_attribute("enduser.id", str(user.id))
     span.set_attribute("geostudio.tenant_id", str(user.tenant_id))
+    actor = _actor.get()
+    if actor is not None:
+        actor.update(user_id=str(user.id), tenant_id=str(user.tenant_id))
 
 
 def _record_factory_with_trace_context(*args, **kwargs):
@@ -98,7 +150,10 @@ class JSONFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload = {
-            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
+            # REV-429 : UTC ISO 8601 suffixé Z (le fuseau du conteneur ne s'y lit pas).
+            "timestamp": datetime.fromtimestamp(record.created, UTC)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z"),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -106,6 +161,9 @@ class JSONFormatter(logging.Formatter):
             "span_id": getattr(record, "span_id", None),
             "request_id": getattr(record, "request_id", None),
         }
+        security = getattr(record, "security", None)
+        if security:
+            payload["security"] = security
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload)

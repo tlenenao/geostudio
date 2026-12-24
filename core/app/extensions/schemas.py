@@ -5,8 +5,16 @@ import re
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+from app.input_model import InputModel
 from app.settings import get_settings
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
@@ -55,9 +63,78 @@ Integrity = Annotated[
     Field(max_length=200, pattern=_SRI_PATTERN),
     AfterValidator(_check_sri_digest),
 ]
-# AUD-110 : version du contrat DOM du SDK (préversion, D5). Seule la v1 existe ; une
-# valeur supérieure est refusée tant que le shell ne sait pas la servir.
-SdkVersion = Literal[1]
+# AUD-110 : version du contrat DOM du SDK (préversion, D5). v1 gelée (ADR 0031) ; v2 (P08) ajoute
+# la sélection et les payloads typés, déclarés par `capabilities`. Au-delà : refusé.
+SdkVersion = Literal[1, 2]
+
+_SCALAR_TYPES = {"string", "number", "integer", "boolean"}
+
+
+def _check_payload(schema: dict[str, Any]) -> dict[str, Any]:
+    # Spec C0 § 1.3 : pas de validateur JSON Schema générique (aucune dépendance), donc un
+    # sous-ensemble plat que le shell sait valider à la main.
+    if set(schema) - {"type", "properties", "required", "additionalProperties"}:
+        raise ValueError(
+            "payload schema supports only type, properties, required, additionalProperties"
+        )
+    if schema.get("type") != "object" or schema.get("additionalProperties") is not False:
+        raise ValueError("payload schema must have type 'object' and additionalProperties false")
+    props = schema.get("properties", {})
+    if not isinstance(props, dict):
+        raise ValueError("payload properties must be an object")
+    for name, prop in props.items():
+        if not isinstance(prop, dict) or set(prop) - {"type", "description"}:
+            raise ValueError(f"payload property '{name}' supports only type and description")
+        # isinstance d'abord : une liste/un dict n'est pas hachable (TypeError, pas 422).
+        if not isinstance(prop.get("type"), str) or prop["type"] not in _SCALAR_TYPES:
+            raise ValueError(
+                f"payload property '{name}' must be string, number, integer or boolean"
+            )
+    required = schema.get("required", [])
+    if (
+        not isinstance(required, list)
+        or not all(isinstance(r, str) for r in required)
+        or not set(required) <= set(props)
+    ):
+        raise ValueError("payload required must list declared properties")
+    return schema
+
+
+PayloadSchema = Annotated[dict[str, Any], AfterValidator(_check_payload)]
+
+
+class SelectionCapability(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    emits: bool
+    consumes: bool
+
+
+class ExtensionCapabilities(BaseModel):
+    """P08 : capacités du contrat DOM v2 (ADR 0042 § 8), absentes du contrat v1 gelé."""
+
+    model_config = ConfigDict(extra="forbid")
+    selection: SelectionCapability | None = None
+    # Payload typé par nom d'événement / d'action déclaré ; non listé = payload libre (comme v1).
+    eventPayloads: dict[str, PayloadSchema] = Field(default_factory=dict)
+    actionPayloads: dict[str, PayloadSchema] = Field(default_factory=dict)
+
+
+def capability_errors(
+    sdk_version: int | None,
+    events: list[str] | None,
+    actions: list[str] | None,
+    capabilities: dict[str, Any] | None,
+) -> str | None:
+    """Cohérence des capacités v2 avec le contrat et les noms déclarés (création, modification)."""
+    if not capabilities:
+        return None
+    if sdk_version != 2:
+        return "capabilities require sdkVersion 2 (DOM contract v1 is frozen)"
+    for key, names in (("eventPayloads", events), ("actionPayloads", actions)):
+        if extra := sorted(set(capabilities.get(key) or {}) - set(names or [])):
+            return f"{key} declares undeclared names: {', '.join(extra)}"
+    return None
+
 
 # D6 / SEC-09 : mode d'exécution du widget. `trusted` (même realm JS que le shell, jeton compris)
 # n'est accordé que si l'origine du module figure dans l'allowlist de l'OPÉRATEUR.
@@ -90,7 +167,7 @@ _DEFAULT_TYPES: dict[str, tuple[type, ...]] = {
 }
 
 
-class ExtensionProp(BaseModel):
+class ExtensionProp(InputModel):
     name: str
     type: Literal["string", "number", "boolean", "dataSource"]
     label: str
@@ -118,16 +195,16 @@ def _unique_prop_names(props: list[ExtensionProp] | None) -> list[ExtensionProp]
 PropList = Annotated[list[ExtensionProp], AfterValidator(_unique_prop_names)]
 
 
-class ExtensionPermissions(BaseModel):
+class ExtensionPermissions(InputModel):
     collections: list[str] | Literal["all"] = "all"
 
 
-class ExtensionSize(BaseModel):
+class ExtensionSize(InputModel):
     w: int = Field(gt=0)
     h: int = Field(gt=0)
 
 
-class ExtensionCreate(BaseModel):
+class ExtensionCreate(InputModel):
     id: str = Field(min_length=1, max_length=100)
     tag: Tag
     label: Label
@@ -144,9 +221,17 @@ class ExtensionCreate(BaseModel):
     connectHosts: list[Origin] = Field(default_factory=list, max_length=20)
     imgHosts: list[Origin] = Field(default_factory=list, max_length=20)
     isolation: Isolation = "sandbox"
+    capabilities: ExtensionCapabilities | None = None
+
+    @model_validator(mode="after")
+    def _capabilities_match_contract(self) -> "ExtensionCreate":
+        caps = self.capabilities.model_dump() if self.capabilities else None
+        if error := capability_errors(self.sdkVersion, self.events, self.actions, caps):
+            raise ValueError(error)
+        return self
 
 
-class ExtensionPatch(BaseModel):
+class ExtensionPatch(InputModel):
     tag: Tag | None = None
     label: Label | None = None
     moduleUrl: ModuleUrl | None = None
@@ -160,6 +245,8 @@ class ExtensionPatch(BaseModel):
     connectHosts: list[Origin] | None = Field(default=None, max_length=20)
     imgHosts: list[Origin] | None = Field(default=None, max_length=20)
     isolation: Isolation | None = None
+    # null = retrait des capacités v2 (retour possible au contrat v1).
+    capabilities: ExtensionCapabilities | None = None
     enabled: bool | None = None
     # ADR 0043 § 2 : utilisable par `compose_ui` (liste blanche du tenant, faux par défaut).
     composable: bool | None = None

@@ -5,15 +5,16 @@ name: gsllm tests
 on:
   push:
     branches: [dev]
-    paths: ["tools/gsllm/**", ".github/workflows/gsllm-*.yml"]
+    paths: ["tools/gsllm/**", "docs/runbooks/gsllm.md", ".github/workflows/gsllm-*.yml"]
   pull_request:
-    paths: ["tools/gsllm/**", ".github/workflows/gsllm-*.yml"]
+    paths: ["tools/gsllm/**", "docs/runbooks/gsllm.md", ".github/workflows/gsllm-*.yml"]
 
 permissions:
   contents: read
 
 jobs:
   tests:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

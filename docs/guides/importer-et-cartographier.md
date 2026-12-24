@@ -7,6 +7,7 @@
    Shapefile zippé, KML/KMZ, GeoParquet, XLSX, GML/INSPIRE, JSON Lines, ainsi que
    FileGDB/DXF/DGN/MapInfo via GDAL. Les formats exacts de votre version sont
    listés dans le sélecteur de fichier.
+   Tailles maximales et fichiers refusés : [téléversements](televersements.md).
 3. Donnez un **titre de collection**, lancez l'import. Il s'exécute en tâche de
    fond (barre de progression, bouton **Annuler l'import**) ; la cloche de
    notifications prévient à la fin.

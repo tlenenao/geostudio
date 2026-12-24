@@ -105,7 +105,7 @@ test("un admin déclare une source ArcGIS, la moissonne, et un re-moissonnage ne
 
   await page.getByRole("button", { name: "Moissonner maintenant" }).click();
   await expect.poll(() => runCount).toBe(1);
-  await expect(page.getByText("ok")).toBeVisible();
+  await expect(page.getByText("ok", { exact: true })).toBeVisible();
 
   await page.goto("/");
   await expect(page.getByText("Bâtiments (ArcGIS distant)")).toBeVisible();

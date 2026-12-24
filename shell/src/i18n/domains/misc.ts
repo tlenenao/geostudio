@@ -105,6 +105,24 @@ export const misc = {
   "start.browseTemplates": "Partir d'un gabarit",
   "start.exampleTitle": "Exemple — tableau de bord territorial",
   "start.readerEmpty": "Rien n'a encore été partagé avec vous.",
+  "tour.start": "Visite guidée",
+  "tour.welcomeTitle": "Bienvenue dans GeoStudio",
+  "tour.welcomeBody":
+    "L'accueil rassemble vos cartes, apps et tableaux de bord, ainsi que ce que l'on partage avec vous.",
+  "tour.createTitle": "Créer",
+  "tour.createBody":
+    "Créez une carte, ou une app à partir d'un gabarit prêt à l'emploi, avec des données d'exemple si besoin.",
+  "tour.dataTitle": "Données",
+  "tour.dataBody":
+    "Importez vos fichiers (GeoPackage, CSV, Shapefile…) : ils deviennent des collections réutilisables dans vos cartes et apps.",
+  "tour.searchTitle": "Recherche rapide",
+  "tour.searchBody":
+    "Ctrl+K (⌘K sur Mac) ouvre la palette : naviguez et retrouvez un élément sans quitter le clavier.",
+  "tour.progress": "Étape {n} sur {total}",
+  "tour.previous": "Précédent",
+  "tour.next": "Suivant",
+  "tour.finish": "Terminer",
+  "tour.browseTemplates": "Parcourir les gabarits",
   "catalog.emptyNoFilterTitle": "Aucun élément pour l'instant",
   "catalog.resetFilters": "Réinitialiser les filtres",
   "catalog.summaryLabel": "Résumé",
@@ -173,6 +191,8 @@ export const misc = {
   "publish.withDependencies": "Publier aussi les dépendances",
   "publish.blockedDependencies":
     "Dépendances que vous ne pouvez pas publier (à faire publier par leur propriétaire) :",
+  "publish.otherDependencies":
+    "Autres dépendances qu'un visiteur anonyme ne lirait pas (à publier depuis leur page ou par leur propriétaire) :",
   "publish.dependenciesFailed":
     "L'élément n'a pas été publié : échec de la publication de {names}.",
 
@@ -183,6 +203,11 @@ export const misc = {
   "configHistory.empty": "Aucune version enregistrée.",
   "configHistory.versionLabel": "Version {version} — {date}",
   "configHistory.currentLabel": "(courante)",
+  "configHistory.compareButton": "Comparer",
+  "configHistory.compareHeading": "Version {version} → version courante ({current})",
+  "configHistory.compareEmpty": "Aucune différence avec la version courante.",
+  "configHistory.compareError": "Impossible de comparer cette version.",
+  "configHistory.compareClose": "Fermer la comparaison",
   "configHistory.restoreButton": "Restaurer",
   "configHistory.confirmTitle": "Restaurer cette version ?",
   "configHistory.confirmMessage":
@@ -201,6 +226,7 @@ export const misc = {
   "resourceType.raster": "Raster",
   "resourceType.external": "Externe",
   "desktop.startupError": "Erreur de démarrage : {message}",
+  "desktop.unsupported": "Non disponible en mode desktop.",
   "icon.unknown": "Icône Lucide inconnue : {name}",
 
   // Catalogue public, SEO et parcours lecteur (P35)
@@ -281,11 +307,16 @@ export const misc = {
   "outbox.limitPhotos": "Trop de fichiers pour une saisie (5 au plus).",
   "outbox.storageError":
     "Impossible d'enregistrer sur cet appareil (stockage plein ou refusé). Votre saisie reste ouverte.",
+  "outbox.clearLocal": "Effacer les données locales",
+  "outbox.clearLocalTitle": "Effacer les saisies de cet appareil ?",
+  "outbox.clearLocalMessage":
+    "Les saisies listées ici et leurs fichiers seront supprimés de ce navigateur ; celles qui n'étaient pas encore parties ne seront jamais envoyées.",
+  "outbox.clearLocalConfirm": "Effacer",
   "outbox.consentTitle": "Saisies conservées sur cet appareil",
   "outbox.consentMessage":
-    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, 30 jours après leur création si elles ne partent pas, et à la déconnexion si rien n'attend d'envoi. Pour les effacer vous-même : « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Révoquer votre session ne vide pas l'appareil : en cas de perte, signalez-la.",
+    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, 30 jours après leur création si elles ne partent pas, et à la déconnexion si rien n'attend d'envoi. Pour les effacer vous-même : « Effacer les données locales » ou « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Révoquer votre session ne vide pas l'appareil : en cas de perte, signalez-la.",
   "outbox.consentMessagePublic":
-    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, ou 30 jours après leur création si elles ne partent pas. Pour les effacer vous-même : « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Sur un appareil partagé, ne laissez pas de saisie en attente.",
+    "Hors connexion, vos saisies (champs, position, photos et fichiers) sont enregistrées en clair dans ce navigateur jusqu'à leur envoi, puis effacées 7 jours après l'envoi, ou 30 jours après leur création si elles ne partent pas. Pour les effacer vous-même : « Effacer les données locales » ou « Abandonner » dans la liste des saisies hors-ligne, ou effacez les données de ce site dans le navigateur. Sur un appareil partagé, ne laissez pas de saisie en attente.",
   "outbox.consentAccept": "J'ai compris, continuer",
   "a11yStatement.title": "Déclaration d'accessibilité",
   "a11yStatement.description":
@@ -337,6 +368,30 @@ export const misc = {
   "referentiels.loadCommunes": "Charger les communes",
   "referentiels.loaded": "Communes chargées : la collection et sa carte sont dans le catalogue.",
   "referentiels.failed": "Chargement impossible (code invalide ou Géoplateforme injoignable).",
+  "notebook.heading": "Carnet de données",
+  "notebook.intro":
+    "Une suite de cellules SQL exécutées dans le bac à sable de SQL Lab, chacune affichée en tableau ou en graphique. Le carnet est conservé dans ce navigateur.",
+  "notebook.cellLabel": "Cellule {n}",
+  "notebook.runCell": "Exécuter la cellule {n}",
+  "notebook.removeCell": "Supprimer la cellule {n}",
+  "notebook.addCell": "Ajouter une cellule",
+  "notebook.vizLabel": "Visualisation de la cellule {n}",
+  "notebook.vizTable": "Tableau",
+  "notebook.vizBar": "Barres",
+  "notebook.vizLine": "Courbe",
+  "notebook.xLabel": "Axe X de la cellule {n}",
+  "notebook.yLabel": "Valeur de la cellule {n}",
+  "notebook.auto": "Automatique",
+  "notebook.noNumericColumn": "Aucune colonne numérique à tracer.",
+  // E07 : export GeoPackage d'une carte
+  "mapGpkg.export": "Exporter en GeoPackage",
+  "mapGpkg.savedOnly": "L'export porte sur la version enregistrée de la carte.",
+  "mapGpkg.failed": "Échec de l'export GeoPackage.",
+  // DATA-13 : métrique dérivée (ratio) d'un dataset
+  "datasetRatio.agg": "Ratio (métrique ÷ métrique)",
+  "datasetRatio.numeratorAria": "Numérateur de la métrique {key}",
+  "datasetRatio.denominatorAria": "Dénominateur de la métrique {key}",
+  "datasetRatio.termPlaceholder": "— métrique —",
 } as const;
 
 registerMessages(misc);

@@ -2,6 +2,8 @@
 import { GroupSearchField, useGroupSearch } from "./GroupSearch";
 import { useEffect, useId, useState } from "react";
 import { ShareSuggestions } from "./dependencies/ShareSuggestions";
+import { ShareDependencyStatus } from "./dependencies/ShareDependencyStatus";
+import { shareGroupsPayload } from "./sharePayload";
 import { Check, Copy } from "lucide-react";
 import {
   useAddGroupMember,
@@ -424,9 +426,7 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   const [isPublic, setIsPublic] = useState(false);
   const [roles, setRoles] = useState<Record<string, ShareRole | undefined>>({});
   const [newGroupName, setNewGroupName] = useState("");
-  const selectedGroups = Object.entries(roles)
-    .filter(([, role]) => role)
-    .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
+  const selectedGroups = shareGroupsPayload(roles, sharingQuery.data?.groups);
 
   useEffect(() => {
     if (!sharingQuery.data) return;
@@ -555,6 +555,8 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
               </p>
             )}
           </div>
+
+          <ShareDependencyStatus itemId={item.pk} />
 
           <ShareLinksPanel itemId={item.pk} />
 

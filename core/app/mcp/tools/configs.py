@@ -18,6 +18,7 @@ from typing import Literal
 from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
+from pydantic import BaseModel
 
 from app.audit.writer import write_audit
 from app.auth.dependency import is_read_only_mode
@@ -161,10 +162,39 @@ def _require_create_item_kind_matches_config(kind: str, config_kind: str) -> Non
         raise ValueError(f"create_item: config.kind ('{config_kind}') must match kind ('{kind}')")
 
 
+class EffectivePage(BaseModel):
+    id: str
+    name: str
+    implicit: bool
+    layoutPath: str
+
+
+class AppConfigRead(ConfigRead):
+    # REV-488 : pages telles que le shell les affiche (shell/src/builder/pages.ts) — sans
+    # `pages`, le `layout` racine EST la page implicite « page-1 ».
+    effectivePages: list[EffectivePage] = []
+
+
+def _effective_pages(config: BuilderConfig) -> list[EffectivePage]:
+    if config.pages:
+        return [
+            EffectivePage(
+                id=p.id, name=p.name, implicit=False, layoutPath=f"config.pages[{i}].layout"
+            )
+            for i, p in enumerate(config.pages)
+        ]
+    if config.layout is None:
+        return []
+    return [EffectivePage(id="page-1", name="Page 1", implicit=True, layoutPath="config.layout")]
+
+
 def register(server: FastMCP, session_factory) -> None:
     @server.tool()
-    async def get_app_config(ctx: Context, itemId: str) -> ConfigRead:
-        """Get the app/dashboard config for an item — mirrors GET /configs/by-item/{id}."""
+    async def get_app_config(ctx: Context, itemId: str) -> AppConfigRead:
+        """Get the app/dashboard config for an item — mirrors GET /configs/by-item/{id}.
+        `effectivePages` lists the pages the app shows: without `config.pages`, the top-level
+        `config.layout` is the single implicit page "page-1" (edit that layout, keep `pages`
+        empty); with `config.pages`, the first page's layout mirrors `config.layout`."""
         access_token = get_access_token()
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, access_token)
@@ -172,7 +202,12 @@ def register(server: FastMCP, session_factory) -> None:
             result = configs_repo.get_config_by_item(session, itemId)
             if result is None:
                 raise ValueError("config not found")
-            return with_warnings(session, result, tenant_id=user.tenant_id)
+            read = with_warnings(session, result, tenant_id=user.tenant_id)
+            return AppConfigRead(
+                **read.model_dump(exclude={"config"}),
+                config=read.config,
+                effectivePages=_effective_pages(read.config),
+            )
 
     @server.tool()
     @write_tool

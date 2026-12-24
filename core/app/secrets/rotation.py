@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Rotation atomique de la clé maître AES-GCM des secrets connecteurs (GAP-75,
-design SP-59 §3.1). Réservé au script CLI ponctuel
+"""Rotation atomique de la clé maître AES-GCM des secrets connecteurs et des clés
+d'API du copilote (GAP-75, D07, design SP-59 §3.1). Réservé au script CLI ponctuel
 `scripts/rotate_secrets_master_key.py` — jamais exposé par une route HTTP ni
 un outil MCP (§2.2 : aucune route ne peut faire redémarrer le service `core`
 avec une nouvelle valeur d'environnement, cf. limite documentée §1.1).
@@ -12,9 +12,11 @@ ancienne-clé/nouvelle-clé."""
 
 from dataclasses import dataclass, field
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
+from app.copilot.models import TenantLlmSettings
 from app.secrets import repository as repo
 from app.secrets.crypto import decrypt, encrypt
 
@@ -27,6 +29,9 @@ class RotationResult:
 
 def rotate_all_secrets(session: Session, *, old_key: bytes, new_key: bytes) -> RotationResult:
     secrets = repo.list_all_secrets(session)
+    # D07 : la clé d'API du copilote est chiffrée par la même clé maître
+    # (copilot/governance.py) — l'oublier la rendrait indéchiffrable après bascule.
+    copilot_keys = list_copilot_keys(session)
 
     # Passe 1 — déchiffrement intégral avec l'ancienne clé AVANT toute
     # écriture. Si un seul secret échoue (mauvaise ancienne clé, ligne
@@ -34,6 +39,10 @@ def rotate_all_secrets(session: Session, *, old_key: bytes, new_key: bytes) -> R
     # modifiée.
     decrypted = [
         (secret, decrypt(secret.ciphertext, secret.nonce, key=old_key)) for secret in secrets
+    ]
+    decrypted_copilot = [
+        (row, decrypt(row.key_ciphertext, row.key_nonce, key=old_key))  # type: ignore[arg-type]
+        for row in copilot_keys
     ]
 
     # Passe 2 — re-chiffrement avec la nouvelle clé, mutation en mémoire
@@ -46,6 +55,9 @@ def rotate_all_secrets(session: Session, *, old_key: bytes, new_key: bytes) -> R
         secret.ciphertext = ciphertext
         secret.nonce = nonce
         counts[secret.tenant_id] = counts.get(secret.tenant_id, 0) + 1
+    for row, payload in decrypted_copilot:
+        row.key_ciphertext, row.key_nonce = encrypt(payload, key=new_key)
+        counts[row.tenant_id] = counts.get(row.tenant_id, 0) + 1
 
     session.flush()
 
@@ -61,4 +73,16 @@ def rotate_all_secrets(session: Session, *, old_key: bytes, new_key: bytes) -> R
             payload={"count": count},
         )
 
-    return RotationResult(rotated_by_tenant=counts, total=len(secrets))
+    return RotationResult(rotated_by_tenant=counts, total=len(secrets) + len(copilot_keys))
+
+
+def list_copilot_keys(session: Session) -> list[TenantLlmSettings]:
+    """Lignes `tenant_llm_settings` portant une clé d'API chiffrée (les autres sont ignorées)."""
+    return list(
+        session.scalars(
+            select(TenantLlmSettings).where(
+                TenantLlmSettings.key_ciphertext.is_not(None),
+                TenantLlmSettings.key_nonce.is_not(None),
+            )
+        )
+    )

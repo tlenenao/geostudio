@@ -26,8 +26,13 @@ export function createImpactMethods(base: ItemClientBase): ImpactMethods {
     async getLineage(itemId: string): Promise<Lineage> {
       return request<Lineage>("GET", `/items/${encodeURIComponent(itemId)}/lineage`);
     },
-    async getDependencies(itemId: string): Promise<DependencyReport> {
-      return request<DependencyReport>("GET", depsPath(itemId));
+    async getDependencies(
+      itemId: string,
+      opts?: { audience?: "anonymous" },
+    ): Promise<DependencyReport> {
+      // REV-500 : audience anonyme simulée (« et si je publiais ? »), lecture seule.
+      const query = opts?.audience ? `?audience=${opts.audience}` : "";
+      return request<DependencyReport>("GET", `${depsPath(itemId)}${query}`);
     },
     async applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult> {
       return request<DependencyFixResult>("POST", `${depsPath(itemId)}/fixes`, { fixIds });

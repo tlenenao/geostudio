@@ -12,11 +12,7 @@ from app.audit.models import AuditLog
 from app.geocoding.batch import _Pacer, geocode_batch
 from app.geocoding.provider import BanGeocoder, GeocodeResult, NominatimGeocoder, get_geocoder
 from tests.test_geocoding_routes import BAN_ANSWER, app_and_client  # noqa: F401
-from tests.test_mcp_tools_create import (  # noqa: F401
-    app_client,
-    call_tool,
-    call_tool_expecting_error,
-)
+from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # noqa: F401
 
 URL = "https://data.geopf.fr/geocodage/search"
 

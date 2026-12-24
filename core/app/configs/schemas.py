@@ -5,22 +5,26 @@ import json
 import re
 import string
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel as _PydanticBaseModel
 from pydantic import (
+    AwareDatetime,
     ConfigDict,
     Field,
     ValidationInfo,
     WithJsonSchema,
+    field_serializer,
     field_validator,
     model_validator,
 )
+from pydantic import BaseModel as _PydanticBaseModel
 
 from app.analytics.aggregate import (
     METRIC_AGGS,
     AggregateRequestBody,
     UnknownAggregateField,
+    _measure_label,
     _validate_p,
 )
 from app.configs.alert_condition import validate_condition_expr
@@ -70,6 +74,9 @@ class DataSource(BaseModel):
     # AUD-131 / D7 : rafraîchissement planifié (secondes) des widgets qui lisent cette source.
     # Pas de flux : le plancher de 5 s borne la charge exercée sur le cœur (rate limit).
     refreshSeconds: int | None = Field(default=None, ge=5, le=3600)
+    # Z07 / ADR 0026 : mise à jour en direct (SSE des versions de collection, lecture seule).
+    # Source d'une collection du cœur seulement ; ailleurs le shell l'ignore.
+    live: bool | None = None
 
 
 class LayoutItem(BaseModel):
@@ -259,6 +266,7 @@ DATASET_FILTER_RESERVED_KEYS = frozenset(
         "limit", "offset", "cursor", "bbox", "geom_intersects", "f", "format", "sortby",
         "datetime", "datetime_field", "crs", "bbox-crs", "filter", "filter-lang", "filter-crs",
         "groupBy", "split", "agg", "field", "measures", "bucket", "bins", "sample", "p",
+        "dimensions",
     }
 )  # fmt: skip
 _DATASET_FILTER_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*?)(__in|__gte|__lte)?$")
@@ -268,9 +276,13 @@ class DatasetMetric(BaseModel):
     """REV-119 / GAP-25 : métrique nommée d'un dataset (field + agg, résolue en
     `AggregateMeasure` avant exécution ; pas de CEL libre : un seul moteur)."""
 
-    field: str | None = None  # requis sauf agg == "count"
+    field: str | None = None  # requis sauf agg == "count" ou "ratio"
     agg: str
     p: float | None = None  # centile en %, uniquement agg == "percentile"
+    # DATA-13 : métrique dérivée agg == "ratio" = numerator / denominator (clés de
+    # métriques simples du même dataset, vérifiées par DatasetPayload).
+    numerator: str | None = None
+    denominator: str | None = None
     label: str | None = None
     format: str | None = None  # libre, comme DatasetColumnMeta.format
     unit: str | None = None
@@ -278,6 +290,13 @@ class DatasetMetric(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> "DatasetMetric":
+        refs = (self.numerator, self.denominator)
+        if self.agg == "ratio":
+            if self.field is not None or self.p is not None or None in refs:
+                raise ValueError("agg 'ratio' takes numerator and denominator, not field/p")
+            return self
+        if any(r is not None for r in refs):
+            raise ValueError("numerator/denominator require agg 'ratio'")
         if self.agg not in METRIC_AGGS:
             raise ValueError(f"unknown agg '{self.agg}'")
         if self.agg != "count" and not self.field:
@@ -287,6 +306,16 @@ class DatasetMetric(BaseModel):
         except UnknownAggregateField as exc:
             raise ValueError(exc.message) from exc
         return self
+
+
+class DatasetDimension(BaseModel):
+    """DATA-13 : dimension nommée d'un dataset (axe d'analyse réutilisable), résolue en
+    groupBy (+ bucket temporel) par app.analytics.aggregate.resolve_dimensions."""
+
+    field: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", max_length=128)
+    bucket: Literal["hour", "day", "week", "month", "quarter", "year"] | None = None
+    label: str | None = None
+    description: str | None = None
 
 
 class DatasetCrossFilterLinkAttribute(BaseModel):
@@ -318,6 +347,7 @@ class DatasetPayload(BaseModel):
     reactsToExtent: bool = False  # A29 : refetch auto sur déplacement carte (SP-14b)
     crossFilterLinks: list[DatasetCrossFilterLink] = Field(default_factory=list)  # SP-14n
     metrics: dict[str, DatasetMetric] = Field(default_factory=dict)  # REV-119
+    dimensions: dict[str, DatasetDimension] = Field(default_factory=dict)  # DATA-13
     # DATA-13 (A28 amendé 2026-12-08, à valider) : filtre de PRÉSENTATION du dataset (pas une
     # frontière d'accès : RLS, limites géographiques et GAP-22 le restent), appliqué partout
     # où ses métriques le sont. Égalité, __in, __gte, __lte.
@@ -336,6 +366,20 @@ class DatasetPayload(BaseModel):
         for key in v:
             if not _METRIC_KEY.match(key):
                 raise ValueError(f"invalid metric key '{key}'")
+        for key, m in v.items():
+            for ref in (m.numerator, m.denominator):
+                if ref is not None and (ref not in v or v[ref].agg == "ratio"):
+                    raise ValueError(f"ratio metric '{key}': '{ref}' is not a simple metric")
+        return v
+
+    @field_validator("dimensions")
+    @classmethod
+    def _check_dimension_keys(cls, v: dict[str, DatasetDimension]) -> dict[str, DatasetDimension]:
+        if len(v) > MAX_DATASET_METRICS:
+            raise ValueError(f"at most {MAX_DATASET_METRICS} dimensions")
+        for key in v:
+            if not _METRIC_KEY.match(key):
+                raise ValueError(f"invalid dimension key '{key}'")
         return v
 
     @field_validator("filters")
@@ -602,6 +646,9 @@ class AlertCondition(BaseModel):
     # server-side, only client-side cel-js for visibleWhen/computed
     # columns).
     expr: str
+    # K05 : nombre d'évaluations consécutives où `expr` tient avant de déclencher
+    # (fenêtre de persistance, `for` de Prometheus). 1 = comportement historique.
+    forEvaluations: int = Field(default=1, ge=1, le=100)
 
     @model_validator(mode="after")
     def _require_valid_expr(self) -> "AlertCondition":
@@ -626,10 +673,24 @@ class AlertChannelWebhook(BaseModel):
     signingSecretName: str | None = None
 
 
+# REV-445 : un seul destinataire (même motif que le writer.email des pipelines), sans
+# virgule, point-virgule, chevron ni saut de ligne (injection d'en-tête).
+_EMAIL_RE = re.compile(r"[^@\s<>,;\"']+@[^@\s<>,;\"']+\.[^@\s<>,;\"']+")
+
+
 class AlertChannelEmail(BaseModel):
     kind: Literal["email"] = "email"
     to: str
     smtpSecretName: str
+
+    @field_validator("to")
+    @classmethod
+    def _single_recipient(cls, v: str, info: ValidationInfo) -> str:
+        # Relecture (`lenient`) : une config stockée avant la garde reste lisible.
+        lenient = (info.context or {}).get("lenient")
+        if not lenient and (len(v) > 254 or not _EMAIL_RE.fullmatch(v)):
+            raise ValueError("to: une seule adresse courriel valide attendue")
+        return v
 
 
 AlertChannel = Annotated[
@@ -659,13 +720,37 @@ def render_message_template(template: str, values: Mapping[str, object]) -> str:
     return "".join(parts)
 
 
+# K05 : seuil composé — au plus 5 mesures, chacune liée par son libellé dans la condition.
+ALERT_MAX_MEASURES = 5
+
+
+class AlertWindow(BaseModel):
+    """K05 : fenêtre glissante — seules les lignes dont `field` (date/heure) tombe dans les
+    `minutes` précédant l'évaluation sont agrégées. Type du champ vérifié à l'évaluation."""
+
+    field: str = Field(min_length=1)
+    minutes: int = Field(ge=1, le=525_600)  # un an
+
+
 class AlertRulePayload(BaseModel):
+    # Un seul schéma publié : le field_serializer de silencedUntil (str en sortie) scinderait
+    # sinon le composant en -Input/-Output, rupture de nom sans rupture de forme (ADR 0030).
+    model_config = ConfigDict(json_schema_mode_override="validation")
+
     datasetItemId: str
     query: AggregateRequestBody
     condition: AlertCondition
     refreshPolicy: PipelineRefreshPolicy
     channels: list[AlertChannel] = Field(default_factory=list)
     messageTemplate: str = "Alert {ruleName}: value={value} ({state})"
+    window: AlertWindow | None = None
+    # K05 : silence — la règle reste évaluée, aucune notification avant cet instant.
+    silencedUntil: AwareDatetime | None = None
+
+    @field_serializer("silencedUntil")
+    def _silence_as_iso(self, value: datetime | None) -> str | None:
+        # Les configs sont stockées par model_dump() (mode python) dans une colonne JSON.
+        return value.isoformat() if value is not None else None
 
     @model_validator(mode="after")
     def _require_at_least_one_channel(self) -> "AlertRulePayload":
@@ -688,7 +773,7 @@ class AlertRulePayload(BaseModel):
     def _require_single_scalar_query(self) -> "AlertRulePayload":
         # v1 scope (design SP-16b §1 non-buts, §2): one scalar per rule, no
         # per-group/multi-series alerting.
-        if self.query.groupBy:
+        if self.query.groupBy or self.query.dimensions:  # DATA-13 : dimensions = groupBy
             raise ValueError(
                 "alert query must not use groupBy (v1 supports a single scalar per rule)"
             )
@@ -700,10 +785,13 @@ class AlertRulePayload(BaseModel):
             raise ValueError(
                 "alert query must not use bucket/bins (v1 supports a single scalar per rule)"
             )
-        if self.query.measures is not None and len(self.query.measures) > 1:
-            raise ValueError(
-                "alert query must have at most one measure (v1 supports a single scalar per rule)"
-            )
+        measures = self.query.measures or []
+        if len(measures) > ALERT_MAX_MEASURES:
+            raise ValueError(f"alert query must have at most {ALERT_MAX_MEASURES} measures")
+        # Libellé de liaison dans la condition (métrique nommée : sa clé, cf. resolve_metrics).
+        labels = [m.label or m.metric or _measure_label(m) for m in measures]
+        if len(labels) != len(set(labels)):
+            raise ValueError("alert query measures must have distinct labels")
         # `p` (le centile) fait partie de la validité d'une requête d'agrégat,
         # mais _validate_p n'est appelé qu'à l'exécution (par
         # _validate_fields, qui a besoin du schéma de la collection). Le
@@ -728,22 +816,44 @@ class ReportRetry(BaseModel):
     delayMinutes: int = Field(default=15, ge=1, le=1440)
 
 
+class ReportPageLayout(BaseModel):
+    """K04 : feuille du rendu planifié, prioritaire sur la `printLayout` de l'app visée. Seuls
+    les réglages appliqués par le worker (viewport + page PDF) ; titre, légende et cartouche
+    restent ceux de l'app (rendus par le shell)."""
+
+    pageSize: Literal["a4", "a3"] = "a4"
+    orientation: Literal["portrait", "landscape"] = "portrait"
+
+
 class ReportSchedulePayload(BaseModel):
-    bookmarkItemId: str
+    # pdf/png : rendu d'une vue (bookmark) ; xlsx (K04) : export sec d'une collection (A30).
+    bookmarkItemId: str | None = None
+    collectionId: str | None = None
     # AUD-058 : le rapport n'était que PDF.
-    format: Literal["pdf", "png"] = "pdf"
+    format: Literal["pdf", "png", "xlsx"] = "pdf"
+    layout: ReportPageLayout | None = None
     retry: ReportRetry | None = None
     refreshPolicy: (
         PipelineRefreshPolicy  # réutilisé tel quel, même forme que la planification pipeline/alerte
     )
-    channels: list[AlertChannel] = Field(
-        default_factory=list
-    )  # réutilisé tel quel depuis AlertRule (SP-16b)
+    # Réutilisé tel quel depuis AlertRule (SP-16b) ; un canal par destinataire, borné (anti-spam).
+    channels: list[AlertChannel] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _require_at_least_one_channel(self) -> "ReportSchedulePayload":
         if not self.channels:
             raise ValueError("report schedule requires at least one channel")
+        return self
+
+    @model_validator(mode="after")
+    def _require_source_for_format(self) -> "ReportSchedulePayload":
+        if self.format == "xlsx":
+            if not self.collectionId:
+                raise ValueError("xlsx report requires collectionId")
+            if self.layout is not None:
+                raise ValueError("layout applies to pdf/png reports only")
+        elif not self.bookmarkItemId:
+            raise ValueError(f"{self.format} report requires bookmarkItemId")
         return self
 
 
