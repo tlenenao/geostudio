@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OIDC back-channel logout** (`POST /v1/auth/backchannel-logout`, REV-423): a logout made outside the shell
+  revokes the subject's tokens; the URL is set on the Keycloak shell client (shipped realm and
+  `sync_shell_client`); audiences in `CORE_OIDC_BACKCHANNEL_AUDIENCES`. Helm: set the URL by hand.
+- **Audit trail**: `audit_log` rows carry the originating `request_id` and client IP (migration 0334, outside the
+  hash chain; the IP is erased on anonymisation) (REV-430).
 - **Tenant white-label brand (UI overhaul T13, core side)**: a typed brand document (complete accent palette,
   optional complete neutral palette, radius/shadow/density/motion scales, fonts from an allowlist, WCAG AA
   contrast checked in light and dark) stored per tenant (migration 0332, audited), `GET/PUT/DELETE
