@@ -88,8 +88,22 @@ export function dropInputOnlyDefaults(doc) {
   return doc;
 }
 
+// ADR 0030 : le cœur publie ErrorCode en `x-extensible-enum` (ajout de code sans rupture oasdiff) ;
+// côté TS on veut toujours l'union littérale, donc on la rend à openapi-typescript en `enum`.
+export function restoreExtensibleEnums(doc) {
+  for (const schema of Object.values(doc.components?.schemas ?? {})) {
+    if (schema && Array.isArray(schema["x-extensible-enum"])) {
+      schema.enum = schema["x-extensible-enum"];
+      delete schema["x-extensible-enum"];
+    }
+  }
+  return doc;
+}
+
 const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isMain) {
   const doc = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  process.stdout.write(JSON.stringify(dropInputOnlyDefaults(stripOperationExtensions(doc))));
+  process.stdout.write(
+    JSON.stringify(dropInputOnlyDefaults(restoreExtensibleEnums(stripOperationExtensions(doc)))),
+  );
 }
