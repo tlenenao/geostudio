@@ -8,7 +8,7 @@ règle, où la tracer et comment diagnostiquer une carte absente. Décision :
 ## Chaîne de traitement
 
 1. Le LLM du copilote appelle l'outil MCP **`compose_ui`** (lecture, `core/app/mcp/tools/ui.py`)
-   avec un `document` (format maison) ou `format: "openui" | "a2ui" | "jsonforms"` + `source` (traduit par
+   avec un `document` (format maison) ou `format: "openui" | "jsonforms"` + `source` (traduit par
    `core/app/genui/`, puis revalidé).
 2. `compose_ui` valide (`core/app/configs/ephemeral_ui.py`) et vérifie la lecture de chaque
    source par `can()`. Un refus est renvoyé au LLM, qui peut corriger dans la limite de
@@ -46,7 +46,7 @@ règle, où la tracer et comment diagnostiquer une carte absente. Décision :
 12 widgets (imbriqués compris), 4 sources, 8 variables, 32 000 caractères JSON, profondeur
 JSON 64 ; `kind: "dashboard"`, un seul `layout`, ni `pages` ni `itemId`. Sources de type
 `features` ou `statistics`, service `core`, `layer` = collection ou `datasetId` = dataset
-lisible. Entrée étrangère (OpenUI/A2UI) : 32 000 caractères, profondeur 8, 12 nœuds, fermée
+lisible. Entrée étrangère (OpenUI/JSON Forms) : 32 000 caractères, profondeur 8, 12 nœuds, fermée
 par défaut ([guide traducteur](../guides/ecrire-un-traducteur-genui.md)).
 
 ## Liste blanche d'extensions

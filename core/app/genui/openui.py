@@ -21,14 +21,16 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from app.genui.a2ui import GRID_COLUMNS, TEXT_HEIGHT, _item
 from app.genui.adapter import (
+    GRID_COLUMNS,
     MAX_DEPTH,
+    TEXT_HEIGHT,
     TRANSLATORS,
     RefusalReason,
     RefusedNode,
     Translation,
     TranslationRefused,
+    grid_item,
 )
 
 MAX_NESTING = 64  # imbrication de crochets : borne la récursion du parseur, pas l'arbre
@@ -307,7 +309,7 @@ class _Walker:
         if props is None:
             return 0
         if name == "TextContent":
-            out.append(_item(wid, "text", x, y, w, TEXT_HEIGHT, {"text": props["text"]}))
+            out.append(grid_item(wid, "text", x, y, w, TEXT_HEIGHT, {"text": props["text"]}))
             return TEXT_HEIGHT
         if name in ("MarkDownRenderer", "CardHeader", "Separator"):
             for key in ("textMarkdown", "title", "subtitle"):
@@ -319,7 +321,7 @@ class _Walker:
                 parts.append(_escape(props.get("subtitle", "")))
                 markdown = "\n\n".join(p for p in parts if p)
             height = 1 if name == "Separator" else TEXT_HEIGHT
-            out.append(_item(wid, "richSection", x, y, w, height, {"markdown": markdown}))
+            out.append(grid_item(wid, "richSection", x, y, w, height, {"markdown": markdown}))
             return height
         if name == "Tabs":
             return self._tabs(props["items"], wid, path, depth, x, w, y, out)
@@ -417,7 +419,7 @@ class _Walker:
             inner_height = max(inner_height, height)
             result.append({"id": props["value"], "label": props["trigger"], "items": inner})
         height = inner_height + 1  # barre d'onglets
-        out.append(_item(wid, "tabs", x, y, w, height, {"tabs": result}))
+        out.append(grid_item(wid, "tabs", x, y, w, height, {"tabs": result}))
         return height
 
 

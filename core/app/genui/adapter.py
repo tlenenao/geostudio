@@ -81,8 +81,18 @@ class TranslationRefused(Exception):
 Translator = Callable[[str], Translation]
 Validator = Callable[[dict[str, Any]], Sequence[str]]
 
-# Traducteurs enregistrés par format (C03 : "a2ui", C04 : "openui").
+# Traducteurs enregistrés par format ("openui", "jsonforms").
 TRANSLATORS: dict[str, Translator] = {}
+
+# Géométrie partagée par les traducteurs (grille de 12 colonnes).
+GRID_COLUMNS = 12
+TEXT_HEIGHT = 2
+
+
+def grid_item(
+    cid: str, widget: str, x: int, y: int, w: int, h: int, props: dict[str, Any]
+) -> dict[str, Any]:
+    return {"id": cid, "widget": widget, "x": x, "y": y, "w": w, "h": h, "props": props}
 
 
 def _count_widgets(node: Any) -> int:
