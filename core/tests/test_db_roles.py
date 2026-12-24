@@ -294,6 +294,24 @@ def test_runtime_can_write_platform_tables_after_transfer(legacy_v02_instance):
         assert conn.execute("SELECT count(*) FROM legacy_coll").fetchone()[0] == 0
 
 
+def test_transfer_gives_the_runtime_the_geo_limit_function_it_replaces_at_runtime(
+    legacy_v02_instance,
+):
+    """Montée v0.2 : `app_geo_limit` posée par l'ancien rôle unique ; le runtime la remplace à
+    chaque import de collection géométrique (CREATE OR REPLACE exige d'en être propriétaire)."""
+    from app.collections.ddl import _GEO_LIMIT_FUNCTION_SQL
+
+    sb = legacy_v02_instance
+    _bootstrap(sb)
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        conn.execute(_GEO_LIMIT_FUNCTION_SQL)
+        db_roles.transfer_ownership(conn, sb.names)
+    owner_sql = "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 'app_geo_limit'"
+    assert _scalar(sb.admin_url, owner_sql) == sb.names.app
+    with psycopg.connect(_plain(sb.url_for(sb.names.app)), autocommit=True) as conn:
+        conn.execute(_GEO_LIMIT_FUNCTION_SQL)  # ne lève plus InsufficientPrivilege
+
+
 def test_transfer_is_idempotent(legacy_v02_instance):
     sb = legacy_v02_instance
     _bootstrap(sb)
