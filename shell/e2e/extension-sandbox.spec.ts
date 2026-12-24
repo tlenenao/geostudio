@@ -89,7 +89,7 @@ test("en sandbox, l'extension ne lit ni le shell, ni le jeton, ni l'API hors can
   page.on("request", (r) => {
     const auth = r.headers()["authorization"];
     if (auth) shellAuth.push(auth);
-    if (r.url().startsWith("https://core.test") && r.frame() === sandboxFrame(page))
+    if (new URL(r.url()).origin === "https://core.test" && r.frame() === sandboxFrame(page))
       frameToCore.push(r.url());
   });
   // Posé dans chaque frame avant ses scripts : enregistre tout message reçu par la frame d'extension
