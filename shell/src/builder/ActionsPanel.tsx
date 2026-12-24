@@ -6,7 +6,7 @@ import { getWidget } from "./registry";
 import { validateExpression } from "./expr";
 import { formatCelError } from "./celError";
 import { Button } from "../ui/kit/Button";
-import "../i18n/domains/widgets";
+import "../i18n/domains/builderPanels";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Input } from "../ui/kit/Input";
 

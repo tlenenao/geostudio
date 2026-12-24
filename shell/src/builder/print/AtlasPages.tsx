@@ -10,7 +10,7 @@ import type { AtlasConfig, DataSource } from "../../api/types";
 import { markExportReady } from "../../shell/exportReady";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import { t } from "../../i18n";
-import "../../i18n/domains/widgets";
+import "../../i18n/domains/exportPrint";
 import { EntityFiche } from "./EntityFiche";
 
 export function AtlasPages({

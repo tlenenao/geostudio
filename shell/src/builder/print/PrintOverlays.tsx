@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import type { PrintLayoutConfig } from "../../api/types";
 import { t } from "../../i18n";
-import "../../i18n/domains/widgets";
+import "../../i18n/domains/exportPrint";
 
 // gs-raw-color-ok-begin: la feuille imprimée reste claire quelle que soit l'ambiance (aspect papier, spec §2.2) — pas un style d'UI
 const PAPER = "rounded bg-white/90 px-2 py-1 text-black";

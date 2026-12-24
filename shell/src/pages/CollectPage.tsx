@@ -22,6 +22,7 @@ import { t } from "../i18n";
 import { Button } from "../ui/kit/Button";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/widgets";
+import "../i18n/domains/widgetForm";
 import "../i18n/domains/misc";
 import { AccessibilityLink } from "./accessibility/AccessibilityLink";
 import { outboxErrorMessage, useOfflineConsent } from "../offline/offlineConsent";

@@ -32,6 +32,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { PrintLayerTitles, PrintOverlays } from "../builder/print/PrintOverlays";
 import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
+import "../i18n/domains/exportPrint";
 import { qk } from "../api/queryKeys";
 
 registerBuiltinWidgets();

@@ -20,7 +20,7 @@ import {
 import { t } from "../i18n";
 import { formatNumber } from "../lib/format";
 import "../i18n/domains/look";
-import "../i18n/domains/widgets";
+import "../i18n/domains/builderPanels";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { ColorField } from "../ui/kit/ColorField";
 

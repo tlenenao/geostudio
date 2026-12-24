@@ -12,6 +12,9 @@ import { look } from "./look";
 import { misc } from "./misc";
 import { widgets } from "./widgets";
 import { chart } from "./chart";
+import { widgetForm } from "./widgetForm";
+import { builderPanels } from "./builderPanels";
+import { exportPrint } from "./exportPrint";
 
 export const allMessages = {
   ...fr,
@@ -24,4 +27,7 @@ export const allMessages = {
   ...misc,
   ...widgets,
   ...chart,
+  ...widgetForm,
+  ...builderPanels,
+  ...exportPrint,
 };
