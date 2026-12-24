@@ -396,6 +396,42 @@
     "reason": "",
     "status": "unverified"
   },
+  "cd326ac7a272626e": {
+    "finding": {
+      "claim": "issue n°322 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798094454.9618487,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "f70903bb1b3ac717": {
+    "finding": {
+      "claim": "issue n°271 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798094454.9618487,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "fae8b9707558deed": {
     "finding": {
       "claim": "issue n°325 : valid",

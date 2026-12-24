@@ -2,23 +2,23 @@
   "blocks": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "reason": "bad_response",
-      "until": 1798071557.904372
+      "until": 1798094754.9577427
     },
     "gemini/gemini-3.6-flash": {
-      "reason": "timeout",
-      "until": 1798071516.2353735
+      "reason": "quota",
+      "until": 1798094492.1234531
     },
     "gemini/gemini-3.8-flash": {
       "reason": "server",
-      "until": 1798071456.172252
+      "until": 1798094690.683223
     },
     "groq/openai/gpt-oss-120b": {
       "reason": "auth",
-      "until": 1798076603.1351483
+      "until": 1798116032.1678402
     },
     "groq/openai/gpt-oss-20b": {
       "reason": "auth",
-      "until": 1798076603.168677
+      "until": 1798116032.1931872
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
       "reason": "gone",
@@ -27,6 +27,24 @@
   },
   "obs": {},
   "usage": {
+    "cloudflare/@cf/zai-org/glm-4.7-flash": {
+      "rpd": {
+        "start": 1798070400,
+        "used": 1
+      },
+      "rpm": {
+        "start": 1798094400,
+        "used": 1
+      },
+      "tpd": {
+        "start": 1798070400,
+        "used": 2289
+      },
+      "tpm": {
+        "start": 1798094400,
+        "used": 2289
+      }
+    },
     "gemini/gemini-3.1-flash-lite": {
       "rpd": {
         "start": 1798012800,
@@ -66,19 +84,19 @@
     "gemini/gemini-3.6-flash": {
       "rpd": {
         "start": 1798012800,
-        "used": 1
+        "used": 3
       },
       "rpm": {
-        "start": 1798055040,
+        "start": 1798094400,
         "used": 1
       },
       "tpd": {
         "start": 1798012800,
-        "used": 8873
+        "used": 20076
       },
       "tpm": {
-        "start": 1798055040,
-        "used": 8873
+        "start": 1798094400,
+        "used": 7415
       }
     },
     "gemini/gemini-3.8-flash": {

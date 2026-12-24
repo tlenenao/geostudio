@@ -1,19 +1,29 @@
 {
-  "dropped": [],
+  "dropped": [
+    {
+      "id": "audit:shell:tests",
+      "reason": "abandonné après 3 tentative(s) : provider",
+      "type": "audit_module"
+    },
+    {
+      "id": "audit:shell:concurrency",
+      "reason": "never routable : refusé par is_runnable pendant 6 ticks",
+      "type": "audit_module"
+    },
+    {
+      "id": "audit:shell:i18n-a11y",
+      "reason": "never routable : refusé par is_runnable pendant 6 ticks",
+      "type": "audit_module"
+    },
+    {
+      "id": "audit:sdk:correctness",
+      "reason": "never routable : refusé par is_runnable pendant 6 ticks",
+      "type": "audit_module"
+    }
+  ],
   "jobs": [
     {
       "attempts": 2,
-      "created": 1798054943.0767784,
-      "id": "triage:322",
-      "params": {
-        "number": 322
-      },
-      "priority": 20,
-      "skips": 0,
-      "type": "triage_issue"
-    },
-    {
-      "attempts": 1,
       "created": 1798071133.2586403,
       "id": "triage:273",
       "params": {
@@ -24,52 +34,15 @@
       "type": "triage_issue"
     },
     {
-      "attempts": 2,
-      "created": 1797965471.184819,
-      "id": "audit:shell:tests",
+      "attempts": 1,
+      "created": 1798094387.1523232,
+      "id": "triage:272",
       "params": {
-        "module": "shell",
-        "theme": "tests"
+        "number": 272
       },
-      "priority": 10,
-      "skips": 4,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1797983440.0866685,
-      "id": "audit:shell:concurrency",
-      "params": {
-        "module": "shell",
-        "theme": "concurrency"
-      },
-      "priority": 10,
-      "skips": 5,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1797983440.0866685,
-      "id": "audit:shell:i18n-a11y",
-      "params": {
-        "module": "shell",
-        "theme": "i18n-a11y"
-      },
-      "priority": 10,
-      "skips": 5,
-      "type": "audit_module"
-    },
-    {
-      "attempts": 0,
-      "created": 1797983440.0866685,
-      "id": "audit:sdk:correctness",
-      "params": {
-        "module": "sdk",
-        "theme": "correctness"
-      },
-      "priority": 10,
-      "skips": 5,
-      "type": "audit_module"
+      "priority": 20,
+      "skips": 0,
+      "type": "triage_issue"
     },
     {
       "attempts": 1,
@@ -80,7 +53,7 @@
         "theme": "docs-drift"
       },
       "priority": 10,
-      "skips": 4,
+      "skips": 5,
       "type": "audit_module"
     },
     {
@@ -92,7 +65,7 @@
         "theme": "security"
       },
       "priority": 10,
-      "skips": 4,
+      "skips": 5,
       "type": "audit_module"
     },
     {
@@ -104,7 +77,7 @@
         "theme": "tests"
       },
       "priority": 10,
-      "skips": 4,
+      "skips": 5,
       "type": "audit_module"
     },
     {
@@ -116,7 +89,7 @@
         "theme": "docs-drift"
       },
       "priority": 10,
-      "skips": 2,
+      "skips": 3,
       "type": "audit_module"
     },
     {
@@ -128,7 +101,7 @@
         "theme": "concurrency"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     },
     {
@@ -140,7 +113,7 @@
         "theme": "i18n-a11y"
       },
       "priority": 10,
-      "skips": 1,
+      "skips": 2,
       "type": "audit_module"
     }
   ]
