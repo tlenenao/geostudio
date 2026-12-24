@@ -1,0 +1,29 @@
+# Sources (lues le 2026-12-24) : https://docs.mistral.ai/deployment/laplateforme/tier/ et
+# https://docs.mistral.ai/admin/billing-usage/usage-limits.md : le mode « Free » n'inclut AUCUN usage API
+# (une clé se crée, mais les requêtes de modèle échouent en HTTP 402, code 2314, tant que le paiement à
+# l'usage ou un plan Pro/Max/Team n'est pas activé). Ces pages ne mentionnent plus de plan « Experiment ».
+# Non confirmé : l'existence d'un palier API gratuit (les pages help.mistral.ai citées par la recherche web
+# répondent 404), la liste des modèles gratuits, les limites (docs : « par modèle, dans Admin Panel > API >
+# Rate limits », aucun chiffre publié ; un relais communautaire non officiel parle de 1 req/s, non retenu),
+# les en-têtes de quota (la doc ne mentionne aucun x-ratelimit-*).
+# data_use = may_train : politique historique de l'Experiment (requêtes utilisables pour l'entraînement),
+# source secondaire seulement ; à reconfirmer avant d'ajouter `mistral` à GSLLM_DATA_USE_ACCEPTED.
+# Les limites ci-dessous sont des PLAFONDS LOCAUX prudents (guardrail), pas des chiffres publiés.
+# enabled = false : on n'active qu'après un `providers check --live` réussi avec la vraie clé (un 402
+# signifie que l'offre gratuite n'existe pas : supprimer le manifeste).
+# Porte économique (fail-closed) : sans MISTRAL_FREE_PLAN_CONFIRMED = "true", aucune route.
+id = "mistral"
+enabled = false
+protocol = "openai-chat"
+base_url = "https://api.mistral.ai/v1"
+key_env = "MISTRAL_API_KEY"
+data_use = "may_train"
+requires_env_true = ["MISTRAL_FREE_PLAN_CONFIRMED"]
+
+[[models]]
+id = "mistral-small-latest"
+family = "mistral"
+context = 131072
+max_output = 4096
+limit_source = "guardrail"
+limits = { rpm = 30, tpm = 20000, tpd = 200000 }
