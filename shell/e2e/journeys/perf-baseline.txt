@@ -1,0 +1,3 @@
+# Parcours rejoués 3 fois par .github/workflows/perf-baseline.yml pour établir perf-baseline.json.
+e2e/journeys/t03/lcp-routes.spec.ts
+e2e/journeys/t03/inp-dashboard.spec.ts
