@@ -51,6 +51,7 @@ from app.ingestion.models import IngestionJob
 from app.ingestion.routes import get_uploads_bucket
 from app.items.models import Item
 from app.jobs.after_commit import run_after_commit
+from app.looks.models import TenantBrandRow
 from app.mapicons.models import MapIcon, TenantBasemap
 from app.notifications.models import Notification, NotificationPreference
 from app.outbox.models import FileTrigger, FileTriggerSeen, OutboundWebhook, OutboxEvent
@@ -334,6 +335,7 @@ def purge_tenant(
     counts["harvest_sources"] = _delete_all(session, HarvestSource, tenant_id)
     counts["map_icons"] = _delete_all(session, MapIcon, tenant_id)
     counts["tenant_basemaps"] = _delete_all(session, TenantBasemap, tenant_id)
+    counts["tenant_brands"] = _delete_all(session, TenantBrandRow, tenant_id)  # T13
     counts["tenant_limits"] = _delete_all(session, TenantLimits, tenant_id)  # AUD-098
     counts["llm_usage"] = _delete_all(session, LlmUsage, tenant_id)  # AUD-106
     counts["tenant_llm_settings"] = _delete_all(session, TenantLlmSettings, tenant_id)  # AUD-149
