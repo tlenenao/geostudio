@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // ADR 0038 option 4 : avertissement unique avant la première saisie hors ligne, rejoué quand
 // l'empreinte des données collectées change ; accusé mémorisé par propriétaire.
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { consentFingerprint, outboxErrorMessage, useOfflineConsent } from "./offlineConsent";
@@ -29,6 +29,16 @@ function Harness({ owner, fp }: { owner: string | null; fp: string }) {
   return consent.dialog;
 }
 
+// Radix ouvre le dialogue en deux rendus : l'effet de la couche pose `pointer-events: none` sur
+// <body>, puis un second rendu (planifié, hors act : `ask()` ouvre après un `await`) remet la
+// couche en `auto`. Cliquer entre les deux échoue (« pointer-events: none ») : on attend l'état
+// observable que user-event vérifie, un bouton cliquable.
+async function clickWhenInteractive(name: string): Promise<void> {
+  const button = screen.getByRole("button", { name });
+  await waitFor(() => expect(getComputedStyle(button).pointerEvents).not.toBe("none"));
+  await userEvent.click(button);
+}
+
 async function askAndAnswer(answer: "accept" | "cancel" | null): Promise<boolean> {
   let result!: Promise<boolean>;
   act(() => {
@@ -43,11 +53,7 @@ async function askAndAnswer(answer: "accept" | "cancel" | null): Promise<boolean
     name: "Saisies conservées sur cet appareil",
   });
   expect(dialog).toHaveTextContent(/en clair dans ce navigateur/);
-  await userEvent.click(
-    screen.getByRole("button", {
-      name: answer === "accept" ? "J'ai compris, continuer" : "Annuler",
-    }),
-  );
+  await clickWhenInteractive(answer === "accept" ? "J'ai compris, continuer" : "Annuler");
   return result;
 }
 
@@ -94,7 +100,7 @@ test("texte : connecté = déconnexion ; lien public = pas de déconnexion ; pur
   let dialog = await screen.findByRole("alertdialog");
   expect(dialog).toHaveTextContent(/déconnexion/);
   expect(dialog).toHaveTextContent(/Abandonner/);
-  await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+  await clickWhenInteractive("Annuler");
   rerender(<Harness owner="public:tok" fp="f1" />);
   act(() => void ask());
   dialog = await screen.findByRole("alertdialog");
