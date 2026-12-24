@@ -1,0 +1,3242 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../cel/">
+      
+      
+        <link rel="next" href="../../guides/mcp-outils/">
+      
+      
+        
+          <link rel="alternate" href="../../../reference/privileges-par-route/" hreflang="fr">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Privilèges par route - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#privilèges-par-route" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Privilèges par route
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../reference/privileges-par-route/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="privilèges-par-route">Privilèges par route</h1>
+<blockquote>
+<p>Fichier <strong>généré</strong> par <code>core/scripts/gen_reference_docs.py</code> — ne pas l'éditer ; <code>core/tests/test_reference_docs.py</code> échoue s'il est périmé.</p>
+</blockquote>
+<p>Source : <code>x-required-privilege</code> de <code>core/openapi.json</code>. <strong>Authentification</strong> : schémas acceptés (<code>bearerAuth</code> = jeton OIDC, clé d'API ou jeton d'export ; <code>anonyme</code> = appel sans jeton accepté). <strong>Privilège</strong> : privilège de rôle exigé avant le handler ; « dans le handler » = contrôle conditionnel fait par le handler ou par le service partagé avec le MCP ; « — » = aucun privilège déclaré à l'export : la porte d'objet <code>can()</code> (propriétaire, partage, publication) décide, et le handler peut encore exiger un privilège qui dépend de l'objet (privilège du type d'item à l'écriture, <code>require_kind_privilege</code>). La porte d'objet s'ajoute partout où un objet est lu ou écrit.</p>
+<p>313 opérations.</p>
+<table>
+<thead>
+<tr>
+<th>Méthode</th>
+<th>Chemin</th>
+<th>Authentification</th>
+<th>Privilège</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>/health</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/admin-tools/launch/{tool}</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/admin-tools/session/{tool}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/admin-tools/verify</code></td>
+<td>adminSession</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/admin/api-keys</code></td>
+<td>bearerAuth</td>
+<td><code>admin.users.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/admin/api-keys/{key_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.users.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/admin/usage</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/admin/usage/limits</code></td>
+<td>bearerAuth</td>
+<td><code>admin.quotas.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/alerts/{item_id}/acknowledge</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/alerts/{item_id}/evaluate</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/alerts/{item_id}/evaluations</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/analysis/tools</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/analytics/sql</code></td>
+<td>bearerAuth</td>
+<td><code>analytics.sql_lab.access</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/analytics/sql/saved</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/analytics/sql/saved</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/analytics/sql/saved/{query_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/analytics/sql/saved/{query_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/api</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/api-keys</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/api-keys</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/api-keys/{key_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/app-exports</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/app-exports/jobs/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/basemaps</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/basemaps</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/basemaps/{basemap_id}</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections</code></td>
+<td>bearerAuth</td>
+<td><code>admin.collections.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/candidates</code></td>
+<td>bearerAuth</td>
+<td><code>admin.collections.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/empty</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/collections/{collection_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/collections/{collection_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/aggregate</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/analysis</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/changes</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/collect-kit</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/export</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/export/items</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/export/jobs/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/export/jobs/{job_id}/cancel</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/geo-limits</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/impact</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/indexes</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/indexes</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/collections/{collection_id}/indexes/{index_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/items</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/items</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/attachments</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/attachments</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/attachments/presign</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}/file</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/history</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/items/{fid}/related/{relation_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/lineage</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/metadata</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/my-entries</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/profile</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/quality-checks</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/quality-checks</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/quality-checks/{report_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/quality-score</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/queryables</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/relations</code></td>
+<td>bearerAuth, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/schema</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/sharing</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/collections/{collection_id}/sharing</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/submission-tokens</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/submission-tokens</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/collections/{collection_id}/submission-tokens/{token_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/submissions</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/submissions/{submission_id}/approve</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/submissions/{submission_id}/attachment</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/collections/{collection_id}/submissions/{submission_id}/reject</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/tiles</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/tiles/{tms}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/compliance/audit</code></td>
+<td>bearerAuth</td>
+<td><code>compliance.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/compliance/audit/verify</code></td>
+<td>bearerAuth</td>
+<td><code>compliance.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/compliance/purges/{purge_id}</code></td>
+<td>bearerAuth</td>
+<td><code>compliance.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/compliance/tenants/{tenant_id}/purge</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/compliance/users/{user_id}/disable</code></td>
+<td>bearerAuth</td>
+<td><code>admin.users.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/compliance/users/{user_id}/enable</code></td>
+<td>bearerAuth</td>
+<td><code>admin.users.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/compliance/users/{user_id}/erase</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/compliance/users/{user_id}/export</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/configs</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/configs/by-item/{item_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/configs/by-item/{item_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/configs/by-item/{item_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/configs/{config_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/configs/{config_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/configs/{config_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/configs/{config_id}/revisions</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/configs/{config_id}/revisions/{version}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/configs/{config_id}/rollback</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/conformance</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/copilot/llm-settings</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/copilot/llm-settings</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/copilot/llm-settings</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/copilot/turn</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/copilot/turn/stream</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/copilot/usage</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/datasets/{item_id}/alerts</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/datasets/{item_id}/arcgis/aggregate</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/datasets/{item_id}/arcgis/export</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/datasets/{item_id}/arcgis/export/items</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/datasets/{item_id}/arcgis/items</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/dcat/catalog</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/dcat/datasets/{collection_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/export</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/export/jobs/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/export/jobs/{job_id}/cancel</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/extensions</code></td>
+<td>bearerAuth, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/extensions</code></td>
+<td>bearerAuth</td>
+<td><code>admin.extensions.manage</code></td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/extensions/{extension_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.extensions.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/extensions/{extension_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.extensions.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/file-triggers</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/file-triggers</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/file-triggers/{trigger_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/geocode</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/geocode/batch</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/geocode/jobs</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/geocode/jobs/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/geocode/jobs/{job_id}/results/{index}</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/geocode/reverse</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/groups</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/groups</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/groups/claim-mappings</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/groups/claim-mappings</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/groups/claim-mappings/{mapping_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/groups/{group_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/groups/{group_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/groups/{group_id}/members</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/groups/{group_id}/members</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/groups/{group_id}/members/{member_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/harvest/feature-layers</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/harvest/layers</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/harvest/sources</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/harvest/sources</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/harvest/sources/{source_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/harvest/sources/{source_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/harvest/sources/{source_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/harvest/sources/{source_id}/records</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/harvest/sources/{source_id}/run</code></td>
+<td>bearerAuth</td>
+<td><code>admin.harvest.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/instance</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/instance/status</code></td>
+<td>bearerAuth</td>
+<td><code>settings.instance.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/facets</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/items/{item_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/items/{item_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/dependencies</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/items/{item_id}/dependencies/fixes</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/items/{item_id}/derived-dashboard</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/impact</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/lineage</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/metadata</code></td>
+<td>bearerAuth, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/share-links</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/items/{item_id}/share-links</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/items/{item_id}/share-links/{link_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/sharing</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/items/{item_id}/sharing</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/items/{item_id}/thumbnail</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/items/{item_id}/thumbnail</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/jobs/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/jobs/{job_id}/results</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/live/collections</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/map-icons</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/map-icons</code></td>
+<td>bearerAuth</td>
+<td><code>maps.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/map-icons/{icon_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/map-icons/{icon_id}/file</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/maps/{item_id}/export/gpkg</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/me</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/me/preferences</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/me/preferences</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/me/sign-out</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/metadata-catalog</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/notifications</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/notifications/preference</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/notifications/preference</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/notifications/read-all</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/notifications/stream</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/notifications/unread-count</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/notifications/{notification_id}/read</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/ows/wfs</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/ows/wms</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/ows/wmts</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/ows/wmts/1.0.0/WMTSCapabilities.xml</code></td>
+<td>bearerAuth, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/pipelines/next-run</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/pipelines/ops</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/preview</code></td>
+<td>bearerAuth</td>
+<td><code>automation.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/runs/{run_id}/retry</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/target-collection</code></td>
+<td>bearerAuth</td>
+<td><code>automation.manage</code> et <code>data.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/{item_id}/preview</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/pipelines/{item_id}/reader-state</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/pipelines/{item_id}/reader-state</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/{item_id}/run</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/pipelines/{item_id}/runs</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/{item_id}/runs/{run_id}/cancel</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/{item_id}/trigger</code></td>
+<td>pipelineTriggerToken</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/pipelines/{item_id}/webhook-tokens</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/pipelines/{item_id}/webhook-tokens</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/pipelines/{item_id}/webhook-tokens/{token_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/processes</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/processes/{process_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/processes/{process_id}/execution</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/configs/by-item/{item_id}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/datasets/{collection_id}/social-preview</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/items</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/items/{item_id}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/items/{item_id}/social-preview</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/items/{item_id}/thumbnail</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/robots.txt</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/sitemap-{n}.xml</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/sitemap.xml</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/sites/{slug}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/sites/{slug}/social-preview</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/public/submit/{token}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/submit/{token}/challenge</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/public/submit/{token}/kit</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/raster/references</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/raster/uploads</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/raster/uploads/presign</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/uploads/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/{item_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/{item_id}/cog</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/{item_id}/coverage</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/{item_id}/map</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/{item_id}/point</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/raster/{item_id}/tiles/{z}/{x}/{y}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/raster/{item_id}/zonal-stats</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/records</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/records/collections</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/records/collections/{catalog_id}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/records/collections/{catalog_id}/items</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/records/collections/{catalog_id}/items/{record_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/records/conformance</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/referentiels/communes</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/relations</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/relations/{relation_id}</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/reports/{item_id}/runs</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/roles</code></td>
+<td>bearerAuth</td>
+<td><code>admin.roles.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/roles</code></td>
+<td>bearerAuth</td>
+<td><code>admin.roles.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/roles/catalog</code></td>
+<td>bearerAuth</td>
+<td><code>admin.roles.manage</code></td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/roles/{role_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.roles.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/roles/{role_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.roles.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/routing/isochrone</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/routing/matrix</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/routing/route</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/routing/service-area</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/samples</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/samples/{sample_id}/load</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/schemas</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/schemas/app-config</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/schemas/widgets</code></td>
+<td>bearerAuth, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/schemas/{kind}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/secrets</code></td>
+<td>bearerAuth</td>
+<td><code>admin.secrets.manage</code> ou <code>automation.secrets.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/secrets</code></td>
+<td>bearerAuth</td>
+<td><code>admin.secrets.manage</code> ou <code>automation.secrets.manage</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/v1/secrets/{secret_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.secrets.manage</code> ou <code>automation.secrets.manage</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/secrets/{secret_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.secrets.manage</code> ou <code>automation.secrets.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/share-links/{token}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac</code></td>
+<td>bearerAuth, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac/collections</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac/collections/{collection_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac/collections/{collection_id}/items</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac/collections/{collection_id}/items/{feature_id}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac/conformance</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/stac/search</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/stac/search</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/styles/qgs/import</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/styles/sld</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/styles/sld/import</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/templates/{template_id}/instances</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/terrain3d/uploads</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/terrain3d/uploads/presign</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/terrain3d/uploads/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/tileMatrixSets</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/tileMatrixSets/{tms_id}</code></td>
+<td>anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/tileset3d/from-collection</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/tileset3d/uploads</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/tileset3d/uploads/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/tileset3d/uploads/{job_id}/complete</code></td>
+<td>bearerAuth</td>
+<td><code>catalog.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/tileset3d/uploads/{job_id}/parts/{part_number}/presign</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/tileset3d/{item_id}/{path}</code></td>
+<td>bearerAuth, shareLinkToken, anonyme</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/uploads</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/uploads/inspect</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/uploads/presign</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/uploads/{job_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/uploads/{job_id}/cancel</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/usage/summary</code></td>
+<td>bearerAuth</td>
+<td><code>tasks.view_all</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/usage/tasks</code></td>
+<td>bearerAuth</td>
+<td><code>tasks.view</code> ou <code>tasks.view_all</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/users</code></td>
+<td>bearerAuth</td>
+<td><code>admin.users.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/users/directory</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/users/{user_id}</code></td>
+<td>bearerAuth</td>
+<td><code>admin.users.manage</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/webhooks</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/webhooks</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/v1/webhooks/{webhook_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/v1/webhooks/{webhook_id}</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/v1/webhooks/{webhook_id}/deliveries</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/webhooks/{webhook_id}/deliveries/{event_id}/replay</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/webhooks/{webhook_id}/rotate-secret</code></td>
+<td>bearerAuth</td>
+<td>—</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/v1/xlsform/import</code></td>
+<td>bearerAuth</td>
+<td><code>data.manage</code></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

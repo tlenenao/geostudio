@@ -1,0 +1,1731 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+      
+      
+        
+          <link rel="alternate" href="../../../adr/0044-contrat-api-securite-et-erreurs-rfc7807/" hreflang="fr">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ADR 0044 — Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-0044--contrat-dapi--sécurité-par-opération-et-erreurs-rfc-7807-dans-lopenapi" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ADR 0044 — Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../adr/0044-contrat-api-securite-et-erreurs-rfc7807/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contexte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contexte
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constat-vérifié-dans-le-code-dev-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constat vérifié dans le code (dev, 2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décision
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Décision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-sécurité-par-opération-dérivée-du-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Sécurité par opération, dérivée du code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-erreurs-rfc-7807" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Erreurs RFC 7807
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-compatibilité-avec-la-porte-api-breaking--procédure-de-génération" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Compatibilité avec la porte api-breaking : procédure de génération
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-bis-privilège-déclaratif--requireprivilege-et-x-required-privilege" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3 bis. Privilège déclaratif : RequirePrivilege et x-required-privilege
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-types-ts-générés-et-parseur-derreurs-du-shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Types TS générés et parseur d'erreurs du shell
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-ordre-des-commits-chaque-commit-vert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Ordre des commits (chaque commit vert)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conséquences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conséquences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décisions-du-2026-12-22-tanguy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décisions du 2026-12-22 (Tanguy)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plan-dimplémentation-par-couloirs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan d'implémentation par couloirs
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adr-0044--contrat-dapi--sécurité-par-opération-et-erreurs-rfc-7807-dans-lopenapi">ADR 0044 — Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI</h1>
+<ul>
+<li>Statut : <strong>acceptée</strong> (2026-12-22, Tanguy).</li>
+<li>Source : issues #312 (sécurité optionnelle partout) et #310 (aucune erreur RFC 7807 documentée) ; ADR 0030
+  (stabilité du contrat, porte <code>api-breaking</code>) ; ADR 0010 (client TS généré) ; vague W1 de
+  <code>docs/revue/2026-12-22-brainstorm-reorg-depot.md</code>.</li>
+<li>Références : <code>Refs #312</code>, <code>Refs #310</code>.</li>
+</ul>
+<h2 id="contexte">Contexte</h2>
+<p>Le contrat REST va être gelé à la 1.0 (ADR 0030). Il dit aujourd'hui deux choses fausses. D'abord, que
+toute opération admet un appel anonyme. Ensuite, que les erreurs 422 ont la forme FastAPI par défaut, alors que
+le cœur sert du <code>application/problem+json</code>. Les deux défauts rendent aussi la porte <code>api-breaking</code> aveugle : un
+affaiblissement d'authentification ou un changement de forme d'erreur n'y apparaît pas. Le runtime est correct ;
+seul le document ment. Il faut le corriger avant le tag 1.0, faute de quoi il faudrait une version majeure.</p>
+<h2 id="constat-vérifié-dans-le-code-dev-2026-12-22">Constat vérifié dans le code (<code>dev</code>, 2026-12-22)</h2>
+<p>Comptages mécaniques sur <code>core/openapi.json</code> et sur l'application montée par <code>scripts/export_openapi.py</code>
+(<code>contract_env</code>, tous les interrupteurs allumés) :</p>
+<ul>
+<li><strong>294 opérations.</strong> <code>install_openapi</code> pose <code>security = [{"bearerAuth": []}, {}]</code> <strong>globalement</strong>
+  (<code>core/app/bootstrap/openapi.py:65</code>). Aucune opération ne le surcharge (0 <code>security</code> par opération). Le seul
+  schéma déclaré est <code>bearerAuth</code> (l. 60-64).</li>
+<li><strong>Classement réel</strong> des dépendances (graphe aplati par <code>fastapi.dependencies.utils.get_flat_dependant</code>) :
+  218 opérations dépendent de <code>get_current_user</code>, qui lève 401 sans <code>Bearer</code>
+  (<code>core/app/auth/dependency.py:237-259</code>). 43 dépendent de <code>get_current_user_optional</code> (l. 343). 33 n'ont aucune
+  des deux : <code>/health</code>, découverte OGC, STAC, Records, catalogue public, soumission publique… et quatre routes à
+  mécanisme propre : <code>GET /v1/admin-tools/verify</code> (cookie <code>gs_admin_session</code>, <code>core/app/admin_tools/routes.py:91</code>),
+  <code>GET /v1/share-links/{token}</code>, <code>POST /v1/pipelines/{item_id}/trigger</code> (jeton de webhook dans <code>Authorization</code>,
+  <code>core/app/pipelines/routes.py:539-543</code>) et <code>/v1/public/submit/{token}*</code>.</li>
+<li><strong>262 opérations</strong> exposent un paramètre d'en-tête <code>authorization</code> facultatif. Il vient de
+  <code>Header(default="")</code> dans <code>forbid_api_key</code>, <code>get_current_user</code> et <code>get_current_user_optional</code>
+  (<code>dependency.py:229,239,345</code>). <code>X-Share-Link-Token</code> est un paramètre libre (<code>core/app/configs/guest_access.py:147</code>).</li>
+<li><strong>Le privilège n'est pas une dépendance.</strong> <code>require_privilege(session, user, privilege)</code>
+  (<code>core/app/roles/guards.py:26</code>) est appelé dans le corps des fonctions : environ 90 appels, 0 sous <code>Depends</code>.
+  72 sont dans des <code>routes.py</code> ; 14 sont dans des services ou des outils MCP partagés (<code>items/service.py</code>,
+  <code>configs/service.py</code>, <code>pipelines/*</code>, <code>mcp/tools/*</code>, …). Certains sont dynamiques ou conditionnels, par exemple
+  <code>privilege_for_kind(config.kind)</code> (<code>core/app/configs/service.py:115</code>). S'y ajoutent 7 appels à
+  <code>require_any_privilege</code>. « Route d'admin » n'est donc pas dérivable aujourd'hui.</li>
+<li><strong>Couches.</strong> Dans le contrat <code>layers</code> d'<code>import-linter</code> (<code>core/pyproject.toml:245</code>), <code>app.roles</code> est <strong>au-dessus</strong>
+  d'<code>app.auth</code> (commentaire l. 419-429). Une dépendance placée dans <code>app/roles/guards.py</code> peut donc importer
+  <code>get_current_user</code>. Les modules de routes qui appellent déjà <code>require_privilege</code> importent déjà <code>app.roles.guards</code>,
+  directement ou par une exemption listée (l. 436-446) : la migration ne crée aucune arête nouvelle.</li>
+<li><strong>Erreurs.</strong> <code>problem()</code> est l'unique constructeur RFC 7807 (<code>core/app/errors.py:82-105</code> : <code>type</code>, <code>title</code>,
+  <code>status</code>, <code>detail</code>, <code>code</code> + extensions). Le 422 de validation sert <code>detail</code> en <strong>chaîne</strong> et <code>errors[]
+  {field, code, message}</code> (<code>core/app/bootstrap/errors.py:40-72</code>) ; le quota ajoute <code>quota</code>, <code>current</code> et <code>limit</code>
+  (l. 115-126). Réponses documentées : 200 (215), 201 (30), 202 (15), 204 (34), 307 (1), 400 (3), 422 (277).
+  Aucun 401, 403, 404, 409 ni 429, alors que le code lève <code>ApiError(401</code> 12 fois, <code>(403</code> 24, <code>(404</code> 159, <code>(409</code> 24
+  et <code>(413</code> 9. Les 280 réponses 422/400 référencent <code>HTTPValidationError</code> en <code>application/json</code>, une forme jamais
+  servie. Les 3 réponses 400 sont des 422 renommées pour l'OGC (<code>openapi.py:70-78</code>). Aucun composant
+  <code>ProblemDetails</code> n'existe ; <code>ErrorCode</code> est publié en enum (<code>core/app/api_contract.py:31-41</code>).</li>
+<li><strong>Tests.</strong> <code>test_openapi_contract</code> vérifie seulement <code>{"bearerAuth": []} in schema["security"]</code>
+  (<code>core/tests/test_openapi_contract.py:23</code>). <code>test_p21_api_contracts.py:46-48</code> vérifie le type de média
+  <code>problem+json</code> du runtime.</li>
+<li><strong>Porte.</strong> <code>scripts/check_api_breaking.sh</code> lance <code>oasdiff breaking --fail-on ERR</code> contre le dernier tag
+  (<code>v0.6.0</code>), en ignorant <code>core/api-breaking-accepted.txt</code> (22 lignes, vidé à chaque tag). Les opérations
+  <code>x-stability-level: alpha</code> (35) sont hors gel.</li>
+<li><strong>Shell.</strong> <code>ApiError</code> (<code>shell/src/api/ApiError.ts:10-47</code>) et <code>apiErrorMessage</code> (<code>apiErrorMessage.ts:10-27</code>) sont
+  écrits à la main et lisent <code>detail</code>, <code>errors[]</code>, <code>code</code>, <code>type</code> et <code>Retry-After</code>. Aucun code hors de <code>generated/</code>
+  ne référence <code>HTTPValidationError</code> ni le paramètre <code>authorization</code> généré.</li>
+</ul>
+<p><strong>Mesure oasdiff 1.42.0</strong> (binaire et empreinte épinglés de la CI), sur des variantes simulées du document
+courant :</p>
+<table>
+<thead>
+<tr>
+<th>Changement</th>
+<th>Constats oasdiff</th>
+<th>Niveau</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>security</code> par opération selon le classement ci-dessus</td>
+<td>192 <code>api-security-anonymous-access-removed</code></td>
+<td><strong>ERR</strong></td>
+</tr>
+<tr>
+<td>Retrait du paramètre d'en-tête <code>authorization</code></td>
+<td>229 <code>request-parameter-removed</code></td>
+<td>WARN (ne bloque pas)</td>
+</tr>
+<tr>
+<td>422/400 → <code>ProblemDetails</code> en <code>problem+json</code></td>
+<td>245 <code>response-property-type-changed</code> (<code>detail</code> : tableau → chaîne)</td>
+<td><strong>ERR</strong></td>
+</tr>
+<tr>
+<td>Ajout de 401/403/404/409/429 ou d'une réponse <code>default</code></td>
+<td>0</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Conclusion : la règle « ajouts seulement » ne permet pas de corriger #312 et #310. Les deux corrections sont des
+<strong>ruptures documentaires</strong> (aucun changement de comportement), à accepter explicitement avant le gel.</p>
+<h2 id="décision">Décision</h2>
+<h3 id="1-sécurité-par-opération-dérivée-du-code">1. Sécurité par opération, dérivée du code</h3>
+<ul>
+<li>Dans <code>install_openapi</code>, après <code>get_openapi</code>, une passe parcourt les routes montées
+  (<code>fastapi.routing.iter_route_contexts</code> puis <code>get_flat_dependant</code>) et pose <code>security</code> sur chaque opération à
+  partir d'une table <strong>dépendance → exigence</strong> tenue à un seul endroit :
+  <code>get_current_user</code> → <code>[{bearerAuth: []}]</code> ; <code>get_current_user_optional</code> → <code>[{bearerAuth: []}, {}]</code> ;
+  <code>get_share_link_actor</code> → ajoute <code>shareLinkToken</code> (en-tête <code>X-Share-Link-Token</code>) ; cookie d'admin →
+  <code>adminSession</code> (<code>apiKey</code> en cookie) ; déclencheur de pipeline → <code>pipelineTriggerToken</code> (<code>http bearer</code>) ;
+  aucune → <code>[]</code>.</li>
+<li>Le <code>security</code> global est retiré. Les en-têtes <code>authorization</code> des trois dépendances passent en
+  <code>Header(default="", include_in_schema=False)</code> : le comportement à l'exécution est inchangé.</li>
+<li>Le privilège <strong>n'entre pas</strong> dans <code>security</code> : c'est une extension d'opération, pas un schéma (§ 3 bis).</li>
+<li>Garde : un test compare l'ensemble des opérations qui admettent l'anonyme à un fichier
+  <code>core/tests/fixtures/anonymous_operations.txt</code>. Tout affaiblissement casse la CI et apparaît dans le diff oasdiff.</li>
+</ul>
+<h3 id="2-erreurs-rfc-7807">2. Erreurs RFC 7807</h3>
+<ul>
+<li>Composant <code>ProblemDetails</code> : <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code> (chaîne), <code>code</code> (<code>$ref ErrorCode</code>), <code>errors[]</code>
+  facultatif (<code>{field, code, message}</code>), <code>additionalProperties: true</code> (<code>quota</code>, <code>requestId</code>, …).</li>
+<li>Toutes les réponses 422 et les 3 réponses 400 OGC sont remplacées par <code>ProblemDetails</code> en
+  <code>application/problem+json</code>. <code>HTTPValidationError</code> et <code>ValidationError</code> disparaissent des composants.</li>
+<li>Statuts documentés : <strong>globalement</strong>, une réponse <code>default</code> <code>ProblemDetails</code> (« toute autre erreur ») sur chaque
+  opération. <strong>Par opération, dérivés</strong> : 401 si <code>security</code> exige ou admet un jeton, 403 si l'opération est
+  authentifiée. <strong>Par déclaration</strong> (<code>responses=</code> sur la route, au fil de l'eau) : 404, 409, 412, 413 et 429, là où un
+  test prouve le statut. Une réponse <code>default</code> dit vrai sans prétendre à l'exhaustivité.</li>
+</ul>
+<h3 id="3-compatibilité-avec-la-porte-api-breaking--procédure-de-génération">3. Compatibilité avec la porte <code>api-breaking</code> : procédure de génération</h3>
+<p>Les constats ERR de § 1 et § 2 sont ajoutés à <code>core/api-breaking-accepted.txt</code>, avec une entrée
+« Breaking (documentaire, #310/#312) » au CHANGELOG. Après la 1.0, seules les additions restent permises
+(ADR 0030). Les statuts ajoutés au fil de l'eau sont non cassants (mesuré : 0 constat). Procédure mécanique, à
+rejouer dans chacun des commits 1 et 2 (§ 5), après régénération de <code>core/openapi.json</code> :</p>
+<pre><code class="language-bash">git show &quot;$(git describe --tags --abbrev=0 --match 'v*')&quot;:core/openapi.json &gt; /tmp/base.json
+oasdiff breaking /tmp/base.json core/openapi.json --fail-on ERR \
+  --err-ignore core/api-breaking-accepted.txt --format json &gt; /tmp/new.json || true
+python3 - &lt;&lt;'PY' &gt;&gt; core/api-breaking-accepted.txt
+import json
+for x in json.load(open(&quot;/tmp/new.json&quot;)):
+    if x[&quot;level&quot;] == 3:  # ERR ; 2 = WARN, non bloquant
+        print(f&quot;{x['operation']} {x['path']} {x['text']}&quot;)
+PY
+scripts/check_api_breaking.sh   # doit sortir 0
+</code></pre>
+<p>Précéder le bloc ajouté d'une ligne de commentaire <code># ADR 0044 (#312) …</code> ou <code>(#310)</code>. Vérifié le 2026-12-22 sur la
+simulation complète (sécurité, retrait d'<code>authorization</code>, 422, statuts) : <strong>437 lignes</strong> générées, puis porte à 0
+avec le fichier enrichi. Le format <code>OPÉRATION /chemin texte</code> est celui des 22 lignes existantes.</p>
+<h3 id="3-bis-privilège-déclaratif--requireprivilege-et-x-required-privilege">3 bis. Privilège déclaratif : <code>RequirePrivilege</code> et <code>x-required-privilege</code></h3>
+<ul>
+<li>Dépendance <code>RequirePrivilege("data.manage")</code> dans <code>core/app/roles/guards.py</code>. Elle <strong>applique</strong> le contrôle (même
+  <code>has_privilege</code>, même 403 <code>PRIVILEGE_REQUIRED</code>) et <strong>expose</strong> le privilège (attribut lu à l'export).
+  <code>RequireAnyPrivilege(...)</code> fait de même pour <code>require_any_privilege</code>. Elle dépend de <code>get_current_user</code> : toute
+  opération qui la porte est authentifiée.</li>
+<li>L'export (même passe qu'au § 1, sur le graphe de dépendances aplati) pose <code>x-required-privilege: "&lt;privilège&gt;"</code>
+  (ou <code>{"anyOf": [...]}</code>) sur l'opération. Il n'y a <strong>aucune table écrite à la main</strong>. Rien n'entre dans <code>security</code>.</li>
+<li>Le 403 <code>ProblemDetails</code> est documenté <strong>globalement</strong>, sur toute opération authentifiée (§ 2).</li>
+<li><strong>Hors dérivation, assumé</strong> : un contrôle dynamique (<code>privilege_for_kind</code>), conditionnel (selon le corps de la
+  requête) ou situé dans un service partagé avec le MCP reste impératif. L'opération porte alors
+  <code>x-required-privilege: "dynamic"</code>, dérivé d'une dépendance marqueur <code>PrivilegeCheckedInHandler()</code> posée par le
+  codemod. Le service garde son contrôle, car le MCP l'appelle aussi.</li>
+<li><strong>Migration mécanique</strong> : un codemod (<code>core/scripts/codemod_require_privilege.py</code>, à base d'AST) réécrit un
+  appel inconditionnel <code>require_privilege(session, user, X)</code> en tête de handler sous la forme
+  <code>dependencies=[Depends(RequirePrivilege(X))]</code> sur la route. Il traite <strong>un module par lot</strong> et produit un diff
+  relisible. Les cas non mécaniques sont listés et traités à la main ou marqués <code>dynamic</code>.</li>
+<li><strong>Preuve de parité</strong> : avant toute migration, un script AST fige <code>core/tests/fixtures/route_privileges.txt</code>
+  (<code>MÉTHODE /chemin privilège</code>, extrait des handlers actuels). Un test compare cette fixture au
+  <code>x-required-privilege</code> dérivé : il doit y avoir égalité pour toute route migrée. Pendant la migration, le contrôle
+  impératif <strong>reste</strong> dans le handler (double contrôle, sans effet de bord). Il n'est retiré, module par module,
+  qu'une fois la parité verte pour ce module. Un test de falsification par module retire le privilège à
+  l'utilisateur de test et attend le 403.</li>
+</ul>
+<h3 id="4-types-ts-générés-et-parseur-derreurs-du-shell">4. Types TS générés et parseur d'erreurs du shell</h3>
+<ul>
+<li><code>core-schema.d.ts</code> perd le paramètre <code>authorization</code> de 262 opérations, gagne <code>ProblemDetails</code> et perd
+  <code>HTTPValidationError</code>.</li>
+<li><strong>Un seul parseur RFC 7807 typé</strong> dans <code>shell/src/api/</code> : <code>parseProblem(response)</code> construit l'<code>ApiError</code> à partir
+  de <code>components["schemas"]["ProblemDetails"]</code> (type généré). <code>apiErrorMessage.ts</code> en devient le seul formateur.
+  Tout chemin d'affichage d'erreur le consomme : 15 appels d'<code>apiErrorMessage</code> et 5 lectures directes de <code>.detail</code>
+  dans des <code>.tsx</code>, recensés par grep, à revérifier au moment de la migration (piège 11).</li>
+<li><strong>Rétrocompatibilité pendant la migration</strong> : le parseur accepte aussi les formes actuelles (<code>detail</code> chaîne sans
+  <code>code</code>, corps non JSON, <code>Retry-After</code>, <code>type: "quota-exceeded"</code>), et ses tests figent ces cas avant le
+  changement.</li>
+</ul>
+<h3 id="5-ordre-des-commits-chaque-commit-vert">5. Ordre des commits (chaque commit vert)</h3>
+<ol>
+<li><strong>Sécurité</strong> : la passe, <code>include_in_schema=False</code>, le test et la fixture d'anonymat, la mise à jour de
+   <code>test_openapi_contract.py:23</code>, puis régénération de <code>openapi.json</code> et des types, lignes acceptées et CHANGELOG.
+   C'est un seul commit, car <code>api-types-drift</code> et <code>api-breaking</code> jugent chaque commit.</li>
+<li><strong>Erreurs</strong> : <code>ProblemDetails</code>, remplacement des 422/400, <code>default</code>, 401/403 dérivés, test « aucun
+   <code>HTTPValidationError</code> et toute réponse 4xx en <code>problem+json</code> », régénération, lignes acceptées, CHANGELOG.</li>
+<li><strong>Privilège déclaratif</strong> (après 1 et 2) : fixture de parité et test, puis <code>RequirePrivilege</code> et le marqueur,
+   puis la passe <code>x-required-privilege</code> (régénération du contrat : ajouts seulement), puis un commit de codemod par
+   module avec le double contrôle, puis un commit de retrait des contrôles impératifs par module dont la parité est
+   verte.</li>
+<li><strong>Parseur d'erreurs du shell</strong> : <code>parseProblem</code> typé et ses tests de rétrocompatibilité, puis le branchement
+   des points d'affichage par lots.</li>
+<li><strong>Documentation générée</strong> (en dernier) : référence d'API (<code>gen_reference_docs.py</code>) et guide d'intégration
+   régénérés une fois le privilège et les erreurs dans le contrat.</li>
+<li><strong>Statuts précis</strong> (au fil de l'eau) : <code>responses=</code> sur les routeurs à fort enjeu (<code>If-Match</code> → 412/428,
+   quotas → 429, téléversements → 413). Purement additif.</li>
+</ol>
+<h2 id="conséquences">Conséquences</h2>
+<ul>
+<li>Le document dit qui peut appeler quoi, et la forme réelle des erreurs. Oasdiff verra désormais un affaiblissement
+  d'authentification ou un changement de forme d'erreur.</li>
+<li>Environ 437 lignes acceptées d'un coup, avant le tag 1.0 : c'est le dernier moment où une rupture documentaire
+  est permise sans majeure.</li>
+<li>Les nombres de constats sont mesurés sur une <strong>simulation</strong> du document. Le diff réel sera rejoué par
+  <code>scripts/check_api_breaking.sh</code> dans chaque commit.</li>
+<li>Aucun changement de comportement à l'exécution : les 401/403/422 et leurs corps restent identiques
+  (<code>test_p21_api_contracts.py</code> reste le filet).</li>
+</ul>
+<h2 id="décisions-du-2026-12-22-tanguy">Décisions du 2026-12-22 (Tanguy)</h2>
+<ul>
+<li><strong>Ruptures documentaires acceptées avant le tag 1.0</strong> : environ 437 lignes générées dans
+  <code>core/api-breaking-accepted.txt</code> par la procédure du § 3, et une entrée CHANGELOG.</li>
+<li><strong><code>security</code> dérivé</strong> par une passe sur le graphe de dépendances aplati, avec une table dépendance → exigence
+  (§ 1). <code>HTTPBearer</code> aurait changé le parsing de l'en-tête sur 261 routes.</li>
+<li><strong>Privilège déclaratif</strong> : <code>RequirePrivilege</code>, <code>x-required-privilege</code> dérivé, migration par codemod avec preuve de
+  parité, 403 global, hors de <code>security</code> (§ 3 bis, phase 3).</li>
+<li><strong>Statuts</strong> : <code>default</code> global, 401/403 dérivés, le reste déclaré par route quand un test le prouve (§ 2).</li>
+<li><strong>Shell</strong> : un parseur RFC 7807 typé unique, rétrocompatible pendant la migration (§ 4, phase 4).</li>
+<li><strong>Schémas secondaires</strong> : <code>shareLinkToken</code>, <code>adminSession</code> et <code>pipelineTriggerToken</code> déclarés (§ 1).</li>
+</ul>
+<h2 id="plan-dimplémentation-par-couloirs">Plan d'implémentation par couloirs</h2>
+<p>Trois couloirs en parallèle, communs aux ADR 0042, 0043 et 0044. Un fichier n'a qu'un couloir propriétaire ; un
+autre couloir peut l'<strong>importer</strong>, jamais l'éditer.</p>
+<ul>
+<li><strong>A — release, CI, ops, API, sécurité (dont l'ADR 0044).</strong> Possède <code>core/app/bootstrap/</code>,
+  <code>core/app/api_contract.py</code>, <code>core/app/auth/</code>, <code>core/app/admin_tools/</code>, <code>core/app/pipelines/routes.py</code>
+  (en-tête du déclencheur), <code>core/tests/test_openapi_contract.py</code>, <code>core/tests/fixtures/anonymous_operations.txt</code>,
+  <code>core/api-breaking-accepted.txt</code>, <code>core/app/roles/guards.py</code> (<code>RequirePrivilege</code>), <code>core/tests/fixtures/route_privileges.txt</code>,
+  <code>shell/src/api/ApiError.ts</code>, <code>shell/src/api/apiErrorMessage.ts</code> (parseur RFC 7807 typé), <code>scripts/</code>, <code>.github/</code>, <code>deploy/</code>. <strong>Seul régénérateur</strong> de <code>core/openapi.json</code>
+  et <code>shell/src/api/generated/core-schema.d.ts</code> : un autre couloir qui change une route ou un modèle le signale à A.</li>
+<li><strong>B — manifeste v2, runtime des capacités, <code>compose_ui</code>, rendu éphémère.</strong> Possède <code>core/app/extensions/</code>,
+  <code>core/app/configs/</code> (<code>widget_registry.py</code>, <code>widget_props.py</code>, <code>builtin_widget_*.json</code>), <code>core/app/schemas_routes.py</code>,
+  <code>core/app/copilot/</code>, <code>core/app/mcp/tools/</code> (dont <code>ui.py</code> de <code>compose_ui</code> et l'enregistrement dans <code>__init__.py</code>),
+  <code>shell/src/builder/**</code> (registre, <code>AppRenderer</code>, <code>wc/</code>, <code>sandbox/</code>, <code>copilot/</code>), <code>shell/src/api/</code> hors <code>generated/</code>,
+  et les tests vitest et pytest de ces zones.</li>
+<li><strong>C — interopérabilité, second renderer DOM, a11y, i18n, E2E et docs.</strong> Possède <code>core/app/genui/</code> (traducteurs
+  OpenUI et A2UI, interface d'adaptation, tests fuzz), <code>shell/src/renderers/dom/</code>, le bloc ESLint qui garde ce
+  dossier dans <code>shell/eslint.config.js</code>, <code>shell/e2e/**</code> (dont <code>a11y-audit.spec.ts</code> et <code>mocks.ts</code>), <code>shell/src/i18n/**</code>,
+  <code>shell/src/shell/routes.tsx</code> (route de dev de la parité), <code>docs/guides/</code>,
+  <code>docs/revue/inventaire-fonctionnalites.jsonl</code> et le bilan régénéré.</li>
+</ul>
+<p>Dépendances d'ordre :</p>
+<ol>
+<li>B commite le schéma <code>ComponentManifest</code> et les 30 manifestes natifs ; C démarre alors le renderer DOM contre ce
+   schéma.</li>
+<li>B commite le validateur <code>EphemeralUi</code> ; C écrit ses traducteurs contre lui (la sortie est validée par B, jamais
+   dupliquée).</li>
+<li>C commite <code>core/app/genui/</code> ; B branche alors <code>compose_ui(format=…)</code> sur les traducteurs.</li>
+<li>B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.</li>
+<li>A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.</li>
+</ol>
+<p><strong>Exception assumée, la seule</strong> : la migration <code>RequirePrivilege</code> (ADR 0044, phase 3) et le branchement du parseur
+d'erreurs (phase 4) éditent des <code>routes.py</code> et des points d'affichage d'erreur détenus par B ou C. A les traite <strong>par
+lots d'un module</strong>, chaque lot dans un commit isolé, après avoir vérifié que le couloir propriétaire n'a pas de
+changement en cours sur ce fichier (<code>git log</code>/<code>git status</code> du lot) ; en cas de conflit, le propriétaire passe en
+premier et A rejoue son codemod, qui est mécanique.</p>
+<p>Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
+<code>CHANGELOG.md</code> n'a qu'une entrée par couloir, à la clôture, écrite par A.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

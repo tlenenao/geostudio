@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0028-fermeture-de-la-matrice-fme-statuts-terminaux-secrets-oauth2mongodb-writers-externes-non-rejoues" class="md-skip">
+        <a href="#0028--fermeture-de-la-matrice-fme--statuts-terminaux-secrets-oauth2mongodb-writers-externes-non-rejoués" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1036,7 +1260,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1077,10 +1301,10 @@
   
 
 
-<h1 id="0028-fermeture-de-la-matrice-fme-statuts-terminaux-secrets-oauth2mongodb-writers-externes-non-rejoues">0028 — Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués</h1>
+<h1 id="0028--fermeture-de-la-matrice-fme--statuts-terminaux-secrets-oauth2mongodb-writers-externes-non-rejoués">0028 — Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués</h1>
 <p>Statut: acceptée
 Source : plan <code>docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md</code> (décisions D1-D5 de Tanguy, 2026-10-15) ; ADR 0012 (connecteurs), ADR 0027 (webhooks).</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <ul>
 <li><strong>D2</strong> — <code>TCPIP*</code>/<code>JMS*</code> : <code>out_of_scope</code> (protocoles à connexion longue, hors modèle batch ; messagerie couverte par RabbitMQ/Service Bus/Kinesis/SNS).</li>
 <li><strong>D4</strong> — pas de PDAL (nuages de points) : les 16 lignes <code>planned_pdal</code> passent <code>out_of_scope</code> ; aucune dépendance native ajoutée au worker.</li>
@@ -1091,7 +1315,7 @@ Source : plan <code>docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-1
 <li><strong>SRID 0</strong> : « sans système de coordonnées » est un état explicite ; <code>writer.export</code>/<code>writer.topojson</code> le refusent.</li>
 <li>Dépendances ajoutées : <code>pika</code>, <code>mgrs</code>, <code>pymongo</code>, <code>dnspython</code>.</li>
 </ul>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <p>Formes d'API de plusieurs connecteurs (Trello, Service Bus, Kinesis, MCP, Dropbox/Box/Graph…) testées contre des doubles, jamais contre les vrais services. ARC-31 (hors ligne) et ARC-35 (temps réel) restent ouverts (ADR 0023/0026 réservés).</p>
 <p>Révisé le 2026-12-06 (v0.6, DATA-08) : Trello, Service Bus, Kinesis, MCP, Dropbox/Box/Graph supprimés faute de rejeu.</p>
 

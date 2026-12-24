@@ -505,6 +505,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guides/pipelines/" class="md-nav__link">
         
   
@@ -541,6 +569,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -788,6 +872,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -894,7 +1006,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quand-ecrire-un-adr" class="md-nav__link">
+  <a href="#quand-écrire-un-adr" class="md-nav__link">
     <span class="md-ellipsis">
       
         Quand écrire un ADR
@@ -1070,6 +1182,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1142,7 +1366,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quand-ecrire-un-adr" class="md-nav__link">
+  <a href="#quand-écrire-un-adr" class="md-nav__link">
     <span class="md-ellipsis">
       
         Quand écrire un ADR
@@ -1215,7 +1439,7 @@ il ne modifie jamais un ADR existant en silence.</p>
 <li><code>## Décision</code> — l'option retenue, en une phrase.</li>
 <li><code>## Conséquences</code> — ce que ce choix implique concrètement pour le code.</li>
 </ul>
-<h2 id="quand-ecrire-un-adr">Quand écrire un ADR</h2>
+<h2 id="quand-écrire-un-adr">Quand écrire un ADR</h2>
 <p>Toute décision qui contraint durablement l'architecture et qu'on ne veut pas
 re-débattre — pas chaque choix d'implémentation. Les 35+ arbitrages <code>Axx</code> du
 document vision ne sont pas tous dupliqués ici : ce dossier n'en retient
@@ -1384,6 +1608,12 @@ plus.</p>
 <td>ARC-34</td>
 </tr>
 <tr>
+<td><a href="0026-temps-reel-sse-lecture-seule/">0026</a></td>
+<td>Temps réel : une seule voie, SSE en lecture seule (premier cas : widget en direct)</td>
+<td>acceptée</td>
+<td>REV-114, ARC-35, Z07</td>
+</tr>
+<tr>
 <td><a href="0027-webhooks-sortants-et-declencheurs/">0027</a></td>
 <td>Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle</td>
 <td>acceptée</td>
@@ -1410,7 +1640,7 @@ plus.</p>
 <tr>
 <td><a href="0031-sdk-ouvert-sandbox-iframe/">0031</a></td>
 <td>SDK d'extensions ouvert aux tiers : sandbox iframe, mode de confiance réservé à l'opérateur</td>
-<td>acceptée</td>
+<td>acceptée (remplacée en partie par 0042)</td>
 <td>D6, GEO-20, SEC-09</td>
 </tr>
 <tr>
@@ -1434,30 +1664,72 @@ plus.</p>
 <tr>
 <td><a href="0037-perimetre-multi-tenant-une-instance-un-tenant/">0037</a></td>
 <td>Périmètre multi-tenant : une instance = un tenant</td>
-<td>proposée</td>
+<td>acceptée</td>
 <td>issue #277, D1</td>
 </tr>
 <tr>
 <td><a href="0038-menace-donnees-collecte-hors-ligne/">0038</a></td>
 <td>Menace sur les données de collecte hors ligne</td>
-<td>proposée</td>
+<td>acceptée</td>
 <td>issue #278, ADR 0029</td>
 </tr>
 <tr>
 <td><a href="0039-politique-qualification-ops-pipeline/">0039</a></td>
 <td>Politique de qualification des opérations de pipeline</td>
-<td>proposée</td>
+<td>acceptée</td>
 <td>issue #279, DATA-08</td>
 </tr>
 <tr>
 <td><a href="0040-ui-generative-et-plateforme-de-composants/">0040</a></td>
 <td>UI générative et plateforme de composants : cadrage</td>
-<td>proposée</td>
+<td>acceptée</td>
 <td>issues #281, #283</td>
+</tr>
+<tr>
+<td><a href="0041-pile-llm-gsllm/">0041</a></td>
+<td>Pile LLM gsllm : automatisation à quotas gratuits, adverse et cloisonnée</td>
+<td>acceptée</td>
+<td>plan gsllm</td>
+</tr>
+<tr>
+<td><a href="0042-manifeste-de-composant-v2/">0042</a></td>
+<td>Manifeste de composant v2 (plateforme universelle, voie C0) ; remplace en partie l'ADR 0031</td>
+<td>acceptée</td>
+<td>ADR 0040, issue #283</td>
+</tr>
+<tr>
+<td><a href="0043-ui-generative-ephemere/">0043</a></td>
+<td>UI générative éphémère : sous-ensemble d'AppConfig rendu dans le chat (voie C1)</td>
+<td>acceptée</td>
+<td>ADR 0040, issue #281</td>
+</tr>
+<tr>
+<td><a href="0044-contrat-api-securite-et-erreurs-rfc7807/">0044</a></td>
+<td>Contrat d'API : sécurité par opération et erreurs RFC 7807 dans l'OpenAPI</td>
+<td>acceptée</td>
+<td>issues #312, #310</td>
+</tr>
+<tr>
+<td><a href="0045-analyse-antivirus-clamav-optionnelle/">0045</a></td>
+<td>Analyse antivirus des téléversements : ClamAV optionnel en service séparé</td>
+<td>acceptée</td>
+<td>REV-451</td>
+</tr>
+<tr>
+<td><a href="0046-wfs-t-hors-perimetre/">0046</a></td>
+<td>WFS transactionnel (WFS-T) hors périmètre : une seule voie d'écriture, OGC API Features Part 4</td>
+<td>acceptée</td>
+<td>plan post-nuit, I05</td>
+</tr>
+<tr>
+<td><a href="0047-registre-local-et-signature-des-extensions/">0047</a></td>
+<td>Registre local d'extensions et signature des manifestes tiers (étude)</td>
+<td>proposée</td>
+<td>ADR 0042 § 8, P09</td>
 </tr>
 </tbody>
 </table>
-<p>Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
+<p>Le numéro 0023 est réservé (ARC-31 hors ligne, cf. ADR 0028 ; 0026 = ARC-35, temps réel), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.</p>
 
 

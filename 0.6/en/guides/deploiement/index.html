@@ -587,6 +587,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../pipelines/" class="md-nav__link">
         
   
@@ -623,6 +651,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -870,6 +954,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../mcp-outils/" class="md-nav__link">
         
   
@@ -1061,6 +1173,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1210,6 +1434,10 @@ there is no longer a fallback to <code>latest</code>).</p>
 </tr>
 </tbody>
 </table>
+<p><strong>One organisation = one instance</strong> (one instance = one tenant, ADR 0037): every request
+to an instance belongs to the <code>default</code> tenant, nothing selects another tenant. Isolation
+between organisations is that of two separate deployments; serving a new organisation
+means installing a new instance.</p>
 <h2 id="compose-general-case">Compose (general case)</h2>
 <pre><code class="language-bash">git clone https://github.com/tlenenao/geostudio &amp;&amp; cd geostudio
 git checkout vX.Y.Z                 # the repository and the images must carry the same version
@@ -1244,7 +1472,7 @@ git checkout vX.Y.Z                 # the repository and the images must carry t
 </table>
 <p>It then generates the strong secrets (including the vault key), configures
 Keycloak, enables the optional profiles (<code>raster</code>, <code>routing</code>, <code>export</code>,
-<code>appexport</code>, <code>observability</code>) and the <strong>encrypted backups</strong>, then writes
+<code>appexport</code>, <code>observability</code>, <code>antivirus</code>) and the <strong>encrypted backups</strong>, then writes
 <code>COMPOSE_FILE</code> and <code>COMPOSE_PROFILES</code> to <code>.env</code>: a <code>docker compose …</code> without <code>-f</code>
 afterwards targets the same configuration. Non-interactive variables:
 <code>INSTALL_YES=1</code>, <code>INSTALL_INGRESS</code>, <code>INSTALL_ACME_EMAIL</code>, <code>INSTALL_HTTP_BIND</code>,
@@ -1256,6 +1484,17 @@ on the private network, optional key, see the <a href="../mcp/#fournisseur-llm-a
 <code>TS_AUTHKEY</code> (<code>tailscale</code> mode only) and <code>BACKUP_S3_ENDPOINT</code>/<code>_ACCESS_KEY</code>/<code>_SECRET_KEY</code>/<code>_BUCKET</code>
 (off-site backup, optional) — this is what the Proxmox/OCI Ansible playbook passes
 (<code>geostudio_ingress</code>, <code>tailscale</code> by default for these two targets).</p>
+<p><strong>Backups and alerts, with no silent bypass</strong>:</p>
+<ul>
+<li>The installer generates an <code>age</code> key pair and only writes the public key to <code>.env</code>
+  (<code>BACKUP_AGE_RECIPIENT</code>). The private key (<code>AGE-SECRET-KEY-…</code>) is <strong>shown once</strong> and stored
+  nowhere: copy it off the machine, without it no backup can be restored. In non-interactive
+  mode, keep the installer output in a vault.</li>
+<li>An <strong>alert webhook</strong> (Slack, Mattermost, ntfy…) receives the daily backup failure and the
+  Grafana alerts (<code>observability</code> profile): <code>INSTALL_ALERT_WEBHOOK_URL</code>. It is <strong>mandatory</strong> in
+  non-interactive mode; opting out requires <code>INSTALL_NO_ALERT_WEBHOOK=1</code> (a warning is shown,
+  the choice is remembered in <code>.env</code>). The Ansible playbook reads it from <code>vault_alert_webhook_url</code>.</li>
+</ul>
 <p><strong>Public submission (collection)</strong>: proof of work is required by default
 (<code>CORE_PUBLIC_SUBMIT_POW_DISABLED=0</code>, wired in the compose file and the Helm chart).
 Only disable it (<code>1</code>) for tests or a closed demo: third-party clients otherwise
@@ -1308,7 +1547,7 @@ have to solve the challenge <code>GET /v1/public/submit/{token}/challenge</code>
 </tbody>
 </table>
 <p>The ceilings cover the services started without a profile; each added profile
-costs extra memory (<code>raster</code> +1 GB, <code>export</code> +1 GB, <code>observability</code> ~1.5 GB,
+costs extra memory (<code>raster</code> +1 GB, <code>export</code> +1 GB, <code>observability</code> ~1.5 GB, <code>antivirus</code> ~1.5 GB,
 <code>routing</code> depending on the OSM extract): in <code>mini</code>, at most one heavy profile.
 The preset also sets <code>PG_SHARED_BUFFERS</code>, <code>PG_EFFECTIVE_CACHE_SIZE</code>,
 <code>PG_MAX_SLOT_WAL_KEEP_SIZE</code>, <code>CORE_WORKER_CONCURRENCY</code> and the <code>*_CPUS</code>.</p>

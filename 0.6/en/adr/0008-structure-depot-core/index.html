@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0008-structure-du-depot-monorepo-core-shell" class="md-skip">
+        <a href="#0008--structure-du-dépôt--monorepo-core--shell" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,7 +1312,7 @@
   
 
 
-<h1 id="0008-structure-du-depot-monorepo-core-shell">0008 — Structure du dépôt : monorepo, <code>core/</code> + <code>shell/</code></h1>
+<h1 id="0008--structure-du-dépôt--monorepo-core--shell">0008 — Structure du dépôt : monorepo, <code>core/</code> + <code>shell/</code></h1>
 <p>Statut: acceptée
 Source : <code>docs/vision/2026-07-04-feuille-de-route-geostudio.md</code> §7, A14 —
 Structure du dépôt (SP-1a)</p>
@@ -1098,9 +1322,9 @@ dès SP-1b, allait gérer bien plus que la construction de configs (items,
 partage, catalogue...). Options considérées : garder le monorepo avec ce nom
 inchangé, renommer <code>builder-service/</code> en <code>core/</code>, ou scinder en deux dépôts
 séparés (core/shell).</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <p>Monorepo unique, <code>builder-service/</code> renommé <code>core/</code> ; <code>shell/</code> inchangé.</p>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Le nom du module dit ce qu'il est (le cœur du produit), évite le mensonge
   progressif de « builder-service » une fois les items/le partage/le

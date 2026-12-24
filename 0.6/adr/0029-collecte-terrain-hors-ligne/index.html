@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#adr-0029-collecte-de-terrain-hors-ligne-file-locale-idempotente-et-pwa-en-liste-blanche" class="md-skip">
+        <a href="#adr-0029--collecte-de-terrain-hors-ligne--file-locale-idempotente-et-pwa-en-liste-blanche" class="md-skip">
           Aller au contenu
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,7 +1312,7 @@
   
 
 
-<h1 id="adr-0029-collecte-de-terrain-hors-ligne-file-locale-idempotente-et-pwa-en-liste-blanche">ADR 0029 — Collecte de terrain hors-ligne : file locale idempotente et PWA en liste blanche</h1>
+<h1 id="adr-0029--collecte-de-terrain-hors-ligne--file-locale-idempotente-et-pwa-en-liste-blanche">ADR 0029 — Collecte de terrain hors-ligne : file locale idempotente et PWA en liste blanche</h1>
 <p>Statut: acceptée</p>
 <p>Source : spec <code>docs/archive/v0/superpowers/specs/2026-10-18-l8-collecte-terrain-offline-design.md</code>
 (lot L8, AUD-004/070/071) ; ADR 0017 (soumission publique modérée).</p>
@@ -1098,7 +1322,7 @@ l'application, la rouvrir, et retrouver ses saisies envoyées une seule fois au
 retour du réseau. Deux surfaces : l'app connectée (<code>/apps/:pk</code>) et la page
 publique <code>/collect/:token</code> (ARC-10). Le cœur ne doit ni créer de doublon sur
 rejeu, ni laisser un service worker intercepter du trafic d'API ou d'identité.</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <ol>
 <li><strong>File locale dans IndexedDB</strong> (<code>gs-collect-v1</code>), une file par propriétaire
    (<code>&lt;tenant&gt;:&lt;utilisateur&gt;</code> ou <code>public:&lt;token&gt;</code>) : une saisie d'Alice n'est
@@ -1123,7 +1347,7 @@ rejeu, ni laisser un service worker intercepter du trafic d'API ou d'identité.<
    devrait lire IndexedDB et porter un jeton. La synchro part à l'ouverture, au
    retour du réseau (<code>online</code>), sur minuteur avec recul, et à la demande.</li>
 </ol>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Une app privée n'est rouvrable hors-ligne qu'après un chargement en ligne
   antérieur sous contrôle du SW, et sa configuration n'est pas mise en cache :

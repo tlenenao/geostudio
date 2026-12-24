@@ -1,0 +1,1733 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../../en/adr/0042-manifeste-de-composant-v2/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ADR 0042 — Manifeste de composant v2 (plateforme universelle de composants, voie C0) - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-0042--manifeste-de-composant-v2-plateforme-universelle-de-composants-voie-c0" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ADR 0042 — Manifeste de composant v2 (plateforme universelle de composants, voie C0)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/adr/0042-manifeste-de-composant-v2/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contexte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contexte
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constat-vérifié-dans-le-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constat vérifié dans le code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décision
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Décision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-le-manifeste-v2-document-déclaratif-validé-par-le-cœur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Le manifeste v2 (document déclaratif, validé par le cœur)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-versionnement-et-coexistence-avec-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Versionnement et coexistence avec v1
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-où-vit-la-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Où vit la validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-migration-des-widgets-natifs-par-adaptateur-aucune-réécriture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Migration des widgets natifs par adaptateur (aucune réécriture)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-runtime-des-capacités-dans-le-shell-un-seul-moteur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Runtime des capacités dans le shell (un seul moteur)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-second-renderer--dom-sans-framework-pour-le-sous-ensemble-sans-effet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Second renderer : DOM sans framework, pour le sous-ensemble sans effet
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-obligations-a11y-et-i18n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Obligations a11y et i18n
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-hors-c0-explicitement-renvoyé-à-c3-ou-plus-tard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Hors C0 (explicitement, renvoyé à C3 ou plus tard)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conséquences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conséquences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décisions-du-2026-12-22-tanguy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décisions du 2026-12-22 (Tanguy)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plan-dimplémentation-par-couloirs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan d'implémentation par couloirs
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adr-0042--manifeste-de-composant-v2-plateforme-universelle-de-composants-voie-c0">ADR 0042 — Manifeste de composant v2 (plateforme universelle de composants, voie C0)</h1>
+<ul>
+<li>Statut : <strong>acceptée</strong> (2026-12-22, Tanguy). Remplace <strong>partiellement</strong> l'ADR 0031 : son point 5
+  (« Gel ») est réécrit ci-dessous ; ses points 1 à 4 (sandbox, réseau, mode de confiance, intégrité) restent en
+  vigueur et s'appliquent tels quels aux composants tiers v2.</li>
+<li>Source : ADR 0040 (option C acceptée le 2026-12-22) ; <code>docs/revue/2026-12-22-brainstorm-reorg-depot.md</code>
+  (axe 4, phasage C0 → C3, QCM 7 et 8) ; issues #283 et #281 ; ADR 0030 (stabilité du contrat).</li>
+<li>Références : <code>Refs #283</code>. L'ADR 0043 (UI générative éphémère, C1) s'appuie sur ce manifeste.</li>
+</ul>
+<h2 id="contexte">Contexte</h2>
+<p>L'ADR 0040 retient une plateforme universelle de composants : un manifeste indépendant du framework,
+avec des capacités déclarées et des adaptateurs de rendu. Aujourd'hui, deux descriptions coexistent sans
+modèle commun : le registre React des widgets natifs et le manifeste des extensions. Le cœur valide déjà
+les deux, mais par deux chemins distincts. C0 définit le manifeste v2, ses règles de coexistence avec le
+contrat v1 gelé, et l'adaptateur qui y fait entrer l'existant <strong>sans réécrire de widget</strong>.</p>
+<h2 id="constat-vérifié-dans-le-code">Constat vérifié dans le code</h2>
+<ul>
+<li><strong>Registre natif = code React.</strong> <code>WidgetDefinition</code> (<code>shell/src/builder/registry.ts:24-47</code>) porte type,
+  libellé, <code>defaultProps</code>, <code>defaultSize</code>, <code>events</code>, <code>actions</code>, <code>configSchema</code> (l. 36 : sous-ensemble scalaire
+  éditable par le copilote), puis <code>PropsPanel</code> et <code>Component</code> (l. 37-46), des fonctions React. Il n'est donc
+  pas sérialisable. Les libellés sont traduits au chargement (<code>t("widgetIndicator.paletteLabel")</code>,
+  <code>shell/src/builder/widgets/indicator.tsx:254</code>).</li>
+<li><strong>Manifeste d'extension v1</strong> : <code>WcWidgetManifest</code> (<code>shell/src/builder/wc/manifest.ts:2-18</code>) déclare des props
+  scalaires (<code>string|number|boolean|dataSource</code>), <code>events</code>, <code>actions</code>, <code>defaultSize</code>, <code>permissions.collections</code>
+  et <code>sdkVersion</code>. Il est adapté au registre par <code>registerWcWidget</code> (<code>registerWcWidget.ts:7-17</code> : un adaptateur
+  manifeste → <code>WidgetDefinition</code> existe donc déjà). Côté cœur, <code>ExtensionCreate</code>
+  (<code>core/app/extensions/schemas.py:130-146</code>) fixe <code>SdkVersion = Literal[1]</code> (l. 60).</li>
+<li><strong>Contrat gelé</strong> : <code>DOM_CONTRACT_V1</code> (<code>shell/src/builder/wc/domContract.ts:5-19</code>, 11 propriétés + <code>gs:ready</code>).
+  <code>domContract.test.tsx</code> vérifie l'hôte in-DOM, le pont <code>public/sandbox/bridge.js</code> et
+  <code>examples/external-widget/sdk.d.ts</code> (l. 60). Le protocole <code>postMessage</code> v1 est gelé avec lui
+  (<code>shell/src/builder/sandbox/protocol.ts:1-3</code>).</li>
+<li><strong>Le cœur connaît déjà le schéma des props natives, sans React.</strong> <code>WIDGET_PROPS</code>
+  (<code>core/app/configs/widget_props.py:270-301</code>) a un modèle Pydantic par type natif : 30 types, autant que
+  <code>builtin_widget_types.json</code>. <code>widget_json_schemas()</code> (l. 368) produit leur JSON Schema, plus celui des
+  extensions via <code>extension_props_model()</code> (l. 352). Ces schémas sont publiés par <code>GET /v1/schemas/widgets</code>
+  (<code>core/app/schemas_routes.py:37</code>) et par la ressource MCP <code>schema://widgets</code>
+  (<code>core/app/mcp/tools/__init__.py:93</code>). Les liaisons CEL <code>{"$expr": …}</code> sont admises sur les props
+  scalaires (<code>BStr</code>/<code>BNum</code>/<code>BBool</code>, <code>widget_props.py:23-26</code>), sauf <code>map.mapItemId</code> (D13).</li>
+<li><strong>Validation à l'écriture</strong> : <code>widget_type_errors()</code> (<code>core/app/configs/widget_registry.py:47-75</code>) accepte un
+  type natif, ou l'id d'une extension activée du tenant dont les props sont validées par son manifeste.</li>
+<li><strong>Deux descripteurs de props jumeaux, non unifiés</strong> : <code>WidgetPropDescriptor</code> (<code>shell/src/builder/widgetPropSchema.ts:8-13</code>)
+  le dit lui-même (« même shape, délibérément non unifiées »).</li>
+<li><strong>Pas de second renderer aujourd'hui.</strong> L'export d'app (statique ou connecté) embarque le même runtime React :
+  <code>shell/src/staticExport/entry.tsx:129</code> rend <code>&lt;AppRenderer config={config} mode="runtime" /&gt;</code>. L'impression
+  (<code>core/app/export/jobs.py</code>) pilote ce même shell dans Playwright. Le seul hôte hors React est le pont de
+  sandbox (<code>bridge.js</code>, JS sans framework), mais il exécute un module tiers : il ne rend pas un widget natif.</li>
+<li><strong>Aucune capacité déclarée.</strong> Rien ne dit qu'un widget écrit des données. Pourtant <code>form</code> crée, modifie et
+  supprime des entités (<code>widgets/form/FormComponent.tsx:155-183</code>), et <code>analysis</code> lance un traitement
+  (<code>widgets/analysis.tsx:79</code>). Les autres widgets lisent seulement. L'ADR 0043 a besoin de cette distinction.</li>
+</ul>
+<h2 id="décision">Décision</h2>
+<h3 id="1-le-manifeste-v2-document-déclaratif-validé-par-le-cœur">1. Le manifeste v2 (document déclaratif, validé par le cœur)</h3>
+<pre><code class="language-jsonc">{
+  &quot;manifestVersion&quot;: 2,                 // version du SCHÉMA du manifeste
+  &quot;id&quot;: &quot;indicator&quot;,                    // type natif, ou id d'extension &quot;editeur.nom&quot;
+  &quot;version&quot;: &quot;1.0.0&quot;,                   // semver du composant (natif = version du cœur)
+  &quot;label&quot;: { &quot;fr&quot;: &quot;Indicateur&quot;, &quot;en&quot;: &quot;Indicator&quot; },  // fr et en obligatoires (D2)
+  &quot;props&quot;: { /* JSON Schema 2020-12, objet, additionalProperties: false */ },
+  &quot;defaultSize&quot;: { &quot;w&quot;: 2, &quot;h&quot;: 2 },
+  &quot;capabilities&quot;: {
+    &quot;data&quot;:      { &quot;sources&quot;: &quot;none|one|many&quot;, &quot;kinds&quot;: [&quot;features&quot;, &quot;analytics&quot;] },
+    &quot;selection&quot;: { &quot;emits&quot;: false, &quot;consumes&quot;: true },
+    &quot;events&quot;:    [{ &quot;name&quot;: &quot;click&quot;, &quot;payload&quot;: { /* JSON Schema */ } }],
+    &quot;actions&quot;:   [{ &quot;name&quot;: &quot;reset&quot;, &quot;payload&quot;: { /* JSON Schema */ } }],
+    &quot;variables&quot;: { &quot;writes&quot;: false },
+    &quot;effects&quot;:   []                     // &quot;writeFeatures&quot; | &quot;runJob&quot; | &quot;createItem&quot; | &quot;openUrl&quot;
+  },
+  &quot;rendering&quot;: { &quot;minSize&quot;: { &quot;w&quot;: 1, &quot;h&quot;: 1 }, &quot;printable&quot;: true, &quot;offline&quot;: false },
+  &quot;a11y&quot;: { &quot;role&quot;: &quot;region&quot;, &quot;labelProp&quot;: &quot;label&quot;, &quot;keyboard&quot;: true },
+  &quot;runtime&quot;: { &quot;kind&quot;: &quot;builtin&quot; }      // ou &quot;webComponent&quot; (ci-dessous)
+}
+</code></pre>
+<ul>
+<li><code>props</code> est un vrai JSON Schema, pas une liste de descripteurs scalaires. Pour un natif, il est <strong>généré</strong>
+  par le cœur depuis <code>WIDGET_PROPS</code> : il n'y a pas de seconde source. L'extension <code>x-bindable: false</code> marque
+  une prop qui refuse une liaison CEL <code>$expr</code> (cas de <code>mapItemId</code>) ; par défaut, toute prop scalaire est liable,
+  comme aujourd'hui.</li>
+<li><code>capabilities.effects</code> est la seule information <strong>nouvelle</strong> et porteuse de sécurité : la liste vide signifie
+  « lecture seule ». Pour un natif, le cœur la tient dans un fichier de données. Pour un tiers, elle est
+  déclarative : le cœur ne la vérifie pas, et un composant tiers n'a de toute façon aucun accès à l'API
+  (ADR 0031, point 2).</li>
+<li><code>runtime.kind: "webComponent"</code> reprend tels quels les champs v1 : <code>tag</code>, <code>moduleUrl</code>, <code>integrity</code>,
+  <code>isolation</code>, <code>connectHosts</code>, <code>imgHosts</code>, <code>permissions.collections</code>. S'y ajoute <code>domContract: 1</code>, le seul
+  contrat de rendu tiers en C0.</li>
+<li>Aucun champ ne référence React. <code>PropsPanel</code> est <strong>généré</strong> depuis <code>props</code> (c'est déjà le cas des extensions,
+  <code>generatedPropsPanel.tsx</code>). Un natif peut garder un panneau sur mesure, côté shell seulement.</li>
+</ul>
+<h3 id="2-versionnement-et-coexistence-avec-v1">2. Versionnement et coexistence avec v1</h3>
+<ul>
+<li>Trois versions indépendantes : <code>manifestVersion</code> (schéma du manifeste), <code>domContract</code> (contrat DOM/protocole,
+  aujourd'hui <code>sdkVersion</code>) et <code>version</code> (le composant).</li>
+<li><strong>v1 reste valide sans changement.</strong> Une ligne <code>extensions</code> v1 est lue par une fonction pure du cœur,
+  <code>manifest_v1_to_v2()</code>, sans migration en base. Le résultat est un manifeste v2 avec <code>effects: []</code>,
+  <code>selection</code> à faux, des événements et actions sans payload typé, et <code>domContract: 1</code>.</li>
+<li>Le contrat DOM v1 et le protocole v1 restent <strong>gelés et servis en parallèle jusqu'à 2.0</strong> (QCM 2). Un ajout au
+  contrat DOM reste additif et met à jour le test de parité, comme le prévoyait l'ADR 0031.</li>
+<li>La surface v2 est publiée en préversion (<code>x-experimental</code>, <code>x-stability-level: alpha</code>, <code>app/api_contract.py:16</code>).
+  <code>/v1/extensions*</code> l'est déjà (ADR 0030).</li>
+</ul>
+<h3 id="3-où-vit-la-validation">3. Où vit la validation</h3>
+<p>Dans le cœur, et nulle part ailleurs : un modèle Pydantic <code>ComponentManifest</code> dans <code>core/app/extensions/</code>.
+Ce module possède déjà le manifeste v1 ; sa place exacte dépend du contrat de couches <code>lint-imports</code>, à
+vérifier à l'implémentation. <code>widget_type_errors()</code> reste le point d'entrée de la validation des documents :
+il lit le manifeste v2 (natif ou adapté) au lieu de deux chemins. Le catalogue complet est publié en lecture par
+<code>GET /v1/schemas/widgets</code>, enrichi d'une clé <code>manifests</code> (ajout seulement), et par <code>schema://widgets</code>.</p>
+<h3 id="4-migration-des-widgets-natifs-par-adaptateur-aucune-réécriture">4. Migration des widgets natifs par adaptateur (aucune réécriture)</h3>
+<ul>
+<li>Le cœur produit les 30 manifestes natifs depuis <code>WIDGET_PROPS</code> et un fichier
+  <code>builtin_widget_capabilities.json</code> (événements, actions, effets, rôle a11y). Ce fichier remplace
+  <code>builtin_widget_types.json</code>, dont la liste des clés devient la source.</li>
+<li>Côté shell, <code>WidgetDefinition</code> garde ses champs React (<code>PropsPanel</code>, <code>Component</code>). Il gagne une référence au
+  manifeste, servi par le cœur. Un test de parité (modèle : <code>builtinWidgetTypes.test.ts</code>) vérifie que
+  <code>events</code>/<code>actions</code> du registre React égalent ceux du manifeste. Un widget n'est jamais réécrit pour C0.</li>
+</ul>
+<h3 id="5-runtime-des-capacités-dans-le-shell-un-seul-moteur">5. Runtime des capacités dans le shell (un seul moteur)</h3>
+<p>Le runtime vient <strong>après</strong> le schéma, l'adaptateur et les 30 manifestes natifs (publiés <code>x-experimental</code>). Il vit
+<strong>derrière <code>AppRenderer</code></strong>, sans second moteur d'application (règle 3) : <code>WidgetHost</code> lit les capacités du manifeste
+au lieu des champs codés dans le registre.</p>
+<ul>
+<li><strong>Données</strong> : <code>capabilities.data</code> décrit les sources admises ; <code>DataProvider</code> reste le seul chemin vers <code>ItemClient</code>.</li>
+<li><strong>Liaisons CEL</strong> : toute prop scalaire liable (<code>x-bindable</code>, vrai par défaut) est évaluée par <code>exprBindings.ts</code>,
+  comme aujourd'hui. Le manifeste ne fait que déclarer ce qui est liable.</li>
+<li><strong>Sélection</strong> : <code>selection.emits</code>/<code>consumes</code> branchent le widget sur le filtrage croisé existant
+  (<code>AnalyticsContext</code>), sans canal nouveau.</li>
+<li><strong>Événements et actions</strong> : le bus (<code>ActionBus</code>) n'accepte que les noms déclarés par le manifeste. Un payload
+  déclaré est validé contre son JSON Schema avant livraison ; un payload invalide est ignoré et journalisé en dev.</li>
+<li><strong>Extensions</strong> : elles passent par le même manifeste, adapté depuis v1 ; leur contrat DOM et leur protocole
+  restent <strong>v1, inchangés</strong>. Les capacités que v1 ne porte pas (sélection, payload typé) ne leur sont pas servies en C0.</li>
+</ul>
+<p><strong>Porte de chaque commit du lot runtime</strong> : suite E2E complète verte, vitest et couverture au seuil, et test de
+parité du contrat DOM v1 (<code>domContract.test.tsx</code>) inchangé et vert. Un commit qui touche <code>DOM_CONTRACT_V1</code>,
+<code>protocol.ts</code> ou <code>bridge.js</code> est refusé.</p>
+<h3 id="6-second-renderer--dom-sans-framework-pour-le-sous-ensemble-sans-effet">6. Second renderer : DOM sans framework, pour le sous-ensemble sans effet</h3>
+<p>Un vrai second renderer est livré en C0. Il satisfait le critère « second renderer concret » de #283 et prouve que
+le manifeste se suffit.</p>
+<ul>
+<li><strong>Emplacement</strong> : <code>shell/src/renderers/dom/</code>, un dossier ordinaire du paquet <code>shell</code>. Ce n'est <strong>pas</strong> un paquet
+  npm workspace : le piège 13 de <code>CLAUDE.md</code> documente sept classes de défauts nées d'un découpage en workspaces.
+  Il est compilé par le même <code>tsconfig.json</code> et testé par le même vitest.</li>
+<li><strong>Frontière outillée</strong> : aucune règle de couches n'existe dans le shell aujourd'hui (<code>shell/eslint.config.js</code> n'a
+  ni <code>no-restricted-imports</code> ni plugin de frontières). Un bloc ESLint dédié à <code>src/renderers/dom/**</code> interdit
+  <code>react</code>, <code>react-dom</code>, <code>@tanstack/*</code>, <code>src/builder/widgets/**</code> et <code>src/builder/AppRenderer*</code>, ainsi qu'<code>innerHTML</code>
+  et <code>outerHTML</code> (le texte passe par <code>textContent</code>). Imports permis : le type du manifeste, <code>builder/expr.ts</code>
+  (CEL, sans React), <code>builder/widgets/sanitizeMarkdown.ts</code> et <code>i18n/</code>. La règle <code>no-restricted-globals</code> sur
+  <code>fetch</code> s'y applique déjà : le renderer <strong>ne lit aucune donnée lui-même</strong>.</li>
+<li><strong>Forme</strong> : <code>renderDocument(container, doc, { manifests, data, locale })</code> rend un document du sous-ensemble
+  <code>EphemeralUi</code> (ADR 0043) en DOM natif. <code>data</code> est un état de sources déjà résolu, fourni par l'hôte. Chaque
+  widget est un custom element <code>gs-dom-&lt;type&gt;</code> sans Shadow DOM (thème par les variables CSS du shell). Un type hors
+  sous-ensemble rend un emplacement « composant non disponible » étiqueté.</li>
+<li><strong>Sous-ensemble initial</strong> : <code>text</code>, <code>indicator</code>, <code>table</code> et <code>list</code> (natifs à <code>effects: []</code>, sans carte ni
+  graphique), puis l'élargissement au fil de l'eau sous la même porte.</li>
+<li><strong>Preuve</strong> : un test de parité rend le même document par <code>AppRenderer</code> (mode <code>preview</code>) et par <code>renderDocument</code>,
+  puis compare l'arbre d'accessibilité (rôles, noms, textes). Une E2E l'exécute dans le navigateur.</li>
+<li><strong>Consommateurs</strong> : (1) la page de développement de la parité (<code>/internal/</code> en build de dev seulement, comme la
+  galerie du kit) ; (2) <strong>en production, dès C0 (amendement du 2026-12-22)</strong> : l'export statique
+  (<code>shell/src/staticExport/entry.tsx</code>). Un document dont tous les widgets sont dans le sous-ensemble est rendu par
+  <code>renderDocument</code> (sans React) ; tout autre document garde <code>AppRenderer</code>, inchangé. La bascule est décidée par une
+  fonction pure testée, jamais par un repli silencieux. L'E2E de parité (ci-dessus) s'exécute sur ce consommateur,
+  donc sur le build de production, sans route de développement.</li>
+</ul>
+<h3 id="7-obligations-a11y-et-i18n">7. Obligations a11y et i18n</h3>
+<ul>
+<li>Natifs : <code>label.fr</code> et <code>label.en</code> obligatoires (refus 422 sinon). <code>a11y.role</code> est obligatoire. Chaque natif reste
+  couvert par <code>a11y-audit.spec.ts</code>. Le renderer DOM reprend le rôle et le nom déclarés et passe le même audit axe.</li>
+<li>Tiers : les mêmes champs sont obligatoires mais <strong>déclaratifs</strong>. Le shell affiche « accessibilité non
+  vérifiée » pour un composant tiers ; la sandbox ne permet pas d'auditer le DOM de la frame depuis le parent.</li>
+</ul>
+<h3 id="8-hors-c0-explicitement-renvoyé-à-c3-ou-plus-tard">8. Hors C0 (explicitement, renvoyé à C3 ou plus tard)</h3>
+<p>Contrat DOM v2 et protocole v2. Capacité <code>selection</code> et payloads typés servis aux extensions sandboxées. Widgets
+à effet, carte et graphiques dans le renderer DOM. Consommateurs en production autres que l'export statique (intégration légère, rapports). Place de marché ou
+registre public de composants. Signature des manifestes tiers. Quotas CPU/mémoire (hors périmètre dans
+l'ADR 0031). Migration en base des lignes <code>extensions</code>.</p>
+<h2 id="conséquences">Conséquences</h2>
+<ul>
+<li>Une seule description lisible par machine de chaque composant. Le copilote, le MCP, le runtime du shell, le
+  renderer DOM et l'ADR 0043 la consomment au lieu de <code>configSchema</code> et de listes écrites à la main.</li>
+<li><code>WidgetPropDescriptor</code> et <code>WcWidgetManifest.props</code> deviennent des vues dérivées. Leur suppression est un suivi.</li>
+<li>Contrat : ajout de champs seulement. La porte <code>api-breaking</code> reste verte, et v2 est en <code>alpha</code>.</li>
+<li>Deux renderers de widget à tenir en parité : le test d'arbre d'accessibilité en est le filet, sur le seul
+  sous-ensemble déclaré.</li>
+<li>Risque : le fichier de capacités des natifs peut diverger du code (un widget qui se met à écrire sans déclarer
+  d'effet). Le filet proposé est un test qui cherche les appels d'écriture d'<code>ItemClient</code> dans les widgets et exige
+  un effet déclaré. C'est une heuristique (piège 11 : un grep ne prouve pas l'absence), à compléter en revue.</li>
+</ul>
+<h2 id="décisions-du-2026-12-22-tanguy">Décisions du 2026-12-22 (Tanguy)</h2>
+<ul>
+<li><strong>Périmètre de C0 : (c).</strong> Schéma, adaptateur v1→v2 et 30 manifestes natifs (<code>x-experimental</code>) d'abord, puis le
+  runtime des capacités dans le shell derrière <code>AppRenderer</code> (§ 5), sous la porte E2E complète, sans toucher au
+  contrat DOM v1.</li>
+<li><strong>Second renderer : réel, maintenant.</strong> Renderer DOM sans framework pour le sous-ensemble sans effet (§ 6).</li>
+<li><strong>Consommateur en production en C0 (amendement)</strong> : l'export statique, avec bascule pure vers <code>AppRenderer</code> hors sous-ensemble (§ 6).</li>
+<li><strong>Contrat DOM v1</strong> gelé et servi jusqu'en 2.0 (§ 2).</li>
+<li><strong><code>props</code></strong> en JSON Schema 2020-12, généré depuis Pydantic pour les natifs (§ 1).</li>
+<li><strong>Libellés</strong> en objet <code>{fr, en}</code> dans le manifeste (§ 1).</li>
+<li><strong>Capacités des natifs</strong> dans un fichier de données du cœur, avec test de parité (§ 4).</li>
+<li><strong>Effets d'un tiers</strong> déclaratifs ; la sandbox reste la frontière et l'ADR 0043 borne l'usage par le LLM.</li>
+</ul>
+<h2 id="plan-dimplémentation-par-couloirs">Plan d'implémentation par couloirs</h2>
+<p>Trois couloirs en parallèle, communs aux ADR 0042, 0043 et 0044. Un fichier n'a qu'un couloir propriétaire ; un
+autre couloir peut l'<strong>importer</strong>, jamais l'éditer.</p>
+<ul>
+<li><strong>A — release, CI, ops, API, sécurité (dont l'ADR 0044).</strong> Possède <code>core/app/bootstrap/</code>,
+  <code>core/app/api_contract.py</code>, <code>core/app/auth/</code>, <code>core/app/admin_tools/</code>, <code>core/app/pipelines/routes.py</code>
+  (en-tête du déclencheur), <code>core/tests/test_openapi_contract.py</code>, <code>core/tests/fixtures/anonymous_operations.txt</code>,
+  <code>core/api-breaking-accepted.txt</code>, <code>core/app/roles/guards.py</code> (<code>RequirePrivilege</code>), <code>core/tests/fixtures/route_privileges.txt</code>,
+  <code>shell/src/api/ApiError.ts</code>, <code>shell/src/api/apiErrorMessage.ts</code> (parseur RFC 7807 typé), <code>scripts/</code>, <code>.github/</code>, <code>deploy/</code>. <strong>Seul régénérateur</strong> de <code>core/openapi.json</code>
+  et <code>shell/src/api/generated/core-schema.d.ts</code> : un autre couloir qui change une route ou un modèle le signale à A.</li>
+<li><strong>B — manifeste v2, runtime des capacités, <code>compose_ui</code>, rendu éphémère.</strong> Possède <code>core/app/extensions/</code>,
+  <code>core/app/configs/</code> (<code>widget_registry.py</code>, <code>widget_props.py</code>, <code>builtin_widget_*.json</code>), <code>core/app/schemas_routes.py</code>,
+  <code>core/app/copilot/</code>, <code>core/app/mcp/tools/</code> (dont <code>ui.py</code> de <code>compose_ui</code> et l'enregistrement dans <code>__init__.py</code>),
+  <code>shell/src/builder/**</code> (registre, <code>AppRenderer</code>, <code>wc/</code>, <code>sandbox/</code>, <code>copilot/</code>), <code>shell/src/api/</code> hors <code>generated/</code>,
+  et les tests vitest et pytest de ces zones.</li>
+<li><strong>C — interopérabilité, second renderer DOM, a11y, i18n, E2E et docs.</strong> Possède <code>core/app/genui/</code> (traducteurs
+  OpenUI et A2UI, interface d'adaptation, tests fuzz), <code>shell/src/renderers/dom/</code>, le bloc ESLint qui garde ce
+  dossier dans <code>shell/eslint.config.js</code>, <code>shell/e2e/**</code> (dont <code>a11y-audit.spec.ts</code> et <code>mocks.ts</code>), <code>shell/src/i18n/**</code>,
+  <code>shell/src/shell/routes.tsx</code> (route de dev de la parité), <code>docs/guides/</code>,
+  <code>docs/revue/inventaire-fonctionnalites.jsonl</code> et le bilan régénéré.</li>
+</ul>
+<p>Dépendances d'ordre :</p>
+<ol>
+<li>B commite le schéma <code>ComponentManifest</code> et les 30 manifestes natifs ; C démarre alors le renderer DOM contre ce
+   schéma.</li>
+<li>B commite le validateur <code>EphemeralUi</code> ; C écrit ses traducteurs contre lui (la sortie est validée par B, jamais
+   dupliquée).</li>
+<li>C commite <code>core/app/genui/</code> ; B branche alors <code>compose_ui(format=…)</code> sur les traducteurs.</li>
+<li>B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.</li>
+<li>A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.</li>
+</ol>
+<p><strong>Exception assumée, la seule</strong> : la migration <code>RequirePrivilege</code> (ADR 0044, phase 3) et le branchement du parseur
+d'erreurs (phase 4) éditent des <code>routes.py</code> et des points d'affichage d'erreur détenus par B ou C. A les traite <strong>par
+lots d'un module</strong>, chaque lot dans un commit isolé, après avoir vérifié que le couloir propriétaire n'a pas de
+changement en cours sur ce fichier (<code>git log</code>/<code>git status</code> du lot) ; en cas de conflit, le propriétaire passe en
+premier et A rejoue son codemod, qui est mécanique.</p>
+<p>Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
+<code>CHANGELOG.md</code> n'a qu'une entrée par couloir, à la clôture, écrite par A.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0010-client-ts-du-shell-types-generes-depuis-lopenapi-du-cur" class="md-skip">
+        <a href="#0010--client-ts-du-shell--types-générés-depuis-lopenapi-du-cœur" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,7 +1312,7 @@
   
 
 
-<h1 id="0010-client-ts-du-shell-types-generes-depuis-lopenapi-du-cur">0010 — Client TS du shell : types générés depuis l'OpenAPI du cœur</h1>
+<h1 id="0010--client-ts-du-shell--types-générés-depuis-lopenapi-du-cœur">0010 — Client TS du shell : types générés depuis l'OpenAPI du cœur</h1>
 <p>Statut: acceptée
 Source : <code>docs/vision/2026-07-04-feuille-de-route-geostudio.md</code> §7, A11 —
 Client API TypeScript du shell (SP-1d)</p>
@@ -1097,12 +1321,12 @@ Client API TypeScript du shell (SP-1d)</p>
 considérées : générer les types TS depuis la spec OpenAPI du cœur
 (<code>openapi-typescript</code>), avec <code>CoreItemClient</code> écrit à la main par-dessus ; ou
 un client entièrement manuel (statu quo hérité).</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <p>Types générés depuis l'OpenAPI du cœur (<code>shell/src/api/generated/
 core-schema.d.ts</code>) ; l'interface <code>ItemClient</code>/<code>CoreItemClient</code> reste écrite à
 la main par-dessus, comme façade (cf. Règle d'architecture non négociable
 n°1 de <code>CLAUDE.md</code>).</p>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Toute dérive front/back sur la forme des réponses est détectée à la
   compilation TypeScript, pas seulement à l'exécution.</li>

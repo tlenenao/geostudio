@@ -1,0 +1,1637 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+      
+      
+        
+          <link rel="alternate" href="../../../adr/0047-registre-local-et-signature-des-extensions/" hreflang="fr">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition) - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-0047--registre-local-dextensions-et-signature-des-manifestes-tiers-étude-puis-proposition" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../adr/0047-registre-local-et-signature-des-extensions/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contexte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contexte
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constat-vérifié-dans-le-code-2026-12-23-branche-planc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constat vérifié dans le code (2026-12-23, branche plan/C)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#problèmes-à-résoudre" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Problèmes à résoudre
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#options-étudiées" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options étudiées
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Options étudiées">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#registre" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registre
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#signature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Signature
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décision-proposée" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décision proposée
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conséquences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conséquences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#questions-ouvertes-tanguy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Questions ouvertes (Tanguy)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adr-0047--registre-local-dextensions-et-signature-des-manifestes-tiers-étude-puis-proposition">ADR 0047 — Registre local d'extensions et signature des manifestes tiers (étude puis proposition)</h1>
+<ul>
+<li>Statut : <strong>proposée</strong> (2026-12-23), à arbitrer par Tanguy. Ne change aucun code. Les questions ouvertes sont
+  listées en fin de document.</li>
+<li>Source : ADR 0042 § 8 (« place de marché ou registre public de composants », « signature des manifestes tiers »,
+  renvoyés hors C0) ; tâche P09 du plan <code>docs/superpowers/plans/2026-12-22-post-nuit-consolidation-v1.md</code>.</li>
+<li>Complète l'ADR 0031 (sandbox, réseau, mode de confiance, SRI), dont les points 1 à 4 restent en vigueur, et
+  l'ADR 0014 (signature des images). S'inscrit dans l'ADR 0037 (une instance = un tenant).</li>
+</ul>
+<h2 id="contexte">Contexte</h2>
+<p>Une extension s'enregistre aujourd'hui par un manifeste JSON envoyé à <code>POST /v1/extensions</code> par un titulaire de
+<code>admin.extensions.manage</code>. Le module JS reste <strong>chez son auteur</strong> : le navigateur de chaque utilisateur le
+télécharge depuis <code>moduleUrl</code> (https imposé). Le SRI garantit que les octets sont ceux choisis par l'admin. Rien ne
+dit <strong>qui</strong> les a produits. L'ADR 0042 a renvoyé « marché » et « signature » à plus tard ; cette étude dit ce qui
+peut entrer dans la 1.x sans dépendance payante, sans service externe obligatoire et sans rompre le contrat v1.</p>
+<h2 id="constat-vérifié-dans-le-code-2026-12-23-branche-planc">Constat vérifié dans le code (2026-12-23, branche <code>plan/C</code>)</h2>
+<ul>
+<li><strong>Enregistrement</strong> : <code>core/app/extensions/routes.py</code> (<code>register_extension</code>, <code>patch_extension</code>), modèle
+  <code>ExtensionCreate</code> (<code>core/app/extensions/schemas.py</code>). Table <code>extensions</code>, clé <code>(id, tenant_id)</code>
+  (<code>models.py</code>). Audit <code>extension.create|update|delete</code>.</li>
+<li><strong>Intégrité</strong> : <code>Integrity</code> est obligatoire à la création et non effaçable au PATCH. Une empreinte de longueur
+  invalide est refusée (<code>_check_sri_digest</code>), car le navigateur l'ignorerait en silence. Les lignes historiques
+  sans SRI restent lisibles, mais ne peuvent ni être réactivées ni changer de module
+  (<code>EXTENSION_INTEGRITY_REQUIRED</code>).</li>
+<li><strong>Chargement</strong> : sandbox, <code>bridge.js</code> pose <code>script.integrity</code> (l. 110) ; mode de confiance, <code>LazyWcHost.tsx</code>
+  appelle <code>ensureModuleLoaded(moduleUrl, …, integrity)</code>. Dans les deux cas, <strong>le navigateur</strong> vérifie le SRI, pas
+  le cœur. Le cœur ne télécharge jamais le module.</li>
+<li><strong>Confiance</strong> : <code>isolation: "trusted"</code> exige l'origine du module dans <code>CORE_EXTENSIONS_TRUSTED_ORIGINS</code>
+  (réglage opérateur). La confiance porte donc sur une <strong>origine</strong>, pas sur un auteur ni sur un contenu.</li>
+<li><strong>CSP</strong> : la CSP de <code>/sandbox/</code> admet en <code>script-src</code> l'origine du shell plus l'union des origines des extensions
+  isolées (<code>core/app/security/traefik_render.py::_build_sandbox_csp</code>). Celle du shell admet <code>'self'</code> plus les
+  origines des extensions de confiance (ADR 0013).</li>
+<li><strong>Crypto disponible</strong> : <code>cryptography</code> (≥ 42, 50.0.1 installé) est déjà une dépendance de production du cœur
+  (coffre de secrets SP-15e). Ed25519 y est disponible ; vérifié par un aller-retour signer/vérifier dans l'env du
+  cœur. Aucune signature asymétrique n'existe aujourd'hui dans <code>core/app</code> (les webhooks signent en HMAC,
+  <code>webhook_signing.py</code>).</li>
+<li><strong>Pas de registre</strong> : aucun stockage de module côté instance, aucun index, aucune notion d'éditeur.</li>
+</ul>
+<h2 id="problèmes-à-résoudre">Problèmes à résoudre</h2>
+<ol>
+<li><strong>Authenticité</strong> : l'admin colle une URL et une empreinte. Une empreinte copiée depuis la page de l'auteur
+   prouve seulement que l'admin a eu confiance dans cette page à ce moment-là.</li>
+<li><strong>Disponibilité et vie privée</strong> : chaque affichage d'un widget tiers fait appel à l'hôte de l'auteur, qui
+   reçoit l'IP et le <code>Referer</code> de chaque utilisateur. Un hôte qui disparaît casse l'app. Une instance sans accès
+   Internet (souveraineté, <code>CORE_EXTERNAL_BASEMAPS_ENABLED=false</code>) ne peut pas utiliser d'extension du tout.</li>
+<li><strong>Distribution</strong> : il n'y a aucun format pour livrer une extension autrement qu'en JSON écrit à la main.</li>
+</ol>
+<p>Hors problème (confirmé) : le <strong>confinement</strong> d'un module hostile relève de la sandbox (ADR 0031) et ne change pas.
+Une signature ne rend pas un module sûr : elle dit qui l'a publié.</p>
+<h2 id="options-étudiées">Options étudiées</h2>
+<h3 id="registre">Registre</h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Ce que c'est</th>
+<th>Pour</th>
+<th>Contre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R0. Statu quo</td>
+<td>URL distante + SRI</td>
+<td>Rien à faire</td>
+<td>Problèmes 2 et 3 entiers</td>
+</tr>
+<tr>
+<td>R1. <strong>Registre local de paquets</strong></td>
+<td>L'admin téléverse un paquet (manifeste + module). Le cœur calcule le SRI, stocke le module dans l'objet S3 de l'instance, et le sert depuis une <strong>origine dédiée</strong></td>
+<td>Hors ligne possible ; plus d'appel tiers à l'exécution ; SRI calculé, jamais saisi</td>
+<td>Une origine de plus à configurer ; servir du JS tiers</td>
+</tr>
+<tr>
+<td>R2. Index distant fédéré (à la F-Droid)</td>
+<td>L'instance lit un index JSON signé publié par un tiers</td>
+<td>Découverte</td>
+<td>Service externe ; politique de confiance d'un tiers ; inutile tant qu'il n'existe aucun éditeur</td>
+</tr>
+<tr>
+<td>R3. Place de marché publique</td>
+<td>Service central GeoStudio</td>
+<td>—</td>
+<td>Service à opérer, modération, coûts : contraire à « gratuit et fermé par défaut »</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Point dur de R1 : l'origine qui sert le module.</strong> Servir un module tiers depuis l'origine du shell le rendrait
+chargeable par <code>script-src 'self'</code> dans le realm du shell : toute injection HTML deviendrait une exécution de script
+avec le jeton OIDC. La sandbox ne protège que les modules chargés <strong>dans la frame</strong>. Le module doit donc venir d'une
+origine <strong>distincte</strong> du shell (sous-domaine <code>ext.</code> derrière Traefik, ou point d'accès public du stockage objet),
+fixée par l'opérateur. Sans cette origine, le registre est <strong>éteint</strong>. Contraintes de service : <code>Content-Type:
+text/javascript</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Access-Control-Allow-Origin: *</code> (la frame charge avec
+<code>Origin: null</code>, ADR 0031), <code>Cache-Control: immutable</code> (chemin adressé par le contenu), aucun cookie.</p>
+<h3 id="signature">Signature</h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Vérification</th>
+<th>Pour</th>
+<th>Contre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0. SRI seul</td>
+<td>Navigateur</td>
+<td>Existe</td>
+<td>Intégrité sans authenticité</td>
+</tr>
+<tr>
+<td>S1. <strong>Ed25519 détachée, clés d'éditeur déclarées par l'opérateur</strong></td>
+<td>Cœur, à l'écriture, avec <code>cryptography</code> (déjà présent)</td>
+<td>Hors ligne ; ~30 lignes ; aucune dépendance ; même modèle que la confiance par origine</td>
+<td>Gestion des clés à la main (rotation, révocation par retrait de la liste)</td>
+</tr>
+<tr>
+<td>S2. Sigstore/cosign keyless (comme les images, ADR 0014)</td>
+<td><code>sigstore-python</code></td>
+<td>Identité OIDC de l'éditeur, journal de transparence</td>
+<td>Dépendance de production nouvelle ; vérification hors ligne limitée ; identités GitHub/Google = services tiers</td>
+</tr>
+<tr>
+<td>S3. Signature PGP</td>
+<td><code>gpg</code></td>
+<td>Connu</td>
+<td>Outil lourd, mauvaise ergonomie, aucune bibliothèque déjà présente</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ce qui est signé.</strong> Le manifeste canonique (JSON trié, sans espace, UTF-8), <strong>SRI compris</strong>. Le SRI couvre les
+octets du module, la signature couvre le SRI : une seule signature couvre donc manifeste et module, sans signer de
+binaire à part. La signature exclut les champs de l'instance (<code>enabled</code>, <code>composable</code>, <code>isolation</code>), qui ne sont pas
+des décisions de l'éditeur.</p>
+<p><strong>Où se vérifie la signature.</strong> Dans le cœur, à l'enregistrement et à chaque PATCH qui change un champ signé.
+Le navigateur continue de vérifier le SRI. Le cœur enregistre l'identifiant de la clé qui a vérifié. Le statut
+« signé » est <strong>recalculé à la lecture</strong> contre la liste courante de l'opérateur, sur le patron
+d'<code>effective_isolation</code> : une clé retirée rend aussitôt la ligne « non signée ».</p>
+<h2 id="décision-proposée">Décision proposée</h2>
+<ol>
+<li><strong>R1 + S1</strong>, publiés en préversion (<code>x-experimental</code>, comme <code>/v1/extensions*</code>, ADR 0030).</li>
+<li><strong>Paquet</strong> : <code>POST /v1/extensions/packages</code> (multipart) avec <code>manifest</code> (le JSON d'<code>ExtensionCreate</code>, sans
+   <code>moduleUrl</code> ni <code>integrity</code>), <code>module</code> (un seul fichier JS, taille bornée, 2 Mio proposé) et <code>signature</code>
+   (facultative, base64). Pas d'archive : pas de zip à décompresser, pas de bombe ni de traversée de chemin. Le cœur
+   calcule <code>sha384</code>, stocke l'objet sous <code>extensions/&lt;sha384 hex&gt;.js</code>, et fixe <code>moduleUrl</code> et <code>integrity</code>.
+   Le reste du chemin (<code>register_extension</code>, garde de confiance, audit, <code>capability_errors</code>) est <strong>réutilisé tel
+   quel</strong>. Une extension v1 par URL distante reste valide sans changement.</li>
+<li><strong>Réglages opérateur</strong> (fermés par défaut, sans effet s'ils sont vides) :</li>
+<li><code>CORE_EXTENSIONS_REGISTRY_ORIGIN</code> : origine https distincte de celle du shell ; vide = registre éteint
+     (<code>POST …/packages</code> renvoie 404). Le cœur refuse au démarrage une valeur égale à l'origine du shell.</li>
+<li><code>CORE_EXTENSIONS_PUBLISHER_KEYS</code> : liste <code>nom=clé publique Ed25519 base64</code>. Vide = aucune signature reconnue.</li>
+<li><code>CORE_EXTENSIONS_SIGNATURE_POLICY</code> : <code>off</code> (rien), <code>warn</code> (défaut : le statut est affiché, rien n'est
+     refusé) ou <code>require</code> (une extension non signée ne peut être ni créée ni activée).</li>
+<li><strong>Confiance in-DOM</strong> : inchangée (origine dans <code>CORE_EXTENSIONS_TRUSTED_ORIGINS</code>). Le registre ne donne pas de
+   droit à <code>trusted</code> : un module servi par l'origine du registre ne passe en confiance que si l'opérateur ajoute
+   cette origine, ce qui revient à faire confiance à <strong>tous</strong> les paquets téléversés. Le guide le dit.</li>
+<li><strong>Affichage</strong> : l'admin des extensions et le panneau de montage <code>compose_ui</code> affichent « éditeur vérifié : <nom> »
+   ou « non signé », à côté de « accessibilité non vérifiée » (ADR 0042 § 7).</li>
+<li><strong>Outil d'éditeur</strong> : un script <code>scripts/extensions/sign_package.py</code> (génération de clé, signature), avec la même
+   canonisation que le cœur et un test croisé. Pas de CLI publiée à part.</li>
+<li><strong>Exclus</strong> : R2 et R3 (aucun éditeur tiers n'existe ; à rouvrir quand il y en aura), S2 (dépendance nouvelle sans
+   besoin démontré), quotas CPU/mémoire (ADR 0031 § 6), migration des lignes existantes vers le registre (l'admin
+   re-téléverse s'il le souhaite).</li>
+</ol>
+<h2 id="conséquences">Conséquences</h2>
+<ul>
+<li><strong>Contrat</strong> : une route et trois réglages ajoutés, aucun retrait. Le modèle de réponse gagne <code>publisher</code>
+  (<code>string | null</code>) et <code>signed</code> (calculé). <code>/v1/extensions</code> reste alpha. À l'implémentation : régénérer l'OpenAPI et
+  les types, inventorier la route (<code>docs/revue/inventaire-fonctionnalites.jsonl</code>), documenter les réglages dans
+  <code>.env.example</code> et les câbler dans le compose <strong>et</strong> dans Helm (piège 2, <code>test_deployability.py</code>).</li>
+<li><strong>Migration</strong> : une colonne nullable <code>extensions.publisher_key_id</code> (et éventuellement <code>module_object_key</code>). Elle
+  doit être testée sur une base non vide dans les deux sens (piège 8).</li>
+<li><strong>Stockage</strong> : un préfixe dans le bucket existant ; servi par l'origine dédiée (Traefik : routeur et en-têtes ;
+  Helm : ingress dédié). Le balayage des orphelins S3 (<code>REV-268</code>) doit couvrir ce préfixe.</li>
+<li><strong>CSP</strong> : l'origine du registre entre dans <code>sandbox_script_hosts</code> comme toute origine d'extension isolée. Elle
+  n'entre <strong>jamais</strong> dans la CSP du shell, sauf si l'opérateur la déclare de confiance (point 4).</li>
+<li><strong>Jumelles à garder</strong> (piège 14) : enregistrement par URL et par paquet ; PATCH qui change le module (il passe
+  par le paquet ou perd la signature) ; réactivation sous <code>require</code> ; montage <code>compose_ui</code> ; lecture anonyme
+  <code>GET /extensions</code> (le statut signé y est exposé, jamais la clé).</li>
+<li><strong>Limites</strong> : la signature prouve l'éditeur, pas l'innocuité. La révocation se fait en retirant une clé ; il n'y
+  a pas de liste de révocation distribuée. La clé privée de l'éditeur est à sa charge.</li>
+<li><strong>Effort estimé</strong> : M pour le cœur (route, stockage, vérification, réglages, tests), S pour le shell (badge,
+  formulaire de téléversement), S pour le déploiement (origine dédiée Traefik et Helm).</li>
+</ul>
+<h2 id="questions-ouvertes-tanguy">Questions ouvertes (Tanguy)</h2>
+<ol>
+<li>Lancer R1 + S1 en 1.x, ou garder l'étude en réserve tant qu'aucun éditeur tiers n'existe ?</li>
+<li>Politique par défaut : <code>warn</code> (proposé, aucune rupture pour les lignes existantes) ou <code>require</code> (plus fermé,
+   mais toute extension existante non signée ne pourrait plus être réactivée) ?</li>
+<li>Origine du registre : sous-domaine derrière Traefik (proposé), ou point d'accès public du stockage objet ?</li>
+<li>Faut-il exiger une signature pour qu'une extension soit <code>composable</code> (ADR 0043), indépendamment de la politique
+   globale ?</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

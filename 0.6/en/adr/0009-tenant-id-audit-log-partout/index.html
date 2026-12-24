@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0009-tenant_id-et-audit_log-sur-toute-tableecriture-des-la-premiere-migration" class="md-skip">
+        <a href="#0009--tenant_id-et-audit_log-sur-toute-tableécriture-dès-la-première-migration" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,7 +1312,7 @@
   
 
 
-<h1 id="0009-tenant_id-et-audit_log-sur-toute-tableecriture-des-la-premiere-migration">0009 — <code>tenant_id</code> et <code>audit_log</code> sur toute table/écriture dès la première migration</h1>
+<h1 id="0009--tenant_id-et-audit_log-sur-toute-tableécriture-dès-la-première-migration">0009 — <code>tenant_id</code> et <code>audit_log</code> sur toute table/écriture dès la première migration</h1>
 <p>Statut: acceptée
 Source : <code>CLAUDE.md</code> « Décisions figées » (pas d'arbitrage <code>Axx</code> dédié dans le
 document vision — cette décision est directement actée comme non-négociable
@@ -1099,11 +1323,11 @@ produit dont chaque écriture doit pouvoir être auditée (conformité, RGPD,
 débogage d'incident). Introduire ces deux colonnes après coup sur un schéma
 déjà peuplé est un chantier de migration lourd et risqué (rétro-affectation
 de <code>tenant_id</code> sur des lignes existantes, notamment).</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <p><code>tenant_id</code> et un mécanisme d'<code>audit_log</code> sont posés sur toute table/écriture
 dès la toute première migration Alembic du cœur — pas différés à un futur
 chantier « multi-tenant » ou « conformité ».</p>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Toute nouvelle table du cœur porte <code>tenant_id</code> par construction ; toute
   nouvelle route d'écriture passe par le point d'écriture de l'audit

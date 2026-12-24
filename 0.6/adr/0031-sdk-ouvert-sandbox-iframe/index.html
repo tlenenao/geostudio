@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#adr-0031-sdk-dextensions-ouvert-aux-tiers-sandbox-iframe" class="md-skip">
+        <a href="#adr-0031--sdk-dextensions-ouvert-aux-tiers-sandbox-iframe" class="md-skip">
           Aller au contenu
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#modele-de-menace-et-deviations-assumees" class="md-nav__link">
+  <a href="#modèle-de-menace-et-déviations-assumées" class="md-nav__link">
     <span class="md-ellipsis">
       
         Modèle de menace et déviations assumées
@@ -1069,7 +1293,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1099,16 +1323,16 @@
   
 
 
-<h1 id="adr-0031-sdk-dextensions-ouvert-aux-tiers-sandbox-iframe">ADR 0031 : SDK d'extensions ouvert aux tiers, sandbox iframe</h1>
+<h1 id="adr-0031--sdk-dextensions-ouvert-aux-tiers-sandbox-iframe">ADR 0031 : SDK d'extensions ouvert aux tiers, sandbox iframe</h1>
 <ul>
-<li>Statut : acceptée (v0.6) — remplace la « frontière documentée » d'AUD-108 ; complète l'ADR 0013</li>
+<li>Statut : acceptée (v0.6), <strong>remplacée en partie par l'ADR 0042</strong> (2026-12-22) : le contrat DOM v1 et le protocole v1 restent gelés et servis jusqu'en 2.0, le manifeste de composant v2 coexiste — remplace la « frontière documentée » d'AUD-108 ; complète l'ADR 0013</li>
 <li>Décision produit : D6 (feuille de route 1.0, § 6) ; constats GEO-20, SEC-09, SHELL-10</li>
 </ul>
 <h2 id="contexte">Contexte</h2>
 <p>Jusqu'à la 0.5, une extension était un custom element inséré dans le DOM du shell : même realm JS que le
 jeton OIDC (mémoire), capable de détourner <code>fetch</code>. La 1.0 ouvre le SDK aux tiers (D6) : un auteur
 inconnu ne doit rien obtenir de plus que ce que son widget affiche.</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <ol>
 <li><strong>Sandbox par défaut.</strong> Le widget tourne dans <code>&lt;iframe sandbox="allow-scripts"&gt;</code>
    (<code>shell/public/sandbox/frame.html</code>), d'origine opaque : pas d'accès au DOM, au stockage, aux cookies
@@ -1137,7 +1361,7 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.</p>
 <li><strong>Hors périmètre 1.0.</strong> Isolation de processus garantie (dépend du navigateur), quotas CPU/mémoire
    d'une extension, popups et formulaires dans la sandbox (<code>allow-popups</code>/<code>allow-forms</code> non accordés).</li>
 </ol>
-<h2 id="modele-de-menace-et-deviations-assumees">Modèle de menace et déviations assumées</h2>
+<h2 id="modèle-de-menace-et-déviations-assumées">Modèle de menace et déviations assumées</h2>
 <ul>
 <li><strong>Hôte du module.</strong> La frame a une origine opaque : le module est chargé avec <code>Origin: null</code>. L'hôte de
   l'auteur doit répondre <code>Access-Control-Allow-Origin: *</code> (recommandé) ou <code>null</code> ; une origine précise
@@ -1171,7 +1395,7 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.</p>
   shell servi en <strong>http</strong> hors <code>localhost</code>, <code>bridge.js</code> est refusé en <code>enforce</code> (le pont ne démarre pas,
   placeholder « Extension indisponible ») ; servi en https, <code>https:</code> le couvre.</li>
 </ul>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Rupture : les extensions existantes passent en sandbox (migration 0282) ; un widget qui lisait le DOM
   du shell doit être déclaré de confiance par l'opérateur.</li>

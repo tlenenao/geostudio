@@ -1,0 +1,2454 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../auto-evaluation-1.0/">
+      
+      
+        <link rel="next" href="../asvs-l2/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../../en/securite/modele-de-menace/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Modèle de menace - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#modèle-de-menace-geostudio-v04" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Modèle de menace
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/securite/modele-de-menace/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#périmètre-et-hypothèses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Périmètre et hypothèses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#frontières-de-confiance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontières de confiance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#menaces-par-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Menaces par surface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Menaces par surface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#v1-authentifiée" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /v1 authentifiée
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /mcp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /public
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /stac
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dcat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /dcat
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ows-wfswmswmtstiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OWS (WFS/WMS/WMTS/Tiles)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#embed-liens-de-partage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /embed (liens de partage)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#collect-soumission-publique-preuve-de-travail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /collect (soumission publique, preuve de travail)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#webhooks-entrants-jetons-de-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        webhooks entrants (jetons de pipeline)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#extensions-sdk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        extensions (SDK)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keycloak-realm-otp-admin-désactivation-synchronisée" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keycloak (realm, OTP admin, désactivation synchronisée)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#base-de-données-rôles-séparés-rls-audit-append-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        base de données (rôles séparés, RLS, audit append-only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#risques-résiduels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Risques résiduels
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#périmètre-et-hypothèses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Périmètre et hypothèses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#frontières-de-confiance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontières de confiance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#menaces-par-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Menaces par surface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Menaces par surface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#v1-authentifiée" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /v1 authentifiée
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /mcp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /public
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /stac
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dcat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /dcat
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ows-wfswmswmtstiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OWS (WFS/WMS/WMTS/Tiles)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#embed-liens-de-partage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /embed (liens de partage)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#collect-soumission-publique-preuve-de-travail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /collect (soumission publique, preuve de travail)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#webhooks-entrants-jetons-de-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        webhooks entrants (jetons de pipeline)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#extensions-sdk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        extensions (SDK)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keycloak-realm-otp-admin-désactivation-synchronisée" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keycloak (realm, OTP admin, désactivation synchronisée)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#base-de-données-rôles-séparés-rls-audit-append-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        base de données (rôles séparés, RLS, audit append-only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#risques-résiduels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Risques résiduels
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="modèle-de-menace-geostudio-v04">Modèle de menace GeoStudio (v0.4)</h1>
+<p>Sécurité <strong>auto-évaluée</strong> (décision D10, feuille de route v1.0) : modèle STRIDE (ce document),
+DAST bloquant en CI (<code>scripts/ci/dast.sh</code>) et matrice OWASP ASVS niveau 2
+(<code>docs/securite/asvs-l2.md</code>). Aucun audit externe ni test d'intrusion tiers.</p>
+<p>Chaque mitigation cite le fichier qui la porte (<code>chemin:ligne</code>, état du code au 2026-12-07) ;
+<code>core/tests/test_security_docs.py</code> vérifie que les fichiers cités existent. Les lignes dérivent :
+en cas d'écart, le code fait foi.</p>
+<h2 id="périmètre-et-hypothèses">Périmètre et hypothèses</h2>
+<ul>
+<li>Déploiement cible : <strong>une instance dédiée par organisation</strong> (D1). Les tables de plateforme
+  (items, configs, partages, utilisateurs…) ont une RLS par <code>tenant_id</code> depuis la migration 0330
+  (REV-455), mais le tenant hors <code>rls_scope</code> est celui de l'instance (<code>default</code>, ADR 0037) :
+  l'isolation entre tenants d'une même instance <strong>n'est pas une frontière de sécurité promise</strong>. Un hébergement mutualisé est hors du périmètre 1.0.</li>
+<li>L'opérateur contrôle l'hôte, Docker, <code>.env</code> et le réseau. Un attaquant qui lit <code>.env</code> ou
+  pilote Docker a tout gagné ; ce cas n'est pas modélisé.</li>
+<li>Keycloak est l'unique fournisseur d'identité livré ; le cœur ne stocke aucun mot de passe.</li>
+<li>Traefik termine TLS et pose les en-têtes de sécurité (HSTS, CSP, <code>X-Frame-Options</code>) ; le
+  chart Helm les pose dans nginx quand Traefik est absent
+  (<code>deploy/helm/geostudio/templates/shell-headers.yaml:30</code>).</li>
+<li><code>CORE_AUTH_MODE=mock</code> (tout Bearer accepté, administrateur) n'existe qu'en développement :
+  refusé au démarrage hors <code>CORE_ENV=development</code> (<code>core/app/auth/dependency.py:38</code>).</li>
+<li>Hors périmètre : hébergement (SecNumCloud/RGS relève de l'hébergeur), postes clients,
+  services tiers appelés par les pipelines, contenu des extensions tierces elles-mêmes.</li>
+</ul>
+<h2 id="frontières-de-confiance">Frontières de confiance</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Frontière</th>
+<th>Côté non fiable</th>
+<th>Côté fiable</th>
+<th>Contrôles</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Internet → Traefik</td>
+<td>navigateur, client MCP, moissonneur, récepteur de webhook</td>
+<td>réseau Docker</td>
+<td>TLS, en-têtes, routage par préfixe (<code>docker-compose.prod.yml</code>)</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Traefik → shell</td>
+<td>—</td>
+<td>fichiers statiques nginx</td>
+<td>aucun secret côté shell</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Traefik → cœur <code>/v1</code>, <code>/mcp</code>, surfaces publiques</td>
+<td>requête HTTP</td>
+<td>FastAPI</td>
+<td>jeton OIDC RS256, <code>can()</code>, limiteur par bucket (<code>core/app/ratelimit/limiter.py:82</code>)</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Traefik → Keycloak <code>/auth</code></td>
+<td>navigateur</td>
+<td>realm <code>geostudio</code></td>
+<td>politique de mot de passe, anti-brute-force, OTP admin</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>cœur/worker → PostGIS</td>
+<td>code applicatif</td>
+<td>base</td>
+<td>rôle <code>geostudio_app</code> NOSUPERUSER NOBYPASSRLS (<code>core/scripts/db_roles.py:38</code>), RLS des collections sous <code>rls_scope</code></td>
+</tr>
+<tr>
+<td>F6</td>
+<td>cdc-worker → PostGIS</td>
+<td>—</td>
+<td>base</td>
+<td>rôle <code>geostudio_cdc</code> (réplication, BYPASSRLS assumé : le lac matérialise tous les tenants)</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>worker → egress (connecteurs, webhooks, LLM, SMTP)</td>
+<td>services tiers</td>
+<td>worker</td>
+<td>garde SSRF <code>egress_guard</code> (<code>core/app/egress_guard.py:55</code>)</td>
+</tr>
+<tr>
+<td>F8</td>
+<td>Keycloak → sa base <code>keycloak</code></td>
+<td>—</td>
+<td>base séparée</td>
+<td>rôle <code>keycloak</code> sans droit sur la base applicative</td>
+</tr>
+<tr>
+<td>F9</td>
+<td>navigateur ↔ extensions tierces</td>
+<td>code JS tiers</td>
+<td>page du shell (même origine)</td>
+<td>SRI obligatoire, CSP <code>script-src</code> restreinte ; iframe sandbox depuis v0.6 (ADR 0031), hôtes distincts post-1.0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="menaces-par-surface">Menaces par surface</h2>
+<p>Légende STRIDE : <strong>U</strong>surpation (Spoofing), <strong>A</strong>ltération (Tampering), <strong>R</strong>épudiation,
+<strong>D</strong>ivulgation (Information disclosure), <strong>DoS</strong> (déni de service), <strong>É</strong>lévation de privilège.</p>
+<h3 id="v1-authentifiée">/v1 authentifiée</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Jeton forgé ou d'un autre émetteur</td>
+<td><code>jwt.decode</code> RS256, émetteur et audience vérifiés (<code>core/app/auth/dependency.py:310</code>) ; JWKS borné (<code>core/app/jwks.py</code>)</td>
+<td>Mode mock en dev uniquement</td>
+</tr>
+<tr>
+<td>U</td>
+<td>Compte désactivé dans Keycloak qui réutilise un jeton encore valide</td>
+<td><code>is_active</code> relu à chaque requête (<code>core/app/auth/dependency.py:300</code>) ; synchro Keycloak chaque minute (<code>core/app/compliance/jobs.py:166</code>, <code>core/app/compliance/identity_sync.py:116</code>)</td>
+<td>Fenêtre ≤ ~60 s (risque résiduel 4)</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Écrasement concurrent d'une config</td>
+<td><code>If-Match</code> obligatoire (428/412) sur <code>PUT /configs</code> et <code>PATCH /items</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Action niée par son auteur</td>
+<td><code>audit_log</code> append-only et chaîné (<code>core/alembic/versions/0120_audit_log_append_only_chain.py:28</code>, <code>core/app/audit/chain.py:28</code>)</td>
+<td>Ancrage externe de la chaîne absent (SEC-15)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Lecture d'un objet d'un autre utilisateur ou tenant</td>
+<td>porte unique <code>can()</code> (<code>core/app/sharing/authorization.py:101</code>) ; masquage de colonnes sensibles (<code>core/app/features/rls.py:14</code>)</td>
+<td>RLS de plateforme bornée au tenant de l'instance (D1, ADR 0037)</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Rafales d'API</td>
+<td>limiteur par sujet vérifié puis par IP (<code>core/app/ratelimit/limiter.py:152</code>) ; plafonds par tenant</td>
+<td>Limiteur par process hors HA</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Utilisateur qui s'octroie des privilèges</td>
+<td>privilèges par rôle, plafond de privilèges, <code>compliance.manage</code> exclu de l'Administrateur (<code>core/app/roles/privileges.py</code>)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mcp">/mcp</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Jeton REST rejoué sur <code>/mcp</code></td>
+<td>audience distincte <code>CORE_MCP_AUDIENCE</code> (<code>core/app/mcp/auth.py:22</code>)</td>
+<td>DCR anonyme rouvert par l'opérateur (risque résiduel 7)</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Agent IA qui écrit sans consentement</td>
+<td>scope <code>mcp:write</code> exigé par outil d'écriture (<code>core/app/mcp/tools/harness.py:79</code>) ; écritures du copilote confirmées par jeton HMAC</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Appel d'outil non tracé</td>
+<td>une ligne <code>mcp.tool_call</code> par appel (<code>core/app/mcp/tools/harness.py:11</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Fuite de données par un outil</td>
+<td>outils exécutés avec les permissions de l'utilisateur (<code>can()</code>), masquage GAP-22</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Boucle d'appels</td>
+<td>limiteur commun du cœur, quota LLM par tenant</td>
+<td>—</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Outil qui contourne <code>can()</code></td>
+<td>couches de service REST↔MCP partagées</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="public">/public</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>— (anonyme par conception)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Écriture anonyme</td>
+<td>routes en lecture seule (<code>core/app/public/routes.py:96</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Item non publié exposé</td>
+<td>seuls les items publiés sont listés (<code>core/app/public/routes.py:105</code>) ; <code>deprecated</code> refusé</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Moisson massive</td>
+<td>limiteur par IP par défaut (<code>core/app/ratelimit/limiter.py:121</code>), catalogue paginé en SQL, sitemap borné</td>
+<td>Pas de bucket dédié</td>
+</tr>
+<tr>
+<td>R, É</td>
+<td>Sans objet (aucune écriture, aucune identité)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stac">/stac</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D</td>
+<td>Collection privée exposée</td>
+<td>utilisateur optionnel + <code>get_collection_for_read</code> (<code>core/app/stac/routes.py:122</code>, <code>core/app/collections/access.py:150</code>) ; <code>rls_scope</code> sur les emprises (<code>core/app/stac/extent.py:49</code>) ; masquage GAP-22</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Recherche coûteuse</td>
+<td>bucket « discovery » (<code>core/app/ratelimit/limiter.py:85</code>), pagination bornée, collection cassée isolée (SP-50)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>U, A, R, É</td>
+<td>Lecture seule, même porte que <code>/v1</code></td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dcat">/dcat</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D</td>
+<td>Métadonnées d'une collection privée</td>
+<td><code>_visible_collections</code> filtre par <code>can()</code> (<code>core/app/dcat/routes.py:63</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Catalogue complet coûteux</td>
+<td>bucket « discovery » (<code>core/app/ratelimit/limiter.py:85</code>), pagination (SP-50), dégradation par collection</td>
+<td>—</td>
+</tr>
+<tr>
+<td>U, A, R, É</td>
+<td>Lecture seule</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ows-wfswmswmtstiles">OWS (WFS/WMS/WMTS/Tiles)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D</td>
+<td>Entités d'une collection non partagée</td>
+<td><code>get_collection_for_read</code> puis <code>rls_scope</code> et masquage (<code>core/app/ows/routes.py:72</code>, <code>core/app/features/rls.py:35</code>) ; tuiles MVT sous <code>can()</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Rendu WMS ou tuiles en rafale</td>
+<td>bucket <code>tiles</code> et lecture OGC (<code>core/app/ratelimit/limiter.py:82</code>), plafond de lignes par tuile</td>
+<td>Rendu WMS coûteux en CPU</td>
+</tr>
+<tr>
+<td>U, A, R, É</td>
+<td>Lecture seule ; Martin (qui contournait la RLS) retiré du compose</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="records">/records</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D</td>
+<td>Notice d'un item privé</td>
+<td>branche anonyme limitée aux items publiés (<code>core/app/records/routes.py:95</code>), branche authentifiée sous <code>can()</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Moisson massive</td>
+<td>bucket « discovery » (<code>core/app/ratelimit/limiter.py:85</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>U, A, R, É</td>
+<td>Lecture seule</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="embed-liens-de-partage">/embed (liens de partage)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Jeton de lien forgé</td>
+<td>jeton signé HMAC (<code>core/app/sharing/share_links.py</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Lien utilisé pour écrire</td>
+<td>lecture seule</td>
+<td>—</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Lien qui survit à la révocation ou aux droits de son créateur</td>
+<td>ligne <code>share_link</code> relue (révocation, échéance) et droits du créateur recoupés (<code>core/app/items/routes.py:367</code>, <code>core/app/items/routes.py:376</code>) ; liens révoqués à la désactivation d'un compte (<code>core/app/compliance/accounts.py</code>)</td>
+<td>Lien = porteur : quiconque le détient lit</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Rafale anonyme</td>
+<td>bucket « share-link » (<code>core/app/ratelimit/limiter.py:69</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Clickjacking ailleurs que <code>/embed</code></td>
+<td><code>X-Frame-Options</code> levé pour <code>/embed/</code> seulement (<code>docker-compose.yml:1228</code>)</td>
+<td><code>/embed</code> encadrable par tout site (voulu)</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Sans objet (lecture)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="collect-soumission-publique-preuve-de-travail">/collect (soumission publique, preuve de travail)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Soumission sans jeton valide</td>
+<td>jeton de collecte exigé (<code>core/app/public_submit/routes.py:79</code>)</td>
+<td>Jeton public = porteur</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Écriture hors de la collection cible ou de colonnes masquées</td>
+<td>kit construit avec le masquage GAP-22 (<code>core/app/collect/kit.py:6</code>) ; intégrité des relations à la soumission</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Soumission anonyme non attribuable</td>
+<td>idempotence par <code>Idempotency-Key</code>/<code>clientOpId</code>, journal d'audit</td>
+<td>Pas d'identité par conception</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Kit public révélant la structure</td>
+<td>kit public sans nom de colonne masquée (<code>core/app/collect/kit.py:6</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Spam de soumissions</td>
+<td>preuve de travail exigée par défaut (<code>core/app/collect/pow.py:49</code>, <code>core/app/public_submit/routes.py:130</code>) ; limiteurs IP et jeton (<code>core/app/public_submit/routes.py:98</code>) ; quotas de stockage</td>
+<td>—</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Sans objet</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="webhooks-entrants-jetons-de-pipeline">webhooks entrants (jetons de pipeline)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Jeton deviné ou d'un autre pipeline</td>
+<td>jeton stocké haché, 404 identique si inconnu ou d'un autre pipeline (<code>core/app/pipelines/service.py:320</code>)</td>
+<td>Jeton = porteur</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Run exécuté au nom d'un compte désactivé</td>
+<td>propriétaire résolu et refusé s'il est inactif (<code>core/app/pipelines/service.py:327</code>, <code>core/app/jobs/common.py:61</code>) ; jetons révoqués à la désactivation</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Déclenchement non tracé</td>
+<td>run <code>actor_kind="webhook"</code> audité</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Rafale de déclenchements</td>
+<td>bucket « webhook-trigger » (<code>core/app/ratelimit/limiter.py:65</code>), plafond de runs actifs par tenant (<code>core/app/pipelines/repository.py:110</code>), verrou de run</td>
+<td>—</td>
+</tr>
+<tr>
+<td>A, D</td>
+<td>Paramètres de run validés par le schéma ; aucune donnée renvoyée hors identifiant de run</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Webhooks <strong>sortants</strong> (même famille) : signature HMAC v1 + v2 horodatée
+(<code>core/app/webhook_signing.py</code>), egress gardé (<code>core/app/egress_guard.py:55</code>), livraison
+refusée pour un propriétaire inactif (<code>core/app/webhooks/delivery.py:88</code>).</p>
+<h3 id="extensions-sdk">extensions (SDK)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Script d'extension remplacé sur son CDN</td>
+<td>SRI obligatoire et de longueur vérifiée à l'enregistrement (<code>core/app/extensions/schemas.py:50</code>), réactivation d'une extension héritée sans SRI ou à SRI invalide refusée (<code>core/app/extensions/routes.py:89</code>)</td>
+<td>Une extension héritée déjà active sans SRI valide continue de charger sans vérification jusqu'à sa désactivation (badge « SRI manquant » seulement si le champ est vide)</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Extension malveillante qui agit avec la session de l'utilisateur</td>
+<td>enregistrement réservé aux administrateurs ; <code>script-src</code> limité aux origines des extensions activées (<code>core/app/security/csp_hosts.py:106</code>, <code>docs/adr/0013-script-src-extensions-origines-declarees.md</code>)</td>
+<td>iframe sandbox depuis v0.6 (ADR 0031) ; mode <code>trusted</code> in-DOM, réservé à l'opérateur (AUD-108) ; CSP = union de tous les tenants</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Exfiltration par l'extension</td>
+<td><code>connect-src</code>/<code>img-src</code> limités aux hôtes déclarés</td>
+<td>Idem : code de confiance une fois activé</td>
+</tr>
+<tr>
+<td>U, R, DoS</td>
+<td>Audit de l'enregistrement ; le reste relève du code tiers</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="keycloak-realm-otp-admin-désactivation-synchronisée">Keycloak (realm, OTP admin, désactivation synchronisée)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Brute force, mots de passe faibles</td>
+<td><code>bruteForceProtected</code>, <code>sslRequired: external</code>, inscription fermée, politique de mot de passe (<code>deploy/keycloak/geostudio-realm.json:29</code>, <code>deploy/keycloak/geostudio-realm.json:38</code>, <code>deploy/keycloak/geostudio-realm.json:2456</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>É</td>
+<td>Prise d'un compte administrateur GeoStudio</td>
+<td>OTP obligatoire pour le rôle <code>geostudio-admin</code> (sous-flux conditionnel, <code>deploy/keycloak/geostudio-realm.json:2255</code>, <code>scripts/lib/common.sh:224</code>)</td>
+<td>Console <code>/auth/admin</code> exposée selon l'entrée réseau (risque résiduel 6)</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Désactivation sans effet côté cœur</td>
+<td>synchro chaque minute : désactivé → refusé partout, clés d'API, liens, jetons et webhooks révoqués (<code>core/app/compliance/identity_sync.py:116</code>, <code>core/app/apikeys/service.py:158</code>)</td>
+<td>≤ ~60 s</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Base Keycloak lue par le cœur</td>
+<td>base <code>keycloak</code> séparée, rôle dédié (<code>core/scripts/db_roles.py:17</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>A, DoS</td>
+<td>Client de synchro en lecture seule (<code>view-users</code>) ; anti-brute-force</td>
+<td>DCR anonyme rouvert par l'opérateur (risque résiduel 7)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="base-de-données-rôles-séparés-rls-audit-append-only">base de données (rôles séparés, RLS, audit append-only)</h3>
+<table>
+<thead>
+<tr>
+<th>STRIDE</th>
+<th>Menace</th>
+<th>Mitigation en place</th>
+<th>Risque résiduel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>É</td>
+<td>Injection SQL qui devient superutilisateur</td>
+<td>runtime <code>geostudio_app</code> NOSUPERUSER NOBYPASSRLS, migrations sous <code>geostudio_migrator</code> (<code>core/scripts/db_roles.py:38</code>) ; identifiants quotés (<code>core/app/sql_ident.py</code>)</td>
+<td>Runtime propriétaire des tables de collection (risque résiduel 2)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Lecture de lignes hors limites</td>
+<td>RLS par <code>rls_scope</code> (<code>SET LOCAL ROLE gis_rls</code>, <code>core/app/features/rls.py:50</code>), RLS restrictive des limites géographiques</td>
+<td>Hors <code>rls_scope</code>, le code système lit en propriétaire</td>
+</tr>
+<tr>
+<td>A, R</td>
+<td>Effacement de l'audit</td>
+<td>trigger append-only (<code>core/alembic/versions/0120_audit_log_append_only_chain.py:37</code>) ; le runtime ne peut ni le désactiver ni le supprimer</td>
+<td><code>app.audit_maintenance</code> positionnable par le runtime (risque résiduel 8)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Secrets en clair</td>
+<td>coffre AES-GCM (<code>core/app/secrets/crypto.py:63</code>)</td>
+<td>Clé maître dans <code>.env</code></td>
+</tr>
+<tr>
+<td>DoS</td>
+<td>Requête interminable</td>
+<td><code>statement_timeout</code> au niveau du rôle, plafonds DuckDB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>U</td>
+<td>Connexion d'un rôle tiers</td>
+<td><code>REVOKE CONNECT FROM PUBLIC</code>, mots de passe par rôle (scram)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="risques-résiduels">Risques résiduels</h2>
+<ol>
+<li><strong>Multi-tenant non isolé en base</strong> : la RLS des tables de plateforme (migration 0330) retombe
+   sur le tenant de l'instance quand <code>app.tenant_id</code> n'est pas posé ; une instance dédiée par
+   organisation (D1, ADR 0037). Le multi-tenant réel exigerait de poser le tenant sur chaque
+   transaction et de retirer ce repli.</li>
+<li><strong>Runtime propriétaire des tables de collection</strong> : RLS forcée (REV-455) ; hors <code>rls_scope</code>,
+   import, export et <code>writer.collection</code> voient tout le tenant de l'instance, sans limite
+   géographique ni masquage de colonnes (ces deux gardes restent celles du scope).</li>
+<li><strong>Extensions : mode trusted sans sandbox</strong> : une extension isolée (défaut) tourne en iframe
+   (ADR 0031) ; une extension <code>trusted</code> s'exécute dans l'origine du shell (AUD-108, ADR 0013), sur
+   décision de l'opérateur. La CSP <code>script-src</code> est l'union des origines de tous les tenants.</li>
+<li><strong>Désactivation non instantanée</strong> : un jeton OIDC d'un compte désactivé reste accepté jusqu'au
+   tick suivant de la synchro (≤ ~60 s).</li>
+<li><strong>DAST</strong> : <code>scripts/ci/dast.sh</code> couvre les routes et la robustesse aux entrées en mode mock
+   (job <code>stack-smoke</code>) ; la validation des jetons OIDC est attaquée chaque nuit par
+   <code>scripts/ci/dast-oidc.sh</code> (jetons forgés puis schemathesis avec un vrai jeton Keycloak,
+   REV-457) ; Traefik et ses en-têtes ne sont dans aucune des deux passes.</li>
+<li>~~Admin du realm <code>master</code> sans OTP imposé~~ : fermé par S02 (REV-414) — action requise
+   CONFIGURE_TOTP sur <code>admin</code>, scripts par le client de service <code>geostudio-automation</code> ; reste
+   la console <code>/auth/admin</code> exposée selon l'entrée réseau.</li>
+<li>~~Enregistrement dynamique de clients (DCR) ouvert~~ : fermé par défaut par S04 (REV-415,
+   <code>deploy/keycloak/geostudio-realm.json:1487</code>). L'opt-in <code>KEYCLOAK_MCP_DCR_TRUSTED_HOSTS</code> le
+   rouvre : un client <code>client_credentials</code> anonyme obtient alors un jeton <code>/mcp</code> de compte de
+   service (<code>deploy/keycloak/README.md</code>) ; restent PKCE non imposé aux clients MCP enregistrés.</li>
+<li><strong><code>app.audit_maintenance</code> positionnable par le runtime</strong> (rétention, effacement RGPD) : un
+   attaquant maître du runtime peut réécrire l'audit dans sa transaction ; ancrage externe de la
+   chaîne différé (SEC-15) : REV-416.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

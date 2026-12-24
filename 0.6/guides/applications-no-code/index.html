@@ -14,7 +14,7 @@
         <link rel="prev" href="../importer-et-cartographier/">
       
       
-        <link rel="next" href="../pipelines/">
+        <link rel="next" href="../copilote-reponses-interactives/">
       
       
         
@@ -539,7 +539,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#creer" class="md-nav__link">
+  <a href="#créer" class="md-nav__link">
     <span class="md-ellipsis">
       
         Créer
@@ -561,7 +561,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#previsualiser-publier-exporter" class="md-nav__link">
+  <a href="#prévisualiser-publier-exporter" class="md-nav__link">
     <span class="md-ellipsis">
       
         Prévisualiser, publier, exporter
@@ -586,6 +586,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -634,6 +662,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -881,6 +965,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../mcp-outils/" class="md-nav__link">
         
   
@@ -1072,6 +1184,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1133,7 +1357,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#creer" class="md-nav__link">
+  <a href="#créer" class="md-nav__link">
     <span class="md-ellipsis">
       
         Créer
@@ -1155,7 +1379,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#previsualiser-publier-exporter" class="md-nav__link">
+  <a href="#prévisualiser-publier-exporter" class="md-nav__link">
     <span class="md-ellipsis">
       
         Prévisualiser, publier, exporter
@@ -1200,8 +1424,9 @@
 <p>Apps et dashboards partagent <strong>un seul moteur</strong> : une configuration déclarative
 (JSON schématisé) rendue en mode édition, aperçu ou exécution. Rien n'est caché
 hors de cette configuration — c'est ce qui permet aussi de la générer par un
-agent (<a href="../mcp/">MCP</a>) ou le copilote du builder.</p>
-<h2 id="creer">Créer</h2>
+agent (<a href="../mcp/">MCP</a>) ou le copilote du builder, qui peut aussi répondre par une
+<a href="../copilote-reponses-interactives/">carte interactive</a> à insérer dans l'app.</p>
+<h2 id="créer">Créer</h2>
 <p><strong>Nouveau → App</strong> (ou Dashboard, Site). Le builder s'ouvre sur un canevas en
 grille responsive (réglage par point de rupture).</p>
 <h2 id="les-briques">Les briques</h2>
@@ -1231,7 +1456,7 @@ grille responsive (réglage par point de rupture).</p>
   datasets liés (lien spatial ou clé).</li>
 <li><strong>Thèmes</strong>, annuler/rétablir (50 niveaux), historique de versions.</li>
 </ul>
-<h2 id="previsualiser-publier-exporter">Prévisualiser, publier, exporter</h2>
+<h2 id="prévisualiser-publier-exporter">Prévisualiser, publier, exporter</h2>
 <ul>
 <li><strong>Aperçu</strong> : même rendu que l'exécution, sans enregistrer.</li>
 <li><strong>Enregistrer</strong> puis partager/publier depuis le catalogue (garde anti-écrasement

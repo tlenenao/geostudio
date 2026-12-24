@@ -1,0 +1,3305 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../modele-de-menace/">
+      
+      
+        <link rel="next" href="../authentification-et-sessions/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../../en/securite/asvs-l2/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Matrice ASVS niveau 2 - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#matrice-owasp-asvs-500-niveau-2--geostudio-10" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Matrice ASVS niveau 2
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/securite/asvs-l2/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v1--encoding-and-sanitization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V1 — Encoding and Sanitization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2--validation-and-business-logic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V2 — Validation and Business Logic
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v3--web-frontend-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V3 — Web Frontend Security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v4--api-and-web-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V4 — API and Web Service
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v5--file-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V5 — File Handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v6--authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V6 — Authentication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v7--session-management" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V7 — Session Management
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v8--authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V8 — Authorization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v9--self-contained-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V9 — Self-contained Tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v10--oauth-and-oidc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V10 — OAuth and OIDC
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v11--cryptography" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V11 — Cryptography
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v12--secure-communication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V12 — Secure Communication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v13--configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V13 — Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v14--data-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V14 — Data Protection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v15--secure-coding-and-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V15 — Secure Coding and Architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v16--security-logging-and-error-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V16 — Security Logging and Error Handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v17--webrtc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V17 — WebRTC
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décompte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décompte
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v1--encoding-and-sanitization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V1 — Encoding and Sanitization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2--validation-and-business-logic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V2 — Validation and Business Logic
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v3--web-frontend-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V3 — Web Frontend Security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v4--api-and-web-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V4 — API and Web Service
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v5--file-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V5 — File Handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v6--authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V6 — Authentication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v7--session-management" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V7 — Session Management
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v8--authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V8 — Authorization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v9--self-contained-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V9 — Self-contained Tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v10--oauth-and-oidc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V10 — OAuth and OIDC
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v11--cryptography" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V11 — Cryptography
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v12--secure-communication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V12 — Secure Communication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v13--configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V13 — Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v14--data-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V14 — Data Protection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v15--secure-coding-and-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V15 — Secure Coding and Architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v16--security-logging-and-error-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V16 — Security Logging and Error Handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v17--webrtc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V17 — WebRTC
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#décompte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Décompte
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="matrice-owasp-asvs-500-niveau-2--geostudio-10">Matrice OWASP ASVS 5.0.0 niveau 2 — GeoStudio (1.0)</h1>
+<ul>
+<li><strong>Référentiel</strong> : OWASP ASVS 5.0.0, exigences de niveau 1 et 2 (253), liste extraite de la release
+  officielle (<code>docs/securite/asvs-5.0.0-l2-ids.txt</code>, empreinte sha256 du fichier source en tête).</li>
+<li><strong>Date</strong> : 2026-12-07. <strong>Sécurité auto-évaluée</strong> (décision D10) : aucun audit externe.</li>
+<li><strong>Méthode</strong> : lecture du code et de la configuration livrée (realm Keycloak, compose, Helm), tests
+  automatisés, DAST (<code>scripts/ci/dast.sh</code>) ; carte des surfaces dans le modèle de menace
+  (<code>docs/securite/modele-de-menace.md</code>).</li>
+<li><strong>Statuts</strong> : <code>conforme</code> (preuve citée), <code>partiel</code> (preuve + écart suivi), <code>non conforme</code> (écart suivi),
+  <code>non applicable</code> (justification). Tout écart renvoie à une entrée <code>REV-nnn</code> de
+  <code>docs/revue/2026-09-04-backlog.md</code> ou à un jalon (<code>v0.5</code>, <code>v0.6</code>, <code>post-1.0</code>).</li>
+<li><strong>Exigences relevant de Keycloak</strong> : le cœur ne voit jamais de mot de passe ; les chapitres V6, V7 et V10
+  évaluent la configuration livrée (<code>deploy/keycloak/geostudio-realm.json</code>, <code>scripts/lib/common.sh</code>).
+  « Comportement natif de Keycloak 26 » signale un comportement du produit non testé dans ce dépôt.</li>
+<li>Les numéros de ligne citent l'état du code au 2026-12-07 ; <code>core/tests/test_security_docs.py</code> vérifie
+  que chaque exigence figure une fois, que chaque fichier et chaque ligne cités existent, que chaque
+  <code>REV-nnn</code> cité est une entrée du backlog, que chaque écart est suivi et que le décompte est juste.</li>
+</ul>
+<h2 id="v1--encoding-and-sanitization">V1 — Encoding and Sanitization</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1.1.1</td>
+<td>partiel</td>
+<td>Décodage laissé à Starlette et pydantic (une passe) ; neutralisation des formules retirée une seule fois à l'import (<code>core/app/ingestion/parsers/text.py:156</code>) ; le repli silencieux de _decode_text a disparu avec les op Azure Queue retirées ; aucune règle de forme canonique n'est écrite (post-1.0)</td>
+</tr>
+<tr>
+<td>V1.1.2</td>
+<td>conforme</td>
+<td>Échappement au moment de produire la sortie : XML par escape et quoteattr (<code>core/app/ows/wfs.py:53</code>), HTML par html.escape juste avant l'assemblage (<code>core/app/public/routes.py:66</code>) ; côté shell, DOMPurify passe en dernier (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:31</code>) et React échappe le reste</td>
+</tr>
+<tr>
+<td>V1.2.1</td>
+<td>conforme</td>
+<td>Échappement selon le contexte : HTML et attributs (<code>core/app/public/routes.py:66</code>), XML (<code>core/app/ows/wfs.py:53</code>), en-tête Content-Disposition avec nom assaini et filename* RFC 6266 (<code>core/app/attachments/routes.py:126</code>), Content-Type validé par fullmatch (<code>core/app/attachments/routes.py:117</code>)</td>
+</tr>
+<tr>
+<td>V1.2.2</td>
+<td>conforme</td>
+<td>Schémas d'URL sur liste blanche (http, https, mailto : <code>shell/src/builder/widgets/hero.tsx:8</code>, appliquée en <code>shell/src/builder/widgets/index.tsx:192</code>) ; sources de carte limitées à https? ou chemin relatif (<code>shell/src/map/mapLibreStyle.ts:96</code>) ; chemin canonique encodé par quote (<code>core/app/public/routes.py:68</code>) ; liens markdown filtrés par DOMPurify</td>
+</tr>
+<tr>
+<td>V1.2.3</td>
+<td>conforme</td>
+<td>Aucun JavaScript généré avec des données ; JSON produit par pydantic ou json.dumps (<code>core/app/appexport/bundler.py:44</code>) ; Swagger servi sans donnée utilisateur (<code>core/app/main.py:108</code>)</td>
+</tr>
+<tr>
+<td>V1.2.4</td>
+<td>conforme</td>
+<td>Valeurs en paramètres liés et identifiants quotés par dialecte (<code>core/app/sql_ident.py:34</code>, <code>core/app/sql_ident.py:40</code>) ; CQL2 compilé en SQL paramétré (<code>core/app/features/cql2.py:170</code>) ; INSERT paramétrés (<code>core/app/features/repository.py:523</code>) ; SQL analyste en bac à sable DuckDB (<code>core/app/analytics/sql_sandbox.py:204</code>) ; <code>core/tests/test_sql_ident.py</code></td>
+</tr>
+<tr>
+<td>V1.2.5</td>
+<td>non applicable</td>
+<td>Le cœur n'appelle jamais le système d'exploitation (ni subprocess, ni os.system, ni Popen dans core/app) ; GDAL est appelé en bibliothèque (pyogrio) sur un fichier temporaire au suffixe tiré d'une liste fermée (<code>core/app/ingestion/parsers/archive.py:102</code>)</td>
+</tr>
+<tr>
+<td>V1.2.6</td>
+<td>non applicable</td>
+<td>Pas de LDAP : authentification déléguée à Keycloak, sans fédération LDAP dans le realm livré (<code>deploy/keycloak/geostudio-realm.json</code>)</td>
+</tr>
+<tr>
+<td>V1.2.7</td>
+<td>non applicable</td>
+<td>Aucune requête XPath exécutée : les expressions XPath des XLSForm sont traduites en CEL, jamais évaluées (<code>core/app/xlsform/parser.py:247</code>)</td>
+</tr>
+<tr>
+<td>V1.2.8</td>
+<td>non applicable</td>
+<td>Aucun moteur LaTeX : ni dépendance dans <code>core/pyproject.toml</code>, ni appel dans core/app</td>
+</tr>
+<tr>
+<td>V1.2.9</td>
+<td>conforme</td>
+<td>Données insérées dans une regex passées par re.escape (<code>core/app/collections/domains.py:131</code>, <code>core/app/raster/routes.py:140</code>, <code>core/app/terrain3d/routes.py:118</code>) ; motifs de pipeline voulus par leur auteur, évalués par DuckDB avec apostrophe doublée (<code>core/app/pipelines/compiler.py:599</code>)</td>
+</tr>
+<tr>
+<td>V1.3.1</td>
+<td>conforme</td>
+<td>Markdown d'auteur rendu par marked puis DOMPurify.sanitize, point de passage unique (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:20</code>), seuls consommateurs <code>shell/src/builder/widgets/richSection.tsx:43</code> et <code>shell/src/map/MapPopup.tsx:116</code></td>
+</tr>
+<tr>
+<td>V1.3.2</td>
+<td>conforme</td>
+<td>Ni eval ni exec dans core/app et shell/src ; expressions utilisateur en CEL non Turing-complet (<code>core/app/features/cel_rules.py:26</code>, <code>shell/src/map/popupTemplate.ts:2</code>) ; SQL analyste en bac à sable DuckDB verrouillé (<code>core/app/analytics/sql_sandbox.py:204</code>)</td>
+</tr>
+<tr>
+<td>V1.3.3</td>
+<td>conforme</td>
+<td>Formules CSV et XLSX neutralisées (<code>core/app/cell_safety.py:16</code>, appliqué en <code>core/app/analytics/export.py:96</code>), noms de fichiers ramenés à un alphabet sûr et tronqués (<code>core/app/attachments/routes.py:99</code>), filtre CQL2 borné en longueur (<code>core/app/features/cql2.py:91</code>)</td>
+</tr>
+<tr>
+<td>V1.3.4</td>
+<td>conforme</td>
+<td>SVG d'icônes analysés par defusedxml, filtrés par liste blanche et resérialisés (<code>core/app/mapicons/svg.py:36</code>, <code>core/app/mapicons/svg.py:290</code>, <code>core/tests/test_mapicons_svg.py</code>) ; les vignettes d'item n'acceptent que JPEG, PNG, GIF ou WebP reconnus par leurs octets, SVG refusé (<code>core/app/items/routes.py:199</code>), et les deux routes de lecture les servent avec nosniff et une CSP sandbox (<code>core/app/items/routes.py:230</code>, <code>core/app/public/routes.py:264</code>)</td>
+</tr>
+<tr>
+<td>V1.3.5</td>
+<td>conforme</td>
+<td>Markdown assaini par DOMPurify (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:22</code>), valeurs échappées puis insérées à la place de jetons (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:30</code>) ; aucun CSS, XSL ou BBCode utilisateur ; couleur de thème contrainte par regex (<code>shell/src/builder/theme.ts:105</code>)</td>
+</tr>
+<tr>
+<td>V1.3.6</td>
+<td>partiel</td>
+<td>Garde d'egress unique (<code>core/app/egress_guard.py:55</code>) : http et https seulement, IP internes bloquées, IP validée épinglée (<code>core/app/net_pin.py</code>) ; <code>core/tests/test_egress_guard.py</code>, <code>core/tests/test_egress_dns_pinning.py</code> ; ports limités à 80/443 (<code>core/app/egress_guard.py:93</code>, <code>core/app/settings.py:252</code>) et allowlist d'instance (<code>core/app/settings.py:253</code>) ; listes blanches des domaines à URL utilisateur vides par défaut, choix documenté (REV-437)</td>
+</tr>
+<tr>
+<td>V1.3.7</td>
+<td>conforme</td>
+<td>Aucun moteur de gabarits serveur (ni Jinja ni string.Template) ; gabarits de courriel constants (<code>core/app/i18n_core.py:185</code>) ; gabarits de popup évalués en CEL côté client avec valeurs échappées (<code>shell/src/map/popupTemplate.ts:14</code>) ; le gabarit d'alerte écrit par l'utilisateur est désormais validé strictement, seuls les noms de champs simples connus sont substitués (<code>core/app/configs/schemas.py:601</code>, correctif REV-444), longueur bornée à 2000 à l'écriture (REV-449)</td>
+</tr>
+<tr>
+<td>V1.3.8</td>
+<td>non applicable</td>
+<td>Pas de Java ni de JNDI dans le code applicatif : le cœur est en Python et FastAPI, Keycloak est utilisé tel quel</td>
+</tr>
+<tr>
+<td>V1.3.9</td>
+<td>non applicable</td>
+<td>Pas de memcache : aucune dépendance memcache dans <code>core/pyproject.toml</code>, cache de tuiles en mémoire du process</td>
+</tr>
+<tr>
+<td>V1.3.10</td>
+<td>conforme</td>
+<td>messageTemplate d'alerte rendu par une substitution de champs nommés, jamais str.format : spécification de format, conversion, accès d'attribut ou d'index refusés avant toute allocation, à la validation comme au rendu (<code>core/app/configs/schemas.py:601</code>, <code>core/app/alerts/jobs.py:278</code>) ; refus en 422 y compris pour un Lecteur (<code>core/tests/test_alert_config_schema.py</code>, <code>core/tests/test_configs_privilege_guard.py:536</code>)</td>
+</tr>
+<tr>
+<td>V1.3.11</td>
+<td>partiel</td>
+<td>EmailMessage refuse CR et LF dans les en-têtes (<code>core/app/alerts/notify.py:118</code>) ; le writer de pipeline valide le destinataire par regex et liste de domaines (<code>core/app/pipelines/ops/messaging.py:345</code>) ; AlertChannelEmail.to est une chaîne libre sans validation (<code>core/app/configs/schemas.py:588</code>) (REV-445)</td>
+</tr>
+<tr>
+<td>V1.4.1</td>
+<td>non applicable</td>
+<td>Langages à mémoire sûre (Python, TypeScript) ; aucun code natif propre au dépôt</td>
+</tr>
+<tr>
+<td>V1.4.2</td>
+<td>conforme</td>
+<td>Entiers Python sans débordement ; bornes vérifiées aux frontières : int8 PostgreSQL (<code>core/app/features/repository.py:83</code>), produit largeur × hauteur WMS (<code>core/app/ows/wms_routes.py:314</code>), taille de présignature (<code>core/app/ingestion/schemas.py:11</code>), matrice de routage (<code>core/app/routing/client.py:319</code>)</td>
+</tr>
+<tr>
+<td>V1.4.3</td>
+<td>non applicable</td>
+<td>Mémoire gérée par ramasse-miettes (Python, JavaScript) ; aucun pointeur manipulé par le code du dépôt</td>
+</tr>
+<tr>
+<td>V1.5.1</td>
+<td>conforme</td>
+<td>defusedxml pour l'XML générique (<code>core/app/ingestion/parsers/xml_generic.py:44</code>), les GetCapabilities (<code>core/app/harvest/connectors/ows.py:12</code>) et les SVG (<code>core/app/mapicons/svg.py:32</code>) ; le XML Azure Queue (ElementTree) a disparu avec les op Azure Queue retirées ; KML et GML lus par GDAL : une entité externe n'est jamais résolue, à l'import comme à l'inspection (<code>core/tests/test_ingestion_xxe.py</code>)</td>
+</tr>
+<tr>
+<td>V1.5.2</td>
+<td>conforme</td>
+<td>Ni pickle, ni marshal, ni yaml.load, ni shelve dans core/app ; entrées JSON validées par pydantic avec unions à discriminateur fermées (<code>core/app/configs/schemas.py:592</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v2--validation-and-business-logic">V2 — Validation and Business Logic</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V2.1.1</td>
+<td>conforme</td>
+<td>Structures attendues définies par pydantic et publiées par OpenAPI (<code>core/app/ingestion/schemas.py:7</code>), entités validées contre le schéma de leur table à un point d'entrée unique (<code>core/app/features/validation.py:92</code>) ; règles rassemblées dans <code>docs/guides/limites-et-validation.md</code></td>
+</tr>
+<tr>
+<td>V2.1.2</td>
+<td>conforme</td>
+<td>Cohérences croisées : validateurs de modèle (<code>core/app/configs/schemas.py:204</code>), domaines et sous-types (<code>core/app/collections/domains.py:57</code>), règles CEL (<code>core/app/features/cel_rules.py:62</code>), If-Match ; documentées dans <code>docs/guides/limites-et-validation.md</code></td>
+</tr>
+<tr>
+<td>V2.1.3</td>
+<td>conforme</td>
+<td>Limites par utilisateur (budgets du limiteur, <code>core/app/ratelimit/limiter.py:102</code>), par tenant (quotas, <code>core/app/quotas/service.py:264</code>) et d'instance (<code>core/app/settings.py:189</code>) documentées dans <code>docs/guides/limites-et-validation.md</code>, valeurs relues par <code>core/tests/test_asvs_documents.py</code></td>
+</tr>
+<tr>
+<td>V2.2.1</td>
+<td>conforme</td>
+<td>Validation positive répandue (bornes et motifs, <code>core/app/routing/routes.py:49</code> ; Literal, <code>core/app/ingestion/schemas.py:27</code>) ; tout corps de requête JSON hérite de <code>core/app/input_model.py</code> (champs inconnus refusés, chaînes bornées, maxLength publié), gardé par <code>core/tests/test_strict_input_schemas.py</code> ; documents de config : clés inconnues refusées et chaînes d'alerte bornées à l'écriture (REV-449 fermé)</td>
+</tr>
+<tr>
+<td>V2.2.2</td>
+<td>conforme</td>
+<td>Le serveur revalide toute écriture : validate_for_write (<code>core/app/features/validation.py:92</code>), réappliqué à la modération (<code>core/app/public_submit/routes.py:548</code>), contrôle des relations (<code>core/app/relations/service.py:370</code>)</td>
+</tr>
+<tr>
+<td>V2.2.3</td>
+<td>conforme</td>
+<td>Combinaisons vérifiées : bbox min et max (<code>core/app/items/routes.py:78</code>), sources × cibles bornées (<code>core/app/routing/client.py:319</code>), requête d'alerte scalaire unique (<code>core/app/configs/schemas.py:645</code>), règles CEL inter-attributs (<code>core/app/features/cel_rules.py:62</code>)</td>
+</tr>
+<tr>
+<td>V2.3.1</td>
+<td>conforme</td>
+<td>Étapes enchaînées dans l'ordre : confirmation de pièce jointe exigeant la clé émise par le présigné (<code>core/app/attachments/routes.py:303</code>), clé d'import à usage unique (<code>core/app/ingestion/routes.py:226</code>), défi de preuve de travail émis avant la soumission (<code>core/app/public_submit/routes.py:129</code>), modération seulement sur l'état pending (<code>core/app/public_submit/routes.py:545</code>)</td>
+</tr>
+<tr>
+<td>V2.3.2</td>
+<td>partiel</td>
+<td>Limites appliquées et documentées (<code>docs/guides/limites-et-validation.md</code>, <code>core/app/routing/client.py:29</code>, quotas <code>core/app/quotas/service.py:264</code>) ; CORE_QUOTAS_ENABLED reste faux par défaut (<code>core/app/settings.py:143</code>), choix justifié par l'instance dédiée et en attente de validation (REV-447)</td>
+</tr>
+<tr>
+<td>V2.3.3</td>
+<td>conforme</td>
+<td>Une transaction par requête, commit unique et rollback complet sur exception (<code>core/app/db.py:111</code>) ; effets S3 compensés au refus de quota (<code>core/app/quotas/service.py:301</code>)</td>
+</tr>
+<tr>
+<td>V2.3.4</td>
+<td>conforme</td>
+<td>Verrous consultatifs sur « compter puis insérer » des quotas (<code>core/app/quotas/service.py:247</code>) et des runs de pipeline (<code>core/app/pipelines/repository.py:96</code>) ; SELECT FOR UPDATE sur la modération (<code>core/app/public_submit/routes.py:457</code>) et le rollback de config (<code>core/app/configs/repository.py:277</code>)</td>
+</tr>
+<tr>
+<td>V2.4.1</td>
+<td>conforme</td>
+<td>Limiteur du cœur à budgets par groupe de coût (sql, llm, jobs, geocode, public-submit…) (<code>core/app/ratelimit/limiter.py:96</code>) à backend Postgres partagé ; limiteur Traefik par IP (<code>docker-compose.prod.yml:186</code>) ; preuve de travail sur la soumission anonyme (<code>core/app/collect/pow.py:49</code>) ; <code>core/tests/test_ratelimit_budgets.py</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="v3--web-frontend-security">V3 — Web Frontend Security</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V3.2.1</td>
+<td>conforme</td>
+<td>Pièces jointes servies en Content-Disposition attachment avec nosniff (<code>core/app/attachments/routes.py:454</code>, en-tête construit en <code>core/app/attachments/routes.py:138</code>) ; vignettes publiques en CSP default-src 'none' et sandbox (<code>core/app/public/routes.py:263</code>) ; liens présignés S3 en ResponseContentDisposition attachment (<code>core/app/ingestion/storage.py:141</code>)</td>
+</tr>
+<tr>
+<td>V3.2.2</td>
+<td>conforme</td>
+<td>React échappe par défaut ; les deux seuls dangerouslySetInnerHTML (<code>shell/src/builder/widgets/richSection.tsx:47</code>, <code>shell/src/map/MapPopup.tsx:116</code>) reçoivent du HTML passé par DOMPurify (<code>shell/src/builder/widgets/sanitizeMarkdown.ts:20</code>)</td>
+</tr>
+<tr>
+<td>V3.3.1</td>
+<td>partiel</td>
+<td>Cookie __Host-gs_admin_session Secure, HttpOnly, SameSite=Strict (<code>core/app/admin_tools/routes.py:41</code>, <code>core/app/admin_tools/routes.py:88</code>) ; cookies Keycloak non réglés dans le dépôt (post-1.0)</td>
+</tr>
+<tr>
+<td>V3.3.2</td>
+<td>conforme</td>
+<td>SameSite strict sur le seul cookie posé par le cœur (<code>core/app/admin_tools/routes.py:83</code>) ; le reste de l'API s'authentifie par Bearer, sans cookie</td>
+</tr>
+<tr>
+<td>V3.3.3</td>
+<td>conforme</td>
+<td>Préfixe __Host- et Path=/ sur le cookie de session admin (<code>core/app/admin_tools/routes.py:41</code>, <code>core/app/admin_tools/routes.py:88</code>), l'ancien nom sans préfixe est ignoré par verify (REV-433)</td>
+</tr>
+<tr>
+<td>V3.3.4</td>
+<td>conforme</td>
+<td>httponly (<code>core/app/admin_tools/routes.py:81</code>) et jeton de session transmis par Set-Cookie seulement (<code>core/app/admin_tools/routes.py:77</code>), distinct du jeton de lancement de 60 s</td>
+</tr>
+<tr>
+<td>V3.4.1</td>
+<td>conforme</td>
+<td>HSTS un an avec stsIncludeSubdomains (<code>docker-compose.prod.yml:177</code>, <code>docker-compose.prod.yml:317</code>), routeur minio-s3 sous security-headers (<code>docker-compose.prod.yml:40</code>) ; en Helm, nginx du shell (<code>deploy/helm/geostudio/templates/shell-headers.yaml:23</code>) et le cœur lui-même derrière TLS (<code>core/app/bootstrap/security_headers.py:21</code>) (REV-432)</td>
+</tr>
+<tr>
+<td>V3.4.2</td>
+<td>conforme</td>
+<td>CORS complet accordé aux seules origines listées (<code>core/app/bootstrap/middleware.py:99</code>, <code>core/app/bootstrap/middleware.py:107</code>) ; * réservé aux GET et agrégats anonymes de l'export connecté, sans Authorization autorisé (<code>core/app/bootstrap/middleware.py:222</code>) ; production sans origine CORS (<code>docker-compose.prod.yml:140</code>) ; <code>core/tests/test_appexport_cors.py</code>, <code>core/tests/test_dev_cors.py</code></td>
+</tr>
+<tr>
+<td>V3.4.3</td>
+<td>conforme</td>
+<td>CSP globale avec object-src 'none', base-uri 'none' et allowlist (<code>core/app/security/traefik_render.py:55</code>) ; Grafana pose sa propre CSP (<code>docker-compose.yml:1101</code>) ; CSP Helm avec base-uri 'none' (<code>deploy/helm/geostudio/values.yaml:239</code>) et imposée par défaut (<code>deploy/helm/geostudio/templates/shell-headers.yaml:12</code>) (REV-432)</td>
+</tr>
+<tr>
+<td>V3.4.4</td>
+<td>conforme</td>
+<td>contentTypeNosniff sur les routeurs Traefik dont minio-s3 (<code>docker-compose.prod.yml:40</code>), dans nginx (<code>shell/nginx-security-headers.conf:1</code>) et posé par le cœur lui-même pour l'Ingress Helm (<code>core/app/bootstrap/security_headers.py:16</code>) (REV-432)</td>
+</tr>
+<tr>
+<td>V3.4.5</td>
+<td>conforme</td>
+<td>Referrer-Policy strict-origin-when-cross-origin en compose (<code>docker-compose.prod.yml:172</code>), nginx (<code>shell/nginx-security-headers.conf:2</code>) et Helm (<code>deploy/helm/geostudio/templates/shell-headers.yaml:20</code>)</td>
+</tr>
+<tr>
+<td>V3.4.6</td>
+<td>partiel</td>
+<td>frame-ancestors 'self' dans csp-dynamic (<code>core/app/security/traefik_render.py:57</code>), aussi sur mcp-discovery (<code>docker-compose.prod.yml:173</code>), et 'none' en Helm (<code>deploy/helm/geostudio/templates/shell-headers.yaml:34</code>), /embed exempté volontairement ; Grafana et minio-s3 refusent l'encadrement par X-Frame-Options seulement, sans frame-ancestors (post-1.0)</td>
+</tr>
+<tr>
+<td>V3.5.1</td>
+<td>conforme</td>
+<td>API authentifiée par l'en-tête Authorization (<code>core/app/auth/dependency.py:239</code>), non CORS-safelisted : toute requête cross-origin authentifiée passe par un préflight ; le seul cookie est en SameSite strict (<code>core/app/admin_tools/routes.py:83</code>)</td>
+</tr>
+<tr>
+<td>V3.5.2</td>
+<td>conforme</td>
+<td>Sans en-tête Authorization (<code>core/app/auth/dependency.py:243</code>), aucune requête simple n'atteint une fonction authentifiée ; le préflight * n'autorise que Content-Type (<code>core/app/bootstrap/middleware.py:232</code>)</td>
+</tr>
+<tr>
+<td>V3.5.3</td>
+<td>conforme</td>
+<td>Écritures en POST, PUT, PATCH ou DELETE ; les GET qui écrivent se limitent à l'audit des lectures (export RGPD, <code>core/app/compliance/routes.py:299</code>) sous Bearer ; le GET de bootstrap admin exige un jeton de lancement signé de 60 s (<code>core/app/admin_tools/routes.py:67</code>)</td>
+</tr>
+<tr>
+<td>V3.5.4</td>
+<td>partiel</td>
+<td>En compose de production, shell, cœur (<code>docker-compose.prod.yml:155</code>), Keycloak et sa console (<code>docker-compose.prod.yml:86</code>) et Grafana (<code>docker-compose.prod.yml:122</code>) partagent un hôte, seul S3 a le sien (<code>docker-compose.prod.yml:36</code>) ; extensions isolées en iframe (ADR 0031) mais mode trusted in-DOM possible, réservé à l'opérateur (<code>docs/securite/modele-de-menace.md:185</code>) ; hôtes distincts : post-1.0</td>
+</tr>
+<tr>
+<td>V3.5.5</td>
+<td>conforme</td>
+<td>Aucun écouteur message sur window dans le shell ; seul le service worker écoute (<code>shell/sw/sw.template.js:92</code>), joignable par des clients de même origine, et ignore tout type autre que SKIP_WAITING (<code>shell/sw/sw.template.js:93</code>)</td>
+</tr>
+<tr>
+<td>V3.7.1</td>
+<td>conforme</td>
+<td>Shell React 19 et Vite (<code>shell/package.json:83</code>), modules ES seulement (<code>shell/index.html:14</code>), aucun greffon (Flash, applet, ActiveX)</td>
+</tr>
+<tr>
+<td>V3.7.2</td>
+<td>conforme</td>
+<td>returnTo n'accepte qu'un chemin interne (<code>shell/src/auth/returnTo.ts:15</code>, <code>shell/src/auth/returnTo.test.ts</code>) ; la redirection admin vise des chemins figés de la passerelle (<code>core/app/admin_tools/routes.py:76</code>) ; redirectUris Keycloak explicites par hôte (<code>deploy/keycloak/geostudio-realm.json:708</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v4--api-and-web-service">V4 — API and Web Service</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V4.1.1</td>
+<td>partiel</td>
+<td>Starlette ajoute charset utf-8 aux types text/*, mais les réponses XML partent en application/xml sans charset (<code>core/app/records/routes.py:195</code>, <code>core/app/public/routes.py:151</code>), de même que le SLD (<code>core/app/styles/routes.py:37</code>) (REV-435)</td>
+</tr>
+<tr>
+<td>V4.1.2</td>
+<td>conforme</td>
+<td>En mode acme, :80 ne redirige que le shell (<code>deploy/ingress/acme.yml:37</code>) ; /api (dont /mcp), /.well-known et le S3 public n'ont aucun routeur en clair (404), vérifié contre traefik v3.7.13 (REV-434)</td>
+</tr>
+<tr>
+<td>V4.1.3</td>
+<td>conforme</td>
+<td>Le cœur n'honore X-Forwarded-For que depuis CORE_TRUSTED_PROXIES (<code>core/app/bootstrap/middleware.py:253</code>, défaut en <code>core/app/settings.py:89</code>) ; en mode proxy, Traefik n'accepte les en-têtes transférés que depuis TRUSTED_PROXY_IPS (<code>deploy/ingress/proxy.yml:16</code>) ; en modes acme et tailscale, Traefik remplace les X-Forwarded-* du client</td>
+</tr>
+<tr>
+<td>V4.2.1</td>
+<td>partiel</td>
+<td>Délimitation des messages HTTP par le comportement natif de Traefik v3 (<code>docker-compose.yml:1263</code>), d'uvicorn et de nginx, sans réglage ni test de désynchronisation ; Traefik hors du job de fumée (<code>docs/securite/modele-de-menace.md:191</code>) (REV-436)</td>
+</tr>
+<tr>
+<td>V4.3.1</td>
+<td>non applicable</td>
+<td>Pas de GraphQL dans l'API : toutes les routes sont REST sous /v1 (<code>core/app/bootstrap/wiring.py:91</code>)</td>
+</tr>
+<tr>
+<td>V4.3.2</td>
+<td>non applicable</td>
+<td>Pas de GraphQL, donc pas d'introspection GraphQL à désactiver (<code>core/app/bootstrap/wiring.py:91</code>)</td>
+</tr>
+<tr>
+<td>V4.4.1</td>
+<td>non applicable</td>
+<td>Pas de WebSocket : le temps réel passe par SSE (<code>core/app/notifications/routes.py:85</code>)</td>
+</tr>
+<tr>
+<td>V4.4.2</td>
+<td>non applicable</td>
+<td>Pas de WebSocket, seulement du SSE (<code>core/app/notifications/routes.py:85</code>)</td>
+</tr>
+<tr>
+<td>V4.4.3</td>
+<td>non applicable</td>
+<td>Pas de WebSocket : le flux SSE utilise la session standard, Bearer et get_current_user (<code>core/app/notifications/routes.py:74</code>)</td>
+</tr>
+<tr>
+<td>V4.4.4</td>
+<td>non applicable</td>
+<td>Pas de WebSocket : le SSE est ouvert par fetch avec l'en-tête Authorization (<code>shell/src/api/domains/notifications.ts:55</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v5--file-handling">V5 — File Handling</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V5.1.1</td>
+<td>conforme</td>
+<td><code>docs/guides/televersements.md</code> : formats, contrôle du type, tailles compressée et décompressée et conduite face à un fichier refusé pour l'import, les pièces jointes, la soumission publique, les vignettes, les icônes, les tilesets 3D, le raster, le terrain et XLSForm ; plafonds relus par <code>core/tests/test_asvs_documents.py</code></td>
+</tr>
+<tr>
+<td>V5.2.1</td>
+<td>conforme</td>
+<td>Tailles plafonnées, signées dans l'URL présignée et revérifiées après envoi : pièces jointes 25 Mio (<code>core/app/attachments/routes.py:64</code>, <code>core/app/attachments/routes.py:317</code>), imports 512 Mio par défaut (<code>core/app/ingestion/routes.py:99</code>), vignettes 2 Mio (<code>core/app/items/routes.py:194</code>), corps de requête par route (<code>core/app/bootstrap/middleware.py:156</code>) ; archives bornées avant analyse (<code>core/app/ingestion/parsers/archive.py:57</code>) ; l'inspection d'un import copie l'objet sur disque par blocs, JSON Lines lu par une tête bornée (<code>core/app/ingestion/routes.py:127</code>, <code>core/app/ingestion/routes.py:131</code>)</td>
+</tr>
+<tr>
+<td>V5.2.2</td>
+<td>conforme</td>
+<td>Imports vérifiés par signature (GPKG, FGB), VRT refusé (<code>core/app/ingestion/parsers/archive.py:40</code>) ; pièces jointes typées par octets magiques (<code>core/app/attachments/routes.py:327</code>) ; un champ file non reconnu ne garde jamais un type déclaré actif (HTML, SVG, XML, script), ramené à octet-stream (<code>core/app/attachments/routes.py:334</code>, <code>core/app/upload_sniff.py:86</code>) ; vignettes typées par leurs octets (<code>core/app/items/routes.py:199</code>)</td>
+</tr>
+<tr>
+<td>V5.2.3</td>
+<td>conforme</td>
+<td>Tout conteneur zip d'import (zip, KMZ, XLSX) borné avant extraction ou analyse, à l'inspection comme à l'import : 10 000 membres, 2 Gio décompressés, ratio 200 au-delà de 16 Mio (<code>core/app/ingestion/parsers/archive.py:57</code>, <code>core/app/ingestion/parsers/archive.py:66</code>, correctif REV-450, <code>core/tests/test_ingestion_parsers.py</code>) ; XLSForm (<code>core/app/xlsform/parser.py:388</code>) ; tilesets 3D bornés en entrées et tailles (<code>core/app/tileset3d/storage.py:90</code>)</td>
+</tr>
+<tr>
+<td>V5.3.1</td>
+<td>conforme</td>
+<td>Fichiers stockés en S3 sous une clé générée (<code>core/app/attachments/routes.py:243</code>), jamais dans un répertoire web exécutable ; relus en attachment avec nosniff (<code>core/app/attachments/routes.py:455</code>) ou CSP sandbox pour les vignettes publiques (<code>core/app/public/routes.py:264</code>)</td>
+</tr>
+<tr>
+<td>V5.3.2</td>
+<td>conforme</td>
+<td>Clés générées (UUID + nom assaini, <code>core/app/attachments/routes.py:240</code>, <code>core/app/mapicons/routes.py:170</code>) ; clé d'import vérifiée (préfixe du tenant, pas de .., <code>core/app/ingestion/routes.py:83</code>) ; suffixe temporaire d'une liste fermée (<code>core/app/ingestion/parsers/archive.py:102</code>) ; noms d'entrée dangereux refusés dans les tilesets (<code>core/app/tileset3d/storage.py:97</code>)</td>
+</tr>
+<tr>
+<td>V5.4.1</td>
+<td>conforme</td>
+<td>Nom servi toujours fixé par le serveur : pièce jointe assainie avec filename* (<code>core/app/attachments/routes.py:456</code>), exports en slug ASCII horodaté (<code>core/app/analytics/export.py:82</code>), icônes nommées d'après la clé assainie (<code>core/app/mapicons/routes.py:285</code>)</td>
+</tr>
+<tr>
+<td>V5.4.2</td>
+<td>conforme</td>
+<td>Repli ASCII sans guillemet possible plus filename* percent-encodé selon la RFC 6266 (<code>core/app/attachments/routes.py:126</code>) ; slugs d'export en [a-z0-9-] (<code>core/app/analytics/export.py:84</code>)</td>
+</tr>
+<tr>
+<td>V5.4.3</td>
+<td>partiel</td>
+<td>Analyse ClamAV optionnelle (profil compose « antivirus », CORE_CLAMAV_ADDRESS, ADR 0045) des pièces jointes, soumissions publiques, vignettes, icônes, formulaires XLSForm et sources d'import avant tout parseur ou stockage (<code>core/app/antivirus.py:50</code>), fermée par défaut dès qu'elle est configurée ; éteinte par défaut (décision 2026-12-22) et rasters, terrains et tilesets 3D non analysés (REV-451)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v6--authentication">V6 — Authentication</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V6.1.1</td>
+<td>conforme</td>
+<td><code>docs/securite/authentification-et-sessions.md</code> décrit l'articulation anti-bourrage Keycloak par compte (verrouillage temporaire plafonné, <code>deploy/keycloak/geostudio-realm.json:46</code>) et limiteur Traefik par IP (<code>docker-compose.prod.yml:190</code>), et la parade au verrouillage malveillant (déblocage automatique en 15 min au plus, seuil haut)</td>
+</tr>
+<tr>
+<td>V6.1.2</td>
+<td>partiel</td>
+<td>passwordBlacklist (<code>deploy/keycloak/password-blacklists/geostudio-passwords.txt</code>) dans <code>deploy/keycloak/geostudio-realm.json</code> (passwordPolicy, réappliquée par <code>scripts/lib/common.sh</code> REALM_PASSWORD_POLICY), avec quelques mots propres à GeoStudio ; Keycloak compare le mot de passe entier, pas une sous-chaîne, et le nom de l'organisation n'y est pas (REV-418, S02)</td>
+</tr>
+<tr>
+<td>V6.1.3</td>
+<td>conforme</td>
+<td><code>docs/securite/authentification-et-sessions.md</code> réunit toutes les voies (OIDC, clé d'API, jeton d'export, MCP, lien de partage, session d'outils, jeton de pipeline, soumission publique) avec leur force et leur durée ; chaque schéma OpenAPI y figure (<code>core/tests/test_asvs_documents.py</code>)</td>
+</tr>
+<tr>
+<td>V6.2.1</td>
+<td>conforme</td>
+<td><code>deploy/keycloak/geostudio-realm.json</code> (passwordPolicy, réappliquée par <code>scripts/lib/common.sh</code> REALM_PASSWORD_POLICY) : length(15), le minimum recommandé (S02)</td>
+</tr>
+<tr>
+<td>V6.2.2</td>
+<td>conforme</td>
+<td>Action requise UPDATE_PASSWORD active (<code>deploy/keycloak/geostudio-realm.json:2345</code>) et client account-console actif (<code>deploy/keycloak/geostudio-realm.json:532</code>), console de compte exposée sous /auth (<code>docker-compose.prod.yml:86</code>)</td>
+</tr>
+<tr>
+<td>V6.2.3</td>
+<td>partiel</td>
+<td>Changement par l'action UPDATE_PASSWORD de Keycloak (<code>deploy/keycloak/geostudio-realm.json:2345</code>) : Keycloak 26 exige une ré-authentification récente plutôt que le mot de passe actuel dans le même formulaire, non vérifié dans le dépôt (REV-418)</td>
+</tr>
+<tr>
+<td>V6.2.4</td>
+<td>conforme</td>
+<td>passwordBlacklist : les 10 000 mots de passe les plus courants (SecLists, MIT) dans <code>deploy/keycloak/password-blacklists/geostudio-passwords.txt</code> ; refus vérifié sur Keycloak 26.8.2 (mot de passe courant 1qaz2wsx3edc4rfv refusé, S02)</td>
+</tr>
+<tr>
+<td>V6.2.5</td>
+<td>conforme</td>
+<td>Plus aucune règle de composition dans <code>deploy/keycloak/geostudio-realm.json</code> (passwordPolicy, réappliquée par <code>scripts/lib/common.sh</code> REALM_PASSWORD_POLICY) ; <code>core/tests/test_deployability.py::test_password_policy_follows_asvs_v6_2</code> le garde (S02)</td>
+</tr>
+<tr>
+<td>V6.2.6</td>
+<td>conforme</td>
+<td>Saisie par le formulaire Keycloak auth-username-password-form (<code>deploy/keycloak/geostudio-realm.json:2209</code>), champ type=password (comportement natif de Keycloak 26) ; ni le cœur ni le shell n'ont de champ de mot de passe</td>
+</tr>
+<tr>
+<td>V6.2.7</td>
+<td>conforme</td>
+<td>Formulaire Keycloak natif (<code>deploy/keycloak/geostudio-realm.json:2209</code>), aucun thème de connexion personnalisé dans le dépôt : collage et gestionnaires de mots de passe permis</td>
+</tr>
+<tr>
+<td>V6.2.8</td>
+<td>conforme</td>
+<td>Vérification faite par Keycloak sans troncature ni changement de casse (comportement natif de Keycloak 26, non testé dans ce dépôt) ; le cœur ne voit jamais de mot de passe (<code>core/app/auth/dependency.py:304</code>)</td>
+</tr>
+<tr>
+<td>V6.2.9</td>
+<td>conforme</td>
+<td>maxLength(128) dans <code>deploy/keycloak/geostudio-realm.json</code> (passwordPolicy, réappliquée par <code>scripts/lib/common.sh</code> REALM_PASSWORD_POLICY) ; mot de passe de 64 caractères accepté et de 129 refusé, vérifié sur Keycloak 26.8.2 (S02)</td>
+</tr>
+<tr>
+<td>V6.2.10</td>
+<td>conforme</td>
+<td>Aucune rotation périodique imposée : pas de forceExpiredPasswordChange dans <code>deploy/keycloak/geostudio-realm.json:2451</code> ; passwordHistory(3) empêche seulement la réutilisation</td>
+</tr>
+<tr>
+<td>V6.2.11</td>
+<td>partiel</td>
+<td>Quelques mots contextuels (geostudio…) dans <code>deploy/keycloak/password-blacklists/geostudio-passwords.txt</code>, en correspondance exacte seulement (REV-418, S02)</td>
+</tr>
+<tr>
+<td>V6.2.12</td>
+<td>partiel</td>
+<td>Hors ligne : les 10 898 mots de passe divulgués de 15 caractères ou plus de la liste xato-net d'un million (SecLists) dans <code>deploy/keycloak/password-blacklists/geostudio-passwords.txt</code> ; pas de fournisseur HIBP (aucune sortie réseau, gratuit et fermé par défaut) (REV-418, S02)</td>
+</tr>
+<tr>
+<td>V6.3.1</td>
+<td>conforme</td>
+<td>bruteForceProtected avec failureFactor 30 et attente croissante jusqu'à 900 s (<code>deploy/keycloak/geostudio-realm.json:38</code>) ; limiteur Traefik sur la route Keycloak (<code>docker-compose.prod.yml:89</code>, <code>docker-compose.prod.yml:186</code>)</td>
+</tr>
+<tr>
+<td>V6.3.2</td>
+<td>conforme</td>
+<td>Le realm geostudio ne contient aucun compte par défaut ; alice et bob ne vivent que dans <code>deploy/keycloak/geostudio-users-0.json:5</code>, monté en développement seulement (<code>deploy/keycloak/README.md</code>) ; l'admin du realm master reçoit l'action requise CONFIGURE_TOTP (<code>scripts/lib/common.sh</code> ensure_master_admin_otp), les scripts passant par le client de service geostudio-automation (S02, REV-414)</td>
+</tr>
+<tr>
+<td>V6.3.3</td>
+<td>partiel</td>
+<td>OTP proposé à tous et imposé à tout porteur du rôle geostudio-mfa-required, direct, par groupe ou par rôle composite (<code>deploy/keycloak/geostudio-realm.json:101</code>, <code>deploy/keycloak/geostudio-realm.json:2337</code>), inclus dans geostudio-admin ; les autres comptes restent au mot de passe seul tant que l'exploitant n'attribue pas ce rôle (REV-419)</td>
+</tr>
+<tr>
+<td>V6.3.4</td>
+<td>conforme</td>
+<td>Aucun client du realm geostudio n'accepte le ROPC, admin-cli compris (<code>deploy/keycloak/geostudio-realm.json:600</code>) ; le flux navigateur (OTP admin, PKCE) est la seule voie, réimposée aux instances existantes (<code>scripts/lib/common.sh:272</code>) ; <code>core/tests/test_deployability.py</code> (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V6.4.1</td>
+<td>partiel</td>
+<td>Mot de passe de l'admin Keycloak généré par CSPRNG (<code>scripts/lib/common.sh:141</code>, openssl rand) ; les jetons d'action émis par un admin vivent 12 h (<code>deploy/keycloak/geostudio-realm.json:24</code>) et rien n'impose un mot de passe initial temporaire (REV-420)</td>
+</tr>
+<tr>
+<td>V6.4.2</td>
+<td>conforme</td>
+<td>Ni indice ni question secrète : aucune action requise ni authentificateur de ce type (<code>deploy/keycloak/geostudio-realm.json:2327</code>), Keycloak 26 n'en propose pas en natif</td>
+</tr>
+<tr>
+<td>V6.4.3</td>
+<td>conforme</td>
+<td>Réinitialisation en libre-service désactivée (<code>deploy/keycloak/geostudio-realm.json:36</code>) ; procédure d'administrateur (vérification d'identité hors bande, mot de passe temporaire, fermeture des sessions) écrite dans <code>docs/securite/authentification-et-sessions.md</code></td>
+</tr>
+<tr>
+<td>V6.4.4</td>
+<td>conforme</td>
+<td>Procédure de perte d'OTP écrite dans <code>docs/securite/authentification-et-sessions.md</code> : vérification d'identité au niveau de l'enrôlement (comptes créés par un administrateur, inscription fermée), suppression de l'OTP, action CONFIGURE_TOTP, fermeture des sessions</td>
+</tr>
+<tr>
+<td>V6.5.1</td>
+<td>conforme</td>
+<td>Code TOTP utilisable une seule fois : otpPolicyCodeReusable false (<code>deploy/keycloak/geostudio-realm.json:433</code>)</td>
+</tr>
+<tr>
+<td>V6.5.2</td>
+<td>non applicable</td>
+<td>Aucun code de secours (lookup secret) proposé : seul le TOTP existe (<code>deploy/keycloak/geostudio-realm.json:2327</code>, aucune action requise de codes de récupération)</td>
+</tr>
+<tr>
+<td>V6.5.3</td>
+<td>conforme</td>
+<td>Graines TOTP générées par Keycloak avec un CSPRNG (comportement natif de Keycloak 26), politique totp configurée en <code>deploy/keycloak/geostudio-realm.json:427</code></td>
+</tr>
+<tr>
+<td>V6.5.4</td>
+<td>non applicable</td>
+<td>Ni code de secours ni code hors bande : aucun OTP par SMS ou courriel dans les flux (<code>deploy/keycloak/geostudio-realm.json:2269</code>)</td>
+</tr>
+<tr>
+<td>V6.5.5</td>
+<td>conforme</td>
+<td>Période TOTP de 30 s (<code>deploy/keycloak/geostudio-realm.json:444</code>), sans fenêtre d'anticipation : otpPolicyLookAheadWindow 0 (<code>deploy/keycloak/geostudio-realm.json:443</code>, réappliqué par <code>scripts/lib/common.sh:270</code>)</td>
+</tr>
+<tr>
+<td>V6.6.1</td>
+<td>non applicable</td>
+<td>Pas d'OTP par SMS ni par téléphone : seul auth-otp-form (TOTP) figure dans les flux (<code>deploy/keycloak/geostudio-realm.json:2285</code>)</td>
+</tr>
+<tr>
+<td>V6.6.2</td>
+<td>non applicable</td>
+<td>Aucun mécanisme d'authentification hors bande, seul le TOTP est utilisé (<code>deploy/keycloak/geostudio-realm.json:427</code>)</td>
+</tr>
+<tr>
+<td>V6.6.3</td>
+<td>non applicable</td>
+<td>Aucun code hors bande, seul le TOTP est utilisé (<code>deploy/keycloak/geostudio-realm.json:427</code>)</td>
+</tr>
+<tr>
+<td>V6.8.1</td>
+<td>non applicable</td>
+<td>Un seul fournisseur d'identité sans courtage : identityProviders vide (<code>deploy/keycloak/geostudio-realm.json:1470</code>) et un seul émetteur accepté (<code>core/app/auth/dependency.py:315</code>)</td>
+</tr>
+<tr>
+<td>V6.8.2</td>
+<td>conforme</td>
+<td>Jeton OIDC rejeté si signature absente ou invalide : clé JWKS puis jwt.decode RS256 (<code>core/app/auth/dependency.py:305</code>, <code>core/app/auth/dependency.py:310</code>) ; même contrôle pour MCP (<code>core/app/mcp/auth.py:36</code>) ; <code>core/tests/test_mcp_auth.py</code></td>
+</tr>
+<tr>
+<td>V6.8.3</td>
+<td>non applicable</td>
+<td>Pas de SAML : OIDC seulement, aucun fournisseur SAML (<code>deploy/keycloak/geostudio-realm.json:1470</code>)</td>
+</tr>
+<tr>
+<td>V6.8.4</td>
+<td>conforme</td>
+<td>Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (<code>core/app/auth/dependency.py:214</code>), dont le jeton ne prouve pas l'OTP par amr (<code>core/app/auth/dependency.py:225</code>), sur l'API REST et sur /mcp (<code>core/app/mcp/tools/identity.py:85</code>) ; amr émis par le mappeur du scope acr (<code>deploy/keycloak/geostudio-realm.json:901</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v7--session-management">V7 — Session Management</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V7.1.1</td>
+<td>conforme</td>
+<td>Délais d'inactivité (1800 s) et absolu (36000 s) de <code>deploy/keycloak/geostudio-realm.json:10</code> justifiés au regard de NIST SP 800-63B AAL2 dans <code>docs/securite/authentification-et-sessions.md</code>, valeurs relues par <code>core/tests/test_asvs_documents.py</code></td>
+</tr>
+<tr>
+<td>V7.1.2</td>
+<td>conforme</td>
+<td><code>docs/securite/authentification-et-sessions.md</code> fixe la règle : sessions simultanées non limitées (poste et terminal de collecte), fermeture par l'utilisateur dans la console de compte ou par l'administrateur ; aucun limiteur de sessions dans les flux (<code>deploy/keycloak/geostudio-realm.json:2161</code>)</td>
+</tr>
+<tr>
+<td>V7.1.3</td>
+<td>conforme</td>
+<td>Coordination documentée dans <code>docs/securite/authentification-et-sessions.md</code> : jeton d'accès de 300 s en mémoire du shell, session SSO qui borne le renouvellement, cœur sans état qui relit is_active, synchronisation des désactivations (<code>core/app/compliance/identity_sync.py:116</code>)</td>
+</tr>
+<tr>
+<td>V7.2.1</td>
+<td>conforme</td>
+<td>Le cœur vérifie chaque jeton côté serveur : signature JWKS, aud, iss (<code>core/app/auth/dependency.py:310</code>) ; clés d'API vérifiées par condensat en base (<code>core/app/apikeys/service.py:142</code>)</td>
+</tr>
+<tr>
+<td>V7.2.2</td>
+<td>conforme</td>
+<td>Sessions portées par des jetons OIDC émis à chaque connexion (<code>core/app/auth/dependency.py:304</code>) ; les clés d'API (<code>core/app/apikeys/service.py:58</code>) sont des accès de service expirables et révocables, pas des sessions interactives</td>
+</tr>
+<tr>
+<td>V7.2.3</td>
+<td>conforme</td>
+<td>Seul jeton de référence, la clé d'API : secrets.token_urlsafe(32), 256 bits (<code>core/app/apikeys/service.py:58</code>), préfixe unique (<code>core/app/apikeys/models.py:26</code>)</td>
+</tr>
+<tr>
+<td>V7.2.4</td>
+<td>partiel</td>
+<td>Chaque connexion refait un échange de code et produit de nouveaux jetons (<code>shell/src/auth/OidcAuthProvider.tsx:167</code>, response_type code) ; la déconnexion purge le stockage en mémoire et fait refuser par le cœur tout jeton émis avant elle (<code>core/app/auth/dependency.py:241</code>) ; mais une ré-authentification (prompt=login) ne met pas fin au jeton d'accès précédent, accepté jusqu'à son expiration (REV-423)</td>
+</tr>
+<tr>
+<td>V7.3.1</td>
+<td>conforme</td>
+<td>Inactivité bornée à 1800 s (<code>deploy/keycloak/geostudio-realm.json:10</code>), jeton d'accès de 300 s ; décision et justification dans <code>docs/securite/authentification-et-sessions.md</code></td>
+</tr>
+<tr>
+<td>V7.3.2</td>
+<td>conforme</td>
+<td>Durée absolue bornée à 36000 s par ssoSessionMaxLifespan (<code>deploy/keycloak/geostudio-realm.json:11</code>), sessions hors ligne bornées à 60 jours (<code>deploy/keycloak/geostudio-realm.json:16</code>), réglages réappliqués aux instances existantes (<code>scripts/lib/common.sh:264</code>) (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V7.4.1</td>
+<td>conforme</td>
+<td>La déconnexion termine la session Keycloak (signoutRedirect) après POST /v1/me/sign-out (<code>shell/src/auth/OidcAuthProvider.tsx:91</code>, <code>core/app/auth/routes.py:173</code>), qui pose users.tokens_valid_after : tout jeton dont iat est antérieur, ou sans iat, est refusé en 401 sur l'API REST (<code>core/app/auth/dependency.py:391</code>) et sur /mcp (<code>core/app/mcp/tools/identity.py:90</code>) ; <code>core/tests/test_auth.py</code> (REV-423)</td>
+</tr>
+<tr>
+<td>V7.4.2</td>
+<td>conforme</td>
+<td>Compte désactivé refusé partout (<code>core/app/users/repository.py:109</code>), clés, liens et webhooks révoqués (<code>core/app/compliance/accounts.py:131</code>), désactivation ou suppression Keycloak synchronisée en ≤ ~60 s (<code>core/app/compliance/identity_sync.py:116</code>) ; <code>core/tests/test_account_disable.py</code></td>
+</tr>
+<tr>
+<td>V7.4.3</td>
+<td>partiel</td>
+<td>Après changement de mot de passe, Keycloak 26 propose de déconnecter les autres appareils (UPDATE_PASSWORD, <code>deploy/keycloak/geostudio-realm.json:2345</code>) ; rien n'est prouvé pour un changement d'OTP (REV-420)</td>
+</tr>
+<tr>
+<td>V7.4.4</td>
+<td>conforme</td>
+<td>Bouton de déconnexion dans le menu de compte (<code>shell/src/shell/chrome/AccountMenu.tsx:37</code>) présent dans la barre supérieure de chaque page authentifiée (<code>shell/src/shell/chrome/TopBar.tsx:85</code>)</td>
+</tr>
+<tr>
+<td>V7.4.5</td>
+<td>conforme</td>
+<td>Un administrateur GeoStudio désactive un compte, ce qui le coupe et révoque ses accès (<code>core/app/compliance/routes.py:103</code>) ; fin des sessions d'un ou de tous les utilisateurs depuis la console d'administration Keycloak (comportement natif, <code>docker-compose.prod.yml:86</code>)</td>
+</tr>
+<tr>
+<td>V7.5.1</td>
+<td>partiel</td>
+<td>Nom d'utilisateur non modifiable (editUsernameAllowed false, <code>deploy/keycloak/geostudio-realm.json:37</code>) ; courriel et OTP modifiables dans la console de compte avec la seule ré-authentification par âge maximal de Keycloak, non réglée ni testée (REV-420)</td>
+</tr>
+<tr>
+<td>V7.5.2</td>
+<td>partiel</td>
+<td>La console de compte (<code>deploy/keycloak/geostudio-realm.json:532</code>) liste et ferme les sessions, sans nouvelle authentification exigée ; le shell n'offre aucune vue des sessions (REV-420)</td>
+</tr>
+<tr>
+<td>V7.6.1</td>
+<td>partiel</td>
+<td>Le shell renouvelle silencieusement ses jetons tant que la session Keycloak vit (<code>shell/src/auth/OidcAuthProvider.tsx:55</code>), bornée par <code>deploy/keycloak/geostudio-realm.json:11</code> ; comportement non documenté ni testé de bout en bout (REV-420)</td>
+</tr>
+<tr>
+<td>V7.6.2</td>
+<td>partiel</td>
+<td>Le shell redirige automatiquement vers Keycloak (<code>shell/src/auth/RequireAuth.tsx:24</code>) : une session SSO existante crée une session applicative sans action de l'utilisateur, décision non documentée (REV-420)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v8--authorization">V8 — Authorization</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V8.1.1</td>
+<td>conforme</td>
+<td>Matrice <code>docs/securite/matrice-autorisation.md</code> : table de decide() rejouée contre la fonction (<code>core/app/sharing/authorization.py:33</code>, <code>core/tests/test_asvs_documents.py</code>) et privilège par route généré depuis l'OpenAPI (<code>docs/reference/privileges-par-route.md</code>, <code>core/tests/test_reference_docs.py</code>)</td>
+</tr>
+<tr>
+<td>V8.1.2</td>
+<td>conforme</td>
+<td>Règles de lecture et d'écriture des champs sensibles documentées dans <code>docs/securite/matrice-autorisation.md</code> : verdict unique (<code>core/app/collections/sensitive.py:4</code>), PUT masqué qui conserve les colonnes sensibles (<code>core/app/features/write_routes.py:83</code>)</td>
+</tr>
+<tr>
+<td>V8.2.1</td>
+<td>conforme</td>
+<td>Contrôle côté serveur par require_privilege (<code>core/app/roles/guards.py:26</code>), 403 cataloguée ; tout privilège sans garde serveur doit figurer dans une liste justifiée (<code>core/app/roles/privileges.py:72</code>) ; <code>core/tests/test_roles_privileges.py:20</code> (chaque privilège est gardé quelque part) ; chaque kind de config exige son privilège à l'écriture (<code>core/tests/test_configs_privilege_guard.py:215</code>) ; la matrice route par route reste à écrire (REV-428)</td>
+</tr>
+<tr>
+<td>V8.2.2</td>
+<td>conforme</td>
+<td>Porte objet unique can() (<code>core/app/sharing/authorization.py:101</code>) : propriétaire, publication ou rôle de partage relu en base et filtré par tenant_id (<code>core/app/sharing/authorization.py:121</code>) ; collections via get_collection_for_read (<code>core/app/collections/access.py:150</code>) ; <code>core/tests/test_sharing_decide.py</code></td>
+</tr>
+<tr>
+<td>V8.2.3</td>
+<td>conforme</td>
+<td>Champs sensibles retirés en base : rôle gis_rls_masked avec GRANT par colonne (<code>core/app/collections/ddl.py:96</code>) choisi par rls_scope (<code>core/app/features/rls.py:47</code>) ; en écriture, colonnes masquées ni validées ni écrites (<code>core/app/features/writes.py:181</code>) ; <code>core/tests/test_features_masked_for_user.py</code></td>
+</tr>
+<tr>
+<td>V8.3.1</td>
+<td>conforme</td>
+<td>Toutes les décisions sont prises dans le cœur (<code>core/app/sharing/authorization.py:101</code>, <code>core/app/roles/guards.py:26</code>) ; le shell n'affiche que ce que le cœur autorise (<code>docs/guides/administration-et-roles.md:25</code>)</td>
+</tr>
+<tr>
+<td>V8.4.1</td>
+<td>partiel</td>
+<td>Données de collection isolées par tenant en RLS (GUC app.tenant_id, <code>core/app/features/rls.py:48</code>), rôles de partage filtrés par tenant_id (<code>core/app/sharing/authorization.py:121</code>) ; tables de plateforme sans RLS (D1, instance dédiée par organisation), isolation applicative seulement (post-1.0)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v9--self-contained-tokens">V9 — Self-contained Tokens</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V9.1.1</td>
+<td>conforme</td>
+<td>Signature vérifiée avant toute lecture des claims : OIDC (<code>core/app/auth/dependency.py:310</code>), MCP (<code>core/app/mcp/auth.py:36</code>), copilote (<code>core/app/copilot/mcp_token.py:65</code>), jeton d'export HMAC (<code>core/app/auth/export_tokens.py:83</code>)</td>
+</tr>
+<tr>
+<td>V9.1.2</td>
+<td>conforme</td>
+<td>Liste d'algorithmes fixe par contexte : RS256 pour OIDC (<code>core/app/auth/dependency.py:313</code>, <code>core/app/mcp/auth.py:39</code>), HS256 à secret dédié pour les jetons maison (<code>core/app/hmac_jwt.py:36</code>) ; none jamais accepté</td>
+</tr>
+<tr>
+<td>V9.1.3</td>
+<td>conforme</td>
+<td>URL JWKS issue de la configuration (émetteur ou CORE_OIDC_JWKS_URL, <code>core/app/auth/dependency.py:203</code>) via un client borné (<code>core/app/jwks.py:23</code>) ; les en-têtes jku, x5u et jwk ne sont jamais utilisés</td>
+</tr>
+<tr>
+<td>V9.2.1</td>
+<td>conforme</td>
+<td>PyJWT vérifie exp et nbf par défaut (<code>core/app/auth/dependency.py:310</code>) ; le jeton d'export exige en plus exp et iat (<code>core/app/auth/export_tokens.py:83</code>)</td>
+</tr>
+<tr>
+<td>V9.2.2</td>
+<td>conforme</td>
+<td>L'audience geostudio-core n'est posée que sur le jeton d'accès, pas sur l'ID Token (<code>deploy/keycloak/geostudio-realm.json:741</code>), donc le cœur rejette un ID Token (<code>core/app/auth/dependency.py:314</code>) ; le jeton d'export vérifie son typ (<code>core/app/auth/export_tokens.py:90</code>)</td>
+</tr>
+<tr>
+<td>V9.2.3</td>
+<td>conforme</td>
+<td>aud comparé à CORE_OIDC_AUDIENCE obligatoire (<code>core/app/auth/dependency.py:314</code>, <code>core/app/settings.py:281</code>) et à geostudio-mcp pour /mcp (<code>core/app/mcp/auth.py:40</code>) ; <code>core/tests/test_mcp_auth.py</code> (test_keycloak_verifier_rejects_rest_api_audience)</td>
+</tr>
+<tr>
+<td>V9.2.4</td>
+<td>conforme</td>
+<td>Même clé Keycloak pour tous les jetons mais audiences distinctes : geostudio-core (<code>deploy/keycloak/geostudio-realm.json:741</code>) ou geostudio-mcp (<code>deploy/keycloak/geostudio-realm.json:905</code>), séparées par le cœur (<code>core/app/mcp/auth.py:23</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v10--oauth-and-oidc">V10 — OAuth and OIDC</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V10.1.1</td>
+<td>partiel</td>
+<td>Jeton gardé en mémoire (<code>shell/src/auth/OidcAuthProvider.tsx:91</code>) et envoyé à la seule origine du cœur (<code>shell/src/api/base.ts:43</code>) ; pas de backend-for-frontend, jetons d'accès et de rafraîchissement accessibles au JavaScript (post-1.0)</td>
+</tr>
+<tr>
+<td>V10.1.2</td>
+<td>conforme</td>
+<td>PKCE et state générés par oidc-client-ts et conservés dans le sessionStorage de l'onglet (<code>shell/src/auth/OidcAuthProvider.tsx:94</code>), réponse sans state correspondant rejetée ; flux code (<code>shell/src/auth/OidcAuthProvider.tsx:110</code>)</td>
+</tr>
+<tr>
+<td>V10.2.1</td>
+<td>conforme</td>
+<td>PKCE S256 exigé côté serveur pour geostudio-shell (<code>deploy/keycloak/geostudio-realm.json:725</code>), state vérifié par le client (<code>shell/src/auth/OidcAuthProvider.tsx:94</code>)</td>
+</tr>
+<tr>
+<td>V10.2.2</td>
+<td>non applicable</td>
+<td>Le shell ne parle qu'à un seul serveur d'autorisation, son authority configurée (<code>shell/src/auth/OidcAuthProvider.tsx:100</code>) ; aucun fournisseur tiers</td>
+</tr>
+<tr>
+<td>V10.3.1</td>
+<td>conforme</td>
+<td>Le cœur vérifie l'audience du jeton d'accès (<code>core/app/auth/dependency.py:314</code>, <code>core/app/mcp/auth.py:40</code>)</td>
+</tr>
+<tr>
+<td>V10.3.2</td>
+<td>conforme</td>
+<td>Scope délégué mcp:write exigé pour chaque outil d'écriture MCP (<code>core/app/mcp/tools/harness.py:71</code>) ; décisions REST fondées sur sub résolu vers le rôle en base (<code>core/app/auth/dependency.py:326</code>)</td>
+</tr>
+<tr>
+<td>V10.3.3</td>
+<td>conforme</td>
+<td>Utilisateur identifié par sub (<code>core/app/auth/dependency.py:329</code>) sous un émetteur unique vérifié (<code>core/app/auth/dependency.py:315</code>), recherché par couple tenant et oidc_sub (<code>core/app/users/repository.py:55</code>)</td>
+</tr>
+<tr>
+<td>V10.3.4</td>
+<td>conforme</td>
+<td>Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (<code>core/app/auth/dependency.py:225</code>) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA</td>
+</tr>
+<tr>
+<td>V10.4.1</td>
+<td>conforme</td>
+<td>URI de redirection et de déconnexion exactes, sans joker (<code>deploy/keycloak/geostudio-realm.json:709</code>, <code>deploy/keycloak/geostudio-realm.json:728</code>) ; https://HOST/ en production (<code>scripts/lib/common.sh:294</code>) ; vérifié sur Keycloak 26.8.2 jetable : toute autre redirect_uri est refusée (400) (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V10.4.2</td>
+<td>partiel</td>
+<td>Keycloak n'accepte un code d'autorisation qu'une fois (comportement natif) mais ne révoque pas les jetons déjà émis quand un code est rejoué ; aucun réglage dans <code>deploy/keycloak/geostudio-realm.json:21</code> (post-1.0)</td>
+</tr>
+<tr>
+<td>V10.4.3</td>
+<td>conforme</td>
+<td>Code d'autorisation valable 60 s : accessCodeLifespan 60 (<code>deploy/keycloak/geostudio-realm.json:21</code>)</td>
+</tr>
+<tr>
+<td>V10.4.4</td>
+<td>conforme</td>
+<td>geostudio-shell n'autorise que le flux code avec PKCE, sans implicite ni ROPC (<code>deploy/keycloak/geostudio-realm.json:719</code>) ; ROPC coupé aussi sur admin-cli (<code>deploy/keycloak/geostudio-realm.json:600</code>) (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V10.4.5</td>
+<td>conforme</td>
+<td>Rotation des jetons de rafraîchissement à usage unique (revokeRefreshToken, refreshTokenMaxReuse 0, <code>deploy/keycloak/geostudio-realm.json:6</code>) ; vérifié sur Keycloak 26.8.2 jetable : un refresh rejoué est refusé et révoque la session du client (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V10.4.6</td>
+<td>partiel</td>
+<td>PKCE S256 exigé pour geostudio-shell (<code>deploy/keycloak/geostudio-realm.json:725</code>) ; aucune politique cliente n'impose PKCE aux clients MCP enregistrés dynamiquement (<code>deploy/keycloak/geostudio-realm.json:2448</code>) (REV-415)</td>
+</tr>
+<tr>
+<td>V10.4.7</td>
+<td>conforme</td>
+<td>Enregistrement dynamique anonyme fermé par défaut : politique Trusted Hosts sans hôte de confiance, hôte émetteur exigé (<code>deploy/keycloak/geostudio-realm.json:1487</code>), réalignée à chaque installation et montée (<code>scripts/lib/common.sh:295</code>) ; ouverture = opt-in de l'opérateur (KEYCLOAK_MCP_DCR_TRUSTED_HOSTS), risque documenté dans <code>deploy/keycloak/README.md</code> (REV-415)</td>
+</tr>
+<tr>
+<td>V10.4.8</td>
+<td>conforme</td>
+<td>Jetons de rafraîchissement bornés par ssoSessionMaxLifespan (<code>deploy/keycloak/geostudio-realm.json:11</code>) et, hors ligne, par offlineSessionMaxLifespan (<code>deploy/keycloak/geostudio-realm.json:16</code>) ; offline_access retiré des scopes du shell (<code>deploy/keycloak/geostudio-realm.json:754</code>) (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V10.4.9</td>
+<td>conforme</td>
+<td>Console de compte Keycloak active (<code>deploy/keycloak/geostudio-realm.json:532</code>) et exposée sous /auth (<code>docker-compose.prod.yml:86</code>) : l'utilisateur y ferme ses sessions et révoque l'accès d'une application (comportement natif de Keycloak 26)</td>
+</tr>
+<tr>
+<td>V10.4.10</td>
+<td>conforme</td>
+<td>Le client confidentiel geostudio-identity-sync s'authentifie par secret à l'endpoint de jeton (<code>core/app/compliance/identity_sync.py:45</code>), créé confidentiel (<code>scripts/lib/common.sh:301</code>)</td>
+</tr>
+<tr>
+<td>V10.4.11</td>
+<td>conforme</td>
+<td>fullScopeAllowed false sur les clients geostudio (<code>deploy/keycloak/geostudio-realm.json:731</code>) : aucun rôle du realm dans le jeton du shell ; scopes optionnels réduits à geostudio-mcp-audience et mcp:write (<code>deploy/keycloak/geostudio-realm.json:754</code>) (REV-421 fermé)</td>
+</tr>
+<tr>
+<td>V10.5.1</td>
+<td>conforme</td>
+<td>Un nonce neuf par redirection de connexion (<code>shell/src/auth/OidcAuthProvider.tsx:25</code>), vérifié par oidc-client-ts contre l'ID Token reçu ; <code>shell/src/auth/OidcAuthProvider.test.tsx</code> (REV-422)</td>
+</tr>
+<tr>
+<td>V10.5.2</td>
+<td>conforme</td>
+<td>Le shell identifie l'utilisateur par le sub du profil (<code>shell/src/auth/OidcAuthProvider.tsx:20</code>), le cœur par sub (<code>core/app/auth/dependency.py:329</code>)</td>
+</tr>
+<tr>
+<td>V10.5.3</td>
+<td>conforme</td>
+<td>authority préconfigurée ; le shell refuse un ID Token dont iss n'est pas l'autorité (<code>shell/src/auth/OidcAuthProvider.tsx:36</code>) ; le cœur vérifie iss du jeton d'accès (<code>core/app/auth/dependency.py:368</code>) (REV-422)</td>
+</tr>
+<tr>
+<td>V10.5.4</td>
+<td>conforme</td>
+<td>Le shell refuse un ID Token dont aud ne contient pas client_id (<code>shell/src/auth/OidcAuthProvider.tsx:38</code>) : la session n'est alors pas authentifiée (<code>shell/src/auth/OidcAuthProvider.tsx:73</code>) (REV-422)</td>
+</tr>
+<tr>
+<td>V10.5.5</td>
+<td>non applicable</td>
+<td>Pas de déconnexion back-channel OIDC côté RP : aucune URL backchannel.logout.url sur geostudio-shell (<code>deploy/keycloak/geostudio-realm.json:724</code>) ni dans le cœur</td>
+</tr>
+<tr>
+<td>V10.6.1</td>
+<td>conforme</td>
+<td>Flux implicite désactivé (implicitFlowEnabled false, <code>deploy/keycloak/geostudio-realm.json:718</code>), le shell n'utilise que response_type code (<code>shell/src/auth/OidcAuthProvider.tsx:110</code>)</td>
+</tr>
+<tr>
+<td>V10.6.2</td>
+<td>conforme</td>
+<td>oidc-client-ts envoie id_token_hint à signoutRedirect (<code>shell/src/auth/OidcAuthProvider.tsx:51</code>), redirections après déconnexion listées (<code>deploy/keycloak/geostudio-realm.json:728</code>) ; sans indice, Keycloak 26 demande confirmation</td>
+</tr>
+<tr>
+<td>V10.7.1</td>
+<td>partiel</td>
+<td>Consentement imposé aux clients enregistrés dynamiquement (<code>deploy/keycloak/geostudio-realm.json:1509</code>), pas au client de première partie geostudio-shell (REV-415)</td>
+</tr>
+<tr>
+<td>V10.7.2</td>
+<td>conforme</td>
+<td>L'écran de consentement explique le scope d'écriture (« Écrire dans GeoStudio en votre nom… », <code>deploy/keycloak/geostudio-realm.json:920</code>), Keycloak affiche le client concerné</td>
+</tr>
+<tr>
+<td>V10.7.3</td>
+<td>conforme</td>
+<td>Console de compte active (<code>deploy/keycloak/geostudio-realm.json:532</code>) et exposée (<code>docker-compose.prod.yml:86</code>) : voir et retirer les accès accordés aux applications (comportement natif de Keycloak 26)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v11--cryptography">V11 — Cryptography</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V11.1.1</td>
+<td>conforme</td>
+<td>Politique de cycle de vie (génération, séparation, stockage, identification, rotation annuelle ou sur compromission, détenteurs, destruction) et procédure de rotation par clé : <code>docs/securite/inventaire-cryptographique.md</code> ; rotation outillée de la clé maître, coffre et clés d'API du copilote (<code>core/app/secrets/rotation.py:30</code>, <code>docs/runbooks/2026-09-06-rotation-cle-secrets.md</code>)</td>
+</tr>
+<tr>
+<td>V11.1.2</td>
+<td>conforme</td>
+<td>Inventaire cryptographique (clés, algorithmes, usages, emplacements, identifiants, rotation, détenteurs) : <code>docs/securite/inventaire-cryptographique.md</code>, gardé par <code>core/tests/test_key_ids.py</code></td>
+</tr>
+<tr>
+<td>V11.2.1</td>
+<td>conforme</td>
+<td>Primitives issues de bibliothèques éprouvées : AESGCM de cryptography (<code>core/app/secrets/crypto.py:15</code>), hmac et hashlib de la bibliothèque standard (<code>core/app/webhook_signing.py:15</code>), PyJWT (<code>core/app/auth/dependency.py:313</code>) ; aucune implémentation maison</td>
+</tr>
+<tr>
+<td>V11.2.2</td>
+<td>conforme</td>
+<td>Chiffrés du coffre préfixés par la version du format et l'identifiant de la clé, préfixe authentifié par GCM, anciens chiffrés toujours lisibles (<code>core/app/secrets/crypto.py:26</code>, <code>core/app/secrets/crypto.py:63</code>) ; identifiant de clé sur tous les jetons HS256 maison, clé inconnue refusée (<code>core/app/hmac_jwt.py:25</code>, <code>core/app/hmac_jwt.py:33</code>) ; clé maître remplaçable avec rechiffrement de tous ses chiffrés stockés (<code>core/app/secrets/rotation.py:30</code>) ; signature des webhooks versionnée v1/v2 (<code>core/app/webhook_signing.py:18</code>)</td>
+</tr>
+<tr>
+<td>V11.2.3</td>
+<td>conforme</td>
+<td>AES-256 (<code>core/app/secrets/crypto.py:20</code>), HMAC-SHA256 et secrets aléatoires côté cœur ; clé de signature du realm RSA 4096 (<code>deploy/keycloak/geostudio-realm.json</code>, rsa-4096-generated), ajoutée en priorité aux instances existantes par <code>scripts/lib/common.sh</code> ensure_signing_key_4096 (S02, REV-425)</td>
+</tr>
+<tr>
+<td>V11.3.1</td>
+<td>conforme</td>
+<td>Ni ECB, ni CBC, ni PKCS#1 v1.5, ni DES dans core/app et shell/src ; chiffrement AES-GCM (<code>core/app/secrets/crypto.py:63</code>), clé de chiffrement du realm en RSA-OAEP (<code>deploy/keycloak/geostudio-realm.json:1606</code>)</td>
+</tr>
+<tr>
+<td>V11.3.2</td>
+<td>conforme</td>
+<td>Seul AES-256-GCM est utilisé pour le chiffrement applicatif, nonce aléatoire de 96 bits (<code>core/app/secrets/crypto.py:60</code>, <code>core/app/secrets/crypto.py:63</code>)</td>
+</tr>
+<tr>
+<td>V11.3.3</td>
+<td>conforme</td>
+<td>Chiffrement authentifié GCM : tout chiffré modifié est refusé au déchiffrement (<code>core/app/secrets/crypto.py:74</code>)</td>
+</tr>
+<tr>
+<td>V11.4.1</td>
+<td>conforme</td>
+<td>SHA-256 et HMAC-SHA256 pour jetons, signatures et dérivations (<code>core/app/apikeys/service.py:38</code>, <code>core/app/webhook_signing.py:15</code>, <code>core/app/collect/pow.py:33</code>) ; SHA-1 seulement pour nommer des fichiers ou des vues, sans usage cryptographique (<code>core/app/pipelines/checkpoints.py:144</code>) ; pas de MD5</td>
+</tr>
+<tr>
+<td>V11.4.2</td>
+<td>conforme</td>
+<td>Aucun mot de passe stocké par le cœur : délégués à Keycloak 26 (<code>docker-compose.yml:1143</code>) ; le realm ne surcharge pas l'algorithme de hachage (<code>deploy/keycloak/geostudio-realm.json:2451</code>), comportement natif de Keycloak 26</td>
+</tr>
+<tr>
+<td>V11.4.3</td>
+<td>conforme</td>
+<td>SHA-256 pour la chaîne d'audit (<code>core/app/audit/chain.py:50</code>), HMAC-SHA256 pour les webhooks (<code>core/app/webhook_signing.py:20</code>), SHA-256 pour l'empreinte des jetons (<code>core/app/pipelines/service.py:249</code>)</td>
+</tr>
+<tr>
+<td>V11.4.4</td>
+<td>non applicable</td>
+<td>Aucune clé n'est dérivée d'un mot de passe : la clé maître est tirée au hasard (openssl rand, <code>scripts/bootstrap-env.sh:32</code>) et les sous-clés sont dérivées par HMAC (<code>core/app/copilot/confirm_token.py:28</code>)</td>
+</tr>
+<tr>
+<td>V11.5.1</td>
+<td>conforme</td>
+<td>Jetons secrets par secrets.token_urlsafe(32), 256 bits : clés d'API (<code>core/app/apikeys/service.py:58</code>), jetons de pipeline (<code>core/app/pipelines/service.py:263</code>), jetons de collecte (<code>core/app/public_submit/service.py:137</code>) ; nonce os.urandom (<code>core/app/secrets/crypto.py:60</code>) ; les UUID ne sont que des identifiants protégés par can()</td>
+</tr>
+<tr>
+<td>V11.6.1</td>
+<td>conforme</td>
+<td>Le cœur n'accepte que RS256 (<code>core/app/auth/dependency.py:313</code>) ; clé de signature RSA 4096 (<code>deploy/keycloak/geostudio-realm.json</code>, S02, REV-425)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v12--secure-communication">V12 — Secure Communication</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V12.1.1</td>
+<td>conforme</td>
+<td>Options TLS par défaut rendues dans la conf dynamique Traefik : TLS 1.2 minimum (<code>core/app/security/traefik_render.py:112</code>) ; en modes proxy, tailscale et Helm, TLS délégué au terminateur de l'opérateur (<code>deploy/ingress/proxy.yml:16</code>, <code>deploy/helm/geostudio/templates/ingress.yaml:16</code>) (REV-434)</td>
+</tr>
+<tr>
+<td>V12.1.2</td>
+<td>conforme</td>
+<td>Suites TLS 1.2 limitées à ECDHE + AEAD (<code>core/app/security/traefik_render.py:83</code>), CBC refusées à la poignée de main contre traefik v3.7.13 (REV-434)</td>
+</tr>
+<tr>
+<td>V12.1.3</td>
+<td>non applicable</td>
+<td>Pas d'authentification par certificat client mTLS : OIDC Bearer ou clé d'API seulement (<code>core/app/bootstrap/openapi.py:63</code>)</td>
+</tr>
+<tr>
+<td>V12.2.1</td>
+<td>conforme</td>
+<td>En mode acme, entrée publique :443 en TLS (<code>deploy/ingress/acme.yml:20</code>) ; en mode tailscale, TLS terminé au bord du tunnel (<code>deploy/ingress/tailscale.yml:1</code>) ; realm en sslRequired external (<code>deploy/keycloak/geostudio-realm.json:29</code>)</td>
+</tr>
+<tr>
+<td>V12.2.2</td>
+<td>conforme</td>
+<td>Certificats Let's Encrypt via ACME (<code>deploy/ingress/acme.yml:26</code>, <code>deploy/ingress/acme.yml:28</code>), reconnus publiquement ; le mode proxy délègue à l'opérateur (<code>deploy/ingress/proxy.yml:1</code>)</td>
+</tr>
+<tr>
+<td>V12.3.1</td>
+<td>partiel</td>
+<td>SMTP sortant en TLS (<code>core/app/secrets/smtp_send.py:30</code>) ; connexions internes en clair : Postgres sans sslmode (<code>docker-compose.yml:245</code>), S3 en http (<code>docker-compose.yml:438</code>), JWKS en HTTP (<code>docker-compose.prod.yml:137</code>) ; la garde d'egress laisse passer http (<code>core/app/egress_guard.py:57</code>) (post-1.0)</td>
+</tr>
+<tr>
+<td>V12.3.2</td>
+<td>conforme</td>
+<td>Aucun verify=False ni CERT_NONE dans core/app ; SMTP par ssl.create_default_context (<code>core/app/secrets/smtp_send.py:22</code>) ; l'épinglage d'IP garde le SNI et la vérification du certificat par nom d'hôte (<code>core/app/net_pin.py:114</code>)</td>
+</tr>
+<tr>
+<td>V12.3.3</td>
+<td>non conforme</td>
+<td>Services HTTP internes en clair : JWKS Keycloak (<code>docker-compose.prod.yml:137</code>), MinIO (<code>docker-compose.yml:438</code>), forwardAuth vers core:8200 (<code>docker-compose.prod.yml:190</code>) ; seul le réseau Docker protège (post-1.0)</td>
+</tr>
+<tr>
+<td>V12.3.4</td>
+<td>non conforme</td>
+<td>Aucun TLS entre services internes, donc ni CA interne ni certificats de confiance (post-1.0)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v13--configuration">V13 — Configuration</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V13.1.1</td>
+<td>conforme</td>
+<td>Inventaire des flux entrants, internes et sortants avec réglages et comportement si indisponible (<code>docs/securite/flux-et-donnees.md:10</code>), complétude gardée par <code>core/tests/test_security_flows_inventory.py:36</code></td>
+</tr>
+<tr>
+<td>V13.2.1</td>
+<td>non conforme</td>
+<td>Services authentifiés par mots de passe statiques : un rôle Postgres par service (<code>docker-compose.yml:245</code>, <code>docker-compose.yml:967</code>), compte root MinIO partagé par cœur, worker et CDC (<code>docker-compose.yml:456</code>) ; ni jetons courts ni certificats (post-1.0)</td>
+</tr>
+<tr>
+<td>V13.2.2</td>
+<td>conforme</td>
+<td>Rôles Postgres au moindre privilège (<code>core/scripts/db_roles.py:38</code>, <code>core/tests/test_db_roles_runtime.py</code>), accès Docker via un proxy limité aux conteneurs (<code>docker-compose.prod.yml:327</code>)  ; un compte MinIO par service borné par une politique, le root réservé à minio et minio-init (<code>deploy/minio/init-users.sh</code>, <code>core/tests/test_minio_service_accounts.py</code>, REV-438 fermé)</td>
+</tr>
+<tr>
+<td>V13.2.3</td>
+<td>conforme</td>
+<td><code>scripts/bootstrap-env.sh:20</code> génère tous les mots de passe de service au hasard ; hors développement, démarrage refusé si une valeur d'exemple subsiste (<code>core/app/settings.py:307</code>)</td>
+</tr>
+<tr>
+<td>V13.2.4</td>
+<td>partiel</td>
+<td>La garde d'egress bloque les cibles internes (<code>core/app/egress_guard.py:72</code>) et offre une allowlist par domaine (<code>core/app/egress_guard.py:75</code>), vide par défaut donc tout hôte public autorisé sur les ports 80/443 ; allowlist d'instance pour fermer l'instance (<code>core/app/egress_guard.py:96</code>) (REV-437)</td>
+</tr>
+<tr>
+<td>V13.2.5</td>
+<td>partiel</td>
+<td>Allowlist vide = aucun filtrage par hôte (<code>core/app/egress_guard.py:75</code>) ; allowlist d'instance et ports filtrés (<code>core/app/egress_guard.py:93</code>) ; aucune règle d'egress réseau dans le compose ni le Helm (REV-437)</td>
+</tr>
+<tr>
+<td>V13.3.1</td>
+<td>partiel</td>
+<td>Secrets des connecteurs dans un coffre AES-256-GCM avec rotation (<code>core/app/secrets/crypto.py:58</code>, <code>core/app/secrets/rotation.py:30</code>) ; secrets du backend (Postgres, MinIO, clé maître, HMAC) en clair dans .env (<code>scripts/bootstrap-env.sh:20</code>), sans gestionnaire de secrets (post-1.0)</td>
+</tr>
+<tr>
+<td>V13.3.2</td>
+<td>conforme</td>
+<td>Routes du coffre gardées par privilège (<code>core/app/secrets/routes.py:53</code>)  ; chaque conteneur applicatif reçoit son propre compte MinIO (<code>deploy/minio/init-users.sh</code>), .env créé en 600 (<code>scripts/bootstrap-env.sh</code>) et ramené à 600 par install.sh et upgrade.sh (<code>scripts/lib/common.sh</code>) (REV-438 fermé)</td>
+</tr>
+<tr>
+<td>V13.4.1</td>
+<td>conforme</td>
+<td>Image du shell construite depuis shell/ avec seulement dist copié (<code>shell/Dockerfile:22</code>), image du cœur avec seulement app et alembic (<code>core/Dockerfile:67</code>) ; .git exclu du contexte de build racine (<code>.dockerignore:6</code>) (les contextes shell/ et core/ ne contiennent pas .git) ; nginx ne sert que ce répertoire (<code>shell/nginx.conf:77</code>)</td>
+</tr>
+<tr>
+<td>V13.4.2</td>
+<td>conforme</td>
+<td>FastAPI sans debug (<code>core/app/main.py:95</code>), uvicorn sans reload (<code>core/Dockerfile:91</code>), Keycloak en mode start en production (<code>docker-compose.prod.yml:80</code>), mode mock refusé hors développement (<code>core/app/auth/dependency.py:38</code>)</td>
+</tr>
+<tr>
+<td>V13.4.3</td>
+<td>conforme</td>
+<td>Pas d'autoindex dans nginx, try_files vers index.html ou 404 (<code>shell/nginx.conf:77</code>, <code>shell/nginx.conf:35</code>) ; StaticFiles du mini-serveur d'export sans listage (<code>core/app/appexport/miniserver/main.py:195</code>)</td>
+</tr>
+<tr>
+<td>V13.4.4</td>
+<td>partiel</td>
+<td>Aucun rejet explicite de TRACE dans Traefik ni nginx (<code>shell/nginx.conf:74</code>) ; le cœur répond 405 ou 404 faute de route TRACE ; non testé sur la stack réelle (REV-436)</td>
+</tr>
+<tr>
+<td>V13.4.5</td>
+<td>partiel</td>
+<td>Grafana derrière la passerelle admin-auth (<code>docker-compose.prod.yml:125</code>), API Traefik non activée (<code>docker-compose.prod.yml:319</code>), pas de /metrics dans le cœur ; /docs et /openapi.json publics par décision écrite (<code>SECURITY.md</code>, REV-452 fermé) ; console /auth/admin exposée (REV-414)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v14--data-protection">V14 — Data Protection</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V14.1.1</td>
+<td>conforme</td>
+<td>Quatre niveaux (Public, Interne, Confidentiel, Secret) couvrant jetons, identité, audit, saisies hors ligne et secrets (<code>docs/securite/flux-et-donnees.md:55</code>) ; champs sensibles par collection (<code>core/app/collections/models.py:76</code>)</td>
+</tr>
+<tr>
+<td>V14.1.2</td>
+<td>conforme</td>
+<td>Exigences d'accès, de chiffrement, de rétention et de journalisation par niveau (<code>docs/securite/flux-et-donnees.md:64</code>)</td>
+</tr>
+<tr>
+<td>V14.2.1</td>
+<td>conforme</td>
+<td>Jetons OIDC et clés d'API dans l'en-tête Authorization (<code>core/app/auth/dependency.py:239</code>), SSE par fetch avec en-tête (<code>shell/src/api/domains/notifications.ts:55</code>) ; jeton de lancement admin POSTé en formulaire, hors URL (<code>core/app/admin_tools/routes.py:72</code>, <code>shell/src/pages/AdminInfrastructurePage.tsx:49</code>) ; exception documentée : liens de partage et de collecte, porteurs dans le chemin par conception, révocables, à échéance bornée (30 j <code>core/app/sharing/share_links.py:21</code>, 90 j <code>core/app/public_submit/service.py:34</code>) et jamais transmis par Referer hors origine (<code>shell/nginx-security-headers.conf:2</code>) (REV-442 fermé)</td>
+</tr>
+<tr>
+<td>V14.2.2</td>
+<td>conforme</td>
+<td>Aucun cache dans Traefik ; réponses dépendant de l'identité en private avec Vary Authorization (<code>core/app/features/tiles.py:481</code>, <code>core/app/features/tiles.py:489</code>) ; WMS authentifié en private, no-cache (<code>core/app/ows/wms_routes.py:190</code>)</td>
+</tr>
+<tr>
+<td>V14.2.3</td>
+<td>conforme</td>
+<td>Aucun traceur tiers : le shell ne charge que sa configuration et son module (<code>shell/index.html:13</code>) ; connect-src limité à 'self' et à l'allowlist calculée (<code>core/app/security/traefik_render.py:50</code>) ; fournisseur LLM choisi par l'opérateur et gardé par l'egress (<code>core/app/settings.py:152</code>)</td>
+</tr>
+<tr>
+<td>V14.2.4</td>
+<td>conforme</td>
+<td>Exigences par niveau (<code>docs/securite/flux-et-donnees.md:64</code>) appliquées : masquage de colonnes (<code>core/app/features/rls.py:14</code>), coffre AES-GCM (<code>core/app/secrets/crypto.py:58</code>), purge de tenant (<code>core/app/compliance/purge.py:198</code>), rétention d'audit (<code>core/app/compliance/jobs.py:141</code>) ; stockage navigateur purgé à la déconnexion (<code>shell/src/lib/userStorage.ts:15</code>, <code>shell/src/offline/outbox.ts:259</code>) (REV-440 fermé)</td>
+</tr>
+<tr>
+<td>V14.3.1</td>
+<td>conforme</td>
+<td>À la déconnexion, historiques SQL et copilote et éléments récents purgés (<code>shell/src/lib/userStorage.ts:15</code>, appel <code>shell/src/auth/OidcAuthProvider.tsx:51</code>), kits hors ligne purgés et saisies envoyées oubliées (<code>shell/src/offline/outbox.ts:259</code>), jetons en mémoire (<code>shell/src/auth/OidcAuthProvider.tsx:91</code>) ; file de saisies non envoyées gardée volontairement (ADR 0038), d'où l'absence de Clear-Site-Data, qui la détruirait (REV-440 fermé)</td>
+</tr>
+<tr>
+<td>V14.3.2</td>
+<td>partiel</td>
+<td>Cache-Control: no-store posé par le cœur sur toute réponse authentifiée sans politique explicite (<code>core/app/bootstrap/security_headers.py:41</code>) ; routes d'octets en private max-age 3600, pièces jointes comprises (<code>core/app/attachments/routes.py:454</code>) (post-1.0)</td>
+</tr>
+<tr>
+<td>V14.3.3</td>
+<td>conforme</td>
+<td>Jetons OIDC en mémoire (<code>shell/src/auth/OidcAuthProvider.tsx:132</code>) ; localStorage (historiques SQL, copilote, éléments récents) cloisonné par compte et purgé à la déconnexion (<code>shell/src/lib/userStorage.ts:15</code>) ; IndexedDB : kits purgés à la déconnexion, seule la file de saisies non envoyées survit (<code>shell/src/offline/outbox.ts:259</code>, ADR 0038) (REV-440 fermé)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v15--secure-coding-and-architecture">V15 — Secure Coding and Architecture</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V15.1.1</td>
+<td>conforme</td>
+<td>Délais de correction par sévérité pour le code et les composants tiers dans <code>SECURITY.md</code> (section Délais de correction), vérifiés par <code>core/tests/test_asvs_documents.py</code></td>
+</tr>
+<tr>
+<td>V15.1.2</td>
+<td>conforme</td>
+<td>SBOM CycloneDX par image généré et attesté (<code>.github/workflows/_build-and-push.yml:214</code>, <code>.github/workflows/_build-and-push.yml:222</code>), release en échec s'il en manque un (<code>.github/workflows/release.yml:388</code>) ; dépendances figées par uv.lock (<code>core/Dockerfile:50</code>) et suivies par Dependabot (<code>.github/dependabot.yml:16</code>)</td>
+</tr>
+<tr>
+<td>V15.1.3</td>
+<td>partiel</td>
+<td>Inventaire des fonctions coûteuses avec groupe du limiteur, borne serveur et délai client (<code>docs/securite/flux-et-donnees.md:73</code>), complétude gardée par <code>core/tests/test_security_flows_inventory.py:47</code> ; quatre traitements synchrones dont la borne serveur dépasse le délai client de 15 s (REV-427)</td>
+</tr>
+<tr>
+<td>V15.2.1</td>
+<td>conforme</td>
+<td>Délais documentés (<code>SECURITY.md</code>) et portes de détection : pip-audit strict (<code>.github/workflows/ci.yml:309</code>), npm audit (<code>.github/workflows/ci.yml:560</code>), Trivy bloquant sur les CRITICAL corrigeables (<code>.github/workflows/_build-and-push.yml:182</code>), Dependabot (<code>.github/dependabot.yml</code>)</td>
+</tr>
+<tr>
+<td>V15.2.2</td>
+<td>conforme</td>
+<td>statement_timeout et délai de transaction inactive de l'API (<code>core/app/main.py:69</code>), plafond par requête sous RLS (<code>core/app/features/rls.py:61</code>), mémoire et threads DuckDB bornés (<code>core/app/analytics/duckdb_conn.py:50</code>), file d'agrégats saturée en 429 (<code>core/app/bootstrap/errors.py:107</code>), limiteur par groupe de routes (<code>core/app/bootstrap/middleware.py:190</code>)</td>
+</tr>
+<tr>
+<td>V15.2.3</td>
+<td>conforme</td>
+<td>Tests exclus de l'image (<code>core/.dockerignore:1</code>), dépendances sans le groupe dev (<code>core/Dockerfile:50</code>), scripts copiés sur liste blanche (<code>core/Dockerfile:70</code>), mode mock refusé hors développement (<code>core/app/auth/dependency.py:38</code>) ; Swagger /docs public en production par décision écrite (<code>SECURITY.md</code>, REV-452 fermé)</td>
+</tr>
+<tr>
+<td>V15.3.1</td>
+<td>conforme</td>
+<td>Réponses construites par des modèles explicites, par exemple ItemRead (<code>core/app/items/schemas.py:28</code>) ; colonnes sensibles retirées pour un lecteur masqué (<code>core/app/features/deps.py:100</code>)</td>
+</tr>
+<tr>
+<td>V15.3.2</td>
+<td>conforme</td>
+<td>Redirections désactivées sur les appels sortants : webhooks (<code>core/app/webhooks/delivery.py:61</code>), alertes (<code>core/app/alerts/notify.py:83</code>), routage (<code>core/app/routing/client.py:102</code>) ; suivi seulement à la demande dans httpCall, via une session gardée (<code>core/app/pipelines/http_call_runtime.py:211</code>), chaque saut repassant par la garde (<code>core/app/harvest/egress.py:10</code>)</td>
+</tr>
+<tr>
+<td>V15.3.3</td>
+<td>conforme</td>
+<td>Un schéma pydantic par action sans champ propriétaire ni tenant, par exemple ItemUpdatePatch (<code>core/app/items/schemas.py:81</code>) ; écritures d'entités validées contre les colonnes introspectées (<code>core/app/features/writes.py:184</code>) ; extra forbid sur les schémas de collection (<code>core/app/collections/schemas.py:84</code>)</td>
+</tr>
+<tr>
+<td>V15.3.4</td>
+<td>conforme</td>
+<td>X-Forwarded-For honoré seulement depuis les proxys de confiance (<code>core/app/bootstrap/middleware.py:253</code>, défaut loopback et RFC 1918 dans <code>core/app/settings.py:89</code>), IP ainsi obtenue utilisée par le limiteur (<code>core/app/bootstrap/middleware.py:200</code>)</td>
+</tr>
+<tr>
+<td>V15.3.5</td>
+<td>conforme</td>
+<td>Entrées validées par pydantic, mypy strict sur les modules sensibles (<code>.github/workflows/ci.yml:165</code>), comparaisons à temps constant (<code>core/app/apikeys/service.py:152</code>), TypeScript strict (<code>shell/tsconfig.json:14</code>)</td>
+</tr>
+<tr>
+<td>V15.3.6</td>
+<td>conforme</td>
+<td>Object.hasOwn pour les clés i18n (<code>shell/src/i18n/index.ts:121</code>) ; deepMerge du JSON advancedOption ignore <strong>proto</strong>, constructor et prototype (<code>shell/src/builder/widgets/chartOption.ts</code>, REV-431 fermé)</td>
+</tr>
+<tr>
+<td>V15.3.7</td>
+<td>conforme</td>
+<td>FastAPI déclare la source de chaque paramètre (Header, Query, corps typé) sans les mélanger, par exemple if_match en en-tête et payload en corps (<code>core/app/features/writes.py:133</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v16--security-logging-and-error-handling">V16 — Security Logging and Error Handling</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V16.1.1</td>
+<td>conforme</td>
+<td>Inventaire des couches, événements, formats, stockage, accès et rétention (<code>docs/securite/journalisation.md:6</code>), rétention de l'audit réglable (<code>core/app/audit/retention.py:22</code>) (REV-429)</td>
+</tr>
+<tr>
+<td>V16.2.1</td>
+<td>partiel</td>
+<td>audit_log porte qui, quoi et quand (<code>core/app/audit/models.py:28</code>, <code>core/app/audit/models.py:35</code>), événements de sécurité avec acteur, IP et request_id (<code>core/app/observability.py:54</code>) ; audit_log toujours sans IP source ni request_id (REV-430)</td>
+</tr>
+<tr>
+<td>V16.2.2</td>
+<td>conforme</td>
+<td>audit_log horodaté en UTC (<code>core/app/audit/models.py:12</code>), logs JSON en UTC ISO 8601 suffixé Z (<code>core/app/observability.py:138</code>), synchronisation NTP de l'hôte documentée (<code>docs/securite/journalisation.md:32</code>) (REV-429)</td>
+</tr>
+<tr>
+<td>V16.2.3</td>
+<td>conforme</td>
+<td>Destinations inventoriées (<code>docs/securite/journalisation.md:6</code>) : stdout, OTLP, audit_log, seau S3 de conformité, événements Keycloak (REV-429)</td>
+</tr>
+<tr>
+<td>V16.2.4</td>
+<td>conforme</td>
+<td>Une ligne JSON par log avec trace et requête (<code>core/app/observability.py:94</code>), export OTLP vers Loki (<code>core/app/observability.py:152</code>)</td>
+</tr>
+<tr>
+<td>V16.2.5</td>
+<td>conforme</td>
+<td>Données interdites dans les journaux (<code>docs/securite/journalisation.md:38</code>), chemin sans query string et URL d'egress réduite à l'hôte (<code>core/app/observability.py:95</code>, <code>core/app/egress_guard.py:65</code>), empreinte seule des jetons (<code>core/app/apikeys/service.py:65</code>) (REV-429)</td>
+</tr>
+<tr>
+<td>V16.3.1</td>
+<td>conforme</td>
+<td>Événements Keycloak de connexion et d'administration conservés 90 jours (<code>deploy/keycloak/geostudio-realm.json:1486</code>, <code>scripts/lib/common.sh:273</code>), 401 du cœur journalisés (<code>core/app/observability.py:86</code>) (REV-430)</td>
+</tr>
+<tr>
+<td>V16.3.2</td>
+<td>conforme</td>
+<td>Refus MCP audités (<code>core/app/mcp/tools/harness.py:131</code>), 403 REST journalisés avec acteur (<code>core/app/observability.py:86</code>, <code>core/app/observability.py:114</code>) (REV-430)</td>
+</tr>
+<tr>
+<td>V16.3.3</td>
+<td>conforme</td>
+<td>Écritures métier auditées (<code>core/app/audit/writer.py:8</code>), liste des événements de sécurité documentée (<code>docs/securite/journalisation.md:16</code>), 429 journalisés (<code>core/app/observability.py:47</code>) (REV-430)</td>
+</tr>
+<tr>
+<td>V16.3.4</td>
+<td>partiel</td>
+<td>Exceptions imprévues journalisées (<code>core/app/bootstrap/errors.py:145</code>, <code>core/app/webhooks/delivery.py:106</code>), refus des gardes d'egress journalisés (<code>core/app/egress_guard.py:65</code>) ; échecs TLS sortants sans événement dédié (REV-430)</td>
+</tr>
+<tr>
+<td>V16.4.1</td>
+<td>conforme</td>
+<td>json.dumps échappe sauts de ligne et caractères de contrôle des messages (<code>core/app/observability.py:111</code>), request_id amont filtré par regex (<code>core/app/observability.py:35</code>)</td>
+</tr>
+<tr>
+<td>V16.4.2</td>
+<td>partiel</td>
+<td>audit_log append-only par trigger (<code>core/alembic/versions/0120_audit_log_append_only_chain.py:37</code>) et chaîné (<code>core/app/audit/chain.py:53</code>) ; app.audit_maintenance positionnable par le runtime (<code>core/app/audit/chain.py:29</code>) (REV-416)</td>
+</tr>
+<tr>
+<td>V16.4.3</td>
+<td>partiel</td>
+<td>Export OTLP disponible (<code>core/app/observability.py:162</code>) mais le collecteur otel-lgtm fourni tourne dans la même stack (<code>docker-compose.yml:1027</code>) ; audit dans la même base et archives dans le MinIO de l'instance (post-1.0)</td>
+</tr>
+<tr>
+<td>V16.5.1</td>
+<td>conforme</td>
+<td>Gestionnaire global : 500 RFC 7807 générique avec seulement requestId, sans pile d'appel (<code>core/app/bootstrap/errors.py:141</code>) ; erreurs de validation sans l'entrée soumise (<code>core/app/bootstrap/errors.py:43</code>) ; <code>core/tests/test_error_codes.py</code></td>
+</tr>
+<tr>
+<td>V16.5.2</td>
+<td>conforme</td>
+<td>Dégradation contrôlée : TiTiler injoignable donne une 502 cataloguée (<code>core/app/raster/routes.py:307</code>), webhook désactivé après N échecs (<code>core/app/webhooks/delivery.py:173</code>)</td>
+</tr>
+<tr>
+<td>V16.5.3</td>
+<td>conforme</td>
+<td>Rollback complet de la transaction sur toute exception (<code>core/app/db.py:124</code>), un RESET ROLE en échec remonte au lieu de laisser la session sous RLS (<code>core/app/features/rls.py:81</code>), gardes levées avant toute action (<code>core/app/roles/guards.py:27</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v17--webrtc">V17 — WebRTC</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Statut</th>
+<th>Preuve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V17.1.1</td>
+<td>non applicable</td>
+<td>Pas de WebRTC ni de serveur TURN : aucun RTCPeerConnection dans le shell, aucun service TURN dans le compose</td>
+</tr>
+<tr>
+<td>V17.2.1</td>
+<td>non applicable</td>
+<td>Pas de WebRTC, donc pas de certificat DTLS ni de serveur média dans le compose</td>
+</tr>
+<tr>
+<td>V17.2.2</td>
+<td>non applicable</td>
+<td>Pas de WebRTC, donc pas de DTLS-SRTP ni de serveur média dans le compose</td>
+</tr>
+<tr>
+<td>V17.2.3</td>
+<td>non applicable</td>
+<td>Pas de WebRTC, donc pas de SRTP ni de serveur média dans le compose</td>
+</tr>
+<tr>
+<td>V17.2.4</td>
+<td>non applicable</td>
+<td>Pas de WebRTC, donc pas de flux SRTP ni de serveur média dans le compose</td>
+</tr>
+<tr>
+<td>V17.3.1</td>
+<td>non applicable</td>
+<td>Pas de serveur de signalisation WebRTC : l'API est en HTTP et SSE, sans WebSocket</td>
+</tr>
+<tr>
+<td>V17.3.2</td>
+<td>non applicable</td>
+<td>Pas de serveur de signalisation WebRTC : l'API est en HTTP et SSE, sans WebSocket</td>
+</tr>
+</tbody>
+</table>
+<h2 id="décompte">Décompte</h2>
+<table>
+<thead>
+<tr>
+<th>Statut</th>
+<th>Exigences</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>conforme</td>
+<td>179</td>
+</tr>
+<tr>
+<td>partiel</td>
+<td>39</td>
+</tr>
+<tr>
+<td>non conforme</td>
+<td>3</td>
+</tr>
+<tr>
+<td>non applicable</td>
+<td>32</td>
+</tr>
+<tr>
+<td>total</td>
+<td>253</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

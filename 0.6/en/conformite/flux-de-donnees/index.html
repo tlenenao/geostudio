@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#carte-des-flux-de-donnees-sortants" class="md-skip">
+        <a href="#carte-des-flux-de-données-sortants" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1066,7 +1290,7 @@
   
 
 
-<h1 id="carte-des-flux-de-donnees-sortants">Carte des flux de données sortants</h1>
+<h1 id="carte-des-flux-de-données-sortants">Carte des flux de données sortants</h1>
 <blockquote>
 <p><strong>Modèle fourni par GeoStudio — À compléter par l'exploitant ; ne constitue pas un avis juridique.</strong></p>
 </blockquote>
@@ -1121,6 +1345,13 @@ une allowlist vide n'ajoute aucune restriction d'hôte public.</p>
 <td>Laisser vide, ou service interne (profil <code>routing</code>)</td>
 </tr>
 <tr>
+<td>Mises à jour des signatures ClamAV (<code>database.clamav.net</code>, depuis le service <code>clamav</code>)</td>
+<td>profil <code>antivirus</code></td>
+<td>Aucune donnée utilisateur (les fichiers sont analysés en local par clamd)</td>
+<td>Profil éteint</td>
+<td>Ne pas activer le profil, ou miroir de signatures interne</td>
+</tr>
+<tr>
 <td>Fonds de carte : <code>data.geopf.fr</code>, <code>basemaps.cartocdn.com</code>, <code>demotiles.maplibre.org</code> (depuis le navigateur)</td>
 <td><code>CORE_EXTERNAL_BASEMAPS_ENABLED</code></td>
 <td>Adresse IP et emprise consultée par l'utilisateur</td>
@@ -1154,6 +1385,13 @@ une allowlist vide n'ajoute aucune restriction d'hôte public.</p>
 <td>Contenu de l'alerte / de l'événement, signé HMAC</td>
 <td>Aucun webhook</td>
 <td>Restreindre l'allowlist</td>
+</tr>
+<tr>
+<td>COG référencés sans copie (<code>POST /v1/raster/references</code>), lus par GDAL et TiTiler</td>
+<td><code>CORE_RASTER_REFERENCE_ALLOWLIST</code></td>
+<td>Requêtes Range vers le COG distant (emprise et zoom consultés)</td>
+<td>Vide : référencement refusé</td>
+<td>Laisser vide</td>
 </tr>
 <tr>
 <td>Connecteurs de pipeline (REST, bases, stockage, messagerie)</td>

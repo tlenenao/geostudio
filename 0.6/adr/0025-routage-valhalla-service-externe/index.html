@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0025-routage-et-isochrones-valhalla-en-service-externe-sous-egress" class="md-skip">
+        <a href="#0025--routage-et-isochrones--valhalla-en-service-externe-sous-egress" class="md-skip">
           Aller au contenu
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,10 +1282,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#amendement-du-2026-12-23-k07--dépendance-données-et-attribution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendement du 2026-12-23 (K07) : dépendance, données et attribution
       
     </span>
   </a>
@@ -1088,21 +1323,42 @@
   
 
 
-<h1 id="0025-routage-et-isochrones-valhalla-en-service-externe-sous-egress">0025 — Routage et isochrones : Valhalla en service externe sous egress</h1>
+<h1 id="0025--routage-et-isochrones--valhalla-en-service-externe-sous-egress">0025 — Routage et isochrones : Valhalla en service externe sous egress</h1>
 <p>Statut: acceptée
 Source : ARC-34 (comparatif FME/ArcGIS Enterprise 2026-10-11 §6.1.2, §3.5) ; précédent <code>transform.qgis</code> (GPL) ; garde d'egress SSRF.</p>
 <h2 id="contexte">Contexte</h2>
 <p>L'analyse de réseau (itinéraires, isochrones, zones de service) est absente. pgRouting est GPL-2 (précédent QGIS : exclu). Les données de réseau (OSM) ne sont pas fournies par le produit.</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <ul>
 <li><strong>Valhalla (MIT)</strong> en service externe, profil compose optionnel <code>routing</code> (+ sous-chart Helm optionnel) ; l'opérateur fournit les tuiles de routage.</li>
 <li>Module <code>app/routing/</code> : <code>route</code>, <code>isochrone</code>, <code>service-area</code>, <code>matrix</code> ; appels sous la garde d'egress, timeout et plafonds (points, durée), privilège <code>analytics.view</code>, audit de chaque appel.</li>
 <li>Service absent = 503 RFC 7807 lisible, jamais de crash ; rate limit dédié.</li>
 <li>Ops de pipeline et widget « Directions » consomment l'API du cœur, jamais Valhalla directement.</li>
 </ul>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Aucune dépendance GPL embarquée ; la qualité du routage dépend des données OSM de l'opérateur.</li>
+</ul>
+<h2 id="amendement-du-2026-12-23-k07--dépendance-données-et-attribution">Amendement du 2026-12-23 (K07) : dépendance, données et attribution</h2>
+<ul>
+<li><strong>Dépendance</strong> : image <code>ghcr.io/gis-ops/docker-valhalla/valhalla</code> (Valhalla MIT), épinglée par
+  digest dans <code>docker-compose.yml</code> et le chart Helm (REV-392) ; profil <code>routing</code> <strong>éteint par défaut</strong>,
+  aucun port publié, <code>CORE_ROUTING_URL</code> vide par défaut (routes <code>/v1/routing/*</code> en 503,
+  capacité <code>routingEnabled</code> fausse). Gardé par <code>test_deployability.py</code>.</li>
+<li><strong>OSRM (BSD-2) écarté</strong> : pas d'isochrones ni de zones de desserte natives (seulement itinéraire,
+  table et map-matching) et un profil de coût figé à la construction du graphe ; Valhalla couvre
+  les quatre opérations avec un seul jeu de tuiles et un coût choisi à la requête.</li>
+<li><strong>Données OSM libres</strong> : l'opérateur fournit un extrait OpenStreetMap (<code>.pbf</code>, par exemple
+  Geofabrik ou BBBike), déposé dans le volume <code>valhalla-data</code> ou téléchargé par le conteneur
+  Valhalla via <code>VALHALLA_TILE_URLS</code>. Ce téléchargement est fait par Valhalla, au premier démarrage,
+  depuis une URL choisie par l'opérateur : il est hors du chemin du cœur. Le cœur ne joint que
+  l'hôte de <code>CORE_ROUTING_URL</code> (garde d'egress dédiée : pas de redirection, IP épinglée,
+  link-local et multicast refusés).</li>
+<li><strong>Attribution ODbL</strong> : les données OSM sont sous ODbL, qui exige la mention de la source sur
+  tout résultat affiché. Chaque réponse du client de routage (REST, outils MCP) porte
+  <code>attribution</code> (« © les contributeurs d'OpenStreetMap (ODbL) »), et le widget « Itinéraire »
+  l'affiche sous le résultat. Un opérateur qui utilise d'autres données que OSM doit adapter
+  cette mention (constante <code>ATTRIBUTION</code> de <code>app/routing/client.py</code>).</li>
 </ul>
 
 

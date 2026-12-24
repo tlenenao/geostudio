@@ -477,7 +477,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#verifier" class="md-nav__link">
+  <a href="#vérifier" class="md-nav__link">
     <span class="md-ellipsis">
       
         Vérifier
@@ -488,7 +488,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#en-cas-dechec" class="md-nav__link">
+  <a href="#en-cas-déchec" class="md-nav__link">
     <span class="md-ellipsis">
       
         En cas d'échec
@@ -598,6 +598,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../pipelines/" class="md-nav__link">
         
   
@@ -634,6 +662,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -881,6 +965,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../mcp-outils/" class="md-nav__link">
         
   
@@ -1072,6 +1184,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1155,7 +1379,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#verifier" class="md-nav__link">
+  <a href="#vérifier" class="md-nav__link">
     <span class="md-ellipsis">
       
         Vérifier
@@ -1166,7 +1390,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#en-cas-dechec" class="md-nav__link">
+  <a href="#en-cas-déchec" class="md-nav__link">
     <span class="md-ellipsis">
       
         En cas d'échec
@@ -1252,6 +1476,10 @@ restaurant <code>.env</code> et les fichiers épinglés. Codes de sortie : 0 mon
 <td>version sans Release GitHub (<code>edge</code>) : images tirées par tag, sans digests</td>
 </tr>
 <tr>
+<td><code>GEOSTUDIO_ALLOW_UNSIGNED_DIGESTS=1</code></td>
+<td>release postérieure à v0.6.0 dont le compose épinglé n'a pas de bundle cosign (refusée sinon : rétrogradation possible)</td>
+</tr>
+<tr>
 <td><code>GEOSTUDIO_ALLOW_DOWNGRADE=1</code></td>
 <td>autorise une version cible plus ancienne que la version en place (refusée par défaut : une migration appliquée ne se défait pas)</td>
 </tr>
@@ -1273,7 +1501,7 @@ Ne jamais lancer un <code>docker compose up -d</code> nu.</p>
 <p><strong>Ne pas</strong> faire <code>pull &amp;&amp; up -d</code> à la main : <code>docker-compose.digests.yml</code> l'emporte sur
 <code>GEOSTUDIO_VERSION</code>, les anciennes images resteraient en place sans erreur et le realm ne serait pas
 durci.</p>
-<h2 id="verifier">Vérifier</h2>
+<h2 id="vérifier">Vérifier</h2>
 <pre><code class="language-bash">docker compose ps
 docker compose exec core alembic current
 docker compose logs --since 10m core worker | grep -iE 'error|traceback' || true
@@ -1281,7 +1509,7 @@ docker compose logs --since 10m core worker | grep -iE 'error|traceback' || true
 <p>Tous les services doivent être <code>healthy</code>, <code>alembic current</code> doit afficher <code>(head)</code>. Puis dans le
 navigateur : connexion, catalogue, ouverture d'une carte et d'une app ; le pied de page affiche la
 nouvelle version.</p>
-<h2 id="en-cas-dechec">En cas d'échec</h2>
+<h2 id="en-cas-déchec">En cas d'échec</h2>
 <p>Les images se rétrogradent, <strong>le schéma de base non</strong> : le cœur a déjà appliqué les migrations de la
 version cible. Il n'y a aucun retour arrière automatique après le redémarrage. Chemin sûr :</p>
 <ol>

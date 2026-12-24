@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0027-webhooks-sortants-et-declencheurs-fichiers3-outbox-transactionnelle-egress-garde" class="md-skip">
+        <a href="#0027--webhooks-sortants-et-déclencheurs-fichiers3--outbox-transactionnelle-egress-gardé" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,12 +1312,12 @@
   
 
 
-<h1 id="0027-webhooks-sortants-et-declencheurs-fichiers3-outbox-transactionnelle-egress-garde">0027 — Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle, egress gardé</h1>
+<h1 id="0027--webhooks-sortants-et-déclencheurs-fichiers3--outbox-transactionnelle-egress-gardé">0027 — Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle, egress gardé</h1>
 <p>Statut: acceptée
 Source : rang 6 du comparatif FME/ArcGIS Enterprise (2026-10-11 §6, B15) ; ADR 0001 (<code>can()</code>), ADR 0012 (connecteurs), garde d'egress SSRF (<code>net_pin.py</code>), livraison d'alertes (SP-16b).</p>
 <h2 id="contexte">Contexte</h2>
 <p>Le cœur n'émet aucun événement vers l'extérieur et ne déclenche aucun pipeline sur dépôt de fichier. Il faut une ouverture sortante sans perte, sans nouvelle surface SSRF et sans broker.</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <ul>
 <li><strong>Outbox transactionnelle</strong> : l'événement (<code>item.created/updated</code>, <code>pipeline.run.finished</code>, <code>submission.pending</code>) est inséré dans la table <code>outbox</code> <strong>dans la même transaction</strong> que l'écriture qui l'émet ; un worker procrastinate livre ensuite. Un balayage de reprise relivre les lignes <code>pending</code> (piège n°14).</li>
 <li>Destinations <code>outbound_webhooks</code> (tenant-scoped, <code>audit_log</code>) ; secret de signature dans le coffre ; en-tête <code>X-GeoStudio-Signature</code> HMAC-SHA256 ; retries exponentiels ; événement abandonné après 24 h ou sur refus de son contenu (400/409/413/415/422) ; désactivation + notification seulement après 5 échecs consécutifs <strong>et</strong> une panne d'au moins 24 h, événements <code>pending</code> gardés pour la réactivation (AUD-085/170).</li>
@@ -1101,7 +1325,7 @@ Source : rang 6 du comparatif FME/ArcGIS Enterprise (2026-10-11 §6, B15) ; ADR 
 <li>Le payload ne contient <strong>jamais</strong> de champ masqué (GAP-22) ni de ligne <code>pending</code> (ADR 0017) ; il porte des identifiants, pas les données complètes.</li>
 <li><strong>Déclencheur S3 par sondage borné</strong> d'un préfixe (secret de connexion lié, ADR 0012) ; aucune écoute d'événements MinIO exposée. Un fichier = exactement un run (clé d'idempotence = etag).</li>
 </ul>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Pas de broker. Latence de livraison = période du worker. Le déclencheur S3 est périodique, pas temps réel (cf. ARC-35 pour le push).</li>
 </ul>

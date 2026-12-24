@@ -1,0 +1,1743 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+        <link rel="prev" href="../administration-et-roles/">
+      
+      
+        <link rel="next" href="../televersements/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../../en/guides/limites-et-validation/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Limites et validation - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#limites-et-validation-des-entrées" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Limites et validation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/guides/limites-et-validation/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#structures-attendues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Structures attendues
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cohérences-croisées-et-règles-métier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cohérences croisées et règles métier
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limites-par-utilisateur--le-limiteur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites par utilisateur : le limiteur
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limites-par-tenant--les-quotas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites par tenant : les quotas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limites-dinstance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites d'instance
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#structures-attendues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Structures attendues
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cohérences-croisées-et-règles-métier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cohérences croisées et règles métier
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limites-par-utilisateur--le-limiteur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites par utilisateur : le limiteur
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limites-par-tenant--les-quotas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites par tenant : les quotas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limites-dinstance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites d'instance
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="limites-et-validation-des-entrées">Limites et validation des entrées</h1>
+<blockquote>
+<p>REV-447, ASVS V2.1.1, V2.1.2, V2.1.3, V2.3.2. État du code au 2026-12-23. Les valeurs notées
+<code>app.module.NOM</code> = N, <code>CORE_…</code> = N et la table du limiteur sont relues dans le code par
+<code>core/tests/test_asvs_documents.py</code>. Toutes les variables <code>CORE_*</code> et leurs défauts :
+<code>docs/reference/variables-environnement.md</code>.</p>
+</blockquote>
+<h2 id="structures-attendues">Structures attendues</h2>
+<ul>
+<li><strong>Corps et paramètres des routes</strong> : modèles pydantic, publiés dans <code>core/openapi.json</code> (formes,
+  types, énumérations, bornes). Un corps non conforme rend <code>422</code> au format RFC 7807
+  (<code>core/app/errors.py</code>). Les documents de configuration (cartes, apps, tableaux de bord, jeux de
+  données, pipelines) refusent les clés inconnues (<code>core/app/configs/schemas.py</code>) ; la
+  généralisation de ce refus à tous les schémas d'entrée est suivie par REV-449.</li>
+<li><strong>Entités d'une collection</strong> : validées contre le schéma de la table, au même point d'entrée pour
+  REST, MCP, pipelines et import (<code>validate_for_write</code>, <code>core/app/features/validation.py</code>) :
+  Feature GeoJSON obligatoire, propriété inconnue ou réservée refusée (<code>unknown_property</code>), type de
+  chaque valeur vérifié, géométrie obligatoire si le formulaire l'exige.</li>
+<li><strong>Filtres CQL2</strong> : longueur au plus <code>app.features.cql2.MAX_FILTER_LEN</code> = 100000 caractères,
+  profondeur au plus <code>app.features.cql2.MAX_DEPTH</code> = 32, liste <code>IN</code> d'au plus
+  <code>app.features.cql2.MAX_IN_ITEMS</code> = 1000 valeurs ; compilés en SQL paramétré.</li>
+<li><strong>Pagination OGC API Features</strong> : <code>limit</code> au plus <code>app.features.routes.MAX_LIMIT</code> = 1000,
+  <code>offset</code> au plus <code>app.features.routes.MAX_OFFSET</code> = 100000.</li>
+</ul>
+<h2 id="cohérences-croisées-et-règles-métier">Cohérences croisées et règles métier</h2>
+<ul>
+<li><strong>Validateurs de modèle</strong> (<code>model_validator</code>) sur les documents de configuration : bornes de zoom
+  ordonnées, opérateur de filtre cohérent avec sa valeur, métrique de jeu de données complète,
+  expression cron valide, identifiants de page non vides (<code>core/app/configs/schemas.py</code>).</li>
+<li><strong>Domaines et sous-types</strong> d'une collection : chaque valeur doit appartenir au domaine déclaré du
+  champ ; vérifiés à la déclaration (<code>check_domain_config</code>) et à l'écriture
+  (<code>core/app/collections/domains.py</code>).</li>
+<li><strong>Règles d'attribut CEL</strong> (<code>constraint</code>, <code>calculation</code>, <code>batch</code>) : une règle <code>constraint</code> violée
+  rend une erreur par champ ; les règles <code>batch</code> ne s'évaluent qu'en job
+  (<code>core/app/features/cel_rules.py</code>).</li>
+<li><strong>Relations</strong> : clé étrangère et parent vérifiés avant écriture
+  (<code>core/app/relations/</code>, appelées par <code>core/app/features/routes.py</code>).</li>
+<li><strong>Concurrence</strong> : <code>If-Match</code> sur l'écriture d'une entité ou d'un document ; une version périmée
+  rend <code>412</code>.</li>
+<li><strong>Champs sensibles</strong> : un lecteur masqué ne peut ni lire ni écraser une colonne sensible (règle
+  détaillée dans <code>docs/securite/matrice-autorisation.md</code>).</li>
+</ul>
+<h2 id="limites-par-utilisateur--le-limiteur">Limites par utilisateur : le limiteur</h2>
+<p>Fenêtre de <code>app.ratelimit.limiter.WINDOW_SECONDS</code> = 60 secondes, comptée par appelant vérifié
+(sujet du jeton, ou IP tant que le jeton n'est pas validé ; un /64 en IPv6) : glissante et propre à
+chaque réplica avec <code>CORE_RATELIMIT_BACKEND</code> <code>memory</code> (défaut), fixe et partagée entre réplicas
+avec <code>postgres</code>. Dépassement : <code>429</code>. Source : <code>core/app/ratelimit/limiter.py</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Groupe</th>
+<th>Requêtes / 60 s</th>
+<th>Routes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sql</code></td>
+<td>10</td>
+<td>SQL Lab</td>
+</tr>
+<tr>
+<td><code>analytics</code></td>
+<td>120</td>
+<td>agrégats, profils, exports d'agrégat, aperçus de pipeline</td>
+</tr>
+<tr>
+<td><code>llm</code></td>
+<td>120</td>
+<td>copilote et <code>/mcp</code> (un tour ≈ 4 requêtes)</td>
+</tr>
+<tr>
+<td><code>jobs</code></td>
+<td>15</td>
+<td>création de jobs d'export</td>
+</tr>
+<tr>
+<td><code>harvest</code></td>
+<td>10</td>
+<td>écritures et lancements de moissonnage</td>
+</tr>
+<tr>
+<td><code>collections_empty</code></td>
+<td>5</td>
+<td>création de collection vide ou cible de pipeline (DDL)</td>
+</tr>
+<tr>
+<td><code>webhook-trigger</code></td>
+<td>30</td>
+<td>déclenchement de pipeline par webhook (par IP)</td>
+</tr>
+<tr>
+<td><code>share-link</code></td>
+<td>60</td>
+<td>résolution d'un lien de partage (par IP, réglable par <code>CORE_RATELIMIT_SHARE_LINK_PER_MIN</code>)</td>
+</tr>
+<tr>
+<td><code>share-link-frame</code></td>
+<td>60</td>
+<td>politique d'intégration d'un lien (par IP)</td>
+</tr>
+<tr>
+<td><code>geocode</code></td>
+<td>60</td>
+<td>géocodage unitaire, inverse et par lot</td>
+</tr>
+<tr>
+<td><code>referentiels</code></td>
+<td>5</td>
+<td>imports depuis la Géoplateforme</td>
+</tr>
+<tr>
+<td><code>public-submit</code></td>
+<td>20</td>
+<td>soumission publique anonyme, kit et défi (par IP)</td>
+</tr>
+<tr>
+<td><code>ogc-read</code></td>
+<td>600</td>
+<td>WMS/WFS, tuiles raster et terrain</td>
+</tr>
+<tr>
+<td><code>discovery</code></td>
+<td>120</td>
+<td>STAC, DCAT, Records</td>
+</tr>
+<tr>
+<td><code>tiles</code></td>
+<td>3000</td>
+<td>tuiles vecteur du cœur</td>
+</tr>
+<tr>
+<td><code>zonal</code></td>
+<td>10</td>
+<td>statistiques zonales raster</td>
+</tr>
+<tr>
+<td><code>routing</code></td>
+<td>100</td>
+<td>appels au moteur d'itinéraire (REST, MCP, pipelines)</td>
+</tr>
+<tr>
+<td><code>config-read</code></td>
+<td>300</td>
+<td>lecture de la config d'un item, authentifiée ou publique</td>
+</tr>
+</tbody>
+</table>
+<p>Les autres routes ne sont bornées que par le limiteur Traefik par IP (100 requêtes/s en moyenne)
+et par les délais ci-dessous. Une soumission publique est aussi bornée en volume par jeton de
+formulaire (<code>CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT</code> = 1000 soumissions acceptées par heure) et
+par IP (100 requêtes par heure, <code>core/app/public_submit/service.py</code>).</p>
+<h2 id="limites-par-tenant--les-quotas">Limites par tenant : les quotas</h2>
+<p>Les quotas comptent items, collections, utilisateurs, stockage et runs de pipeline actifs par
+tenant (<code>core/app/quotas/service.py</code>). Création au-delà : <code>409 quota_exceeded</code>, comptage
+sérialisé par verrou consultatif (pas de dépassement par deux créations simultanées). Valeurs :
+variables <code>CORE_QUOTA_MAX_ITEMS_PER_TENANT</code>, <code>CORE_QUOTA_MAX_COLLECTIONS_PER_TENANT</code>,
+<code>CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT</code>, <code>CORE_QUOTA_MAX_USERS_PER_TENANT</code>,
+<code>CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT</code> (vide = illimité), surchargées par tenant depuis
+<em>Administration → Usage</em> (<code>PUT /v1/admin/usage/limits</code>, privilège <code>admin.quotas.manage</code>).</p>
+<p><strong>Décision (2026-12-23, à valider)</strong> : <code>CORE_QUOTAS_ENABLED</code> reste <strong>éteint par défaut</strong>. GeoStudio
+1.0 se déploie en une instance dédiée par organisation : le tenant unique est l'instance, et ses
+bornes réelles sont les plafonds d'instance ci-dessous et la capacité de l'hôte. L'exploitant qui
+héberge plusieurs équipes ou veut un garde-fou de stockage active les quotas et fixe les valeurs.</p>
+<h2 id="limites-dinstance">Limites d'instance</h2>
+<table>
+<thead>
+<tr>
+<th>Domaine</th>
+<th>Limite</th>
+<th>Défaut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Import de fichier</td>
+<td><code>CORE_UPLOAD_MAX_BYTES</code></td>
+<td><code>CORE_UPLOAD_MAX_BYTES</code> = 536870912 (512 Mio)</td>
+</tr>
+<tr>
+<td>Export d'entités</td>
+<td><code>CORE_EXPORT_ITEMS_MAX</code>, <code>CORE_EXPORT_SYNC_MAX</code></td>
+<td><code>CORE_EXPORT_ITEMS_MAX</code> = 100000 entités</td>
+</tr>
+<tr>
+<td>Requête SQL d'API</td>
+<td><code>CORE_DB_API_STATEMENT_TIMEOUT_MS</code></td>
+<td><code>CORE_DB_API_STATEMENT_TIMEOUT_MS</code> = 60000 ms</td>
+</tr>
+<tr>
+<td>Transaction inactive</td>
+<td><code>CORE_DB_API_IDLE_TX_TIMEOUT_MS</code></td>
+<td><code>CORE_DB_API_IDLE_TX_TIMEOUT_MS</code> = 300000 ms</td>
+</tr>
+<tr>
+<td>DuckDB (agrégats, SQL Lab)</td>
+<td><code>CORE_DUCKDB_MEMORY_LIMIT</code>, <code>CORE_DUCKDB_STATEMENT_TIMEOUT_S</code></td>
+<td>512 Mo, 30 s</td>
+</tr>
+<tr>
+<td>Analyse spatiale</td>
+<td><code>CORE_ANALYSIS_MAX_FEATURES</code></td>
+<td><code>CORE_ANALYSIS_MAX_FEATURES</code> = 100000 entités</td>
+</tr>
+<tr>
+<td>Aperçu de pipeline</td>
+<td><code>CORE_PIPELINES_PREVIEW_TIMEOUT_S</code></td>
+<td>30 s</td>
+</tr>
+<tr>
+<td>Run de pipeline</td>
+<td><code>CORE_PIPELINES_RUN_TIMEOUT_S</code></td>
+<td>6 h</td>
+</tr>
+<tr>
+<td>Connecteur de pipeline</td>
+<td><code>CORE_PIPELINES_CONNECTOR_MAX_ROWS</code></td>
+<td><code>CORE_PIPELINES_CONNECTOR_MAX_ROWS</code> = 1000000 lignes</td>
+</tr>
+<tr>
+<td>Appel HTTP de pipeline</td>
+<td><code>CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES</code></td>
+<td><code>CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES</code> = 5242880 (5 Mio)</td>
+</tr>
+<tr>
+<td>Moissonnage</td>
+<td><code>CORE_HARVEST_MAX_RESPONSE_BYTES</code></td>
+<td><code>CORE_HARVEST_MAX_RESPONSE_BYTES</code> = 10485760 (10 Mio)</td>
+</tr>
+<tr>
+<td>Itinéraire</td>
+<td>points par itinéraire, réponse</td>
+<td><code>app.routing.client.MAX_ROUTE_POINTS</code> = 20, <code>app.routing.client.MAX_RESPONSE_BYTES</code> = 5242880</td>
+</tr>
+<tr>
+<td>Statistiques zonales</td>
+<td>GeoJSON d'entrée</td>
+<td><code>app.raster.service.MAX_GEOJSON_BYTES</code> = 2000000</td>
+</tr>
+</tbody>
+</table>
+<p>Les tailles de téléversement par fonction sont détaillées dans <code>docs/guides/televersements.md</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0022-groupes-externes-appartenance-alimentee-par-les-claims-groupes-geres-par-le-cur" class="md-skip">
+        <a href="#0022--groupes-externes--appartenance-alimentée-par-les-claims-groupes-gérés-par-le-cœur" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,19 +1312,19 @@
   
 
 
-<h1 id="0022-groupes-externes-appartenance-alimentee-par-les-claims-groupes-geres-par-le-cur">0022 — Groupes externes : appartenance alimentée par les claims, groupes gérés par le cœur</h1>
+<h1 id="0022--groupes-externes--appartenance-alimentée-par-les-claims-groupes-gérés-par-le-cœur">0022 — Groupes externes : appartenance alimentée par les claims, groupes gérés par le cœur</h1>
 <p>Statut: acceptée
 Source : ARC-24 (comparatif §6.1.2) ; ADR 0002 (groupes gérés par le cœur), A2, SP-31.</p>
 <h2 id="contexte">Contexte</h2>
 <p>Les groupes de partage sont gérés par le cœur (ADR 0002) ; les claims OIDC ne sont pas utilisés pour les alimenter, d'où une double saisie en collectivité.</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <ul>
 <li>L'ADR 0002 est <strong>précisé, pas amendé</strong> : les groupes restent créés, nommés et portés par le cœur ; seule l'<strong>appartenance</strong> peut être alimentée par un mapping administré <code>claim de groupe IdP → groupe du cœur</code>.</li>
 <li>Application <strong>additive</strong> à la connexion : ajout des appartenances mappées présentes dans le claim, retrait de celles issues d'un mapping dont le claim a disparu. Les appartenances ajoutées manuellement ne sont jamais retirées (marquage de l'origine : <code>manual</code> vs <code>claim</code>).</li>
 <li>Le mapping est une table admin (privilège existant de gestion des groupes), auditée. Un claim inconnu ou mal formé est ignoré, jamais une erreur de connexion.</li>
 <li>Aucune élévation de privilèges par ce canal : un groupe donne des droits de partage, pas de rôle.</li>
 </ul>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Un IdP compromis peut ajouter des appartenances aux groupes mappés : le mapping est donc opt-in par groupe.</li>
 </ul>

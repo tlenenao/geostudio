@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0013-script-src-origines-des-extensions-declarees-calculees-depuis-la-table-extensions" class="md-skip">
+        <a href="#0013--script-src--origines-des-extensions-déclarées-calculées-depuis-la-table-extensions" class="md-skip">
           Aller au contenu
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decision" class="md-nav__link">
+  <a href="#décision" class="md-nav__link">
     <span class="md-ellipsis">
       
         Décision
@@ -1058,7 +1282,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1088,7 +1312,7 @@
   
 
 
-<h1 id="0013-script-src-origines-des-extensions-declarees-calculees-depuis-la-table-extensions">0013 — <code>script-src</code> : origines des extensions déclarées, calculées depuis la table <code>extensions</code></h1>
+<h1 id="0013--script-src--origines-des-extensions-déclarées-calculées-depuis-la-table-extensions">0013 — <code>script-src</code> : origines des extensions déclarées, calculées depuis la table <code>extensions</code></h1>
 <blockquote>
 <p>Complétée par l'ADR 0031 (sandbox iframe) : la limite « confiance à la granularité de l'hôte » ne vaut plus que pour le mode trusted ; <code>script-src</code> du shell ne liste plus que les extensions trusted.</p>
 </blockquote>
@@ -1097,9 +1321,9 @@ Source : spec <code>docs/archive/v0/superpowers/specs/2026-10-04-cloture-backlog
 <h2 id="contexte">Contexte</h2>
 <p>SP-48 a basculé la CSP en enforcing pour <code>img-src</code>/<code>connect-src</code> (allowlist calculée et poussée à Traefik). Les widgets d'extension tiers (SP-8, chargement ES dynamique depuis <code>Extension.module_url</code>) exigent que <code>script-src</code> admette leur origine. Une extension est un code exécuté avec les droits DOM du shell : l'ouvrir est une décision de sécurité.</p>
 <p><code>CLAUDE.md</code> et <code>GAP-72</code> affirmaient « <code>script-src</code> toujours <code>'self'</code> en dur » ; le code disait déjà le contraire (commit <code>1e9375dc</code>, Option A tranchée par Tanguy le 2026-09-06). Cet ADR consigne l'état réel.</p>
-<h2 id="decision">Décision</h2>
+<h2 id="décision">Décision</h2>
 <p><code>script-src</code> vaut <code>'self'</code> plus l'origine (schéma + hôte + port) de chaque ligne <strong>activée</strong> de la table <code>extensions</code> (<code>compute_csp_allowlist</code>, <code>core/app/security/service.py</code> ; rendu par <code>core/app/security/traefik_render.py</code>). La table existante est la source de vérité : <strong>pas de modèle <code>ExtensionOrigin</code> dédié</strong> (déviation par rapport au libellé de l'arbitrage 166, la table <code>extensions</code> portant déjà <code>tenant_id</code>, <code>owner_id</code>, <code>enabled</code> et la garde <code>admin.extensions.manage</code>). Une extension désactivée (<code>enabled = false</code>, commit <code>f8dbfacd</code>) n'élargit rien. Sans extension déclarée, <code>script-src 'self'</code> est inchangé. Jamais de <code>'unsafe-inline'</code>, <code>'unsafe-eval'</code> ni de joker.</p>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>L'écriture est gardée par <code>Privilege.ADMIN_EXTENSIONS_MANAGE</code> ; l'allowlist protège contre une origine non déclarée, <strong>pas</strong> contre un fichier substitué sur une origine déclarée (confiance à la granularité de l'hôte, pas du contenu).</li>
 <li>La requête de calcul ne filtre pas par tenant : la CSP est globale au routeur Traefik, donc l'union des origines de tous les tenants s'applique au shell de tous. <strong>Limite assumée</strong> : l'isolation par tenant porte sur la déclaration, pas sur l'exécution (une CSP par tenant exigerait un routage par domaine de tenant, hors périmètre). Un opérateur multi-tenant à fort cloisonnement ne doit pas déléguer <code>admin.extensions.manage</code> à un tenant non maîtrisé.</li>

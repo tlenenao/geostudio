@@ -11,7 +11,7 @@
       
       
       
-        <link rel="prev" href="../../reference/cel/">
+        <link rel="prev" href="../../reference/privileges-par-route/">
       
       
         <link rel="next" href="../../adr/">
@@ -505,6 +505,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../pipelines/" class="md-nav__link">
         
   
@@ -541,6 +569,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -787,6 +871,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -991,6 +1103,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1079,14 +1303,24 @@ Les outils d'écriture sont refusés quand <code>CORE_READ_ONLY_MODE=true</code>
 </thead>
 <tbody>
 <tr>
+<td><code>acknowledge_alert</code></td>
+<td>écriture</td>
+<td>Acknowledge the current firing episode of an AlertRule — stops notification retries and the delivery deferred by a silence until the rule recovers. Same service as POST…</td>
+</tr>
+<tr>
 <td><code>add_group_member</code></td>
 <td>écriture</td>
 <td>Add a member to a sharing group — mirrors POST /groups/{id}/members. Only the group's creator may add a member (repository-enforced) — raises rather than silently no-op-ing on…</td>
 </tr>
 <tr>
+<td><code>compose_ui</code></td>
+<td>lecture</td>
+<td>Validate an ephemeral UI answer (a restricted dashboard AppConfig) shown in the chat. Rules: kind "dashboard", schemaVersion of <code>schema://config/dashboard</code>, one <code>layout</code> (no…</td>
+</tr>
+<tr>
 <td><code>create_alert_rule</code></td>
 <td>écriture</td>
-<td>Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53.</td>
+<td>Create an AlertRule — mirrors POST /configs with kind="alert". K05 : up to 5 <code>query.measures</code>, each bound by its label in <code>condition.expr</code> (composite threshold);…</td>
 </tr>
 <tr>
 <td><code>create_bookmark</code></td>
@@ -1129,6 +1363,11 @@ Les outils d'écriture sont refusés quand <code>CORE_READ_ONLY_MODE=true</code>
 <td>Create a Pipeline (reader/transform/writer graph) — mirrors POST /configs with kind="pipeline". Only registered when CORE_ETL_ENABLED is on. SP-15a.</td>
 </tr>
 <tr>
+<td><code>delete_feature</code></td>
+<td>écriture</td>
+<td>Delete one feature — mirrors DELETE /collections/{id}/items/{fid} (same permissions, relations restrict/cascade, attachments, history, audit). IRREVERSIBLE: the history cannot…</td>
+</tr>
+<tr>
 <td><code>delete_secret</code></td>
 <td>écriture</td>
 <td>Delete a connector secret — mirrors DELETE /secrets/{id}.</td>
@@ -1156,7 +1395,7 @@ Les outils d'écriture sont refusés quand <code>CORE_READ_ONLY_MODE=true</code>
 <tr>
 <td><code>export_collection</code></td>
 <td>écriture</td>
-<td>Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the REST…</td>
+<td>Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb, pmtiles), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the…</td>
 </tr>
 <tr>
 <td><code>fix_item_dependencies</code></td>
@@ -1196,12 +1435,17 @@ Les outils d'écriture sont refusés quand <code>CORE_READ_ONLY_MODE=true</code>
 <tr>
 <td><code>get_app_config</code></td>
 <td>lecture</td>
-<td>Get the app/dashboard config for an item — mirrors GET /configs/by-item/{id}.</td>
+<td>Get the app/dashboard config for an item — mirrors GET /configs/by-item/{id}. <code>effectivePages</code> lists the pages the app shows: without <code>config.pages</code>, the top-level…</td>
 </tr>
 <tr>
 <td><code>get_config_history</code></td>
 <td>lecture</td>
 <td>List the saved versions of an item's config (version number and date) — mirrors GET /v1/configs/{id}/revisions. Use it to pick an <code>expectedVersion</code> or to tell the user what a…</td>
+</tr>
+<tr>
+<td><code>get_export</code></td>
+<td>lecture</td>
+<td>Status of an export started by export_collection — mirrors GET statusPath, same permissions. When done, a csv/geojson file of at most 256 KiB is returned inline in <code>content</code>;…</td>
 </tr>
 <tr>
 <td><code>get_item</code></td>

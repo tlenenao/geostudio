@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#adr-0038-menace-sur-les-donnees-de-collecte-hors-ligne-proposition" class="md-skip">
+        <a href="#adr-0038--menace-sur-les-données-de-collecte-hors-ligne-proposition" class="md-skip">
           Skip to content
         </a>
       
@@ -501,6 +501,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/pipelines/" class="md-nav__link">
         
   
@@ -537,6 +565,62 @@
     
   
     Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
   
 
     
@@ -784,6 +868,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/mcp-outils/" class="md-nav__link">
         
   
@@ -975,6 +1087,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1036,7 +1260,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#contexte-verifie" class="md-nav__link">
+  <a href="#contexte-vérifié" class="md-nav__link">
     <span class="md-ellipsis">
       
         Contexte vérifié
@@ -1080,7 +1304,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#consequences" class="md-nav__link">
+  <a href="#conséquences" class="md-nav__link">
     <span class="md-ellipsis">
       
         Conséquences
@@ -1091,7 +1315,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#critere-de-cloture-de-278" class="md-nav__link">
+  <a href="#critère-de-clôture-de-278" class="md-nav__link">
     <span class="md-ellipsis">
       
         Critère de clôture de #278
@@ -1121,13 +1345,13 @@
   
 
 
-<h1 id="adr-0038-menace-sur-les-donnees-de-collecte-hors-ligne-proposition">ADR 0038 — Menace sur les données de collecte hors ligne (proposition)</h1>
+<h1 id="adr-0038--menace-sur-les-données-de-collecte-hors-ligne-proposition">ADR 0038 — Menace sur les données de collecte hors ligne (proposition)</h1>
 <ul>
-<li>Statut : <strong>proposée</strong> (2026-12-22). Décision qui revient à Tanguy.</li>
+<li>Statut : <strong>acceptée</strong> (2026-12-22, Tanguy) : options 1+3+4+5 retenues, chiffrement (2) non livré en 1.0 ; à réexaminer si un client exige la protection d'un terminal perdu.</li>
 <li>Source : issue #278 ; ADR 0029 ; <code>SECURITY.md:98</code> (limite assumée).</li>
 <li>Cette proposition ne ferme pas l'issue : référence <code>Refs #278</code>.</li>
 </ul>
-<h2 id="contexte-verifie">Contexte vérifié</h2>
+<h2 id="contexte-vérifié">Contexte vérifié</h2>
 <ul>
 <li>La file est dans IndexedDB <code>gs-collect-v1</code> (<code>shell/src/offline/db.ts</code>), une file par propriétaire
   (<code>&lt;tenant&gt;:&lt;utilisateur&gt;</code> ou <code>public:&lt;token&gt;</code>). Champs et photos y sont stockés <strong>en clair</strong>
@@ -1201,7 +1425,7 @@ déverrouillage à l'usage et d'une perte de données si le secret est oublié.<
 en 1.0 : une clé que la page peut lire n'ajoute pas de garantie, et une clé dérivée d'un PIN impose un
 coût d'usage et de support disproportionné pour un projet sans SLA. Réexaminer 2 si un client public
 exige explicitement la protection d'un terminal perdu (T1), avec un PIN obligatoire.</p>
-<h2 id="consequences">Conséquences</h2>
+<h2 id="conséquences">Conséquences</h2>
 <ul>
 <li>Mise à jour de <code>SECURITY.md</code> (ligne « Offline field collection ») et de
   <code>docs/runbooks/2026-10-18-collecte-hors-ligne.md</code> : classes de données, consigne appareil perdu
@@ -1209,7 +1433,7 @@ exige explicitement la protection d'un terminal perdu (T1), avec un PIN obligato
 <li>Travail shell : bouton de purge, TTL des saisies en attente, avertissement, drapeau <code>offline</code> du schéma
   de collection (OpenAPI et types à régénérer, piège n°1).</li>
 </ul>
-<h2 id="critere-de-cloture-de-278">Critère de clôture de #278</h2>
+<h2 id="critère-de-clôture-de-278">Critère de clôture de #278</h2>
 <p>Tanguy arbitre les options 1-5 (statut « acceptée »). L'issue est fermée quand : menaces et limites
 navigateur sont documentées (ce document + SECURITY.md), l'utilisateur est informé du stockage local et
 de la purge (UX livrée), et, si le chiffrement est retenu, les tests listés dans l'issue existent.</p>

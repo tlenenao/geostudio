@@ -1,0 +1,7659 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Plateforme géospatiale open-source auto-hébergée">
+      
+      
+      
+      
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
+          <link rel="alternate" href="../../en/reference/changements-api/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Journal des changements de l'API - GeoStudio</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#journal-des-changements-de-lapi" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="GeoStudio" class="md-header__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GeoStudio
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Journal des changements de l'API
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/reference/changements-api/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GeoStudio" class="md-nav__button md-logo" aria-label="GeoStudio" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    GeoStudio
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/tlenenao/geostudio" title="Aller au dépôt" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/demarrage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/deploiement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Déployer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/montee-de-version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monter de version
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notes-de-version-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes de version 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/importer-et-cartographier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importer et cartographier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/applications-no-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Applications no-code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/copilote-reponses-interactives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Réponses interactives du copilote
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/administration-et-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration et rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/limites-et-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limites et validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/televersements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Téléversements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agents IA (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/webhooks-signature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signature des webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/2026-07-13-ecrire-un-widget-web-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Écrire un widget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Références
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Références
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../variables-environnement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables d'environnement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Opérations de pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Expressions CEL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privileges-par-route/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privilèges par route
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-outils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outils MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Décisions (ADR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sécurité
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sécurité
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/auto-evaluation-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-évaluation 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/modele-de-menace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modèle de menace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/asvs-l2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice ASVS niveau 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/authentification-et-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification et sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/matrice-autorisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrice d'autorisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/inventaire-cryptographique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventaire cryptographique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securite/flux-et-donnees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flux, données et budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PROCESSUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processus de développement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v060-depuis-v020" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.6.0 (depuis v0.2.0)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="v0.6.0 (depuis v0.2.0)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API Changes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="API Changes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#post-v1admin-toolslaunchtool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/admin-tools/launch/{tool}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1admin-toolssessiontool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/admin-tools/session/{tool}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1admin-toolsverify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/admin-tools/verify
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1analyticssql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/analytics/sql
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/api
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1app-exports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/app-exports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1app-exportsjobsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/app-exports/jobs/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionsempty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/empty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idindexes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/indexes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idindexes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/indexes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1collectionscollection_idindexesindex_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/collections/{collection_id}/indexes/{index_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditemsfid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idprofile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idtiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/tiles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idtilestms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/tiles/{tms}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idtilestmstilematrixtilerowtilecol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1complianceusersuser_iddisable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/compliance/users/{user_id}/disable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1complianceusersuser_idenable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/compliance/users/{user_id}/enable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1configs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/configs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1configsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1configsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1configsconfig_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1configsconfig_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1configsconfig_idrollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/configs/{config_id}/rollback
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1copilotturn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/copilot/turn
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1copilotturnstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/copilot/turn/stream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1exportjobsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/export/jobs/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1exportjobsjob_idcancel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/export/jobs/{job_id}/cancel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1extensionsextension_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/extensions/{extension_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1extensionsextension_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/extensions/{extension_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1geocodebatch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/geocode/batch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_iddependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1itemsitem_iddependenciesfixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/items/{item_id}/dependencies/fixes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1itemsitem_idderived-dashboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/items/{item_id}/derived-dashboard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_idshare-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/share-links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1itemsitem_idshare-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/items/{item_id}/share-links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1me" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/me
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1owswfs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/ows/wfs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1owswms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/ows/wms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1owswmts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/ows/wmts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1owswmts100wmtscapabilitiesxml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/ows/wmts/1.0.0/WMTSCapabilities.xml
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1owswmts100layerstyletmszrowcolpng" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1pipelinesnext-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/pipelines/next-run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1pipelinesops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/pipelines/ops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinespreview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/preview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinesrunsrun_idretry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/runs/{run_id}/retry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinestarget-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/target-collection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinesitem_idpreview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/{item_id}/preview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1pipelinesitem_idreader-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/pipelines/{item_id}/reader-state
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1pipelinesitem_idreader-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/pipelines/{item_id}/reader-state
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinesitem_idrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/{item_id}/run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1pipelinesitem_idruns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/pipelines/{item_id}/runs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinesitem_idrunsrun_idcancel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/{item_id}/runs/{run_id}/cancel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinesitem_idtrigger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/{item_id}/trigger
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1pipelinesitem_idwebhook-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/pipelines/{item_id}/webhook-tokens
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1pipelinesitem_idwebhook-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/pipelines/{item_id}/webhook-tokens
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1pipelinesitem_idwebhook-tokenstoken_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/pipelines/{item_id}/webhook-tokens/{token_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicconfigsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1rasteruploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/raster/uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1rasteruploadspresign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/raster/uploads/presign
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1rasteruploadsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/raster/uploads/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1rasteritem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/raster/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1rasteritem_idcog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/raster/{item_id}/cog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1rasteritem_idpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/raster/{item_id}/point
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1rasteritem_idtileszxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/raster/{item_id}/tiles/{z}/{x}/{y}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1rasteritem_idzonal-stats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/raster/{item_id}/zonal-stats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1referentielscommunes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/referentiels/communes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingisochrone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/isochrone
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingmatrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/matrix
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingroute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/route
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingservice-area" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/service-area
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/samples
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1samplessample_idload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/samples/{sample_id}/load
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/schemas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1schemaswidgets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/schemas/widgets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1schemaskind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/schemas/{kind}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1staccollections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1staccollectionscollection_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1stacsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/search
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1stacsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/stac/search
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1stylessldimport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/styles/sld/import
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1templatestemplate_idinstances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/templates/{template_id}/instances
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1terrain3duploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/terrain3d/uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1terrain3duploadspresign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/terrain3d/uploads/presign
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1terrain3duploadsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/terrain3d/uploads/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1terrain3ditem_idtileszxypng" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1tilematrixsets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/tileMatrixSets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1tilematrixsetstms_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/tileMatrixSets/{tms_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1tileset3duploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/tileset3d/uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1tileset3duploadsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/tileset3d/uploads/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1tileset3duploadsjob_idcomplete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/tileset3d/uploads/{job_id}/complete
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1tileset3duploadsjob_idpartspart_numberpresign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/tileset3d/uploads/{job_id}/parts/{part_number}/presign
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1tileset3ditem_idpath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/tileset3d/{item_id}/{path}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1webhooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/webhooks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1webhookswebhook_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/webhooks/{webhook_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#info" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Info
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v020-depuis-v010" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.2.0 (depuis v0.1.0)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="v0.2.0 (depuis v0.1.0)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api-changes_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API Changes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="API Changes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#get-" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-alertsitem_idevaluations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /alerts/{item_id}/evaluations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-analyticssql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /analytics/sql
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-collections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscandidates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/candidates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-collectionsempty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /collections/empty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-collectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-collectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-collectionscollection_idaggregate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /collections/{collection_id}/aggregate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-collectionscollection_idexport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /collections/{collection_id}/export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscollection_idexportitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/{collection_id}/export/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscollection_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-collectionscollection_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-collectionscollection_iditemsfid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscollection_iditemsfid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-collectionscollection_iditemsfid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscollection_idschema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/{collection_id}/schema
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-collectionscollection_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /collections/{collection_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-collectionscollection_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /collections/{collection_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-configs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /configs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-configsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-configsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-configsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-configsconfig_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-configsconfig_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-configsconfig_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-configsconfig_idrevisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /configs/{config_id}/revisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-configsconfig_idrollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /configs/{config_id}/rollback
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-conformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /conformance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-datasetsitem_idalerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /datasets/{item_id}/alerts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-datasetsitem_idarcgisaggregate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /datasets/{item_id}/arcgis/aggregate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-datasetsitem_idarcgisexport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /datasets/{item_id}/arcgis/export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-datasetsitem_idarcgisexportitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /datasets/{item_id}/arcgis/export/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-datasetsitem_idarcgisitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /datasets/{item_id}/arcgis/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-dcatcatalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /dcat/catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-dcatdatasetscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /dcat/datasets/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-extensionsextension_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /extensions/{extension_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /groups
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /groups
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-groupsgroup_idmembers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /groups/{group_id}/members
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-harvestfeature-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /harvest/feature-layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-harvestlayers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /harvest/layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-harvestsources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /harvest/sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-harvestsources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /harvest/sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-harvestsourcessource_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /harvest/sources/{source_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-harvestsourcessource_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /harvest/sources/{source_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-harvestsourcessource_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /harvest/sources/{source_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-harvestsourcessource_idrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /harvest/sources/{source_id}/run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /instance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-itemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-itemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-itemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-itemsitem_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /items/{item_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-itemsitem_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /items/{item_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-itemsitem_idthumbnail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /items/{item_id}/thumbnail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-itemsitem_idthumbnail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /items/{item_id}/thumbnail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-me" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /me
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-publicconfigsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /public/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-publicitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /public/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-publicitemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /public/items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-publicsitesslug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /public/sites/{slug}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-reportsitem_idruns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /reports/{item_id}/runs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-schemasapp-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /schemas/app-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-secretssecret_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /secrets/{secret_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-stac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-staccollections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac/collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-staccollectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac/collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-staccollectionscollection_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac/collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-staccollectionscollection_iditemsfeature_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac/collections/{collection_id}/items/{feature_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-stacconformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac/conformance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-stacsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /stac/search
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-stacsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /stac/search
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-uploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-uploadsinspect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /uploads/inspect
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-uploadspresign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /uploads/presign
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-uploadsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /uploads/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /users
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-usersuser_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /users/{user_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1adminapi-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/admin/api-keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1adminapi-keyskey_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/admin/api-keys/{key_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1adminusage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/admin/usage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1adminusagelimits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/admin/usage/limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1alertsitem_idevaluate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/alerts/{item_id}/evaluate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1alertsitem_idevaluations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/alerts/{item_id}/evaluations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1analysistools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/analysis/tools
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1analyticssql_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/analytics/sql
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1analyticssqlsaved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/analytics/sql/saved
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1analyticssqlsaved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/analytics/sql/saved
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1analyticssqlsavedquery_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/analytics/sql/saved/{query_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1analyticssqlsavedquery_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/analytics/sql/saved/{query_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/api-keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/api-keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1api-keyskey_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/api-keys/{key_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1basemaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/basemaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1basemaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/basemaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1basemapsbasemap_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/basemaps/{basemap_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscandidates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/candidates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionsempty_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/empty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1collectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1collectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idaggregate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/aggregate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idanalysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/analysis
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idchanges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idcollect-kit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/collect-kit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idexport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idexportitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/export/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idexportjobsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/export/jobs/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idexportjobsjob_idcancel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idgeo-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/geo-limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1collectionscollection_idgeo-limitstarget_typetarget_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1collectionscollection_idgeo-limitstarget_typetarget_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idimpact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/impact
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditems_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1collectionscollection_iditemsfid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditemsfid_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1collectionscollection_iditemsfid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/collections/{collection_id}/items/{fid}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditemsfidattachments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items/{fid}/attachments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_iditemsfidattachments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/items/{fid}/attachments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_iditemsfidattachmentspresign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/items/{fid}/attachments/presign
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1collectionscollection_iditemsfidattachmentsattachment_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditemsfidattachmentsattachment_idfile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}/file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditemsfidhistory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items/{fid}/history
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_iditemsfidhistoryversion_idrestore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_iditemsfidrelatedrelation_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/items/{fid}/related/{relation_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idlineage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/lineage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idmetadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idmy-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/my-entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idprofile_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idquality-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/quality-checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idquality-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/quality-checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idquality-checksreport_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/quality-checks/{report_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idqueryables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/queryables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idrelations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/relations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idschema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/schema
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1collectionscollection_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/collections/{collection_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idsubmission-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/submission-tokens
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idsubmission-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/submission-tokens
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1collectionscollection_idsubmission-tokenstoken_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/collections/{collection_id}/submission-tokens/{token_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idsubmissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/submissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idsubmissionssubmission_idapprove" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/submissions/{submission_id}/approve
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idsubmissionssubmission_idattachment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/submissions/{submission_id}/attachment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1collectionscollection_idsubmissionssubmission_idreject" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/collections/{collection_id}/submissions/{submission_id}/reject
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1collectionscollection_idtileszxymvt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1complianceaudit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/compliance/audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1complianceauditverify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/compliance/audit/verify
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1compliancepurgespurge_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/compliance/purges/{purge_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1compliancetenantstenant_idpurge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/compliance/tenants/{tenant_id}/purge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1complianceusersuser_iderase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/compliance/users/{user_id}/erase
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1complianceusersuser_idexport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/compliance/users/{user_id}/export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1configs_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/configs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1configsby-itemitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1configsby-itemitem_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1configsby-itemitem_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1configsconfig_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1configsconfig_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1configsconfig_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/configs/{config_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1configsconfig_idrevisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/configs/{config_id}/revisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1configsconfig_idrollback_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/configs/{config_id}/rollback
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1conformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/conformance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1copilotllm-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/copilot/llm-settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1copilotllm-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/copilot/llm-settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1copilotllm-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/copilot/llm-settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1copilotusage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/copilot/usage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1datasetsitem_idalerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/datasets/{item_id}/alerts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1datasetsitem_idarcgisaggregate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/datasets/{item_id}/arcgis/aggregate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1datasetsitem_idarcgisexport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/datasets/{item_id}/arcgis/export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1datasetsitem_idarcgisexportitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/datasets/{item_id}/arcgis/export/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1datasetsitem_idarcgisitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/datasets/{item_id}/arcgis/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1dcatcatalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/dcat/catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1dcatdatasetscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/dcat/datasets/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1extensions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1extensions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1extensionsextension_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/extensions/{extension_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1extensionsextension_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/extensions/{extension_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1file-triggers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/file-triggers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1file-triggers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/file-triggers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1file-triggerstrigger_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/file-triggers/{trigger_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1geocode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/geocode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1geocodebatch_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/geocode/batch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1geocodejobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/geocode/jobs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1geocodejobsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/geocode/jobs/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1geocodereverse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/geocode/reverse
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/groups
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/groups
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1groupsclaim-mappings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/groups/claim-mappings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1groupsclaim-mappings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/groups/claim-mappings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1groupsclaim-mappingsmapping_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/groups/claim-mappings/{mapping_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1groupsgroup_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/groups/{group_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1groupsgroup_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/groups/{group_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1groupsgroup_idmembers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/groups/{group_id}/members
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1groupsgroup_idmembers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/groups/{group_id}/members
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1groupsgroup_idmembersmember_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/groups/{group_id}/members/{member_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1harvestfeature-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/harvest/feature-layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1harvestlayers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/harvest/layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1harvestsources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/harvest/sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1harvestsources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/harvest/sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1harvestsourcessource_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/harvest/sources/{source_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1harvestsourcessource_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/harvest/sources/{source_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1harvestsourcessource_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/harvest/sources/{source_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1harvestsourcessource_idrecords" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/harvest/sources/{source_id}/records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1harvestsourcessource_idrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/harvest/sources/{source_id}/run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/instance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1instancestatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/instance/status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsfacets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/facets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1itemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1itemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_idimpact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/impact
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_idlineage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/lineage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_idshare-links_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/share-links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1itemsitem_idshare-links_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/items/{item_id}/share-links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1itemsitem_idshare-linkslink_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/items/{item_id}/share-links/{link_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1itemsitem_idsharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/items/{item_id}/sharing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1itemsitem_idthumbnail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/items/{item_id}/thumbnail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1itemsitem_idthumbnail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/items/{item_id}/thumbnail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1map-icons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/map-icons
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1map-icons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/map-icons
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1map-iconsicon_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/map-icons/{icon_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1map-iconsicon_idfile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/map-icons/{icon_id}/file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1me_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/me
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1mepreferences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/me/preferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1mepreferences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/me/preferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1metadata-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/metadata-catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1notificationspreference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/notifications/preference
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1notificationspreference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/notifications/preference
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1notificationsread-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/notifications/read-all
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1notificationsstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/notifications/stream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1notificationsunread-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/notifications/unread-count
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1notificationsnotification_idread" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/notifications/{notification_id}/read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicconfigsby-itemitem_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/configs/by-item/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicdatasetscollection_idsocial-preview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/datasets/{collection_id}/social-preview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicitems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicitemsitem_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/items/{item_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicitemsitem_idsocial-preview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/items/{item_id}/social-preview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicitemsitem_idthumbnail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/items/{item_id}/thumbnail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicrobotstxt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/robots.txt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicsitemap-nxml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/sitemap-{n}.xml
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicsitemapxml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/sitemap.xml
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicsitesslug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/sites/{slug}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicsitesslugsocial-preview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/sites/{slug}/social-preview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1publicsubmittoken" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/public/submit/{token}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicsubmittokenchallenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/submit/{token}/challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1publicsubmittokenkit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/public/submit/{token}/kit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1recordscollections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/records/collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1recordscollectionscatalog_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/records/collections/{catalog_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1recordscollectionscatalog_iditems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/records/collections/{catalog_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1recordscollectionscatalog_iditemsrecord_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/records/collections/{catalog_id}/items/{record_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1recordsconformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/records/conformance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1relations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/relations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1relationsrelation_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/relations/{relation_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1reportsitem_idruns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/reports/{item_id}/runs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1rolescatalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/roles/catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1rolesrole_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/roles/{role_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1rolesrole_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/roles/{role_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingisochrone_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/isochrone
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingmatrix_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/matrix
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingroute_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/route
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1routingservice-area_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/routing/service-area
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1schemasapp-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/schemas/app-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1secretssecret_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/secrets/{secret_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-v1secretssecret_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /v1/secrets/{secret_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1share-linkstoken" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/share-links/{token}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1stac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1staccollections_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1staccollectionscollection_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/collections/{collection_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1staccollectionscollection_iditems_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/collections/{collection_id}/items
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1staccollectionscollection_iditemsfeature_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/collections/{collection_id}/items/{feature_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1stacconformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/conformance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1stacsearch_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/stac/search
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1stacsearch_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/stac/search
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1stylessld" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/styles/sld
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1uploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1uploadsinspect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/uploads/inspect
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1uploadspresign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/uploads/presign
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1uploadsjob_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/uploads/{job_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1uploadsjob_idcancel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/uploads/{job_id}/cancel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1usagesummary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/usage/summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1usagetasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/usage/tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/users
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1usersdirectory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/users/directory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1usersuser_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/users/{user_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1webhooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/webhooks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1webhooks_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/webhooks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#delete-v1webhookswebhook_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /v1/webhooks/{webhook_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patch-v1webhookswebhook_id_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /v1/webhooks/{webhook_id}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-v1webhookswebhook_iddeliveries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /v1/webhooks/{webhook_id}/deliveries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1webhookswebhook_iddeliveriesevent_idreplay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-v1xlsformimport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /v1/xlsform/import
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#components" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Components
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v010" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.1.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="journal-des-changements-de-lapi">Journal des changements de l'API</h1>
+<blockquote>
+<p>Fichier <strong>généré</strong> par <code>scripts/release/api_changelog.py</code> (oasdiff) — ne pas l'éditer ; le job CI <code>api-breaking</code> échoue s'il est périmé. Une section par version publiée, de la plus récente à la plus ancienne ; les routes <code>x-experimental</code> y figurent aussi (hors contrat, ADR 0030).</p>
+</blockquote>
+<h2 id="v060-depuis-v020">v0.6.0 (depuis v0.2.0)</h2>
+<h3 id="api-changes">API Changes</h3>
+<h4 id="post-v1admin-toolslaunchtool">POST /v1/admin-tools/launch/{tool}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1admin-toolssessiontool">GET /v1/admin-tools/session/{tool}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1admin-toolsverify">GET /v1/admin-tools/verify</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1analyticssql">POST /v1/analytics/sql</h4>
+<ul>
+<li>the response's body <code>type</code> was narrowed from <code>any</code> to <code>object</code> for status <code>200</code></li>
+<li>added the optional property <code>asOf</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>lagBytes</code> to the response with the <code>200</code> status</li>
+<li>added the required property <code>columns</code> to the response with the <code>200</code> status</li>
+<li>added the required property <code>rows</code> to the response with the <code>200</code> status</li>
+<li>added the required property <code>truncated</code> to the response with the <code>200</code> status</li>
+</ul>
+<h4 id="get-v1api">GET /v1/api</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1app-exports">POST /v1/app-exports</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1app-exportsjobsjob_id">GET /v1/app-exports/jobs/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionsempty">POST /v1/collections/empty</h4>
+<ul>
+<li>:warning: the <code>srid/anyOf[subschema #1]</code> request property's max was set to <code>998999.00</code></li>
+<li>:warning: the <code>srid/anyOf[subschema #1]</code> request property's min was set to <code>1.00</code></li>
+</ul>
+<h4 id="get-v1collectionscollection_idindexes">GET /v1/collections/{collection_id}/indexes</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idindexes">POST /v1/collections/{collection_id}/indexes</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1collectionscollection_idindexesindex_id">DELETE /v1/collections/{collection_id}/indexes/{index_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditems">GET /v1/collections/{collection_id}/items</h4>
+<ul>
+<li>:warning: for the <code>query</code> request parameter <code>limit</code>, the max was set to <code>1000.00</code></li>
+<li>media type <code>application/json</code> was changed to a more specific media type <code>application/geo+json</code> for the response status <code>200</code></li>
+<li>added the non-success response with the status <code>400</code></li>
+<li>removed the non-success response with the status <code>422</code></li>
+</ul>
+<h4 id="get-v1collectionscollection_iditemsfid">GET /v1/collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>media type <code>application/json</code> was changed to a more specific media type <code>application/geo+json</code> for the response status <code>200</code></li>
+<li>added the non-success response with the status <code>400</code></li>
+<li>removed the non-success response with the status <code>422</code></li>
+</ul>
+<h4 id="get-v1collectionscollection_idprofile">GET /v1/collections/{collection_id}/profile</h4>
+<ul>
+<li>added the optional property <code>lagBytes</code> to the response with the <code>200</code> status</li>
+</ul>
+<h4 id="get-v1collectionscollection_idtiles">GET /v1/collections/{collection_id}/tiles</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idtilestms">GET /v1/collections/{collection_id}/tiles/{tms}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idtilestmstilematrixtilerowtilecol">GET /v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1complianceusersuser_iddisable">POST /v1/compliance/users/{user_id}/disable</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1complianceusersuser_idenable">POST /v1/compliance/users/{user_id}/enable</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1configs">POST /v1/configs</h4>
+<ul>
+<li>added the new optional request property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code></li>
+<li>added the new optional request property <code>config/schemaVersion</code></li>
+<li>the <code>version</code> request property default value <code>1.00</code> was removed</li>
+<li>request property <code>config/version</code> deprecated</li>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>201</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>201</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>201</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="get-v1configsby-itemitem_id">GET /v1/configs/by-item/{item_id}</h4>
+<ul>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>200</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>200</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="put-v1configsby-itemitem_id">PUT /v1/configs/by-item/{item_id}</h4>
+<ul>
+<li>added the new optional request property <code>dataset/anyOf[subschema #1: DatasetPayload]/filters</code></li>
+<li>added the new optional request property <code>schemaVersion</code></li>
+<li>the <code>version</code> request property default value <code>1.00</code> was removed</li>
+<li>request property <code>version</code> deprecated</li>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>200</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>200</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="get-v1configsconfig_id">GET /v1/configs/{config_id}</h4>
+<ul>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>200</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>200</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="put-v1configsconfig_id">PUT /v1/configs/{config_id}</h4>
+<ul>
+<li>added the new optional request property <code>dataset/anyOf[subschema #1: DatasetPayload]/filters</code></li>
+<li>added the new optional request property <code>schemaVersion</code></li>
+<li>the <code>version</code> request property default value <code>1.00</code> was removed</li>
+<li>request property <code>version</code> deprecated</li>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>200</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>200</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="post-v1configsconfig_idrollback">POST /v1/configs/{config_id}/rollback</h4>
+<ul>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>200</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>200</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="post-v1copilotturn">POST /v1/copilot/turn</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1copilotturnstream">POST /v1/copilot/turn/stream</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1export">POST /v1/export</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1exportjobsjob_id">GET /v1/export/jobs/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1exportjobsjob_idcancel">POST /v1/export/jobs/{job_id}/cancel</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1extensions">GET /v1/extensions</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="post-v1extensions">POST /v1/extensions</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="delete-v1extensionsextension_id">DELETE /v1/extensions/{extension_id}</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="patch-v1extensionsextension_id">PATCH /v1/extensions/{extension_id}</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="post-v1geocodebatch">POST /v1/geocode/batch</h4>
+<ul>
+<li>endpoint deprecated with sunset date <code>2027-07-01</code></li>
+</ul>
+<h4 id="get-v1itemsitem_iddependencies">GET /v1/items/{item_id}/dependencies</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1itemsitem_iddependenciesfixes">POST /v1/items/{item_id}/dependencies/fixes</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1itemsitem_idderived-dashboard">POST /v1/items/{item_id}/derived-dashboard</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_idshare-links">GET /v1/items/{item_id}/share-links</h4>
+<ul>
+<li>added the optional property <code>items/allowedOrigins</code> to the response with the <code>200</code> status</li>
+</ul>
+<h4 id="post-v1itemsitem_idshare-links">POST /v1/items/{item_id}/share-links</h4>
+<ul>
+<li>added the new optional request property <code>allowedOrigins</code></li>
+</ul>
+<h4 id="get-v1me">GET /v1/me</h4>
+<ul>
+<li>added the optional property <code>copilotProviderHost</code> to the response with the <code>200</code> status</li>
+</ul>
+<h4 id="get-v1owswfs">GET /v1/ows/wfs</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1owswms">GET /v1/ows/wms</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1owswmts">GET /v1/ows/wmts</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1owswmts100wmtscapabilitiesxml">GET /v1/ows/wmts/1.0.0/WMTSCapabilities.xml</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1owswmts100layerstyletmszrowcolpng">GET /v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1pipelinesnext-run">GET /v1/pipelines/next-run</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1pipelinesops">GET /v1/pipelines/ops</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinespreview">POST /v1/pipelines/preview</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinesrunsrun_idretry">POST /v1/pipelines/runs/{run_id}/retry</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinestarget-collection">POST /v1/pipelines/target-collection</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinesitem_idpreview">POST /v1/pipelines/{item_id}/preview</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1pipelinesitem_idreader-state">DELETE /v1/pipelines/{item_id}/reader-state</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1pipelinesitem_idreader-state">GET /v1/pipelines/{item_id}/reader-state</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinesitem_idrun">POST /v1/pipelines/{item_id}/run</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1pipelinesitem_idruns">GET /v1/pipelines/{item_id}/runs</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinesitem_idrunsrun_idcancel">POST /v1/pipelines/{item_id}/runs/{run_id}/cancel</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinesitem_idtrigger">POST /v1/pipelines/{item_id}/trigger</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1pipelinesitem_idwebhook-tokens">GET /v1/pipelines/{item_id}/webhook-tokens</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1pipelinesitem_idwebhook-tokens">POST /v1/pipelines/{item_id}/webhook-tokens</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1pipelinesitem_idwebhook-tokenstoken_id">DELETE /v1/pipelines/{item_id}/webhook-tokens/{token_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicconfigsby-itemitem_id">GET /v1/public/configs/by-item/{item_id}</h4>
+<ul>
+<li>added the optional property <code>config/dataset/anyOf[subschema #1: DatasetPayload]/filters</code> to the response with the <code>200</code> status</li>
+<li>added the optional property <code>config/schemaVersion</code> to the response with the <code>200</code> status</li>
+<li>the <code>version</code> response's property default value <code>1.00</code> was removed for the status <code>200</code></li>
+<li>response property <code>config/version</code> deprecated</li>
+</ul>
+<h4 id="post-v1rasteruploads">POST /v1/raster/uploads</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1rasteruploadspresign">POST /v1/raster/uploads/presign</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1rasteruploadsjob_id">GET /v1/raster/uploads/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1rasteritem_id">GET /v1/raster/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1rasteritem_idcog">GET /v1/raster/{item_id}/cog</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1rasteritem_idpoint">GET /v1/raster/{item_id}/point</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1rasteritem_idtileszxy">GET /v1/raster/{item_id}/tiles/{z}/{x}/{y}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1rasteritem_idzonal-stats">POST /v1/raster/{item_id}/zonal-stats</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1referentielscommunes">POST /v1/referentiels/communes</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1routingisochrone">POST /v1/routing/isochrone</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="post-v1routingmatrix">POST /v1/routing/matrix</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="post-v1routingroute">POST /v1/routing/route</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="post-v1routingservice-area">POST /v1/routing/service-area</h4>
+<ul>
+<li>:warning: endpoint stability level decreased from <code>stable</code> to <code>alpha</code></li>
+</ul>
+<h4 id="get-v1samples">GET /v1/samples</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1samplessample_idload">POST /v1/samples/{sample_id}/load</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1schemas">GET /v1/schemas</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1schemaswidgets">GET /v1/schemas/widgets</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1schemaskind">GET /v1/schemas/{kind}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1staccollections">GET /v1/stac/collections</h4>
+<ul>
+<li>:warning: <code>query</code> request parameter <code>limit</code> list-of-types was narrowed by removing types <code>integer</code></li>
+<li>the <code>query</code> request parameter <code>limit</code> became nullable</li>
+<li>for the <code>query</code> request parameter <code>limit</code>, default value <code>100.00</code> was removed</li>
+<li>for the <code>query</code> request parameter <code>limit</code>, the min was unset from <code>1.00</code></li>
+</ul>
+<h4 id="get-v1staccollectionscollection_iditems">GET /v1/stac/collections/{collection_id}/items</h4>
+<ul>
+<li>:warning: <code>query</code> request parameter <code>limit</code> list-of-types was narrowed by removing types <code>integer</code></li>
+<li>the <code>query</code> request parameter <code>limit</code> became nullable</li>
+<li>for the <code>query</code> request parameter <code>limit</code>, default value <code>100.00</code> was removed</li>
+<li>for the <code>query</code> request parameter <code>limit</code>, the min was unset from <code>1.00</code></li>
+<li>added the non-success response with the status <code>400</code></li>
+<li>removed the non-success response with the status <code>422</code></li>
+</ul>
+<h4 id="get-v1stacsearch">GET /v1/stac/search</h4>
+<ul>
+<li>:warning: <code>query</code> request parameter <code>limit</code> list-of-types was narrowed by removing types <code>integer</code></li>
+<li>the <code>query</code> request parameter <code>limit</code> became nullable</li>
+<li>for the <code>query</code> request parameter <code>limit</code>, default value <code>100.00</code> was removed</li>
+<li>for the <code>query</code> request parameter <code>limit</code>, the min was unset from <code>1.00</code></li>
+</ul>
+<h4 id="post-v1stacsearch">POST /v1/stac/search</h4>
+<ul>
+<li>the <code>limit</code> request property default value <code>100.00</code> was removed</li>
+<li>the <code>limit</code> request property's min was unset from <code>1.00</code></li>
+<li>the <code>bbox/anyOf[subschema #1]/items</code> request property <code>type</code> was widened from <code>number</code> to <code>any</code></li>
+<li>the <code>limit</code> request property <code>type</code> was widened from <code>integer</code> to <code>any</code></li>
+</ul>
+<h4 id="post-v1stylessldimport">POST /v1/styles/sld/import</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1templatestemplate_idinstances">POST /v1/templates/{template_id}/instances</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1terrain3duploads">POST /v1/terrain3d/uploads</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1terrain3duploadspresign">POST /v1/terrain3d/uploads/presign</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1terrain3duploadsjob_id">GET /v1/terrain3d/uploads/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1terrain3ditem_idtileszxypng">GET /v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1tilematrixsets">GET /v1/tileMatrixSets</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1tilematrixsetstms_id">GET /v1/tileMatrixSets/{tms_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1tileset3duploads">POST /v1/tileset3d/uploads</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1tileset3duploadsjob_id">GET /v1/tileset3d/uploads/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1tileset3duploadsjob_idcomplete">POST /v1/tileset3d/uploads/{job_id}/complete</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1tileset3duploadsjob_idpartspart_numberpresign">POST /v1/tileset3d/uploads/{job_id}/parts/{part_number}/presign</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1tileset3ditem_idpath">GET /v1/tileset3d/{item_id}/{path}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1webhooks">POST /v1/webhooks</h4>
+<ul>
+<li>added the new <code>alert.fired</code> enum value to the request property <code>eventTypes/items</code></li>
+<li>added the new <code>feature.changed</code> enum value to the request property <code>eventTypes/items</code></li>
+<li>added the new <code>item.deleted</code> enum value to the request property <code>eventTypes/items</code></li>
+<li>added the new <code>item.published</code> enum value to the request property <code>eventTypes/items</code></li>
+</ul>
+<h4 id="patch-v1webhookswebhook_id">PATCH /v1/webhooks/{webhook_id}</h4>
+<ul>
+<li>added the new <code>alert.fired</code> enum value to the request property <code>eventTypes/anyOf[subschema #1]/items</code></li>
+<li>added the new <code>feature.changed</code> enum value to the request property <code>eventTypes/anyOf[subschema #1]/items</code></li>
+<li>added the new <code>item.deleted</code> enum value to the request property <code>eventTypes/anyOf[subschema #1]/items</code></li>
+<li>added the new <code>item.published</code> enum value to the request property <code>eventTypes/anyOf[subschema #1]/items</code></li>
+</ul>
+<h3 id="info">Info</h3>
+<ul>
+<li>the API version changed from <code>0.1.0</code> to <code>0.6.0</code></li>
+</ul>
+<h2 id="v020-depuis-v010">v0.2.0 (depuis v0.1.0)</h2>
+<h3 id="api-changes_1">API Changes</h3>
+<h4 id="get-">GET /</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-alertsitem_idevaluations">GET /alerts/{item_id}/evaluations</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-analyticssql">POST /analytics/sql</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collections">GET /collections</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-collections">POST /collections</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscandidates">GET /collections/candidates</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-collectionsempty">POST /collections/empty</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-collectionscollection_id">DELETE /collections/{collection_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscollection_id">GET /collections/{collection_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="patch-collectionscollection_id">PATCH /collections/{collection_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-collectionscollection_idaggregate">POST /collections/{collection_id}/aggregate</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-collectionscollection_idexport">POST /collections/{collection_id}/export</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscollection_idexportitems">GET /collections/{collection_id}/export/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscollection_iditems">GET /collections/{collection_id}/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-collectionscollection_iditems">POST /collections/{collection_id}/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-collectionscollection_iditemsfid">DELETE /collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscollection_iditemsfid">GET /collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="put-collectionscollection_iditemsfid">PUT /collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscollection_idschema">GET /collections/{collection_id}/schema</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-collectionscollection_idsharing">GET /collections/{collection_id}/sharing</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="put-collectionscollection_idsharing">PUT /collections/{collection_id}/sharing</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-configs">POST /configs</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-configsby-itemitem_id">DELETE /configs/by-item/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-configsby-itemitem_id">GET /configs/by-item/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="put-configsby-itemitem_id">PUT /configs/by-item/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-configsconfig_id">DELETE /configs/{config_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-configsconfig_id">GET /configs/{config_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="put-configsconfig_id">PUT /configs/{config_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-configsconfig_idrevisions">GET /configs/{config_id}/revisions</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-configsconfig_idrollback">POST /configs/{config_id}/rollback</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-conformance">GET /conformance</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-datasetsitem_idalerts">GET /datasets/{item_id}/alerts</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-datasetsitem_idarcgisaggregate">POST /datasets/{item_id}/arcgis/aggregate</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-datasetsitem_idarcgisexport">POST /datasets/{item_id}/arcgis/export</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-datasetsitem_idarcgisexportitems">GET /datasets/{item_id}/arcgis/export/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-datasetsitem_idarcgisitems">GET /datasets/{item_id}/arcgis/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-dcatcatalog">GET /dcat/catalog</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-dcatdatasetscollection_id">GET /dcat/datasets/{collection_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-extensions">GET /extensions</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-extensions">POST /extensions</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="patch-extensionsextension_id">PATCH /extensions/{extension_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-groups">GET /groups</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-groups">POST /groups</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-groupsgroup_idmembers">POST /groups/{group_id}/members</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-harvestfeature-layers">GET /harvest/feature-layers</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-harvestlayers">GET /harvest/layers</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-harvestsources">GET /harvest/sources</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-harvestsources">POST /harvest/sources</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-harvestsourcessource_id">DELETE /harvest/sources/{source_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-harvestsourcessource_id">GET /harvest/sources/{source_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="patch-harvestsourcessource_id">PATCH /harvest/sources/{source_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-harvestsourcessource_idrun">POST /harvest/sources/{source_id}/run</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-health">GET /health</h4>
+<ul>
+<li>the endpoint scheme security <code>bearerAuth</code> was added to the API</li>
+<li>API tag <code>health</code> added</li>
+</ul>
+<h4 id="get-instance">GET /instance</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-items">GET /items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-itemsitem_id">DELETE /items/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-itemsitem_id">GET /items/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="patch-itemsitem_id">PATCH /items/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-itemsitem_idsharing">GET /items/{item_id}/sharing</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="put-itemsitem_idsharing">PUT /items/{item_id}/sharing</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-itemsitem_idthumbnail">GET /items/{item_id}/thumbnail</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-itemsitem_idthumbnail">POST /items/{item_id}/thumbnail</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-me">GET /me</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-publicconfigsby-itemitem_id">GET /public/configs/by-item/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-publicitems">GET /public/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-publicitemsitem_id">GET /public/items/{item_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-publicsitesslug">GET /public/sites/{slug}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-reportsitem_idruns">GET /reports/{item_id}/runs</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-schemasapp-config">GET /schemas/app-config</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-secrets">GET /secrets</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-secrets">POST /secrets</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="delete-secretssecret_id">DELETE /secrets/{secret_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-stac">GET /stac</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-staccollections">GET /stac/collections</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-staccollectionscollection_id">GET /stac/collections/{collection_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-staccollectionscollection_iditems">GET /stac/collections/{collection_id}/items</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-staccollectionscollection_iditemsfeature_id">GET /stac/collections/{collection_id}/items/{feature_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-stacconformance">GET /stac/conformance</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-stacsearch">GET /stac/search</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-stacsearch">POST /stac/search</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-uploads">POST /uploads</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-uploadsinspect">POST /uploads/inspect</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="post-uploadspresign">POST /uploads/presign</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-uploadsjob_id">GET /uploads/{job_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-users">GET /users</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="patch-usersuser_id">PATCH /users/{user_id}</h4>
+<ul>
+<li>:warning: API path removed without deprecation</li>
+</ul>
+<h4 id="get-v1">GET /v1/</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1adminapi-keys">GET /v1/admin/api-keys</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1adminapi-keyskey_id">DELETE /v1/admin/api-keys/{key_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1adminusage">GET /v1/admin/usage</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1adminusagelimits">PUT /v1/admin/usage/limits</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1alertsitem_idevaluate">POST /v1/alerts/{item_id}/evaluate</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1alertsitem_idevaluations">GET /v1/alerts/{item_id}/evaluations</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1analysistools">GET /v1/analysis/tools</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1analyticssql_1">POST /v1/analytics/sql</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1analyticssqlsaved">GET /v1/analytics/sql/saved</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1analyticssqlsaved">POST /v1/analytics/sql/saved</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1analyticssqlsavedquery_id">DELETE /v1/analytics/sql/saved/{query_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1analyticssqlsavedquery_id">PUT /v1/analytics/sql/saved/{query_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1api-keys">GET /v1/api-keys</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1api-keys">POST /v1/api-keys</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1api-keyskey_id">DELETE /v1/api-keys/{key_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1basemaps">GET /v1/basemaps</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1basemaps">POST /v1/basemaps</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1basemapsbasemap_id">DELETE /v1/basemaps/{basemap_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collections">GET /v1/collections</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collections">POST /v1/collections</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscandidates">GET /v1/collections/candidates</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionsempty_1">POST /v1/collections/empty</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1collectionscollection_id">DELETE /v1/collections/{collection_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_id">GET /v1/collections/{collection_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1collectionscollection_id">PATCH /v1/collections/{collection_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idaggregate">POST /v1/collections/{collection_id}/aggregate</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idanalysis">POST /v1/collections/{collection_id}/analysis</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idchanges">GET /v1/collections/{collection_id}/changes</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idcollect-kit">GET /v1/collections/{collection_id}/collect-kit</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idexport">POST /v1/collections/{collection_id}/export</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idexportitems">GET /v1/collections/{collection_id}/export/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idexportjobsjob_id">GET /v1/collections/{collection_id}/export/jobs/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idexportjobsjob_idcancel">POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idgeo-limits">GET /v1/collections/{collection_id}/geo-limits</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1collectionscollection_idgeo-limitstarget_typetarget_id">DELETE /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1collectionscollection_idgeo-limitstarget_typetarget_id">PUT /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idimpact">GET /v1/collections/{collection_id}/impact</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditems_1">GET /v1/collections/{collection_id}/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_iditems">POST /v1/collections/{collection_id}/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1collectionscollection_iditemsfid">DELETE /v1/collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditemsfid_1">GET /v1/collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1collectionscollection_iditemsfid">PUT /v1/collections/{collection_id}/items/{fid}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditemsfidattachments">GET /v1/collections/{collection_id}/items/{fid}/attachments</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_iditemsfidattachments">POST /v1/collections/{collection_id}/items/{fid}/attachments</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_iditemsfidattachmentspresign">POST /v1/collections/{collection_id}/items/{fid}/attachments/presign</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1collectionscollection_iditemsfidattachmentsattachment_id">DELETE /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditemsfidattachmentsattachment_idfile">GET /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}/file</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditemsfidhistory">GET /v1/collections/{collection_id}/items/{fid}/history</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_iditemsfidhistoryversion_idrestore">POST /v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_iditemsfidrelatedrelation_id">GET /v1/collections/{collection_id}/items/{fid}/related/{relation_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idlineage">GET /v1/collections/{collection_id}/lineage</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idmetadata">GET /v1/collections/{collection_id}/metadata</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idmy-entries">GET /v1/collections/{collection_id}/my-entries</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idprofile_1">GET /v1/collections/{collection_id}/profile</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idquality-checks">GET /v1/collections/{collection_id}/quality-checks</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idquality-checks">POST /v1/collections/{collection_id}/quality-checks</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idquality-checksreport_id">GET /v1/collections/{collection_id}/quality-checks/{report_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idqueryables">GET /v1/collections/{collection_id}/queryables</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idrelations">GET /v1/collections/{collection_id}/relations</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idschema">GET /v1/collections/{collection_id}/schema</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idsharing">GET /v1/collections/{collection_id}/sharing</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1collectionscollection_idsharing">PUT /v1/collections/{collection_id}/sharing</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idsubmission-tokens">GET /v1/collections/{collection_id}/submission-tokens</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idsubmission-tokens">POST /v1/collections/{collection_id}/submission-tokens</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1collectionscollection_idsubmission-tokenstoken_id">DELETE /v1/collections/{collection_id}/submission-tokens/{token_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idsubmissions">GET /v1/collections/{collection_id}/submissions</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idsubmissionssubmission_idapprove">POST /v1/collections/{collection_id}/submissions/{submission_id}/approve</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idsubmissionssubmission_idattachment">GET /v1/collections/{collection_id}/submissions/{submission_id}/attachment</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1collectionscollection_idsubmissionssubmission_idreject">POST /v1/collections/{collection_id}/submissions/{submission_id}/reject</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1collectionscollection_idtileszxymvt">GET /v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1complianceaudit">GET /v1/compliance/audit</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1complianceauditverify">GET /v1/compliance/audit/verify</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1compliancepurgespurge_id">GET /v1/compliance/purges/{purge_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1compliancetenantstenant_idpurge">POST /v1/compliance/tenants/{tenant_id}/purge</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1complianceusersuser_iderase">POST /v1/compliance/users/{user_id}/erase</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1complianceusersuser_idexport">GET /v1/compliance/users/{user_id}/export</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1configs_1">POST /v1/configs</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1configsby-itemitem_id">DELETE /v1/configs/by-item/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1configsby-itemitem_id_1">GET /v1/configs/by-item/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1configsby-itemitem_id_1">PUT /v1/configs/by-item/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1configsconfig_id">DELETE /v1/configs/{config_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1configsconfig_id_1">GET /v1/configs/{config_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1configsconfig_id_1">PUT /v1/configs/{config_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1configsconfig_idrevisions">GET /v1/configs/{config_id}/revisions</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1configsconfig_idrollback_1">POST /v1/configs/{config_id}/rollback</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1conformance">GET /v1/conformance</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1copilotllm-settings">DELETE /v1/copilot/llm-settings</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1copilotllm-settings">GET /v1/copilot/llm-settings</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1copilotllm-settings">PUT /v1/copilot/llm-settings</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1copilotusage">GET /v1/copilot/usage</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1datasetsitem_idalerts">GET /v1/datasets/{item_id}/alerts</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1datasetsitem_idarcgisaggregate">POST /v1/datasets/{item_id}/arcgis/aggregate</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1datasetsitem_idarcgisexport">POST /v1/datasets/{item_id}/arcgis/export</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1datasetsitem_idarcgisexportitems">GET /v1/datasets/{item_id}/arcgis/export/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1datasetsitem_idarcgisitems">GET /v1/datasets/{item_id}/arcgis/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1dcatcatalog">GET /v1/dcat/catalog</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1dcatdatasetscollection_id">GET /v1/dcat/datasets/{collection_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1extensions_1">GET /v1/extensions</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1extensions_1">POST /v1/extensions</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1extensionsextension_id_1">DELETE /v1/extensions/{extension_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1extensionsextension_id_1">PATCH /v1/extensions/{extension_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1file-triggers">GET /v1/file-triggers</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1file-triggers">POST /v1/file-triggers</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1file-triggerstrigger_id">DELETE /v1/file-triggers/{trigger_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1geocode">GET /v1/geocode</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1geocodebatch_1">POST /v1/geocode/batch</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1geocodejobs">POST /v1/geocode/jobs</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1geocodejobsjob_id">GET /v1/geocode/jobs/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1geocodereverse">GET /v1/geocode/reverse</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1groups">GET /v1/groups</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1groups">POST /v1/groups</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1groupsclaim-mappings">GET /v1/groups/claim-mappings</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1groupsclaim-mappings">POST /v1/groups/claim-mappings</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1groupsclaim-mappingsmapping_id">DELETE /v1/groups/claim-mappings/{mapping_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1groupsgroup_id">DELETE /v1/groups/{group_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1groupsgroup_id">PATCH /v1/groups/{group_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1groupsgroup_idmembers">GET /v1/groups/{group_id}/members</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1groupsgroup_idmembers">POST /v1/groups/{group_id}/members</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1groupsgroup_idmembersmember_id">DELETE /v1/groups/{group_id}/members/{member_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1harvestfeature-layers">GET /v1/harvest/feature-layers</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1harvestlayers">GET /v1/harvest/layers</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1harvestsources">GET /v1/harvest/sources</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1harvestsources">POST /v1/harvest/sources</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1harvestsourcessource_id">DELETE /v1/harvest/sources/{source_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1harvestsourcessource_id">GET /v1/harvest/sources/{source_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1harvestsourcessource_id">PATCH /v1/harvest/sources/{source_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1harvestsourcessource_idrecords">GET /v1/harvest/sources/{source_id}/records</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1harvestsourcessource_idrun">POST /v1/harvest/sources/{source_id}/run</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1instance">GET /v1/instance</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1instancestatus">GET /v1/instance/status</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1items">GET /v1/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsfacets">GET /v1/items/facets</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1itemsitem_id">DELETE /v1/items/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_id">GET /v1/items/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1itemsitem_id">PATCH /v1/items/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_idimpact">GET /v1/items/{item_id}/impact</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_idlineage">GET /v1/items/{item_id}/lineage</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_idshare-links_1">GET /v1/items/{item_id}/share-links</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1itemsitem_idshare-links_1">POST /v1/items/{item_id}/share-links</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1itemsitem_idshare-linkslink_id">DELETE /v1/items/{item_id}/share-links/{link_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_idsharing">GET /v1/items/{item_id}/sharing</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1itemsitem_idsharing">PUT /v1/items/{item_id}/sharing</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1itemsitem_idthumbnail">GET /v1/items/{item_id}/thumbnail</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1itemsitem_idthumbnail">POST /v1/items/{item_id}/thumbnail</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1map-icons">GET /v1/map-icons</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1map-icons">POST /v1/map-icons</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1map-iconsicon_id">DELETE /v1/map-icons/{icon_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1map-iconsicon_idfile">GET /v1/map-icons/{icon_id}/file</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1me_1">GET /v1/me</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1mepreferences">GET /v1/me/preferences</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1mepreferences">PUT /v1/me/preferences</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1metadata-catalog">GET /v1/metadata-catalog</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1notifications">GET /v1/notifications</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1notificationspreference">GET /v1/notifications/preference</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1notificationspreference">PATCH /v1/notifications/preference</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1notificationsread-all">POST /v1/notifications/read-all</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1notificationsstream">GET /v1/notifications/stream</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1notificationsunread-count">GET /v1/notifications/unread-count</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1notificationsnotification_idread">POST /v1/notifications/{notification_id}/read</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicconfigsby-itemitem_id_1">GET /v1/public/configs/by-item/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicdatasetscollection_idsocial-preview">GET /v1/public/datasets/{collection_id}/social-preview</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicitems">GET /v1/public/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicitemsitem_id">GET /v1/public/items/{item_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicitemsitem_idsocial-preview">GET /v1/public/items/{item_id}/social-preview</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicitemsitem_idthumbnail">GET /v1/public/items/{item_id}/thumbnail</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicrobotstxt">GET /v1/public/robots.txt</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicsitemap-nxml">GET /v1/public/sitemap-{n}.xml</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicsitemapxml">GET /v1/public/sitemap.xml</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicsitesslug">GET /v1/public/sites/{slug}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicsitesslugsocial-preview">GET /v1/public/sites/{slug}/social-preview</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1publicsubmittoken">POST /v1/public/submit/{token}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicsubmittokenchallenge">GET /v1/public/submit/{token}/challenge</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1publicsubmittokenkit">GET /v1/public/submit/{token}/kit</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1records">GET /v1/records</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1recordscollections">GET /v1/records/collections</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1recordscollectionscatalog_id">GET /v1/records/collections/{catalog_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1recordscollectionscatalog_iditems">GET /v1/records/collections/{catalog_id}/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1recordscollectionscatalog_iditemsrecord_id">GET /v1/records/collections/{catalog_id}/items/{record_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1recordsconformance">GET /v1/records/conformance</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1relations">POST /v1/relations</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1relationsrelation_id">DELETE /v1/relations/{relation_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1reportsitem_idruns">GET /v1/reports/{item_id}/runs</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1roles">GET /v1/roles</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1roles">POST /v1/roles</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1rolescatalog">GET /v1/roles/catalog</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1rolesrole_id">DELETE /v1/roles/{role_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1rolesrole_id">PATCH /v1/roles/{role_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1routingisochrone_1">POST /v1/routing/isochrone</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1routingmatrix_1">POST /v1/routing/matrix</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1routingroute_1">POST /v1/routing/route</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1routingservice-area_1">POST /v1/routing/service-area</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1schemasapp-config">GET /v1/schemas/app-config</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1secrets">GET /v1/secrets</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1secrets">POST /v1/secrets</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1secretssecret_id">DELETE /v1/secrets/{secret_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="put-v1secretssecret_id">PUT /v1/secrets/{secret_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1share-linkstoken">GET /v1/share-links/{token}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1stac">GET /v1/stac</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1staccollections_1">GET /v1/stac/collections</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1staccollectionscollection_id">GET /v1/stac/collections/{collection_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1staccollectionscollection_iditems_1">GET /v1/stac/collections/{collection_id}/items</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1staccollectionscollection_iditemsfeature_id">GET /v1/stac/collections/{collection_id}/items/{feature_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1stacconformance">GET /v1/stac/conformance</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1stacsearch_1">GET /v1/stac/search</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1stacsearch_1">POST /v1/stac/search</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1stylessld">POST /v1/styles/sld</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1uploads">POST /v1/uploads</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1uploadsinspect">POST /v1/uploads/inspect</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1uploadspresign">POST /v1/uploads/presign</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1uploadsjob_id">GET /v1/uploads/{job_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1uploadsjob_idcancel">POST /v1/uploads/{job_id}/cancel</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1usagesummary">GET /v1/usage/summary</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1usagetasks">GET /v1/usage/tasks</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1users">GET /v1/users</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1usersdirectory">GET /v1/users/directory</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1usersuser_id">PATCH /v1/users/{user_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1webhooks">GET /v1/webhooks</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1webhooks_1">POST /v1/webhooks</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="delete-v1webhookswebhook_id">DELETE /v1/webhooks/{webhook_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="patch-v1webhookswebhook_id_1">PATCH /v1/webhooks/{webhook_id}</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="get-v1webhookswebhook_iddeliveries">GET /v1/webhooks/{webhook_id}/deliveries</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1webhookswebhook_iddeliveriesevent_idreplay">POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h4 id="post-v1xlsformimport">POST /v1/xlsform/import</h4>
+<ul>
+<li>endpoint added</li>
+</ul>
+<h3 id="components">Components</h3>
+<ul>
+<li>removed the schema <code>Body_upload_thumbnail_items__item_id__thumbnail_post</code></li>
+<li>removed the schema <code>UserAdminPatch</code></li>
+<li>the component security scheme <code>bearerAuth</code> was added</li>
+</ul>
+<h2 id="v010">v0.1.0</h2>
+<p>Première version publiée du contrat : pas de diff.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
