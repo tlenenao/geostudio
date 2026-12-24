@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { parseFrameMessage, sandboxCsp, type FrameManifest } from "./protocol";
+import { parseFrameMessage, sandboxCsp, SANDBOX_CSS_VARS, type FrameManifest } from "./protocol";
 
 // Le pont tourne dans l'iframe ; sous jsdom, window.parent === window : on rejoue ses entrées par
 // des MessageEvent dont la source est `window`, et on lit ses sorties sur window.postMessage.
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.spyOn(window, "postMessage").mockImplementation((m: unknown) => void posted.push(m));
   document.head.innerHTML = "";
   document.body.innerHTML = "";
+  document.documentElement.removeAttribute("style");
   runBridge();
 });
 afterEach(() => vi.restoreAllMocks());
@@ -145,4 +146,61 @@ test("un init ou un state mal formé est refusé par une erreur, sans lever", ()
   // Les ponts des tests précédents écoutent encore window : on vérifie la nature, pas le nombre.
   expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed state message" });
   expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed init message" });
+});
+
+const cssVar = (n: string) => document.documentElement.style.getPropertyValue(n);
+
+test("le pont pose les variables --gs-* de la liste blanche sur :root, à l'init et à chaud", () => {
+  const neverDefined = { ...MANIFEST, tag: "never-defined-widget" };
+  fromParent({
+    gs: 1,
+    type: "init",
+    manifest: neverDefined,
+    state: { ...STATE, cssVars: { "--gs-accent": "#0b6e77", "--gs-font": '"Inter", sans-serif' } },
+  });
+  expect(cssVar("--gs-accent")).toBe("#0b6e77");
+  expect(cssVar("--gs-font")).toBe('"Inter", sans-serif');
+  fromParent({ gs: 1, type: "state", state: { ...STATE, cssVars: { "--gs-accent": "#4fb3bc" } } });
+  expect(cssVar("--gs-accent")).toBe("#4fb3bc");
+});
+
+test("la liste blanche du pont est celle du protocole ; hors liste ou valeur douteuse : ignoré", () => {
+  const all = Object.fromEntries(SANDBOX_CSS_VARS.map((n) => [n, "1"]));
+  fromParent({
+    gs: 1,
+    type: "init",
+    manifest: { ...MANIFEST, tag: "never-defined-widget" },
+    state: {
+      ...STATE,
+      cssVars: {
+        ...all,
+        "--evil": "red",
+        "--gs-unknown": "red",
+        "--gs-accent": "red; background: url(//x)",
+        "--gs-ai": "url(https://x/y)",
+        "--gs-ok": "a}b{",
+      },
+    },
+  });
+  for (const n of SANDBOX_CSS_VARS) {
+    if (!["--gs-accent", "--gs-ai", "--gs-ok"].includes(n)) expect(cssVar(n)).toBe("1");
+  }
+  for (const n of ["--evil", "--gs-unknown", "--gs-accent", "--gs-ai", "--gs-ok"]) {
+    expect(cssVar(n)).toBe("");
+  }
+});
+
+test("un message cssVars d'une autre fenêtre que le parent est ignoré (garde d'origine)", () => {
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      data: {
+        gs: 1,
+        type: "init",
+        manifest: { ...MANIFEST, tag: "never-defined-widget" },
+        state: { ...STATE, cssVars: { "--gs-accent": "red" } },
+      },
+      source: null,
+    }),
+  );
+  expect(cssVar("--gs-accent")).toBe("");
 });

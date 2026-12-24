@@ -14,7 +14,11 @@ const PROBE_JS = readFileSync(
 const SRI = "sha384-" + createHash("sha384").update(PROBE_JS).digest("base64");
 const TOKEN = "mock-token";
 
-async function openAppWithProbe(page: Page, isolation: "sandbox" | "trusted") {
+async function openAppWithProbe(
+  page: Page,
+  isolation: "sandbox" | "trusted",
+  theme: Record<string, unknown> = {},
+) {
   await mockCore(page);
   await page.route(PROBE_URL, (route) =>
     route.fulfill({
@@ -57,7 +61,7 @@ async function openAppWithProbe(page: Page, isolation: "sandbox" | "trusted") {
         config: {
           schemaVersion: 2,
           kind: "app",
-          theme: {},
+          theme,
           dataSources: [],
           messages: [],
           layout: {
@@ -135,4 +139,28 @@ test("falsification : la même sonde servie in-DOM (trusted) atteint le shell et
   expect(report.localStorage.ok).toBe(true);
   expect(report.sessionStorage.ok).toBe(true);
   expect(report.api.ok).toBe(true);
+});
+
+test("le thème de l'app et le look de l'hôte atteignent les variables --gs-* de la frame (T11)", async ({
+  page,
+}) => {
+  await openAppWithProbe(page, "sandbox", { colors: { primary: "#123456" } });
+  await expect.poll(() => sandboxFrame(page)?.url() ?? null).not.toBeNull();
+  const frame = sandboxFrame(page)!;
+  await expect(frame.getByText("probe:done")).toBeVisible();
+  const read = (name: string) =>
+    frame.evaluate(
+      (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(),
+      name,
+    );
+  await expect.poll(() => read("--gs-color-primary")).toBe("#123456");
+  // Mise à chaud : l'hôte change une variable de la racine (look/thème), la frame suit.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--gs-shadow-lg", "#abcdef");
+    document.documentElement.setAttribute("data-look", "e2e");
+  });
+  await expect.poll(() => read("--gs-shadow-lg")).toBe("#abcdef");
+  // Hors liste blanche : jamais relayé.
+  await page.evaluate(() => document.documentElement.style.setProperty("--gs-secret", "x"));
+  expect(await read("--gs-secret")).toBe("");
 });

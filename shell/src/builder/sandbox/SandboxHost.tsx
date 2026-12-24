@@ -8,7 +8,13 @@ import "../../i18n/domains/widgets";
 import { useDataStates } from "../DataContext";
 import type { WidgetContext } from "../registry";
 import { useVariableDefs } from "../VariablesContext";
-import { frameManifest, parseFrameMessage, SANDBOX_FRAME_PATH, type FrameState } from "./protocol";
+import {
+  frameManifest,
+  parseFrameMessage,
+  SANDBOX_CSS_VARS,
+  SANDBOX_FRAME_PATH,
+  type FrameState,
+} from "./protocol";
 
 const FRAME_URL = `${import.meta.env.BASE_URL}${SANDBOX_FRAME_PATH}`;
 /** Délai de garde entre l'init et le montage de l'élément (module lent, tag jamais défini). */
@@ -26,7 +32,23 @@ function frameData(d: WidgetContext["data"]) {
   return { loading, error, records, total, stale };
 }
 
-export function toFrameState(props: Record<string, unknown>, ctx: WidgetContext): FrameState {
+/** Valeurs résolues (look, thème de l'app, mode) des variables de la liste blanche, lues sur
+ *  l'élément de l'iframe : elles héritent de la racine de la toile et du document. */
+export function readCssVars(from: Element): Record<string, string> {
+  const cs = getComputedStyle(from);
+  const out: Record<string, string> = {};
+  for (const name of SANDBOX_CSS_VARS) {
+    const v = cs.getPropertyValue(name).trim();
+    if (v) out[name] = v;
+  }
+  return out;
+}
+
+export function toFrameState(
+  props: Record<string, unknown>,
+  ctx: WidgetContext,
+  cssVars: Record<string, string> = {},
+): FrameState {
   return JSON.parse(
     JSON.stringify({
       props,
@@ -34,6 +56,7 @@ export function toFrameState(props: Record<string, unknown>, ctx: WidgetContext)
       user: ctx.user,
       variables: ctx.variables ?? {},
       theme: ctx.theme,
+      cssVars,
       mode: ctx.mode,
       breakpoint: ctx.breakpoint,
     }),
@@ -97,6 +120,8 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
       recent.push(now);
       return true;
     };
+    const liveVars = () => (frameRef.current ? readCssVars(frameRef.current) : {});
+    const [, setLookTick] = useState(0);
     const mountTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [failed, setFailed] = useState(false);
 
@@ -118,7 +143,7 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             clearTimeout(mountTimer.current);
             mountTimer.current = setTimeout(() => setFailed(true), MOUNT_TIMEOUT_MS);
             {
-              const state = toFrameState(live.current.props, c);
+              const state = toFrameState(live.current.props, c, liveVars());
               lastState.current = JSON.stringify(state);
               win.postMessage({ gs: 1, type: "init", manifest: shape, state }, "*");
             }
@@ -174,10 +199,27 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
       };
     }, []);
 
+    // Changement de look/thème/densité (attributs ou style de la racine) : renvoi à chaud.
+    useEffect(() => {
+      const observer = new MutationObserver(() => setLookTick((n) => n + 1));
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: [
+          "data-theme",
+          "data-look",
+          "data-density",
+          "data-motion",
+          "class",
+          "style",
+        ],
+      });
+      return () => observer.disconnect();
+    }, []);
+
     useEffect(() => {
       const win = frameRef.current?.contentWindow;
       if (initedRef.current && win) {
-        const state = toFrameState(props, ctx);
+        const state = toFrameState(props, ctx, liveVars());
         const serialized = JSON.stringify(state);
         if (serialized === lastState.current) return;
         lastState.current = serialized;
