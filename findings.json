@@ -196,6 +196,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "590fd3d529be536d": {
+    "finding": {
+      "claim": "issue n°274 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798071257.9093914,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "5d6b49ef48bd932b": {
     "finding": {
       "claim": "issue n°290 : valid",
@@ -370,6 +388,24 @@
       "severity": "low"
     },
     "first_seen": 1798005103.5268462,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "fae8b9707558deed": {
+    "finding": {
+      "claim": "issue n°325 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798071257.9093914,
     "human": null,
     "models": [],
     "notes": [
