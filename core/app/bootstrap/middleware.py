@@ -128,13 +128,20 @@ class _ListedOriginsCORS:
 DEFAULT_MAX_BODY_BYTES = 32 * 1024 * 1024  # CORE-10 : toute écriture /v1, sauf règle dédiée
 
 
-def _default_cap_exceeded(request: Request) -> bool:
+def _declared_length(request: Request) -> int | None:
+    """Content-Length décimal ASCII, sinon None (`isdigit()` seul accepte « ² », `int()` plante)."""
     length = request.headers.get("content-length")
+    return int(length) if length is not None and length.isascii() and length.isdigit() else None
+
+
+def _default_cap_exceeded(request: Request) -> bool:
+    length = _declared_length(request)
+    path = request.url.path
+    # /mcp (REV-589 t24) : hors /v1 mais même exposition d'écriture.
     return (
-        request.url.path.startswith("/v1/")
+        (path.startswith("/v1/") or path == "/mcp")
         and length is not None
-        and length.isdigit()
-        and int(length) > DEFAULT_MAX_BODY_BYTES
+        and length > DEFAULT_MAX_BODY_BYTES
     )
 
 
@@ -175,10 +182,10 @@ def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> No
         for pattern, max_bytes, label in _BODY_LIMITS:
             if request.method == "PATCH" or not pattern.match(request.url.path):
                 continue
-            length = request.headers.get("content-length")
-            if length is None or not length.isdigit():
+            length = _declared_length(request)
+            if length is None:
                 return problem(411, ErrorCode.LENGTH_REQUIRED, "Content-Length required")
-            if int(length) > max_bytes:
+            if length > max_bytes:
                 return problem(
                     413, ErrorCode.BODY_TOO_LARGE, f"{label} too large (max {max_bytes} bytes)"
                 )

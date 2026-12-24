@@ -1,7 +1,7 @@
 [project]
 name = "geostudio-core"
 version = "0.6.1"
-description = "GeoStudio Builder Service — stores and versions App/Dashboard configs"
+description = "GeoStudio core — modular monolith (FastAPI) behind the shell: catalogue, configs, data, jobs, MCP"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.111",
@@ -53,7 +53,7 @@ dependencies = [
     "mcp>=1.12,<2.0",
     "shapely>=2.0",
     "mgrs>=1.5.4",  # MIT ; transformers MGRS (voie A FME)
-    "procrastinate>=2.0",
+    "procrastinate>=2.0,<4",
     "pyogrio>=0.9",
     "pyproj>=3.6",
     "pillow>=10",  # ARC-20 : raster PNG du renderer WMS/WMTS interne (ADR 0020), licence HPND
