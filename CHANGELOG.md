@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **"Analysis" data source**: applies a tool to another source of the app and recomputes when its filters change. Sign-in
   is required; exported apps do not compute it.
 
+### Security
+
+- **`starlette` 1.x and `idna` updated in the `titiler` image**: seven advisories, two of them high.
+
 ## [0.6.3] - 2026-12-25
 
 Version 0.6.2 was tagged but never published: its release gate stopped on a test that depended on the clock. This version
