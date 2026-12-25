@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Lighthouse CI : sert le build (`vite preview`) avec un faux cœur sur :8200. Sans lui, le LCP
+// Lighthouse CI : sert le build (`vite preview`) en HTTP/2, comme Traefik en production (en
+// HTTP/1.1, six connexions pour ~80 fichiers ajoutaient plus d'une seconde), avec un faux cœur
+// sur :8200. Sans lui, le LCP
 // mesuré était celui du bandeau « Connexion au serveur perdue », pas du contenu.
 // Réponses minimales au contrat des quatre pages de .lighthouserc.json ; toute autre route : 404.
-import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { preview } from "vite";
 
 const all = { read: true, write: true, delete: true, share: true, publish: true };
 const item = (pk, resourceType, title) => ({
@@ -115,7 +121,18 @@ export function reply(url) {
   };
 }
 
-function main() {
+/** Certificat jetable : le navigateur n'offre HTTP/2 qu'en TLS. */
+function selfSigned() {
+  const dir = mkdtempSync(join(tmpdir(), "lhci-"));
+  const [key, cert] = [join(dir, "key.pem"), join(dir, "cert.pem")];
+  // prettier-ignore
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
+  const https = { key: readFileSync(key), cert: readFileSync(cert) };
+  rmSync(dir, { recursive: true });
+  return https;
+}
+
+async function main() {
   createServer((req, res) => {
     const { status, body } =
       req.method === "OPTIONS" ? { status: 204, body: null } : reply(req.url);
@@ -128,14 +145,10 @@ function main() {
     });
     res.end(body === null ? undefined : JSON.stringify(body));
   }).listen(8200, "127.0.0.1");
-  const preview = spawn(
-    process.execPath,
-    // prettier-ignore
-    ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"],
-    { stdio: "inherit" },
-  );
-  for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => preview.kill(s));
-  preview.on("exit", (code) => process.exit(code ?? 0));
+  const server = await preview({
+    preview: { host: "127.0.0.1", port: 4173, strictPort: true, https: selfSigned() },
+  });
+  server.printUrls();
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
