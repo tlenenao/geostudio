@@ -113,6 +113,8 @@ test("au quota de collections, POST /collections/empty répond 409", async () =>
 test("j08b-001 : enregistrer une table existante respecte le quota de collections", async () => {
   const t = `audj08b_reg_${Date.now().toString(36)}`;
   psql(`CREATE TABLE public.${t} (id serial primary key, geom geometry(Point,4326))`);
+  // psql crée la table sous `gis` ; le cœur n'enregistre qu'une table du rôle applicatif.
+  psql(`ALTER TABLE public.${t} OWNER TO geostudio_app`);
   const r = await admin.send("POST", "/v1/collections", { tableName: t, title: `${tag}-reg` });
   expect(r.status).toBe(409);
 });

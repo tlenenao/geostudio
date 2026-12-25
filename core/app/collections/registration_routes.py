@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -79,6 +80,15 @@ def register_collection(
         apply_ddl(session, info.table_name, tenant_id=user.tenant_id)
     except TenantColumnMismatch as exc:
         raise ApiError(400, ErrorCode.TENANT_COLUMN_MISMATCH, str(exc)) from exc
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "42501":  # insufficient_privilege
+            raise
+        # Table créée par un autre rôle (ogr2ogr, psql) : db-init la rend au runtime.
+        raise ApiError(
+            400,
+            ErrorCode.UNSUPPORTED_TABLE,
+            "table is not owned by the application role (run db-init, or ALTER TABLE ... OWNER TO)",
+        ) from exc
     col = repo.create_collection(
         session,
         tenant_id=user.tenant_id,
