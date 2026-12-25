@@ -26,7 +26,7 @@
   },
   "sdkVersion": 1,
   "isolation": "sandbox",
-  "integrity": "sha384-M7AyHMH6Ao1KXg6smvLwRTYJKFuckuCiC3SsVHsPHtlqnyTu5WVj5ydEmoVbRCTj",
+  "integrity": "sha384-wzM2gAvCBP9gp8Ykytctb0I8cV7Do9ipFvFdkylfHkSRHfYUXAJJdsbuGQ+sjO5E",
   "connectHosts": [],
   "imgHosts": []
 }
