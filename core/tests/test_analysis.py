@@ -730,8 +730,15 @@ def test_isochrone_tool_returns_one_polygon_per_contour(env, monkeypatch):
     assert {f["properties"]["contour_minutes"] for f in feats} == {5, 10}
     assert {f["geometry"]["type"] for f in feats} == {"Polygon"}
     assert {f["properties"]["region"] for f in feats} == {"Nord", "Sud"}
-    # l'aperçu ne route que les premières entités : signalé tronqué quand le volume est inconnu
-    assert body["truncated"] is True
+    assert body["truncated"] is False  # 3 entités : toutes routées
+    # au-delà du plafond d'aperçu : signalé, sauf si la sélection tient dedans
+    monkeypatch.setattr("app.pipelines.ops.routing.PREVIEW_ROWS", 2)
+    capped = dataclasses.replace(analysis.TOOLS["isochrone"], preview_cap=2)
+    monkeypatch.setitem(analysis.TOOLS, "isochrone", capped)
+    iso = {"tool": "isochrone", "params": {"minutes": [5]}}
+    assert _post(env, iso).json()["truncated"] is True
+    assert _post(env, {**iso, "filters": {"id__in": "1,3"}}).json()["truncated"] is False
+    assert _post(env, {**iso, "filters": {"id__in": "1,2,3"}}).json()["truncated"] is True
     for params in ({"minutes": []}, {"minutes": [5, 10, 15, 20, 25]}, {"minutes": [90]}):
         assert _post(env, {"tool": "isochrone", "params": params}).status_code == 422, params
 

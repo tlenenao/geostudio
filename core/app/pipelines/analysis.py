@@ -32,6 +32,7 @@ from app.collections.introspection import (
 from app.collections.provisioning import create_empty_collection
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelineEdge, PipelineNode, PipelinePayload
+from app.filter_values import split_in_values
 from app.input_model import InputModel
 from app.pipelines import compiler
 from app.pipelines.errors import PipelineRuntimeError
@@ -791,10 +792,13 @@ def run_analysis(
         base_uri=base_uri,
         limit=req.limit + 1,
     )
-    truncated = len(rows) > req.limit or (
-        tool.preview_cap is not None
-        and (source.feature_count is None or source.feature_count > tool.preview_cap)
-    )
+    truncated = len(rows) > req.limit
+    if tool.preview_cap is not None:
+        # Entrée connue par sa sélection, sinon par la collection ; un autre filtre laisse le doute.
+        selected = req.filters.get(f"{info.pk_column}__in")
+        known = len(set(split_in_values(selected))) if selected else source.feature_count
+        reached = len({row.get(info.pk_column) for row in rows}) >= tool.preview_cap
+        truncated |= reached and (known is None or known > tool.preview_cap)
     features = []
     for row in rows[: req.limit]:
         geometry = row.pop("geometry", None)
