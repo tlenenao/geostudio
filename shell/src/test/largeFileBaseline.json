@@ -1,6 +1,6 @@
 {
   "src/map/MapMeasureSketchToolbar.tsx": 629,
-  "src/map/MapView.tsx": 688,
+  "src/map/MapView.tsx": 687,
   "src/pages/AppBuilderPage.tsx": 703,
   "src/pages/PipelineBuilderPage.tsx": 685,
   "src/pages/VisualQueryWizardPage.tsx": 686,
