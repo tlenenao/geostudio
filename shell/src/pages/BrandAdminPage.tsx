@@ -8,6 +8,7 @@ import { useDeleteTenantBrand, useMe, useSaveTenantBrand, useTenantBrand } from 
 import type { TenantBrand } from "../api/types";
 import { useConfig } from "../ConfigContext";
 import { t, type MessageKey } from "../i18n";
+import { looksLikeDanger } from "../lib/colorDistance";
 import { loadTenantLook } from "../lib/theme";
 import {
   applyBrandPreview,
@@ -249,6 +250,13 @@ function BrandEditor({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<MessageKey | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Averti, pas refusé : une charte rouge est légitime, et le cœur revalide les marques déjà posées.
+  const likeDanger = useMemo(() => {
+    const r = resolveBrand(brand);
+    return (["light", "dark"] as const)
+      .filter((m) => looksLikeDanger(r[m]["--gs-accent"], r[m]["--gs-danger"]))
+      .map((m) => t(m === "light" ? "brand.modeLight" : "brand.modeDark"));
+  }, [brand]);
   const deleteRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => onDraft(brand), [brand, onDraft]);
@@ -339,6 +347,13 @@ function BrandEditor({
             onChange={(v) => update({ [c.key]: v } as Partial<TenantBrand>)}
           />
         ))}
+      </div>
+      <div role="status">
+        {likeDanger.length > 0 && (
+          <Banner variant="warn">
+            {t("brand.accentLikeDanger", { modes: likeDanger.join(", ") })}
+          </Banner>
+        )}
       </div>
       {failures.length > 0 && <FailureList failures={failures} />}
       {error && (

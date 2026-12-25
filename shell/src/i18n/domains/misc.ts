@@ -492,6 +492,8 @@ export const misc = {
   "brand.save": "Enregistrer la marque",
   "brand.saved": "Marque enregistrée : elle s'applique à tout le tenant.",
   "brand.saveError": "Enregistrement impossible : {detail}",
+  "brand.accentLikeDanger":
+    "L'accent ressemble à la couleur des actions destructrices ({modes}) : « Créer » et « Supprimer » se confondent, surtout pour une personne daltonienne.",
   "brand.contrastRefused":
     "Contraste insuffisant, la marque n'a pas été enregistrée. Paires refusées :",
   "brand.contrastPair": "{mode} : {fg} sur {bg} = {ratio}:1 (minimum {min}:1)",

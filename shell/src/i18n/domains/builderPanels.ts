@@ -110,6 +110,8 @@ export const builderPanels = {
   "themePanel.colorBorder": "Couleur de bordure",
   "themePanel.lowContrast":
     "Contraste insuffisant : « {label} » sur la couleur de fond ({ratio}:1, minimum recommandé 4,5:1).",
+  "themePanel.primaryLikeDanger":
+    "La couleur primaire ressemble à celle des actions destructrices : les deux se confondent, surtout pour une personne daltonienne.",
   "themePanel.fontLabel": "Police",
   "themePanel.radiusFieldLabel": "Arrondi",
   "themePanel.spaceLabel": "Espacement",
