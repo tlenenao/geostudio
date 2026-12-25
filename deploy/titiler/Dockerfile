@@ -26,10 +26,18 @@ RUN apt-get update \
 COPY requirements.txt /tmp/requirements.txt
 RUN python -m pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt
 # anyio>=4.14.2 : CVE-2026-63374 (usurpation de certificat TLS, SEC-11), anyio 4.3.0 livré par la
-# base. Compatible starlette 0.52 (anyio>=3.6.2,<5).
-# starlette 1.x change la signature de TemplateResponse : la landing `/`
-# de titiler 0.18.4 répond 500 « unhashable type: 'dict' » (P17.02, j08b-005).
-# Vérifié en conteneur : starlette 0.52 -> GET / = 200.
+# base.
+# starlette 1.x (0.52 a deux failles « high ») exige `request` en premier argument de
+# TemplateResponse : seule la landing `/` de titiler 0.18.4 l'omet et répondrait 500 (P17.02,
+# j08b-005). Retirer ce correctif à la montée de version de titiler.
+RUN python - <<'PY'
+import pathlib, sysconfig
+main = pathlib.Path(sysconfig.get_path("purelib"), "titiler/application/main.py")
+before = 'TemplateResponse(\n        "index.html",'
+source = main.read_text()
+assert source.count(before) == 1
+main.write_text(source.replace(before, 'TemplateResponse(\n        request,\n        "index.html",'))
+PY
 # AUD-179 : non-root (aucun volume ; le port 8000 est > 1024).
 RUN groupadd --system --gid 10001 titiler \
     && useradd --system --uid 10001 --gid 10001 --no-create-home titiler

@@ -3266,9 +3266,13 @@ def test_minio_console_flag_matches_published_port():
     assert _env_of(services(PROD)["core"])["CORE_MINIO_CONSOLE_PUBLISHED"] == "false"
 
 
-def test_titiler_pins_starlette_below_1():
-    """j08b-005 : starlette 1.x casse la landing de titiler 0.18.4 (500)."""
-    assert re.search(r"^starlette==0\.", (REPO / "deploy/titiler/requirements.txt").read_text(), re.M)
+def test_titiler_landing_is_patched_for_starlette_1():
+    """j08b-005 : sans correctif, starlette 1.x casse la landing de titiler 0.18.4 (500) ;
+    starlette 0.x garde des failles « high »."""
+    pins = (REPO / "deploy/titiler/requirements.txt").read_text()
+    if "titiler-application==0.18.4" in pins:
+        assert re.search(r"^starlette==[1-9]", pins, re.M)
+        assert "TemplateResponse(\\n        request," in (REPO / "deploy/titiler/Dockerfile").read_text()
 
 
 # P27.14 : un service long-vivant sans restart ni sonde plante en silence.
