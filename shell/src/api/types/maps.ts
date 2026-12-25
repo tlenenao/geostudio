@@ -65,6 +65,8 @@ export type MapLayer =
       visible: boolean;
       kind: "feature";
       url: string;
+      // Couche locale (résultat d'analyse) : prime sur `url`. En mémoire, jamais enregistrée.
+      data?: GeoJSON.FeatureCollection;
       // AUD-051 : plage d'échelle (zoom MapLibre) hors de laquelle la couche est masquée.
       minZoom?: number;
       maxZoom?: number;

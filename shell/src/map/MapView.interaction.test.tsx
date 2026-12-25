@@ -268,3 +268,31 @@ test("defaults pitch and bearing to 0 when absent from the view", () => {
   expect(mapInstances[0].opts.pitch).toBe(0);
   expect(mapInstances[0].opts.bearing).toBe(0);
 });
+
+test("résultat d'analyse : posé au-dessus sans reconstruire les couches, remplacé puis retiré", () => {
+  const layer = {
+    id: "a",
+    title: "A",
+    visible: true,
+    kind: "feature" as const,
+    url: "https://fs/a",
+  };
+  const cfg = { ...config, layers: [layer] } as MapConfig;
+  const data = { type: "FeatureCollection" as const, features: [] };
+  const result = (n: number) => ({ ...layer, id: `r${n}`, url: "", data });
+  const { rerender } = render(<MapView config={cfg} resultLayer={result(1)} />);
+  const map = mapInstances[0];
+  expect(map.getSource("r1")).toMatchObject({ spec: { data } });
+  const base = map.getSource("a");
+  rerender(<MapView config={cfg} resultLayer={result(2)} />);
+  expect(map.getSource("r1")).toBeUndefined();
+  expect(map.getLayer("r2")).toBeTruthy();
+  expect(map.getSource("a")).toBe(base);
+  // Reconstruction des couches de la config : le résultat repasse au-dessus.
+  const next = { ...config, layers: [layer, { ...layer, id: "b" }] } as MapConfig;
+  rerender(<MapView config={next} resultLayer={result(2)} />);
+  const order = map.getStyle().layers.map((l: { id: string }) => l.id);
+  expect(order.indexOf("r2")).toBeGreaterThan(order.indexOf("b"));
+  rerender(<MapView config={next} />);
+  expect(map.getSource("r2")).toBeUndefined();
+});

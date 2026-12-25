@@ -119,12 +119,14 @@ function refreshDotSources(
   }
 }
 
+// `data` (couche locale) est exclu aussi : jusqu'à 5 000 entités à sérialiser à chaque rendu ;
+// l'id de la couche change avec le résultat.
 // Projection d'une couche sur ce que MapLibre/deck.gl en consomment : `popup`
 // n'est jamais lu par le moteur cartographique, seulement par le rendu React
 // d'un clic déjà survenu (cf. layersKey dans MapView).
 export function mapRelevantLayer(layer: MapConfig["layers"][number]) {
-  if ("popup" in layer) {
-    const { popup: _popup, ...rest } = layer;
+  if ("popup" in layer || "data" in layer) {
+    const { popup: _popup, data: _data, ...rest } = layer as typeof layer & { data?: unknown };
     return rest;
   }
   return layer;

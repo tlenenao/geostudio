@@ -345,6 +345,7 @@ export const fr = {
   "template.basemapGallery": "Galerie de fonds de carte",
   "template.entitySheet": "Fiches d'entités",
   "template.atlas": "Atlas (une page par entité)",
+  "template.mapAnalysis": "Analyse sur carte",
 
   // ConnectivityBanner (SP-B7) — bannière globale sur injoignabilité du cœur
   "connectivity.unreachable": "Connexion au serveur perdue — nouvelle tentative en cours…",

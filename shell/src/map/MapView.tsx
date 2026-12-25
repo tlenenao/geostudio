@@ -14,7 +14,7 @@ import * as maplibregl from "maplibre-gl";
 import type { FilterSpecification } from "maplibre-gl";
 import { resolveBasemapStyle } from "./basemaps";
 import type { MapboxOverlay } from "@deck.gl/mapbox";
-import type { DataRecord, MapConfig, ThemeColors } from "../api/types";
+import type { DataRecord, MapConfig, MapLayer, ThemeColors } from "../api/types";
 import { MapLegend } from "./MapLegend";
 import { MapPopup } from "./MapPopup";
 import { useMapPopup } from "./useMapPopup";
@@ -26,7 +26,7 @@ import { t } from "../i18n";
 import { isHostedCollectionUrl, isHostedRasterUrl, isHostedTerrainUrl } from "./hostedCoreUrl";
 import { MapTopLeftTools, mapLibreLocale, type ActiveMapTool } from "./MapTopLeftTools";
 import type { FeatureClickOptions, MapSelection } from "./mapSelection";
-import { useMapSelection } from "./useMapSelection";
+import { useMapOverlays } from "./useMapOverlays";
 import { useMapThemeSync } from "./useMapThemeSync";
 import { HIGHLIGHT_ID, highlightColor } from "./mapLayerBuild";
 import { applyLayers, loadIconImages } from "./mapApplyLayers";
@@ -70,6 +70,8 @@ export const MapView = forwardRef<
     onFeatureClick?: (record: DataRecord, opts: FeatureClickOptions) => void;
     // Sélection multiple (clic, Maj+clic, rectangle, liste) sur une couche ; état tenu par l'hôte.
     selection?: MapSelection;
+    // Couche temporaire au-dessus des autres (résultat d'analyse), hors de `config`.
+    resultLayer?: MapLayer;
     // Fired once the map has settled after its first load (MapLibre "idle":
     // no pending tiles/style/sprite loads) *and* every visible tiles3d layer's
     // root tileset has loaded — the real "ready to capture" signal for
@@ -138,6 +140,7 @@ export const MapView = forwardRef<
     themeColors,
     interactiveTools,
     selection,
+    resultLayer,
     getAuthToken,
     getCoreUrl,
     getShareLinkToken,
@@ -250,19 +253,13 @@ export const MapView = forwardRef<
   }, [getShareLinkToken]);
   useEffect(() => {
     loadCustomIconRef.current = loadCustomIcon;
-  }, [loadCustomIcon]);
-  useEffect(() => {
     themeColorsRef.current = themeColors;
-  }, [themeColors]);
-  useEffect(() => {
     layersRef.current = withDataVersion(config.layers, dataVersion);
   });
   const timeRangeRef = useRef(timeRange);
   const timeBaseFiltersRef = useRef<Map<string, FilterSpecification | undefined>>(new Map());
   useEffect(() => {
     timeRangeRef.current = timeRange;
-  });
-  useEffect(() => {
     terrainRef.current = config.terrain;
   });
 
@@ -320,14 +317,17 @@ export const MapView = forwardRef<
     [handleTilesetLoad],
   );
 
-  const { handleFeatureClick, highlightSelection, releaseSelection } = useMapSelection({
-    mapRef,
-    styleLoadedRef,
-    layersRef,
-    selection,
-    activeTool,
-    onFeatureClickRef,
-  });
+  const { handleFeatureClick, applyOverlays, highlightSelection, releaseSelection } =
+    useMapOverlays({
+      mapRef,
+      styleLoadedRef,
+      layersRef,
+      selection,
+      resultLayer,
+      themeColorsRef,
+      activeTool,
+      onFeatureClickRef,
+    });
 
   // Un seul clic ouvre au plus un popup : une deuxième entité cliquée
   // remplace l'état plutôt que de l'empiler (setPopup, pas un tableau).
@@ -424,7 +424,7 @@ export const MapView = forwardRef<
         handlePopup,
         themeColorsRef.current,
       );
-      highlightSelection(map);
+      applyOverlays(map);
       void loadIconImages(map, iconImageIds, loadCustomIconRef.current);
       applyTimeFilters(map, layersRef.current, timeRangeRef.current, timeBaseFiltersRef.current);
       // Un changement de config ne doit pas attendre le prochain `idle` pour
@@ -569,8 +569,8 @@ export const MapView = forwardRef<
     // repeupler les étiquettes d'une couche dont les tuiles sont déjà là.
     refreshLabelSources(map, layers, lastLabelPayloadsRef.current, timeRangeRef.current);
     syncDeck(map);
-    highlightSelection(map);
-  }, [layersKey, handlePopup, handleFeatureClick, highlightSelection, releaseSelection, syncDeck]);
+    applyOverlays(map);
+  }, [layersKey, handlePopup, handleFeatureClick, applyOverlays, releaseSelection, syncDeck]);
 
   useLayerDataVersion(mapRef, layersRef, dataVersion, syncDeck);
 

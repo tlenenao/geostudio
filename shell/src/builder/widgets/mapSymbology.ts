@@ -49,12 +49,25 @@ const CATEGORICAL_PALETTE = [
 ];
 const NUMERIC_COLOR_LOW = "#dbeafe";
 const NUMERIC_COLOR_HIGH = "#1e3a8a";
+const NEUTRAL_COLOR = "#9ca3af";
 // gs-raw-color-ok-end
 const SIZE_RADIUS_MIN = 4;
 const SIZE_RADIUS_MAX = 24;
 
 function paletteColor(index: number): string {
   return CATEGORICAL_PALETTE[index % CATEGORICAL_PALETTE.length];
+}
+
+function categoricalColors(
+  domain: Extract<ColorDomain, { kind: "categorical" }>,
+  palette: ResolvedPalette | undefined,
+): string[] {
+  const colors = palette
+    ? colorsForClasses(palette, domain.values.length)
+    : domain.values.map((_, i) => paletteColor(i));
+  return domain.neutral === undefined
+    ? colors
+    : colors.map((c, i) => (domain.values[i] === domain.neutral ? NEUTRAL_COLOR : c));
 }
 
 // GeoJSON geometry.type → the MapLibre layer type that can render it and
@@ -100,9 +113,7 @@ function colorExpression(
   palette: ResolvedPalette | undefined,
 ): unknown {
   if (domain.kind === "categorical") {
-    const colors = palette
-      ? colorsForClasses(palette, domain.values.length)
-      : domain.values.map((_, i) => paletteColor(i));
+    const colors = categoricalColors(domain, palette);
     const match: unknown[] = ["match", ["get", field]];
     domain.values.forEach((v, i) => match.push(v, colors[i % colors.length]));
     match.push(colors[0]);
@@ -120,8 +131,13 @@ function colorExpression(
   // numeric continu : même interpolation que fill-color/circle-color.
   const low = palette?.kind === "sequential" ? palette.low : NUMERIC_COLOR_LOW;
   const high = palette?.kind === "sequential" ? palette.high : NUMERIC_COLOR_HIGH;
-  if (domain.min === domain.max) return low;
-  return ["interpolate", ["linear"], ["get", field], domain.min, low, domain.max, high];
+  const ramp =
+    domain.min === domain.max
+      ? low
+      : ["interpolate", ["linear"], ["get", field], domain.min, low, domain.max, high];
+  return domain.neutral === undefined
+    ? ramp
+    : ["case", ["==", ["typeof", ["get", field]], "number"], ramp, NEUTRAL_COLOR];
 }
 
 function strokeColorValue(color: StrokePaintInput["color"]): unknown {
@@ -313,9 +329,7 @@ export function buildLegend(
   if (encodings?.color && normalizedColorDomain) {
     const colorDomain = normalizedColorDomain;
     if (colorDomain.kind === "categorical") {
-      const colors = palette
-        ? colorsForClasses(palette, colorDomain.values.length)
-        : colorDomain.values.map((_, i) => paletteColor(i));
+      const colors = categoricalColors(colorDomain, palette);
       legend.color = {
         kind: "categorical",
         field: encodings.color.field,

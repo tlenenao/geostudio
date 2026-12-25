@@ -16,8 +16,10 @@ export type ColorClassification =
   | { method: "jenks"; classes: number };
 
 export type ColorDomain =
-  | { kind: "categorical"; values: string[] }
-  | { kind: "numeric"; min: number; max: number }
+  // `neutral` (résultat d'analyse seulement, jamais enregistré) : « sans valeur », en gris. Une des
+  // `values` pour un domaine catégoriel, un simple libellé pour un domaine numérique.
+  | { kind: "categorical"; values: string[]; neutral?: string }
+  | { kind: "numeric"; min: number; max: number; neutral?: string }
   | { kind: "numeric-classed"; breaks: number[] };
 
 export type SizeDomain = { min: number; max: number };

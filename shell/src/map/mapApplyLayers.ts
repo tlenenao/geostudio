@@ -266,7 +266,7 @@ export function applyLayers(
         const cluster = layer.renderAs === "circle" ? layer.cluster : undefined;
         map.addSource(layer.id, {
           type: "geojson",
-          data: layer.url,
+          data: layer.data ?? layer.url,
           ...(cluster ? clusterSourceOptions(cluster) : {}),
         });
         const featureGeometryKind: GeometryKind =

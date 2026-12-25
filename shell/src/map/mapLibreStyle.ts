@@ -72,7 +72,7 @@ export function exportMapLibreStyle(
     style.sources[l.id] =
       l.kind === "vector"
         ? { type: "vector", tiles: [l.tilesUrl] }
-        : { type: "geojson", data: l.url };
+        : { type: "geojson", data: l.data ?? l.url };
     const base = {
       source: l.id,
       ...(l.kind === "vector" ? { "source-layer": l.sourceLayer } : {}),

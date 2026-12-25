@@ -5039,6 +5039,21 @@ export interface components {
         };
         /** AnalysisRequest */
         AnalysisRequest: {
+            /** Bbox */
+            bbox?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
+            /** Geomintersects */
+            geomIntersects?: {
+                [key: string]: unknown;
+            } | null;
             /** Limit */
             limit?: number;
             /** Othercollectionid */

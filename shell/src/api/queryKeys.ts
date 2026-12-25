@@ -50,6 +50,9 @@ export const qk = {
   harvestSources: (...a: unknown[]) => ["harvest-sources", ...a] as const,
   myEntries: (...a: unknown[]) => ["my-entries", ...a] as const,
   mapDataVersion: (sourceId: string) => ["map-data-version", sourceId] as const,
+  analysisTools: () => ["analysis-tools"] as const,
+  analysisCollections: () => ["analysis-collections"] as const,
+  analysisRasters: () => ["analysis-rasters"] as const,
   attachments: (...a: unknown[]) => ["attachments", ...a] as const,
 } as const;
 

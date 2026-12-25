@@ -7,7 +7,7 @@ import { getWidget } from "./registry";
 import { registerBuiltinWidgets } from "./widgets";
 
 test("exposes the expected number of templates per kind", () => {
-  expect(TEMPLATES.filter((t) => t.kind === "app")).toHaveLength(9);
+  expect(TEMPLATES.filter((t) => t.kind === "app")).toHaveLength(10);
   expect(TEMPLATES.filter((t) => t.kind === "dashboard")).toHaveLength(2);
   expect(TEMPLATES.filter((t) => t.kind === "site")).toHaveLength(2);
 });
@@ -101,6 +101,7 @@ const ARC26_IDS = [
   "galerie-de-fonds-de-carte",
   "fiches-d-entites",
   "atlas-par-entite",
+  "analyse-sur-carte",
 ];
 
 test("les 8 gabarits ARC-26 sont au catalogue, avec un nom i18n", () => {

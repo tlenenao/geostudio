@@ -1045,5 +1045,67 @@
         "maxPages": 50
       }
     }
+  },
+  {
+    "id": "analyse-sur-carte",
+    "kind": "app",
+    "layout": {
+      "type": "grid",
+      "breakpoints": {},
+      "items": [
+        {
+          "id": "tpl-analyse-map",
+          "widget": "map",
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8,
+          "props": {
+            "dataSourceId": "tpl-analyse-ds"
+          }
+        },
+        {
+          "id": "tpl-analyse-panel",
+          "widget": "analysis",
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 8,
+          "props": {}
+        }
+      ]
+    },
+    "dataSources": [
+      {
+        "id": "tpl-analyse-ds",
+        "type": "features",
+        "service": "core",
+        "layer": "equipements",
+        "query": {}
+      }
+    ],
+    "messages": [
+      {
+        "id": "tpl-analyse-msg-selection",
+        "from": "tpl-analyse-map",
+        "event": "selectionChanged",
+        "to": "tpl-analyse-panel",
+        "action": "setSelection"
+      },
+      {
+        "id": "tpl-analyse-msg-result",
+        "from": "tpl-analyse-panel",
+        "event": "resultComputed",
+        "to": "tpl-analyse-map",
+        "action": "showResult"
+      },
+      {
+        "id": "tpl-analyse-msg-clear",
+        "from": "tpl-analyse-panel",
+        "event": "resultCleared",
+        "to": "tpl-analyse-map",
+        "action": "clearResult"
+      }
+    ]
   }
 ]

@@ -305,6 +305,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "template.basemapGallery": "Basemap gallery",
   "template.entitySheet": "Entity sheets",
   "template.atlas": "Atlas (one page per entity)",
+  "template.mapAnalysis": "Analysis on a map",
 
   "connectivity.unreachable": "Connection to the server lost — retrying…",
   "common.workerStalled":

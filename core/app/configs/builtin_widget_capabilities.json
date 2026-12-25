@@ -61,8 +61,22 @@
         "emits": false,
         "consumes": false
       },
-      "events": [],
-      "actions": [],
+      "events": [
+        {
+          "name": "resultComputed",
+          "payload": null
+        },
+        {
+          "name": "resultCleared",
+          "payload": null
+        }
+      ],
+      "actions": [
+        {
+          "name": "setSelection",
+          "payload": null
+        }
+      ],
       "variables": {
         "writes": false
       },
@@ -807,6 +821,14 @@
         },
         {
           "name": "setBasemap",
+          "payload": null
+        },
+        {
+          "name": "showResult",
+          "payload": null
+        },
+        {
+          "name": "clearResult",
           "payload": null
         }
       ],

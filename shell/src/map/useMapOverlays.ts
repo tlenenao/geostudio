@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type * as maplibregl from "maplibre-gl";
-import type { DataRecord, MapConfig } from "../api/types";
+import type { DataRecord, MapConfig, MapLayer, ThemeColors } from "../api/types";
+import { applyLayers } from "./mapApplyLayers";
 import type { ActiveMapTool } from "./MapTopLeftTools";
 import {
   applySelectionHighlight,
@@ -12,12 +13,16 @@ import {
 
 type OnFeatureClick = (record: DataRecord, opts: FeatureClickOptions) => void;
 
-/** Sélection de MapView : clic sur une entité et surbrillance. */
-export function useMapSelection({
+const noop = () => {};
+
+/** Par-dessus les couches de la config : résultat temporaire, puis sélection surlignée. */
+export function useMapOverlays({
   mapRef,
   styleLoadedRef,
   layersRef,
   selection,
+  resultLayer,
+  themeColorsRef,
   activeTool,
   onFeatureClickRef,
 }: {
@@ -25,14 +30,20 @@ export function useMapSelection({
   styleLoadedRef: RefObject<boolean>;
   layersRef: RefObject<MapConfig["layers"]>;
   selection: MapSelection | undefined;
+  resultLayer: MapLayer | undefined;
+  themeColorsRef: RefObject<ThemeColors | undefined>;
   activeTool: ActiveMapTool;
   onFeatureClickRef: RefObject<OnFeatureClick | undefined>;
 }) {
   const selectionRef = useRef(selection);
   const activeToolRef = useRef(activeTool);
+  const resultRef = useRef(resultLayer);
+  const resultApplied = useRef(new Set<string>());
+  const resultHandlers = useRef(new Map());
   useEffect(() => {
     selectionRef.current = selection;
     activeToolRef.current = activeTool;
+    resultRef.current = resultLayer;
   });
 
   const handleFeatureClick = useCallback<OnFeatureClick>(
@@ -52,6 +63,24 @@ export function useMapSelection({
     (map: maplibregl.Map) => applySelectionHighlight(map, layersRef.current, selectionRef.current),
     [layersRef],
   );
+  // Le résultat se pose à part des couches de la config : l'afficher ne les reconstruit pas (donc
+  // ne redemande aucune donnée). Aucun clic : il resterait à distinguer ses entités des autres.
+  const applyOverlays = useCallback(
+    (map: maplibregl.Map) => {
+      applyLayers(
+        map,
+        resultRef.current ? [resultRef.current] : [],
+        resultApplied.current,
+        resultHandlers.current,
+        new Map(),
+        noop,
+        noop,
+        themeColorsRef.current,
+      );
+      highlightSelection(map);
+    },
+    [highlightSelection, themeColorsRef],
+  );
   // Avant une reconstruction des couches : MapLibre refuse de retirer une source référencée.
   const releaseSelection = useCallback(
     (map: maplibregl.Map) => applySelectionHighlight(map, [], undefined),
@@ -64,5 +93,10 @@ export function useMapSelection({
     if (map && styleLoadedRef.current) highlightSelection(map);
   }, [key, mapRef, styleLoadedRef, highlightSelection]);
 
-  return { handleFeatureClick, highlightSelection, releaseSelection };
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && styleLoadedRef.current) applyOverlays(map);
+  }, [resultLayer, mapRef, styleLoadedRef, applyOverlays]);
+
+  return { handleFeatureClick, applyOverlays, highlightSelection, releaseSelection };
 }

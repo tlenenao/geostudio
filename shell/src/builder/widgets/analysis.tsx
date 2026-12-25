@@ -2,11 +2,22 @@
 // ARC-25 : widget « Analyse » — exécute un outil d'analyse spatiale (op de pipeline) sur une
 // collection via POST /v1/collections/{id}/analysis (mêmes portes que /aggregate : droits,
 // champs masqués, limites géographiques). Résultat éphémère en lecture, ou collection créée.
-import { useState } from "react";
+// Relié à une carte par le bus : `setSelection` limite l'analyse aux entités choisies et lance un
+// aperçu automatique ; `resultComputed`/`resultCleared` l'affichent ou le retirent.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { registerWidget } from "../registry";
+import { registerWidget, type WidgetContext } from "../registry";
+import { useBusAction } from "../ActionBusContext";
+import {
+  AnalysisParamFields,
+  paramsFromRaw,
+  requiredParamsFilled,
+  truncatedText,
+} from "../analysisParams";
 import { useItemClient } from "../../api/ItemClientProvider";
-import type { AnalysisResult, AnalysisTool } from "../../api/types";
+import { qk } from "../../api/queryKeys";
+import type { AnalysisRequest, AnalysisResult } from "../../api/types";
+import { escapeInValue } from "../../lib/analyticsPatch";
 import { Button } from "../../ui/kit/Button";
 import { Input } from "../../ui/kit/Input";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
@@ -14,34 +25,32 @@ import { Field } from "../../ui/kit/Field";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 
-type ParamSpec = NonNullable<AnalysisTool["paramsSchema"]["properties"]>[string];
+/** Délai sans changement avant un aperçu automatique. */
+export const PREVIEW_DELAY_MS = 400;
 
-function paramType(spec: ParamSpec): string {
-  if (spec.type) return spec.type;
-  return spec.anyOf?.find((a) => a.type && a.type !== "null")?.type ?? "string";
+type Selection = { collectionId: string; pkColumn: string; ids: string[]; truncated: boolean };
+
+function selectionFromPayload(payload: unknown): Selection | null {
+  const p = payload as Partial<Record<keyof Selection, unknown>> | null | undefined;
+  if (typeof p?.collectionId !== "string" || typeof p.pkColumn !== "string") return null;
+  if (!Array.isArray(p.ids) || p.ids.length === 0) return null;
+  return {
+    collectionId: p.collectionId,
+    pkColumn: p.pkColumn,
+    ids: p.ids.map(String),
+    truncated: p.truncated === true,
+  };
 }
 
-// Convertit la saisie texte d'un paramètre vers la valeur typée attendue par le schéma.
-function coerce(spec: ParamSpec, raw: string): unknown {
-  const type = paramType(spec);
-  if (type === "number" || type === "integer") return raw === "" ? undefined : Number(raw);
-  if (type === "boolean") return raw === "true";
-  if (type === "array")
-    return raw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  return raw === "" ? undefined : raw;
-}
-
-function AnalysisPanel() {
+function AnalysisPanel({ ctx }: { ctx: WidgetContext }) {
   const client = useItemClient();
+  const { bus, widgetId } = ctx;
   const tools = useQuery({
-    queryKey: ["analysis-tools"],
+    queryKey: qk.analysisTools(),
     queryFn: () => client.listAnalysisTools(),
   });
   const collections = useQuery({
-    queryKey: ["analysis-collections"],
+    queryKey: qk.analysisCollections(),
     queryFn: () => client.listCollections({ limit: 200 }),
   });
   const [toolName, setToolName] = useState("");
@@ -49,50 +58,130 @@ function AnalysisPanel() {
   const [otherId, setOtherId] = useState("");
   const [raw, setRaw] = useState<Record<string, string>>({});
   const [title, setTitle] = useState("");
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [saved, setSaved] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Une seule exécution éphémère à la fois : la suivante annule la précédente.
+  const current = useRef<AbortController | null>(null);
+  const shown = useRef(false); // un résultat à retirer de la carte
 
   const tool = tools.data?.find((x) => x.name === toolName);
-  const props = tool?.paramsSchema.properties ?? {};
-  // Outil raster (zonalStats) : choix du raster dans la liste des COG hébergés, pas un id à saisir.
-  const rasters = useQuery({
-    queryKey: ["analysis-rasters"],
-    queryFn: () => client.listHostedRasterSources(),
-    enabled: "rasterItemId" in props,
-  });
-  const required = new Set(tool?.paramsSchema.required ?? []);
-  const ready =
-    Boolean(tool && sourceId) && (!tool?.needsOtherCollection || Boolean(otherId)) && !busy;
+  const complete = Boolean(tool && sourceId) && (!tool?.needsOtherCollection || Boolean(otherId));
+  const ready = complete && !running && !saving;
 
-  async function run(output: "ephemeral" | "collection") {
-    if (!tool) return;
-    const params: Record<string, unknown> = {};
-    for (const [name, spec] of Object.entries(props)) {
-      const v = coerce(spec, raw[name] ?? "");
-      if (v !== undefined) params[name] = v;
-    }
-    setBusy(true);
+  const body: Omit<AnalysisRequest, "output"> | null = tool
+    ? {
+        tool: tool.name,
+        params: paramsFromRaw(tool, raw),
+        otherCollectionId: tool.needsOtherCollection ? otherId : undefined,
+        filters: selection
+          ? { [`${selection.pkColumn}__in`]: selection.ids.map(escapeInValue).join(",") }
+          : undefined,
+      }
+    : null;
+
+  const cancel = useCallback(() => {
+    current.current?.abort();
+    current.current = null;
+    setRunning(false);
+  }, []);
+  const clear = useCallback(() => {
+    cancel();
+    setResult(null);
+    setSaved(null);
     setError(null);
+    if (shown.current) bus?.emit(widgetId ?? "", "resultCleared", {});
+    shown.current = false;
+  }, [bus, widgetId, cancel]);
+
+  const preview = useCallback(
+    async (collectionId: string, request: Omit<AnalysisRequest, "output">) => {
+      current.current?.abort();
+      const controller = new AbortController();
+      current.current = controller;
+      setRunning(true);
+      setError(null);
+      setSaved(null);
+      try {
+        const next = await client.runAnalysis(
+          collectionId,
+          { ...request, output: "ephemeral" },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        setResult(next);
+        shown.current = true;
+        bus?.emit(widgetId ?? "", "resultComputed", {
+          tool: request.tool,
+          params: request.params,
+          featureCollection: next.featureCollection,
+          truncated: next.truncated ?? false,
+        });
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        clear();
+        setError(e instanceof Error ? e.message : t("widgetAnalysis.failed"));
+      } finally {
+        if (current.current === controller) {
+          current.current = null;
+          setRunning(false);
+        }
+      }
+    },
+    [client, bus, widgetId, clear],
+  );
+
+  // Aperçu automatique : seulement avec une sélection et des paramètres complets.
+  const auto = selection && complete && tool && requiredParamsFilled(tool, raw) ? body : null;
+  const autoKey = auto ? JSON.stringify([sourceId, auto]) : null;
+  useEffect(() => {
+    if (!autoKey) return;
+    const [collectionId, request] = JSON.parse(autoKey) as [string, typeof body & object];
+    const timer = setTimeout(() => void preview(collectionId, request), PREVIEW_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      cancel(); // réponse devenue sans objet
+    };
+  }, [autoKey, preview, cancel]);
+  useEffect(() => () => current.current?.abort(), []);
+
+  useBusAction(bus, widgetId, "setSelection", (payload) => {
+    const next = selectionFromPayload(payload);
+    if (!next) {
+      if (selection) leaveSelection();
+      return;
+    }
+    if (next.collectionId !== sourceId && result) clear();
+    setSelection(next);
+    setSourceId(next.collectionId);
+  });
+  function leaveSelection() {
+    setSelection(null);
+    clear();
+  }
+
+  async function save() {
+    if (!body) return;
+    setSaving(true);
+    setError(null);
+    setSaved(null);
     try {
-      setResult(
-        await client.runAnalysis(sourceId, {
-          tool: tool.name,
-          params,
-          otherCollectionId: tool.needsOtherCollection ? otherId : undefined,
-          output,
-          title: output === "collection" ? title.trim() : undefined,
-        }),
+      setSaved(
+        await client.runAnalysis(sourceId, { ...body, output: "collection", title: title.trim() }),
       );
+      setTitle(""); // un second clic ne recrée pas la même collection
     } catch (e) {
-      setResult(null);
       setError(e instanceof Error ? e.message : t("widgetAnalysis.failed"));
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
-  const collectionOptions = (collections.data ?? []).map((c) => (
+  const known = collections.data ?? [];
+  const collectionOptions = known.map((c) => (
     <option key={c.id} value={c.id}>
       {c.title}
     </option>
@@ -103,7 +192,7 @@ function AnalysisPanel() {
       className="flex flex-col gap-2 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        void run("ephemeral");
+        if (body) void preview(sourceId, body);
       }}
     >
       <Field label={t("widgetAnalysis.tool")} htmlFor="analysis-tool" hint={tool?.help}>
@@ -113,7 +202,7 @@ function AnalysisPanel() {
           onChange={(e) => {
             setToolName(e.target.value);
             setRaw({});
-            setResult(null);
+            clear();
           }}
         >
           <option value="">{t("widgetAnalysis.choose")}</option>
@@ -128,12 +217,30 @@ function AnalysisPanel() {
         <NativeSelect
           id="analysis-source"
           value={sourceId}
-          onChange={(e) => setSourceId(e.target.value)}
+          onChange={(e) => {
+            leaveSelection(); // sélection et résultat d'une autre collection n'ont plus de sens
+            setSourceId(e.target.value);
+          }}
         >
           <option value="">{t("widgetAnalysis.choose")}</option>
+          {/* Collection reçue de la carte, hors des 200 premières listées. */}
+          {sourceId && !known.some((c) => c.id === sourceId) && (
+            <option value={sourceId}>{sourceId}</option>
+          )}
           {collectionOptions}
         </NativeSelect>
       </Field>
+      {selection && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-raised px-2 py-1 text-xs">
+          <span>
+            {t("widgetAnalysis.selectionCount", { count: selection.ids.length })}
+            {selection.truncated ? ` ${t("widgetAnalysis.selectionTruncated")}` : ""}
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={leaveSelection}>
+            {t("widgetAnalysis.wholeCollection")}
+          </Button>
+        </div>
+      )}
       {tool?.needsOtherCollection && (
         <Field label={t("widgetAnalysis.other")} htmlFor="analysis-other">
           <NativeSelect
@@ -146,66 +253,29 @@ function AnalysisPanel() {
           </NativeSelect>
         </Field>
       )}
-      {Object.entries(props).map(([name, spec]) => {
-        const id = `analysis-param-${name}`;
-        const label = `${spec.title ?? name}${required.has(name) ? " *" : ""}`;
-        const type = paramType(spec);
-        return (
-          <Field key={name} label={label} htmlFor={id} hint={spec.description}>
-            {name === "rasterItemId" ? (
-              <NativeSelect
-                id={id}
-                value={raw[name] ?? ""}
-                onChange={(e) => setRaw({ ...raw, [name]: e.target.value })}
-              >
-                <option value="">{t("widgetAnalysis.choose")}</option>
-                {(rasters.data ?? []).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title}
-                  </option>
-                ))}
-              </NativeSelect>
-            ) : spec.enum || type === "boolean" ? (
-              <NativeSelect
-                id={id}
-                value={raw[name] ?? ""}
-                onChange={(e) => setRaw({ ...raw, [name]: e.target.value })}
-              >
-                <option value="">{t("widgetAnalysis.default")}</option>
-                {(spec.enum ?? ["true", "false"]).map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </NativeSelect>
-            ) : (
-              <Input
-                id={id}
-                type={type === "number" || type === "integer" ? "number" : "text"}
-                value={raw[name] ?? ""}
-                onChange={(e) => setRaw({ ...raw, [name]: e.target.value })}
-              />
-            )}
-          </Field>
-        );
-      })}
-      <div className="flex gap-2">
+      {tool && <AnalysisParamFields tool={tool} raw={raw} onChange={setRaw} />}
+      <div className="flex items-center gap-2">
         <Button type="submit" size="sm" disabled={!ready}>
           {t("widgetAnalysis.run")}
         </Button>
+        {running && (
+          <span role="status" className="text-xs text-ink-2">
+            {t("widgetAnalysis.running")}
+          </span>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
-      {result?.output === "ephemeral" && (
-        <div role="status" className="flex flex-col gap-2">
-          <p>
+      {result && (
+        <div className="flex flex-col gap-2">
+          <p role="status">
             {t("widgetAnalysis.resultCount", {
               count: String(result.featureCollection?.features.length ?? 0),
             })}
-            {result.truncated ? ` ${t("widgetAnalysis.truncated")}` : ""}
+            {result.truncated ? ` ${truncatedText(result.tool)}` : ""}
           </p>
           <div className="flex items-end gap-2">
             <Field label={t("widgetAnalysis.saveTitle")} htmlFor="analysis-title">
@@ -216,15 +286,15 @@ function AnalysisPanel() {
               size="sm"
               variant="outline"
               disabled={!ready || title.trim() === ""}
-              onClick={() => void run("collection")}
+              onClick={() => void save()}
             >
               {t("widgetAnalysis.save")}
             </Button>
           </div>
         </div>
       )}
-      {result?.output === "collection" && (
-        <p role="status">{t("widgetAnalysis.saved", { count: String(result.rowCount ?? 0) })}</p>
+      {saved && (
+        <p role="status">{t("widgetAnalysis.saved", { count: String(saved.rowCount ?? 0) })}</p>
       )}
     </form>
   );
@@ -236,8 +306,8 @@ export function registerAnalysisWidget(): void {
     label: t("widgetAnalysis.paletteLabel"),
     defaultProps: {},
     defaultSize: { w: 6, h: 6 },
-    events: [],
-    actions: [],
+    events: ["resultComputed", "resultCleared"],
+    actions: ["setSelection"],
     configSchema: [],
     PropsPanel: () => <p className="text-xs">{t("widgetAnalysis.propsHint")}</p>,
     Component: ({ ctx }) =>
@@ -245,7 +315,7 @@ export function registerAnalysisWidget(): void {
       ctx.mode === "edit" ? (
         <p className="text-sm text-text">{t("widgetAnalysis.editHint")}</p>
       ) : (
-        <AnalysisPanel />
+        <AnalysisPanel ctx={ctx} />
       ),
   });
 }

@@ -14,6 +14,7 @@ import {
 } from "./mapSymbology";
 import type { LayerSymbology } from "./mapSymbology";
 import { MapSymbologyLegend } from "../../map/MapSymbologyLegend";
+import { resultFromPayload, resultLegend } from "./resultSymbology";
 import type { MapConfig, PopupConfig } from "../../api/types";
 import { useMapConfig } from "../../api/hooks";
 import { composeWidgetMapConfig, inlineMapConfig } from "./mapWidgetConfig";
@@ -70,7 +71,7 @@ export function registerMapWidget(): void {
       },
     ],
     events: ["extentChanged", "itemSelected", "selectionChanged"],
-    actions: ["flyTo", "highlight", "setBasemap"],
+    actions: ["flyTo", "highlight", "setBasemap", "showResult", "clearResult"],
     // Panneau d'édition (symbologie, popups, couches) hors du chunk du runtime : ~200 Ko.
     PropsPanel: (p) => (
       <Suspense fallback={<LoadingState />}>
@@ -119,6 +120,12 @@ export function registerMapWidget(): void {
         handle.current?.highlight(geometryFromPayload(payload));
       });
       const [selectedIds, setSelectedIds] = useState<string[]>([]);
+      // Résultat temporaire (analyse, itinéraire), jamais écrit dans la config.
+      const [shownResult, setShownResult] = useState<ReturnType<typeof resultFromPayload>>(null);
+      useBusAction(ctx.bus, ctx.widgetId, "showResult", (payload) =>
+        setShownResult(resultFromPayload(payload)),
+      );
+      useBusAction(ctx.bus, ctx.widgetId, "clearResult", () => setShownResult(null));
       const url = ctx.data?.url;
       const records = ctx.data?.records;
       const dataSourceId = String(props.dataSourceId ?? "");
@@ -264,6 +271,7 @@ export function registerMapWidget(): void {
               }}
               themeColors={ctx.theme?.colors}
               selection={selection}
+              resultLayer={shownResult?.layer}
               interactiveTools={ctx.mode !== "edit"}
               // F07 : sur écran tactile, la carte d'un tableau de bord ne capture plus le défilement.
               cooperativeGestures={ctx.mode !== "edit" && coarsePointer()}
@@ -291,7 +299,19 @@ export function registerMapWidget(): void {
               }}
             />
           </Suspense>
-          {legend && <MapSymbologyLegend legend={legend} />}
+          {shownResult ? (
+            <div className="absolute bottom-2 right-2 z-10 flex flex-col items-end gap-2">
+              <MapSymbologyLegend {...resultLegend(shownResult)} variant="static" />
+              {shownResult.notice && (
+                <p className="rounded-md bg-surface/90 p-2 text-xs text-ink shadow">
+                  {shownResult.notice}
+                </p>
+              )}
+              {legend && <MapSymbologyLegend legend={legend} variant="static" />}
+            </div>
+          ) : (
+            legend && <MapSymbologyLegend legend={legend} />
+          )}
           {ctx.data && url && (
             <div className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-surface/90 px-1">
               <SampleBadge data={ctx.data} />
