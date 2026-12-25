@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Lighthouse CI : sert le build (`vite preview`) en HTTP/2, comme Traefik en production (en
 // HTTP/1.1, six connexions pour ~80 fichiers ajoutaient plus d'une seconde), avec un faux cœur
-// sur :8200. Sans lui, le LCP
-// mesuré était celui du bandeau « Connexion au serveur perdue », pas du contenu.
+// sous `/api` : même origine qu'en production, donc sans preflight ni seconde connexion. Sans lui,
+// le LCP mesuré était celui du bandeau « Connexion au serveur perdue », pas du contenu.
 // Réponses minimales au contrat des quatre pages de .lighthouserc.json ; toute autre route : 404.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -56,7 +55,7 @@ const mapConfig = {
   navigationMode: "tabs",
   kind: "map",
   map: {
-    basemap: { style: "http://127.0.0.1:8200/style.json" },
+    basemap: { style: "https://127.0.0.1:4173/api/style.json" },
     view: { center: [1.6, 45.3], zoom: 8 },
     layers: [],
   },
@@ -132,20 +131,25 @@ function selfSigned() {
   return https;
 }
 
-async function main() {
-  createServer((req, res) => {
-    const { status, body } =
-      req.method === "OPTIONS" ? { status: 204, body: null } : reply(req.url);
-    res.writeHead(status, {
-      "content-type": "application/json",
-      "access-control-allow-origin": req.headers.origin ?? "*",
-      "access-control-allow-credentials": "true",
-      "access-control-allow-headers": req.headers["access-control-request-headers"] ?? "*",
-      "access-control-allow-methods": "*",
+/** Le faux cœur, et la configuration que `env-config.js` pose au démarrage du conteneur. */
+const fakeCore = {
+  name: "lhci-fake-core",
+  configurePreviewServer({ middlewares }) {
+    middlewares.use("/env-config.js", (_req, res) => {
+      res.setHeader("content-type", "text/javascript");
+      res.end('window.__GEOSTUDIO_ENV__ = { VITE_CORE_URL: "/api" };');
     });
-    res.end(body === null ? undefined : JSON.stringify(body));
-  }).listen(8200, "127.0.0.1");
+    middlewares.use("/api", (req, res) => {
+      const { status, body } = reply(req.url);
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    });
+  },
+};
+
+async function main() {
   const server = await preview({
+    plugins: [fakeCore],
     preview: { host: "127.0.0.1", port: 4173, strictPort: true, https: selfSigned() },
   });
   server.printUrls();

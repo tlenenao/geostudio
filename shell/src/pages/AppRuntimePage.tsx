@@ -61,7 +61,8 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   useEffect(() => {
     if (needsSignIn) signIn();
   }, [needsSignIn, signIn]);
-  const query = useAppConfig(pk, { enabled: itemQuery.isSuccess, mode: "runtime" });
+  // En parallèle de l'item : le cœur vérifie l'accès sur chacune des deux routes.
+  const query = useAppConfig(pk, { enabled: !authLoading, mode: "runtime" });
   const navigate = useNavigate();
   // D13 : la légende lit les cartes référencées (clé `["map", pk]` = cache du widget).
   const itemClient = useItemClient();

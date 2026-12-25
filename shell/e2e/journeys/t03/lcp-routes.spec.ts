@@ -40,7 +40,10 @@ async function coldLcp(browser: Browser, path: string, login: boolean): Promise<
     if (login) await loginOidc(page, "reader");
     await throttle(page);
     await page.goto(path);
-    await page.waitForLoadState("networkidle").catch(() => undefined);
+    // `/` rechargée repasse par Keycloak : <main> n'existe qu'une fois la navigation retour finie.
+    // Le flux de notifications reste ouvert : « networkidle » n'arrive jamais sur `/`, d'où la borne.
+    await page.locator("main").first().waitFor({ timeout: 60_000 });
+    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
     await expect.poll(async () => (await readVitals(page)).lcp, { timeout: 30_000 }).not.toBeNull();
     return (await readVitals(page)).lcp as number;
   } finally {
