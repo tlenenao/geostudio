@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   key, share link or webhook. The sync secret stays empty when `CORE_OIDC_JWKS_URL` points to an external provider.
 - **Existing organization brands**: the contrast check now covers more colour pairs, but only when a brand is saved. A
   brand stored by an earlier version keeps being served and can still be edited.
+- **Vector tiles failing after a restore**: `restore.sh` recreates PostGIS, but connections kept open by PgBouncer
+  still held the old type identifiers and answered 500. They are now closed at the end of the restore.
+- **Registering a table owned by another PostgreSQL role** (loaded with ogr2ogr, for instance) answered 500; it is now
+  a 400 that names the cause.
 - **Failed downloads of a page part**: the app copilot and a widget's settings panel no longer take the whole page down.
 - **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
 - **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their

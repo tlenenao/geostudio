@@ -38,6 +38,10 @@ for role in gis_rls gis_rls_masked; do
 done
 PGPASSWORD="$PG_PASSWORD" pg_restore -h "$PG_HOST" -p "$PG_PORT" -U gis -d gis \
   --clean --if-exists --no-owner "${RESTORE_DIR}/postgres.dump"
+# `--clean` recrée PostGIS avec de nouveaux OID : une connexion gardée par PgBouncer a les anciens en
+# cache et toute tuile y répond 500. On ferme les connexions restantes, PgBouncer les rouvre.
+PGPASSWORD="$PG_PASSWORD" psql -h "$PG_HOST" -p "$PG_PORT" -U gis -d gis -v ON_ERROR_STOP=1 -Atqc \
+  "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'gis' AND backend_type = 'client backend' AND pid <> pg_backend_pid()" >/dev/null
 echo "[restore] postgres.dump restauré."
 
 # --- Keycloak : base dédiée depuis la v0.4 (absente d'une archive v0.2 : Keycloak était dans postgres.dump).
