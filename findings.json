@@ -124,6 +124,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "1d61f50fb7b09cf8": {
+    "finding": {
+      "claim": "issue n°363 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798231823.4490764,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "220dfd0cb2ec7799": {
     "finding": {
       "claim": "issue n°280 : valid",
@@ -346,6 +364,34 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "67fd426ddc40719e": {
+    "finding": {
+      "claim": "La configuration CSP autorise des connexions non sécurisées vers 127.0.0.1 sur tous les ports, ce qui expose l'application à des attaques de type cross-site scripting ou interaction non autorisée avec d'autres services locaux.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 18,
+          "line_start": 18,
+          "path": "desktop-etl/src-tauri/tauri.conf.json",
+          "quote": "\"csp\": \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-src 'none'\""
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Inspecter tauri.conf.json",
+      "severity": "medium"
+    },
+    "first_seen": 1798231823.4490764,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"
@@ -672,6 +718,34 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "bf3d00e5cca38cfe": {
+    "finding": {
+      "claim": "Le script de préparation du binaire sidecar utilise une commande inexistante pour déterminer le triplet cible, ce qui empêchera la résolution du binaire par Tauri.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 16,
+          "line_start": 16,
+          "path": "desktop-etl/scripts/prepare-sidecar-binary.mjs",
+          "quote": "const targetTriple = execSync(\"rustc --print host-tuple\").toString().trim();"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter `node desktop-etl/scripts/prepare-sidecar-binary.mjs`",
+      "severity": "high"
+    },
+    "first_seen": 1798231823.4490764,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
     ],
     "reason": "",
     "status": "unverified"
