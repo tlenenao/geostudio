@@ -10,7 +10,9 @@ import {
   subscribeTenantLook,
   TENANT_LOOK,
   tenantLookId,
+  loadTenantLook,
 } from "../lib/theme";
+import { useOptionalConfig } from "../ConfigContext";
 import { trackExportTask } from "../shell/exportReady";
 import { bento as defaultLookTokens } from "../styles/tokens/build/resolved.json";
 
@@ -126,6 +128,18 @@ export function appLookAttr(look: AppConfig["look"]): string | null {
     return tenant ? `tenant-${tenant}` : DEFAULT_LOOK;
   }
   return look && (LOOKS as readonly string[]).includes(look) ? look : null;
+}
+
+/** Tenant servi par les routes publiques du cœur (`DEFAULT_TENANT_SLUG`, seul tenant public). */
+export const PUBLIC_TENANT_ID = "default";
+
+/** Visiteur sans session : pas de `/me` pour annoncer le tenant, la feuille de sa marque est donc
+ *  demandée par la page publique — seulement si l'app la réclame. */
+export function useVisitorTenantLook(look: AppConfig["look"], tenantId: string | undefined): void {
+  const coreUrl = useOptionalConfig()?.coreUrl;
+  useEffect(() => {
+    if (look === TENANT_LOOK && coreUrl && tenantId) loadTenantLook(coreUrl, tenantId);
+  }, [look, coreUrl, tenantId]);
 }
 
 /** Thème d'auteur effectif sous un look d'app (passé aux widgets : cartes, extensions). */

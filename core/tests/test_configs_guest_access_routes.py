@@ -153,6 +153,7 @@ def test_guest_token_for_a_non_app_dashboard_item_gets_404(env):
     resolved = client.get(f"/v1/share-links/{token}")
     assert resolved.status_code == 200
     assert resolved.json()["itemId"] == item_id
+    assert resolved.json()["tenantId"] == "default"  # feuille de la marque, page d'embed
 
 
 def test_revoked_token_behaves_exactly_like_no_token(env):

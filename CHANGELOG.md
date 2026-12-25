@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mode is only offered to users who can write data.
 - **Brand and app theme editors** now warn when the accent looks like the color of destructive actions, in normal or
   color-blind vision. It is advice only: a red brand can still be saved.
+- **Organization look for visitors**: a public or embedded app that uses the organization's brand now shows it to
+  signed-out visitors instead of the default look. `GET /share-links/{token}` returns `tenantId`.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
   export. Since Keycloak 26.8.4, the export refused a database written by 26.8.2 ("Database not up-to-date").
 

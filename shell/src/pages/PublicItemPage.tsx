@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { AppRenderer } from "../builder/AppRenderer";
+import { PUBLIC_TENANT_ID, useVisitorTenantLook } from "../builder/theme";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { useDocumentMeta } from "../shell/useDocumentMeta";
@@ -27,6 +28,8 @@ export function PublicItemPage({ pk }: { pk: string }) {
     enabled: itemQuery.isSuccess,
     retry: false,
   });
+
+  useVisitorTenantLook(configQuery.data?.look, PUBLIC_TENANT_ID);
 
   // Complète (ne remplace pas) le chemin robot rendu côté serveur — utile
   // pour l'onglet navigateur d'un humain et pour Googlebot, même patron que

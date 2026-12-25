@@ -453,6 +453,7 @@ def resolve_share_link_route(
     )
     return ResolvedShareLink(
         itemId=item.pk,
+        tenantId=claims.tenant_id,
         title=item.title,
         resourceType=item.resourceType,
         expiresAt=link.expires_at.isoformat(),

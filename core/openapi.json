@@ -12873,6 +12873,10 @@
             "title": "Resourcetype",
             "type": "string"
           },
+          "tenantId": {
+            "title": "Tenantid",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -12880,6 +12884,7 @@
         },
         "required": [
           "itemId",
+          "tenantId",
           "title",
           "resourceType",
           "expiresAt"
