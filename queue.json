@@ -19,21 +19,14 @@
       "id": "audit:sdk:correctness",
       "reason": "never routable : refusé par is_runnable pendant 6 ticks",
       "type": "audit_module"
+    },
+    {
+      "id": "audit:sdk:correctness",
+      "reason": "abandonné après 3 tentative(s) : provider",
+      "type": "audit_module"
     }
   ],
   "jobs": [
-    {
-      "attempts": 2,
-      "created": 1798144705.561092,
-      "id": "audit:sdk:correctness",
-      "params": {
-        "module": "sdk",
-        "theme": "correctness"
-      },
-      "priority": 10,
-      "skips": 1,
-      "type": "audit_module"
-    },
     {
       "attempts": 2,
       "created": 1798159402.165399,
@@ -43,7 +36,7 @@
         "theme": "correctness"
       },
       "priority": 10,
-      "skips": 0,
+      "skips": 1,
       "type": "audit_module"
     }
   ]

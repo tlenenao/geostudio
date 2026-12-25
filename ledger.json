@@ -2,7 +2,7 @@
   "blocks": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "reason": "bad_response",
-      "until": 1798184596.3469775
+      "until": 1798211778.307811
     },
     "gemini/gemini-3.1-flash-lite": {
       "reason": "timeout",
@@ -13,16 +13,16 @@
       "until": 1798159503.7183847
     },
     "gemini/gemini-3.8-flash": {
-      "reason": "timeout",
-      "until": 1798184555.0090215
+      "reason": "server",
+      "until": 1798211814.6109905
     },
     "groq/openai/gpt-oss-120b": {
       "reason": "auth",
-      "until": 1798205896.4479094
+      "until": 1798233081.3333235
     },
     "groq/openai/gpt-oss-20b": {
       "reason": "auth",
-      "until": 1798205896.5032153
+      "until": 1798233081.349055
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
       "reason": "gone",
@@ -51,56 +51,56 @@
     },
     "gemini/gemini-3.1-flash-lite": {
       "rpd": {
-        "start": 1798099200,
-        "used": 5
+        "start": 1798185600,
+        "used": 1
       },
       "rpm": {
-        "start": 1798144680,
+        "start": 1798211460,
         "used": 1
       },
       "tpd": {
-        "start": 1798099200,
-        "used": 36315
+        "start": 1798185600,
+        "used": 7610
       },
       "tpm": {
-        "start": 1798144680,
-        "used": 9055
+        "start": 1798211460,
+        "used": 7610
       }
     },
     "gemini/gemini-3.5-flash-lite": {
       "rpd": {
-        "start": 1798099200,
-        "used": 5
+        "start": 1798185600,
+        "used": 1
       },
       "rpm": {
-        "start": 1798144680,
+        "start": 1798211460,
         "used": 1
       },
       "tpd": {
-        "start": 1798099200,
-        "used": 20345
+        "start": 1798185600,
+        "used": 6751
       },
       "tpm": {
-        "start": 1798144680,
-        "used": 10867
+        "start": 1798211460,
+        "used": 6751
       }
     },
     "gemini/gemini-3.6-flash": {
       "rpd": {
-        "start": 1798099200,
-        "used": 5
+        "start": 1798185600,
+        "used": 1
       },
       "rpm": {
-        "start": 1798159380,
+        "start": 1798211460,
         "used": 1
       },
       "tpd": {
-        "start": 1798099200,
-        "used": 43521
+        "start": 1798185600,
+        "used": 6624
       },
       "tpm": {
-        "start": 1798159380,
-        "used": 10552
+        "start": 1798211460,
+        "used": 6624
       }
     },
     "gemini/gemini-3.8-flash": {

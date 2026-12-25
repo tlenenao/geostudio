@@ -1,4 +1,32 @@
 {
+  "00ee4ed952b3c8ce": {
+    "finding": {
+      "claim": "L'issue affirme que la ligne d'audit user.erase ré-enregistre l'adresse IP que le scrub vient d'effacer, alors que le code montre que write_audit est appelé après _scrub_audit_payloads.",
+      "confidence": 0.95,
+      "evidence": [
+        {
+          "line_end": 121,
+          "line_start": 108,
+          "path": "core/app/compliance/service.py",
+          "quote": "_scrub_audit_payloads(session, tenant_id=tenant_id, user_id=user_id)  # AUD-092\nschedule_erasure_journal(session, kind=\"user\", tenant_id=tenant_id, subject_id=user_id)\nsession.flush()\n\nwrite_audit(\n    session,\n    tenant_id=tenant_id,\n    actor_id=actor_id if actor_id is not None else user_id,\n    "
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "pytest core/tests/test_audit_request_context.py",
+      "severity": "medium"
+    },
+    "first_seen": 1798211514.6130264,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.5-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "0701a0ef40031e73": {
     "finding": {
       "claim": "issue n°294 : valid",
@@ -304,6 +332,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "5da9f0fe37aa7b1d": {
+    "finding": {
+      "claim": "issue n°355 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798211514.6130264,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "6b74ee84b65006ac": {
     "finding": {
       "claim": "issue n°334 : valid",
@@ -403,6 +449,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "834437aa7d81baff": {
+    "finding": {
+      "claim": "issue n°358 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798211514.6130264,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "86ab228a369bcb7c": {
     "finding": {
       "claim": "issue n°349 : valid",
@@ -449,6 +513,24 @@
       "severity": "low"
     },
     "first_seen": 1798032980.5993748,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "9f7a70cfbc78a25d": {
+    "finding": {
+      "claim": "issue n°356 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798211514.6130264,
     "human": null,
     "models": [],
     "notes": [
@@ -654,6 +736,35 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "ea9ad64913738c0c": {
+    "finding": {
+      "claim": "Le back-channel logout utilise l'heure de réception du jeton au lieu de son heure d'émission (iat) pour définir la date de révocation, ce qui révoque indûment des sessions ouvertes après l'émission du jeton de déconnexion.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 81,
+          "line_start": 81,
+          "path": "core/app/auth/backchannel.py",
+          "quote": "user.tokens_valid_after = naive_utcnow()"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "1. Émettre un logout_token (iat=T). 2. Se reconnecter (nouveau jeton iat > T). 3. Poster le logout_token à T+180s. 4. Le jeton de l'étape 2 est révoqué alors qu'il devrait être valide.",
+      "severity": "medium"
+    },
+    "first_seen": 1798211514.6130264,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)",
+      "triage : seul un constat stale-issue est publiable"
     ],
     "reason": "",
     "status": "unverified"
