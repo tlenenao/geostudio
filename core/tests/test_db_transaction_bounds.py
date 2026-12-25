@@ -40,6 +40,20 @@ def test_idle_in_transaction_timeout_ends_an_abandoned_transaction(test_db_url):
 
 
 @pytest.mark.postgis
+def test_both_bounds_apply_together(test_db_url):
+    engine = make_engine(
+        test_db_url, statement_timeout_ms=150, idle_in_transaction_timeout_ms=200_000
+    )
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(text("SHOW statement_timeout")).scalar_one() == "150ms"
+            shown = conn.execute(text("SHOW idle_in_transaction_session_timeout")).scalar_one()
+            assert shown == "200s"
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.postgis
 def test_an_unbounded_engine_sets_nothing(test_db_url):
     engine = make_engine(test_db_url)
     try:

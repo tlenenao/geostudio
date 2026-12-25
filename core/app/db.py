@@ -74,8 +74,8 @@ def make_engine(
 
         @event.listens_for(engine, "begin")
         def _bound_transaction(conn):
-            for statement in bounds:
-                conn.exec_driver_sql(statement)
+            # Un seul aller-retour : sans paramètre, psycopg 3 envoie les deux ordres ensemble.
+            conn.exec_driver_sql("; ".join(bounds))
 
     return engine
 
