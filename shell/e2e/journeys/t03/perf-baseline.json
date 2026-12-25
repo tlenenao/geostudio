@@ -1,0 +1,11 @@
+{
+  "measured_at": "2026-12-25",
+  "runs": 3,
+  "metrics": {
+    "inp:dashboard": 136,
+    "lcp:/": 1612,
+    "lcp:/apps/:id": 2172,
+    "lcp:/maps/:id": 1420,
+    "lcp:/public": 1908
+  }
+}
