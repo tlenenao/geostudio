@@ -175,7 +175,9 @@ export function DataProvider({
       total: r.data?.total ?? null,
       ...(r.data?.lake ? { lake: r.data.lake } : {}),
       layer: s.layer,
-      url: s.type === "features" ? client.featuresUrl(merged) : undefined,
+      // Dataset pas encore résolu : l'URL viserait une collection vide (404 pour la carte).
+      url:
+        s.type === "features" && (!s.datasetId || dataset) ? client.featuresUrl(merged) : undefined,
       datasetId: s.datasetId,
       pkColumn: resolvedCollectionId ? pkByCollection[resolvedCollectionId] : undefined,
       collectionId: resolvedCollectionId,

@@ -87,17 +87,18 @@ export function ExplorerDrawer() {
   const mapConfig: MapConfig = {
     basemap: { style: fallbackStyle },
     view: { center: [2.4, 46.6], zoom: 5 },
-    layers: merged
-      ? [
-          {
-            id: "explorer",
-            title: t("explorerDrawer.layerTitle"),
-            visible: true,
-            kind: "feature",
-            url: client.featuresUrl(merged),
-          },
-        ]
-      : [],
+    layers:
+      merged && dataset
+        ? [
+            {
+              id: "explorer",
+              title: t("explorerDrawer.layerTitle"),
+              visible: true,
+              kind: "feature",
+              url: client.featuresUrl(merged),
+            },
+          ]
+        : [],
   };
 
   function selectRecord(r: DataRecord) {

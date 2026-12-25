@@ -46,13 +46,19 @@ class ExternalExampleWidget extends HTMLElement {
   }
 
   _render() {
-    this.innerHTML = "";
+    // Build once, then only update the text: rebuilding the button on every
+    // click would drop keyboard focus.
+    if (this._value) {
+      this._value.textContent = String(this._count);
+      return;
+    }
     const wrapper = document.createElement("div");
     wrapper.style.cssText =
       "display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;" +
       "gap:.25rem;font-family:var(--gs-font);";
     const span = document.createElement("span");
     span.textContent = String(this._count);
+    this._value = span;
     // GeoStudio's theme is inherited through the --gs-* CSS variables it
     // sets on an ancestor — a widget just needs to consume them, without a
     // hard-coded fallback (contract: docs/guides/...-ecrire-un-widget-web-component.md).
