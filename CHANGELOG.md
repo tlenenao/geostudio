@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Failed downloads of a page part**: the app copilot and a widget's settings panel no longer take the whole page down.
 - **Slow first display of published apps**: a public page downloads the data widgets and the expression engine only when
   the app uses them (about 1 s less on slow 4G for a text-only app).
+- **Offline entry stuck in the queue**: a scheduled retry that woke up a millisecond early could be dropped; the entry then
+  waited for the network to change or the page to come back to the foreground. It is now always rescheduled.
 - **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
 - **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their
   description behind a shorter label (WCAG 2.5.3).

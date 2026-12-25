@@ -385,3 +385,18 @@ test("TTL 30 j : une saisie expirée en attente de réessai n'est pas purgée sa
   clock.t = (await getEntry(A, e.opId))!.nextTryAt + 1;
   expect(await engine.syncNow()).toMatchObject({ sent: 1, purged: 0 });
 });
+
+test("échéance franchie pendant le passage : la saisie sautée est reprogrammée, jamais oubliée", async () => {
+  const s = fakeServer();
+  const e = await add({ nom: "x" });
+  s.hooks.failCreate = () => new CoreUnreachableError();
+  let reads: number[] = [];
+  const now = () => reads.shift() ?? clock.t;
+  const engine = createSyncEngine({ ownerKey: A, transport: s.transport, env: { ...env, now } });
+  await engine.syncNow();
+  const due = (await getEntry(A, e.opId))!.nextTryAt;
+  // Minuteur réveillé 1 ms trop tôt : l'échéance passe entre deux lectures de l'horloge.
+  reads = [due - 1];
+  clock.t = due;
+  expect((await engine.syncNow()).retryAt).toBe(due);
+});

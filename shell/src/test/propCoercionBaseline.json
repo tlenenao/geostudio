@@ -8,7 +8,7 @@
   "src/builder/widgets/filter.tsx": 4,
   "src/builder/widgets/form/FormComponent.tsx": 1,
   "src/builder/widgets/form/FormPropsPanel.tsx": 1,
-  "src/builder/widgets/index.tsx": 11,
+  "src/builder/widgets/basic.tsx": 11,
   "src/builder/widgets/indicator.tsx": 16,
   "src/builder/widgets/mapWidget.tsx": 4,
   "src/builder/widgets/mapWidgetConfig.ts": 4,
