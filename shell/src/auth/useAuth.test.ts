@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { renderHook } from "@testing-library/react";
 import { createElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// enableMockAuth pose un état de module : chaque test repart d'un module neuf.
+beforeEach(() => vi.resetModules());
 
 describe("useAuth (contexte)", () => {
   it("lit l'état fourni par AuthContext", async () => {

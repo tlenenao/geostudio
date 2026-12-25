@@ -1357,7 +1357,7 @@ test("n'ajuste pas automatiquement la vue quand l'auteur a réglé un zoom par d
   expect(fitBoundsSpy).not.toHaveBeenCalled();
 });
 
-test("map widget carries collectionId/pkColumn from ctx.data onto the feature layer (SP-40)", () => {
+test("map widget carries collectionId/pkColumn from ctx.data onto the feature layer (SP-40)", async () => {
   renderWidget({
     props: { dataSourceId: "ds1" },
     ctx: {
@@ -1368,6 +1368,7 @@ test("map widget carries collectionId/pkColumn from ctx.data onto the feature la
       }),
     },
   });
+  await screen.findByTestId("mapview"); // chargé à la demande
   const layer = lastMapConfig().layers[0] as { collectionId?: string; pkColumn?: string };
   expect(layer.collectionId).toBe("parcs");
   expect(layer.pkColumn).toBe("id");

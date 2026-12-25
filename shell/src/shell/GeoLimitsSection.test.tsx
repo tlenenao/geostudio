@@ -83,6 +83,7 @@ test("lists, saves and removes a limit", async () => {
     </Harness>,
   );
   await screen.findByRole("button", { name: /Retirer la limite de Équipe/ });
+  await screen.findByRole("option", { name: "Équipe" }); // groupes chargés
   await user.selectOptions(screen.getByLabelText("Groupe"), "g1");
   await user.click(screen.getByLabelText(/Polygone GeoJSON/));
   await user.paste(JSON.stringify(SQUARE));
@@ -109,6 +110,7 @@ test("rejects an invalid JSON polygon client-side", async () => {
   // découpage et exemption administrateur annoncés
   expect(screen.getByText(/leur géométrie est découpée/)).toBeInTheDocument();
   expect(screen.getByText(/ne sont jamais limités/)).toBeInTheDocument();
+  await screen.findByRole("option", { name: "Équipe" }); // groupes chargés
   await user.selectOptions(screen.getByLabelText("Groupe"), "g1");
   await user.click(screen.getByLabelText(/Polygone GeoJSON/));
   await user.paste("{pas du json");

@@ -2,7 +2,7 @@
 // SHELL-01 : une carte 2D ne doit jamais évaluer le module deck.gl. Fichier séparé de
 // MapView.*.test.tsx : le cache de modules est partagé entre les tests d'un même fichier.
 import { render, waitFor } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { MapConfig } from "../api/types";
 import { mapInstances } from "../test/MockMaplibreMap";
 import { overlayInstances } from "../test/MockDeckgl";
@@ -54,26 +54,29 @@ beforeEach(() => {
   overlayInstances.length = 0;
 });
 
-test("une carte 2D sans couche deck ni tiles3d n'évalue jamais le module deck.gl", async () => {
-  render(<MapView config={base} />);
-  expect(mapInstances).toHaveLength(1);
-  // Laisse passer une éventuelle promesse d'import dynamique.
-  await new Promise((r) => setTimeout(r, 0));
-  expect(deck.loads).toBe(0);
-  expect(overlayInstances).toHaveLength(0);
-});
+// Ordre voulu : le cache de modules est partagé, un module déjà chargé ne se recompte pas.
+describe("chargement de deck.gl", { shuffle: false }, () => {
+  test("une carte 2D sans couche deck ni tiles3d n'évalue jamais le module deck.gl", async () => {
+    render(<MapView config={base} />);
+    expect(mapInstances).toHaveLength(1);
+    // Laisse passer une éventuelle promesse d'import dynamique.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deck.loads).toBe(0);
+    expect(overlayInstances).toHaveLength(0);
+  });
 
-test("une couche deck visible charge le module puis monte l'overlay entrelacé", async () => {
-  const cfg: MapConfig = {
-    ...base,
-    layers: [
-      { id: "h", title: "H", visible: true, kind: "deck", deckType: "heatmap", dataUrl: "d" },
-    ],
-  };
-  render(<MapView config={cfg} />);
-  await waitFor(() => expect(overlayInstances).toHaveLength(1));
-  expect(deck.loads).toBe(1);
-  expect(overlayInstances[0].constructorProps).toMatchObject({ interleaved: true });
-  expect(mapInstances[0].controls).toContain(overlayInstances[0]);
-  expect(overlayInstances[0].props.layers[0].deckType).toBe("HeatmapLayer");
+  test("une couche deck visible charge le module puis monte l'overlay entrelacé", async () => {
+    const cfg: MapConfig = {
+      ...base,
+      layers: [
+        { id: "h", title: "H", visible: true, kind: "deck", deckType: "heatmap", dataUrl: "d" },
+      ],
+    };
+    render(<MapView config={cfg} />);
+    await waitFor(() => expect(overlayInstances).toHaveLength(1));
+    expect(deck.loads).toBe(1);
+    expect(overlayInstances[0].constructorProps).toMatchObject({ interleaved: true });
+    expect(mapInstances[0].controls).toContain(overlayInstances[0]);
+    expect(overlayInstances[0].props.layers[0].deckType).toBe("HeatmapLayer");
+  });
 });

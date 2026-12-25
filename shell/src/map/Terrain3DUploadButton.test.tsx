@@ -175,6 +175,8 @@ test("le formulaire n'est jamais une fenêtre modale (pas de role=dialog)", asyn
 
 test("does not poll again or update state after the component is unmounted mid-conversion", async () => {
   let pollCalls = 0;
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
   server.use(
     http.post(`${CORE_URL}/v1/terrain3d/uploads/presign`, () =>
       HttpResponse.json({ uploadUrl: `${CORE_URL}/fake-s3-put`, key: "tenant/x/dem.tif" }),
@@ -183,8 +185,9 @@ test("does not poll again or update state after the component is unmounted mid-c
     http.post(`${CORE_URL}/v1/terrain3d/uploads`, () =>
       HttpResponse.json({ jobId: "job-1" }, { status: 201 }),
     ),
-    http.get(`${CORE_URL}/v1/terrain3d/uploads/job-1`, () => {
+    http.get(`${CORE_URL}/v1/terrain3d/uploads/job-1`, async () => {
       pollCalls += 1;
+      await held; // la réponse arrive après le démontage : pas de course avec la relecture suivante
       return HttpResponse.json({ status: "converting", errorMessage: null, itemId: null });
     }),
   );
@@ -201,12 +204,12 @@ test("does not poll again or update state after the component is unmounted mid-c
   await userEvent.type(screen.getByLabelText(/titre/i), "Relief");
   await userEvent.click(screen.getByRole("button", { name: /importer/i }));
 
-  await waitFor(() => expect(pollCalls).toBeGreaterThanOrEqual(1));
+  await waitFor(() => expect(pollCalls).toBe(1));
   const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-  const callsAtUnmount = pollCalls;
   unmount();
+  release();
   await new Promise((r) => setTimeout(r, 500));
-  expect(pollCalls).toBe(callsAtUnmount);
+  expect(pollCalls).toBe(1);
   expect(onUploaded).not.toHaveBeenCalled();
   expect(errorSpy).not.toHaveBeenCalled();
   errorSpy.mockRestore();

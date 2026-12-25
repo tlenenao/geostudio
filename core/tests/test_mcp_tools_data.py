@@ -144,17 +144,17 @@ def test_export_is_rate_limited_on_the_jobs_budget(one_job_per_minute, app_clien
     assert "[429]" in err
 
 
-def test_jobs_budget_is_shared_with_rest_under_postgres(one_job_per_minute, monkeypatch, request):
+def test_jobs_budget_is_shared_with_rest_under_postgres(
+    one_job_per_minute, test_db_url, monkeypatch, request
+):
     """P6 : backend Postgres — un export REST (même clé `user:<id>`, même groupe, même table)
     épuise le budget de l'outil MCP."""
-    import os
-
     from sqlalchemy import text
 
     from app.ratelimit.limiter import PgRateLimiter, shared_engine
 
     monkeypatch.setenv("CORE_RATELIMIT_BACKEND", "postgres")
-    monkeypatch.setenv("DATABASE_URL", os.environ["CORE_TEST_DATABASE_URL"])
+    monkeypatch.setenv("DATABASE_URL", test_db_url)
     client = request.getfixturevalue("app_client")
     _no_defer(monkeypatch)
     engine = shared_engine()

@@ -36,15 +36,17 @@ test("LOOKS = exactement les looks générés (resolved.json), le défaut en fai
 // --- Looks non défaut : feuilles chargées à la demande ---
 
 test("look non défaut enregistré : data-look posé seulement une fois sa feuille chargée", async () => {
+  vi.resetModules(); // les feuilles déjà chargées sont un état de module
+  const fresh = await import("./theme");
   localStorage.setItem("gs-look", "nordique");
-  const ready = applyStoredPreferences();
+  const ready = fresh.applyStoredPreferences();
   expect(html.hasAttribute("data-look")).toBe(false); // jamais un look sans ses jetons
   await ready; // main.tsx attend cette promesse avant le premier rendu : pas de flash
-  expect(isLookReady("nordique")).toBe(true);
+  expect(fresh.isLookReady("nordique")).toBe(true);
   expect(html.dataset.look).toBe("nordique");
   // Le look chargé, il s'applique désormais sans attente.
-  savePreference("look", DEFAULT_LOOK);
-  savePreference("look", "nordique");
+  fresh.savePreference("look", DEFAULT_LOOK);
+  fresh.savePreference("look", "nordique");
   expect(html.dataset.look).toBe("nordique");
 });
 

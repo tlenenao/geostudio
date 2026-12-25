@@ -9,7 +9,7 @@ import { ApiError } from "../api/ApiError";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { t } from "../i18n";
 import { LayersPanel } from "./LayersPanel";
-import { publishViewport } from "./viewportTiles";
+import { clearViewport, publishViewport } from "./viewportTiles";
 
 // Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
 beforeEach(() => {
@@ -70,6 +70,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("not mocked in this test")));
 });
 afterEach(() => {
+  act(() => clearViewport(null)); // le viewport publié est global au module
   vi.unstubAllGlobals();
 });
 
@@ -504,7 +505,6 @@ test("n'affiche aucun badge quand la tuile n'est pas tronquée", async () => {
 });
 
 // P29.06 (t03-010) : le badge suit les tuiles de la VUE, pas la seule 0/0/0.
-// En dernier du fichier : le viewport publié est global au module.
 test("sonde les tuiles visibles et le badge disparaît quand elles sont complètes", async () => {
   const truncatedRoot = (url: string) => url.endsWith("/0/0/0.mvt");
   vi.stubGlobal(
