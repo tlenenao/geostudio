@@ -62,6 +62,8 @@ function AnalysisPanel({ ctx }: { ctx: WidgetContext }) {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [saved, setSaved] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Requête du résultat affiché : seule elle peut être enregistrée.
+  const [shownKey, setShownKey] = useState("");
   const [running, setRunning] = useState(false);
   const [saving, setSaving] = useState(false);
   // Une seule exécution éphémère à la fois : la suivante annule la précédente.
@@ -113,6 +115,7 @@ function AnalysisPanel({ ctx }: { ctx: WidgetContext }) {
         );
         if (controller.signal.aborted) return;
         setResult(next);
+        setShownKey(JSON.stringify([collectionId, request]));
         shown.current = true;
         bus?.emit(widgetId ?? "", "resultComputed", {
           tool: request.tool,
@@ -134,6 +137,8 @@ function AnalysisPanel({ ctx }: { ctx: WidgetContext }) {
     [client, bus, widgetId, clear],
   );
 
+  const outdated = shownKey !== JSON.stringify([sourceId, body]);
+
   // Aperçu automatique : seulement avec une sélection et des paramètres complets.
   const auto = selection && complete && tool && requiredParamsFilled(tool, raw) ? body : null;
   const autoKey = auto ? JSON.stringify([sourceId, auto]) : null;
@@ -146,7 +151,12 @@ function AnalysisPanel({ ctx }: { ctx: WidgetContext }) {
       cancel(); // réponse devenue sans objet
     };
   }, [autoKey, preview, cancel]);
-  useEffect(() => () => current.current?.abort(), []);
+  // Démontage (onglet, modale) : la requête s'arrête et la carte ne garde pas le résultat.
+  const latestClear = useRef(clear);
+  useEffect(() => {
+    latestClear.current = clear;
+  });
+  useEffect(() => () => latestClear.current(), []);
 
   useBusAction(bus, widgetId, "setSelection", (payload) => {
     const next = selectionFromPayload(payload);
@@ -285,12 +295,13 @@ function AnalysisPanel({ ctx }: { ctx: WidgetContext }) {
               type="button"
               size="sm"
               variant="outline"
-              disabled={!ready || title.trim() === ""}
+              disabled={!ready || outdated || title.trim() === ""}
               onClick={() => void save()}
             >
               {t("widgetAnalysis.save")}
             </Button>
           </div>
+          {outdated && <p className="text-xs text-ink-2">{t("widgetAnalysis.outdated")}</p>}
         </div>
       )}
       {saved && (

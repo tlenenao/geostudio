@@ -23,11 +23,11 @@ import threading
 from collections import OrderedDict
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import duckdb
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, statement_timeout
 from app.analytics.snapshot import cut_seconds, latest_per_key, latest_snapshot
@@ -501,6 +501,15 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
     return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
 
 
+# Longueur d'un filtre d'analyse : 1 000 identifiants de 64 caractères (sélection sur la carte), là
+# où un corps de requête ordinaire s'arrête à 4 096 (InputModel).
+MAX_FILTER_LENGTH = 65_536
+
+
+class _SelectionFilters(AggregateRequestBody):
+    filters: dict[str, Annotated[str, Field(max_length=MAX_FILTER_LENGTH)]] = {}
+
+
 # Valeurs d'un `<champ>__in` en littéraux (sélection sur la carte) : borne la taille du SQL.
 MAX_IN_VALUES = 1_000
 _PLACEHOLDER = re.compile(r"\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|\?")
@@ -517,14 +526,14 @@ def inline_where(
     `transform.filter`, qui n'a pas de paramètres liés. `bbox` et `geom_intersects` sont en
     WGS84, comparés à la géométrie ramenée en WGS84 si la collection a un autre CRS.
     Lève UnknownAggregateField ; None = aucun filtre."""
-    request = AggregateRequestBody(filters=filters, bbox=bbox, geomIntersects=geom_intersects)
+    request = _SelectionFilters(filters=filters, bbox=bbox, geomIntersects=geom_intersects)
     _validate_fields(request, table_info)
     if bbox is not None and not all(map(math.isfinite, bbox)):
         raise UnknownAggregateField("bbox", "bbox must be finite")
     for name, value in filters.items():
         if name.endswith("__in") and len(split_in_values(value)) > MAX_IN_VALUES:
             raise UnknownAggregateField(f"filters.{name}", f"at most {MAX_IN_VALUES} values")
-    where, params = _build_where(AggregateRequestBody(filters=filters), table_info)
+    where, params = _build_where(_SelectionFilters(filters=filters), table_info)
     clauses = [where.removeprefix("WHERE ")] if where else []
     if table_info.geometry_column is not None:  # sinon refusé par _validate_fields
         geom = _qi(table_info.geometry_column)
@@ -844,7 +853,7 @@ class AggregateBusy(Exception):
 
 
 @contextlib.contextmanager
-def _tenant_slot(tenant_id: str) -> Iterator[None]:
+def tenant_slot(tenant_id: str) -> Iterator[None]:
     with _slots_lock:
         sem = _slots.setdefault(tenant_id, threading.BoundedSemaphore(_TENANT_SLOTS))
     if not sem.acquire(timeout=_SLOT_WAIT_SECONDS):
@@ -939,7 +948,7 @@ def run_collection_aggregate(
                 _result_cache.move_to_end(key)
         if hit is not None:
             return hit[0], copy.deepcopy(hit[1])
-        with _tenant_slot(tenant_id):
+        with tenant_slot(tenant_id):
             result = _run_collection_aggregate(
                 conn,
                 base_uri=base_uri,

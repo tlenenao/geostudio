@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import type * as maplibregl from "maplibre-gl";
 import { expect, test, vi } from "vitest";
 import type { MapConfig } from "../api/types";
-import { useLayerDataVersion, withDataVersion } from "./useLayerDataVersion";
+import { useLayerDataVersion, useLocalLayerData, withDataVersion } from "./useLayerDataVersion";
 
 test("une nouvelle version relit les couches de collection en place, jamais au montage", () => {
   const sources: Record<string, { setData: unknown; setTiles: unknown }> = {};
@@ -41,4 +41,21 @@ test("une nouvelle version relit les couches de collection en place, jamais au m
   expect(layersRef.current.find((l) => l.id === "heat")).toMatchObject({
     dataUrl: "http://c/v1/collections/c1/items?limit=9#v=7",
   });
+});
+
+test("des données locales changées sous le même id mettent la source à jour", () => {
+  const setData = vi.fn();
+  const mapRef = { current: { getSource: () => ({ setData }) } as unknown as maplibregl.Map };
+  const layers = (data?: unknown) =>
+    [{ id: "f", kind: "feature", url: "http://c/x", data }] as unknown as MapConfig["layers"];
+  const first = { type: "FeatureCollection", features: [] };
+  const { rerender } = renderHook(({ l }) => useLocalLayerData(mapRef, l), {
+    initialProps: { l: layers() },
+  });
+  expect(setData).not.toHaveBeenCalled();
+  rerender({ l: layers(first) });
+  rerender({ l: layers(first) }); // même objet : rien à renvoyer
+  expect(setData).toHaveBeenCalledExactlyOnceWith(first);
+  rerender({ l: layers() });
+  expect(setData).toHaveBeenLastCalledWith("http://c/x");
 });

@@ -165,6 +165,8 @@ export const widgets = {
   "widgetAnalysis.truncatedIsochrone":
     "Aperçu calculé sur les 5 premières entités seulement ; enregistrez en collection pour toutes les traiter.",
   "widgetAnalysis.truncated": "Résultat tronqué à la limite d'affichage.",
+  "widgetAnalysis.outdated":
+    "Les réglages ont changé depuis ce résultat : relancez l'analyse avant d'enregistrer.",
   "widgetAnalysis.saveTitle": "Titre de la collection de sortie",
   "widgetAnalysis.save": "Enregistrer en collection",
   "widgetAnalysis.saved": "Collection créée ({count} entité(s)).",

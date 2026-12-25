@@ -8,7 +8,7 @@ export const MAX_SELECTION = 1000;
 
 export type MapSelection = {
   layerId: string;
-  /** Repli quand MapLibre n'a pas d'identifiant numérique pour l'entité. */
+  /** Attribut portant la clé quand elle n'est pas dans l'identifiant MapLibre. */
   pkColumn?: string;
   ids: string[];
   onChange: (ids: string[]) => void;
@@ -24,12 +24,13 @@ export function capSelection(ids: string[]): { ids: string[]; truncated: boolean
   return { ids: ids.slice(0, MAX_SELECTION), truncated: ids.length > MAX_SELECTION };
 }
 
-/** Même règle que `makeFeatureClickHandler` : l'id MapLibre prime sur la propriété. */
+/** La clé portée par les attributs prime : l'id MapLibre est un nombre, une clé texte y est altérée
+ *  (`01001` devient 1001). Une clé entière de tuile n'existe, elle, que dans l'id (ST_AsMVT). */
 export function featureIdOf(
   f: { id?: string | number; properties?: Record<string, unknown> | null },
   pkColumn: string | undefined,
 ): string | undefined {
-  const id = f.id ?? (pkColumn ? f.properties?.[pkColumn] : undefined);
+  const id = (pkColumn ? f.properties?.[pkColumn] : undefined) ?? f.id;
   return id == null ? undefined : String(id);
 }
 
@@ -65,7 +66,7 @@ export function applySelectionHighlight(
   const layer = layers.find((l) => l.id === selection.layerId);
   if (!layer?.visible) return;
   const idExpr = selection.pkColumn
-    ? ["coalesce", ["id"], ["get", selection.pkColumn]]
+    ? ["coalesce", ["get", selection.pkColumn], ["id"]]
     : ["coalesce", ["id"], ""];
   const match = ["in", ["to-string", idExpr], ["literal", selection.ids]];
   const common = {

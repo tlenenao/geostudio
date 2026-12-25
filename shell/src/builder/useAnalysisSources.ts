@@ -78,7 +78,13 @@ export function useAnalysisSources(
         queryKey: qk.analysisSourceRun(s.id, collectionId, run ?? null),
         enabled: run !== undefined,
         staleTime: STALE_MS,
-        refetchInterval: refreshIntervalMs(s),
+        // Sans intervalle propre, celui de l'entrée : le résultat vieillit au même rythme qu'elle.
+        refetchInterval: refreshIntervalMs({
+          ...s,
+          refreshSeconds:
+            s.refreshSeconds ??
+            sources.find((x) => x.id === s.analysis?.inputSourceId)?.refreshSeconds,
+        }),
         placeholderData: () => lastDataOf(queryClient, qk.analysisSource(s.id, collectionId)),
         queryFn: async ({ signal }: { signal: AbortSignal }) => {
           const { collectionId, body } = run!;

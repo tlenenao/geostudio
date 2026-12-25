@@ -19,7 +19,7 @@ import { MapLegend } from "./MapLegend";
 import { MapPopup } from "./MapPopup";
 import { useMapPopup } from "./useMapPopup";
 import type { ExprContext } from "../builder/expr";
-import { useLayerDataVersion, withDataVersion } from "./useLayerDataVersion";
+import { useLayerDataVersion, useLocalLayerData, withDataVersion } from "./useLayerDataVersion";
 import { resolvePopupContent } from "./popupContent";
 import { clearViewport, publishViewport } from "./viewportTiles";
 import { t } from "../i18n";
@@ -350,11 +350,9 @@ export const MapView = forwardRef<
       // `/sites/{slug}` construit toujours `kind: "feature"`, jamais
       // `vector` — les deux champs y sont optionnels et absents pour une
       // couche GeoJSON externe pure, qui reste donc sans pièces jointes).
-      // `featureId` (résolu en amont par makeFeatureClickHandler — Tâche 20)
-      // prime sur properties[pkColumn] : ST_AsMVT retire la colonne PK des
-      // attributs quand elle est entière, elle n'existe alors que dans
-      // f.id (cf. core/app/features/tiles.py::mvt_feature_id_column).
-      const pkValue = featureId ?? (layer.pkColumn ? properties[layer.pkColumn] : undefined);
+      // properties[pkColumn] prime, même règle que makeFeatureClickHandler ; la liste des
+      // entités transmet, elle, l'id MapLibre brut (altéré pour une clé texte).
+      const pkValue = (layer.pkColumn ? properties[layer.pkColumn] : undefined) ?? featureId;
       const fid =
         (layer.kind === "vector" || layer.kind === "feature") && layer.pkColumn && pkValue != null
           ? String(pkValue)
@@ -573,6 +571,7 @@ export const MapView = forwardRef<
   }, [layersKey, handlePopup, handleFeatureClick, applyOverlays, releaseSelection, syncDeck]);
 
   useLayerDataVersion(mapRef, layersRef, dataVersion, syncDeck);
+  useLocalLayerData(mapRef, config.layers);
 
   useMapThemeSync({
     mapRef,

@@ -147,6 +147,8 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetAnalysis.truncatedIsochrone":
     "Preview computed on the first 5 features only; save as a collection to process them all.",
   "widgetAnalysis.truncated": "Result truncated at the display limit.",
+  "widgetAnalysis.outdated":
+    "The settings have changed since this result: run the analysis again before saving.",
   "widgetAnalysis.saveTitle": "Output collection title",
   "widgetAnalysis.save": "Save as collection",
   "widgetAnalysis.saved": "Collection created ({count} feature(s)).",

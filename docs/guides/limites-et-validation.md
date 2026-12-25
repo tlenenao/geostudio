@@ -50,7 +50,7 @@ avec `postgres`. Dépassement : `429`. Source : `core/app/ratelimit/limiter.py`.
 | Groupe | Requêtes / 60 s | Routes |
 |---|---|---|
 | `sql` | 10 | SQL Lab |
-| `analytics` | 120 | agrégats, profils, exports d'agrégat, aperçus de pipeline |
+| `analytics` | 120 | agrégats, profils, exports d'agrégat, analyses spatiales, aperçus de pipeline |
 | `llm` | 120 | copilote et `/mcp` (un tour ≈ 4 requêtes) |
 | `jobs` | 15 | création de jobs d'export |
 | `harvest` | 10 | écritures et lancements de moissonnage |
@@ -98,6 +98,14 @@ héberge plusieurs équipes ou veut un garde-fou de stockage active les quotas e
 | Transaction inactive | `CORE_DB_API_IDLE_TX_TIMEOUT_MS` | `CORE_DB_API_IDLE_TX_TIMEOUT_MS` = 300000 ms |
 | DuckDB (agrégats, SQL Lab) | `CORE_DUCKDB_MEMORY_LIMIT`, `CORE_DUCKDB_STATEMENT_TIMEOUT_S` | 512 Mo, 30 s |
 | Analyse spatiale | `CORE_ANALYSIS_MAX_FEATURES` | `CORE_ANALYSIS_MAX_FEATURES` = 100000 entités |
+| Analyse affichée | entités rendues, durée | `app.pipelines.analysis.EPHEMERAL_MAX_FEATURES` = 5000, durée d'un aperçu de pipeline |
+| Analyse enregistrée | durée | `app.pipelines.analysis.COLLECTION_TIMEOUT_S` = 300 s ; au-delà, passer par un pipeline |
+| Regroupement par proximité | points, paires de voisins | `app.pipelines.ops.proximity.MAX_CLUSTER_POINTS` = 50000, `app.pipelines.ops.proximity.MAX_CLUSTER_PAIRS` = 5000000 |
+| Plus proche voisin | `maxDistance` | 1 000 km ; une grande distance entre deux jeux denses atteint la limite de durée |
+| Isochrones | entités de départ | `app.pipelines.ops.routing.MAX_ROWS` = 500, `app.pipelines.ops.routing.PREVIEW_ROWS` = 5 à l'aperçu |
+| Sélection sur la carte | entités | 1 000 (`shell/src/map/mapSelection.ts`) |
+| Filtre d'une analyse | caractères par filtre | `app.pipelines.analysis.MAX_FILTER_LENGTH` = 65536 |
+| Agrégats et analyses simultanés | par tenant et par réplica | `app.analytics.aggregate._TENANT_SLOTS` = 4, attente de 10 s puis `429` |
 | Aperçu de pipeline | `CORE_PIPELINES_PREVIEW_TIMEOUT_S` | 30 s |
 | Run de pipeline | `CORE_PIPELINES_RUN_TIMEOUT_S` | 6 h |
 | Connecteur de pipeline | `CORE_PIPELINES_CONNECTOR_MAX_ROWS` | `CORE_PIPELINES_CONNECTOR_MAX_ROWS` = 1000000 lignes |

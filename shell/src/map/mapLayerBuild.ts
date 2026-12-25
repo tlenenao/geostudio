@@ -359,14 +359,11 @@ export function makeFeatureClickHandler(
     const f = e.features?.[0];
     if (!f) return;
     const properties = (f.properties ?? {}) as Record<string, unknown>;
-    // `f.id` (id de feature top-level MapLibre) prime sur properties[pkColumn] :
-    // ST_AsMVT retire la colonne PK des attributs quand elle est entière
-    // (feature_id_name, cf. core/app/features/tiles.py::mvt_feature_id_column)
-    // — elle n'existe alors QUE dans f.id, jamais dans properties (chantier
-    // 4.12, Tâche 20). properties[pkColumn] reste le repli pour une PK non
-    // entière ou une couche `feature` (GeoJSON, jamais de feature_id MVT).
-    const fallback = pkColumn ? properties[pkColumn] : undefined;
-    const id = (f.id ?? fallback) as string | number | undefined;
+    // properties[pkColumn] prime : l'id MapLibre est un nombre, une clé texte y serait altérée
+    // (`01001` → 1001). `f.id` sert quand la clé est absente des attributs : ST_AsMVT en retire
+    // une PK entière (feature_id_name, core/app/features/tiles.py::mvt_feature_id_column).
+    const key = pkColumn ? properties[pkColumn] : undefined;
+    const id = (key ?? f.id) as string | number | undefined;
     // Le popup s'ouvre même sans identité utilisable : les attributs sont là,
     // c'est la seule chose dont il a besoin — mais on transmet quand même
     // l'id résolu, dont dépend maintenant aussi le popup (pièces jointes).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { ItemClientProvider } from "../api/ItemClientProvider";
@@ -17,6 +17,7 @@ const features = (id: string, over: Partial<DataSource> = {}): DataSource => ({
 });
 
 let current: DataSource[];
+let restore: (sources: DataSource[]) => void;
 function setup(initial: DataSource[]) {
   const client = {
     listAnalysisTools: vi.fn().mockResolvedValue([
@@ -36,6 +37,7 @@ function setup(initial: DataSource[]) {
   function Host() {
     const [sources, setSources] = useState(initial);
     current = sources;
+    restore = setSources;
     return <DataSourcePanel sources={sources} onChange={setSources} />;
   }
   render(
@@ -99,4 +101,23 @@ test("supprimer l'entrée ou changer son type signale la source orpheline", () =
   expect(screen.queryByRole("alert")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retirer villes" }));
   expect(screen.getByRole("alert")).toBeInTheDocument();
+});
+
+test("annuler rend sa valeur au champ ; une saisie en cours n'est pas réécrite", async () => {
+  setup([
+    features("villes"),
+    {
+      ...features("an"),
+      type: "analysis",
+      layer: "",
+      analysis: { inputSourceId: "villes", tool: "buffer", params: { distance: 100 } },
+    },
+  ]);
+  const before = current;
+  const input = await screen.findByLabelText(/Distance/);
+  fireEvent.change(input, { target: { value: "250.0" } });
+  expect(input).toHaveValue(250);
+  expect((input as HTMLInputElement).value).toBe("250.0");
+  act(() => restore(before));
+  expect(input).toHaveValue(100);
 });

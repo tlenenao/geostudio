@@ -17,7 +17,7 @@ import { MapSymbologyLegend } from "../../map/MapSymbologyLegend";
 import { resultFromPayload, resultLegend } from "./resultSymbology";
 import type { MapConfig, PopupConfig } from "../../api/types";
 import { useMapConfig } from "../../api/hooks";
-import { composeWidgetMapConfig, inlineMapConfig } from "./mapWidgetConfig";
+import { composeWidgetMapConfig, inlineMapConfig, textKeyedData } from "./mapWidgetConfig";
 import type { MapViewHandle } from "../../map/MapView";
 import { ExplorerMenu } from "./ExplorerMenu";
 import { defaultBasemapStyle } from "../../map/basemaps";
@@ -134,6 +134,10 @@ export function registerMapWidget(): void {
         [analysis],
       );
       const records = ctx.data?.records;
+      const keyedData = useMemo(
+        () => textKeyedData(records, ctx.data?.pkColumn),
+        [records, ctx.data?.pkColumn],
+      );
       const dataSourceId = String(props.dataSourceId ?? "");
       // D13 : carte référencée (hooks avant tout retour anticipé).
       const mapItemId =
@@ -205,6 +209,7 @@ export function registerMapWidget(): void {
               visible: true,
               kind: "feature" as const,
               url,
+              ...(keyedData ? { data: keyedData } : {}),
               renderAs,
               ...(symbology ? { symbology } : {}),
               popup: props.popup as PopupConfig | undefined,

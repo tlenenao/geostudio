@@ -65,6 +65,13 @@ export function AnalysisSourceFields({
   const analysis = source.analysis ?? { inputSourceId: "", tool: "", params: {} };
   // Saisie brute : reconvertir les valeurs typées à chaque frappe perdrait « 1. » ou « a, ».
   const [raw, setRaw] = useState(() => rawFromParams(analysis.params));
+  // Paramètres changés ailleurs (annuler, rétablir) : la saisie repart de la config.
+  const paramsKey = JSON.stringify(analysis.params);
+  const [sentKey, setSentKey] = useState(paramsKey);
+  if (paramsKey !== sentKey) {
+    setSentKey(paramsKey);
+    setRaw(rawFromParams(analysis.params));
+  }
   const inputs = sources.filter((s) => s.id !== source.id && canFeedAnalysis(s));
   const orphan = !inputs.some((s) => s.id === analysis.inputSourceId);
   const tool = tools.data?.find((x) => x.name === analysis.tool);
@@ -101,6 +108,7 @@ export function AnalysisSourceFields({
           value={analysis.tool}
           onChange={(e) => {
             setRaw({});
+            setSentKey("{}");
             onChange({ inputSourceId: analysis.inputSourceId, tool: e.target.value, params: {} });
           }}
         >
@@ -137,8 +145,10 @@ export function AnalysisSourceFields({
           raw={raw}
           idPrefix={`${id}-param`}
           onChange={(next) => {
+            const params = paramsFromRaw(tool, next);
             setRaw(next);
-            onChange({ ...analysis, params: paramsFromRaw(tool, next) });
+            setSentKey(JSON.stringify(params));
+            onChange({ ...analysis, params });
           }}
         />
       )}

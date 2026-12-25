@@ -54,7 +54,7 @@ export function collectViewFeatures(
     if (!layerId) continue;
     const properties = (f.properties ?? {}) as Record<string, unknown>;
     if ("point_count" in properties) continue; // cellule/cluster, pas une entité
-    const key = `${layerId}:${f.id ?? JSON.stringify(properties)}`;
+    const key = `${layerId}:${f.id}:${JSON.stringify(properties)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     items.push({

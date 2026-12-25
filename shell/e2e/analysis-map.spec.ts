@@ -9,7 +9,8 @@ import { fulfillGeoJson, fulfillTyped } from "./typedRoute";
 
 type Posted = { tool: string; params: unknown; filters?: Record<string, string>; output: string };
 
-const CITIES = [
+type City = { id: string | number; nom: string; at: number[] };
+const CITIES: City[] = [
   { id: 1, nom: "Brive", at: [1.53, 45.16] },
   { id: 2, nom: "Tulle", at: [1.77, 45.27] },
   { id: 3, nom: "Ussel", at: [2.31, 45.55] },
@@ -35,7 +36,11 @@ const tool = (name: string, label: string, properties: object, required: string[
 });
 
 /** App 42 avec cette config, trois villes, et un cœur qui analyse ce qu'on lui envoie. */
-async function openApp(page: Page, config: Partial<ConfigInput>): Promise<Posted[]> {
+async function openApp(
+  page: Page,
+  config: Partial<ConfigInput>,
+  cities = CITIES,
+): Promise<Posted[]> {
   const posted: Posted[] = [];
   await mockCore(page);
   await mockItemDetail(page, "42", { resourceType: "app", title: "Analyse" });
@@ -80,19 +85,21 @@ async function openApp(page: Page, config: Partial<ConfigInput>): Promise<Posted
     const nom = new URL(route.request().url()).searchParams.get("nom");
     return fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
       type: "FeatureCollection",
-      features: CITIES.filter((c) => !nom || c.nom === nom).map((c) => ({
-        type: "Feature",
-        id: c.id,
-        geometry: { type: "Point", coordinates: c.at },
-        properties: { nom: c.nom },
-      })),
+      features: cities
+        .filter((c) => !nom || c.nom === nom)
+        .map((c) => ({
+          type: "Feature",
+          id: c.id,
+          geometry: { type: "Point", coordinates: c.at },
+          properties: { nom: c.nom },
+        })),
     });
   });
   await page.route("https://core.test/v1/collections/gares/analysis", (route) => {
     const body = route.request().postDataJSON() as Posted;
     posted.push(body);
     const ids = body.filters?.id__in?.split(",");
-    const input = CITIES.filter(
+    const input = cities.filter(
       (c) =>
         (!ids || ids.includes(String(c.id))) && (!body.filters?.nom || c.nom === body.filters.nom),
     );
@@ -179,6 +186,29 @@ test("deux entités choisies au clavier : le tampon s'affiche seul sur la carte"
 
   await page.getByRole("button", { name: "Effacer la sélection" }).click();
   await expect(page.getByText("Résultat de l'analyse")).toBeHidden();
+});
+
+test("clé primaire texte : la sélection porte les clés exactes, pas l'id altéré de MapLibre", async ({
+  page,
+}) => {
+  const keys = ["01001", "2A004", "6f1c-ab"];
+  const posted = await openApp(
+    page,
+    MAP_AND_PANEL,
+    CITIES.map((c, i) => ({ ...c, id: keys[i] })),
+  );
+  await expect(async () => {
+    await page.getByRole("button", { name: "Entités de la vue" }).click();
+    await expect(page.getByRole("checkbox", { name: "Sélectionner Ussel" })).toBeVisible({
+      timeout: 500,
+    });
+  }).toPass({ timeout: 20_000 });
+  for (const nom of ["Brive", "Tulle", "Ussel"])
+    await page.getByRole("checkbox", { name: `Sélectionner ${nom}` }).press("Space");
+  await page.getByLabel("Outil d'analyse").selectOption("buffer");
+  await page.getByLabel(/Distance/).fill("500");
+  await expect(page.getByText("3 entité(s) en résultat.")).toBeVisible();
+  expect(posted.at(-1)?.filters?.id__in.split(",").sort()).toEqual(keys);
 });
 
 test("rectangle puis isochrones : trois bandes légendées sur la carte", async ({ page }) => {

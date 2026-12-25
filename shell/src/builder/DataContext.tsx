@@ -117,13 +117,13 @@ export function DataProvider({
     }
   });
 
-  function mergedQueryFor(s: DataSource): DataSource {
-    const contextPatch = derivePatch(s, analyticsCtx, datasets);
+  function mergedQueryFor(s: DataSource, includeOwn = false): DataSource {
+    const contextPatch = derivePatch(s, analyticsCtx, datasets, includeOwn);
     return { ...s, query: { ...s.query, ...contextPatch, ...(filters[s.id] ?? {}) } };
   }
 
   const analysisStates = useAnalysisSources(sources, (input) => {
-    const { query } = mergedQueryFor(input);
+    const { query } = mergedQueryFor(input, true);
     if (!input.datasetId) return input.layer ? { collectionId: input.layer, query } : null;
     const dataset = datasets[input.datasetId];
     if (!dataset)

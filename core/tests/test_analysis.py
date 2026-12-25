@@ -390,7 +390,9 @@ def test_invalid_filters_are_422(env):
         {"geomIntersects": {"type": "Rien"}},
     ):
         assert _post(env, {"tool": "centroid", **extra}).status_code == 422, extra
-    ok = {"id__in": ",".join(map(str, range(100_000, 101_000)))}  # 7 000 caractères
+    ok = {
+        "id__in": ",".join(map(str, [1, 2, 3, *range(100_000, 100_997)]))
+    }  # près de 7 000 caractères
     assert _ids(_post(env, {"tool": "centroid", "filters": ok})) == {1, 2, 3}
 
 
@@ -452,6 +454,21 @@ def test_unreadable_collection_is_404(env):
         client.post("/v1/collections/inconnue/analysis", json={"tool": "centroid"}).status_code
         == 404
     )
+
+
+def test_analysis_shares_the_tenant_slots_with_aggregates(env, monkeypatch):
+    from app.analytics import aggregate as agg
+
+    _seed(env)
+    monkeypatch.setattr(agg, "_TENANT_SLOTS", 1)
+    monkeypatch.setattr(agg, "_SLOT_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(agg, "_slots", {})
+    assert _post(env, {"tool": "centroid"}).status_code == 200  # crée la file du tenant
+    (slot,) = agg._slots.values()
+    with slot:
+        r = _post(env, {"tool": "centroid"})
+    assert r.status_code == 429 and r.headers["retry-after"] == "5"
+    assert _post(env, {"tool": "centroid"}).status_code == 200  # créneau rendu
 
 
 # --- bornes ------------------------------------------------------------------------------------------
@@ -585,6 +602,24 @@ def test_output_collection_creates_a_writable_collection_with_rows(
             {"i": out["collectionId"]},
         ).scalar()
         assert audit == 1
+        # borne de durée propre à la voie synchrone, bien en deçà des 6 h d'un run
+        monkeypatch.setattr(analysis, "COLLECTION_TIMEOUT_S", 1e-6)
+        with pytest.raises(analysis.PipelineRuntimeError, match="durée maximale"):
+            analysis.run_analysis(
+                s,
+                user=user,
+                source=src,
+                other=None,
+                req=analysis.AnalysisRequest(tool="centroid", output="collection", title="Trop"),
+                introspect=introspect_table,
+                masked_source=frozenset(),
+                masked_other=frozenset(),
+                endpoint_url="http://localhost:9000",
+                access_key="x",
+                secret_key="y",
+                base_uri=str(tmp_path),
+                apply_ddl=apply_collection_ddl,
+            )
         # un lecteur sans data.manage ne peut pas créer de collection de sortie
         reader = get_or_create_user(
             s,

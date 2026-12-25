@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.analytics.aggregate import tenant_slot
 from app.auth.dependency import get_current_user
 from app.collections.access import get_collection_for_read
 from app.collections.deps import get_ddl_applier, get_introspector
@@ -66,21 +67,23 @@ def run_collection_analysis(
         if col is not None:
             refuse_if_geo_limited(geo_limits, col.table_name, path="analysis")
     try:
-        return run_analysis(
-            session,
-            user=user,
-            source=source,
-            other=other,
-            req=body,
-            introspect=introspect,
-            masked_source=masked_fields_for(session, user, source),
-            masked_other=masked_fields_for(session, user, other) if other else frozenset(),
-            endpoint_url=get_settings().required("s3_endpoint_url"),
-            access_key=get_settings().required("s3_access_key"),
-            secret_key=get_settings().required("s3_secret_key"),
-            base_uri=base_uri,
-            apply_ddl=apply_ddl,
-        )
+        # Même file par tenant que les agrégats DuckDB (AUD-099) : au-delà, 429 réessayable.
+        with tenant_slot(user.tenant_id):
+            return run_analysis(
+                session,
+                user=user,
+                source=source,
+                other=other,
+                req=body,
+                introspect=introspect,
+                masked_source=masked_fields_for(session, user, source),
+                masked_other=masked_fields_for(session, user, other) if other else frozenset(),
+                endpoint_url=get_settings().required("s3_endpoint_url"),
+                access_key=get_settings().required("s3_access_key"),
+                secret_key=get_settings().required("s3_secret_key"),
+                base_uri=base_uri,
+                apply_ddl=apply_ddl,
+            )
     except AnalysisError as exc:
         raise _error("analysis", "invalid_analysis", str(exc)) from exc
     except PipelineRuntimeError as exc:

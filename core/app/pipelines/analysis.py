@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.analytics.aggregate import UnknownAggregateField, inline_where
+from app.analytics.aggregate import MAX_FILTER_LENGTH, UnknownAggregateField, inline_where
 from app.audit.writer import write_audit
 from app.auth.dependency import is_raster_enabled, is_routing_enabled
 from app.collections.introspection import (
@@ -47,6 +47,8 @@ from app.settings import get_settings
 from app.users.models import User
 
 EPHEMERAL_MAX_FEATURES = 5000
+# Sortie collection : exécutée dans la requête HTTP, donc loin des 6 h d'un run de pipeline.
+COLLECTION_TIMEOUT_S = 300
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,58}$")
 _JS_MAX_INT = 2**53 - 1
 _RESERVED_COLUMNS = {"id", "tenant_id", "geom", "geometry"}
@@ -484,9 +486,6 @@ def tool_catalog() -> list[dict[str, Any]]:
 # --- exécution ----------------------------------------------------------------------------------------
 
 
-MAX_FILTER_LENGTH = 65_536
-
-
 class AnalysisRequest(InputModel):
     tool: str
     params: dict[str, Any] = Field(default_factory=dict)
@@ -746,6 +745,7 @@ def run_analysis(
             access_key=access_key,
             secret_key=secret_key,
             base_uri=base_uri,
+            max_seconds=COLLECTION_TIMEOUT_S,
         )
         written = next(s.rowCount for s in stats if s.op == "writer.collection")
         session.execute(

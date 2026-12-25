@@ -333,6 +333,36 @@ describe("carte reliée", () => {
     expect(screen.getByText(/7/)).toBeInTheDocument();
   });
 
+  test("réglage modifié après l'aperçu : l'enregistrement attend une nouvelle exécution", async () => {
+    const h = await renderLinked();
+    chooseBuffer();
+    fireEvent.change(screen.getByLabelText("Collection analysée"), { target: { value: "c1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Exécuter" }));
+    await h.answer(0, 1);
+    fireEvent.change(screen.getByLabelText("Titre de la collection de sortie"), {
+      target: { value: "Zones" },
+    });
+    const save = screen.getByRole("button", { name: /Enregistrer/ });
+    expect(save).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/Distance/), { target: { value: "900" } });
+    expect(save).toBeDisabled();
+    expect(screen.getByText(/Les réglages ont changé/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Exécuter" }));
+    await h.answer(1, 1);
+    expect(save).toBeEnabled();
+  });
+
+  test("le démontage retire de la carte le résultat affiché", async () => {
+    const h = await renderLinked();
+    chooseBuffer();
+    h.select(["1"]);
+    await h.wait();
+    await h.answer(0, 1);
+    h.cleared.mockClear();
+    h.view.unmount();
+    expect(h.cleared).toHaveBeenCalledTimes(1);
+  });
+
   test("le démontage annule la requête et n'émet rien", async () => {
     const h = await renderLinked();
     chooseBuffer();
@@ -342,5 +372,6 @@ describe("carte reliée", () => {
     expect(h.calls[0].signal.aborted).toBe(true);
     await h.answer(0, 1);
     expect(h.shown).not.toHaveBeenCalled();
+    expect(h.cleared).not.toHaveBeenCalled();
   });
 });
