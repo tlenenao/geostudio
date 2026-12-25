@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Runner GitHub : son service `outbound-proxy` écoute parfois sur 127.0.0.2:443, ce qui refuse
 # 0.0.0.0:443 à Traefik (runs 51739174302 et 51789647071). Les parcours visent https://localhost :
-# la boucle locale suffit. Ajouté à COMPOSE_FILE par scripts/ci/nightly-journeys.sh.
+# la boucle locale suffit. Ajouté à COMPOSE_FILE par
+# scripts/ci/nightly-journeys.sh et scripts/ci/try-five-minutes.sh.
 services:
   traefik:
     ports: !override

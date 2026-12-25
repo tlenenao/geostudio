@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-25
+
+### Breaking
+
+- **Error codes are an open list**: `code` in error responses is now published with `x-extensible-enum` instead of a
+  closed `enum`. The values are unchanged; a client must accept a code it does not know.
+- **French communes import moved to preview**: `POST /v1/referentiels/communes` leaves the stable contract
+  (`x-stability-level: alpha`). It works as before, but may change in a minor version.
+
+### Changed
+
+- **Published apps display faster**: 2.2 s instead of 3.9 s on slow 4G (measured in CI). Small files are grouped, and a
+  text-only app no longer downloads the data widgets.
+
 ### Fixed
 
 - **Administrators locked out (403 `second_factor_required`)**: the realm now sets how long the one-time code
@@ -1822,7 +1836,8 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.2
 [0.6.1]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.1
 [0.6.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.0
 [0.2.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.2.0
