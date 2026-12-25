@@ -164,15 +164,15 @@ def _post(env, body, source="villes"):
 # --- catalogue ---------------------------------------------------------------------------------------
 
 
-def test_catalog_has_8_to_12_tools_each_with_schema_help_and_a_real_pipeline_op():
+def test_catalog_tools_each_have_schema_help_and_a_real_pipeline_op():
     from app.pipelines.ops.contracts import OPERATIONS
 
     tools = analysis.tool_catalog()
-    assert 8 <= len(tools) <= 12
+    assert {"nearest", "density", "cluster"} <= {t["name"] for t in tools}
     for t in tools:
         assert t["help"] and t["label"]
         assert t["paramsSchema"]["type"] == "object"
-    # aucune nouvelle op : chaque outil est une op existante du registre OperationContract
+    # chaque outil est une op du registre OperationContract, jamais du SQL propre à l'analyse
     assert all(tool.op in OPERATIONS for tool in analysis.TOOLS.values())
 
 
@@ -728,6 +728,104 @@ def test_isochrone_tool_returns_one_polygon_per_contour(env, monkeypatch):
         assert _post(env, {"tool": "isochrone", "params": params}).status_code == 422, params
 
 
+# --- plus proche équipement, densité, regroupement -----------------------------------------------------
+
+
+def _props(r):
+    assert r.status_code == 200, r.text
+    return [f["properties"] for f in r.json()["featureCollection"]["features"]]
+
+
+def test_nearest_brings_the_closest_features_of_the_other_dataset(env):
+    _seed(env)
+    zones = env[-1]["zones"]
+    body = {"tool": "nearest", "otherCollectionId": zones, "params": {"maxDistance": 5000}}
+    rows = {p["id"]: p for p in _props(_post(env, body))}
+    assert (rows[1]["near_nom"], rows[1]["nearest_distance"], rows[1]["nearest_rank"]) == (
+        "Z1",
+        0,
+        1,
+    )
+    assert (rows[2]["near_nom"], rows[2]["nearest_distance"]) == (None, None) and len(rows) == 3
+    # combiné au filtre : une seule entité analysée
+    assert _ids(_post(env, {**body, "filters": {"id": "2"}})) == {2}
+    for bad in (
+        {**body, "params": {"count": 0}},
+        {**body, "params": {"maxDistance": 1e9}},
+        {"tool": "nearest"},
+    ):
+        assert _post(env, bad).status_code == 422, bad
+
+
+def test_nearest_never_brings_a_masked_field_of_the_other_dataset(env, monkeypatch):
+    _seed(env)
+    monkeypatch.setattr(
+        "app.pipelines.analysis_routes.masked_fields_for", lambda *a, **k: frozenset({"nom"})
+    )
+    monkeypatch.setattr(runtime, "_masked_fields", lambda *a, **k: frozenset({"nom"}))
+    rows = _props(_post(env, {"tool": "nearest", "otherCollectionId": env[-1]["zones"]}))
+    assert rows and all("near_nom" not in p for p in rows)
+
+
+def test_density_counts_the_features_of_each_hexagon(env):
+    _app, _c, tmp_path, tenant_id, cols = env
+    rows = [_ville(1, "R", 1, 2, 48), _ville(2, "R", 1, 2.001, 48), _ville(3, "R", 1, 5, 48)]
+    _write_partition(tmp_path, tenant_id=tenant_id, collection_id=cols["villes"], rows=rows)
+    r = _post(env, {"tool": "density", "params": {"resolution": 4}})
+    rows = _props(r)
+    assert sorted(p["count"] for p in rows) == [1, 2]
+    assert all(set(p) == {"h3Cell", "count"} for p in rows)
+    # identifiant sur 64 bits : en texte, un nombre JSON perdrait ses derniers chiffres
+    assert all(isinstance(p["h3Cell"], str) and int(p["h3Cell"]) > 2**53 for p in rows)
+    assert {f["geometry"]["type"] for f in r.json()["featureCollection"]["features"]} == {"Polygon"}
+    for resolution in (3, 11):
+        body = {"tool": "density", "params": {"resolution": resolution}}
+        assert _post(env, body).status_code == 422
+
+
+def test_density_of_a_projected_source_gives_the_same_cells(env, monkeypatch):
+    _app, _c, tmp_path, tenant_id, cols = env
+    rows = [_ville(i, "R", i, 2 + i * 0.3, 48) for i in range(4)]
+    _write_partition(tmp_path, tenant_id=tenant_id, collection_id=cols["villes"], rows=rows)
+    want = {p["h3Cell"]: p["count"] for p in _props(_post(env, {"tool": "density"}))}
+    gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326").to_crs(2154)
+    projected = [{**row, "geometry": g} for row, g in zip(rows, gdf.geometry, strict=True)]
+    _write_partition(tmp_path, tenant_id=tenant_id, collection_id=cols["villes"], rows=projected)
+    monkeypatch.setitem(INFOS, "villes", dataclasses.replace(VILLES, srid=2154))
+    assert len(want) == 4
+    assert {p["h3Cell"]: p["count"] for p in _props(_post(env, {"tool": "density"}))} == want
+
+
+def test_density_ignores_features_without_geometry(env):
+    _app, _c, tmp_path, tenant_id, cols = env
+    rows = [_ville(1, "R", 1, 2, 48), {**_ville(2, "R", 1, 2, 48), "geometry": None}]
+    _write_partition(tmp_path, tenant_id=tenant_id, collection_id=cols["villes"], rows=rows)
+    assert [p["count"] for p in _props(_post(env, {"tool": "density"}))] == [1]
+
+
+def test_density_accepts_a_source_that_already_has_a_count_field(env, monkeypatch):
+    """Les champs de la source ne sont pas gardés : aucun conflit avec `count`."""
+    _seed(env)
+    info = dataclasses.replace(
+        VILLES, columns=[*VILLES.columns, ColumnInfo(name="count", type="integer", required=False)]
+    )
+    monkeypatch.setitem(INFOS, "villes", info)
+    monkeypatch.setattr(
+        runtime,
+        "_table_info_for_collection",
+        lambda session, table: dataclasses.replace(VILLES, table_name=table),
+    )
+    assert _post(env, {"tool": "density"}).status_code == 200
+    assert _post(env, {"tool": "nearest"}).status_code == 422
+
+
+def test_cluster_labels_close_features(env):
+    _seed(env)
+    body = {"tool": "cluster", "params": {"distance": 20_000, "minPoints": 2}}
+    assert {p["id"]: p["cluster_id"] for p in _props(_post(env, body))} == {1: 1, 2: None, 3: 1}
+    assert _post(env, {"tool": "cluster"}).status_code == 422  # distance obligatoire
+
+
 @pytest.mark.postgis
 @pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_join_attributes_and_isochrone_write_an_output_collection(pg_engine, monkeypatch, tmp_path):
@@ -863,6 +961,36 @@ def test_join_attributes_and_isochrone_write_an_output_collection(pg_engine, mon
             (10, 5.0, "ok", "ST_MultiPolygon"),
             (10, 10.0, "ok", "ST_MultiPolygon"),
         ]
+        out = {
+            tool: run(
+                analysis.AnalysisRequest(
+                    tool=tool,
+                    params=params,
+                    otherCollectionId=other.id if other else None,
+                    output="collection",
+                    title=tool,
+                ),
+                other=other,
+            )
+            for tool, params, other in (
+                ("nearest", {}, zones),
+                ("density", {"resolution": 4}, None),
+                ("cluster", {"distance": 1_000_000, "minPoints": 2}, None),
+            )
+        }
+        rows = s.execute(
+            text(
+                f"SELECT pop, near_nom, nearest_distance, nearest_rank FROM {out['nearest']} ORDER BY pop"
+            )
+        ).all()
+        assert [tuple(r) for r in rows] == [(5, None, None, None), (10, "Z1", 0.0, 1)]
+        rows = s.execute(
+            text(f"""SELECT "h3Cell", count, ST_GeometryType(geom) FROM {out["density"]}""")
+        ).all()
+        assert len({r[0] for r in rows}) == 2 and min(r[0] for r in rows) > 2**53
+        assert {tuple(r[1:]) for r in rows} == {(1, "ST_MultiPolygon")}
+        rows = s.execute(text(f"SELECT pop, cluster_id FROM {out['cluster']} ORDER BY pop")).all()
+        assert [tuple(r) for r in rows] == [(5, 1), (10, 1)]
     with pg_engine.begin() as conn:
         for (t,) in conn.execute(text("SELECT table_name FROM collections")).all():
             conn.execute(text(f"DROP TABLE IF EXISTS {t}"))
