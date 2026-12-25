@@ -16,3 +16,6 @@ docker-compose.digests.yml
 docker-compose.pitr-digests.yml
 .upgrade-in-progress
 /site/
+
+# Caches Python hors de core/ (scripts, sondes d’audit)
+__pycache__/
