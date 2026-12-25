@@ -2,6 +2,23 @@
 
 > Fichier **généré** par `scripts/release/api_changelog.py` (oasdiff) — ne pas l'éditer ; le job CI `api-breaking` échoue s'il est périmé. Une section par version publiée, de la plus récente à la plus ancienne ; les routes `x-experimental` y figurent aussi (hors contrat, ADR 0030).
 
+## v0.6.2 (depuis v0.6.1)
+
+### API Changes
+
+#### POST /v1/referentiels/communes
+- :warning: endpoint stability level decreased from `stable` to `alpha`
+
+
+#### GET /v1/share-links/{token}
+-  added the required property `tenantId` to the response with the `200` status
+
+
+
+
+### Info
+-  the API version changed from `0.6.1` to `0.6.2`
+
 ## v0.6.1 (depuis v0.6.0)
 
 ### API Changes

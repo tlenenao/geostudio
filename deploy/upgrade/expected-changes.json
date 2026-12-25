@@ -4,6 +4,7 @@
       "version": [
         "v0.6.0",
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
@@ -12,6 +13,7 @@
       "version": [
         "v0.6.0",
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
@@ -20,6 +22,7 @@
       "version": [
         "v0.6.0",
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
@@ -28,6 +31,7 @@
       "version": [
         "v0.6.0",
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "S02 : la montée crée le client de service geostudio-automation (compte de service, portées par défaut, rôles) avant la sauvegarde"
@@ -35,6 +39,7 @@
     "component_config": {
       "version": [
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "Keycloak 26.8.2 -> 26.8.4 : keycloak-move-db.sh migre le schéma de l'ancienne copie laissée dans `gis` avant de l'exporter ; la copie active est dans la base `keycloak`"
@@ -42,6 +47,7 @@
     "databasechangelog": {
       "version": [
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "Keycloak 26.8.2 -> 26.8.4 : keycloak-move-db.sh migre le schéma de l'ancienne copie laissée dans `gis` avant de l'exporter ; la copie active est dans la base `keycloak`"
@@ -49,6 +55,7 @@
     "migration_model": {
       "version": [
         "v0.6.1",
+        "v0.6.2",
         "edge"
       ],
       "reason": "Keycloak 26.8.2 -> 26.8.4 : keycloak-move-db.sh migre le schéma de l'ancienne copie laissée dans `gis` avant de l'exporter ; la copie active est dans la base `keycloak`"

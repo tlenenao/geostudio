@@ -22,8 +22,9 @@ python3 "$REPO/scripts/ci/alert-sink.py" "$OUT/alerts.jsonl" 18099 &
 trap 'kill $! 2>/dev/null || true; docker rm -f cold-caddy >/dev/null 2>&1 || true' EXIT
 # Grafana (conteneur) joint le puits de l'hôte par la passerelle du pont Docker par défaut.
 GW="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')"
-docker run -d --name cold-caddy --network host caddy:2.11.9 \
-  caddy reverse-proxy --from "$HOST" --to 127.0.0.1:8080 --internal-certs >/dev/null
+# `bind` : un service du runner GitHub tient parfois 127.0.0.2:443, qui interdit 0.0.0.0:443.
+printf '%s {\n  bind 127.0.0.1\n  tls internal\n  reverse_proxy 127.0.0.1:8080\n}\n' "$HOST" > "$OUT/Caddyfile"
+docker run -d --name cold-caddy --network host -v "$OUT/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9 >/dev/null
 
 cd "$DIR"
 INSTALL_YES=1 INSTALL_INGRESS=proxy INSTALL_HTTP_BIND=127.0.0.1:8080 \
