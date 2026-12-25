@@ -26,6 +26,7 @@ import { t } from "../../i18n";
 import { DataError } from "./DataError";
 import type { MapLayer } from "../../api/types";
 import { trackExportTask } from "../../shell/exportReady";
+import { capSelection } from "../../map/mapSelection";
 import { SampleBadge } from "./SampleBadge";
 import { useMapDataVersion } from "./useMapDataVersion";
 import "../../i18n/domains/widgets";
@@ -68,7 +69,7 @@ export function registerMapWidget(): void {
         default: "",
       },
     ],
-    events: ["extentChanged", "itemSelected"],
+    events: ["extentChanged", "itemSelected", "selectionChanged"],
     actions: ["flyTo", "highlight", "setBasemap"],
     // Panneau d'édition (symbologie, popups, couches) hors du chunk du runtime : ~200 Ko.
     PropsPanel: (p) => (
@@ -117,6 +118,7 @@ export function registerMapWidget(): void {
       useBusAction(ctx.bus, ctx.widgetId, "highlight", (payload) => {
         handle.current?.highlight(geometryFromPayload(payload));
       });
+      const [selectedIds, setSelectedIds] = useState<string[]>([]);
       const url = ctx.data?.url;
       const records = ctx.data?.records;
       const dataSourceId = String(props.dataSourceId ?? "");
@@ -194,6 +196,26 @@ export function registerMapWidget(): void {
             pkColumn: ctx.data?.pkColumn,
           } as MapLayer)
         : null;
+      const { collectionId, pkColumn } = ctx.data ?? {};
+      const selection =
+        overlay && collectionId && pkColumn && ctx.mode !== "edit"
+          ? {
+              layerId: overlay.id,
+              pkColumn,
+              ids: selectedIds,
+              onChange: (next: string[]) => {
+                const { ids, truncated } = capSelection(next);
+                setSelectedIds(ids);
+                ctx.bus?.emit(ctx.widgetId ?? "", "selectionChanged", {
+                  collectionId,
+                  pkColumn,
+                  ids,
+                  count: ids.length,
+                  truncated,
+                });
+              },
+            }
+          : undefined;
       if (mapItemId && mapItem.isError) {
         return (
           <p role="alert" className="text-xs text-danger">
@@ -241,6 +263,7 @@ export function registerMapWidget(): void {
                 ctx: analyticsCtx,
               }}
               themeColors={ctx.theme?.colors}
+              selection={selection}
               interactiveTools={ctx.mode !== "edit"}
               // F07 : sur écran tactile, la carte d'un tableau de bord ne capture plus le défilement.
               cooperativeGestures={ctx.mode !== "edit" && coarsePointer()}
@@ -253,10 +276,10 @@ export function registerMapWidget(): void {
                 ctx.bus?.emit(ctx.widgetId ?? "", "extentChanged", v);
                 setExtent(v.bbox);
               }}
-              onFeatureClick={(record) => {
+              onFeatureClick={(record, { additive }) => {
+                if (additive) return; // compose la sélection, sans changer l'entité courante
                 ctx.bus?.emit(ctx.widgetId ?? "", "itemSelected", record);
                 const datasetId = ctx.data?.datasetId;
-                const pkColumn = ctx.data?.pkColumn;
                 if (datasetId && pkColumn)
                   setCrossFilter(
                     datasetId,

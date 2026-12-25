@@ -790,6 +790,10 @@
         {
           "name": "itemSelected",
           "payload": null
+        },
+        {
+          "name": "selectionChanged",
+          "payload": null
         }
       ],
       "actions": [

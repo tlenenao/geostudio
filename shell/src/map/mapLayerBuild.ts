@@ -344,7 +344,7 @@ export function addDotLayer(
 
 export function makeFeatureClickHandler(
   pkColumn: string | undefined,
-  onFeatureClick: (record: DataRecord) => void,
+  onFeatureClick: (record: DataRecord, opts: { additive: boolean }) => void,
   // Toujours appelé : c'est `handlePopup` (côté React, qui relit la config à
   // chaque rendu) qui décide si la couche a encore un popup — le handler ne
   // capture donc plus `layer.popup`, et une modification du popup n'oblige
@@ -370,9 +370,11 @@ export function makeFeatureClickHandler(
     // Le popup s'ouvre même sans identité utilisable : les attributs sont là,
     // c'est la seule chose dont il a besoin — mais on transmet quand même
     // l'id résolu, dont dépend maintenant aussi le popup (pièces jointes).
-    onPopup(properties, e.lngLat, id);
+    // Maj+clic compose une sélection : pas de popup à chaque ajout.
+    const additive = Boolean(e.originalEvent?.shiftKey);
+    if (!additive) onPopup(properties, e.lngLat, id);
     if (id == null) return;
-    onFeatureClick({ id, properties, geometry: f.geometry });
+    onFeatureClick({ id, properties, geometry: f.geometry }, { additive });
   };
 }
 
