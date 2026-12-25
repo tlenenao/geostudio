@@ -385,6 +385,7 @@ def test_invalid_filters_are_422(env):
         {"filters": {"tenant_id": "1"}},
         {"filters": {'id" OR 1=1 --': "1"}},
         {"filters": {"id": "abc"}},
+        {"filters": {"region": "a\x00b"}},
         {"filters": {"id__in": ",".join(map(str, range(1001)))}},
         {"geomIntersects": {"type": "Rien"}},
     ):
@@ -412,6 +413,13 @@ def test_pipeline_is_unchanged_without_filter():
     assert [n.id for n in payload.nodes] == ["r1", "t1", "w0"]
     payload, _ = analysis._payload(analysis.TOOLS["centroid"], {}, req, where="true", **kw)
     assert [n.id for n in payload.nodes] == ["r1", "f1", "t1", "w0"]
+
+
+def test_a_non_finite_bbox_is_refused():
+    from app.analytics.aggregate import UnknownAggregateField, inline_where
+
+    with pytest.raises(UnknownAggregateField, match="finite"):
+        inline_where(VILLES, filters={}, bbox=(float("nan"), 0, 1, 1))
 
 
 def test_spatial_filters_are_wgs84_whatever_the_collection_crs():

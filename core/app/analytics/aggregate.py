@@ -519,6 +519,8 @@ def inline_where(
     Lève UnknownAggregateField ; None = aucun filtre."""
     request = AggregateRequestBody(filters=filters, bbox=bbox, geomIntersects=geom_intersects)
     _validate_fields(request, table_info)
+    if bbox is not None and not all(map(math.isfinite, bbox)):
+        raise UnknownAggregateField("bbox", "bbox must be finite")
     for name, value in filters.items():
         if name.endswith("__in") and len(split_in_values(value)) > MAX_IN_VALUES:
             raise UnknownAggregateField(f"filters.{name}", f"at most {MAX_IN_VALUES} values")

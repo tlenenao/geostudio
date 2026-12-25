@@ -12,8 +12,9 @@ def test_no_experimental_op_in_1_0():
 def test_raw_catalog_size_is_measured():
     # 150 à la base du couloir − 11 supprimées ; + 3 rétablies (E05 : terrain, rééchantillonnage,
     # vectorisation raster) + 1 (E05 : MNT par triangulation GEOS, transform.demGenerator)
-    # + transform.subPipeline (DATA-20, P13).
-    assert len(contracts.OPERATIONS) == 145
+    # + transform.subPipeline (DATA-20, P13)
+    # + transform.nearest et transform.cluster (analyse spatiale liée à la carte).
+    assert len(contracts.OPERATIONS) == 147
 
 
 def test_essentials_exist_cover_each_kind_and_are_flagged():
