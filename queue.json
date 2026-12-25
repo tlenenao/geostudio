@@ -23,7 +23,7 @@
   ],
   "jobs": [
     {
-      "attempts": 1,
+      "attempts": 2,
       "created": 1798144705.561092,
       "id": "audit:sdk:correctness",
       "params": {
@@ -35,7 +35,7 @@
       "type": "audit_module"
     },
     {
-      "attempts": 1,
+      "attempts": 2,
       "created": 1798159402.165399,
       "id": "audit:desktop-etl:correctness",
       "params": {

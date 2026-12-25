@@ -2,7 +2,7 @@
   "blocks": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "reason": "bad_response",
-      "until": 1798159702.162269
+      "until": 1798184596.3469775
     },
     "gemini/gemini-3.1-flash-lite": {
       "reason": "timeout",
@@ -13,16 +13,16 @@
       "until": 1798159503.7183847
     },
     "gemini/gemini-3.8-flash": {
-      "reason": "server",
-      "until": 1798159675.313748
+      "reason": "timeout",
+      "until": 1798184555.0090215
     },
     "groq/openai/gpt-oss-120b": {
       "reason": "auth",
-      "until": 1798145325.994696
+      "until": 1798205896.4479094
     },
     "groq/openai/gpt-oss-20b": {
       "reason": "auth",
-      "until": 1798145326.012229
+      "until": 1798205896.5032153
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
       "reason": "gone",
