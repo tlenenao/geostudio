@@ -5,6 +5,12 @@ import { registerMessages } from "../index";
 
 export const widgets = {
   // NumberField
+  "datasetDownload.geojsonButton": "Télécharger GeoJSON",
+  "datasetDownload.csvButton": "Télécharger CSV",
+  "datasetDownload.geojsonTruncated":
+    "Le GeoJSON ne contient que les {count} premières entités sur {total}.",
+  "datasetDownload.tooLarge":
+    "Jeu de données trop volumineux pour l'export CSV navigateur — export serveur à venir (SP-15).",
   "numberField.increase": "Augmenter",
   "numberField.decrease": "Diminuer",
 

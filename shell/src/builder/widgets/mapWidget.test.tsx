@@ -8,6 +8,7 @@ import type { WidgetContext } from "../registry";
 import type { DataSourceState, ItemClient, MapConfig, Theme } from "../../api/types";
 import { _resetRegistry, getWidget } from "../registry";
 import { registerBuiltinWidgets } from "./index";
+import { MapWidgetPanel } from "./mapWidgetPanel";
 import { ActionBus } from "../ActionBus";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
 import { AnalyticsContextProvider, useAnalyticsContext } from "../AnalyticsContext";
@@ -166,7 +167,7 @@ function renderPropsPanel({
   theme?: Theme;
   clientOverrides?: Partial<ItemClient>;
 }) {
-  const Panel = getWidget("map")!.PropsPanel;
+  const Panel = MapWidgetPanel;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -206,6 +207,13 @@ function lastMapConfig(): MapConfig {
 
 test("registers with a 6x6 default size", () => {
   expect(getWidget("map")!.defaultSize).toEqual({ w: 6, h: 6 });
+});
+
+test("le registre charge le panneau d'édition à la demande", async () => {
+  const Panel = getWidget("map")!.PropsPanel;
+  render(withClient(<Panel props={{ dataSourceId: "" }} dataSources={[]} onChange={vi.fn()} />));
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  expect(await screen.findByLabelText("Palette")).toBeInTheDocument();
 });
 
 test("PropsPanel mounts MapSymbologyEditor with theme from props", () => {
@@ -448,7 +456,7 @@ test("Component lit props.center/props.zoom pour la vue par défaut au lieu du l
 test("recompute works for a plain collection-backed source (no datasetId), via dataSource.layer", async () => {
   const queryDataSource = vi.fn().mockResolvedValue([{ id: "", properties: { min: 0, max: 100 } }]);
   const onChange = vi.fn();
-  const Panel = getWidget("map")!.PropsPanel;
+  const Panel = MapWidgetPanel;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>

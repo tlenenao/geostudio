@@ -2,6 +2,12 @@
 import type { widgets } from "../domains/widgets";
 
 export const widgetsEn: Record<keyof typeof widgets, string> = {
+  "datasetDownload.geojsonButton": "Download GeoJSON",
+  "datasetDownload.csvButton": "Download CSV",
+  "datasetDownload.geojsonTruncated":
+    "The GeoJSON only contains the first {count} features out of {total}.",
+  "datasetDownload.tooLarge":
+    "Dataset too large for browser CSV export — server-side export coming soon (SP-15).",
   "numberField.increase": "Increase",
   "numberField.decrease": "Decrease",
 

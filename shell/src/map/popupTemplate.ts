@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { evaluateExpression, type ExprContext } from "../builder/expr";
-import { renderMarkdownWithValues } from "../builder/widgets/sanitizeMarkdown";
 
 // Le gabarit de popup (SP-24 §3.5) est du markdown où chaque ${expression} est
 // évaluée en CEL. C'est la SECONDE syntaxe d'expression du dépôt, à côté du
@@ -12,7 +11,7 @@ import { renderMarkdownWithValues } from "../builder/widgets/sanitizeMarkdown";
 // contient elle-même un "}" entre guillemets :
 //  - un placeholder mal formé ou une expression invalide ne lève jamais ;
 //  - une valeur de propriété n'est JAMAIS du markdown (AUD-050) :
-//    renderPopupTemplate interpole des jetons opaques, rend le markdown du
+//    renderPopupTemplate (popupContent.ts) interpole des jetons opaques, rend le markdown du
 //    seul gabarit d'auteur, puis remplace chaque jeton par la valeur échappée
 //    en HTML ; DOMPurify passe en dernier (un lien d'auteur
 //    [voir](${record.url}) reste fonctionnel, son schéma reste filtré).
@@ -104,13 +103,4 @@ export function interpolatePopupTemplate(
     i = close + 1;
   }
   return out;
-}
-
-export function renderPopupTemplate(template: string, ctx: ExprContext): string {
-  const values: string[] = [];
-  const markdown = interpolatePopupTemplate(template, ctx, (v) => {
-    values.push(v);
-    return `gspv${values.length - 1}x`;
-  });
-  return renderMarkdownWithValues(markdown, values);
 }

@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { CollectionSchemaField, PopupConfig } from "../api/types";
 import type { ExprContext } from "../builder/expr";
-import { renderPopupTemplate, stringifyObject } from "./popupTemplate";
+import { renderMarkdownWithValues } from "../builder/widgets/sanitizeMarkdown";
+import { interpolatePopupTemplate, stringifyObject } from "./popupTemplate";
 import { formatFieldValue } from "../builder/fieldFormat";
 
 export type PopupRow = { label: string; value: string };
 export type PopupContent = { title: string | null; rows: PopupRow[]; html: string | null };
 
 const EMPTY = "—";
+
+// Ici et non dans popupTemplate.ts : l'interpolation seule (étiquettes, fiches) ne tire pas marked.
+export function renderPopupTemplate(template: string, ctx: ExprContext): string {
+  const values: string[] = [];
+  const markdown = interpolatePopupTemplate(template, ctx, (v) => {
+    values.push(v);
+    return `gspv${values.length - 1}x`;
+  });
+  return renderMarkdownWithValues(markdown, values);
+}
 
 // Résolution d'un PopupConfig contre les propriétés de l'entité cliquée.
 // Deux modes exclusifs : gabarit (s'il est non vide) ou liste de champs.

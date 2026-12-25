@@ -132,7 +132,7 @@ export default tseslint.config(
         {
           selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
           message:
-            "dangerouslySetInnerHTML interdit hors richSection.tsx — passer par sanitizeMarkdown() d'abord.",
+            "dangerouslySetInnerHTML interdit hors MarkdownView.tsx — passer par sanitizeMarkdown() d'abord.",
         },
         {
           // AUD-115 : locale et fuseau ne se nomment que dans lib/format.ts.
@@ -175,7 +175,7 @@ export default tseslint.config(
         {
           selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
           message:
-            "dangerouslySetInnerHTML interdit hors richSection.tsx — passer par sanitizeMarkdown() d'abord.",
+            "dangerouslySetInnerHTML interdit hors MarkdownView.tsx — passer par sanitizeMarkdown() d'abord.",
         },
       ],
     },
@@ -184,7 +184,7 @@ export default tseslint.config(
     // Deux consommateurs légitimes de sanitizeMarkdown() : le widget
     // RichSection et le popup de carte (SP-24). Tout autre fichier reste
     // interdit par la règle no-restricted-syntax ci-dessus.
-    files: ["src/builder/widgets/richSection.tsx", "src/map/MapPopup.tsx"],
+    files: ["src/builder/widgets/MarkdownView.tsx", "src/map/MapPopup.tsx"],
     rules: { "no-restricted-syntax": "off" },
   },
   {

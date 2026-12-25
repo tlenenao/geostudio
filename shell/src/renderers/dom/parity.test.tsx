@@ -42,6 +42,8 @@ const manifests: Record<string, DomManifest> = Object.fromEntries(
   Object.entries(CAPS).map(([id, c]) => [id, { ...c, id, runtime: { kind: "builtin" } }]),
 );
 registerBuiltinWidgets();
+// Morceaux différés déjà chargés : la parité ne dépend pas de la vitesse de la machine.
+await Promise.all([import("../../map/MapView"), import("../../builder/widgets/MarkdownView")]);
 // La case Radix mesure sa taille ; jsdom n'a pas ResizeObserver (stub local, piège 10).
 vi.stubGlobal(
   "ResizeObserver",

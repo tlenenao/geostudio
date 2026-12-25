@@ -12,7 +12,7 @@ import type { MapLayer } from "../api/types";
 import { decodeAnalyticsContext, encodeAnalyticsContext } from "../lib/analyticsContextUrl";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExampleWidgets } from "../builder/examples";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useCreateBookmark, useMe } from "../api/hooks";
 import { holdsAnyPrivilege } from "../auth/holdsAnyPrivilege";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
@@ -23,9 +23,7 @@ import { Dialog } from "../ui/kit/Dialog";
 import { Input } from "../ui/kit/Input";
 import { useIsExportRender } from "../shell/useIsExportRender";
 import { useExportReadiness } from "../shell/exportReady";
-import { AtlasPages } from "../builder/print/AtlasPages";
 import { ExportPanel } from "../builder/print/ExportPanel";
-import { ReaderCopilotDrawer } from "../builder/copilot/ReaderCopilotDrawer";
 import { RuntimeHeader } from "./appRuntime/RuntimeHeader";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
@@ -34,6 +32,16 @@ import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
 import "../i18n/domains/exportPrint";
 import { qk } from "../api/queryKeys";
+
+// Hors du premier affichage : rendu d'impression et copilote, chargés s'ils servent.
+const AtlasPages = lazy(() =>
+  import("../builder/print/AtlasPages").then((m) => ({ default: m.AtlasPages })),
+);
+const ReaderCopilotDrawer = lazy(() =>
+  import("../builder/copilot/ReaderCopilotDrawer").then((m) => ({
+    default: m.ReaderCopilotDrawer,
+  })),
+);
 
 registerBuiltinWidgets();
 await registerExampleWidgets();
@@ -231,11 +239,13 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   // la vue" button keeps its own independent gate.
   if (atlasMode && query.data.printLayout?.atlas) {
     return (
-      <AtlasPages
-        atlas={query.data.printLayout.atlas}
-        dataSources={query.data.dataSources}
-        {...(exportEntityId ? { entityId: exportEntityId } : {})}
-      />
+      <Suspense fallback={<LoadingState />}>
+        <AtlasPages
+          atlas={query.data.printLayout.atlas}
+          dataSources={query.data.dataSources}
+          {...(exportEntityId ? { entityId: exportEntityId } : {})}
+        />
+      </Suspense>
     );
   }
   const showActionBar =
@@ -315,12 +325,14 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
         />
       )}
       {copilotEnabled && (
-        <ReaderCopilotDrawer
-          open={askOpen}
-          onOpenChange={setAskOpen}
-          itemId={pk}
-          config={query.data}
-        />
+        <Suspense fallback={null}>
+          <ReaderCopilotDrawer
+            open={askOpen}
+            onOpenChange={setAskOpen}
+            itemId={pk}
+            config={query.data}
+          />
+        </Suspense>
       )}
       <Dialog
         open={saveDialogOpen}

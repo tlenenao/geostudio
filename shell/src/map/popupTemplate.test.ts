@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, vi } from "vitest";
-import { interpolatePopupTemplate, renderPopupTemplate } from "./popupTemplate";
+import { renderPopupTemplate } from "./popupContent";
+import { interpolatePopupTemplate } from "./popupTemplate";
 
 const dom = (html: string) => {
   const div = document.createElement("div");
