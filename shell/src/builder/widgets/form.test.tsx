@@ -453,6 +453,28 @@ test("form renders an enum field as a select with its schema options", () => {
   expect(screen.getByRole("option", { name: "haute" })).toBeInTheDocument();
 });
 
+const SOURCE_KEYS = [
+  "datasource",
+  "table-page",
+  "indicator-exact",
+  "kpi-value",
+  "kpi-reference",
+  "kpi-sparkline",
+  "chart-compare-current",
+  "chart-compare-reference",
+  "datasource-explorer",
+  "analytics-filter-options",
+  "analytics-filter-bounds",
+  "my-entries",
+  "related-records",
+];
+
+function expectSourcesStale(qc: QueryClient) {
+  const stale = (key: string) => qc.getQueryState([key, "s1"])?.isInvalidated;
+  expect(SOURCE_KEYS.filter((k) => !stale(k))).toEqual([]);
+  expect(stale("me")).toBe(false);
+}
+
 function renderConnectedForm({
   fields = visibleFields,
   client: clientOverrides = {},
@@ -472,7 +494,9 @@ function renderConnectedForm({
     ...clientOverrides,
   } as unknown as ItemClient;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
+  // Ce que la page a déjà lu : la source, et les requêtes qui en dérivent (tableau paginé, chiffres
+  // exacts, comparaisons, filtres). Une saisie doit toutes les périmer, pas le reste.
+  for (const key of [...SOURCE_KEYS, "me"]) qc.setQueryData([key, "s1"], []);
   const Form = getWidget("form")!.Component;
   const { container } = render(
     <QueryClientProvider client={qc}>
@@ -491,7 +515,7 @@ function renderConnectedForm({
       </ItemClientProvider>
     </QueryClientProvider>,
   );
-  return { client, invalidateSpy, container };
+  return { client, qc, container };
 }
 
 test("a valid submit calls createFeature with the bound collection and properties", async () => {
@@ -517,7 +541,7 @@ test("a successful submit clears the form, invalidates data sources, and emits s
   const handler = vi.fn();
   bus.register("sink", "log", handler);
   bus.configure([{ id: "m", from: "form1", event: "submitted", to: "sink", action: "log" }]);
-  const { invalidateSpy } = renderConnectedForm({ bus });
+  const { qc } = renderConnectedForm({ bus });
   await userEvent.type(screen.getByLabelText("Titre"), "Fuite d'eau");
   await userEvent.selectOptions(screen.getByLabelText("Gravité"), "haute");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
@@ -526,7 +550,7 @@ test("a successful submit clears the form, invalidates data sources, and emits s
       properties: { titre: "Fuite d'eau", gravite: "haute" },
     }),
   );
-  expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["datasource"] });
+  expectSourcesStale(qc);
   expect(screen.getByLabelText("Titre")).toHaveValue("");
 });
 
@@ -871,7 +895,7 @@ test("Supprimer demande confirmation via ConfirmDialog, appelle deleteFeature, i
     { id: "m", from: "table1", event: "itemSelected", to: "form1", action: "loadRecord" },
   ]);
   const deleteFeature = vi.fn().mockResolvedValue(undefined);
-  const { client, invalidateSpy } = renderConnectedForm({ client: { deleteFeature }, bus });
+  const { client, qc } = renderConnectedForm({ client: { deleteFeature }, bus });
   bus.emit("table1", "itemSelected", {
     id: 7,
     properties: { titre: "Fuite existante", gravite: "moyenne" },
@@ -882,7 +906,7 @@ test("Supprimer demande confirmation via ConfirmDialog, appelle deleteFeature, i
   expect(client.deleteFeature).not.toHaveBeenCalled();
   await userEvent.click(within(dialog).getByRole("button", { name: "Supprimer" }));
   await waitFor(() => expect(client.deleteFeature).toHaveBeenCalledWith("incidents", "7"));
-  expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["datasource"] });
+  expectSourcesStale(qc);
   expect(screen.queryByText(/Modification de l'enregistrement/)).not.toBeInTheDocument();
 });
 

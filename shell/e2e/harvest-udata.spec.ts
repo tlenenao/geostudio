@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const PORTAL = "https://www.data.gouv.fr";
 
@@ -11,9 +12,11 @@ test("un admin déclare une source data.gouv.fr (udata) en copie", async ({ page
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-u",
           type: "udata",
           url: PORTAL,
@@ -24,10 +27,11 @@ test("un admin déclare une source data.gouv.fr (udata) en copie", async ({ page
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({ json: { sources: [] } });
+    await fulfillTyped(route, "/v1/harvest/sources", "get", { sources: [] });
   });
 
   await page.goto("/admin/harvest");

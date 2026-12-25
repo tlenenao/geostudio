@@ -14,5 +14,10 @@ test-results/
 .hypothesis/
 docker-compose.digests.yml
 docker-compose.pitr-digests.yml
+docker-compose.*digests.yml.prev
+docker-compose.*digests.yml.cur
 .upgrade-in-progress
 /site/
+
+# Caches Python hors de core/ (scripts, sondes d’audit)
+__pycache__/

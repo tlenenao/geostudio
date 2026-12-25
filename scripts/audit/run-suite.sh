@@ -57,7 +57,7 @@ preflight() {
 }
 
 run_dir() { # run_dir dossier workers
-  local d="$1" w="$2" targets rc
+  local d="$1" w="$2" targets rc since
   [ -d "shell/e2e/journeys/$d" ] || { echo "$d : dossier absent, ignoré"; return; }
   if [ -n "$SPECS_FILE" ]; then
     targets="$(grep -E "^e2e/journeys/$d/[^/]+\.spec\.ts$" "$SPECS_FILE" | tr '\n' ' ')"
@@ -65,12 +65,17 @@ run_dir() { # run_dir dossier workers
   else
     targets="e2e/journeys/$d"
   fi
+  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   # shellcheck disable=SC2086
   ( cd shell && AUDIT_AUTH=oidc AUDIT_VERIFY="$VERIFY" PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/$d.json" \
       npx playwright test -c playwright.journeys.config.ts $targets --workers="$w" --reporter=list,json \
       --output="$OUT/$d-artifacts" \
       > "$OUT/$d.log" 2>&1 ); rc=$?
-  echo "$d : code $rc"; [ "$rc" -eq 0 ] || FAILED=1
+  echo "$d : code $rc"; [ "$rc" -eq 0 ] && return 0
+  FAILED=1
+  # Une réponse 500 ne dit rien côté client : la trace du cœur part dans le rapport.
+  docker compose logs --no-color --since "$since" core worker etl-worker > "$OUT/$d-services.log" 2>&1 \
+    || echo "$d : journaux des services illisibles" >&2
 }
 
 want() { [ -z "$ONLY" ] && return 0; for x in $ONLY; do [ "$x" = "$1" ] && return 0; done; return 1; }

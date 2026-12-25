@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Administrators locked out (403 `second_factor_required`)**: the realm now sets how long the one-time code
+  counts in tokens (`default.reference.maxAge`, 10 h). Keycloak defaults to 0, so the `amr` proof vanished one
+  second after the code was typed, and at every token refresh. Existing instances: rerun `scripts/install.sh`
+  or `scripts/upgrade.sh`.
+- **Map tiles and bbox reads ignored the spatial index**: behind row-level security PostgreSQL scanned the whole
+  table for every tile (393 ms instead of 0.1 ms on 1M points). `db-init` now declares the PostGIS `&&` operator
+  leakproof at every start; the `geom_intersects` filter and CQL2 spatial predicates use the index as well.
+- **Dense low-zoom tiles**: aggregated tiles encode each grid cell once instead of every feature, no longer sort
+  on disk, and the runtime role turns PostgreSQL JIT off. The geographic limit policy (same rule, new wording) no
+  longer skews row estimates; existing collections pick it up the next time a limit is set on them. New and
+  imported collections are analyzed at creation.
+- **Cold install**: `scripts/install.sh` now creates `.env` and its generated secrets before reading the Compose
+  configuration. On a blank machine, v0.6.1 stopped on the mandatory per-service MinIO passwords.
+- **Map text without third-party fonts**: raster basemaps no longer fetch glyphs from `demotiles.maplibre.org`; labels,
+  cluster counts and sketch text are drawn with local fonts, and now also appear on the blank basemap.
+- **Accounts deleted in Keycloak**: a daily sweep now disables every deleted account, not only those holding an API
+  key, share link or webhook. The sync secret stays empty when `CORE_OIDC_JWKS_URL` points to an external provider.
+- **Existing organization brands**: the contrast check now covers more colour pairs, but only when a brand is saved. A
+  brand stored by an earlier version keeps being served and can still be edited.
+- **Vector tiles failing after a restore**: `restore.sh` recreates PostGIS, but connections kept open by PgBouncer
+  still held the old type identifiers and answered 500. They are now closed at the end of the restore.
+- **Registering a table owned by another PostgreSQL role** (loaded with ogr2ogr, for instance) answered 500; it is now
+  a 400 that names the cause.
+- **Failed downloads of a page part**: the app copilot and a widget's settings panel no longer take the whole page down.
+- **Slow first display of published apps**: a public page downloads the data widgets and the expression engine only when
+  the app uses them (about 1 s less on slow 4G for a text-only app).
+- **Offline entry stuck in the queue**: a scheduled retry that woke up a millisecond early could be dropped; the entry then
+  waited for the network to change or the page to come back to the foreground. It is now always rescheduled.
+- **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
+- **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their
+  description behind a shorter label (WCAG 2.5.3).
+- **Map widget after data entry**: saved, synced or live changes now appear on the map without moving or reloading it.
+- **Live indicators**: a live event now also refreshes exact indicators and dataset-backed widgets.
+- **Public app page**: the item, its configuration and the extension list are requested together, while the page code
+  downloads (local throttled LCP 3.5 s to 3.0 s).
+- **Stale widgets after data entry**: saving, deleting or restoring a record from a form, or syncing offline entries,
+  now also refreshes server-paged tables, exact indicators, period comparisons, sparklines and filter options. Only
+  the raw source was reloaded. Comparisons also follow the source's refresh interval and live updates.
+- **Resumed upgrade without network**: `scripts/upgrade.sh` deleted the pinned image files still listed in
+  `COMPOSE_FILE`, which broke every later Compose command. A failed download now leaves them in place.
+- **New pipeline draft**: switching between graph and visual mode keeps the title typed at creation, and the visual
+  mode is only offered to users who can write data.
+- **Brand and app theme editors** now warn when the accent looks like the color of destructive actions, in normal or
+  color-blind vision. It is advice only: a red brand can still be saved.
+- **Organization look for visitors**: a public or embedded app that uses the organization's brand now shows it to
+  signed-out visitors instead of the default look. `GET /share-links/{token}` returns `tenantId`.
+- **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
+  export. Since Keycloak 26.8.4, the export refused a database written by 26.8.2 ("Database not up-to-date").
+
 ## [0.6.1] - 2026-12-24
 
 ### Breaking
@@ -44,6 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Loading IGN communes** (`POST /v1/referentiels/communes`) is now a preview, outside the 1.0 API freeze: it depends on
+  an external IGN service.
 - **App canvas tokens (UI overhaul T15)**: app themes now set the semantic names (`--gs-primary`, `--gs-text`,
   `--gs-border`…) read by the generated utilities; `--gs-color-*` remain as deprecated aliases for
   third-party extensions.

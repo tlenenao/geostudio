@@ -221,3 +221,16 @@ def test_compiled_sql_is_parameterised(core_db):
     with Session(make_engine(core_db)) as s, pytest.raises(FilterError) as exc:
         compile_cql2(s, _info(), "pop = 1; DROP TABLE t")
     assert exc.value.code == "invalid_filter"
+
+
+def test_spatial_predicates_reach_the_index_under_rls(core_db):
+    """`&&` explicite, sauf pour les prédicats vrais sans chevauchement d'enveloppes."""
+    with Session(make_engine(core_db)) as s:
+
+        def sql(expr):
+            return compile_cql2(s, _info(), expr)[0]
+
+        for fn in ("INTERSECTS", "WITHIN", "CONTAINS", "TOUCHES", "CROSSES", "OVERLAPS"):
+            assert "&&" in sql(f"S_{fn}(geom, POINT(2 2))"), fn
+        for fn in ("DISJOINT", "EQUALS"):
+            assert "&&" not in sql(f"S_{fn}(geom, POINT(2 2))"), fn

@@ -128,6 +128,16 @@ test.describe("j11 MCP : permissions de l'utilisateur et parité REST", () => {
     expect(ok.json.owner).toBe("audit-creator");
   });
 
+  // GEO-05 : la portée OAuth borne le jeton, même pour un compte qui a le droit d'écrire.
+  test("sans la portée mcp:write, un créateur lit mais n'écrit pas", async () => {
+    const mcp = new McpClient(await mcpToken("creator", "openid geostudio-mcp-audience"));
+    await mcp.handshake();
+    expect((await mcp.call("list_items")).isError).toBe(false);
+    const r = await mcp.call("create_group", { name: "aud-j11-ro" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("mcp:write");
+  });
+
   test("un non-propriétaire ne peut ni lire, ni enregistrer, ni partager un item privé (même 404 que REST)", async () => {
     const seed = await getSeed();
     const cfg = { version: 1, kind: "app", layout: { type: "grid", items: [] } };
@@ -159,6 +169,11 @@ test.describe("j11 MCP : permissions de l'utilisateur et parité REST", () => {
       const rest = await (await apiFor(persona)).get(`/v1/collections/${seed.collectionId}/items`);
       const props = (f: any) => Object.keys(f.properties).sort();
       expect(props(r.json.features[0])).toEqual(props(rest.body.features[0]));
+      // Le propriétaire voit ses champs sensibles (unmask_for_owner) ; les autres jamais.
+      if (persona === "creator") {
+        expect(props(r.json.features[0])).toContain("secret");
+        continue;
+      }
       expect(props(r.json.features[0])).not.toContain("secret");
       const f = await mcp.call("query_features", {
         collectionId: seed.collectionId,
@@ -219,7 +234,9 @@ test.describe("j11 MCP : défauts constatés", () => {
     });
     expect(r.isError).toBe(true);
     expect(r.text).not.toContain("unknown CORE_LLM_PROVIDER");
-    expect(r.text.toLowerCase()).toMatch(/indisponible|non configur|unavailable|not configured/);
+    expect(r.text.toLowerCase()).toMatch(
+      /indisponible|(non|pas) configur|unavailable|not configured/,
+    );
   });
 
   // FINDING j11-003 : run_alert_rule commite une évaluation « pending » puis échoue au

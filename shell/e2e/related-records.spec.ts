@@ -1,26 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { bindTemplateSources, mockCore } from "./mocks";
+import type { components } from "../src/api/generated/core-schema";
+import { fulfillTyped } from "./typedRoute";
 
 // ARC-21 : panneau « Enregistrements liés » du widget Formulaire (patron entity-history.spec.ts).
 test("consulter les enregistrements liés d'une entité", async ({ page }) => {
   await mockCore(page);
-  const relation = {
+  const relation: components["schemas"]["RelationOut"] = {
     id: "r1",
     name: "proprietaires",
     cardinality: "one_to_many",
     parentCollectionId: "incidents",
     childCollectionId: "owners",
     onDelete: "restrict",
+    parentKey: "id",
+    childKey: "incident_id",
+    linkCollectionId: null,
+    linkParentKey: null,
+    linkChildKey: null,
   };
   await page.route("https://core.test/**/collections/incidents/relations", async (route) => {
-    await route.fulfill({ json: [relation] });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/relations", "get", [relation]);
   });
   await page.route(
     "https://core.test/**/collections/incidents/items/1/related/r1",
     async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/collections/{collection_id}/items/{fid}/related/{relation_id}",
+        "get",
+        {
           relation,
           direction: "children",
           collectionId: "owners",
@@ -28,7 +38,7 @@ test("consulter les enregistrements liés d'une entité", async ({ page }) => {
           numberReturned: 1,
           numberMatched: 1,
         },
-      });
+      );
     },
   );
 

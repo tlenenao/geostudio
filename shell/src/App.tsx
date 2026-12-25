@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router-dom";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { loadRuntimeConfig } from "./config";
 import { ConfigProvider } from "./ConfigContext";
 import { AuthProvider } from "./auth/AuthProvider";
-import { useAuth } from "./auth/useAuth";
+import { useAuth, type AuthState } from "./auth/useAuth";
 import { useClearCacheOnUserChange } from "./auth/useClearCacheOnUserChange";
 import { buildExportAwareToken, readExportToken } from "./auth/exportAwareToken";
 import { createItemClient } from "./api/itemClient";
+import type { ItemClient } from "./api/types";
 import { ItemClientProvider } from "./api/ItemClientProvider";
 import { createAppRouter } from "./shell/routes";
 import { AppErrorBoundary } from "./AppErrorBoundary";
@@ -39,28 +40,43 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { retry:
 // navigation. Nécessaire pour useBlocker (Task 26, data router uniquement).
 const router = createAppRouter();
 
-function AppShell() {
-  const { getAccessToken, renewToken, reauthenticate, signIn, username } = useAuth();
-  useClearCacheOnUserChange(queryClient, username);
-  const client = useMemo(
+/** Client unique par utilisateur : l'état OIDC change à chaque renouvellement de jeton, et un client
+ *  recréé perdrait son cache de datasets (URL de carte vers une collection vide). */
+export function useStableItemClient(auth: AuthState): ItemClient {
+  const latest = useRef(auth);
+  useLayoutEffect(() => {
+    latest.current = auth;
+  });
+  const canRenew = auth.renewToken !== undefined;
+  const canReauthenticate = auth.reauthenticate !== undefined;
+  return useMemo(
     () =>
       createItemClient({
         coreUrl: config.coreUrl,
-        getToken: buildExportAwareToken(getAccessToken),
+        getToken: buildExportAwareToken(() => latest.current.getAccessToken()),
         // P07.06 : 401 -> renouvellement silencieux, sinon reconnexion.
         // Jamais pour le worker d'export (jeton injecté, pas de session).
-        onUnauthorized: renewToken
+        onUnauthorized: canRenew
           ? async () => {
               if (readExportToken() !== null) return undefined;
-              const fresh = await renewToken();
-              if (!fresh) signIn();
+              const fresh = await latest.current.renewToken?.();
+              if (!fresh) latest.current.signIn();
               return fresh;
             }
           : undefined,
-        onSecondFactorRequired: reauthenticate,
+        onSecondFactorRequired: canReauthenticate
+          ? () => latest.current.reauthenticate?.()
+          : undefined,
       }),
-    [getAccessToken, renewToken, reauthenticate, signIn],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- un client neuf par utilisateur
+    [auth.username, canRenew, canReauthenticate],
   );
+}
+
+function AppShell() {
+  const auth = useAuth();
+  useClearCacheOnUserChange(queryClient, auth.username);
+  const client = useStableItemClient(auth);
   return (
     <ItemClientProvider client={client}>
       <OutboxProvider>

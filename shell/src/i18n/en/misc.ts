@@ -191,7 +191,7 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "desktop.unsupported": "Not available in desktop mode.",
   "icon.unknown": "Unknown Lucide icon: {name}",
   "publicPage.notFound": "Page not found.",
-  "publicPage.notFoundHeading": "Public page",
+  "publicPage.notFoundHeading": "Page not found",
   "publicCatalog.title": "Public catalog",
   "publicCatalog.description": "Published maps, apps, sites and datasets.",
   "publicCatalog.typeLabel": "Type",
@@ -443,6 +443,8 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "brand.save": "Save brand",
   "brand.saved": "Brand saved: it applies to the whole tenant.",
   "brand.saveError": "Could not save: {detail}",
+  "brand.accentLikeDanger":
+    'The accent looks like the color of destructive actions ({modes}): "Create" and "Delete" are easily confused, especially with color blindness.',
   "brand.contrastRefused": "Insufficient contrast, the brand was not saved. Refused pairs:",
   "brand.contrastPair": "{mode}: {fg} on {bg} = {ratio}:1 (minimum {min}:1)",
   "brand.modeLight": "Light",

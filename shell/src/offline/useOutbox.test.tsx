@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Q09 : branches du provider (clé propriétaire hors-ligne, stockage refusé) — jusqu'ici non testées.
 import "fake-indexeddb/auto";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { closeDb } from "./db";
 import { OutboxProvider, useOutbox, useOutboxEngine } from "./useOutbox";
@@ -16,11 +18,15 @@ function Probe() {
   const api = useOutbox();
   return <span data-testid="owner">{api?.ownerKey ?? "none"}</span>;
 }
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+);
 const renderProvider = () =>
   render(
     <OutboxProvider>
       <Probe />
     </OutboxProvider>,
+    { wrapper },
   );
 
 beforeEach(() => {
@@ -76,6 +82,6 @@ test("stockage refusé : ni l'écriture ni la lecture du dernier propriétaire n
 });
 
 test("useOutboxEngine sans propriétaire : pas d'API", () => {
-  const { result } = renderHook(() => useOutboxEngine(null, null));
+  const { result } = renderHook(() => useOutboxEngine(null, null), { wrapper });
   expect(result.current).toBeNull();
 });

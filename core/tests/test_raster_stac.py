@@ -3,6 +3,7 @@
 
 from datetime import UTC, datetime
 
+import pytest
 from stac_pydantic import Item
 
 from app.configs.geo_limits_dep import get_request_geo_limits
@@ -206,3 +207,14 @@ def test_search_datetime_filters_rasters_on_their_item_datetime(env):  # noqa: F
     assert old.json()["features"] == []
     now = c.get("/v1/stac/search", params={**params, "datetime": "2020-01-01T00:00:00Z/.."})
     assert [f["id"] for f in now.json()["features"]] == [env.ids.raster]
+
+
+@pytest.mark.parametrize(
+    ("bounds", "seen"),
+    [([178, -18, 180, -16], True), ([-179, -18, -175, -16], True), ([0, -18, 10, -16], False)],
+)
+def test_bbox_across_the_antimeridian_matches_both_sides(bounds, seen):
+    """#349 : minx > maxx = rectangle à cheval sur ±180, pas une fenêtre vide."""
+    from app.raster.stac import _intersects
+
+    assert _intersects(bounds, (170.0, -20.0, -170.0, -10.0)) is seen

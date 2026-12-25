@@ -50,17 +50,19 @@ def test_realm_base_is_derived_from_the_jwks_url():
     assert identity_sync.realm_base_from_jwks("http://other/jwks.json") is None
 
 
-def _transport(disabled: list[dict], missing: set[str]) -> httpx.MockTransport:
+def _transport(
+    disabled: list[dict], missing: set[str], known: list[dict] | None = None
+) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/protocol/openid-connect/token"):
             assert b"client_id=geostudio-identity-sync" in request.content
             return httpx.Response(200, json={"access_token": "tok"})
         assert request.headers["Authorization"] == "Bearer tok"
         if request.url.path.endswith("/admin/realms/geostudio/users"):
-            assert request.url.params["enabled"] == "false"
+            users = disabled if request.url.params.get("enabled") == "false" else known or []
             first = int(request.url.params["first"])
             last = first + int(request.url.params["max"])
-            return httpx.Response(200, json=disabled[first:last])
+            return httpx.Response(200, json=users[first:last])
         sub = request.url.path.rsplit("/", 1)[1]
         return httpx.Response(404 if sub in missing else 200, json={"id": sub, "enabled": True})
 
@@ -143,6 +145,36 @@ def test_task_runs_the_full_tick_against_keycloak(env, monkeypatch):
     sync_identity_states_task(0)
     with Session() as s:
         assert s.get(User, regular_id).disabled_source == "idp"
+
+
+def test_daily_sweep_disables_a_deleted_account_without_credentials_rev456(env, monkeypatch):
+    Session, admin_id, regular_id = env
+    monkeypatch.setenv("CORE_IDENTITY_SYNC_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("CORE_OIDC_JWKS_URL", BASE + "/protocol/openid-connect/certs")
+    monkeypatch.setattr("app.compliance.jobs._session_factory", lambda: Session)
+    with Session() as s:
+        tenant_id = s.get(User, admin_id).tenant_id
+        common = {"tenant_id": tenant_id, "email": None, "first_name": "", "last_name": ""}
+        unlisted_id, mock_id = (
+            get_or_create_user(s, oidc_sub=sub, username=sub, bootstrap_admin=False, **common).id
+            for sub in ("unlisted-sub", "mock-sub")
+        )
+        s.commit()
+    # `unlisted-sub` manque à la liste mais répond 200 : une liste incomplète ne désactive personne.
+    transport = _transport([], {"regular-sub", "mock-sub"}, known=[{"id": "admin-sub"}])
+    real_client = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: real_client(transport=transport, **kw))
+    from app.compliance.jobs import sweep_deleted_identities_task, sync_identity_states_task
+
+    # Jamais en même temps : l'instantané du balayage réactiverait un compte tout juste désactivé.
+    assert sync_identity_states_task.lock == sweep_deleted_identities_task.lock == "identity_sync"
+    sync_identity_states_task(0)
+    with Session() as s:
+        assert s.get(User, regular_id).disabled_at is None  # aucun accès : hors du tick minute
+    sweep_deleted_identities_task(0)
+    with Session() as s:
+        assert s.get(User, regular_id).disabled_source == "idp_deleted"
+        assert all(s.get(User, i).disabled_at is None for i in (admin_id, unlisted_id, mock_id))
 
 
 def test_task_holds_no_database_connection_during_keycloak_calls_rev459(env, monkeypatch):

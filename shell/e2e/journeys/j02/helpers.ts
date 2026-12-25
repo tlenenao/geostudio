@@ -21,6 +21,12 @@ export function psql(sql: string): string {
   ).toString();
 }
 
+// SEC-07 : le limiteur compte par utilisateur, or tous les parcours partagent les mêmes personas.
+// Remet à zéro un groupe de budget pour qu'un parcours ne paie pas les requêtes d'un autre.
+export function resetBudget(group: "collections_empty" | "sql" | "harvest"): void {
+  psql(`DELETE FROM rate_limit_counters WHERE grp='${group}'`);
+}
+
 export { spaGo } from "../_fixtures/env";
 
 export function seedNotifications(readerId: string, itemId: string, appId: string, tag: string) {

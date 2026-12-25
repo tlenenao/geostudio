@@ -189,11 +189,12 @@ test("garde les paramètres d'URL (exportRender, ctx) en redirigeant un pageId i
   expect(screen.getByTestId("search")).toHaveTextContent("?exportRender=1&ctx=abc");
 });
 
-test("shows an access-denied message and never fetches the config when getItem fails", async () => {
+test("item refusé : message d'accès, jamais l'app, même si sa config a répondu", async () => {
   const getAppConfig = vi.fn().mockResolvedValue(config);
   renderRuntime({ getItem: vi.fn().mockRejectedValue(new Error("403")), getAppConfig });
   expect(await screen.findByRole("alert")).toHaveTextContent(/accès/i);
-  expect(getAppConfig).not.toHaveBeenCalled();
+  expect(screen.getByRole("main")).toContainElement(screen.getByRole("alert"));
+  expect(screen.getByRole("main").children).toHaveLength(1);
 });
 
 test("proceeds to fetch and render the config once getItem succeeds", async () => {

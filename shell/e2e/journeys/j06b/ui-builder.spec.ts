@@ -15,7 +15,7 @@ import {
 const tag = stamp("j06b");
 
 test.describe("j06b builder de pipeline (UI réelle)", () => {
-  test("palette 58 op + recherche, construction glisser-déposer, connexion, annuler/rétablir, zone, enregistrement persistant", async ({
+  test("palette complète + recherche, construction glisser-déposer, connexion, annuler/rétablir, zone, enregistrement persistant", async ({
     page,
   }) => {
     const seed = await getPlainSeed();
@@ -27,16 +27,22 @@ test.describe("j06b builder de pipeline (UI réelle)", () => {
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect(page).toHaveURL(/\/pipelines\/new$/);
 
-    // Palette : 58 opérations (sections permanentes), la recherche filtre.
+    // Palette : les essentielles d'abord ; dépliée, elle montre tout le catalogue du cœur.
+    const catalog = (await (await apiFor("creator")).get("/v1/pipelines/ops")).body;
+    const total = Object.keys(catalog).length;
     const items = page.locator(".cursor-grab");
     await expect(items.first()).toBeVisible();
-    expect(await items.count()).toBe(58);
+    expect(await items.count()).toBeLessThan(total);
+    await page.getByRole("button", { name: `Toutes les opérations (${total})` }).click();
+    for (const op of Object.keys(catalog))
+      await expect(items.filter({ hasText: op }).first(), op).toBeVisible();
+    const expanded = await items.count();
     const search = page.getByRole("searchbox", { name: "Rechercher une opération" });
     await search.fill("buffer");
     await expect(items).toHaveCount(1);
     await search.fill("zzzz-rien");
     await search.fill("");
-    await expect(items).toHaveCount(58);
+    await expect(items).toHaveCount(expanded);
 
     const canvas = page.locator(".react-flow__pane");
     const palette = (op: string) => page.locator(".cursor-grab", { hasText: op }).last();
@@ -106,6 +112,10 @@ test.describe("j06b builder de pipeline (UI réelle)", () => {
     const listed = await creator.get(`/v1/pipelines/${p.itemId}/webhook-tokens`);
     expect(listed.body).toHaveLength(1);
     await page.getByRole("button", { name: /^Révoquer / }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Révoquer", exact: true })
+      .click();
     await expect
       .poll(async () => (await creator.get(`/v1/pipelines/${p.itemId}/webhook-tokens`)).body.length)
       .toBe(0);
@@ -114,6 +124,7 @@ test.describe("j06b builder de pipeline (UI réelle)", () => {
   // Findings j06b-001 (run depuis l'UI), j06b-014 (recherche sans résultat), j06b-015 (format),
   // j06b-016 (commande webhook affichée) : assertions souples, un seul parcours.
   test("j06b-001 / j06b-014 / j06b-015 / j06b-016 : finitions du builder", async ({ page }) => {
+    test.setTimeout(150_000);
     ensureExportsBucket();
     const seed = await getPlainSeed();
     const creator = await apiFor("creator");
@@ -153,6 +164,6 @@ test.describe("j06b builder de pipeline (UI réelle)", () => {
     await page.getByRole("button", { name: "Exécuter" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /État de l.exécution : Terminé/ }),
-    ).toBeVisible({ timeout: 20_000 });
+    ).toBeVisible({ timeout: 90_000 }); // file partagée avec les autres parcours, cf. waitRun
   });
 });

@@ -93,6 +93,7 @@ function useKpiComparison(
     queryKey: ["kpi-value", valueSource?.id, valueSource?.query],
     queryFn: () => client.queryDataSource(valueSource as DataSource),
     enabled: Boolean(active && referencePeriod),
+    refetchInterval: refreshIntervalMs(origin),
   });
 
   const referenceRange =
@@ -114,6 +115,7 @@ function useKpiComparison(
     queryKey: ["kpi-reference", referenceSource?.id, referenceSource?.query],
     queryFn: () => client.queryDataSource(referenceSource as DataSource),
     enabled: Boolean(active && referencePeriod && referenceRange),
+    refetchInterval: refreshIntervalMs(origin),
   });
 
   const bucket = active && timeRange ? bucketFor(timeRange) : "day";
@@ -138,6 +140,7 @@ function useKpiComparison(
     queryKey: ["kpi-sparkline", sparklineSource?.id, sparklineSource?.query],
     queryFn: () => client.queryDataSource(sparklineSource as DataSource),
     enabled: Boolean(active && sparklineEnabled),
+    refetchInterval: refreshIntervalMs(origin),
   });
 
   const hasResolvedValue = Boolean(referencePeriod && valueQuery.data);

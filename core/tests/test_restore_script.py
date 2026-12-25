@@ -165,6 +165,8 @@ def test_restore_sh_creates_rls_roles_before_pg_restore(tmp_path, fake_bin_path)
     assert "CREATE ROLE gis_rls NOLOGIN" in log
     assert "CREATE ROLE gis_rls_masked NOLOGIN" in log
     assert log.index("CREATE ROLE gis_rls_masked") < log.index("pg_restore")
+    # --clean recrée PostGIS (nouveaux OID) : les connexions de PgBouncer sont fermées après.
+    assert log.index("pg_restore") < log.index("pg_terminate_backend")
 
 
 def test_restore_sh_fails_when_a_referenced_object_is_missing_from_its_bucket(

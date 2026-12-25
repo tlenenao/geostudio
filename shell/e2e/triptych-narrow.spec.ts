@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME, ANALYST_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const NARROW_WIDTH = 390;
 const NARROW_HEIGHT = 844;
@@ -257,10 +258,10 @@ const SCREENS: Array<{
       // (`{ readOnly: false }`, sans `etlEnabled`) fait échouer l'ancre
       // ci-dessous en permanence. Même patron que a11y-audit.spec.ts.
       await p.route("https://core.test/v1/instance", async (route) => {
-        await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+        await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
       });
       await p.route("https://core.test/v1/pipelines/ops", async (route) => {
-        await route.fulfill({ json: AUTOMATISATION_OPS_CATALOG });
+        await fulfillTyped(route, "/v1/pipelines/ops", "get", AUTOMATISATION_OPS_CATALOG);
       });
     },
     // Le mock ci-dessus fait quitter à la page son état "Chargement…" (cf.
@@ -320,7 +321,7 @@ const SCREENS: Array<{
     // appel réseau non couvert par défaut par mockCore().
     before: (p) =>
       p.route("https://core.test/v1/notifications/preference", (route) =>
-        route.fulfill({ json: { value: "all" } }),
+        fulfillTyped(route, "/v1/notifications/preference", "get", { value: "all" }),
       ),
     readyAnchor: (p) => p.getByRole("heading", { name: "Profil" }).waitFor(),
   },
@@ -442,8 +443,10 @@ test("Cartes à 900 px : la section icônes de la symbologie ne clippe pas une f
   await page.setViewportSize({ width: WIDE_BOUNDARY_WIDTH, height: WIDE_HEIGHT });
   await mockCore(page);
   await page.route("https://core.test/**/collections/communes/aggregate", async (route) => {
-    await route.fulfill({
-      json: { categoryKey: "type_zone", rows: [{ type_zone: "A" }, { type_zone: "B" }] },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "type_zone",
+      rows: [{ type_zone: "A" }, { type_zone: "B" }],
     });
   });
   await page.goto("/maps/map-1");

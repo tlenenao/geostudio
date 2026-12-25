@@ -16,7 +16,9 @@ import {
   DEFAULT_RADIUS,
   DEFAULT_SPACE,
   contrastRatio,
+  themeToShellTokens,
 } from "./theme";
+import { looksLikeDanger } from "../lib/colorDistance";
 import { t } from "../i18n";
 import { formatNumber } from "../lib/format";
 import "../i18n/domains/look";
@@ -87,6 +89,7 @@ export function ThemePanel({
     const label = COLOR_FIELDS.find(([k]) => k === key)?.[1] ?? key;
     return [{ key, label, ratio }];
   });
+  const danger = (themeToShellTokens(theme) as Record<string, string>)["--gs-danger"];
   const lookOptions: [string, string][] = [
     ["", t("appLook.custom")],
     ...LOOKS.map((l): [string, string] => [l, t(LOOK_LABEL[l])]),
@@ -130,6 +133,11 @@ export function ThemePanel({
               {t("themePanel.lowContrast", { label, ratio: formatNumber(ratio, 1) })}
             </p>
           ))}
+          {looksLikeDanger(colorOf("primary"), danger) && (
+            <p role="status" className="text-xs text-warn">
+              {t("themePanel.primaryLikeDanger")}
+            </p>
+          )}
           <label className="flex flex-col gap-1">
             {t("themePanel.fontLabel")}
             <NativeSelect

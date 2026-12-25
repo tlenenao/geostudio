@@ -13,7 +13,7 @@ import { useItemClient } from "../api/ItemClientProvider";
 import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
-import { qk } from "../api/queryKeys";
+import { isSourceQuery, qk } from "../api/queryKeys";
 import { keepStreaming } from "../api/sse";
 import { errorStatusOf } from "./widgets/DataError";
 
@@ -175,7 +175,9 @@ export function DataProvider({
       total: r.data?.total ?? null,
       ...(r.data?.lake ? { lake: r.data.lake } : {}),
       layer: s.layer,
-      url: s.type === "features" ? client.featuresUrl(merged) : undefined,
+      // Dataset pas encore résolu : l'URL viserait une collection vide (404 pour la carte).
+      url:
+        s.type === "features" && (!s.datasetId || dataset) ? client.featuresUrl(merged) : undefined,
       datasetId: s.datasetId,
       pkColumn: resolvedCollectionId ? pkByCollection[resolvedCollectionId] : undefined,
       collectionId: resolvedCollectionId,
@@ -208,9 +210,6 @@ export function refreshIntervalMs(source: DataSource | undefined): number | fals
 }
 
 const LIVE_FALLBACK_MS = 60_000;
-// Requêtes d'une source (clé [préfixe, sourceId, …]) : la source, la page serveur du tableau,
-// l'agrégat exact de l'indicateur.
-const SOURCE_QUERY_PREFIXES = new Set(["datasource", "table-page", "indicator-exact"]);
 
 /** Z07 / ADR 0026 : un seul flux SSE pour toutes les collections en direct de l'app ; une
  * version qui change relit les requêtes des sources de cette collection (droits et filtres
@@ -221,10 +220,10 @@ function useLiveSources(sources: DataSource[], states: Record<string, DataSource
   const pairs = JSON.stringify(
     sources
       .filter((s) => s.live && states[s.id]?.collectionId)
-      .map((s) => [s.id, states[s.id].collectionId]),
+      .map((s) => [s.id, states[s.id].collectionId, s.datasetId ?? null]),
   );
   useEffect(() => {
-    const live = JSON.parse(pairs) as [string, string][];
+    const live = JSON.parse(pairs) as [string, string, string | null][];
     if (!client.subscribeCollectionVersions || live.length === 0) return;
     const ids = [...new Set(live.map(([, c]) => c))].sort();
     const seen: Record<string, string | null> = {};
@@ -239,11 +238,11 @@ function useLiveSources(sources: DataSource[], states: Record<string, DataSource
               const changed = cid in seen && seen[cid] !== version;
               seen[cid] = version;
               if (!changed) continue;
-              const sourceIds = new Set(live.filter(([, c]) => c === cid).map(([s]) => s));
+              // Clés dérivées : id de source, `<source>#exact`, id de dataset ou de collection.
+              const ids = new Set<unknown>([cid]);
+              for (const [s, c, d] of live) if (c === cid) ids.add(s).add(`${s}#exact`).add(d);
               void queryClient.invalidateQueries({
-                predicate: (q) =>
-                  SOURCE_QUERY_PREFIXES.has(q.queryKey[0] as string) &&
-                  sourceIds.has(q.queryKey[1] as string),
+                predicate: (q) => isSourceQuery(q) && ids.has(q.queryKey[1]),
               });
             }
           },

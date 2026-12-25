@@ -71,6 +71,10 @@ else "${DC[@]}" pull --quiet postgis minio core; fi
 "${DC[@]}" up -d core worker
 for _ in $(seq 1 90); do curl -sf "http://localhost:$CORE_PORT/health" >/dev/null && break; sleep 5; done
 curl -sf "http://localhost:$CORE_PORT/health" >/dev/null || { echo "[chaos] cœur jamais prêt" >&2; exit 1; }
+# Le worker applique le schéma de la file au démarrage : avant, tout import répond 503.
+worker_ok() { [ "$("${DC[@]}" ps --format '{{.Health}}' worker)" = healthy ]; }
+for _ in $(seq 1 60); do worker_ok && break; sleep 3; done
+worker_ok || { echo "[chaos] worker jamais sain" >&2; exit 1; }
 
 RESULTS=()
 RC=0

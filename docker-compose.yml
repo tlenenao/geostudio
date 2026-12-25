@@ -27,6 +27,9 @@ services:
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${PG_CPUS:-2}
     pids_limit: ${PG_PIDS_LIMIT:-1024}
+    # Jointures parallèles : jusqu'à ~96 Mo partagés par requête (work_mem x 2 x 3 processus) ;
+    # le défaut de Docker (64 Mo) les ferait échouer (« could not resize shared memory segment »).
+    shm_size: 256m
     environment:
       POSTGRES_DB: gis
       POSTGRES_USER: gis

@@ -1,39 +1,53 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
 import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
+import { fulfillTyped } from "./typedRoute";
 
 async function mockXlsxIngestionFlow(page: Page) {
   let jobPolls = 0;
   await page.route("https://core.test/**/uploads/presign", async (route) => {
-    await route.fulfill({
-      json: { uploadUrl: "https://minio.test/upload-xlsx", key: "t/abc-villes.xlsx" },
+    await fulfillTyped(route, "/v1/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/upload-xlsx",
+      key: "t/abc-villes.xlsx",
     });
   });
   await page.route("https://minio.test/upload-xlsx", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
   await page.route("https://core.test/**/uploads/inspect", async (route) => {
-    await route.fulfill({ json: { layers: [], fields: ["nom", "lat", "lon"] } });
+    await fulfillTyped(route, "/v1/uploads/inspect", "post", {
+      layers: [],
+      fields: ["nom", "lat", "lon"],
+    });
   });
   await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ json: { jobId: "job-xlsx" } });
+    await fulfillTyped(route, "/v1/uploads", "post", { jobId: "job-xlsx" });
   });
   await page.route("https://core.test/**/uploads/job-xlsx", async (route) => {
     jobPolls += 1;
     if (jobPolls < 2) {
-      await route.fulfill({
-        json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
+      await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+        status: "pending",
+        errorMessage: null,
+        collectionId: null,
+        itemId: null,
       });
     } else {
-      await route.fulfill({
-        json: { status: "done", errorMessage: null, collectionId: "ingest_xlsx", itemId: "91" },
+      await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+        status: "done",
+        errorMessage: null,
+        collectionId: "ingest_xlsx",
+        itemId: "91",
       });
     }
   });
   await page.route("https://core.test/v1/items/91", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "91",
         resourceType: "map",
         title: "Villes XLSX",
@@ -43,8 +57,8 @@ async function mockXlsxIngestionFlow(page: Page) {
         date: "2026-01-01",
         configId: null,
         isPublished: false,
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/91") || route.request().method() !== "GET") {

@@ -1968,3 +1968,4 @@ POST /v1/xlsform/import removed the enum constraint from the `code` response pro
 POST /v1/xlsform/import removed the enum constraint from the `code` response property for the response status `403`
 POST /v1/xlsform/import removed the enum constraint from the `code` response property for the response status `422`
 POST /v1/xlsform/import removed the enum constraint from the `code` response property for the response status `default`
+POST /v1/referentiels/communes endpoint stability level decreased from `stable` to `alpha`

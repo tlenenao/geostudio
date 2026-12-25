@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 async function mockTerrain3DUploadFlow(page: Page) {
   let jobPolls = 0;
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, terrain3dEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, terrain3dEnabled: true });
   });
   // Route dédiée terrain3d (jamais la générique **/uploads/presign) : c'est
   // la seule qui signe dans le bucket que le worker de conversion lit.
   await page.route("https://core.test/**/terrain3d/uploads/presign", async (route) => {
-    await route.fulfill({
-      json: { uploadUrl: "https://minio.test/terrain3d-raw", key: "t-mock/x/dem.tif" },
+    await fulfillTyped(route, "/v1/terrain3d/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/terrain3d-raw",
+      key: "t-mock/x/dem.tif",
     });
   });
   await page.route("https://minio.test/terrain3d-raw", async (route) => {
@@ -19,39 +21,45 @@ async function mockTerrain3DUploadFlow(page: Page) {
   });
   await page.route("https://core.test/**/terrain3d/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ json: { jobId: "job-1" }, status: 201 });
+    await fulfillTyped(route, "/v1/terrain3d/uploads", "post", { jobId: "job-1" }, 201);
   });
   await page.route("https://core.test/**/terrain3d/uploads/job-1", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     jobPolls += 1;
     if (jobPolls < 2) {
-      await route.fulfill({ json: { status: "converting", errorMessage: null, itemId: null } });
+      await fulfillTyped(route, "/v1/terrain3d/uploads/{job_id}", "get", {
+        status: "converting",
+        errorMessage: null,
+        itemId: null,
+      });
     } else {
-      await route.fulfill({ json: { status: "done", errorMessage: null, itemId: "d1" } });
+      await fulfillTyped(route, "/v1/terrain3d/uploads/{job_id}", "get", {
+        status: "done",
+        errorMessage: null,
+        itemId: "d1",
+      });
     }
   });
   await page.route("https://core.test/v1/items?*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "terrain3d") return route.fallback();
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "d1",
-            resourceType: "terrain3d",
-            title: "Relief du massif E2E",
-            abstract: "",
-            owner: "mockuser",
-            thumbnailUrl: null,
-            date: "2026-01-01",
-            configId: null,
-            isPublished: false,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 200,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "d1",
+          resourceType: "terrain3d",
+          title: "Relief du massif E2E",
+          abstract: "",
+          owner: "mockuser",
+          thumbnailUrl: null,
+          date: "2026-01-01",
+          configId: null,
+          isPublished: false,
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 200,
     });
   });
   await page.route("https://core.test/v1/terrain3d/d1/tiles/*/*/*.png", async (route) => {

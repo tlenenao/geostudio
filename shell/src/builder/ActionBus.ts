@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ActionMessage } from "../api/types";
-import { evaluateExpression, type ExprContext } from "./expr";
+import type { ExprContext } from "./expr";
+import { evaluateExpression } from "./exprEvaluator";
 import { validatePayload, type PayloadSchema } from "./payloadSchema";
 
 export type BusHandler = (payload?: unknown) => void;

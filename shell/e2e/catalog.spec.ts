@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("login (mock) → list → open item", async ({ page }) => {
   await mockCore(page);
@@ -109,34 +110,34 @@ test("SP-55 : trie le catalogue par titre (A→Z)", async ({ page }) => {
 test("SP-55 : filtre le catalogue par mot-clé", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/items/facets*", async (route) => {
-    await route.fulfill({
-      json: { owners: [], keywords: [{ keyword: "important", count: 1 }] },
+    await fulfillTyped(route, "/v1/items/facets", "get", {
+      owners: [],
+      statuses: [],
+      keywords: [{ keyword: "important", count: 1 }],
     });
   });
   await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     const keywords = url.searchParams.getAll("keyword");
     if (keywords.includes("important")) {
-      await route.fulfill({
-        json: {
-          items: [
-            {
-              pk: "1",
-              resourceType: "app",
-              title: "Alpha",
-              abstract: "A",
-              owner: "alice",
-              thumbnailUrl: null,
-              date: "2026-01-01",
-              configId: null,
-              isPublished: false,
-              permissions: { read: true, write: true, delete: true, share: true },
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 12,
-        },
+      await fulfillTyped(route, "/v1/items", "get", {
+        items: [
+          itemRead({
+            pk: "1",
+            resourceType: "app",
+            title: "Alpha",
+            abstract: "A",
+            owner: "alice",
+            thumbnailUrl: null,
+            date: "2026-01-01",
+            configId: null,
+            isPublished: false,
+            permissions: { publish: false, read: true, write: true, delete: true, share: true },
+          }),
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 12,
       });
     } else {
       await route.fallback();
@@ -162,26 +163,24 @@ test("SP-55 : dessine un rectangle et ne garde que les items dont la bbox inters
     // point de dépôt réel de la souris — seule sa PRÉSENCE est vérifiée
     // (le composant l'envoie bien), pas une valeur littérale fragile.
     if (bbox) {
-      await route.fulfill({
-        json: {
-          items: [
-            {
-              pk: "1",
-              resourceType: "app",
-              title: "Alpha",
-              abstract: "A",
-              owner: "alice",
-              thumbnailUrl: null,
-              date: "2026-01-01",
-              configId: null,
-              isPublished: false,
-              permissions: { read: true, write: true, delete: true, share: true },
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 12,
-        },
+      await fulfillTyped(route, "/v1/items", "get", {
+        items: [
+          itemRead({
+            pk: "1",
+            resourceType: "app",
+            title: "Alpha",
+            abstract: "A",
+            owner: "alice",
+            thumbnailUrl: null,
+            date: "2026-01-01",
+            configId: null,
+            isPublished: false,
+            permissions: { publish: false, read: true, write: true, delete: true, share: true },
+          }),
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 12,
       });
     } else {
       await route.fallback();

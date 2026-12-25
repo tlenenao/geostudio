@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, configRead } from "./mocks";
+import { fulfillGeoJson, fulfillTyped } from "./typedRoute";
 
 // D6 : bouton « Annuler l'export » du menu Explorer pendant un export
 // asynchrone (202 + sondage). Mêmes conventions que dataset-export.spec.ts :
@@ -20,23 +21,25 @@ test("annuler un export asynchrone depuis le menu Explorer", async ({ page }) =>
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", (route) =>
-    route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: { column: "geometry", type: "Point", srid: 4326 },
-        fields: [{ name: "region", type: "string" }],
-      },
+    fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: { column: "geometry", type: "Point", srid: 4326 },
+      fields: [{ name: "region", type: "string" }],
     }),
   );
   await page.route("https://core.test/**/collections/analytics/items*", (route) =>
-    route.fulfill({
-      json: { type: "FeatureCollection", features: [{ id: 1, properties: { region: "Nord" } }] },
+    fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [{ id: 1, properties: { region: "Nord" } }],
     }),
   );
   await page.route("https://core.test/**/configs/by-item/dataset-1", (route) =>
-    route.fulfill({
-      json: {
+    fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -50,19 +53,33 @@ test("annuler un export asynchrone depuis le menu Explorer", async ({ page }) =>
             reactsToExtent: false,
           },
         },
-      },
-    }),
+      }),
+    ),
   );
   await page.route("https://core.test/**/collections/analytics/export/items*", (route) =>
-    route.fulfill({ status: 202, json: { jobId: "j1" } }),
+    fulfillTyped(
+      route,
+      "/v1/collections/{collection_id}/export/items",
+      "get",
+      { jobId: "j1" },
+      202,
+    ),
   );
   await page.route("https://core.test/**/collections/analytics/export/jobs/j1", (route) =>
-    route.fulfill({ json: { id: "j1", status: "running" } }),
+    fulfillTyped(route, "/v1/collections/{collection_id}/export/jobs/{job_id}", "get", {
+      id: "j1",
+      status: "running",
+    }),
   );
   let cancelCalls = 0;
   await page.route("https://core.test/**/collections/analytics/export/jobs/j1/cancel", (route) => {
     cancelCalls += 1;
-    return route.fulfill({ json: { id: "j1", status: "cancelled" } });
+    return fulfillTyped(
+      route,
+      "/v1/collections/{collection_id}/export/jobs/{job_id}/cancel",
+      "post",
+      { id: "j1", status: "cancelled" },
+    );
   });
 
   await createApp(page, "Export annulable");

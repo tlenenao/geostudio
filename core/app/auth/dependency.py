@@ -199,10 +199,10 @@ def analyst_subs() -> set[str]:
     return {s.strip() for s in raw.split(",") if s.strip()}
 
 
-# S05/REV-419 : valeurs RFC 8176 d'un second facteur. Keycloak ne remplit `acr` que par des
-# niveaux (LoA) de montée en force ; hors LoA il vaut 1, ou 0 sur reprise de session SSO, quel
-# que soit l'OTP (vérifié sur 26.8.2). `amr` (mappeur du scope `acr`, référence posée sur les
-# formulaires OTP du realm) nomme lui l'OTP saisi, et survit au renouvellement.
+# S05/REV-419 : valeurs RFC 8176 d'un second facteur. `acr` n'est pas retenu : Keycloak le fixe à
+# 1, ou 0 sur reprise de session SSO, quel que soit l'OTP (vérifié sur 26.8.2). `amr` (mappeur du
+# scope `acr`, référence posée sur les formulaires OTP du realm) nomme l'OTP saisi, pendant
+# `default.reference.maxAge` secondes (0 par défaut ; 36000 posé par le realm et common.sh).
 _SECOND_FACTOR_AMR = frozenset({"otp", "mfa"})
 
 

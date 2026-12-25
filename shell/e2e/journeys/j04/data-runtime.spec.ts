@@ -48,9 +48,7 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       }),
     );
     await openRuntime(page, `/apps/${id}`);
-    await expect(
-      page.getByText("Erreur de données").or(page.getByText("Aucune donnée")),
-    ).toBeVisible();
+    await expect(page.getByText("Ces données ne vous sont pas partagées")).toBeVisible();
     await expect(page.getByText(/Chargement/)).toHaveCount(0);
   });
 
@@ -158,9 +156,7 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
     expect(sh.status).toBe(204);
     await openRuntime(page, `/apps/${id}`, "reader");
     // Signal positif : le widget a atteint son état final (refus ou vide) avant de nier la fuite.
-    await expect(
-      page.getByText("Erreur de données").or(page.getByText("Aucune donnée")),
-    ).toBeVisible();
+    await expect(page.getByText("Ces données ne vous sont pas partagées")).toBeVisible();
     await expect(page.getByText("Alpha")).toHaveCount(0);
   });
 });

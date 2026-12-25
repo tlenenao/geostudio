@@ -16,7 +16,7 @@ test("t02 UI : la session survit à l'expiration du jeton d'accès (5 min) grâc
   });
   // e2e-wait-ok: expiration de session (345 s) : le temps qui passe est la propriété testée
   await s.page.waitForTimeout(345_000);
-  await go(s.page, "/bookmarks");
+  await go(s.page, "/?tab=views");
   const late = statuses.filter((x) => x.t > 300);
   expect(late.length).toBeGreaterThan(0);
   expect(late.filter((x) => x.status === 401)).toEqual([]);

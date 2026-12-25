@@ -498,12 +498,6 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "newItem.invalidSlugMessage": "Invalid slug (lowercase letters, digits, hyphens).",
   "newItem.createFailed": "Failed to create.",
   "newItem.createButton": "Create",
-  "datasetDownload.geojsonButton": "Download GeoJSON",
-  "datasetDownload.csvButton": "Download CSV",
-  "datasetDownload.geojsonTruncated":
-    "The GeoJSON only contains the first {count} features out of {total}.",
-  "datasetDownload.tooLarge":
-    "Dataset too large for browser CSV export — server-side export coming soon (SP-15).",
   "editCollection.keywordsLabel": "Keywords (comma-separated)",
   "editCollection.inspireThemeLabel": "INSPIRE theme",
   "editCollection.noInspireThemeOption": "None",

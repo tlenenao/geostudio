@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 
@@ -10,25 +11,29 @@ const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", imp
 // cartes, apparaissent dans la légende, et survivent à save → reload.
 test("mode bivarié + effets : légende, enregistrement et rechargement", async ({ page }) => {
   await mockCore(page);
-  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) =>
+    fulfillTyped(route, "/v1/map-icons", "get", []),
+  );
   await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/vnd.mapbox-vector-tile", body: TILE }),
   );
   await page.route("https://core.test/**/collections/communes/schema", (route) =>
-    route.fulfill({
-      json: {
-        collection: "communes",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "pop", type: "integer", required: false },
-          { name: "revenu", type: "integer", required: false },
-        ],
-      },
+    fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "communes",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "pop", type: "integer", required: false },
+        { name: "revenu", type: "integer", required: false },
+      ],
     }),
   );
   await page.route("https://core.test/**/collections/communes/aggregate", (route) =>
-    route.fulfill({ json: { rows: [{ properties: { min: 0, max: 90 } }] } }),
+    fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ properties: { min: 0, max: 90 } }],
+    }),
   );
 
   await page.goto("/");

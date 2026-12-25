@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { stamp } from "../_fixtures/env";
+import { resetBudget } from "../j02/helpers";
 import { openAs, spaGoto } from "../j06/helpers";
 import { apiFor, createSource, runHarvestInWorker, type Api } from "./helpers";
 
@@ -11,6 +12,7 @@ const tag = stamp("j07");
 let admin: Api;
 
 test.beforeEach(async () => {
+  resetBudget("harvest");
   admin = await apiFor("admin");
 });
 

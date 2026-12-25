@@ -6,6 +6,8 @@ Lecture seule de l'API d'administration avec le client de service `geostudio-ide
 Docker (même hôte que le JWKS, déjà sans garde d'egress)."""
 
 import logging
+from collections.abc import Iterator
+from typing import Any
 
 import httpx
 from sqlalchemy import select, union
@@ -55,28 +57,41 @@ def fetch_admin_token(client: httpx.Client, realm_base: str, secret: str) -> str
     return str(response.json()["access_token"])
 
 
-def fetch_disabled_subs(client: httpx.Client, realm_base: str, token: str) -> set[str]:
-    headers = {"Authorization": f"Bearer {token}"}
-    disabled: set[str] = set()
+def _pages(
+    client: httpx.Client, realm_base: str, token: str, **filters: str
+) -> Iterator[list[dict[str, Any]]]:
     for page_number in range(MAX_PAGES):
-        first = page_number * PAGE
         response = client.get(
             f"{_admin_base(realm_base)}/users",
-            params={"enabled": "false", "briefRepresentation": "true", "first": first, "max": PAGE},
-            headers=headers,
+            params={
+                **filters,
+                "briefRepresentation": "true",
+                "first": page_number * PAGE,
+                "max": PAGE,
+            },
+            headers={"Authorization": f"Bearer {token}"},
         )
         response.raise_for_status()
         page = response.json()
-        # Filtre aussi côté client (défense en profondeur sur le paramètre `enabled`).
-        disabled |= {
-            u["id"]
-            for u in page
-            if not u.get("enabled", True)
-            and not str(u.get("username", "")).startswith(_SERVICE_ACCOUNT_PREFIX)
-        }
+        yield page
         if len(page) < PAGE:
-            return disabled
-    raise IdentitySyncError(f"plus de {MAX_PAGES * PAGE} comptes désactivés dans Keycloak")
+            return
+    raise IdentitySyncError(f"plus de {MAX_PAGES * PAGE} comptes à lire dans Keycloak")
+
+
+def fetch_disabled_subs(client: httpx.Client, realm_base: str, token: str) -> set[str]:
+    # Filtre aussi côté client (défense en profondeur sur le paramètre `enabled`).
+    return {
+        u["id"]
+        for page in _pages(client, realm_base, token, enabled="false")
+        for u in page
+        if not u.get("enabled", True)
+        and not str(u.get("username", "")).startswith(_SERVICE_ACCOUNT_PREFIX)
+    }
+
+
+def fetch_known_subs(client: httpx.Client, realm_base: str, token: str) -> set[str]:
+    return {u["id"] for page in _pages(client, realm_base, token) for u in page}
 
 
 def fetch_deleted_subs(
@@ -94,7 +109,13 @@ def fetch_deleted_subs(
 
 
 def _live(*criteria: ColumnElement[bool]) -> tuple[ColumnElement[bool], ...]:
-    return (User.disabled_at.is_(None), User.erased_at.is_(None), *criteria)
+    # `mock-sub` (CORE_AUTH_MODE=mock) n'existe jamais dans Keycloak : ni désactivé ni réactivé ici.
+    return (
+        User.disabled_at.is_(None),
+        User.erased_at.is_(None),
+        User.oidc_sub != "mock-sub",
+        *criteria,
+    )
 
 
 def credential_holder_subs(session: Session) -> set[str]:
@@ -109,6 +130,10 @@ def credential_holder_subs(session: Session) -> set[str]:
         select(FileTrigger.created_by).where(FileTrigger.enabled.is_(True)),
     )
     return set(session.scalars(select(User.oidc_sub).where(*_live(User.id.in_(holders)))))
+
+
+def active_subs(session: Session) -> set[str]:
+    return set(session.scalars(select(User.oidc_sub).where(*_live())))
 
 
 def idp_disabled_subs(session: Session) -> set[str]:

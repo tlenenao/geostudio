@@ -115,7 +115,15 @@ export function NotificationBell() {
     <Popover
       aria-label={t("notifications.panel")}
       trigger={
-        <button aria-label={t("notifications.bell")} className="relative rounded-full p-2">
+        <button
+          // WCAG 2.5.3 : le nom contient le compteur visible dans la pastille.
+          aria-label={
+            unreadCount > 0
+              ? t("notifications.bellUnread", { count: unreadCount })
+              : t("notifications.bell")
+          }
+          className="relative rounded-full p-2"
+        >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
             <Badge variant="danger" className="absolute -right-1 -top-1">

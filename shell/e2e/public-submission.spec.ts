@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, mockCollection, ADMIN_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // ARC-10 : file de modération des soumissions publiques d'une collection.
 test("un modérateur approuve une soumission et crée un lien de soumission", async ({ page }) => {
@@ -11,7 +12,9 @@ test("un modérateur approuve une soumission et crée un lien de soumission", as
   let createdBody: unknown = null;
 
   await page.route("https://core.test/v1/collections*", async (route) => {
-    await route.fulfill({ json: { collections: [mockCollection({ title: "Signalements" })] } });
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [mockCollection({ title: "Signalements" })],
+    });
   });
   await page.route("https://core.test/v1/collections/points_interet/**", async (route) => {
     const url = route.request().url();
@@ -97,15 +100,19 @@ test.describe("page publique de collecte", () => {
     page,
   }) => {
     let posted: string | null = null;
-    await page.route("https://core.test/v1/public/submit/tok/kit", (r) => r.fulfill({ json: KIT }));
+    await page.route("https://core.test/v1/public/submit/tok/kit", (r) =>
+      fulfillTyped(r, "/v1/public/submit/{token}/kit", "get", KIT),
+    );
     await page.route("https://core.test/v1/public/submit/tok/challenge", (r) =>
-      r.fulfill({
-        json: { challenge: "v1.9999999999.0123456789abcdef.mac", bits: 10, required: true },
+      fulfillTyped(r, "/v1/public/submit/{token}/challenge", "get", {
+        challenge: "v1.9999999999.0123456789abcdef.mac",
+        bits: 10,
+        required: true,
       }),
     );
     await page.route("https://core.test/v1/public/submit/tok", async (r) => {
       posted = r.request().postData();
-      await r.fulfill({ status: 202, json: { status: "pending" } });
+      await fulfillTyped(r, "/v1/public/submit/{token}", "post", { status: "pending" }, 202);
     });
     await page.goto("/collect/tok");
     await expect(

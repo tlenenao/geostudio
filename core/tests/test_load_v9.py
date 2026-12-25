@@ -68,3 +68,16 @@ def test_weekly_bench_runs_the_k6_load_with_its_exit_code():
     assert "${{" not in runs
     assert not any(s.get("continue-on-error") for s in steps)
     assert job["env"]["CORE_AUTH_MODE"] == "mock"
+
+
+def test_load_seeds_its_own_table():
+    """Le banc de charge appelle `_seed(engine, rows, table)` : la signature perdue par un revert
+    l'arrêtait en TypeError avant la première requête."""
+    from unittest.mock import MagicMock
+
+    engine = MagicMock()
+    measure_tiles._seed(engine, 10, load_v9.JOBS)
+    conn = engine.begin.return_value.__enter__.return_value
+    sql = " ".join(str(c.args[0]) for c in conn.execute.call_args_list)
+    assert f"CREATE TABLE {load_v9.JOBS} " in sql
+    assert measure_tiles.TABLE not in sql

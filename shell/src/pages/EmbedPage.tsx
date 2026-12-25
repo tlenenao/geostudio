@@ -7,6 +7,7 @@ import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { AppRenderer } from "../builder/AppRenderer";
 import { LiveDomDocument } from "../renderers/LiveDomDocument";
+import { useCanvasTenantLook } from "../builder/theme";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExampleWidgets } from "../builder/examples";
@@ -31,7 +32,9 @@ const embedConfig = loadRuntimeConfig();
 
 const EMBEDDABLE_RESOURCE_TYPES = new Set(["app", "dashboard"]);
 
-function EmbedApp({ itemId, token, title }: { itemId: string; token: string; title: string }) {
+type EmbedAppProps = { itemId: string; title: string; tenantId?: string };
+
+function EmbedApp({ token, ...app }: EmbedAppProps & { token: string }) {
   // Client dédié à l'embed, jamais partagé avec l'ItemClient du shell
   // authentifié : `getToken` renvoie toujours `undefined` — aucune
   // requête émise par ce client ne doit jamais porter d'en-tête
@@ -47,13 +50,14 @@ function EmbedApp({ itemId, token, title }: { itemId: string; token: string; tit
   );
   return (
     <ItemClientProvider client={client}>
-      <EmbedAppRenderer itemId={itemId} title={title} />
+      <EmbedAppRenderer {...app} />
     </ItemClientProvider>
   );
 }
 
-function EmbedAppRenderer({ itemId, title }: { itemId: string; title: string }) {
+function EmbedAppRenderer({ itemId, title, tenantId }: EmbedAppProps) {
   const query = useAppConfig(itemId, { mode: "runtime" });
+  useCanvasTenantLook(query.data?.look, tenantId);
   // AUD-107 : widgets d'extension enregistrés avant le rendu (client sans jeton, lien de partage).
   const extensionsReady = useRegisterExtensions();
   if (!extensionsReady || query.isLoading) {
@@ -111,5 +115,6 @@ export function EmbedPage({ token }: { token: string }) {
       </p>
     );
   }
-  return <EmbedApp itemId={linkQuery.data.itemId} token={token} title={linkQuery.data.title} />;
+  const { itemId, title, tenantId } = linkQuery.data;
+  return <EmbedApp itemId={itemId} token={token} title={title} tenantId={tenantId} />;
 }

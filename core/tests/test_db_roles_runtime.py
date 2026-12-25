@@ -18,6 +18,7 @@ REV-455 (S08) : la RLS des collections est FORCÉE (le runtime propriétaire y e
 scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système voit
 tout ce tenant, jamais une ligne d'un autre."""
 
+import re
 import uuid
 
 import psycopg
@@ -28,7 +29,7 @@ from sqlalchemy.pool import NullPool
 
 from alembic import command
 from app.audit.writer import write_audit
-from app.collections.ddl import apply_collection_ddl
+from app.collections.ddl import apply_collection_ddl, spatial_index_name
 from app.features.rls import rls_scope
 from scripts import db_roles
 from scripts.ensure_procrastinate_schema import ensure_schema
@@ -96,6 +97,30 @@ def test_rls_scope_isolates_tenants_from_the_non_superuser_runtime(fresh_install
             with rls_scope(s, "t1", geo_limits=None):
                 s.execute(sa.text("INSERT INTO sec_coll (tenant_id, name) VALUES ('t2', 'x')"))
         s.rollback()
+
+
+def test_bbox_read_under_rls_uses_the_spatial_index(fresh_install):
+    """Banc P4 : `&&` non LEAKPROOF derrière la politique de tenant = balayage complet de la
+    table à chaque tuile ou bbox, l'index GiST restant ignoré."""
+    with _app_session(fresh_install) as s:
+        s.execute(sa.text("CREATE TABLE gx (id serial PRIMARY KEY, geom geometry(Point, 4326))"))
+        s.execute(
+            sa.text(
+                "INSERT INTO gx (geom) SELECT ST_SetSRID(ST_MakePoint(mod(g, 100), g / 100), 4326) "
+                "FROM generate_series(0, 4999) g"
+            )
+        )
+        apply_collection_ddl(s, "gx", tenant_id="default")
+        s.commit()  # sans ANALYZE : apply_collection_ddl s'en charge
+        bbox = "SELECT id FROM gx WHERE geom && ST_MakeEnvelope(1, 1, 2, 2, 4326)"
+        with rls_scope(s, "default", geo_limits=None):
+            plan = "\n".join(s.execute(sa.text(f"EXPLAIN {bbox}")).scalars())
+    assert spatial_index_name("gx") in plan, plan
+    # Sans limite géographique (cas courant), la politique ne doit pas écraser l'estimation :
+    # 5 lignes au lieu de 5 000 privait les agrégats denses de parallélisme.
+    with _app_session(fresh_install) as s, rls_scope(s, "default", geo_limits=None):
+        top = s.execute(sa.text("EXPLAIN SELECT * FROM gx")).scalars().first()
+    assert int(re.search(r"rows=(\d+)", top).group(1)) >= 1000, top
 
 
 def test_runtime_cannot_disable_or_drop_the_audit_guard(fresh_install):

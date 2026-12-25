@@ -21,6 +21,8 @@ warnings.filterwarnings("ignore")
 
 class U:
     oidc_sub = "s"
+    id = "u"
+    tenant_id = "default"
 
 
 R.mcp_token_subject = lambda t: "s"
@@ -52,7 +54,19 @@ app = FastAPI()
 app.include_router(R.router)
 app.dependency_overrides[get_current_user] = lambda: U()
 # Depuis P22 le tour écrit un audit `copilot.turn` : la sonde n'a pas de base, on le neutralise.
-app.dependency_overrides[get_session] = lambda: None
+class NoDb:
+    def commit(self):
+        pass
+
+    def rollback(self):
+        pass
+
+
+# D1 : la route valide la transaction avant le tour, puis lit quota et fournisseur du tenant.
+app.dependency_overrides[get_session] = NoDb
+R.governance.check_quota = lambda *a, **k: None
+R.governance.resolve_provider = lambda session, tenant_id, factory: factory()
+R._record_usage_and_commit = lambda *a, **k: None
 R._write_turn_audit = lambda *a, **k: None
 client = TestClient(app, raise_server_exceptions=False)
 

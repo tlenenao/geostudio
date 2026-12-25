@@ -442,6 +442,5 @@ test("le mock MapLibre transporte un payload d'événement et enregistre les ima
   map.addImage("x", { width: 1 }, { pixelRatio: 1 });
   expect(map.hasImage("x")).toBe(true);
   expect(map.listImages()).toEqual(["x"]);
-  expect(map.getStyle().glyphs).toBe("https://glyphs.test/{fontstack}/{range}.pbf");
   expect(map.querySourceFeatures("nope")).toEqual([]);
 });

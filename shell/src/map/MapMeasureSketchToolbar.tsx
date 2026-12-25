@@ -28,9 +28,7 @@ const SKETCH_LAYER_IDS = [
   // dessine : sur la carte une annotation texte n'apparaît que comme un point
   // de 5 px, et le texte n'est lisible que dans la liste de la barre d'outils.
   // Le chantier 4.5 demande explicitement le croquis « texte » ; ce trou
-  // n'était signalé NULLE PART (ni en déviation, ni en suivi), alors que la
-  // dépendance `glyphs` qui l'explique est, elle, traitée explicitement pour
-  // les étiquettes (Task 14).
+  // n'était signalé NULLE PART (ni en déviation, ni en suivi).
   `${SKETCH_SOURCE_ID}text`,
 ] as const;
 
@@ -57,7 +55,6 @@ export type MapMeasureSketchToolbarMap = Pick<
   | "off"
   | "getCanvas"
   | "getCenter"
-  | "getStyle"
   | "getSource"
   | "addSource"
   | "addLayer"
@@ -176,45 +173,31 @@ export function MapMeasureSketchToolbar({
       filter: ["==", ["geometry-type"], "Point"],
       paint: { "circle-color": ["get", "color"], "circle-radius": 5 },
     } as never);
-    // Couche de TEXTE (constat I13). `text-field` exige que le STYLE déclare
-    // `glyphs` — même contrainte que les étiquettes de Task 14, et même
-    // traitement : sans glyphs on ne pose PAS la couche et on avertit une
-    // fois, au lieu de la laisser rejeter en silence par le validateur.
-    // (Constat Mineur 9 : la garde `if (!source?.setData) return;` de l'effet
-    // de synchronisation ci-dessous avale silencieusement une source absente,
-    // là où la branche jumelle de Task 14 fait console.warn — garde posée sur
-    // une surface et pas sur sa jumelle. Ici les deux avertissent.)
-    const style = map.getStyle() as { glyphs?: string } | undefined;
-    if (style?.glyphs) {
-      map.addLayer({
-        id: SKETCH_LAYER_IDS[3],
-        type: "symbol",
-        source: SKETCH_SOURCE_ID,
-        filter: ["==", ["geometry-type"], "Point"],
-        // Pas de `text-font` : le défaut du style-spec est
-        // ["Open Sans Regular", "Arial Unicode MS Regular"], et nommer une
-        // police absente du jeu de glyphes est un échec silencieux (Task 14).
-        layout: {
-          "text-field": ["get", "text"],
-          "text-size": 12,
-          "text-anchor": "top",
-          "text-offset": [0, 0.6],
-        },
-        paint: {
-          "text-color": ["get", "color"],
-          // gs-raw-color-ok: halo d'étiquette de mesure, lisible sur fond de carte arbitraire
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1,
-        },
-      } as never);
-    } else {
-      console.warn(t("mapMeasure.textLayerUnsupportedWarning"));
-    }
+    // Couche de TEXTE (constat I13).
+    map.addLayer({
+      id: SKETCH_LAYER_IDS[3],
+      type: "symbol",
+      source: SKETCH_SOURCE_ID,
+      filter: ["==", ["geometry-type"], "Point"],
+      // Pas de `text-font` : le défaut du style-spec est
+      // ["Open Sans Regular", "Arial Unicode MS Regular"], et nommer une
+      // police absente du jeu de glyphes est un échec silencieux (Task 14).
+      layout: {
+        "text-field": ["get", "text"],
+        "text-size": 12,
+        "text-anchor": "top",
+        "text-offset": [0, 0.6],
+      },
+      paint: {
+        "text-color": ["get", "color"],
+        // gs-raw-color-ok: halo d'étiquette de mesure, lisible sur fond de carte arbitraire
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1,
+      },
+    } as never);
     return () => {
       // Les couches d'abord : MapLibre refuse de retirer une source encore
-      // référencée (même règle que les deux passes d'applyLayers). Le
-      // `getLayer` couvre le cas où la couche de texte n'a pas été posée
-      // (style sans glyphs).
+      // référencée (même règle que les deux passes d'applyLayers).
       for (const id of SKETCH_LAYER_IDS) if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource(SKETCH_SOURCE_ID)) map.removeSource(SKETCH_SOURCE_ID);
     };

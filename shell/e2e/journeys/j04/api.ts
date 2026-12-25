@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
+import { resetBudget } from "../j02/helpers";
 import { CORE_URL, passwordGrant, type PersonaName } from "../_fixtures/env";
 
 const KC = process.env.KC_URL ?? "http://localhost:8180";
@@ -31,6 +32,7 @@ export async function apiFor(persona: PersonaName): Promise<Api> {
     body?: unknown,
     headers: Record<string, string> = {},
   ) => {
+    if (path === "/v1/collections/empty") resetBudget("collections_empty");
     const r = await fetch(`${CORE_URL}${path}`, {
       method,
       headers: {

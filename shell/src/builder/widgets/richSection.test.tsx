@@ -22,7 +22,7 @@ test("PropsPanel edits the markdown source", async () => {
   expect(onChange.mock.calls.at(-1)![0]).toMatchObject({ markdown: "#" });
 });
 
-test("richSection renders sanitized Markdown", () => {
+test("richSection renders sanitized Markdown", async () => {
   const RichSection = getWidget("richSection")!.Component;
   render(
     <RichSection
@@ -30,11 +30,11 @@ test("richSection renders sanitized Markdown", () => {
       ctx={{ mode: "runtime" } as WidgetContext}
     />,
   );
-  expect(screen.getByRole("heading", { level: 1, name: "Titre" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Titre" })).toBeInTheDocument();
   expect(screen.getByText("gras").tagName).toBe("STRONG");
 });
 
-test("richSection strips a script tag (adversarial)", () => {
+test("richSection strips a script tag (adversarial)", async () => {
   const RichSection = getWidget("richSection")!.Component;
   const { container } = render(
     <RichSection
@@ -42,6 +42,7 @@ test("richSection strips a script tag (adversarial)", () => {
       ctx={{ mode: "runtime" } as WidgetContext}
     />,
   );
+  await screen.findByRole("heading", { name: "Titre" });
   expect(container.querySelector("script")).toBeNull();
 });
 

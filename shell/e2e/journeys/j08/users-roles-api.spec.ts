@@ -56,7 +56,11 @@ test.describe("j08 utilisateurs — API", () => {
   test("changement de rôle : effet immédiat, audit ; roleId ou utilisateur inconnu refusés", async () => {
     const u = await makeUser(`${tag}-role`);
     const before = await u.api.get("/v1/me");
-    expect(before.body.role.slug).toBe("creator");
+    expect(before.body.role.slug).toBe("reader"); // CORE_DEFAULT_ROLE (SEC-06)
+    await assign(u, await roleIdBySlug(admin, "creator"));
+    const promoted = await u.api.get("/v1/me");
+    expect(promoted.body.role.slug).toBe("creator");
+    expect(promoted.body.privileges).toContain("apps.manage");
     const readerRole = await roleIdBySlug(admin, "reader");
     await assign(u, readerRole);
     const after = await u.api.get("/v1/me");
@@ -68,7 +72,7 @@ test.describe("j08 utilisateurs — API", () => {
     const audit = psql(
       `SELECT count(*) FROM audit_log WHERE action='user.role_change' AND object_id='${u.id}'`,
     );
-    expect(Number(audit.trim())).toBe(1);
+    expect(Number(audit.trim())).toBe(2);
     expect((await admin.send("PATCH", `/v1/users/${u.id}`, { roleId: "nope" })).status).toBe(400);
     expect((await admin.send("PATCH", "/v1/users/inconnu", { roleId: readerRole })).status).toBe(
       404,
@@ -91,17 +95,26 @@ test.describe("j08 utilisateurs — API", () => {
 });
 
 test.describe("j08 rôles — API", () => {
-  test("catalogue : 20 privilèges avec domaine et clé de libellé", async () => {
+  test("catalogue : 24 privilèges avec domaine et clé de libellé", async () => {
     const r = await admin.get("/v1/roles/catalog");
     expect(r.status).toBe(200);
-    expect(r.body).toHaveLength(20);
+    expect(r.body).toHaveLength(24);
     for (const e of r.body) {
       expect(e.privilege).toMatch(/^[a-z_]+(\.[a-z_]+)+$/);
       expect(e.labelKey).toMatch(/^roles\.privilege\./);
       expect(e.domain).toBeTruthy();
     }
     const names = r.body.map((e: any) => e.privilege);
-    expect(names).toEqual(expect.arrayContaining(["compliance.manage", "data.view_sensitive"]));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "compliance.manage",
+        "data.view_sensitive",
+        "items.publish",
+        "admin.quotas.manage",
+        "admin.items.moderate",
+        "tenant.brand.manage",
+      ]),
+    );
   });
 
   test("cycle de vie : création, renommage, changement de privilèges, suppression", async () => {
@@ -184,8 +197,10 @@ test.describe("j08 rôles — API", () => {
     const r = await u.api.send("PATCH", `/v1/roles/${role.id}`, {
       privileges: ["admin.roles.manage", "admin.users.manage", "compliance.manage"],
     });
-    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect(r.status).toBe(403);
+    // Le refus vient du plafond, pas du second facteur manquant : le compte lit bien son profil.
+    expect(r.body.detail).toContain("cannot grant privileges you do not hold");
     const me = await u.api.get("/v1/me");
-    expect(me.body.privileges).not.toContain("compliance.manage");
+    expect(me.body.privileges).toEqual(["admin.roles.manage"]);
   });
 });

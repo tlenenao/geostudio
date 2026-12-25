@@ -36,10 +36,6 @@ export class MockMap {
   // est le second argument tel quel : les tests n'inspectent que la présence
   // et l'éventuel objet d'options, jamais les pixels.
   images = new Map<string, { image: unknown; options?: unknown }>();
-  // `glyphs` du style actif : `text-field` exige que le style en déclare un
-  // (vérifié contre le validateur du style-spec installé). MapView refuse de
-  // poser une couche d'étiquettes sans lui ; les tests le pilotent d'ici.
-  glyphs: string | undefined = "https://glyphs.test/{fontstack}/{range}.pbf";
   // Réponses de querySourceFeatures, par id de source. Un test d'étiquettes
   // pose ici les entités que la carte est censée avoir chargées.
   sourceFeatures: Record<string, unknown[]> = {};
@@ -201,7 +197,7 @@ export class MockMap {
     return this.styleSettled;
   }
   getStyle() {
-    return { glyphs: this.glyphs, layers: this.layers };
+    return { layers: this.layers };
   }
   // MapView projette le point cliqué pour positionner le popup ; la valeur
   // exacte n'a pas de sens en test, seule sa propagation compte.

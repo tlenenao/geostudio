@@ -103,25 +103,10 @@ export function contrast(a, b) {
   const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
   return (x + 0.05) / (y + 0.05);
 }
-const SURFACES = ["background", "surface", "raised", "sunken"];
-export const CONTRAST_PAIRS = [
-  ...["ink", "ink-2", "ink-3", "accent", "danger"].flatMap((fg) =>
-    SURFACES.map((bg) => [fg, bg, 4.5]),
-  ),
-  ["ink-3", "accent-soft", 4.5],
-  ...["warn-soft", "danger-soft", "ok-soft", "ai-soft"].map((bg) => ["ink-3", bg, 4.5]),
-  ...[...SURFACES, "accent-soft", "warn-soft"].map((bg) => ["warn", bg, 4.5]),
-  ["accent-ink", "accent-soft", 4.5],
-  ["on-accent", "accent", 4.5],
-  ["on-accent", "accent-ink", 4.5], // survol du bouton principal (hover:bg-accent-ink)
-  ["on-danger", "danger", 4.5],
-  ["ok", "ok-soft", 4.5],
-  ["danger", "danger-soft", 4.5],
-  ["ai", "ai-soft", 4.5],
-  ...SURFACES.map((bg) => ["control", bg, 3]),
-  ["focus", "background", 3],
-  ["focus", "surface", 3],
-];
+// Source des paires, partagée avec la garde de marque blanche du cœur (core/app/looks/brand.py).
+export const CONTRAST_PAIRS = JSON.parse(
+  readFileSync(new URL("./contrast-pairs.json", import.meta.url), "utf8"),
+);
 
 const HEADER =
   "/* SPDX-License-Identifier: Apache-2.0\n * GÉNÉRÉ par scripts/build-tokens.mjs — ne pas éditer : modifier\n" +

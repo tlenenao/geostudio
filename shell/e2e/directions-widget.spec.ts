@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // ARC-34 : widget « Directions » — deux points → POST /v1/routing/route ; service absent = 503 lisible.
 async function addDirectionsApp(page: import("@playwright/test").Page) {
@@ -25,19 +26,17 @@ test("ARC-34 : un widget Directions calcule un itinéraire et affiche distance, 
   let posted: unknown = null;
   await page.route("https://core.test/v1/routing/route", async (route) => {
     posted = route.request().postDataJSON();
-    await route.fulfill({
-      json: {
-        distance_km: 25.4,
-        duration_s: 1800,
-        geometry: { type: "LineString", coordinates: [[1.77, 45.26]] },
-        legs: [
-          {
-            distance_km: 25.4,
-            duration_s: 1800,
-            maneuvers: [{ instruction: "Tournez à gauche.", distance_km: 1, duration_s: 60 }],
-          },
-        ],
-      },
+    await fulfillTyped(route, "/v1/routing/route", "post", {
+      distance_km: 25.4,
+      duration_s: 1800,
+      geometry: { type: "LineString", coordinates: [[1.77, 45.26]] },
+      legs: [
+        {
+          distance_km: 25.4,
+          duration_s: 1800,
+          maneuvers: [{ instruction: "Tournez à gauche.", distance_km: 1, duration_s: 60 }],
+        },
+      ],
     });
   });
   await addDirectionsApp(page);

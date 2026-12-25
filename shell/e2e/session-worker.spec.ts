@@ -2,6 +2,7 @@
 // REV-317 : 401 persistant (t02-008) et worker arrêté observable (t02-013).
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("t02-008 : un 401 persistant invite à se reconnecter", async ({ page }) => {
   await mockCore(page);
@@ -20,22 +21,29 @@ test("t02-008 : un 401 persistant invite à se reconnecter", async ({ page }) =>
 test("t02-013 : un import en attente derrière un worker arrêté l'indique", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/**/health", (route) =>
-    route.fulfill({
-      json: { status: "ok", jobsBacklog: { todo: 1, oldestTodoAgeSeconds: 600 } },
+    fulfillTyped(route, "/health", "get", {
+      status: "ok",
+      jobsBacklog: { todo: 1, oldestTodoAgeSeconds: 600 },
     }),
   );
   await page.route("https://core.test/**/uploads/presign", (route) =>
-    route.fulfill({ json: { uploadUrl: "https://minio.test/up-w", key: "t/w.geojson" } }),
+    fulfillTyped(route, "/v1/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/up-w",
+      key: "t/w.geojson",
+    }),
   );
   await page.route("https://minio.test/up-w", (route) => route.fulfill({ status: 200, body: "" }));
   await page.route("https://core.test/**/uploads", (route) =>
     route.request().method() === "POST"
-      ? route.fulfill({ json: { jobId: "job-w" } })
+      ? fulfillTyped(route, "/v1/uploads", "post", { jobId: "job-w" })
       : route.fallback(),
   );
   await page.route("https://core.test/**/uploads/job-w", (route) =>
-    route.fulfill({
-      json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
+    fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+      status: "pending",
+      errorMessage: null,
+      collectionId: null,
+      itemId: null,
     }),
   );
   await page.goto("/");

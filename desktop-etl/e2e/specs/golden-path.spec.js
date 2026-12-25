@@ -69,6 +69,9 @@ describe("desktop-etl golden path", () => {
         .join(" or ")}]`,
     );
 
+  // Texte exact : les boutons de la palette n'ont plus d'aria-label (WCAG 2.5.3).
+  const paletteItem = (op) => $(`//button[@data-palette-item][normalize-space(.)="${op}"]`);
+
   const paramInput = (name) =>
     $(`//label[starts-with(normalize-space(.), "${name}")]//input`);
 
@@ -140,16 +143,20 @@ describe("desktop-etl golden path", () => {
     // 1. Signal de disponibilité : la palette n'apparaît qu'une fois la
     // connexion au sidecar établie et le catalogue d'op chargé -- doit
     // dépasser le budget de getSidecarConnectionWithRetry (45s, entry.tsx).
-    // Sélecteur par `aria-label` exact (nom de l'op) : un `*=` sur le texte du
+    // Sélecteur par nom d'op exact (`paletteItem`) : un `*=` sur le texte du
     // bouton collisionne dès qu'une description d'une AUTRE op cite
     // « writer.file » (transform.removeSrid le fait) et ajoute le mauvais nœud.
-    const readerButton = await $('button[data-palette-item][aria-label="reader.file"]');
-    await readerButton.waitForExist({ timeout: 60_000 });
+    // La palette s'ouvre sur les opérations essentielles : déplier le catalogue complet.
+    const showAll = await label("button", ["Toutes les opérations", "All operations"], true);
+    await showAll.waitForExist({ timeout: 60_000 });
+    await showAll.click();
+    const readerButton = await paletteItem("reader.file");
+    await readerButton.waitForExist({ timeout: 10_000 });
 
     // 2. Ajout des deux nœuds (clic palette, pas de drag requis pour AJOUTER
     // un nœud -- le drag ne sert qu'à CONNECTER deux nœuds entre eux).
     await readerButton.click();
-    const writerButton = await $('button[data-palette-item][aria-label="writer.file"]');
+    const writerButton = await paletteItem("writer.file");
     await writerButton.click();
 
     await browser.waitUntil(async () => (await $$(".react-flow__node")).length === 2, {

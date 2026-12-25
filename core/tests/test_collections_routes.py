@@ -1231,3 +1231,21 @@ def test_going_public_requires_items_publish_on_collections(env):
         # Ne pas changer la publication reste permis.
         r = client.put("/v1/collections/incidents/sharing", json={"public": False, "groups": []})
         assert r.status_code == 200, r.text
+
+
+def test_register_a_table_owned_by_another_role_is_a_400_not_a_500(env):
+    """Table créée par ogr2ogr/psql sous un autre rôle : ALTER TABLE répond 42501."""
+    from sqlalchemy.exc import ProgrammingError
+
+    class _NotOwner(Exception):
+        sqlstate = "42501"
+
+    def refused(session, table, tenant_id=None):
+        raise ProgrammingError("ALTER TABLE", {}, _NotOwner("must be owner of table incidents"))
+
+    app, client, _, admin, *_ = env
+    app.dependency_overrides[get_current_user] = lambda: admin
+    app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: refused
+    r = client.post("/v1/collections", json={"tableName": "incidents"})
+    assert r.status_code == 400, r.text
+    assert "owned" in r.json()["detail"]

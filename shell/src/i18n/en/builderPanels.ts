@@ -104,6 +104,8 @@ export const builderPanelsEn: Record<keyof typeof builderPanels, string> = {
   "themePanel.colorBorder": "Border color",
   "themePanel.lowContrast":
     'Insufficient contrast: "{label}" on the background color ({ratio}:1, recommended minimum 4.5:1).',
+  "themePanel.primaryLikeDanger":
+    "The primary color looks like the color of destructive actions: the two are easily confused, especially with color blindness.",
   "themePanel.fontLabel": "Font",
   "themePanel.radiusFieldLabel": "Corner radius",
   "themePanel.spaceLabel": "Spacing",

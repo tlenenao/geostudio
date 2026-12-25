@@ -9102,6 +9102,8 @@ export interface components {
             itemId: string;
             /** Resourcetype */
             resourceType: string;
+            /** Tenantid */
+            tenantId: string;
             /** Title */
             title: string;
         };

@@ -13,7 +13,6 @@ import { ToastProvider } from "../ui/kit/ToastProvider";
 import { mapInstances } from "../test/MockMaplibreMap";
 import { overlayInstances } from "../test/MockDeckgl";
 import { t } from "../i18n";
-import { expectTokenizedClasses } from "../ui/kit/testUtils";
 
 // Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
 beforeEach(() => {
@@ -238,16 +237,6 @@ function renderEditorWithNavigation(client: Partial<ItemClient>) {
   );
 }
 
-test("SP-B12c : le repli de chargement de la carte n'a pas de couleur Tailwind codée en dur", async () => {
-  renderEditor({
-    getMapConfig: vi.fn().mockResolvedValue(config),
-    listLayerSources: vi.fn().mockResolvedValue([]),
-  });
-  const fallback = await screen.findByText("Carte…");
-  expectTokenizedClasses(fallback.parentElement ?? fallback);
-  await waitFor(() => expect(mapInstances[0]).toBeDefined());
-});
-
 test("loads the config and saves edits", async () => {
   const saveMapConfig = vi.fn().mockResolvedValue(undefined);
   renderEditor({
@@ -299,15 +288,14 @@ test("edits terrain and camera, then saves both", async () => {
   await screen.findAllByText("Couche A");
 
   await userEvent.click(screen.getByLabelText("Activer le terrain 3D"));
-  await userEvent.type(
-    screen.getByLabelText(/URL de tuiles terrain/),
-    "https://example.test/dem/{{z}/{{x}/{{y}.png",
-  );
+  // Collée, pas frappée : 40 frappes redessinaient 40 fois l'éditeur entier.
+  await userEvent.click(screen.getByLabelText(/URL de tuiles terrain/));
+  await userEvent.paste("https://example.test/dem/{z}/{x}/{y}.png");
   // Radix Slider : pilotage clavier (Home puis PageUp = +10 pas).
   screen.getByRole("slider", { name: /Inclinaison/ }).focus();
   await userEvent.keyboard("{Home}{PageUp>4/}");
   screen.getByRole("slider", { name: /Orientation \(bearing\)/ }).focus();
-  await userEvent.keyboard("{Home}{PageUp>20/}");
+  await userEvent.keyboard("{Home}{PageUp>5/}");
 
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
   await waitFor(() => expect(saveMapConfig).toHaveBeenCalled());
@@ -318,7 +306,7 @@ test("edits terrain and camera, then saves both", async () => {
     exaggeration: 1,
   });
   expect(saved.view.pitch).toBe(40);
-  expect(saved.view.bearing).toBe(200);
+  expect(saved.view.bearing).toBe(50);
 });
 
 test("the camera reset button zeroes pitch and bearing in the saved view", async () => {

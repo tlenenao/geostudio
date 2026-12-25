@@ -12,8 +12,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { useMe } from "../api/domains/identity.hooks";
+import { isSourceQuery } from "../api/queryKeys";
 import type { OutboxEntry } from "./db";
 import type { NewEntry } from "./outbox";
 import type { SyncEngine, SyncTransport } from "./sync";
@@ -68,6 +70,7 @@ export function useOutboxEngine(
   const [entries, setEntries] = useState<OutboxEntry[]>([]);
   const [paused, setPaused] = useState<"auth" | null>(null);
   const engine = useRef<SyncEngine | null>(null);
+  const queryClient = useQueryClient();
   const authCb = useRef(onAuthRequired);
   authCb.current = onAuthRequired;
 
@@ -93,6 +96,8 @@ export function useOutboxEngine(
         transport,
         onChange: (s) => {
           setPaused(s.paused);
+          // Saisies enfin arrivées au cœur : mêmes lectures périmées qu'après un envoi direct.
+          if (s.sent > 0) void queryClient.invalidateQueries({ predicate: isSourceQuery });
           void refresh();
         },
         onAuthRequired: () => authCb.current?.(),
@@ -106,7 +111,7 @@ export function useOutboxEngine(
       started?.stop();
       engine.current = null;
     };
-  }, [ownerKey, transport, refresh]);
+  }, [ownerKey, transport, refresh, queryClient]);
 
   return useMemo(() => {
     if (!ownerKey) return null;

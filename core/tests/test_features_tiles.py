@@ -279,6 +279,19 @@ def test_agg_sql_groups_on_snapped_grid():
     assert "titre" not in sql
 
 
+def test_every_binning_sql_encodes_once_per_cell_not_per_feature():
+    """Sans MATERIALIZED, le filtre sur la géométrie encodée est poussé sous le GROUP BY."""
+    from app.features.tiles import build_agg_mvt_sql, build_bin_mvt_sql
+
+    def quote(n):
+        return f'"{n}"'
+
+    sqls = [build_agg_mvt_sql(quote, _info())]
+    sqls += [build_bin_mvt_sql(quote, _info(), None, s, "count", None) for s in ("square", "hex")]
+    for sql in sqls:
+        assert "cells AS MATERIALIZED (" in sql and "cells AS (" not in sql
+
+
 def test_tile_agg_zoom_default_and_disabled(monkeypatch):
     from app.features.tiles import tile_agg_max_zoom
 

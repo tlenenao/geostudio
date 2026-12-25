@@ -46,6 +46,7 @@ function setup(sources: DataSource[]) {
     </QueryClientProvider>,
   );
   return {
+    qc,
     push: (v: Record<string, string | null>) => push(v),
     queryDataSource,
     subscribeCollectionVersions,
@@ -124,4 +125,20 @@ test("hors collection du cœur, « En direct » n'est pas proposé", () => {
     />,
   );
   expect(screen.queryByRole("option", { name: "En direct" })).toBeNull();
+});
+
+test("les lectures dérivées de la source (agrégat exact, saisies de la collection) sont périmées aussi", async () => {
+  const { qc, push, subscribeCollectionVersions } = setup([core("a", "parcs", true)]);
+  await waitFor(() => expect(subscribeCollectionVersions).toHaveBeenCalled());
+  const keys = [
+    ["indicator-exact", "a#exact"],
+    ["my-entries", "parcs"],
+    ["indicator-exact", "b#exact"],
+  ];
+  keys.forEach((k) => qc.setQueryData(k, 1));
+  push({ parcs: "1" });
+  push({ parcs: "2" });
+  await waitFor(() =>
+    expect(keys.map((k) => qc.getQueryState(k)?.isInvalidated)).toEqual([true, true, false]),
+  );
 });

@@ -24,7 +24,7 @@
 | V1.1.1 | partiel | Décodage laissé à Starlette et pydantic (une passe) ; neutralisation des formules retirée une seule fois à l'import (`core/app/ingestion/parsers/text.py:156`) ; le repli silencieux de _decode_text a disparu avec les op Azure Queue retirées ; aucune règle de forme canonique n'est écrite (post-1.0) |
 | V1.1.2 | conforme | Échappement au moment de produire la sortie : XML par escape et quoteattr (`core/app/ows/wfs.py:53`), HTML par html.escape juste avant l'assemblage (`core/app/public/routes.py:66`) ; côté shell, DOMPurify passe en dernier (`shell/src/builder/widgets/sanitizeMarkdown.ts:31`) et React échappe le reste |
 | V1.2.1 | conforme | Échappement selon le contexte : HTML et attributs (`core/app/public/routes.py:66`), XML (`core/app/ows/wfs.py:53`), en-tête Content-Disposition avec nom assaini et filename* RFC 6266 (`core/app/attachments/routes.py:126`), Content-Type validé par fullmatch (`core/app/attachments/routes.py:117`) |
-| V1.2.2 | conforme | Schémas d'URL sur liste blanche (http, https, mailto : `shell/src/builder/widgets/hero.tsx:8`, appliquée en `shell/src/builder/widgets/index.tsx:192`) ; sources de carte limitées à https? ou chemin relatif (`shell/src/map/mapLibreStyle.ts:96`) ; chemin canonique encodé par quote (`core/app/public/routes.py:68`) ; liens markdown filtrés par DOMPurify |
+| V1.2.2 | conforme | Schémas d'URL sur liste blanche (http, https, mailto : `shell/src/builder/widgets/hero.tsx:8`, appliquée en `shell/src/builder/widgets/basic.tsx:169`) ; sources de carte limitées à https? ou chemin relatif (`shell/src/map/mapLibreStyle.ts:96`) ; chemin canonique encodé par quote (`core/app/public/routes.py:68`) ; liens markdown filtrés par DOMPurify |
 | V1.2.3 | conforme | Aucun JavaScript généré avec des données ; JSON produit par pydantic ou json.dumps (`core/app/appexport/bundler.py:44`) ; Swagger servi sans donnée utilisateur (`core/app/main.py:108`) |
 | V1.2.4 | conforme | Valeurs en paramètres liés et identifiants quotés par dialecte (`core/app/sql_ident.py:34`, `core/app/sql_ident.py:40`) ; CQL2 compilé en SQL paramétré (`core/app/features/cql2.py:170`) ; INSERT paramétrés (`core/app/features/repository.py:523`) ; SQL analyste en bac à sable DuckDB (`core/app/analytics/sql_sandbox.py:204`) ; `core/tests/test_sql_ident.py` |
 | V1.2.5 | non applicable | Le cœur n'appelle jamais le système d'exploitation (ni subprocess, ni os.system, ni Popen dans core/app) ; GDAL est appelé en bibliothèque (pyogrio) sur un fichier temporaire au suffixe tiré d'une liste fermée (`core/app/ingestion/parsers/archive.py:102`) |
@@ -60,7 +60,7 @@
 | V2.2.2 | conforme | Le serveur revalide toute écriture : validate_for_write (`core/app/features/validation.py:92`), réappliqué à la modération (`core/app/public_submit/routes.py:548`), contrôle des relations (`core/app/relations/service.py:370`) |
 | V2.2.3 | conforme | Combinaisons vérifiées : bbox min et max (`core/app/items/routes.py:78`), sources × cibles bornées (`core/app/routing/client.py:319`), requête d'alerte scalaire unique (`core/app/configs/schemas.py:645`), règles CEL inter-attributs (`core/app/features/cel_rules.py:62`) |
 | V2.3.1 | conforme | Étapes enchaînées dans l'ordre : confirmation de pièce jointe exigeant la clé émise par le présigné (`core/app/attachments/routes.py:303`), clé d'import à usage unique (`core/app/ingestion/routes.py:226`), défi de preuve de travail émis avant la soumission (`core/app/public_submit/routes.py:129`), modération seulement sur l'état pending (`core/app/public_submit/routes.py:545`) |
-| V2.3.2 | partiel | Limites appliquées et documentées (`docs/guides/limites-et-validation.md`, `core/app/routing/client.py:29`, quotas `core/app/quotas/service.py:264`) ; CORE_QUOTAS_ENABLED reste faux par défaut (`core/app/settings.py:143`), choix justifié par l'instance dédiée et en attente de validation (REV-447) |
+| V2.3.2 | conforme | Limites appliquées et documentées (`docs/guides/limites-et-validation.md`, `core/app/routing/client.py:29`, quotas `core/app/quotas/service.py:264`) ; CORE_QUOTAS_ENABLED reste faux par défaut (`core/app/settings.py:143`), choix justifié par l'instance dédiée et validé par Tanguy le 2026-12-25 (REV-447) |
 | V2.3.3 | conforme | Une transaction par requête, commit unique et rollback complet sur exception (`core/app/db.py:111`) ; effets S3 compensés au refus de quota (`core/app/quotas/service.py:301`) |
 | V2.3.4 | conforme | Verrous consultatifs sur « compter puis insérer » des quotas (`core/app/quotas/service.py:247`) et des runs de pipeline (`core/app/pipelines/repository.py:96`) ; SELECT FOR UPDATE sur la modération (`core/app/public_submit/routes.py:457`) et le rollback de config (`core/app/configs/repository.py:277`) |
 | V2.4.1 | conforme | Limiteur du cœur à budgets par groupe de coût (sql, llm, jobs, geocode, public-submit…) (`core/app/ratelimit/limiter.py:96`) à backend Postgres partagé ; limiteur Traefik par IP (`docker-compose.prod.yml:186`) ; preuve de travail sur la soumission anonyme (`core/app/collect/pow.py:49`) ; `core/tests/test_ratelimit_budgets.py` |
@@ -156,7 +156,7 @@
 | V6.8.1 | non applicable | Un seul fournisseur d'identité sans courtage : identityProviders vide (`deploy/keycloak/geostudio-realm.json:1470`) et un seul émetteur accepté (`core/app/auth/dependency.py:315`) |
 | V6.8.2 | conforme | Jeton OIDC rejeté si signature absente ou invalide : clé JWKS puis jwt.decode RS256 (`core/app/auth/dependency.py:305`, `core/app/auth/dependency.py:310`) ; même contrôle pour MCP (`core/app/mcp/auth.py:36`) ; `core/tests/test_mcp_auth.py` |
 | V6.8.3 | non applicable | Pas de SAML : OIDC seulement, aucun fournisseur SAML (`deploy/keycloak/geostudio-realm.json:1470`) |
-| V6.8.4 | conforme | Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (`core/app/auth/dependency.py:214`), dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:225`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
+| V6.8.4 | conforme | Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (`core/app/auth/dependency.py:215`), dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:226`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
 
 ## V7 — Session Management
 
@@ -216,7 +216,7 @@
 | V10.3.1 | conforme | Le cœur vérifie l'audience du jeton d'accès (`core/app/auth/dependency.py:314`, `core/app/mcp/auth.py:40`) |
 | V10.3.2 | conforme | Scope délégué mcp:write exigé pour chaque outil d'écriture MCP (`core/app/mcp/tools/harness.py:71`) ; décisions REST fondées sur sub résolu vers le rôle en base (`core/app/auth/dependency.py:326`) |
 | V10.3.3 | conforme | Utilisateur identifié par sub (`core/app/auth/dependency.py:329`) sous un émetteur unique vérifié (`core/app/auth/dependency.py:315`), recherché par couple tenant et oidc_sub (`core/app/users/repository.py:55`) |
-| V10.3.4 | conforme | Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (`core/app/auth/dependency.py:225`) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA |
+| V10.3.4 | conforme | Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (`core/app/auth/dependency.py:226`) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA |
 | V10.4.1 | conforme | URI de redirection et de déconnexion exactes, sans joker (`deploy/keycloak/geostudio-realm.json:709`, `deploy/keycloak/geostudio-realm.json:728`) ; https://HOST/ en production (`scripts/lib/common.sh:294`) ; vérifié sur Keycloak 26.8.2 jetable : toute autre redirect_uri est refusée (400) (REV-421 fermé) |
 | V10.4.2 | partiel | Keycloak n'accepte un code d'autorisation qu'une fois (comportement natif) mais ne révoque pas les jetons déjà émis quand un code est rejoué ; aucun réglage dans `deploy/keycloak/geostudio-realm.json:21` (post-1.0) |
 | V10.4.3 | conforme | Code d'autorisation valable 60 s : accessCodeLifespan 60 (`deploy/keycloak/geostudio-realm.json:21`) |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 181 |
-| partiel | 38 |
+| conforme | 182 |
+| partiel | 37 |
 | non conforme | 3 |
 | non applicable | 31 |
 | total | 253 |

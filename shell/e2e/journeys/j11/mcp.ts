@@ -9,8 +9,12 @@ export type { Api };
 const KC = process.env.KC_URL ?? "http://localhost:8180";
 
 // Jeton d'audience MCP (`geostudio-mcp`) obtenu par grant password avec le
-// client-scope optionnel geostudio-mcp-audience, comme le fait useMcpToken.ts.
-export async function mcpToken(persona: PersonaName, scope = "openid geostudio-mcp-audience") {
+// client-scope optionnel geostudio-mcp-audience et la portée d'écriture mcp:write (GEO-05),
+// comme le fait useMcpToken.ts.
+export async function mcpToken(
+  persona: PersonaName,
+  scope = "openid geostudio-mcp-audience mcp:write",
+) {
   const r = await fetch(`${KC}/realms/geostudio/protocol/openid-connect/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -141,6 +145,7 @@ export function getSeed(): Promise<Seed> {
       source: "collection",
       collectionId: c.body.id,
     });
+    if (ds.isError) throw new Error(`create_dataset ${ds.text}`);
     const app = await creator.send("POST", "/v1/configs", {
       title: `${tag}-app`,
       config: { version: 1, kind: "app", layout: { type: "grid", items: [] } },

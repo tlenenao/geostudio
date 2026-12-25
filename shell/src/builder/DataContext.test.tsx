@@ -594,3 +594,37 @@ test("exposes the HTTP status of a failed source (UX-08)", async () => {
   );
   expect(await screen.findByText("status:403")).toBeInTheDocument();
 });
+
+test("dataset pas encore résolu : aucune URL de carte vers une collection vide", async () => {
+  let resolve: (v: unknown) => void = () => {};
+  const urls: (string | undefined)[] = [];
+  const client = {
+    queryDataSource: vi.fn().mockResolvedValue([]),
+    getDatasetConfig: vi.fn(() => new Promise((r) => (resolve = r))),
+    getCollectionSchema: vi.fn().mockResolvedValue({ pk: "id", geometry: null }),
+    featuresUrl: vi.fn().mockReturnValue("https://core/collections/parcs/items"),
+  } as unknown as ItemClient;
+  function UrlProbe() {
+    urls.push(useDataStates()["ds1"]?.url);
+    return null;
+  }
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ItemClientProvider client={client}>
+        <DataProvider
+          sources={[
+            { id: "ds1", type: "features", service: "core", layer: "", datasetId: "d1", query: {} },
+          ]}
+        >
+          <UrlProbe />
+        </DataProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.getDatasetConfig).toHaveBeenCalled());
+  expect(urls.every((u) => u === undefined)).toBe(true);
+  resolve({ source: "collection", collectionId: "parcs", columns: {} });
+  await waitFor(() => expect(urls.at(-1)).toBe("https://core/collections/parcs/items"));
+});

@@ -141,7 +141,7 @@ export async function getPlainSeed(): Promise<{ collection: string; item: string
   if (existsSync(cache)) {
     const c = JSON.parse(readFileSync(cache, "utf8")) as { collection: string; item: string };
     const agg = await creator.send("POST", `/v1/collections/${c.collection}/aggregate`, {
-      aggregates: [{ fn: "count", as: "n" }],
+      agg: "count",
     });
     if (agg.status === 200 && agg.body?.rows?.[0]?.value === 6) return c;
   }
@@ -250,7 +250,7 @@ export async function createPlainCollection(
   const t0 = Date.now();
   for (;;) {
     const agg = await api.send("POST", `/v1/collections/${id}/aggregate`, {
-      aggregates: [{ fn: "count", as: "n" }],
+      agg: "count",
     });
     if (agg.body?.rows?.[0]?.value === rows.length) return id;
     if (Date.now() - t0 > 60_000) throw new Error("CDC timeout");

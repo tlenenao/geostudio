@@ -9,6 +9,10 @@ COMPOSE="${COMPOSE:-docker compose}"
 VOLUME="geostudio-keycloak-move"
 KC="/opt/keycloak/bin/kc.sh"
 DIR="/opt/keycloak/data/move"
+# export/import tournent en profil `nonserver`, où Keycloak impose `validate` : un schéma écrit par
+# une version antérieure (v0.2 = 26.8.2) est refusé. `update` le migre en place, comme le ferait un
+# démarrage normal ; retour arrière = restauration de la sauvegarde d'avant montée.
+MIGRATE="--spi-connections-jpa--quarkus--migration-strategy=update"
 if [ "${1:-}" != "--yes" ]; then
   read -r -p "Arrêter Keycloak et déplacer ses données vers la base 'keycloak' ? [o/N] " answer
   [ "$answer" = "o" ] || exit 1
@@ -42,7 +46,7 @@ echo "[keycloak-move] ${before} utilisateur(s) dans l'ancienne base."
 # 1. Export depuis l'ancienne base `gis` (mot de passe passé par l'environnement, jamais en argument).
 KC_DB_PASSWORD="$PG_PASSWORD" $COMPOSE run --rm --no-deps -u 0 --entrypoint "$KC" \
   -e KC_DB_URL=jdbc:postgresql://postgis:5432/gis -e KC_DB_USERNAME=gis -e KC_DB_PASSWORD \
-  -v "$VOLUME:$DIR" keycloak export --dir "$DIR" --realm geostudio --users realm_file
+  -v "$VOLUME:$DIR" keycloak export --dir "$DIR" --realm geostudio --users realm_file "$MIGRATE"
 
 # 2. Import dans la base dédiée (variables KC_DB_* du service = base `keycloak`).
 # `--override false` ignore un realm déjà présent : si la base `keycloak` porte le realm mais 0
@@ -57,7 +61,7 @@ if [ "$($COMPOSE exec -T postgis psql -U gis -d keycloak -Atc \
   echo "[keycloak-move] realm présent sans utilisateur dans 'keycloak' : import avec --override true."
 fi
 $COMPOSE run --rm --no-deps -u 0 --entrypoint "$KC" -v "$VOLUME:$DIR" keycloak \
-  import --dir "$DIR" --override "$override"
+  import --dir "$DIR" --override "$override" "$MIGRATE"
 
 after="$(count_users keycloak)"
 if [ "$before" != "$after" ]; then

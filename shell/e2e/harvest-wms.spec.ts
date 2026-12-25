@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { mockCore, mockMe, ADMIN_ME, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const CAPS = "https://ows.example.com/geoserver/wms?service=WMS&request=GetCapabilities";
 const TILES =
@@ -14,16 +15,18 @@ test("un admin déclare une source WMS, la moissonne, et affiche la couche raste
 
   let created: unknown = null;
   let runCount = 0;
-  const harvestedById = new Map<string, Record<string, unknown>>();
+  const harvestedById = new Map<string, ReturnType<typeof itemRead>>();
   // Couches raster exposées par /harvest/layers après moissonnage.
   const rasterLayers: { id: string; title: string; kind: "raster"; tilesUrl: string }[] = [];
 
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-1",
           type: "wms",
           url: CAPS,
@@ -34,43 +37,45 @@ test("un admin déclare une source WMS, la moissonne, et affiche la couche raste
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({
-      json: {
-        sources: created
-          ? [
-              {
-                id: "src-1",
-                type: "wms",
-                url: CAPS,
-                mode: "reference",
-                enabled: true,
-                intervalMinutes: null,
-                lastRunAt: runCount > 0 ? "2026-07-23T10:00:00Z" : null,
-                lastStatus: runCount > 0 ? "ok" : null,
-                lastError: null,
-              },
-            ]
-          : [],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: created
+        ? [
+            {
+              id: "src-1",
+              type: "wms",
+              url: CAPS,
+              mode: "reference",
+              enabled: true,
+              intervalMinutes: null,
+              lastRunAt: runCount > 0 ? "2026-07-23T10:00:00Z" : null,
+              lastStatus: runCount > 0 ? "ok" : null,
+              lastError: null,
+            },
+          ]
+        : [],
     });
   });
 
   await page.route("https://core.test/v1/harvest/sources/src-1/run", async (route) => {
     runCount += 1;
-    harvestedById.set(`${CAPS}#topp:states`, {
-      pk: "ext-wms-1",
-      resourceType: "external",
-      title: "USA States (WMS distant)",
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: null,
-      isPublished: false,
-    });
+    harvestedById.set(
+      `${CAPS}#topp:states`,
+      itemRead({
+        pk: "ext-wms-1",
+        resourceType: "external",
+        title: "USA States (WMS distant)",
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: null,
+        isPublished: false,
+      }),
+    );
     rasterLayers.length = 0;
     rasterLayers.push({
       id: "ext-wms-1",
@@ -78,7 +83,13 @@ test("un admin déclare une source WMS, la moissonne, et affiche la couche raste
       kind: "raster",
       tilesUrl: TILES,
     });
-    await route.fulfill({ status: 202, json: { status: "queued" } });
+    await fulfillTyped(
+      route,
+      "/v1/harvest/sources/{source_id}/run",
+      "post",
+      { status: "queued" },
+      202,
+    );
   });
 
   await page.route("https://core.test/v1/items*", async (route) => {
@@ -92,7 +103,12 @@ test("un admin déclare une source WMS, la moissonne, et affiche la couche raste
     const items = Array.from(harvestedById.values()).filter(
       (item) => !type || item.resourceType === type,
     );
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
+    });
   });
 
   await page.route("https://core.test/v1/harvest/layers*", async (route) => {
@@ -101,7 +117,7 @@ test("un admin déclare une source WMS, la moissonne, et affiche la couche raste
     const layers = q
       ? rasterLayers.filter((l) => l.title.toLowerCase().includes(q.toLowerCase()))
       : rasterLayers;
-    await route.fulfill({ json: { layers } });
+    await fulfillTyped(route, "/v1/harvest/layers", "get", { layers });
   });
 
   // 1) Déclarer et moissonner la source WMS

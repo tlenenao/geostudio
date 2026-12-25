@@ -146,15 +146,17 @@ test.describe("j07 métadonnées ouvertes — collection", () => {
 });
 
 test.describe("j07 masquage de champ sensible", () => {
+  // Le propriétaire (creator) lit ses propres champs sensibles (décision REV-276).
   const readers = () =>
     [
-      ["creator", creator],
       ["analyst", analyst],
       ["reader", reader],
     ] as const;
 
-  test("« pop » est masqué pour créateur, analyste, lecteur et anonyme sur OGC, item unique et STAC", async () => {
+  test("« pop » est visible du propriétaire, masqué pour analyste, lecteur et anonyme sur OGC, item unique et STAC", async () => {
     const c = seed.collectionId;
+    const own = await creator.get(`/v1/collections/${c}/items?limit=2`);
+    expect(own.body.features[0].properties).toHaveProperty("pop");
     for (const [who, api] of readers()) {
       const list = await api.get(`/v1/collections/${c}/items?limit=2`);
       expect(list.body.features[0].properties, who).not.toHaveProperty("pop");
@@ -186,12 +188,12 @@ test.describe("j07 masquage de champ sensible", () => {
         measures: [{ op: "sum", field: "pop" }],
         groupBy: [],
       });
-      expect(agg.status, `${who} agrégat`).toBe(400);
+      expect(agg.status, `${who} agrégat`).toBe(422);
       const grp = await api.send("POST", `/v1/collections/${c}/aggregate`, {
         measures: [{ op: "count" }],
         groupBy: ["pop"],
       });
-      expect(grp.status, `${who} groupBy`).toBe(400);
+      expect(grp.status, `${who} groupBy`).toBe(422);
     }
   });
 

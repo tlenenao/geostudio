@@ -77,27 +77,32 @@ def expect_cache(want: str, got: str | None, what: str) -> None:
         raise RuntimeError(f"mesure invalide ({what}) : X-Tile-Cache={got!r}, attendu {want!r}")
 
 
-def _seed(engine, rows: int) -> None:
+def _seed(engine, rows: int, table: str = TABLE) -> None:
     from sqlalchemy import text
 
+    from scripts.db_roles import LEAKPROOF_OVERLAPS
+
     with engine.begin() as conn:
-        conn.execute(text(f"DROP TABLE IF EXISTS {TABLE}"))
+        conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
         conn.execute(
             text(
-                f"CREATE TABLE {TABLE} (id serial PRIMARY KEY, name text NOT NULL, "
+                f"CREATE TABLE {table} (id serial PRIMARY KEY, name text NOT NULL, "
                 "geom geometry(Point, 4326))"
             )
         )
         conn.execute(text("SELECT setseed(0.42)"))
         conn.execute(
             text(
-                f"INSERT INTO {TABLE} (name, geom) SELECT 'p' || g, "
+                f"INSERT INTO {table} (name, geom) SELECT 'p' || g, "
                 "ST_SetSRID(ST_MakePoint(-4.8 + random() * 13.0, 42.3 + random() * 8.8), 4326) "
                 "FROM generate_series(1, :n) g"
             ),
             {"n": rows},
         )
-        conn.execute(text(f"ANALYZE {TABLE}"))
+        # Posés par db-init sur une vraie instance.
+        conn.execute(text(LEAKPROOF_OVERLAPS))
+        conn.execute(text("ALTER ROLE CURRENT_USER SET jit = off"))
+    engine.dispose()  # un réglage de rôle ne vaut que pour les connexions suivantes
 
 
 def _cleanup(engine) -> None:
@@ -148,6 +153,42 @@ def _client():
     app.dependency_overrides[get_current_user] = lambda: admin
     app.dependency_overrides[get_current_user_optional] = lambda: admin
     return engine, TestClient(app), tenant_id
+
+
+def _plans(engine, tenant_id: str) -> dict[str, list[str]]:
+    """Plans réels : sonde z14 sous RLS (chemin du produit) puis sans (un index GiST ignoré
+    derrière la politique se voit ici, pas dans une latence), et agrégat d'une tuile dense."""
+    import functools
+
+    from sqlalchemy import text
+
+    from app.collections.introspection_pg import introspect_table
+    from app.db import make_session_factory
+    from app.features.rls import rls_scope
+    from app.features.tiles import (
+        MAX_TILE_FEATURES,
+        TILE_AGG_PLAN,
+        agg_cell_size,
+        build_agg_mvt_sql,
+        build_probe_sql,
+    )
+    from app.sql_ident import quote_ident
+
+    def params(z: int) -> dict:
+        x, y = _xy(*CENTER, z)
+        tile = {"z": z, "x": x, "y": y, "srid": 4326, "max_features": MAX_TILE_FEATURES}
+        return tile | {"layer": "l", "extent": 4096, "buffer": 64, "cell": agg_cell_size(z)}
+
+    with make_session_factory(engine)() as s:
+        info = introspect_table(s, TABLE)
+        quote = functools.partial(quote_ident, s)
+        probe = text("EXPLAIN (ANALYZE, BUFFERS) " + build_probe_sql(quote, info))
+        agg = text("EXPLAIN (ANALYZE, BUFFERS) " + build_agg_mvt_sql(quote, info))
+        with rls_scope(s, tenant_id):
+            out = {"sonde z14, rls": [r[0] for r in s.execute(probe, params(14))]}
+            s.execute(text(TILE_AGG_PLAN))
+            out["agrégat z5, rls"] = [r[0] for r in s.execute(agg, params(5))]
+        return out | {"sonde z14, sans rls": [r[0] for r in s.execute(probe, params(14))]}
 
 
 def _get(client, path: str) -> tuple[float, int, str | None]:
@@ -234,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
             "errors_other": sum(1 for s in statuses if s not in (200, 204, 503)),
             "hits": sum(1 for _ms, _s, c in results if c == "hit"),
         }
+        report["plans"] = _plans(engine, tenant_id)
     finally:
         _cleanup(engine)
 
@@ -251,6 +293,8 @@ def main(argv: list[str] | None = None) -> int:
         f"\nDébit : {t['rps']:.1f} req/s ({t['hits']}/{total} hits), 503 : {t['errors_503']}, "
         f"autres erreurs : {t['errors_other']}"
     )
+    for name, plan in report["plans"].items():
+        print(f"\nPlan ({name}) :", *plan, sep="\n  ")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:
             json.dump(report, fh, indent=2)

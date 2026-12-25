@@ -98,6 +98,7 @@ test.describe("j13 rôle de partage viewer / editor", () => {
       write: false,
       delete: false,
       share: false,
+      publish: false,
     });
     expect((await reader.send("PATCH", `/v1/items/${it.pk}`, { title: "x" })).status).toBe(403);
     expect((await reader.send("PATCH", `/v1/items/${it.pk}`, { isPublished: true })).status).toBe(
@@ -200,7 +201,7 @@ test.describe("j13 groupes de partage", () => {
     ).toBe(422);
     expect(await share(creator, it.pk, [{ groupId: g, role: "owner" as any }])).toBe(422);
     const sh = await creator.get(`/v1/items/${it.pk}/sharing`);
-    expect(sh.body.groups).toEqual([{ groupId: g, role: "viewer" }]);
+    expect(sh.body.groups).toEqual([expect.objectContaining({ groupId: g, role: "viewer" })]);
   });
 });
 

@@ -103,7 +103,7 @@ export async function getPlainBig(n: number): Promise<{ id: string; cdcMs: numbe
   const t0 = Date.now();
   for (;;) {
     const agg = await creator.send("POST", `/v1/collections/${id}/aggregate`, {
-      aggregates: [{ fn: "count", as: "n" }],
+      agg: "count",
     });
     if (agg.body?.rows?.[0]?.value === n) break;
     if (Date.now() - t0 > 240_000) throw new Error("CDC timeout");

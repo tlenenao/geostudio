@@ -47,7 +47,7 @@ test.describe("j13 panneau de partage (propriétaire)", () => {
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByRole("heading", { name: "Partager l'élément" })).toHaveCount(0);
     const sh = await creator.get(`/v1/items/${it.pk}/sharing`);
-    expect(sh.body.groups).toEqual([{ groupId: g, role: "editor" }]);
+    expect(sh.body.groups).toEqual([expect.objectContaining({ groupId: g, role: "editor" })]);
   });
 
   test("le Créateur crée un groupe depuis le panneau ; il apparaît dans la liste", async ({
@@ -177,11 +177,13 @@ test.describe("j13 identifiants et accès direct par URL", () => {
     const g = await mkGroup(creator, gName, [readerId]);
     await openAs(page, "analyst");
     await go(page, `/items/${bm.body.itemId}?panel=share`);
+    // REV-277 : l'annuaire ne liste que mes groupes ; celui d'autrui se cherche par son nom.
+    await page.getByRole("searchbox", { name: "Rechercher un groupe" }).fill(gName);
     await page.getByRole("checkbox", { name: `Groupe ${gName}` }).check();
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByRole("heading", { name: "Partager l'élément" })).toHaveCount(0);
     expect((await reader.get(`/v1/items/${bm.body.itemId}`)).status).toBe(200);
     const sh = await analyst.get(`/v1/items/${bm.body.itemId}/sharing`);
-    expect(sh.body.groups).toEqual([{ groupId: g, role: "viewer" }]);
+    expect(sh.body.groups).toEqual([expect.objectContaining({ groupId: g, role: "viewer" })]);
   });
 });

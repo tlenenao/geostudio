@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCopilotTurn, mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("copilot panel is absent without copilotEnabled", async ({ page }) => {
   await mockCore(page);
@@ -21,7 +22,7 @@ test("copilot: explain prompt makes no changes, add-widget prompt adds and is un
 }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, copilotEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, copilotEnabled: true });
   });
   await mockCopilotTurn(page, (message) =>
     message.includes("indicateur")

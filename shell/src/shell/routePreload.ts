@@ -16,13 +16,21 @@ export const loadMapEditor = once(() => import("../pages/MapEditorPage"));
 export const loadAppBuilder = once(() => import("../pages/AppBuilderPage"));
 export const loadAppRuntime = once(() => import("../pages/AppRuntimePage"));
 export const loadItemDetail = once(() => import("../pages/ItemDetailPage"));
+export const loadPublicItem = once(() => import("../pages/PublicItemPage"));
 export const loadDatasetEdit = once(() => import("../pages/DatasetEditPage"));
 const loadMapView = once(() => import("../map/MapView"));
+// Méthodes d'API que la route appelle à coup sûr : sans elles, leur chunk (lazyDomain) ne part
+// qu'au premier appel, un aller-retour après le rendu de la page.
+const loadItemsApi = once(() => import("../api/domains/items"));
+const loadAppsApi = once(() => import("../api/domains/apps"));
+const loadExtensionsApi = once(() => import("../api/domains/extensionsAdminTools"));
 
 export const ROUTE_PRELOADS: ReadonlyArray<readonly [RegExp, ReadonlyArray<Loader>]> = [
-  [/^\/maps\/[^/]+$/, [loadMapEditor, loadMapView]],
-  [/^\/apps\/[^/]+\/edit$/, [loadAppBuilder]],
-  [/^\/apps\/[^/]+(\/[^/]+)?$/, [loadAppRuntime]],
+  [/^\/public\/items\/[^/]+$/, [loadPublicItem, loadItemsApi, loadAppsApi, loadExtensionsApi]],
+  [/^\/(public(\/.*)?)?$/, [loadItemsApi]],
+  [/^\/maps\/[^/]+$/, [loadMapEditor, loadMapView, loadItemsApi]],
+  [/^\/apps\/[^/]+\/edit$/, [loadAppBuilder, loadAppsApi, loadExtensionsApi]],
+  [/^\/apps\/[^/]+(\/[^/]+)?$/, [loadAppRuntime, loadItemsApi, loadAppsApi, loadExtensionsApi]],
   [/^\/items\/[^/]+$/, [loadItemDetail]],
   [/^\/datasets\/[^/]+\/edit$/, [loadDatasetEdit]],
 ];

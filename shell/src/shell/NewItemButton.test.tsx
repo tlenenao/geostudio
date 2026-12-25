@@ -493,7 +493,8 @@ test("creating a dataset posts collectionId and navigates to the dataset editor"
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
   await userEvent.selectOptions(screen.getByLabelText("Type"), "dataset");
-  await userEvent.selectOptions(await screen.findByLabelText("Collection source"), "parcs");
+  await screen.findByRole("option", { name: "Parcs" }); // liste chargée
+  await userEvent.selectOptions(screen.getByLabelText("Collection source"), "parcs");
   await userEvent.type(screen.getByLabelText("Titre"), "Parcs partagés");
   await userEvent.click(screen.getByRole("button", { name: "Créer" }));
 
@@ -538,7 +539,8 @@ test("creates an arcgis-sourced dataset from a feature-layer picker", async () =
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
   await userEvent.selectOptions(screen.getByLabelText("Type"), "dataset");
   await userEvent.selectOptions(screen.getByLabelText("Type de source"), "arcgis");
-  await userEvent.selectOptions(await screen.findByLabelText("Couche ArcGIS"), "layer-1");
+  await screen.findByRole("option", { name: "Bâtiments" }); // liste chargée
+  await userEvent.selectOptions(screen.getByLabelText("Couche ArcGIS"), "layer-1");
   await userEvent.type(screen.getByLabelText("Titre"), "Bâtiments (live)");
   await userEvent.click(screen.getByRole("button", { name: "Créer" }));
 

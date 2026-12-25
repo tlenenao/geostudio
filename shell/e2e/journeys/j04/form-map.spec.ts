@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { getSeed, baseApp, grid } from "./seed";
-import { openBuilder, openRuntime, fixme } from "./helpers";
+import { openBuilder, openRuntime } from "./helpers";
 
 test.setTimeout(90_000);
 
@@ -68,54 +68,52 @@ test.describe("j04 formulaire, carte, story", () => {
     await expect(page.getByText(/obligatoire|requis/i).first()).toBeVisible();
   });
 
-  // À basculer en test() après rejeu sous --verify.
   // j04-010 : le refus serveur est simulé (sa cause réelle, j02-003, est corrigée) pour prouver
   // le retour utilisateur ; le formulaire affiche l'alerte générique (P10.02).
-  fixme(
-    "j04-010 : un refus serveur portant sur un champ absent du formulaire est signalé à l'utilisateur",
-    async ({ page }) => {
-      const s = await getSeed();
-      const id = await s.mkApp(
-        "form-submit",
-        baseApp({
-          dataSources: [{ id: "s1", type: "features", service: "core", layer: s.colId, query: {} }],
-          layout: grid([
-            {
-              id: "fm",
-              widget: "form",
-              x: 0,
-              y: 0,
-              w: 6,
-              h: 8,
-              props: {
-                dataSourceId: "s1",
-                submitLabel: "Envoyer",
-                geometryType: null,
-                fields: [{ name: "nom", label: "Nom", type: "string" }],
-              },
+  test("j04-010 : un refus serveur portant sur un champ absent du formulaire est signalé à l'utilisateur", async ({
+    page,
+  }) => {
+    const s = await getSeed();
+    const id = await s.mkApp(
+      "form-submit",
+      baseApp({
+        dataSources: [{ id: "s1", type: "features", service: "core", layer: s.colId, query: {} }],
+        layout: grid([
+          {
+            id: "fm",
+            widget: "form",
+            x: 0,
+            y: 0,
+            w: 6,
+            h: 8,
+            props: {
+              dataSourceId: "s1",
+              submitLabel: "Envoyer",
+              geometryType: null,
+              fields: [{ name: "nom", label: "Nom", type: "string" }],
             },
-          ]),
-        }),
-      );
-      await page.route("**/collections/*/items", (route) =>
-        route.request().method() === "POST"
-          ? route.fulfill({
-              status: 400,
-              contentType: "application/json",
-              body: JSON.stringify({
-                errors: [{ field: "champ_cache", code: "missing_required", message: "requis" }],
-              }),
-            })
-          : route.fallback(),
-      );
-      await openRuntime(page, `/apps/${id}`);
-      await page.getByLabel("Nom").fill("Delta");
-      await page.getByRole("button", { name: "Envoyer" }).click();
-      await expect(
-        page.getByRole("alert").filter({ hasText: "Échec de l'enregistrement." }),
-      ).toBeVisible();
-    },
-  );
+          },
+        ]),
+      }),
+    );
+    await page.route("**/collections/*/items", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              errors: [{ field: "champ_cache", code: "missing_required", message: "requis" }],
+            }),
+          })
+        : route.fallback(),
+    );
+    await openRuntime(page, `/apps/${id}`);
+    await page.getByLabel("Nom").fill("Delta");
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Échec de l'enregistrement." }),
+    ).toBeVisible();
+  });
 
   test("carte multi-couches : le widget carte avec deux couches additionnelles se rend sans erreur de widget", async ({
     page,

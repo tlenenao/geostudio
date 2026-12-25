@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
-import { CORE_URL, SHELL_URL } from "../_fixtures/env";
+import { apiFor } from "../j03/api";
+import { mkCollection } from "../j13/helpers";
+import { CORE_URL, SHELL_URL, stamp } from "../_fixtures/env";
 
 // Visiteur anonyme : aucune connexion, aucun persona. En auth OIDC réelle,
 // une page ouverte sans login est réellement anonyme.
@@ -16,6 +18,19 @@ async function trackRequests(page: Page) {
   });
   return seen;
 }
+
+// Collection publique propre au parcours (la stack OIDC n'a aucune donnée de démonstration).
+const PUBLIC_TITLE = stamp("j01-pub");
+let publicCol: string;
+test.beforeAll(async () => {
+  const creator = await apiFor("creator");
+  publicCol = await mkCollection(creator, PUBLIC_TITLE);
+  const r = await creator.send("PUT", `/v1/collections/${publicCol}/sharing`, {
+    public: true,
+    groups: [],
+  });
+  expect(r.status).toBe(200);
+});
 
 test.describe("j01 visiteur anonyme — shell", () => {
   test("catalogue : / redirige vers Keycloak (pas de catalogue public)", async ({ page }) => {
@@ -81,28 +96,28 @@ test.describe("j01 visiteur anonyme — shell", () => {
   test("j01-003 : la page dataset publique définit un titre et une description SEO", async ({
     page,
   }) => {
-    await page.goto("/public/datasets/incidents");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Incidents");
-    await expect(page).toHaveTitle(/Incidents/);
+    await page.goto(`/public/datasets/${publicCol}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(PUBLIC_TITLE);
+    await expect(page).toHaveTitle(new RegExp(PUBLIC_TITLE));
   });
 
   // j01-004 : lecture des lignes d'une collection publique par un anonyme.
-  test("dataset public 'incidents' : en-tête rendu, sans redirection login", async ({ page }) => {
-    await page.goto("/public/datasets/incidents");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Incidents");
+  test("dataset public : en-tête rendu, sans redirection login", async ({ page }) => {
+    await page.goto(`/public/datasets/${publicCol}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(PUBLIC_TITLE);
     expect(page.url()).not.toMatch(KEYCLOAK_AUTH);
   });
 
   test("j01-004 : les lignes d'une collection publique se lisent en anonyme (pas de 500)", async ({
     request,
   }) => {
-    const r = await request.get(`${CORE_URL}/v1/collections/incidents/items`);
+    const r = await request.get(`${CORE_URL}/v1/collections/${publicCol}/items`);
     expect(r.status()).toBe(200);
   });
 
-  test("embed : jeton invalide → message expiré/révoqué", async ({ page }) => {
-    await page.goto("/embed/jeton-bidon");
-    await expect(page.getByRole("alert")).toBeVisible();
+  // P10 : hors de la forme d'un JWT, nginx répond 404 sans servir le shell (repli fermé `/embed/`).
+  test("embed : jeton hors forme → 404 fermé", async ({ page }) => {
+    expect((await page.goto("/embed/jeton-bidon"))?.status()).toBe(404);
     expect(page.url()).not.toMatch(KEYCLOAK_AUTH);
   });
 
@@ -120,13 +135,8 @@ test.describe("j01 visiteur anonyme — shell", () => {
     expect(seen.find((s) => s.url.includes("/v1/share-links/"))?.status).toBe(401);
   });
 
-  test("embed : jeton vide (/embed/) ne plante pas le shell", async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("/embed/");
-    // Route sans jeton : aucune route ne correspond, l'écran de repli racine est rendu.
-    await expect(page.locator("#root > *").first()).toBeVisible();
-    expect(errors).toEqual([]);
+  test("embed : jeton vide (/embed/) → 404 fermé", async ({ page }) => {
+    expect((await page.goto("/embed/"))?.status()).toBe(404);
   });
 
   test("app runtime /apps/:pk anonyme sur item non publié : pas d'accès", async ({ page }) => {
@@ -246,7 +256,7 @@ test.describe("j01 visiteur anonyme — API publique", () => {
   }) => {
     for (const [p, body] of [
       ["/v1/collections", { id: "aud-j01" }],
-      ["/v1/collections/incidents/items", { type: "Feature", geometry: null, properties: {} }],
+      [`/v1/collections/${publicCol}/items`, { type: "Feature", geometry: null, properties: {} }],
       ["/v1/configs", { title: "x" }],
     ] as const) {
       const r = await request.post(`${CORE_URL}${p}`, { data: body });

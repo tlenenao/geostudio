@@ -10,7 +10,7 @@ import {
   geojsonTruncated,
 } from "../lib/datasetDownload";
 import { t } from "../i18n";
-import "../i18n/domains/admin";
+import "../i18n/domains/widgets";
 
 // Tokens sémantiques --gs-* (définis par le look à la racine du document, et
 // rebranchés sur le Theme de l'app par builder/theme.ts sur le conteneur

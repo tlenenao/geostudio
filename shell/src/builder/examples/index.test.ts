@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from "node:fs";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { getWidget } from "../registry";
 import { registerExampleWidgets } from ".";
 
@@ -12,14 +12,16 @@ test("SHELL-13 : aucun import statique des widgets d'exemple (Lit hors bundle de
 });
 
 // L'ordre compte : le registre est global au module, un widget enregistré y reste.
-test("les widgets d'exemple ne sont pas enregistrés hors mode mock (P10.06)", async () => {
-  vi.stubEnv("VITE_AUTH_MODE", "oidc");
-  await registerExampleWidgets();
-  expect(getWidget("example.counter")).toBeUndefined();
-});
+describe("registerExampleWidgets", { shuffle: false }, () => {
+  test("les widgets d'exemple ne sont pas enregistrés hors mode mock (P10.06)", async () => {
+    vi.stubEnv("VITE_AUTH_MODE", "oidc");
+    await registerExampleWidgets();
+    expect(getWidget("example.counter")).toBeUndefined();
+  });
 
-test("ils sont enregistrés en mode mock (dev/E2E), une fois la promesse résolue", async () => {
-  vi.stubEnv("VITE_AUTH_MODE", "mock");
-  await registerExampleWidgets();
-  expect(getWidget("example.counter")).toBeDefined();
+  test("ils sont enregistrés en mode mock (dev/E2E), une fois la promesse résolue", async () => {
+    vi.stubEnv("VITE_AUTH_MODE", "mock");
+    await registerExampleWidgets();
+    expect(getWidget("example.counter")).toBeDefined();
+  });
 });

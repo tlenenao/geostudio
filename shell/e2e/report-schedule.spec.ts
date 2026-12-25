@@ -1,7 +1,8 @@
 // shell/e2e/report-schedule.spec.ts
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, configRead, itemRead, type ConfigInput } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // SP-17b — depuis "Mes vues", programmer un rapport PDF hebdomadaire sur un
 // signet existant, avec un webhook comme canal ; l'historique des
@@ -14,31 +15,33 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
   // GET /instance annonce exportEnabled, et le cœur refuse la création en 403
   // sinon. Le défaut de mockCore ne porte que readOnly.
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", {
+      readOnly: false,
+      etlEnabled: false,
+      exportEnabled: true,
+    });
   });
 
   await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark") return route.fallback();
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "bookmark-1",
-            resourceType: "bookmark",
-            title: "Récents 2026",
-            abstract: "",
-            owner: "mockuser",
-            thumbnailUrl: null,
-            date: "2026-01-01",
-            configId: "cfg-bookmark",
-            isPublished: false,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 12,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "bookmark-1",
+          resourceType: "bookmark",
+          title: "Récents 2026",
+          abstract: "",
+          owner: "mockuser",
+          thumbnailUrl: null,
+          date: "2026-01-01",
+          configId: "cfg-bookmark",
+          isPublished: false,
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 12,
     });
   });
 
@@ -48,44 +51,49 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
     const body = route.request().postDataJSON();
     if (body?.config?.kind === "report") {
       createdReportConfig = body;
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-report", kind: "report", itemId: "report-1" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({ id: "cfg-report", kind: "report", itemId: "report-1", config: body.config }),
+        201,
+      );
       return;
     }
     return route.fallback();
   });
   await page.route("https://core.test/**/configs/by-item/report-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-report",
         itemId: "report-1",
         kind: "report",
-        config: (createdReportConfig as { config: unknown })?.config ?? {
+        config: (createdReportConfig as { config: ConfigInput } | null)?.config ?? {
           kind: "report",
           report: {
+            format: "pdf",
             bookmarkItemId: "bookmark-1",
-            refreshPolicy: { enabled: true, cron: "0 8 * * MON" },
+            refreshPolicy: { timezone: "UTC", enabled: true, cron: "0 8 * * MON" },
             channels: [{ kind: "webhook", url: "https://example.test/hook" }],
           },
         },
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/reports/report-1/runs*", async (route) => {
-    await route.fulfill({
-      json: [
-        {
-          id: "run-1",
-          status: "done",
-          resultUrl: "https://s3.test/renders/run-1.pdf",
-          error: null,
-          notifiedAt: "2026-08-09T08:00:05Z",
-          createdAt: "2026-08-09T08:00:00Z",
-        },
-      ],
-    });
+    await fulfillTyped(route, "/v1/reports/{item_id}/runs", "get", [
+      {
+        id: "run-1",
+        status: "done",
+        resultUrl: "https://s3.test/renders/run-1.pdf",
+        error: null,
+        notifiedAt: "2026-08-09T08:00:05Z",
+        createdAt: "2026-08-09T08:00:00Z",
+      },
+    ]);
   });
 
   await page.goto("/bookmarks");
@@ -121,30 +129,32 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
 test("l'éditeur de rapport exige un bookmark avant d'enregistrer", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", {
+      readOnly: false,
+      etlEnabled: false,
+      exportEnabled: true,
+    });
   });
   await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark") return route.fallback();
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "bookmark-1",
-            resourceType: "bookmark",
-            title: "Récents 2026",
-            abstract: "",
-            owner: "mockuser",
-            thumbnailUrl: null,
-            date: "2026-01-01",
-            configId: "cfg-bookmark",
-            isPublished: false,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 100,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "bookmark-1",
+          resourceType: "bookmark",
+          title: "Récents 2026",
+          abstract: "",
+          owner: "mockuser",
+          thumbnailUrl: null,
+          date: "2026-01-01",
+          configId: "cfg-bookmark",
+          isPublished: false,
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 100,
     });
   });
 

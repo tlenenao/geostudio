@@ -82,7 +82,20 @@ def ensure_built_in_roles(session: Session, *, tenant_id: str) -> dict[str, Role
 
 
 def get_role(session: Session, *, tenant_id: str, role_id: str) -> Role | None:
-    return session.scalar(select(Role).where(Role.tenant_id == tenant_id, Role.id == role_id))
+    """Relu une seule fois par transaction : une requête authentifiée le demande 4 à 5 fois
+    (droits, colonnes sensibles, limites géographiques). Seul un rôle trouvé est mémorisé."""
+    tx = session.get_transaction()
+    held_tx, held = session.info.get("roles", (None, {}))
+    if tx is None or held_tx is not tx:
+        held = {}
+    role: Role | None = held.get((tenant_id, role_id))
+    if role is not None and role in session:
+        return role
+    role = session.scalar(select(Role).where(Role.tenant_id == tenant_id, Role.id == role_id))
+    if role is not None:
+        held[(tenant_id, role_id)] = role
+        session.info["roles"] = (session.get_transaction(), held)
+    return role
 
 
 def roles_for_ids(session: Session, *, tenant_id: str, role_ids: Sequence[str]) -> dict[str, Role]:

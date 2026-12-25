@@ -31,11 +31,11 @@ test.describe("cohérence visuelle entre pages similaires (creator)", () => {
   });
   test.afterAll(async () => s?.ctx.close());
 
-  test("les champs du kit du catalogue mesurent 36 px (h-control = --gs-control-h, densité normale)", async () => {
+  test("les champs du kit du catalogue mesurent 40 px (h-control = --gs-control-h du look Bento, densité normale)", async () => {
     await go(s.page, "/");
     const hs = await controlHeights(s);
     expect(hs.length).toBeGreaterThan(3);
-    expect(new Set(hs.map((c) => c.h))).toEqual(new Set([36]));
+    expect(new Set(hs.map((c) => c.h))).toEqual(new Set([40]));
   });
 
   // Finding t04-006 : le panneau « Mise en page d'impression », le renommage de page et le formulaire
@@ -88,7 +88,7 @@ test.describe("cohérence des titres de page (admin)", () => {
     });
   }
 
-  test("les six pages d'administration partagent le même style de titre (h1 18 px / 600)", async () => {
+  test("les six pages d'administration partagent le même style de titre (h1 17 px / 680, look Bento)", async () => {
     const styles = new Set<string>();
     for (const p of [
       "/admin/extensions",
@@ -100,7 +100,7 @@ test.describe("cohérence des titres de page (admin)", () => {
     ]) {
       styles.add(await firstHeading(p));
     }
-    expect([...styles]).toEqual(["h1 18px 600"]);
+    expect([...styles]).toEqual(["h1 17px 680"]);
   });
 
   // Finding t04-008 : aucun composant de titre de page : h1 18/700 (admin, réglages, tâches), h2 18/600
@@ -110,7 +110,7 @@ test.describe("cohérence des titres de page (admin)", () => {
     for (const p of [
       "/admin/users",
       "/settings",
-      "/tasks",
+      "/activity",
       "/pipelines/new/visual",
       `/items/${appPk}`,
     ]) {
@@ -122,7 +122,7 @@ test.describe("cohérence des titres de page (admin)", () => {
   // Finding t04-020 : /tasks liste des identifiants hexadécimaux bruts (« item/75f41b05… — 2 », noms d'utilisateur
   // techniques) et cite « audit_log », un nom de table, dans le texte d'aide.
   test("t04-020 : la page Tâches n'expose ni identifiants bruts ni nom de table", async () => {
-    await go(s.page, "/tasks");
+    await go(s.page, "/activity");
     const text = await s.page.locator("body").innerText();
     expect(text).not.toMatch(/[0-9a-f]{32}/);
     expect(text).not.toMatch(/audit_log/);

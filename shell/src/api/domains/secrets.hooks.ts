@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+import { qk } from "@/api/queryKeys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import type { SecretPayload } from "../types";
 
 export function useListSecrets() {
   const client = useItemClientInternal();
-  return useQuery({ queryKey: ["secrets"], queryFn: () => client.listSecrets() });
+  return useQuery({ queryKey: qk.secrets(), queryFn: () => client.listSecrets() });
 }
 
 export function useCreateSecret() {
@@ -13,7 +14,7 @@ export function useCreateSecret() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { name: string; payload: SecretPayload }) => client.createSecret(input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["secrets"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.secrets() }),
   });
 }
 
@@ -23,7 +24,7 @@ export function useUpdateSecret() {
   return useMutation({
     mutationFn: (input: { id: string; payload: SecretPayload }) =>
       client.updateSecret(input.id, input.payload),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["secrets"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.secrets() }),
   });
 }
 
@@ -32,6 +33,6 @@ export function useDeleteSecret() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => client.deleteSecret(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["secrets"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.secrets() }),
   });
 }

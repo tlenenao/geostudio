@@ -18,31 +18,40 @@ export default defineConfig({
     target: "es2022",
     rollupOptions: {
       output: {
-        // Chunks de vendeur pour les bibliothèques les plus volumineuses
-        // (Task 9, SP-60/GAP-68) : regroupées par famille de paquet plutôt
-        // que dupliquées dans chaque chunk de route qui les consomme
-        // (découpage par route, Task 8). Fonction plutôt qu'une liste
-        // statique — pas de maintenance à chaque nouvelle dépendance.
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            // Écart trouvé par rapport au texte du plan (piège CLAUDE.md n°3,
-            // "vérifier après un build" suivi à la lettre — et falsifié) :
-            // regrouper @deck.gl/@loaders.gl dans ce même chunk fait basculer
-            // sa charge en STATIQUE dans le graphe de l'entrée (mesuré :
-            // entry.imports du manifeste Vite gagne le chunk fusionné dès
-            // que l'un des deux est inclus), alors que maplibre-gl seul reste
-            // dynamique. deck.gl/loaders.gl n'ont aujourd'hui qu'un seul
-            // consommateur réel (MapView.tsx) — laissés au chunking
-            // automatique de Rollup, déjà vérifié dynamique et sans
-            // duplication (un seul point d'entrée). maplibre-gl, lui, a
-            // plusieurs consommateurs dynamiques réels (MapView,
-            // CatalogSpatialFilter, PipelinePreviewMap,
-            // MapMeasureSketchToolbar) qui profitent du partage.
-            if (id.includes("maplibre-gl")) return "vendor-map";
-            if (id.includes("echarts")) return "vendor-echarts";
-            if (id.includes("lit") || id.includes("@lit")) return "vendor-lit";
-          }
-          return undefined;
+        codeSplitting: {
+          groups: [
+            // Bibliothèques volumineuses (GAP-68), une par famille. @deck.gl/@loaders.gl restent
+            // au découpage automatique : fusionnés avec maplibre-gl, ils deviennent une
+            // dépendance STATIQUE de l'entrée (mesuré).
+            { name: "vendor-map", test: /node_modules.*maplibre-gl/, priority: 20 },
+            { name: "vendor-echarts", test: /node_modules.*echarts/, priority: 20 },
+            { name: "vendor-lit", test: /node_modules.*lit/, priority: 20 },
+            // Tout ce que l'entrée charge d'office, en un fichier : 50 morceaux dont 27 sous 2 Ko
+            // coûtaient ~1 s de LCP en 4G lente (Lighthouse, 133 requêtes -> 84).
+            // index.html et main.tsx restent à part : une entrée vide disparaît du manifeste, dont dépendent la
+            // porte de taille et le service worker.
+            {
+              name: "initial",
+              tags: ["$initial"],
+              test: (id: string) => !/\/(index\.html|src\/main\.tsx)$/.test(id),
+              priority: 10,
+            },
+            // Socle partagé avec la plupart des pages : sans lui, le groupe suivant l'absorbe et le
+            // catalogue public charge tout le rendu d'app.
+            {
+              name: "ui-base",
+              test: /src\/(ui\/kit\/(Input|Textarea|NativeSelect|Checkbox)\.tsx|i18n\/domains\/misc|shell\/useDocumentMeta|pages\/PublicNotFound|map\/(use)?[bB]asemaps)|react-query.*[uU]seQueries/,
+              priority: 6,
+            },
+            { name: "i18n-widgets", test: /src\/i18n\/domains\/widgets/, priority: 6 },
+            // Page d'app publiée et ses dépendances statiques, en un fichier : hors HTTP/2 (six
+            // connexions par hôte), 28 petits morceaux retardaient de 750 ms la requête de config (REV-602).
+            {
+              name: "public-app",
+              test: /src\/(pages\/PublicItemPage\.tsx|api\/domains\/apps\.ts)$/,
+              priority: 5,
+            },
+          ],
         },
       },
     },

@@ -30,7 +30,8 @@ RUN git clone --depth 1 --branch "${MC_RELEASE}" https://github.com/minio/mc . \
     && CGO_ENABLED=0 GOARCH="${TARGETARCH}" go build -trimpath -tags kqueue \
          --ldflags "$(go run buildscripts/gen-ldflags.go)" -o /out/mc
 
-FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+# 3.22 : dernière Alpine à fournir postgresql16-client (serveur PG 16, cf. dependabot.yml).
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 RUN apk add --no-cache postgresql16-client age curl jq bash tzdata python3
 COPY --from=mc-build /out/mc /usr/local/bin/mc
 RUN /usr/local/bin/mc --version

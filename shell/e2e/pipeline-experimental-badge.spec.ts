@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // Lot 9 : une op expérimentale n'apparaît dans la palette (avec son badge) que si le cœur
 // l'expose, c'est-à-dire flag CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED allumé.
@@ -22,13 +23,16 @@ const EXPERIMENTAL = {
   },
 };
 
-async function openBuilder(page: import("@playwright/test").Page, catalog: object) {
+async function openBuilder(
+  page: import("@playwright/test").Page,
+  catalog: Record<string, unknown>,
+) {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
   });
   await page.route("https://core.test/v1/pipelines/ops", async (route) => {
-    await route.fulfill({ json: catalog });
+    await fulfillTyped(route, "/v1/pipelines/ops", "get", catalog);
   });
   await page.goto("/pipelines/new");
 }

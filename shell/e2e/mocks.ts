@@ -34,7 +34,7 @@ const DEFAULT_ITEM_PERMISSIONS = {
 
 // QDC-06 : un item complet au sens du contrat `ItemRead` (le cœur renvoie toujours tous ces
 // champs) ; chaque mock ne précise que ce qui le distingue.
-function fullItem(
+export function itemRead(
   i: Partial<ItemRead> & Pick<ItemRead, "pk" | "resourceType" | "title">,
 ): ItemRead {
   return {
@@ -73,7 +73,7 @@ export function configRead(
 }
 
 const ALL = [
-  fullItem({
+  itemRead({
     pk: "1",
     resourceType: "app",
     title: "Alpha",
@@ -85,7 +85,7 @@ const ALL = [
     isPublished: false,
     permissions: { read: true, write: true, delete: true, share: true, publish: true },
   }),
-  fullItem({
+  itemRead({
     pk: "2",
     resourceType: "dashboard",
     title: "Beta",
@@ -97,7 +97,7 @@ const ALL = [
     isPublished: false,
     permissions: { read: true, write: true, delete: true, share: true, publish: true },
   }),
-  fullItem({
+  itemRead({
     pk: "3",
     resourceType: "dataset",
     title: "Gamma",
@@ -289,7 +289,7 @@ export function mockItemDetail(page: Page, pk: string, overrides: Partial<ItemRe
       route,
       "/v1/items/{item_id}",
       "get",
-      fullItem({
+      itemRead({
         pk,
         resourceType: "dataset",
         title: "",
@@ -452,11 +452,15 @@ export async function mockCore(page: Page) {
       return route.abort("blockedbyclient");
     },
   );
+  // Route du cœur non mockée : 404, comme un vrai cœur. Laissée au réseau, elle échouait en
+  // CoreUnreachableError et levait la bannière de connectivité en plein geste (page décalée de
+  // 35 px, le tap tombait à côté — touch-map « deux taps »).
+  await page.route("https://core.test/**", (route) =>
+    // hors-contrat-openapi : filet 404 des routes du cœur non mockées
+    fulfillRaw(route, { status: 404, json: { detail: "not mocked" } }),
+  );
   await routeE2eBasemap(page);
-  // P22 : une requête cœur non mockée échoue en CoreUnreachableError et lève la
-  // bannière de connectivité (suivi par requête, plus levée par le premier
-  // succès venu) — le sondage de notifications du chrome est donc mocké ici,
-  // en premier : toute route enregistrée ensuite par un spec le surcharge.
+  // Sondage de notifications du chrome : toute route enregistrée ensuite par un spec le surcharge.
   // REV-367 i : fonds de carte du tenant (aucun par défaut).
   await page.route("https://core.test/v1/basemaps", (route) =>
     fulfillTyped(route, "/v1/basemaps", "get", []),
@@ -572,7 +576,7 @@ export async function mockCore(page: Page) {
 
   // Content widgets (SP-16b) — a second published item, distinct from the
   // site itself, for the Gallery to list and link to.
-  const GALLERY_ITEM = fullItem({
+  const GALLERY_ITEM = itemRead({
     pk: "8",
     resourceType: "app",
     title: "Carte des risques",
@@ -690,7 +694,7 @@ export async function mockCore(page: Page) {
       route,
       "/v1/items/{item_id}",
       "get",
-      fullItem({
+      itemRead({
         pk,
         resourceType: "map",
         title: pk,
@@ -735,7 +739,7 @@ export async function mockCore(page: Page) {
       route,
       "/v1/items/{item_id}",
       "get",
-      fullItem({
+      itemRead({
         ...ALL[0],
         title: item1Title,
       }),
@@ -807,7 +811,7 @@ export async function mockCore(page: Page) {
       route,
       "/v1/items/{item_id}",
       "get",
-      fullItem({
+      itemRead({
         pk: "9",
         resourceType: "app",
         title: "Créée",
@@ -1219,7 +1223,7 @@ export async function mockCore(page: Page) {
       route,
       "/v1/items/{item_id}",
       "get",
-      fullItem({
+      itemRead({
         pk: "site-1",
         resourceType: "site",
         slug: siteSlug,
@@ -1246,7 +1250,7 @@ export async function mockCore(page: Page) {
         route,
         "/v1/public/sites/{slug}",
         "get",
-        fullItem({
+        itemRead({
           pk: "site-1",
           resourceType: "site",
           slug: siteSlug,
@@ -1298,7 +1302,7 @@ export async function mockCore(page: Page) {
 
   // AUD-075 : PublicItemPage lit l'item par la route anonyme /public/items/{id}.
   await page.route("https://core.test/v1/public/items/8", async (route) => {
-    await fulfillTyped(route, "/v1/public/items/{item_id}", "get", fullItem(GALLERY_ITEM));
+    await fulfillTyped(route, "/v1/public/items/{item_id}", "get", itemRead(GALLERY_ITEM));
   });
 
   await page.route("https://core.test/v1/public/configs/by-item/8", async (route) => {
@@ -1325,7 +1329,7 @@ export async function mockFormApp(page: Page) {
       route,
       "/v1/items/{item_id}",
       "get",
-      fullItem({
+      itemRead({
         pk: "form-1",
         resourceType: "app",
         title: "Déclarer un incident",
@@ -1392,7 +1396,7 @@ export async function mockWowStarter(
   page: Page,
   opts: { shared?: { value: boolean }; fixed?: { count: number } } = {},
 ) {
-  const MAP_ITEM = fullItem({
+  const MAP_ITEM = itemRead({
     pk: "map-chantiers",
     resourceType: "map",
     title: "Chantiers",
@@ -1536,10 +1540,10 @@ export async function mockWowStarter(
     fulfillTyped(r, "/v1/groups", "get", groups),
   );
   await page.route("https://core.test/v1/items/dash-wow", (r) =>
-    fulfillTyped(r, "/v1/items/{item_id}", "get", fullItem(DASH_ITEM)),
+    fulfillTyped(r, "/v1/items/{item_id}", "get", itemRead(DASH_ITEM)),
   );
   await page.route("https://core.test/v1/items/map-chantiers", (r) =>
-    fulfillTyped(r, "/v1/items/{item_id}", "get", fullItem(MAP_ITEM)),
+    fulfillTyped(r, "/v1/items/{item_id}", "get", itemRead(MAP_ITEM)),
   );
   await page.route("https://core.test/**/configs/by-item/dash-wow*", (r) =>
     fulfillTyped(

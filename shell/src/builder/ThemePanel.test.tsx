@@ -48,6 +48,11 @@ test("REV-284(e) : signale une couleur atténuée illisible sur le fond", () => 
   );
 });
 
+test("prévient quand la couleur primaire passe pour celle du danger", () => {
+  render(<ThemePanel theme={{ colors: { primary: "#c62828" } }} onChange={vi.fn()} />);
+  expect(screen.getByRole("status")).toHaveTextContent("actions destructrices");
+});
+
 test("REV-284(e) : aucun avertissement avec le thème par défaut", () => {
   render(<ThemePanel theme={{}} onChange={vi.fn()} />);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();

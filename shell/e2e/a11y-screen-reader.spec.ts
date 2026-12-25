@@ -12,7 +12,17 @@
 // lecture vocale (NVDA/JAWS/VoiceOver) n'est piloté ; on prouve que l'arbre
 // qu'ils consomment est correct, pas leur rendu sonore.
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN_ME, ANALYST_ME, mockCollection, mockCore, mockFormApp, mockMe } from "./mocks";
+import {
+  ADMIN_ME,
+  ANALYST_ME,
+  mockCollection,
+  mockCore,
+  mockFormApp,
+  mockMe,
+  itemRead,
+  configRead,
+} from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // Rôles interactifs dont le nom accessible est obligatoire (WCAG 4.1.2).
 const NAMED_ROLES = [
@@ -79,8 +89,11 @@ async function auditTree(page: Page, { nav }: TreeAuditOptions) {
 async function setupPublicSite(page: Page) {
   await mockCore(page);
   await page.route("https://core.test/v1/public/sites/*", (route) =>
-    route.fulfill({
-      json: {
+    fulfillTyped(
+      route,
+      "/v1/public/sites/{slug}",
+      "get",
+      itemRead({
         pk: "site-1",
         resourceType: "site",
         slug: "mon-portail",
@@ -91,12 +104,15 @@ async function setupPublicSite(page: Page) {
         date: "2026-01-01",
         configId: null,
         isPublished: true,
-      },
-    }),
+      }),
+    ),
   );
   await page.route("https://core.test/v1/public/configs/by-item/site-1", (route) =>
-    route.fulfill({
-      json: {
+    fulfillTyped(
+      route,
+      "/v1/public/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-site",
         itemId: "site-1",
         kind: "site",
@@ -124,8 +140,8 @@ async function setupPublicSite(page: Page) {
           messages: [],
           pages: [],
         },
-      },
-    }),
+      }),
+    ),
   );
 }
 
@@ -212,10 +228,10 @@ const PAGES: PageCase[] = [
       await mockCore(p);
       await mockMe(p, ADMIN_ME);
       await p.route("https://core.test/v1/collections/candidates", (r) =>
-        r.fulfill({ json: { candidates: [] } }),
+        fulfillTyped(r, "/v1/collections/candidates", "get", { candidates: [] }),
       );
       await p.route("https://core.test/v1/collections*", (r) =>
-        r.fulfill({ json: { collections: [mockCollection()] } }),
+        fulfillTyped(r, "/v1/collections", "get", { collections: [mockCollection()] }),
       );
     },
     url: "/admin/collections",
@@ -332,7 +348,7 @@ test.describe("annonces vocales après les actions clés", () => {
     await page.goto("/");
     await expect(page.getByRole("status").filter({ hasText: /élément/ })).toHaveCount(1);
     await page.route("https://core.test/**/items?*", (route) =>
-      route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 12 } }),
+      fulfillTyped(route, "/v1/items", "get", { items: [], total: 0, page: 1, pageSize: 12 }),
     );
     await page.getByRole("textbox", { name: "Rechercher" }).fill("introuvable-sr");
     await expect(page.getByRole("status").filter({ hasText: "Aucun résultat" })).toHaveCount(1);

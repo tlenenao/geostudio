@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // REV-367 i : les fonds de carte partagés du tenant apparaissent dans le sélecteur de fond
 // de l'éditeur de carte ; un fond `xyz:` est rendu comme style raster (le canvas se monte).
@@ -8,11 +9,9 @@ test("un fond de carte du tenant est proposé dans l'éditeur de carte et sélec
 }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/basemaps", (route) =>
-    route.fulfill({
-      json: [
-        { id: "b1", label: "Ortho communale", style: "xyz:https://tuiles.test/{z}/{x}/{y}.png" },
-      ],
-    }),
+    fulfillTyped(route, "/v1/basemaps", "get", [
+      { id: "b1", label: "Ortho communale", style: "xyz:https://tuiles.test/{z}/{x}/{y}.png" },
+    ]),
   );
   await page.route("https://tuiles.test/**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/maps/map-1?tab=settings");

@@ -1,32 +1,31 @@
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("un item en lecture seule ne propose ni suppression ni partage", async ({ page }) => {
   await mockCore(page);
   // Un seul item, en lecture seule : on surcharge la route APRÈS mockCore,
   // la dernière route enregistrée l'emporte chez Playwright.
   await page.route("https://core.test/**/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "77",
-            resourceType: "map",
-            title: "Partagée en lecture",
-            abstract: "",
-            owner: "tanguy",
-            thumbnailUrl: null,
-            date: "2026-08-29T00:00:00Z",
-            configId: null,
-            isPublished: false,
-            keywords: [],
-            permissions: { read: true, write: false, delete: false, share: false },
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 12,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "77",
+          resourceType: "map",
+          title: "Partagée en lecture",
+          abstract: "",
+          owner: "tanguy",
+          thumbnailUrl: null,
+          date: "2026-08-29T00:00:00Z",
+          configId: null,
+          isPublished: false,
+          keywords: [],
+          permissions: { publish: false, read: true, write: false, delete: false, share: false },
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 12,
     });
   });
 

@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useId, useState } from "react";
+import type { SecretPayload, SecretSummary } from "../../api/types";
+import { t } from "../../i18n";
+import { Button } from "../../ui/kit/Button";
+import { Field } from "../../ui/kit/Field";
+import "../../i18n/domains/secrets";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
+import { Textarea } from "../../ui/kit/Textarea";
+import { Checkbox } from "../../ui/kit/Checkbox";
+import { apiErrorMessage } from "../../api/apiErrorMessage";
+
+const KIND_LABELS: Record<SecretPayload["kind"], string> = {
+  api_key: t("secretParamSelect.kindApiKey"),
+  bearer_token: t("secretParamSelect.kindBearerToken"),
+  basic_auth: t("secretParamSelect.kindBasicAuth"),
+  oauth2_client_credentials: t("secretParamSelect.kindOAuth2"),
+  postgres_dsn: t("secretParamSelect.kindPostgresDsn"),
+  smtp: t("secretParamSelect.kindSmtp"),
+  snowflake_dsn: t("secretParamSelect.kindSnowflakeDsn"),
+  bigquery_dsn: t("secretParamSelect.kindBigqueryDsn"),
+  mssql_dsn: t("secretParamSelect.kindMssqlDsn"),
+  oracle_dsn: t("secretParamSelect.kindOracleDsn"),
+  databricks_dsn: t("secretParamSelect.kindDatabricksDsn"),
+  s3_credentials: t("secretParamSelect.kindS3Credentials"),
+  azure_blob_credentials: t("secretParamSelect.kindAzureBlobCredentials"),
+  gcs_credentials: t("secretParamSelect.kindGcsCredentials"),
+  mongodb_uri: t("secretParamSelect.kindMongodbUri"),
+};
+
+const BUCKET_PLACEHOLDER_KEYS = {
+  s3_credentials: "secretParamSelect.bucketUrlPlaceholderS3",
+} as const;
+
+// Kinds retirés (CORE-07, DATA-08) : lisibles, jamais créables (422 côté cœur).
+const DEPRECATED_KINDS = [
+  "snowflake_dsn",
+  "bigquery_dsn",
+  "databricks_dsn",
+  "azure_blob_credentials",
+  "gcs_credentials",
+];
+const ALL_KINDS = (Object.keys(KIND_LABELS) as SecretPayload["kind"][]).filter(
+  (k) => !DEPRECATED_KINDS.includes(k),
+);
+
+// Un formulaire minimal par variante, pas un générateur JSON Schema complet —
+// les variantes de SecretPayload sont fixes et connues (design SP-53 §1 ;
+// 13 depuis Vague 2 : bigquery_dsn/mssql_dsn/oracle_dsn/s3_credentials/
+// azure_blob_credentials/gcs_credentials en plus des 7 précédentes).
+export function SecretCreateForm({
+  kindFilter,
+  editing,
+  onCreated,
+  onCancel,
+  createSecret,
+}: {
+  kindFilter?: SecretPayload["kind"];
+  // Mode remplacement (REV-297) : nom et type figés, valeur ressaisie en entier
+  // (le cœur ne relit jamais l'ancienne) ; `createSecret` porte alors le PUT.
+  editing?: SecretSummary;
+  onCreated: (name: string) => void;
+  onCancel: () => void;
+  createSecret: (input: { name: string; payload: SecretPayload }) => Promise<{ name: string }>;
+}) {
+  const [name, setName] = useState(editing?.name ?? "");
+  const bucketHelpId = useId();
+  const baseUrlId = useId();
+  const [baseUrlError, setBaseUrlError] = useState<string | null>(null);
+  const tlsHelpId = useId();
+  const [kind, setKind] = useState<SecretPayload["kind"]>(kindFilter ?? ALL_KINDS[0]);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  function field(key: string) {
+    return fields[key] ?? "";
+  }
+  function setFieldValue(key: string, value: string) {
+    setFields((prev) => ({ ...prev, [key]: value }));
+  }
+
+  const baseUrl = () => field("baseUrl").trim() || undefined;
+  const isRestKind =
+    kind === "api_key" ||
+    kind === "bearer_token" ||
+    kind === "basic_auth" ||
+    kind === "oauth2_client_credentials";
+
+  function buildPayload(): SecretPayload | null {
+    switch (kind) {
+      case "api_key":
+        return {
+          kind,
+          location: field("location") === "query" ? "query" : "header",
+          key: field("key"),
+          value: field("value"),
+          baseUrl: baseUrl(),
+        };
+      case "bearer_token":
+        return { kind, token: field("token"), baseUrl: baseUrl() };
+      case "basic_auth":
+        return {
+          kind,
+          username: field("username"),
+          password: field("password"),
+          baseUrl: baseUrl(),
+        };
+      case "oauth2_client_credentials":
+        return {
+          kind,
+          tokenUrl: field("tokenUrl"),
+          clientId: field("clientId"),
+          clientSecret: field("clientSecret"),
+          baseUrl: baseUrl(),
+        };
+      case "mongodb_uri":
+        return { kind, uri: field("uri") };
+      case "postgres_dsn":
+      case "snowflake_dsn":
+      case "bigquery_dsn":
+      case "mssql_dsn":
+      case "oracle_dsn":
+      case "databricks_dsn":
+        return { kind, dsn: field("dsn") };
+      case "s3_credentials":
+        return {
+          kind,
+          awsAccessKeyId: field("awsAccessKeyId"),
+          awsSecretAccessKey: field("awsSecretAccessKey"),
+          endpointUrl: field("endpointUrl") || undefined,
+          bucketUrl: field("bucketUrl"),
+        };
+      case "azure_blob_credentials":
+        return {
+          kind,
+          accountName: field("accountName"),
+          accountKey: field("accountKey"),
+          bucketUrl: field("bucketUrl"),
+        };
+      case "gcs_credentials": {
+        const parsed = JSON.parse(field("serviceAccountInfo") || "{}") as Record<string, unknown>;
+        return { kind, serviceAccountInfo: parsed, bucketUrl: field("bucketUrl") };
+      }
+      case "smtp":
+        return {
+          kind,
+          host: field("host"),
+          port: Number(field("port") || "0"),
+          username: field("username"),
+          password: field("password"),
+          useTls: field("useTls") !== "false", // coché par défaut (« false » seulement si décoché)
+          fromAddress: field("fromAddress"),
+        };
+      default:
+        return null;
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    // REV-294 : un secret REST sans baseUrl échouerait à l'exécution du pipeline.
+    if (isRestKind && !baseUrl()) {
+      setBaseUrlError(t("secretParamSelect.baseUrlRequired"));
+      return;
+    }
+    setBaseUrlError(null);
+    let payload: SecretPayload | null;
+    try {
+      payload = buildPayload();
+    } catch {
+      setError(t("secretParamSelect.serviceAccountInfoInvalid"));
+      return;
+    }
+    if (!name || !payload) return;
+    try {
+      const created = await createSecret({ name, payload });
+      onCreated(created.name);
+    } catch (err) {
+      // Le cœur motive ses refus (ex. 422 SMTP useTls=false vers un hôte distant) : on l'affiche.
+      const fallback = editing
+        ? "secretParamSelect.updateFailed"
+        : "secretParamSelect.createFailed";
+      setError(apiErrorMessage(err, t(fallback)));
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-col gap-2 rounded border border-rule bg-sunken p-2 text-ink"
+    >
+      <label className="flex flex-col gap-1 text-xs">
+        {t("secretParamSelect.nameLabel")}
+        <Input
+          placeholder={t("secretParamSelect.namePlaceholder")}
+          value={name}
+          disabled={editing !== undefined}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      {editing && <p className="text-xs text-ink-2">{t("secretParamSelect.editHint")}</p>}
+      {!kindFilter && (
+        <label className="flex flex-col gap-1 text-xs">
+          {t("secretParamSelect.typeAria")}
+          <NativeSelect
+            className="w-auto"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as SecretPayload["kind"])}
+          >
+            {ALL_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABELS[k]}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
+      {kind === "api_key" && (
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.locationLabel")}
+            <NativeSelect
+              className="w-auto"
+              value={field("location") || "header"}
+              onChange={(e) => setFieldValue("location", e.target.value)}
+            >
+              <option value="header">{t("secretParamSelect.locationHeaderOption")}</option>
+              <option value="query">{t("secretParamSelect.locationQueryOption")}</option>
+            </NativeSelect>
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.keyLabel")}
+            <Input
+              placeholder={t("secretParamSelect.keyPlaceholder")}
+              value={field("key")}
+              onChange={(e) => setFieldValue("key", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.valueLabel")}
+            <Input
+              placeholder={t("secretParamSelect.valuePlaceholder")}
+              type="password"
+              value={field("value")}
+              onChange={(e) => setFieldValue("value", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {kind === "bearer_token" && (
+        <label className="flex flex-col gap-1 text-xs">
+          {t("secretParamSelect.tokenLabel")}
+          <Input
+            placeholder={t("secretParamSelect.tokenPlaceholder")}
+            type="password"
+            value={field("token")}
+            onChange={(e) => setFieldValue("token", e.target.value)}
+          />
+        </label>
+      )}
+      {kind === "basic_auth" && (
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.usernameLabel")}
+            <Input
+              placeholder={t("secretParamSelect.usernamePlaceholder")}
+              value={field("username")}
+              onChange={(e) => setFieldValue("username", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.passwordLabel")}
+            <Input
+              placeholder={t("secretParamSelect.passwordPlaceholder")}
+              type="password"
+              value={field("password")}
+              onChange={(e) => setFieldValue("password", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {kind === "oauth2_client_credentials" && (
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.tokenUrlLabel")}
+            <Input
+              placeholder={t("secretParamSelect.tokenUrlPlaceholder")}
+              value={field("tokenUrl")}
+              onChange={(e) => setFieldValue("tokenUrl", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.clientIdLabel")}
+            <Input
+              placeholder={t("secretParamSelect.clientIdPlaceholder")}
+              value={field("clientId")}
+              onChange={(e) => setFieldValue("clientId", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.clientSecretLabel")}
+            <Input
+              placeholder={t("secretParamSelect.clientSecretPlaceholder")}
+              type="password"
+              value={field("clientSecret")}
+              onChange={(e) => setFieldValue("clientSecret", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {kind === "mongodb_uri" && (
+        <label className="flex flex-col gap-1 text-xs">
+          {t("secretParamSelect.mongodbUriLabel")}
+          <Input
+            placeholder={t("secretParamSelect.mongodbUriPlaceholder")}
+            type="password"
+            value={field("uri")}
+            onChange={(e) => setFieldValue("uri", e.target.value)}
+          />
+        </label>
+      )}
+      {(kind === "postgres_dsn" ||
+        kind === "snowflake_dsn" ||
+        kind === "bigquery_dsn" ||
+        kind === "mssql_dsn" ||
+        kind === "oracle_dsn" ||
+        kind === "databricks_dsn") && (
+        <label className="flex flex-col gap-1 text-xs">
+          {t("secretParamSelect.dsnLabel")}
+          <Input
+            placeholder={t("secretParamSelect.dsnPlaceholder")}
+            type="password"
+            value={field("dsn")}
+            onChange={(e) => setFieldValue("dsn", e.target.value)}
+          />
+        </label>
+      )}
+      {kind === "s3_credentials" && (
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.awsAccessKeyIdLabel")}
+            <Input
+              placeholder={t("secretParamSelect.awsAccessKeyIdPlaceholder")}
+              value={field("awsAccessKeyId")}
+              onChange={(e) => setFieldValue("awsAccessKeyId", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.awsSecretAccessKeyLabel")}
+            <Input
+              placeholder={t("secretParamSelect.awsSecretAccessKeyPlaceholder")}
+              type="password"
+              value={field("awsSecretAccessKey")}
+              onChange={(e) => setFieldValue("awsSecretAccessKey", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.endpointUrlLabel")}
+            <Input
+              placeholder={t("secretParamSelect.endpointUrlPlaceholder")}
+              value={field("endpointUrl")}
+              onChange={(e) => setFieldValue("endpointUrl", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {kind === "azure_blob_credentials" && (
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.accountNameLabel")}
+            <Input
+              placeholder={t("secretParamSelect.accountNamePlaceholder")}
+              value={field("accountName")}
+              onChange={(e) => setFieldValue("accountName", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.accountKeyLabel")}
+            <Input
+              placeholder={t("secretParamSelect.accountKeyPlaceholder")}
+              type="password"
+              value={field("accountKey")}
+              onChange={(e) => setFieldValue("accountKey", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {kind === "gcs_credentials" && (
+        <label className="flex flex-col gap-1 text-xs">
+          {t("secretParamSelect.serviceAccountInfoLabel")}
+          <Textarea
+            placeholder={t("secretParamSelect.serviceAccountInfoPlaceholder")}
+            className="h-24 py-1"
+            value={field("serviceAccountInfo")}
+            onChange={(e) => setFieldValue("serviceAccountInfo", e.target.value)}
+          />
+        </label>
+      )}
+      {kind === "s3_credentials" && (
+        <div className="flex flex-col gap-1 text-xs">
+          <label className="flex flex-col gap-1">
+            {t("secretParamSelect.bucketUrlLabel")}
+            <Input
+              placeholder={t(BUCKET_PLACEHOLDER_KEYS[kind])}
+              required
+              aria-describedby={bucketHelpId}
+              value={field("bucketUrl")}
+              onChange={(e) => setFieldValue("bucketUrl", e.target.value)}
+            />
+          </label>
+          <span id={bucketHelpId} className="text-ink-2">
+            {t("secretParamSelect.bucketUrlHelp")}
+          </span>
+        </div>
+      )}
+      {isRestKind && (
+        <Field
+          label={t("secretParamSelect.baseUrlLabel")}
+          htmlFor={baseUrlId}
+          error={baseUrlError ?? undefined}
+          hint={t("secretParamSelect.baseUrlHelp")}
+        >
+          <Input
+            id={baseUrlId}
+            placeholder={t("secretParamSelect.baseUrlPlaceholder")}
+            value={field("baseUrl")}
+            onChange={(e) => setFieldValue("baseUrl", e.target.value)}
+          />
+        </Field>
+      )}
+      {kind === "smtp" && (
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.hostLabel")}
+            <Input
+              placeholder={t("secretParamSelect.hostPlaceholder")}
+              value={field("host")}
+              onChange={(e) => setFieldValue("host", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.portLabel")}
+            <Input
+              placeholder={t("secretParamSelect.portPlaceholder")}
+              type="number"
+              value={field("port")}
+              onChange={(e) => setFieldValue("port", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.usernameLabel")}
+            <Input
+              placeholder={t("secretParamSelect.usernamePlaceholder")}
+              value={field("username")}
+              onChange={(e) => setFieldValue("username", e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.passwordLabel")}
+            <Input
+              placeholder={t("secretParamSelect.passwordPlaceholder")}
+              type="password"
+              value={field("password")}
+              onChange={(e) => setFieldValue("password", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <Checkbox
+              checked={field("useTls") !== "false"}
+              aria-describedby={tlsHelpId}
+              onCheckedChange={(checked) => setFieldValue("useTls", checked ? "true" : "false")}
+            />
+            {t("secretParamSelect.useTlsLabel")}
+          </label>
+          <span id={tlsHelpId} className="text-xs text-ink-2">
+            {t("secretParamSelect.useTlsHelp")}
+          </span>
+          <label className="flex flex-col gap-1 text-xs">
+            {t("secretParamSelect.fromAddressLabel")}
+            <Input
+              placeholder={t("secretParamSelect.fromAddressPlaceholder")}
+              value={field("fromAddress")}
+              onChange={(e) => setFieldValue("fromAddress", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          {t("secretParamSelect.cancelButton")}
+        </Button>
+        <Button type="submit" size="sm">
+          {t(editing ? "secretParamSelect.saveButton" : "secretParamSelect.createButton")}
+        </Button>
+      </div>
+    </form>
+  );
+}

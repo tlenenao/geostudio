@@ -58,8 +58,8 @@ test.describe("j07 STAC — nominal et pagination", () => {
     const far = await anon("/v1/stac/collections?offset=9999");
     expect(far.status).toBe(200);
     expect(far.body.collections).toHaveLength(0);
-    expect((await anon("/v1/stac/collections?limit=0")).status).toBe(422);
-    expect((await anon("/v1/stac/collections?offset=-1")).status).toBe(422);
+    expect((await anon("/v1/stac/collections?limit=0")).status).toBe(400);
+    expect((await anon("/v1/stac/collections?offset=-1")).status).toBe(400);
   });
 
   test("items : pagination limit/offset, lien next, bbox, item unique et 404", async () => {
@@ -89,7 +89,7 @@ test.describe("j07 STAC — nominal et pagination", () => {
     const ids = await anon(`/v1/stac/search?collections=${seed.collectionId}&ids=1,2`);
     expect(ids.body.features.map((f: any) => f.id).sort()).toEqual(["1", "2"]);
     expect((await anon("/v1/stac/search?bbox=1,2")).status).toBe(400);
-    expect((await anon("/v1/stac/search?limit=0")).status).toBe(422);
+    expect((await anon("/v1/stac/search?limit=0")).status).toBe(400);
     const post = await anon("/v1/stac/search", {
       method: "POST",
       headers: { "content-type": "application/json" },

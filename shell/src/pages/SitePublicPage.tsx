@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { AppRenderer } from "../builder/AppRenderer";
+import { PUBLIC_TENANT_ID, useCanvasTenantLook } from "../builder/theme";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { useDocumentMeta } from "../shell/useDocumentMeta";
@@ -28,6 +29,8 @@ export function SitePublicPage({ slug }: { slug: string }) {
     enabled: itemQuery.isSuccess,
     retry: false,
   });
+
+  useCanvasTenantLook(configQuery.data?.look, PUBLIC_TENANT_ID);
 
   // Complète (ne remplace pas) le chemin robot rendu côté serveur
   // (core/app/public/routes.py, SP-55 Tâches 7/8) — utile pour l'onglet

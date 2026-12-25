@@ -4257,6 +4257,23 @@ def test_role_passwords_are_generated_by_every_script_that_writes_an_env():
         assert "$(role_password_lines)" in (REPO / "scripts/replay" / name).read_text(), name
 
 
+@pytest.mark.parametrize(
+    ("jwks_url", "generated"),
+    [
+        ("", True),
+        ("http://keycloak:8080/realms/geostudio/protocol/openid-connect/certs", True),
+        ("https://idp.example.org/realms/x/protocol/openid-connect/certs", False),
+    ],
+)
+def test_identity_sync_secret_stays_empty_with_an_external_idp_rev462(tmp_path, jwks_url, generated):
+    (tmp_path / ".env").write_text(f"CORE_OIDC_JWKS_URL={jwks_url}\n")
+    script = f"set -euo pipefail; . {REPO}/scripts/lib/common.sh; ensure_generated_secrets"
+    subprocess.run(["bash", "-c", script], cwd=tmp_path, check=True, capture_output=True)
+    env = dict(line.split("=", 1) for line in (tmp_path / ".env").read_text().splitlines())
+    assert bool(env.get("CORE_IDENTITY_SYNC_CLIENT_SECRET")) is generated
+    assert env["CORE_EXPORT_TOKEN_SECRET"] and env["PG_APP_PASSWORD"]
+
+
 def test_prod_keycloak_never_runs_start_dev():
     """§ 5 du rapport 02 : `start-dev` reste dans le compose de dev, jamais en production."""
     command = " ".join(services(PROD)["keycloak"]["command"])
@@ -4420,6 +4437,9 @@ def test_shipped_realm_requires_otp_by_role_and_maps_amr():
         assert role["condUserRole"] == "geostudio-mfa-required", flow
         otp = configs[execs["auth-otp-form"]["authenticatorConfig"]]
         assert otp["default.reference.value"] == "otp", flow
+        # Keycloak (AmrUtils.isAmrValid) : maxAge absent = 0, `amr` ne vaut que la seconde de
+        # saisie ; l'admin recevait 403 dès l'échange du code ou le premier renouvellement.
+        assert int(otp["default.reference.maxAge"]) >= realm["ssoSessionMaxLifespan"], flow
     acr = next(s for s in realm["clientScopes"] if s["name"] == "acr")
     assert "oidc-amr-mapper" in {m["protocolMapper"] for m in acr["protocolMappers"]}
     assert "acr" in realm["defaultDefaultClientScopes"]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("REV-102 : rechercher une adresse centre la carte et la vue est enregistrée", async ({
   page,
@@ -9,8 +10,8 @@ test("REV-102 : rechercher une adresse centre la carte et la vue est enregistré
   await page.route("https://core.test/v1/geocode*", async (route) => {
     const q = new URL(route.request().url()).searchParams.get("q");
     expect(q).toBe("1 rue de pontoise cergy");
-    await route.fulfill({
-      json: { results: [{ label: "1 Rue de Pontoise 95000 Cergy", lon: 2.0628, lat: 49.0316 }] },
+    await fulfillTyped(route, "/v1/geocode", "get", {
+      results: [{ label: "1 Rue de Pontoise 95000 Cergy", lon: 2.0628, lat: 49.0316 }],
     });
   });
 

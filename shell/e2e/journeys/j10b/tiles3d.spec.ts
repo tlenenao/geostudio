@@ -31,7 +31,7 @@ function seedTileset(title: string, ownerId: string): { itemId: string; out: str
         "from app.tileset3d.jobs import finalize_tileset3d_task, _session_factory",
         "b = io.BytesIO()",
         "z = zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED)",
-        'z.writestr(\'tileset.json\', \'{"asset":{"version":"1.0"},"geometricError":1,"root":{}}\')',
+        'z.writestr(\'tileset.json\', \'{"asset":{"version":"1.0"},"geometricError":1,"root":{"boundingVolume":{"region":[0,0,0.1,0.1,0,1]},"geometricError":0}}\')',
         "z.writestr('a.b3dm', b'b3dm-bytes')",
         "z.close()",
         "bucket = os.environ.get('S3_TILESET3D_BUCKET','geostudio-tileset3d')",
@@ -42,7 +42,7 @@ function seedTileset(title: string, ownerId: string): { itemId: string; out: str
         "finalize_tileset3d_task(jid, 'default')",
         "with request_scoped_session(_session_factory()) as s:",
         "    j = repo.get_job(s, tenant_id='default', job_id=jid)",
-        "    print('ITEM=' + str(j.item_id), 'STATUS=' + str(j.status), 'ERR=' + str(getattr(j, 'error', None)))",
+        "    print('ITEM=' + str(j.item_id), 'STATUS=' + str(j.status), 'ERR=' + str(j.error_message))",
       ].join("\n"),
       encoding: "utf8",
     },
@@ -91,7 +91,8 @@ test.describe("j10b tileset3d / terrain3d (capacités allumées)", () => {
     expect(await (await get("a.b3dm")).text()).toBe("b3dm-bytes");
     expect((await get("absent.b3dm")).status).toBe(404);
     expect((await get("../../etc/passwd")).status).toBe(404);
-    expect((await get("tileset.json", {})).status).toBe(401);
+    // Lecture anonyme admise sur un tileset publié : un tileset privé est introuvable, pas « 401 ».
+    expect((await get("tileset.json", {})).status).toBe(404);
   });
 
   test("proxy : un lecteur ne voit pas un tileset privé (404) mais le voit une fois publié", async () => {

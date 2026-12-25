@@ -75,16 +75,18 @@ test("swipe : deux cartes, la droite porte les couches, la caméra de l'une suit
   const client = { getAuthToken: () => undefined } as unknown as ItemClient;
   const Swipe = getWidget("swipe")!.Component;
   render(
-    <ItemClientProvider client={client}>
-      <Swipe
-        props={{
-          leftStyle: "https://a/style.json",
-          rightStyle: "https://b/style.json",
-          layers: [{ id: "l1", title: "L", visible: true, kind: "feature", url: "u" }],
-        }}
-        ctx={{ mode: "runtime" } as WidgetContext}
-      />
-    </ItemClientProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ItemClientProvider client={client}>
+        <Swipe
+          props={{
+            leftStyle: "https://a/style.json",
+            rightStyle: "https://b/style.json",
+            layers: [{ id: "l1", title: "L", visible: true, kind: "feature", url: "u" }],
+          }}
+          ctx={{ mode: "runtime" } as WidgetContext}
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>,
   );
   await waitFor(() => expect(screen.getAllByTestId("map-stub")).toHaveLength(2));
   const last = configs.slice(-2);

@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import {
-  Component,
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type {
   DataSourceState,
   LakeFreshness,
@@ -20,35 +11,16 @@ import type {
 import { formatDateTime } from "../lib/format";
 import type { Breakpoint } from "./grid";
 import { getWidget } from "./registry";
+import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 import { useDataStates, useSetFilter } from "./DataContext";
 import { useActionBus } from "./ActionBusContext";
 import { useSetVariable, useVariables } from "./VariablesContext";
 import { AnalyticsSelectionScope, useAnalyticsContext } from "./AnalyticsContext";
 import { useAuth } from "../auth/useAuth";
-import { evaluateExpression } from "./expr";
+import { evaluateExpression } from "./exprEvaluator";
 import { resolveWidgetProps, useWidgetManifest } from "./WidgetManifestsContext";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
-
-class WidgetErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(err: unknown) {
-    console.error("WidgetHost: widget crashed", err);
-  }
-  render() {
-    if (this.state.failed) {
-      return (
-        <div className="flex h-full items-center justify-center bg-danger-soft text-xs text-danger">
-          {t("widgetHost.crashedFallback")}
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 // AUD-061 : au-delà de ce retard de réplication, l'agrégat est signalé comme décalé.
 export const LAKE_LAG_NOTICE_MS = 5 * 60_000;

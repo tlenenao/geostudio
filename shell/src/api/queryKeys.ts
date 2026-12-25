@@ -18,6 +18,8 @@ export const qk = {
   metadataCatalog: () => ["metadata-catalog"] as const,
   featureGeojson: (url: string | undefined) => ["feature-geojson", url] as const,
   item: (pk: string | undefined) => ["item", pk] as const,
+  publicItem: (pk: string) => ["public-item", pk] as const,
+  publicItemConfig: (pk: string) => ["public-item-config", pk] as const,
   collectionSchema: (id: string | undefined) => ["collection-schema", id] as const,
   collectionSharing: (...a: [] | [string | undefined]) => ["collection-sharing", ...a] as const,
   dataset: (id: string | undefined) => ["dataset", id] as const,
@@ -29,4 +31,46 @@ export const qk = {
   webhookDeliveries: (...a: [string] | [string, string]) =>
     ["webhooks", a[0], "deliveries", ...a.slice(1)] as const,
   widgetManifests: () => ["widget-manifests"] as const,
+  apiKeys: (...a: unknown[]) => ["api-keys", ...a] as const,
+  app: (...a: unknown[]) => ["app", ...a] as const,
+  collections: (...a: unknown[]) => ["collections", ...a] as const,
+  geoLimits: (...a: unknown[]) => ["geo-limits", ...a] as const,
+  collectionIndexes: (...a: unknown[]) => ["collection-indexes", ...a] as const,
+  pipeline: (...a: unknown[]) => ["pipeline", ...a] as const,
+  pipelineWebhookTokens: (...a: unknown[]) => ["pipeline-webhook-tokens", ...a] as const,
+  me: (...a: unknown[]) => ["me", ...a] as const,
+  roles: (...a: unknown[]) => ["roles", ...a] as const,
+  users: (...a: unknown[]) => ["users", ...a] as const,
+  reportSchedule: (...a: unknown[]) => ["report-schedule", ...a] as const,
+  samples: (...a: unknown[]) => ["samples", ...a] as const,
+  secrets: (...a: unknown[]) => ["secrets", ...a] as const,
+  llmUsage: (...a: unknown[]) => ["llm-usage", ...a] as const,
+  llmSettings: (...a: unknown[]) => ["llm-settings", ...a] as const,
+  extensions: (...a: unknown[]) => ["extensions", ...a] as const,
+  harvestSources: (...a: unknown[]) => ["harvest-sources", ...a] as const,
+  myEntries: (...a: unknown[]) => ["my-entries", ...a] as const,
+  mapDataVersion: (sourceId: string) => ["map-data-version", sourceId] as const,
+  attachments: (...a: unknown[]) => ["attachments", ...a] as const,
 } as const;
+
+// Requêtes nourries par les données d'une source, clé [préfixe, id de source, de dataset ou de collection, …].
+const SOURCE_QUERY_PREFIXES = new Set<unknown>([
+  "datasource",
+  "table-page",
+  "indicator-exact",
+  "kpi-value",
+  "kpi-reference",
+  "kpi-sparkline",
+  "chart-compare-current",
+  "chart-compare-reference",
+  "datasource-explorer",
+  "analytics-filter-options",
+  "analytics-filter-bounds",
+  "my-entries",
+  "related-records",
+  "map-data-version",
+]);
+
+/** Prédicat d'invalidation : une écriture ou une nouvelle version périme tout ce qui en dérive. */
+export const isSourceQuery = (q: { queryKey: readonly unknown[] }) =>
+  SOURCE_QUERY_PREFIXES.has(q.queryKey[0]);

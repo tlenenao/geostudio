@@ -167,7 +167,9 @@ export const FIND_MAP = `(() => {
   return null;
 })()`;
 
-export function evalMap<T>(page: Page, body: string): Promise<T> {
+export async function evalMap<T>(page: Page, body: string): Promise<T> {
+  // La carte est un chunk à part : elle se monte après l'éditeur.
+  await page.waitForFunction(`${FIND_MAP} !== null`);
   return page.evaluate(`(() => { const m = ${FIND_MAP}; ${body} })()`) as Promise<T>;
 }
 

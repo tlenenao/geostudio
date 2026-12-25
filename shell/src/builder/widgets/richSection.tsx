@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+import { lazy, Suspense, useEffect } from "react";
 import { registerWidget } from "../registry";
 import type { WidgetPropsOf } from "../widgetProps";
-import { sanitizeMarkdown } from "./sanitizeMarkdown";
+import { trackExportTask } from "../../shell/exportReady";
+import { LoadingState } from "../../ui/kit/LoadingState";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { Textarea } from "../../ui/kit/Textarea";
+
+const MarkdownView = lazy(() => import("./MarkdownView"));
+
+// AUD-001 : un export attend que le texte soit rendu.
+function MarkdownPending() {
+  useEffect(() => trackExportTask(), []);
+  return <LoadingState />;
+}
 
 export function registerRichSectionWidget(): void {
   registerWidget<WidgetPropsOf<"richSection">>({
@@ -40,9 +50,10 @@ export function registerRichSectionWidget(): void {
           <p className="text-xs text-muted">{t("widgetRichSection.emptyState")}</p>
         ) : null;
       }
-      const html = sanitizeMarkdown(markdown);
       return (
-        <div className="prose max-w-none text-text" dangerouslySetInnerHTML={{ __html: html }} />
+        <Suspense fallback={<MarkdownPending />}>
+          <MarkdownView markdown={markdown} />
+        </Suspense>
       );
     },
   });

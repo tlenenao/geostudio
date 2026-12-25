@@ -24,10 +24,20 @@ const STATE = {
 };
 
 let posted: unknown[];
+let stopBridges = new AbortController();
 // Sous jsdom l'origine est http://localhost ; l'iframe sandbox réelle a une origine opaque.
 function runBridge(origin = "null") {
   vi.spyOn(window, "origin", "get").mockReturnValue(origin);
+  // Le pont ne se retire jamais (il vit autant que l'iframe) : ses écouteurs sont coupés après
+  // chaque test, sinon les ponts précédents répondraient aussi aux suivants.
+  const add = window.addEventListener.bind(window);
+  const spy = vi
+    .spyOn(window, "addEventListener")
+    .mockImplementation((type: string, fn: EventListenerOrEventListenerObject) =>
+      add(type, fn, { signal: stopBridges.signal }),
+    );
   new Function(BRIDGE)();
+  spy.mockRestore();
 }
 beforeEach(() => {
   posted = [];
@@ -37,14 +47,17 @@ beforeEach(() => {
   document.documentElement.removeAttribute("style");
   runBridge();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  stopBridges.abort();
+  stopBridges = new AbortController();
+  vi.restoreAllMocks();
+});
 
 function fromParent(data: unknown) {
   window.dispatchEvent(new MessageEvent("message", { data, source: window }));
 }
 
-// Chaque test réexécute le pont : un tag jamais défini ici évite qu'un pont d'un test précédent
-// ne monte un second élément quand le test suivant définit `probe-bridge-widget`.
+// Un tag jamais défini : un élément personnalisé enregistré l'est pour tout le fichier.
 test("le pont salue le parent puis pose la CSP avant de charger le module (D6)", () => {
   expect(posted).toContainEqual({ gs: 1, type: "hello" });
   const neverDefined = { ...MANIFEST, tag: "never-defined-widget" };
@@ -143,7 +156,6 @@ test("un init ou un state mal formé est refusé par une erreur, sans lever", ()
   });
   fromParent({ gs: 1, type: "init", manifest: MANIFEST, state: null });
   expect(document.head.querySelector("script[type=module]")).toBeNull();
-  // Les ponts des tests précédents écoutent encore window : on vérifie la nature, pas le nombre.
   expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed state message" });
   expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed init message" });
 });
@@ -168,9 +180,7 @@ test("le pont sert le contrat DOM v2 sur un init du protocole 2 et relaie la sé
     },
   );
   await vi.waitFor(() => expect(document.querySelector("probe-bridge-v2")).not.toBeNull());
-  // Les ponts des tests précédents restés sans init montent aussi : on vise le dernier.
-  const all = document.querySelectorAll("probe-bridge-v2");
-  const el = all[all.length - 1] as HTMLElement & Record<string, any>;
+  const el = document.querySelector("probe-bridge-v2") as HTMLElement & Record<string, any>;
   expect(el.sdkVersion).toBe(2);
   expect(el.crossFilter).toEqual(CF);
   expect(ready).toHaveBeenCalledWith({ sdkVersion: 2 });

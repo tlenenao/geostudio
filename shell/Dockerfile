@@ -18,7 +18,7 @@ ENV VITE_CORE_URL=$VITE_CORE_URL \
 # Ni manifeste de build ni fixtures E2E (public/fixtures) dans l'image servie.
 RUN npm run build && rm -rf dist/.vite dist/fixtures
 
-FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 # SEC-11 : brotli-libs 1.2.0-r0 (CVE-2026-111497, corrigé en 1.2.1-r0) est livré par l'image de
 # base ; retirer cette ligne quand le digest ci-dessus embarque déjà >= 1.2.1-r0.
 RUN apk upgrade --no-cache brotli-libs

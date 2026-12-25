@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { mockCore, mockMe, ADMIN_ME, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("un admin déclare une source STAC, la moissonne, et un re-moissonnage ne duplique pas", async ({
   page,
@@ -15,14 +16,16 @@ test("un admin déclare une source STAC, la moissonne, et un re-moissonnage ne d
   // catalogue reflète donc le nombre réel d'ids externes distincts
   // moissonnés, et peut structurellement dépasser 1 (aucune de-duplication
   // n'est faite ici, contrairement à une ancienne version de ce mock).
-  const harvestedById = new Map<string, Record<string, unknown>>();
+  const harvestedById = new Map<string, ReturnType<typeof itemRead>>();
 
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-1",
           type: "stac",
           url: "https://stac.example.com/collections",
@@ -33,44 +36,52 @@ test("un admin déclare une source STAC, la moissonne, et un re-moissonnage ne d
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({
-      json: {
-        sources: created
-          ? [
-              {
-                id: "src-1",
-                type: "stac",
-                url: "https://stac.example.com/collections",
-                mode: "reference",
-                enabled: true,
-                intervalMinutes: null,
-                lastRunAt: runCount > 0 ? "2026-07-19T10:00:00Z" : null,
-                lastStatus: runCount > 0 ? "ok" : null,
-                lastError: null,
-              },
-            ]
-          : [],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: created
+        ? [
+            {
+              id: "src-1",
+              type: "stac",
+              url: "https://stac.example.com/collections",
+              mode: "reference",
+              enabled: true,
+              intervalMinutes: null,
+              lastRunAt: runCount > 0 ? "2026-07-19T10:00:00Z" : null,
+              lastStatus: runCount > 0 ? "ok" : null,
+              lastError: null,
+            },
+          ]
+        : [],
     });
   });
 
   await page.route("https://core.test/v1/harvest/sources/src-1/run", async (route) => {
     runCount += 1;
-    harvestedById.set("ext-1", {
-      pk: "ext-1",
-      resourceType: "external",
-      title: "Bâtiments (STAC distant)",
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: null,
-      isPublished: false,
-    });
-    await route.fulfill({ status: 202, json: { status: "queued" } });
+    harvestedById.set(
+      "ext-1",
+      itemRead({
+        pk: "ext-1",
+        resourceType: "external",
+        title: "Bâtiments (STAC distant)",
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: null,
+        isPublished: false,
+      }),
+    );
+    await fulfillTyped(
+      route,
+      "/v1/harvest/sources/{source_id}/run",
+      "post",
+      { status: "queued" },
+      202,
+    );
   });
 
   // Host-scoped: le shell a lui-même une route client "/items" (catalogue) —
@@ -78,7 +89,12 @@ test("un admin déclare une source STAC, la moissonne, et un re-moissonnage ne d
   // "/items/1"/"/items/9" ailleurs dans cette suite).
   await page.route("https://core.test/v1/items*", async (route) => {
     const items = Array.from(harvestedById.values());
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
+    });
   });
 
   await page.goto("/admin/harvest");
@@ -137,24 +153,22 @@ test("« Charger plus » étend la liste des enregistrements d'une source (REV-1
   await mockCore(page);
   await mockMe(page, ADMIN_ME);
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
-    await route.fulfill({
-      json: {
-        sources: [
-          {
-            id: "src-1",
-            type: "stac",
-            url: "https://stac.example.com/collections",
-            mode: "reference",
-            enabled: true,
-            intervalMinutes: null,
-            lastRunAt: null,
-            lastStatus: "ok",
-            lastError: null,
-            recordCount: 150,
-            staleCount: 0,
-          },
-        ],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: [
+        {
+          id: "src-1",
+          type: "stac",
+          url: "https://stac.example.com/collections",
+          mode: "reference",
+          enabled: true,
+          intervalMinutes: null,
+          lastRunAt: null,
+          lastStatus: "ok",
+          lastError: null,
+          recordCount: 150,
+          staleCount: 0,
+        },
+      ],
     });
   });
   await page.route("https://core.test/v1/harvest/sources/src-1/records*", async (route) => {
@@ -168,7 +182,11 @@ test("« Charger plus » étend la liste des enregistrements d'une source (REV-1
       harvestedAt: null,
       externalUrl: null,
     }));
-    await route.fulfill({ json: { total: 150, staleCount: 0, records } });
+    await fulfillTyped(route, "/v1/harvest/sources/{source_id}/records", "get", {
+      total: 150,
+      staleCount: 0,
+      records,
+    });
   });
 
   await page.goto("/admin/harvest");

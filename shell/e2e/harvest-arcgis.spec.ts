@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { mockCore, mockMe, ADMIN_ME, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const FS = "https://gis.example.com/arcgis/rest/services/Foo/FeatureServer";
 
@@ -15,14 +16,16 @@ test("un admin déclare une source ArcGIS, la moissonne, et un re-moissonnage ne
   // Magasin honnête, keyé par id externe (pk) : le handler "/run" UPSERT
   // dedans plutôt que de réassigner un objet unique — même patron que
   // harvest-stac.spec.ts, l'assertion sans-doublon reste non tautologique.
-  const harvestedById = new Map<string, Record<string, unknown>>();
+  const harvestedById = new Map<string, ReturnType<typeof itemRead>>();
 
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-1",
           type: "arcgis",
           url: FS,
@@ -33,44 +36,52 @@ test("un admin déclare une source ArcGIS, la moissonne, et un re-moissonnage ne
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({
-      json: {
-        sources: created
-          ? [
-              {
-                id: "src-1",
-                type: "arcgis",
-                url: FS,
-                mode: "reference",
-                enabled: true,
-                intervalMinutes: null,
-                lastRunAt: runCount > 0 ? "2026-07-22T10:00:00Z" : null,
-                lastStatus: runCount > 0 ? "ok" : null,
-                lastError: null,
-              },
-            ]
-          : [],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: created
+        ? [
+            {
+              id: "src-1",
+              type: "arcgis",
+              url: FS,
+              mode: "reference",
+              enabled: true,
+              intervalMinutes: null,
+              lastRunAt: runCount > 0 ? "2026-07-22T10:00:00Z" : null,
+              lastStatus: runCount > 0 ? "ok" : null,
+              lastError: null,
+            },
+          ]
+        : [],
     });
   });
 
   await page.route("https://core.test/v1/harvest/sources/src-1/run", async (route) => {
     runCount += 1;
-    harvestedById.set(`${FS}/0`, {
-      pk: `${FS}/0`,
-      resourceType: "external",
-      title: "Bâtiments (ArcGIS distant)",
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: null,
-      isPublished: false,
-    });
-    await route.fulfill({ status: 202, json: { status: "queued" } });
+    harvestedById.set(
+      `${FS}/0`,
+      itemRead({
+        pk: `${FS}/0`,
+        resourceType: "external",
+        title: "Bâtiments (ArcGIS distant)",
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: null,
+        isPublished: false,
+      }),
+    );
+    await fulfillTyped(
+      route,
+      "/v1/harvest/sources/{source_id}/run",
+      "post",
+      { status: "queued" },
+      202,
+    );
   });
 
   // Host-scoped: le shell a lui-même une route client "/items" (catalogue) —
@@ -78,7 +89,12 @@ test("un admin déclare une source ArcGIS, la moissonne, et un re-moissonnage ne
   // "/items/1"/"/items/9" ailleurs dans cette suite).
   await page.route("https://core.test/v1/items*", async (route) => {
     const items = Array.from(harvestedById.values());
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
+    });
   });
 
   await page.goto("/admin/harvest");

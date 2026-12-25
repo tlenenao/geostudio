@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // ARC-25 : widget « Analyse » — outil + collection + paramètre → POST /collections/{id}/analysis.
 test("ARC-25 : un widget Analyse exécute un tampon sur une collection et affiche le résultat", async ({
@@ -8,37 +9,33 @@ test("ARC-25 : un widget Analyse exécute un tampon sur une collection et affich
 }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/analysis/tools", (route) =>
-    route.fulfill({
-      json: {
-        tools: [
-          {
-            name: "buffer",
-            label: "Tampon",
-            help: "Zone tampon autour des entités.",
-            needsOtherCollection: false,
-            paramsSchema: {
-              properties: { distance: { type: "number", title: "Distance" } },
-              required: ["distance"],
-            },
+    fulfillTyped(route, "/v1/analysis/tools", "get", {
+      tools: [
+        {
+          name: "buffer",
+          label: "Tampon",
+          help: "Zone tampon autour des entités.",
+          needsOtherCollection: false,
+          paramsSchema: {
+            properties: { distance: { type: "number", title: "Distance" } },
+            required: ["distance"],
           },
-        ],
-      },
+        },
+      ],
     }),
   );
   await page.route("https://core.test/v1/collections?*", (route) =>
-    route.fulfill({ json: { collections: [{ id: "c1", title: "Villes" }] } }),
+    fulfillTyped(route, "/v1/collections", "get", { collections: [{ id: "c1", title: "Villes" }] }),
   );
   let posted: unknown = null;
   await page.route("https://core.test/v1/collections/c1/analysis", async (route) => {
     posted = route.request().postDataJSON();
-    await route.fulfill({
-      json: {
-        tool: "buffer",
-        output: "ephemeral",
-        srid: 4326,
-        truncated: false,
-        featureCollection: { type: "FeatureCollection", features: [{}, {}, {}] },
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/analysis", "post", {
+      tool: "buffer",
+      output: "ephemeral",
+      srid: 4326,
+      truncated: false,
+      featureCollection: { type: "FeatureCollection", features: [{}, {}, {}] },
     });
   });
 
@@ -73,43 +70,46 @@ test("ARC-33 : le widget Analyse résume un raster sous les polygones d'une coll
 }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/analysis/tools", (route) =>
-    route.fulfill({
-      json: {
-        tools: [
-          {
-            name: "zonalStats",
-            label: "Statistiques raster par zone",
-            help: "Résume une bande d'un raster sous chaque polygone.",
-            needsOtherCollection: false,
-            paramsSchema: {
-              properties: {
-                rasterItemId: { type: "string", title: "Raster" },
-                stats: { type: "array", title: "Statistiques" },
-              },
-              required: ["rasterItemId"],
+    fulfillTyped(route, "/v1/analysis/tools", "get", {
+      tools: [
+        {
+          name: "zonalStats",
+          label: "Statistiques raster par zone",
+          help: "Résume une bande d'un raster sous chaque polygone.",
+          needsOtherCollection: false,
+          paramsSchema: {
+            properties: {
+              rasterItemId: { type: "string", title: "Raster" },
+              stats: { type: "array", title: "Statistiques" },
             },
+            required: ["rasterItemId"],
           },
-        ],
-      },
+        },
+      ],
     }),
   );
   await page.route("https://core.test/v1/collections?*", (route) =>
-    route.fulfill({ json: { collections: [{ id: "c1", title: "Communes" }] } }),
+    fulfillTyped(route, "/v1/collections", "get", {
+      collections: [{ id: "c1", title: "Communes" }],
+    }),
   );
   await page.route("https://core.test/v1/items?type=raster*", (route) =>
-    route.fulfill({ json: { items: [{ pk: "r1", title: "MNT 25 m" }] } }),
+    fulfillTyped(route, "/v1/items", "get", {
+      items: [itemRead({ pk: "r1", resourceType: "raster", title: "MNT 25 m" })],
+      total: 1,
+      page: 1,
+      pageSize: 100,
+    }),
   );
   let posted: unknown = null;
   await page.route("https://core.test/v1/collections/c1/analysis", async (route) => {
     posted = route.request().postDataJSON();
-    await route.fulfill({
-      json: {
-        tool: "zonalStats",
-        output: "ephemeral",
-        srid: 4326,
-        truncated: false,
-        featureCollection: { type: "FeatureCollection", features: [{}, {}] },
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/analysis", "post", {
+      tool: "zonalStats",
+      output: "ephemeral",
+      srid: 4326,
+      truncated: false,
+      featureCollection: { type: "FeatureCollection", features: [{}, {}] },
     });
   });
 

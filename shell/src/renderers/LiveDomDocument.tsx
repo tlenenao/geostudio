@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AppConfig } from "../api/types";
 import { useItemClient } from "../api/ItemClientProvider";
+import { useAppLook } from "../builder/theme";
 import { trackExportTask } from "../shell/exportReady";
 import {
   applyDomDocument,
@@ -28,6 +29,8 @@ export function LiveDomDocument({
   const ref = useRef<HTMLDivElement>(null);
   const eligible = chooseLiveRenderer(config) === "dom";
   const [choice, setChoice] = useState<ExportRenderer | null>(null);
+  // Marque de l'organisation : sa feuille arrive après le rendu, comme dans AppRenderer.
+  const { attrs } = useAppLook(config.look);
 
   useEffect(() => {
     const container = ref.current;
@@ -54,6 +57,7 @@ export function LiveDomDocument({
   return (
     <div
       ref={ref}
+      {...attrs}
       data-renderer="dom"
       aria-busy={choice === null}
       // Grille : même conteneur que GridCanvas (aucun rognage d'une page longue à la capture).

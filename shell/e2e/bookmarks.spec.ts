@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCollection, mockCore } from "./mocks";
+import { mockCollection, mockCore, configRead, itemRead, type ConfigInput } from "./mocks";
+import { fulfillGeoJson, fulfillTyped } from "./typedRoute";
 
 // SP-14m — enregistrer le contexte analytique courant comme une vue nommée,
 // la retrouver dans "Mes vues", la rouvrir restaure exactement le même
@@ -11,39 +12,35 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   await mockCore(page);
 
   let bookmarkCreated = false;
-  let bookmarkConfigBody: Record<string, unknown> = {};
+  let bookmarkConfigBody: ConfigInput = { kind: "bookmark" };
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-          { name: "score", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+        { name: "score", type: "number" },
+      ],
     });
   });
   // "score" (numérique) porte le cross-filter : le curseur ("Curseur" widget)
@@ -66,30 +63,47 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
       if (scoreLte && f.properties.score > Number(scoreLte)) return false;
       return true;
     });
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   // Bornes min/max du curseur (requête statistics du widget sliderFilter).
   await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
-    await route.fulfill({
-      json: { categoryKey: "group", rows: [{ group: "Total", min: 10, max: 90 }] },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ group: "Total", min: 10, max: 90 }],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, timeField: "date" },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            timeField: "date",
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/v1/items/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "dataset-1",
         resourceType: "dataset",
         title: "Événements partagés",
@@ -100,8 +114,8 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
         configId: "cfg-dataset",
         isPublished: false,
         keywords: [],
-      },
-    });
+      }),
+    );
   });
 
   // App "9" : builder crée un dataset partagé, un widget de plage de dates lié
@@ -110,19 +124,35 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-dataset", kind: "dataset", itemId: "dataset-1" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({
+          id: "cfg-dataset",
+          kind: "dataset",
+          itemId: "dataset-1",
+          config: body.config,
+        }),
+        201,
+      );
       return;
     }
     if (body?.config?.kind === "bookmark") {
       bookmarkCreated = true;
       bookmarkConfigBody = body.config;
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-bookmark", kind: "bookmark", itemId: "bookmark-1" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({
+          id: "cfg-bookmark",
+          kind: "bookmark",
+          itemId: "bookmark-1",
+          config: body.config,
+        }),
+        201,
+      );
       return;
     }
     return route.fallback();
@@ -232,36 +262,37 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark") return route.fallback();
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "bookmark-1",
-            resourceType: "bookmark",
-            title: "Récents 2026",
-            abstract: "",
-            owner: "mockuser",
-            thumbnailUrl: null,
-            date: "2026-01-01",
-            configId: "cfg-bookmark",
-            isPublished: false,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 12,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "bookmark-1",
+          resourceType: "bookmark",
+          title: "Récents 2026",
+          abstract: "",
+          owner: "mockuser",
+          thumbnailUrl: null,
+          date: "2026-01-01",
+          configId: "cfg-bookmark",
+          isPublished: false,
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 12,
     });
   });
   await page.route("https://core.test/v1/configs/by-item/bookmark-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-bookmark",
         itemId: "bookmark-1",
         kind: "bookmark",
         config: { version: 1, kind: "bookmark", bookmark: bookmarkConfigBody.bookmark },
-      },
-    });
+      }),
+    );
   });
 
   await page.goto("/bookmarks");
@@ -295,7 +326,7 @@ test("a non-shared view is invisible to a second user of the same tenant", async
     if (url.searchParams.get("type") !== "bookmark" || url.searchParams.get("scope") !== "mine") {
       return route.fallback();
     }
-    await route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/items", "get", { items: [], total: 0, page: 1, pageSize: 12 });
   });
 
   await page.goto("/bookmarks");

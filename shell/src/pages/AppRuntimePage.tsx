@@ -5,6 +5,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { legendLayersOf } from "../builder/widgets/mapWidgetConfig";
 import { AppRenderer } from "../builder/AppRenderer";
+import { WidgetErrorBoundary } from "../builder/WidgetErrorBoundary";
 import { LiveDomDocument } from "../renderers/LiveDomDocument";
 import { EXTENT_DEBOUNCE_MS, type AnalyticsContextState } from "../builder/AnalyticsContext";
 import { getPageLayout, getPages } from "../builder/pages";
@@ -12,7 +13,7 @@ import type { MapLayer } from "../api/types";
 import { decodeAnalyticsContext, encodeAnalyticsContext } from "../lib/analyticsContextUrl";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExampleWidgets } from "../builder/examples";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useCreateBookmark, useMe } from "../api/hooks";
 import { holdsAnyPrivilege } from "../auth/holdsAnyPrivilege";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
@@ -23,9 +24,7 @@ import { Dialog } from "../ui/kit/Dialog";
 import { Input } from "../ui/kit/Input";
 import { useIsExportRender } from "../shell/useIsExportRender";
 import { useExportReadiness } from "../shell/exportReady";
-import { AtlasPages } from "../builder/print/AtlasPages";
 import { ExportPanel } from "../builder/print/ExportPanel";
-import { ReaderCopilotDrawer } from "../builder/copilot/ReaderCopilotDrawer";
 import { RuntimeHeader } from "./appRuntime/RuntimeHeader";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
@@ -34,6 +33,17 @@ import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
 import "../i18n/domains/exportPrint";
 import { qk } from "../api/queryKeys";
+import { PUBLIC_TENANT_ID, useCanvasTenantLook } from "../builder/theme";
+
+// Hors du premier affichage : rendu d'impression et copilote, chargés s'ils servent.
+const AtlasPages = lazy(() =>
+  import("../builder/print/AtlasPages").then((m) => ({ default: m.AtlasPages })),
+);
+const ReaderCopilotDrawer = lazy(() =>
+  import("../builder/copilot/ReaderCopilotDrawer").then((m) => ({
+    default: m.ReaderCopilotDrawer,
+  })),
+);
 
 registerBuiltinWidgets();
 await registerExampleWidgets();
@@ -53,7 +63,8 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   useEffect(() => {
     if (needsSignIn) signIn();
   }, [needsSignIn, signIn]);
-  const query = useAppConfig(pk, { enabled: itemQuery.isSuccess, mode: "runtime" });
+  // En parallèle de l'item : le cœur vérifie l'accès sur chacune des deux routes.
+  const query = useAppConfig(pk, { enabled: !authLoading, mode: "runtime" });
   const navigate = useNavigate();
   // D13 : la légende lit les cartes référencées (clé `["map", pk]` = cache du widget).
   const itemClient = useItemClient();
@@ -75,10 +86,16 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   });
   const mapConfigsById = Object.fromEntries(pageMapIds.map((pk, i) => [pk, mapQueries[i]?.data]));
   const isExportRender = useIsExportRender();
+  const me = useMe().data;
+  // Export : pas de session, le tenant vient de /me (jeton injecté).
+  const anonymous = !authLoading && !isAuthenticated && !isExportRender;
+  useCanvasTenantLook(query.data?.look, me?.tenantId ?? (anonymous ? PUBLIC_TENANT_ID : undefined));
   const instanceQuery = useInstanceInfo();
   const exportEnabled = instanceQuery.data?.exportEnabled === true;
   const copilotEnabled = instanceQuery.data?.copilotEnabled === true;
   const [askOpen, setAskOpen] = useState(false);
+  // Monté à la première ouverture : rien à charger pour qui ne pose pas de question.
+  const [askUsed, setAskUsed] = useState(false);
 
   const extensionsRegistered = useRegisterExtensions();
 
@@ -158,7 +175,7 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   const createBookmark = useCreateBookmark();
   // Le cœur exige analytics.view pour créer un signet : sans ce privilège (lecteur,
   // visiteur anonyme) le bouton échouerait à coup sûr — masqué (P35.09).
-  const canSaveView = holdsAnyPrivilege(useMe().data?.privileges ?? [], "analytics.view");
+  const canSaveView = holdsAnyPrivilege(me?.privileges ?? [], "analytics.view");
 
   function handleAnalyticsContextChangeAndTrack(state: AnalyticsContextState) {
     setCurrentAnalyticsContext(state);
@@ -195,16 +212,20 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   }
   if (itemQuery.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("appRuntime.accessDenied")}
-      </p>
+      <main className="p-8">
+        <p role="alert" className="text-sm text-danger">
+          {t("appRuntime.accessDenied")}
+        </p>
+      </main>
     );
   }
   if (query.isError || !query.data) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("appRuntime.notFound")}
-      </p>
+      <main className="p-8">
+        <p role="alert" className="text-sm text-danger">
+          {t("appRuntime.notFound")}
+        </p>
+      </main>
     );
   }
   // j04-015 : un pageId inconnu (URL périmée) ne doit pas afficher en silence
@@ -227,11 +248,13 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   // la vue" button keeps its own independent gate.
   if (atlasMode && query.data.printLayout?.atlas) {
     return (
-      <AtlasPages
-        atlas={query.data.printLayout.atlas}
-        dataSources={query.data.dataSources}
-        {...(exportEntityId ? { entityId: exportEntityId } : {})}
-      />
+      <Suspense fallback={<LoadingState />}>
+        <AtlasPages
+          atlas={query.data.printLayout.atlas}
+          dataSources={query.data.dataSources}
+          {...(exportEntityId ? { entityId: exportEntityId } : {})}
+        />
+      </Suspense>
     );
   }
   const showActionBar =
@@ -270,7 +293,14 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
       ) : (
         <RuntimeHeader
           title={itemQuery.data?.title ?? ""}
-          onAsk={copilotEnabled ? () => setAskOpen(true) : undefined}
+          onAsk={
+            copilotEnabled
+              ? () => {
+                  setAskUsed(true);
+                  setAskOpen(true);
+                }
+              : undefined
+          }
         />
       )}
       {showActionBar && (
@@ -310,13 +340,17 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
           legend={legendLayers.length > 0 ? <PrintLayerTitles titles={legendLayers} /> : undefined}
         />
       )}
-      {copilotEnabled && (
-        <ReaderCopilotDrawer
-          open={askOpen}
-          onOpenChange={setAskOpen}
-          itemId={pk}
-          config={query.data}
-        />
+      {copilotEnabled && askUsed && (
+        <WidgetErrorBoundary>
+          <Suspense fallback={null}>
+            <ReaderCopilotDrawer
+              open={askOpen}
+              onOpenChange={setAskOpen}
+              itemId={pk}
+              config={query.data}
+            />
+          </Suspense>
+        </WidgetErrorBoundary>
       )}
       <Dialog
         open={saveDialogOpen}

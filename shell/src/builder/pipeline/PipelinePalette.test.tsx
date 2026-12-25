@@ -198,7 +198,9 @@ test("P32.05 : le nom est l'opération, la description la complète (aria-descri
   await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
   const b = screen.getByRole("button", { name: "reader.collection" });
   expect(b).toHaveAccessibleDescription("Import data from a collection");
-  expect(b.textContent).toMatch(/^reader\.collection\s/);
+  // WCAG 2.5.3 : pas d'aria-label qui masquerait un texte visible du bouton.
+  expect(b).not.toHaveAttribute("aria-label");
+  expect(b).not.toHaveTextContent("Import data from a collection");
 });
 
 test("P32.10 : une recherche sans résultat affiche un message explicite", async () => {
@@ -215,6 +217,7 @@ test("par défaut : Essentiels seulement, bascule vers tout le catalogue", async
   expect(screen.queryByText("writer.collection")).not.toBeInTheDocument();
   const toggle = screen.getByRole("button", { name: /Toutes les opérations \(4\)/ });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle).toHaveClass("min-h-6"); // cible ≥ 24 px (WCAG 2.5.8)
   fireEvent.click(toggle);
   // un seul signal : libellé fixe, l'état passe par aria-expanded
   expect(toggle).toHaveAttribute("aria-expanded", "true");

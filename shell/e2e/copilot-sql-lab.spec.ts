@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore, mockCopilotTurn, mockMe, ANALYST_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("copilot on SQL Lab: generated SQL is inserted as a draft, never auto-executed", async ({
   page,
@@ -14,13 +15,16 @@ test("copilot on SQL Lab: generated SQL is inserted as a draft, never auto-execu
   // e2e/sql-lab.spec.ts.
   await mockMe(page, ANALYST_ME);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, copilotEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, copilotEnabled: true });
   });
   let executed = false;
   await page.route("https://core.test/v1/analytics/sql", async (route) => {
     executed = true;
-    await route.fulfill({
-      json: { columns: ["titre"], rows: [["Nid de poule"]], truncated: false },
+    await fulfillTyped(route, "/v1/analytics/sql", "post", {
+      columns: ["titre"],
+      rows: [["Nid de poule"]],
+      truncated: false,
+      asOf: {},
     });
   });
   await mockCopilotTurn(page, () => ({

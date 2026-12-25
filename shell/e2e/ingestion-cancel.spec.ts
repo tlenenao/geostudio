@@ -1,28 +1,38 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // D6 : bouton « Annuler l'import » pendant le suivi d'un import de fichier.
 test("annuler un import en attente ferme le tiroir et confirme par un toast", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/**/uploads/presign", (route) =>
-    route.fulfill({ json: { uploadUrl: "https://minio.test/up-c", key: "t/c-villes.geojson" } }),
+    fulfillTyped(route, "/v1/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/up-c",
+      key: "t/c-villes.geojson",
+    }),
   );
   await page.route("https://minio.test/up-c", (route) => route.fulfill({ status: 200, body: "" }));
   await page.route("https://core.test/**/uploads", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    return route.fulfill({ json: { jobId: "job-c" } });
+    return fulfillTyped(route, "/v1/uploads", "post", { jobId: "job-c" });
   });
   await page.route("https://core.test/**/uploads/job-c", (route) =>
-    route.fulfill({
-      json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
+    fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+      status: "pending",
+      errorMessage: null,
+      collectionId: null,
+      itemId: null,
     }),
   );
   let cancelCalls = 0;
   await page.route("https://core.test/**/uploads/job-c/cancel", (route) => {
     cancelCalls += 1;
-    return route.fulfill({
-      json: { status: "cancelled", errorMessage: null, collectionId: null, itemId: null },
+    return fulfillTyped(route, "/v1/uploads/{job_id}/cancel", "post", {
+      status: "cancelled",
+      errorMessage: null,
+      collectionId: null,
+      itemId: null,
     });
   });
   await page.goto("/");

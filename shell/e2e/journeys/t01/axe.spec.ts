@@ -30,7 +30,7 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
     test.setTimeout(240_000);
     const bad = await sweep(s.page, [
       "/",
-      "/bookmarks",
+      "/?tab=views",
       `/items/${seed.datasetId}`,
       `/items/${seed.appId}`,
       `/maps/${seed.mapId}`,
@@ -38,9 +38,9 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
       `/datasets/${seed.datasetId}/edit`,
       "/pipelines/new",
       "/pipelines/new/visual",
-      "/reports",
+      "/?tab=reports",
       "/reports/new",
-      "/tasks",
+      "/activity",
       "/settings",
       `/apps/${seed.appId}`,
       `/sites/${seed.siteSlug}`,
@@ -74,7 +74,7 @@ test.describe("axe-core : administration (admin), clair", () => {
         "/admin/users",
         "/admin/compliance",
         "/admin/infrastructure",
-        "/tasks",
+        "/activity",
         "/settings",
       ]);
       expect(bad.join("\n\n")).toBe("");
@@ -90,7 +90,7 @@ test.describe("axe-core : rôles restreints", () => {
   }) => {
     const r = await newSession(browser, "reader");
     try {
-      const bad = await sweep(r.page, ["/", "/tasks", "/settings"]);
+      const bad = await sweep(r.page, ["/", "/activity", "/settings"]);
       expect(bad.join("\n\n")).toBe("");
     } finally {
       await r.ctx.close();
@@ -111,8 +111,8 @@ test.describe("axe-core : thème sombre", () => {
     test.setTimeout(120_000);
     const bad = await sweep(s.page, [
       "/",
-      "/bookmarks",
-      "/tasks",
+      "/?tab=views",
+      "/activity",
       "/settings",
       `/sites/${seed.siteSlug}`,
       `/public/items/${seed.siteId}`,

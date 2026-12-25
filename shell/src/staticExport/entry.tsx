@@ -28,6 +28,8 @@ import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { AppRenderer } from "../builder/AppRenderer";
 import { registerBuiltinWidgets } from "../builder/widgets";
+import { PUBLIC_TENANT_ID } from "../builder/theme";
+import { loadCanvasTenantLook, TENANT_LOOK } from "../lib/theme";
 import { registerExtensionWidget } from "../builder/extensions/registerExtensionWidget";
 import { resolveCoreUrl } from "../config";
 import { createStaticItemClient } from "./StaticItemClient";
@@ -116,6 +118,8 @@ async function bootstrap() {
       // Extensions indisponibles : on continue sans elles.
     }
     extensions.forEach(registerExtensionWidget);
+    if (config.look === TENANT_LOOK)
+      loadCanvasTenantLook(resolveCoreUrl(connection.coreUrl), PUBLIC_TENANT_ID, () => {});
   }
   // ADR 0042 § 6 : document entièrement dans le sous-ensemble -> renderer DOM, sans React ;
   // sinon AppRenderer, inchangé. Décidé ici une fois, avant tout rendu (chooseRenderer).

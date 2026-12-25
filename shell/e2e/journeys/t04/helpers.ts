@@ -24,6 +24,9 @@ export async function newSession(
   beforeLogin?: (page: Page) => Promise<void>,
 ): Promise<Session> {
   const ctx = await browser.newContext({ locale });
+  // AUD-019 : un navigateur en-US ouvre l'interface anglaise. Ces parcours jugent le français :
+  // on pose la préférence explicite, le navigateur reste en-US pour piéger les formats non localisés.
+  await ctx.addInitScript(() => localStorage.setItem("gs.locale", "fr"));
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   if (beforeLogin) await beforeLogin(page);

@@ -11,7 +11,7 @@ test.describe("t01b rapports et alertes : formulaires", () => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
     for (const r of [
-      "/reports",
+      "/?tab=reports",
       "/reports/new",
       `/reports/${s.reportId}/edit`,
       `/datasets/${s.datasetId}/edit`,

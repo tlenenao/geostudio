@@ -5,7 +5,7 @@ import { qk } from "../queryKeys";
 
 export function useSamples(enabled = true) {
   const client = useItemClientInternal();
-  return useQuery({ queryKey: ["samples"], queryFn: () => client.listSamples(), enabled });
+  return useQuery({ queryKey: qk.samples(), queryFn: () => client.listSamples(), enabled });
 }
 
 export function useLoadSample() {
@@ -14,7 +14,7 @@ export function useLoadSample() {
   return useMutation({
     mutationFn: (sampleId: string) => client.loadSample(sampleId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["samples"] });
+      void queryClient.invalidateQueries({ queryKey: qk.samples() });
       void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
@@ -36,7 +36,7 @@ export function useInstantiateTemplate() {
         ...(input.slug ? { slug: input.slug } : {}),
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["samples"] });
+      void queryClient.invalidateQueries({ queryKey: qk.samples() });
       void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });

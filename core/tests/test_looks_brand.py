@@ -107,6 +107,13 @@ def test_insufficient_contrast_is_refused_with_the_failing_pairs():
     assert "--gs-accent sur --gs-surface" in str(exc.value)
 
 
+def test_stored_brand_survives_a_stricter_contrast_list_but_not_a_malformed_colour():
+    stored = {"accent": {k: "#9fc5ff" for k in COBALT}}
+    assert TenantBrand.from_stored(stored).accent.s600 == "#9fc5ff"
+    with pytest.raises(ValidationError):
+        TenantBrand.from_stored({"accent": {**COBALT, "600": "red;}*{x:url(//e)"}})
+
+
 def test_base_look_itself_passes_the_contrast_gate():
     assert contrast_failures(BASE) == []
 
@@ -153,3 +160,14 @@ def test_shell_brand_scales_mirror_the_core_tables():
     assert shell["neutralMap"] == {k: [s[1:] for s in v] for k, v in mod.NEUTRAL_MAP.items()}
     assert shell["accentMap"] == {k: [s[1:] for s in v] for k, v in mod.ACCENT_MAP.items()}
     assert shell["aliases"] == mod.ALIASES
+
+
+def test_contrast_pairs_mirror_the_token_guard():
+    """#351 : une paire vérifiée au build des jetons et omise ici laissait enregistrer une marque
+    au bouton principal illisible au survol."""
+    from app.looks import brand as mod
+
+    shell = json.loads(
+        (Path(__file__).resolve().parents[2] / "shell/scripts/contrast-pairs.json").read_text()
+    )
+    assert {tuple(p) for p in shell} == set(mod.CONTRAST_PAIRS)

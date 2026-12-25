@@ -26,7 +26,7 @@ services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 - **Sécurité auto-évaluée** (pas d'audit externe) : modèle de menace
   (`docs/securite/modele-de-menace.md`), DAST bloquant en CI (`scripts/ci/dast.sh`), matrice OWASP
   ASVS niveau 2 (`docs/securite/asvs-l2.md`). Les notes de version reprennent cette mention.
-- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 181 conformes, 38 partielles,
+- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 182 conformes, 37 partielles,
   3 non conformes, 31 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
 - En base, le cœur tourne sous un rôle sans superutilisateur ni contournement de RLS ; Keycloak a
   sa propre base ; le realm livré impose TLS hors réseau local, une politique de mot de passe et

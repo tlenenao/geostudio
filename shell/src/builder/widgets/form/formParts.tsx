@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { qk } from "@/api/queryKeys";
 import "../../../i18n/domains/widgetForm";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { Input } from "../../../ui/kit/Input";
 // ARC-27 : « mes saisies » — enregistrements créés par l'appelant, plus récents d'abord.
 export function MyEntries({ client, collectionId }: { client: Client; collectionId: string }) {
   const query = useQuery({
-    queryKey: ["my-entries", collectionId],
+    queryKey: qk.myEntries(collectionId),
     queryFn: () => (client.listMyEntries ? client.listMyEntries(collectionId, 20) : []),
     retry: false,
   });

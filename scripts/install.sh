@@ -168,6 +168,40 @@ profile_label() {
   esac
 }
 
+# Avant toute lecture compose (prompt_profiles) : docker-compose.yml exige des secrets (`:?`,
+# REV-438) absents d'une machine vierge ou d'un .env antérieur ; `config` échouerait sinon.
+ensure_env_file() {
+  if [ ! -f .env ]; then
+    ./scripts/bootstrap-env.sh
+  else
+    echo "✓ .env existe déjà — secrets conservés (idempotent)."
+  fi
+}
+
+ensure_env_file
+
+refuse_example_secrets() {
+  # Rapport 02 § 5 : un .env recopié à la main depuis .env.example garde des mots de passe
+  # publics. Refus plutôt que régénération : si la stack a déjà tourné, Postgres/MinIO/Keycloak
+  # ont été initialisés avec cette valeur et la changer seule les rendrait injoignables.
+  local var value
+  for var in PG_PASSWORD MINIO_PASSWORD KC_PASSWORD; do
+    value="$(env_value "$var")"
+    case "${value,,}" in
+      ""|*changezmoi*)
+        echo "✗ ${var} vaut une valeur d'exemple ou vide dans .env." >&2
+        echo "  Remplacez-la par un secret fort (openssl rand -base64 32) ; si la stack a déjà" >&2
+        echo "  tourné avec elle, changez-la aussi dans le service concerné avant de relancer." >&2
+        exit 1
+        ;;
+    esac
+  done
+}
+
+refuse_example_secrets
+
+ensure_generated_secrets
+
 SELECTED_PROFILES=()
 SEED_DEMO=false
 
@@ -233,44 +267,12 @@ prompt_profiles() {
 
 prompt_profiles
 
-ensure_env_file() {
-  if [ ! -f .env ]; then
-    ./scripts/bootstrap-env.sh
-  else
-    echo "✓ .env existe déjà — secrets conservés (idempotent)."
-  fi
-}
-
-ensure_env_file
-
-refuse_example_secrets() {
-  # Rapport 02 § 5 : un .env recopié à la main depuis .env.example garde des mots de passe
-  # publics. Refus plutôt que régénération : si la stack a déjà tourné, Postgres/MinIO/Keycloak
-  # ont été initialisés avec cette valeur et la changer seule les rendrait injoignables.
-  local var value
-  for var in PG_PASSWORD MINIO_PASSWORD KC_PASSWORD; do
-    value="$(env_value "$var")"
-    case "${value,,}" in
-      ""|*changezmoi*)
-        echo "✗ ${var} vaut une valeur d'exemple ou vide dans .env." >&2
-        echo "  Remplacez-la par un secret fort (openssl rand -base64 32) ; si la stack a déjà" >&2
-        echo "  tourné avec elle, changez-la aussi dans le service concerné avant de relancer." >&2
-        exit 1
-        ;;
-    esac
-  done
-}
-
-refuse_example_secrets
-
 persist_compose_settings() {
   set_env_var COMPOSE_FILE "$(IFS=:; echo "${COMPOSE_FILES_LIST[*]}")"
   set_env_var COMPOSE_PROFILES "$(IFS=,; echo "${SELECTED_PROFILES[*]+"${SELECTED_PROFILES[*]}"}")"
 }
 
 persist_compose_settings
-
-ensure_generated_secrets
 
 ensure_image_version() {
   # Le tag d'images et la révision du dépôt doivent être solidaires (P08.01) :

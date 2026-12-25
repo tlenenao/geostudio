@@ -24,6 +24,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
     model_validator,
 )
 
@@ -185,14 +186,16 @@ ALIASES: dict[str, str] = {
 }
 
 _SURFACES = ("background", "surface", "raised", "sunken")
-# Mêmes paires que build-tokens.mjs (garde G1) : (premier plan, fond, ratio minimal).
+# Miroir de shell/scripts/contrast-pairs.json (garde G1, parité testée) : (texte, fond, ratio).
 CONTRAST_PAIRS: tuple[tuple[str, str, float], ...] = (
     *((fg, bg, 4.5) for fg in ("ink", "ink-2", "ink-3", "accent", "danger") for bg in _SURFACES),
+    *(("ink-3", f"{t}-soft", 4.5) for t in ("accent", "warn", "danger", "ok", "ai")),
+    *(("warn", bg, 4.5) for bg in (*_SURFACES, "accent-soft", "warn-soft")),
     ("accent-ink", "accent-soft", 4.5),
     ("on-accent", "accent", 4.5),
+    ("on-accent", "accent-ink", 4.5),  # survol du bouton principal
     ("on-danger", "danger", 4.5),
     ("ok", "ok-soft", 4.5),
-    ("warn", "warn-soft", 4.5),
     ("danger", "danger-soft", 4.5),
     ("ai", "ai-soft", 4.5),
     *(("control", bg, 3.0) for bg in _SURFACES),
@@ -238,11 +241,19 @@ class TenantBrand(BaseModel):
     fontDisplay: FontKey = "archivo"
 
     @model_validator(mode="after")
-    def _wcag_aa(self) -> "TenantBrand":
+    def _wcag_aa(self, info: ValidationInfo) -> "TenantBrand":
+        # Une marque déjà enregistrée reste servie quand la liste de paires se durcit
+        # (v0.6.1 -> suivante) : le contraste se juge à l'écriture, la structure toujours.
+        if info.context and info.context.get("stored"):
+            return self
         failures = contrast_failures(resolve(self))
         if failures:
             raise ValueError("contraste WCAG AA insuffisant : " + " ; ".join(failures))
         return self
+
+    @classmethod
+    def from_stored(cls, document: object) -> "TenantBrand":
+        return cls.model_validate(document, context={"stored": True})
 
 
 def resolve(brand: TenantBrand) -> Resolved:

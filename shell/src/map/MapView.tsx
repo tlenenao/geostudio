@@ -24,6 +24,7 @@ import { MapLegend } from "./MapLegend";
 import { MapPopup } from "./MapPopup";
 import { useMapPopup } from "./useMapPopup";
 import type { ExprContext } from "../builder/expr";
+import { useLayerDataVersion, withDataVersion } from "./useLayerDataVersion";
 import { resolvePopupContent } from "./popupContent";
 import { clearViewport, publishViewport } from "./viewportTiles";
 import { t } from "../i18n";
@@ -31,13 +32,8 @@ import { isHostedCollectionUrl, isHostedRasterUrl, isHostedTerrainUrl } from "./
 import { MapTopLeftTools, mapLibreLocale } from "./MapTopLeftTools";
 import { aggregateDefaultColor, HIGHLIGHT_ID, highlightColor } from "./mapLayerBuild";
 import { onThemeChange } from "../lib/theme";
-import {
-  applyLayers,
-  applyTimeFilters,
-  loadIconImages,
-  refreshLabelSources,
-  mapRelevantLayer,
-} from "./mapApplyLayers";
+import { applyLayers, loadIconImages } from "./mapApplyLayers";
+import { applyTimeFilters, refreshLabelSources, mapRelevantLayer } from "./mapRefreshSources";
 import { tilesetKey, releaseLumaCanvasObserver, applyTerrain, needsDeck } from "./mapDeckTerrain";
 import "../i18n/domains/map";
 
@@ -130,14 +126,9 @@ export const MapView = forwardRef<
     // F07 : carte insérée dans une page qui défile (widget d'app sur téléphone) — un doigt fait
     // défiler la page, deux doigts déplacent/zooment la carte. Lu au montage seulement.
     cooperativeGestures?: boolean;
+    // REV-603 : change quand les données des collections affichées ont changé.
+    dataVersion?: number;
   }
-  // Il n'y a délibérément pas de prop `exprContext` : le gabarit de popup
-  // n'a qu'un seul vocabulaire, `record.*` (cf. popupContent.ts). La prop
-  // existait, mais aucun site de montage réel ne la passait — I4 de la revue
-  // finale SP-24 — et aucun n'a de quoi la remplir : MapEditorPage n'a ni
-  // variables ni contexte d'app, et ni mapWidget ni ExplorerDrawer n'exposent
-  // l'ExprContext de l'ActionBus au rendu. Une capacité annoncée par
-  // l'éditeur et vide à l'exécution est pire que pas de capacité.
 >(function MapView(
   {
     config,
@@ -155,6 +146,7 @@ export const MapView = forwardRef<
     popupContext,
     showScaleBar,
     cooperativeGestures,
+    dataVersion,
   },
   ref,
 ) {
@@ -263,7 +255,7 @@ export const MapView = forwardRef<
     themeColorsRef.current = themeColors;
   }, [themeColors]);
   useEffect(() => {
-    layersRef.current = config.layers;
+    layersRef.current = withDataVersion(config.layers, dataVersion);
   });
   const timeRangeRef = useRef(timeRange);
   const timeBaseFiltersRef = useRef<Map<string, FilterSpecification | undefined>>(new Map());
@@ -567,6 +559,8 @@ export const MapView = forwardRef<
     refreshLabelSources(map, layers, lastLabelPayloadsRef.current, timeRangeRef.current);
     syncDeck(map);
   }, [layersKey, handlePopup, syncDeck]);
+
+  useLayerDataVersion(mapRef, layersRef, dataVersion, syncDeck);
 
   // REV-285 (e) : bascule clair/sombre -> setPaintProperty en place (ni carte,
   // ni sources, ni couches recréées). Une couleur fixée par la symbologie ou

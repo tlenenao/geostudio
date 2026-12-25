@@ -8,12 +8,14 @@ import type { WidgetContext } from "../registry";
 import type { DataSourceState, ItemClient, MapConfig, Theme } from "../../api/types";
 import { _resetRegistry, getWidget } from "../registry";
 import { registerBuiltinWidgets } from "./index";
+import { MapWidgetPanel } from "./mapWidgetPanel";
 import { ActionBus } from "../ActionBus";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
 import { AnalyticsContextProvider, useAnalyticsContext } from "../AnalyticsContext";
 import { ExplorerProvider } from "../ExplorerContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 import { t } from "../../i18n";
+import { isSourceQuery } from "../../api/queryKeys";
 
 // Radix (kit : Checkbox, Slider des éditeurs de carte) appelle ResizeObserver, absent de jsdom.
 beforeEach(() => {
@@ -33,6 +35,7 @@ const flyToSpy = vi.fn();
 const highlightSpy = vi.fn();
 const fitBoundsSpy = vi.fn();
 let lastConfig: MapConfig | null = null;
+let lastDataVersion: number | undefined;
 
 vi.mock("../../map/MapView", () => ({
   MapView: forwardRef(
@@ -45,6 +48,7 @@ vi.mock("../../map/MapView", () => ({
         themeColors,
         interactiveTools,
         cooperativeGestures,
+        dataVersion,
         onReady,
       }: {
         config: MapConfig;
@@ -62,11 +66,13 @@ vi.mock("../../map/MapView", () => ({
         themeColors?: unknown;
         interactiveTools?: boolean;
         cooperativeGestures?: boolean;
+        dataVersion?: number;
         onReady?: () => void;
       },
       ref: React.Ref<{ flyTo: unknown; highlight: unknown; fitBounds: unknown }>,
     ) => {
       lastConfig = config;
+      lastDataVersion = dataVersion;
       useImperativeHandle(ref, () => ({
         flyTo: flyToSpy,
         highlight: highlightSpy,
@@ -166,7 +172,7 @@ function renderPropsPanel({
   theme?: Theme;
   clientOverrides?: Partial<ItemClient>;
 }) {
-  const Panel = getWidget("map")!.PropsPanel;
+  const Panel = MapWidgetPanel;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -206,6 +212,13 @@ function lastMapConfig(): MapConfig {
 
 test("registers with a 6x6 default size", () => {
   expect(getWidget("map")!.defaultSize).toEqual({ w: 6, h: 6 });
+});
+
+test("le registre charge le panneau d'édition à la demande", async () => {
+  const Panel = getWidget("map")!.PropsPanel;
+  render(withClient(<Panel props={{ dataSourceId: "" }} dataSources={[]} onChange={vi.fn()} />));
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  expect(await screen.findByLabelText("Palette")).toBeInTheDocument();
 });
 
 test("PropsPanel mounts MapSymbologyEditor with theme from props", () => {
@@ -448,7 +461,7 @@ test("Component lit props.center/props.zoom pour la vue par défaut au lieu du l
 test("recompute works for a plain collection-backed source (no datasetId), via dataSource.layer", async () => {
   const queryDataSource = vi.fn().mockResolvedValue([{ id: "", properties: { min: 0, max: 100 } }]);
   const onChange = vi.fn();
-  const Panel = getWidget("map")!.PropsPanel;
+  const Panel = MapWidgetPanel;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -1349,7 +1362,7 @@ test("n'ajuste pas automatiquement la vue quand l'auteur a réglé un zoom par d
   expect(fitBoundsSpy).not.toHaveBeenCalled();
 });
 
-test("map widget carries collectionId/pkColumn from ctx.data onto the feature layer (SP-40)", () => {
+test("map widget carries collectionId/pkColumn from ctx.data onto the feature layer (SP-40)", async () => {
   renderWidget({
     props: { dataSourceId: "ds1" },
     ctx: {
@@ -1360,6 +1373,7 @@ test("map widget carries collectionId/pkColumn from ctx.data onto the feature la
       }),
     },
   });
+  await screen.findByTestId("mapview"); // chargé à la demande
   const layer = lastMapConfig().layers[0] as { collectionId?: string; pkColumn?: string };
   expect(layer.collectionId).toBe("parcs");
   expect(layer.pkColumn).toBe("id");
@@ -1513,4 +1527,19 @@ test("un mapItemId illisible affiche un état explicite, pas une carte vide (D13
   );
   expect(await screen.findByText(t("widgetMap.mapItemError"))).toBeTruthy();
   expect(screen.queryByTestId("mapview")).toBeNull();
+});
+
+test("REV-603 : une invalidation des sources (saisie, direct) date une nouvelle version pour la carte", async () => {
+  const Component = getWidget("map")!.Component;
+  const qc = new QueryClient();
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={{} as ItemClient}>
+        <Component props={{ dataSourceId: "s1" }} ctx={{ mode: "runtime" }} />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(lastDataVersion).toBe(0));
+  await act(() => qc.invalidateQueries({ predicate: isSourceQuery }));
+  await waitFor(() => expect(lastDataVersion).toBeGreaterThan(0));
 });

@@ -145,11 +145,9 @@ test.describe("j06 coffre de secrets — défauts constatés", () => {
   // casse les références par nom (pipelines, moissonnage, alertes SMTP).
   test("j06-006 : un secret peut être mis à jour en place (rotation)", async () => {
     const c = await creator.send("POST", "/v1/secrets", bearer(`${tag}-rot`));
-    const r = await creator.send(
-      "PUT",
-      `/v1/secrets/${c.body.id}`,
-      bearer(`${tag}-rot`, "nouveau"),
-    );
+    const r = await creator.send("PUT", `/v1/secrets/${c.body.id}`, {
+      payload: { kind: "bearer_token", token: "nouveau" },
+    });
     expect(r.status).toBe(200);
   });
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stamp } from "../_fixtures/env";
+import { instanceFlag, stamp } from "../_fixtures/env";
 import { apiFor, makeUser, openAsUser, psql } from "../j08/helpers";
 import { focusDesc, go, seriousViolations, session } from "./helpers";
 
@@ -53,6 +53,9 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     const id = page.getByLabel(/^Identifiant de l'utilisateur/);
     await id.focus();
     await page.keyboard.type("identifiant-inconnu");
+    // Confirmation par le nom du compte, avant le bouton.
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("identifiant-inconnu");
     await page.keyboard.press("Tab");
     expect(await focusDesc(page)).toContain("Anonymiser ce compte");
     await page.keyboard.press("Enter");
@@ -80,7 +83,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
         visible: (i.closest("label")?.textContent ?? "").trim(),
       })),
     );
-    expect(rows.length).toBe(2);
+    expect(rows.length).toBe(3);
     for (const r of rows) expect(r.name, r.visible).toContain(r.visible);
     await ctx.close();
   });
@@ -90,8 +93,11 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
   }) => {
     const { ctx, page } = await session(browser, "admin");
     await go(page, "/admin/infrastructure");
-    for (const name of ["Titiler", "Grafana"])
-      await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Grafana", exact: true })).toBeVisible();
+    // OPS-09 : TiTiler n'est proposé qu'avec le profil compose `raster`.
+    await expect(page.getByRole("button", { name: "Titiler", exact: true })).toHaveCount(
+      (await instanceFlag("rasterEnabled")) ? 1 : 0,
+    );
     await expect(page.getByText(/Stockage : /)).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
     await ctx.close();
@@ -117,7 +123,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await session(browser, "admin");
-    await go(page, "/tasks");
+    await go(page, "/activity");
     expect(await seriousViolations(page)).toEqual([]);
     await expect(page.getByRole("heading", { name: "Usage de la plateforme" })).toBeVisible();
     const th = page.getByRole("columnheader", { name: "Action" });

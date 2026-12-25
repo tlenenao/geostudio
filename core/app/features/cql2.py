@@ -45,6 +45,8 @@ _SPATIAL = {
     "S_OVERLAPS": "ST_Overlaps",
     "S_EQUALS": "ST_Equals",
 }
+# N'impliquent pas le chevauchement des enveloppes (ST_Equals : deux géométries vides sont égales).
+_NO_INDEX = {"ST_Disjoint", "ST_Equals"}
 _CMP = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
 _TEMPORAL = {"T_BEFORE", "T_AFTER", "T_EQUALS", "T_DURING", "T_INTERSECTS"}
 _TOKEN = re.compile(
@@ -493,7 +495,10 @@ class _Compiler:
         g = self.q(self.info.geometry_column)
         if (a == g) == (b == g):
             raise _err("spatial function needs exactly one geometry property")
-        return f"{fn}({a}, {b})"
+        if fn in _NO_INDEX:
+            return f"{fn}({a}, {b})"
+        # `&&` explicite : sous RLS, lui seul (LEAKPROOF, scripts/db_roles.py) atteint l'index.
+        return f"({a} && {b} AND {fn}({a}, {b}))"
 
     # --- temporel ---------------------------------------------------------
     def instant(self, col: ColumnInfo) -> str:

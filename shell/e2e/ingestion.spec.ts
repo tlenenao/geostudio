@@ -1,12 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
 import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
+import { fulfillTyped } from "./typedRoute";
 
 async function mockIngestionFlow(page: Page) {
   let jobPolls = 0;
   await page.route("https://core.test/**/uploads/presign", async (route) => {
-    await route.fulfill({
-      json: { uploadUrl: "https://minio.test/upload-1", key: "t/abc-villes.geojson" },
+    await fulfillTyped(route, "/v1/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/upload-1",
+      key: "t/abc-villes.geojson",
     });
   });
   await page.route("https://minio.test/upload-1", async (route) => {
@@ -14,23 +16,32 @@ async function mockIngestionFlow(page: Page) {
   });
   await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ json: { jobId: "job-1" } });
+    await fulfillTyped(route, "/v1/uploads", "post", { jobId: "job-1" });
   });
   await page.route("https://core.test/**/uploads/job-1", async (route) => {
     jobPolls += 1;
     if (jobPolls < 2) {
-      await route.fulfill({
-        json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
+      await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+        status: "pending",
+        errorMessage: null,
+        collectionId: null,
+        itemId: null,
       });
     } else {
-      await route.fulfill({
-        json: { status: "done", errorMessage: null, collectionId: "ingest_abc", itemId: "78" },
+      await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+        status: "done",
+        errorMessage: null,
+        collectionId: "ingest_abc",
+        itemId: "78",
       });
     }
   });
   await page.route("https://core.test/v1/items/78", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "78",
         resourceType: "map",
         title: "Villes importées",
@@ -40,8 +51,8 @@ async function mockIngestionFlow(page: Page) {
         date: "2026-01-01",
         configId: null,
         isPublished: false,
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/78") || route.request().method() !== "GET") {
@@ -97,8 +108,9 @@ test("importer un GeoJSON crée une carte accessible sans intervention manuelle"
 test("un job en erreur affiche le message et permet de recommencer", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/**/uploads/presign", async (route) => {
-    await route.fulfill({
-      json: { uploadUrl: "https://minio.test/upload-2", key: "t/def-broken.geojson" },
+    await fulfillTyped(route, "/v1/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/upload-2",
+      key: "t/def-broken.geojson",
     });
   });
   await page.route("https://minio.test/upload-2", async (route) => {
@@ -106,11 +118,14 @@ test("un job en erreur affiche le message et permet de recommencer", async ({ pa
   });
   await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ json: { jobId: "job-2" } });
+    await fulfillTyped(route, "/v1/uploads", "post", { jobId: "job-2" });
   });
   await page.route("https://core.test/**/uploads/job-2", async (route) => {
-    await route.fulfill({
-      json: { status: "error", errorMessage: "JSON invalide", collectionId: null, itemId: null },
+    await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+      status: "error",
+      errorMessage: "JSON invalide",
+      collectionId: null,
+      itemId: null,
     });
   });
   await page.goto("/");

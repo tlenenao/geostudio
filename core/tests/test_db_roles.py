@@ -437,3 +437,7 @@ def test_each_role_carries_its_own_transaction_bounds(role_sandbox):
                 "current_setting('idle_in_transaction_session_timeout')"
             ).fetchone()
         assert got == bounds, role
+    with psycopg.connect(_plain(role_sandbox.url_for(n.app))) as conn:
+        assert conn.execute("SHOW jit").fetchone() == (
+            "off",
+        )  # tuiles : JIT plus long que la lecture

@@ -162,6 +162,18 @@ test("refus 422 : les paires fautives sont affichées ; succès : feuille du ten
   expect(screen.queryByText(/Contraste insuffisant/)).toBeNull();
 });
 
+test("accent rouge : averti dans chaque ambiance, l'enregistrement reste possible", async () => {
+  const red = { ...BRAND.accent, 400: "#ff8a80", 600: "#c62828" };
+  server.use(
+    http.get("https://core.test/v1/tenant/brand", () =>
+      HttpResponse.json({ ...BRAND, accent: red }),
+    ),
+  );
+  renderPage();
+  expect(await screen.findByText(/actions destructrices \(Clair, Sombre\)/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Enregistrer la marque" })).toBeEnabled();
+});
+
 test("neutres personnalisés : 20 nuances, envoyées avec la marque", async () => {
   let put: Record<string, unknown> | null = null;
   server.use(

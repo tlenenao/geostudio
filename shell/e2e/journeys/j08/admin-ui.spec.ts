@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { instanceFlag, stamp } from "../_fixtures/env";
 import { openAs } from "../j06/helpers";
@@ -25,19 +26,23 @@ async function go(page: Page, path: string): Promise<void> {
 }
 
 test.describe("j08 SettingsNav et droits d'accès", () => {
-  test("l'Administrateur prédéfini voit Général + 7 destinations ; l'infrastructure affiche l'usage sans limite", async ({
+  test("l'Administrateur prédéfini voit toutes les destinations ; l'infrastructure affiche l'usage sans limite", async ({
     page,
   }) => {
     await openAs(page, "admin");
     await go(page, "/settings");
     await expect(navLinks(page)).toHaveText([
       "Général →",
+      "Activité →",
       "Extensions →",
       "Outils d'infrastructure →",
+      "IA et consommation →",
+      "Marque de l'organisation",
       "Rôles et privilèges →",
       "Utilisateurs →",
       "Collections →",
       "Moissonnage →",
+      "Webhooks sortants →",
       // j08-002 : l'anonymisation relève d'admin.users.manage, le lien est donc visible de l'Administrateur.
       "Conformité (RGPD) →",
     ]);
@@ -70,7 +75,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
       "/admin/roles": "Accès réservé à la gestion des rôles.",
       "/admin/compliance": "Accès réservé à la conformité (RGPD).",
       "/admin/extensions": "Accès réservé aux administrateurs.",
-      "/tasks": "Accès réservé — privilège tasks.view requis.",
+      "/activity": "Accès réservé — privilège tasks.view requis.",
     };
     for (const [path, message] of Object.entries(denied)) {
       await go(page, path);
@@ -88,11 +93,11 @@ test.describe("j08 utilisateurs — UI", () => {
     await expect(page.getByRole("row").filter({ hasText: u.username })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: "audit-reader" })).toHaveCount(0);
     await page.getByRole("combobox", { name: `Rôle de ${u.username}` }).selectOption({
-      label: "Lecteur",
+      label: "Créateur", // le rôle par défaut est déjà Lecteur : il ne prouverait rien
     });
     await expect
       .poll(async () => (await u.api.get("/v1/me")).body.role.slug, { timeout: 10_000 })
-      .toBe("reader");
+      .toBe("creator");
     await page.getByLabel("Rechercher").first().fill(`${tag}-zzz`);
     await expect(page.getByText("Aucun utilisateur ne correspond à cette recherche")).toBeVisible();
   });
@@ -190,22 +195,28 @@ test.describe("j08 conformité — UI", () => {
         privileges: ["admin.users.manage"],
       })
     ).body;
-    const officer = await makeUser(`${tag}-dpo`);
-    await admin.send("PATCH", `/v1/users/${officer.id}`, { roleId: role.id });
-    // Plafond « ≤ mes privilèges » (P12) : l'Administrateur ne détient pas compliance.manage et ne peut
-    // ni l'accorder ni affecter un rôle qui le contient ; on élargit le rôle en base après l'affectation.
+    const victim = await makeUser(`${tag}-victim-ui`);
+    // Plafond « ≤ mes privilèges » (P12) : aucun compte de l'API ne peut accorder compliance.manage,
+    // on élargit le rôle en base après l'avoir attribué. audit-admin ne peut pas le porter :
+    // CORE_ADMIN_SUBS lui rend le rôle Administrateur à chaque requête.
+    const dpo = await makeUser(`${tag}-dpo`);
+    const given = await admin.send("PATCH", `/v1/users/${dpo.id}`, { roleId: role.id });
+    expect(given.status).toBe(200);
     psql(
       `UPDATE roles SET privileges='["compliance.manage","admin.users.manage"]' WHERE id='${role.id}'`,
     );
-    const victim = await makeUser(`${tag}-victim-ui`);
 
-    await openAsUser(page, officer.username);
+    await openAsUser(page, dpo.username);
     await go(page, "/admin/compliance");
     await expect(page.getByRole("heading", { name: "Conformité (RGPD)" })).toBeVisible();
     const id = page.getByLabel(/Identifiant de l'utilisateur/);
     const erase = page.getByRole("button", { name: "Anonymiser ce compte" });
     await expect(erase).toBeDisabled();
+    // Le nom d'utilisateur retapé confirme la cible (vérifié par le cœur).
+    const confirm = page.getByLabel(/Nom d'utilisateur du compte/);
     await id.fill("identifiant-inconnu");
+    await expect(erase).toBeDisabled();
+    await confirm.fill("inconnu");
     await erase.click();
     await page
       .getByRole("alertdialog")
@@ -213,6 +224,7 @@ test.describe("j08 conformité — UI", () => {
       .click();
     await expect(page.getByText("Utilisateur introuvable dans ce tenant.")).toBeVisible();
     await id.fill(victim.id);
+    await confirm.fill(victim.username);
     await erase.click();
     await page
       .getByRole("alertdialog")
@@ -240,7 +252,7 @@ test.describe("j08 tâches et extensions — UI", () => {
     page,
   }) => {
     await openAs(page, "analyst");
-    await go(page, "/tasks");
+    await go(page, "/activity");
     await expect(page.getByText("Aucune tâche récente.")).toBeVisible();
     await expect(page.getByText("Usage de la plateforme")).toHaveCount(0);
   });
@@ -250,15 +262,17 @@ test.describe("j08 tâches et extensions — UI", () => {
     page,
   }) => {
     const other = (await admin.get("/v1/users?q=audit-creator")).body.users[0].id;
+    // La page n'affiche que les 8 premiers caractères de l'identifiant : ils doivent être uniques.
+    const objectId = randomUUID();
     psql(
-      `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${tag}-ui','{}',now())`,
+      `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${objectId}','{}',now())`,
     );
     await openAs(page, "admin");
-    await go(page, "/tasks");
+    await go(page, "/activity");
     await expect(page.getByText("Usage de la plateforme")).toBeVisible();
     // La ligne insérée ci-dessus (identifiée par son object_id unique), pas n'importe quelle ligne
     // de cet acteur.
-    const row = page.getByRole("row").filter({ hasText: `${tag}-ui` });
+    const row = page.getByRole("row").filter({ hasText: objectId.slice(0, 8) });
     await expect(row.getByRole("cell", { name: "audit-creator" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Utilisateur" })).toBeVisible();
   });

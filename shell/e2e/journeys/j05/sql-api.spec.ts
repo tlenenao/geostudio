@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
 import { expect, test } from "@playwright/test";
 import { aggregate, apiFor, sql, type Api } from "./helpers";
+import { resetBudget } from "../j02/helpers";
 import { getSeed, type Seed } from "./seed";
 
 let seed: Seed;
@@ -11,9 +12,10 @@ test.beforeAll(async () => {
   seed = await getSeed();
 });
 
-// Le limiteur SQL (10 requêtes / 60 s) est clé sur l'en-tête Authorization : un jeton
-// neuf par test garde chaque test dans son propre budget.
+// Le limiteur SQL (10 requêtes / 60 s) compte par utilisateur (SEC-07) : budget remis à zéro
+// avant chaque test.
 test.beforeEach(async () => {
+  resetBudget("sql");
   analyst = await apiFor("analyst");
 });
 
@@ -123,11 +125,16 @@ test.describe("j05 SQL Lab — API", () => {
     }
   });
 
-  test("limiteur : la 11e requête SQL d'un même jeton reçoit 429 avec Retry-After", async () => {
+  test("limiteur : la 11e requête SQL d'un même utilisateur reçoit 429 avec Retry-After", async () => {
     let last: Response | null = null;
     const url = `${process.env.CORE_URL ?? "http://localhost:8200"}/v1/analytics/sql`;
     const { token } = await import("../j03/api");
-    const tok = await token("analyst");
+    // `admin` : l'analyste sert au même moment à sqllab-ui.spec.ts, dans un autre worker.
+    const tok = await token("admin");
+    // Un jeton jamais validé compte sur l'IP : une première requête le rattache à son utilisateur.
+    await fetch(url.replace("/analytics/sql", "/me"), {
+      headers: { authorization: `Bearer ${tok}` },
+    });
     const statuses: number[] = [];
     for (let i = 0; i < 11; i++) {
       last = await fetch(url, {

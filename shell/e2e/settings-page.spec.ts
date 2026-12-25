@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME, READER_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("un profil sans privilège admin ne voit que Général dans la navigation Paramètres", async ({
   page,
@@ -8,7 +9,7 @@ test("un profil sans privilège admin ne voit que Général dans la navigation P
   await mockCore(page);
   await mockMe(page, READER_ME);
   await page.route("https://core.test/v1/notifications/preference", (route) =>
-    route.fulfill({ json: { value: "all" } }),
+    fulfillTyped(route, "/v1/notifications/preference", "get", { value: "all" }),
   );
   await page.goto("/settings");
   await expect(page.getByRole("link", { name: "Général →" })).toBeVisible();
@@ -31,7 +32,7 @@ test("un admin navigue de Paramètres vers Extensions sans repasser par la barre
   await mockCore(page);
   await mockMe(page, ADMIN_ME);
   await page.route("https://core.test/v1/notifications/preference", (route) =>
-    route.fulfill({ json: { value: "all" } }),
+    fulfillTyped(route, "/v1/notifications/preference", "get", { value: "all" }),
   );
   await page.route("https://core.test/v1/extensions**", (route) =>
     route.fulfill({ json: { extensions: [] } }),
@@ -50,10 +51,10 @@ test("changer la préférence de notifications persiste après rechargement", as
     if (route.request().method() === "PATCH") {
       const body = (await route.request().postDataJSON()) as { value: string };
       preference = body.value;
-      await route.fulfill({ json: { value: preference } });
+      await fulfillTyped(route, "/v1/notifications/preference", "patch", { value: preference });
       return;
     }
-    await route.fulfill({ json: { value: preference } });
+    await fulfillTyped(route, "/v1/notifications/preference", "get", { value: preference });
   });
   await page.goto("/settings");
   await page.getByRole("radio", { name: "Échecs seulement" }).click();

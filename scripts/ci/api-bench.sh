@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="${1:-api-bench.json}"
+# La route « export » n'existe que capacité allumée ; seule sa soumission (202) est mesurée.
+CORE_EXPORT_ENABLED=true docker compose up -d --no-deps core worker
 state="$(mktemp)"; trap 'rm -f "$state"' EXIT
 SMOKE_STATE="$state" scripts/ci/stack-smoke.sh
 python3 scripts/ci/api_bench.py --core "${CORE_URL:-http://localhost:8200}" \

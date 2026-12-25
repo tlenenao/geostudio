@@ -1,5 +1,8 @@
 # Parcours exécutés chaque nuit sur stack réelle OIDC (QDC-05, .github/workflows/nightly-journeys.yml).
 # Chemins relatifs à shell/. Plancher : 30 % des fichiers de parcours (scripts/check-nightly-journeys.mjs).
+# Hors nocturne : j06/etl-disabled-* (ETL éteint), j08b/admin-tools-*, j09b, j09c (Grafana, Traefik),
+# t02/connectivity et services-down (arrêtent des services), t03/bigdata, bundle, polling, vitals et
+# t03b (volumétrie, à la demande).
 e2e/journeys/j01/anonymous.spec.ts
 e2e/journeys/j01/embed-share-link.spec.ts
 e2e/journeys/j02/reader-api.spec.ts
@@ -36,3 +39,50 @@ e2e/journeys/t03/lcp-routes.spec.ts
 e2e/journeys/j08/admin-ui.spec.ts
 e2e/journeys/t03/inp-dashboard.spec.ts
 e2e/journeys/j14/wow.spec.ts
+e2e/journeys/j06/graph-and-egress.spec.ts
+e2e/journeys/j06/secrets-api.spec.ts
+e2e/journeys/j08b/quota-bypass.spec.ts
+e2e/journeys/j08b/quotas-api.spec.ts
+e2e/journeys/j08b/quotas-ui.spec.ts
+e2e/journeys/j09/alerts-api.spec.ts
+e2e/journeys/j09/alerts-ui.spec.ts
+e2e/journeys/j09/notifications.spec.ts
+e2e/journeys/j09/ops-api.spec.ts
+e2e/journeys/j09/ops-ui.spec.ts
+e2e/journeys/j09/tiles.spec.ts
+e2e/journeys/j10b/bundle-ui.spec.ts
+e2e/journeys/j10b/export-pipeline.spec.ts
+e2e/journeys/j10b/tiles3d.spec.ts
+e2e/journeys/j11/copilot-server.spec.ts
+e2e/journeys/j11/copilot-ui.spec.ts
+e2e/journeys/j11/mcp-api.spec.ts
+e2e/journeys/t01b/admin-flags.spec.ts
+e2e/journeys/t01b/automation-forms.spec.ts
+e2e/journeys/t01b/export-tileset.spec.ts
+e2e/journeys/t01b/pipeline-canvas.spec.ts
+e2e/journeys/t04/consistency.spec.ts
+e2e/journeys/t04/gates.spec.ts
+e2e/journeys/t04/labels.spec.ts
+e2e/journeys/t04/states.spec.ts
+e2e/journeys/j04/core-validation.spec.ts
+e2e/journeys/j04/keyboard.spec.ts
+e2e/journeys/j05/export-api.spec.ts
+e2e/journeys/j05/visualquery-ui.spec.ts
+e2e/journeys/j05b/exports.spec.ts
+e2e/journeys/j05b/wizard-misc.spec.ts
+e2e/journeys/j05b/wizard-ops.spec.ts
+e2e/journeys/j06b/a-export-bucket.spec.ts
+e2e/journeys/j06b/webhook-cron-api.spec.ts
+e2e/journeys/j07/collections-ui.spec.ts
+e2e/journeys/j07/harvest-api.spec.ts
+e2e/journeys/j07/harvest-ui.spec.ts
+e2e/journeys/j07/metadata-masking-api.spec.ts
+e2e/journeys/j08/compliance-usage-api.spec.ts
+e2e/journeys/j08/users-roles-api.spec.ts
+e2e/journeys/j10/builder-ui.spec.ts
+e2e/journeys/j10/export-core.spec.ts
+e2e/journeys/j12/map-touch.spec.ts
+e2e/journeys/t01/axe.spec.ts
+e2e/journeys/t01/dialogs.spec.ts
+e2e/journeys/t01/forms.spec.ts
+e2e/journeys/t02/session-import.spec.ts

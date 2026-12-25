@@ -180,10 +180,24 @@ def purge_expired_runs_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="* * * * *")
-@app.task(queue="maintenance", queueing_lock="sync_identity_states_task")
+@app.task(queue="maintenance", lock="identity_sync", queueing_lock="sync_identity_states_task")
 def sync_identity_states_task(timestamp: int) -> None:
     """SEC-05 : un compte désactivé ou supprimé dans Keycloak est désactivé ici en ≤ 1 tick.
-    Pas de balayage de reprise à part : le tick suivant rejoue l'état complet."""
+    Pas de balayage de reprise à part : le tick suivant rejoue l'état complet.
+    `lock` partagé avec le balayage quotidien : son instantané plus ancien ne doit pas
+    réactiver un compte que ce tick vient de désactiver."""
+    _sync_identity_states(every_account=False)
+
+
+@app.periodic(cron="7 4 * * *")
+@app.task(queue="maintenance", lock="identity_sync", queueing_lock="sweep_deleted_identities_task")
+def sweep_deleted_identities_task(timestamp: int) -> None:
+    """REV-456 : le tick minute ne vérifie l'existence que des détenteurs d'un accès ; une fois
+    par jour, tous les comptes actifs sont comparés à la liste de Keycloak."""
+    _sync_identity_states(every_account=True)
+
+
+def _sync_identity_states(*, every_account: bool) -> None:
     import httpx
 
     from app.compliance import identity_sync
@@ -198,9 +212,13 @@ def sync_identity_states_task(timestamp: int) -> None:
     with request_scoped_session(_session_factory()) as session:
         candidates = identity_sync.credential_holder_subs(session)
         candidates |= identity_sync.idp_disabled_subs(session)
+        active = identity_sync.active_subs(session) if every_account else set()
     with httpx.Client(timeout=10) as client:
         token = identity_sync.fetch_admin_token(client, base, secret)
         disabled = identity_sync.fetch_disabled_subs(client, base, token)
+        if active:
+            # Absent de la liste = seulement candidat : fetch_deleted_subs exige un 404 par compte.
+            candidates |= active - identity_sync.fetch_known_subs(client, base, token)
         deleted = identity_sync.fetch_deleted_subs(client, base, token, candidates - disabled)
     with request_scoped_session(_session_factory()) as session:
         counts = identity_sync.sync_identity_states(

@@ -64,7 +64,8 @@ describe("isAnonymousLanding", () => {
   });
 });
 
-describe("AuthProvider charge oidc à la demande", () => {
+// Ordre voulu : le cache de modules est partagé, un module déjà chargé ne se recompte pas.
+describe("AuthProvider charge oidc à la demande", { shuffle: false }, () => {
   it("/public anonyme : rend sans charger le module oidc", () => {
     window.history.replaceState({}, "", "/public");
     render(

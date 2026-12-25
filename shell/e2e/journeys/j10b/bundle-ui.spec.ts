@@ -127,7 +127,7 @@ test.describe("j10b bundles exportés ouverts dans un navigateur", () => {
       const agg = await fetch(`${base}/v1/collections/${col.id}/aggregate`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ aggregates: [{ fn: "count", as: "n" }] }),
+        body: JSON.stringify({ agg: "count" }),
       });
       expect((await agg.json()).rows[0].value).toBe(2);
       const w = await fetch(`${base}/v1/collections/${col.id}/items`, {
@@ -182,7 +182,7 @@ test.describe("j10b CORS étroit du mode Connecté", () => {
     const agg = await fetch(`http://localhost:8200/v1/collections/${col.id}/aggregate`, {
       method: "POST",
       headers: { ...h, "content-type": "application/json" },
-      body: JSON.stringify({ aggregates: [{ fn: "count", as: "n" }] }),
+      body: JSON.stringify({ agg: "count" }),
     });
     expect(agg.headers.get("access-control-allow-origin")).toBe("*");
     for (const [m, p] of [

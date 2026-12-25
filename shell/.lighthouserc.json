@@ -1,15 +1,15 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
+      "startServerCommand": "node scripts/lhci-server.mjs",
       "startServerReadyPattern": "127.0.0.1:4173",
       "startServerReadyTimeout": 60000,
       "numberOfRuns": 3,
       "url": [
-        "http://127.0.0.1:4173/",
-        "http://127.0.0.1:4173/maps/lhci",
-        "http://127.0.0.1:4173/apps/lhci/edit",
-        "http://127.0.0.1:4173/apps/lhci"
+        "https://127.0.0.1:4173/",
+        "https://127.0.0.1:4173/maps/lhci-carte",
+        "https://127.0.0.1:4173/apps/lhci/edit",
+        "https://127.0.0.1:4173/apps/lhci"
       ],
       "settings": {
         "formFactor": "mobile",
@@ -22,7 +22,7 @@
         },
         "throttlingMethod": "simulate",
         "onlyCategories": ["performance"],
-        "chromeFlags": "--no-sandbox --headless=new"
+        "chromeFlags": "--no-sandbox --headless=new --ignore-certificate-errors"
       }
     },
     "assert": {
@@ -45,19 +45,19 @@
           }
         },
         {
-          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/$",
+          "matchingUrlPattern": "^https://127\\.0\\.0\\.1:4173/$",
           "assertions": {
             "resource-summary:script:size": ["error", { "maxNumericValue": 1800000 }]
           }
         },
         {
-          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/(maps/lhci|apps/lhci/edit)$",
+          "matchingUrlPattern": "^https://127\\.0\\.0\\.1:4173/(maps/lhci-carte|apps/lhci/edit)$",
           "assertions": {
             "resource-summary:script:size": ["error", { "maxNumericValue": 3500000 }]
           }
         },
         {
-          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/apps/lhci$",
+          "matchingUrlPattern": "^https://127\\.0\\.0\\.1:4173/apps/lhci$",
           "assertions": {
             "resource-summary:script:size": ["error", { "maxNumericValue": 2500000 }]
           }

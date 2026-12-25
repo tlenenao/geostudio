@@ -21,7 +21,7 @@ export function useCollectionsAdmin(options?: {
     // /collections pagine déjà côté cœur (limit/offset) — limit/offset
     // entrent dans la clé pour que "Charger plus" (CollectionsAdminPage)
     // déclenche bien un nouveau fetch plutôt que de resservir le cache.
-    queryKey: ["collections", "admin", options?.q ?? "", options?.limit, options?.offset],
+    queryKey: qk.collections("admin", options?.q ?? "", options?.limit, options?.offset),
     queryFn: () =>
       client.listCollections({
         q: options?.q,
@@ -35,7 +35,7 @@ export function useCollectionsAdmin(options?: {
 export function useCandidateTables(options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["collections", "candidates"],
+    queryKey: qk.collections("candidates"),
     queryFn: () => client.listCandidateTables(),
     enabled: options?.enabled ?? true,
   });
@@ -47,8 +47,8 @@ export function useCreateCollection() {
   return useMutation({
     mutationFn: (input: CollectionCreateInput) => client.createCollection(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["collections", "admin"] });
-      void queryClient.invalidateQueries({ queryKey: ["collections", "candidates"] });
+      void queryClient.invalidateQueries({ queryKey: qk.collections("admin") });
+      void queryClient.invalidateQueries({ queryKey: qk.collections("candidates") });
     },
   });
 }
@@ -59,7 +59,7 @@ export function useUpdateCollection(id: string) {
   return useMutation({
     mutationFn: (patch: CollectionPatchInput) => client.updateCollection(id, patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["collections", "admin"] });
+      void queryClient.invalidateQueries({ queryKey: qk.collections("admin") });
     },
   });
 }
@@ -70,8 +70,8 @@ export function useDeleteCollection() {
   return useMutation({
     mutationFn: (id: string) => client.deleteCollection(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["collections", "admin"] });
-      void queryClient.invalidateQueries({ queryKey: ["collections", "candidates"] });
+      void queryClient.invalidateQueries({ queryKey: qk.collections("admin") });
+      void queryClient.invalidateQueries({ queryKey: qk.collections("candidates") });
     },
   });
 }
@@ -99,7 +99,7 @@ export function useSetCollectionSharing(id: string) {
 export function useGeoLimits(collectionId: string) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["geo-limits", collectionId],
+    queryKey: qk.geoLimits(collectionId),
     queryFn: () => client.listGeoLimits(collectionId),
     retry: false, // 403 = pas administrateur de collections : section masquée
   });
@@ -115,7 +115,7 @@ export function usePutGeoLimit(collectionId: string) {
       geometry: Record<string, unknown>;
     }) => client.putGeoLimit(collectionId, v.targetType, v.targetId, v.geometry),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["geo-limits", collectionId] });
+      void queryClient.invalidateQueries({ queryKey: qk.geoLimits(collectionId) });
     },
   });
 }
@@ -127,7 +127,7 @@ export function useDeleteGeoLimit(collectionId: string) {
     mutationFn: (v: { targetType: GeoLimitTarget; targetId: string }) =>
       client.deleteGeoLimit(collectionId, v.targetType, v.targetId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["geo-limits", collectionId] });
+      void queryClient.invalidateQueries({ queryKey: qk.geoLimits(collectionId) });
     },
   });
 }

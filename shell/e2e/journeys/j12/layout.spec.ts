@@ -131,7 +131,7 @@ test.describe("j12 thèmes et mouvement", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(VIEWPORTS.phone);
       await openAs(page, "admin");
-      for (const route of ["/", "/tasks", "/admin/users", "/settings", "/analytics/sql"]) {
+      for (const route of ["/", "/activity", "/admin/users", "/settings", "/analytics/sql"]) {
         await go(page, route);
         const res = await new AxeBuilder({ page })
           .withRules(["color-contrast", "target-size"])

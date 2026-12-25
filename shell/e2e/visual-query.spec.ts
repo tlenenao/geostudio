@@ -1,59 +1,52 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from "@playwright/test";
-import { mockCollection, mockCore } from "./mocks";
+import { mockCollection, mockCore, configRead, itemRead, type ConfigInput } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 async function mockVisualQueryFlow(page: Page) {
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
   });
 
   // Liste des collections pour le sélecteur "Collection de base" — réutilise
   // le schéma "incidents" déjà mocké par mockCore() (titre: string, gravite: enum).
   await page.route("https://core.test/v1/collections*", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "incidents",
-            title: "Incidents",
-            tableName: "incidents",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 3,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "incidents",
+          title: "Incidents",
+          tableName: "incidents",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 3,
+        }),
+      ],
     });
   });
 
   await page.route("https://core.test/v1/collections/empty", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ status: 201, json: { id: "query_out" } });
+    await fulfillTyped(route, "/v1/collections/empty", "post", { id: "query_out" }, 201);
   });
 
   await page.route("https://core.test/v1/collections/query_out/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "query_out",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "titre", type: "string", required: false }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "query_out",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "titre", type: "string", required: false }],
     });
   });
 
   // Stockage mutable du pipeline créé, pour la réouverture (GET /configs/by-item/pipeline-vq1).
-  let storedPipeline: unknown = null;
+  let storedPipeline: ConfigInput["pipeline"] = null;
   // Stockage mutable de la config dataset, pour refléter le sourcePipelineId posé par saveDatasetConfig.
-  let storedDatasetConfig: {
-    source: string;
-    collectionId: string;
-    columns: Record<string, unknown>;
-    sourcePipelineId?: string;
-  } = {
+  let storedDatasetConfig: NonNullable<ConfigInput["dataset"]> = {
+    reactsToExtent: false,
     source: "collection",
     collectionId: "query_out",
     columns: {},
@@ -64,10 +57,18 @@ async function mockVisualQueryFlow(page: Page) {
     const body = route.request().postDataJSON();
     if (body?.config?.kind === "pipeline") {
       storedPipeline = body.config.pipeline;
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-pipeline-vq", kind: "pipeline", itemId: "pipeline-vq1" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({
+          id: "cfg-pipeline-vq",
+          kind: "pipeline",
+          itemId: "pipeline-vq1",
+          config: body.config,
+        }),
+        201,
+      );
       return;
     }
     return route.fallback(); // laisse mockCore() gérer "dataset" (renvoie toujours itemId "dataset-1") et les autres kinds
@@ -78,18 +79,24 @@ async function mockVisualQueryFlow(page: Page) {
     if (method === "PUT") {
       const body = route.request().postDataJSON();
       storedDatasetConfig = body.dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", config: body },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({ id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", config: body }),
+      );
     } else if (method === "GET") {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "get",
+        configRead({
           id: "cfg-dataset",
           itemId: "dataset-1",
           kind: "dataset",
           config: { kind: "dataset", dataset: storedDatasetConfig },
-        },
-      });
+        }),
+      );
     } else {
       await route.fallback();
     }
@@ -97,19 +104,25 @@ async function mockVisualQueryFlow(page: Page) {
 
   await page.route("https://core.test/v1/configs/by-item/pipeline-vq1", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-pipeline-vq",
         itemId: "pipeline-vq1",
         kind: "pipeline",
         config: { kind: "pipeline", pipeline: storedPipeline },
-      },
-    });
+      }),
+    );
   });
 
   await page.route("https://core.test/v1/items/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "dataset-1",
         resourceType: "dataset",
         title: "E2E requête visuelle",
@@ -120,34 +133,34 @@ async function mockVisualQueryFlow(page: Page) {
         configId: "cfg-dataset",
         isPublished: false,
         keywords: [],
-      },
-    });
+      }),
+    );
   });
 
   await page.route("https://core.test/v1/datasets/dataset-1/alerts", async (route) => {
-    await route.fulfill({ json: [] });
+    await fulfillTyped(route, "/v1/datasets/{item_id}/alerts", "get", []);
   });
 
   await page.route("https://core.test/v1/pipelines/pipeline-vq1/run", async (route) => {
-    await route.fulfill({ status: 202, json: { runId: "run-1" } });
+    await fulfillTyped(route, "/v1/pipelines/{item_id}/run", "post", { runId: "run-1" }, 202);
   });
 
   let runPolls = 0;
   await page.route("https://core.test/v1/pipelines/pipeline-vq1/runs*", async (route) => {
     runPolls += 1;
     const status = runPolls < 2 ? "running" : "succeeded";
-    await route.fulfill({
-      json: [
-        {
-          id: "run-1",
-          status,
-          startedAt: "2026-08-13T10:00:00Z",
-          finishedAt: status === "succeeded" ? "2026-08-13T10:00:02Z" : null,
-          error: null,
-          nodeStats: {},
-        },
-      ],
-    });
+    await fulfillTyped(route, "/v1/pipelines/{item_id}/runs", "get", [
+      {
+        id: "run-1",
+        status,
+        startedAt: "2026-08-13T10:00:00Z",
+        finishedAt: status === "succeeded" ? "2026-08-13T10:00:02Z" : null,
+        error: null,
+        nodeStats: {},
+        attempt: 1,
+        resumable: false,
+      },
+    ]);
   });
 }
 

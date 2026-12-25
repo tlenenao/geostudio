@@ -139,7 +139,8 @@ def include_routers(app: FastAPI) -> None:
     v1_router.include_router(quotas_routes.router)
     v1_router.include_router(compliance_routes.router)
     v1_router.include_router(geocoding_routes.router)
-    v1_router.include_router(referentiels_routes.router)
+    # Préversion (REV-575) : la route dépend d'un service IGN que le projet ne maîtrise pas.
+    v1_router.include_router(experimental(referentiels_routes.router))
     v1_router.include_router(experimental(routing_routes.router))
     v1_router.include_router(styles_routes.router)
     app.state.ogc_processes_enabled = is_etl_enabled()  # I01 : /conformance, page d'accueil

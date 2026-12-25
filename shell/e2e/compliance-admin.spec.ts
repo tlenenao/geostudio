@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { fulfillNoContent, fulfillTyped } from "./typedRoute";
 
 // SP-58 Tâche 10 : /admin/compliance — purge de tenant (confirmation par
 // slug obligatoire) et anonymisation d'utilisateur, visuellement séparées
@@ -16,14 +17,31 @@ test("un titulaire de compliance.manage purge un tenant après confirmation par 
   let purgeRequestBody: unknown = null;
   await page.route("https://core.test/v1/compliance/tenants/t-mock/purge", async (route) => {
     purgeRequestBody = await route.request().postDataJSON();
-    await route.fulfill({ status: 202, json: { jobId: "purge-e2e-1" } });
+    await fulfillTyped(
+      route,
+      "/v1/compliance/tenants/{tenant_id}/purge",
+      "post",
+      { jobId: "purge-e2e-1" },
+      202,
+    );
   });
   await page.route("https://core.test/v1/compliance/purges/purge-e2e-1", async (route) => {
-    await route.fulfill({
-      status: 202,
-      contentType: "application/problem+json",
-      json: { type: "about:blank", title: "Accepted", status: 202, detail: "in progress" },
-    });
+    await fulfillTyped(
+      route,
+      "/v1/compliance/purges/{purge_id}",
+      "get",
+      {
+        id: "purge-e2e-1",
+        tenantSlug: "default",
+        requestedByUserId: "u1",
+        requestedAt: "2026-01-01T00:00:00Z",
+        completedAt: null,
+        counts: {},
+        status: "pending",
+        error: null,
+      },
+      202,
+    );
   });
 
   await page.goto("/admin/compliance");
@@ -52,7 +70,7 @@ test("anonymiser un compte est une action visuellement distincte de la purge", a
     privileges: [...ADMIN_ME.privileges, "compliance.manage"],
   });
   await page.route("https://core.test/v1/compliance/users/u42/erase", async (route) => {
-    await route.fulfill({ status: 204 });
+    await fulfillNoContent(route);
   });
 
   await page.goto("/admin/compliance");

@@ -93,6 +93,10 @@ cmd_reset() {
   # confirmé : 500 avant, 200 après le GRANT). Rétabli ici pour l'audit.
   psql_admin "GRANT USAGE ON SCHEMA public TO PUBLIC" >/dev/null \
     || { echo "[audit] échec du GRANT USAGE sur public" >&2; exit 1; }
+  # PostGIS vient d'être recréé avec de nouveaux OID : les connexions gardées par PgBouncer ont les
+  # anciens en cache et ST_AsMVT y échoue (« Column 'geom' is not of geometry type »).
+  psql_admin "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname='gis' AND backend_type='client backend' AND pid <> pg_backend_pid()" >/dev/null \
+    || { echo "[audit] échec de la fermeture des connexions" >&2; exit 1; }
   for b in "${BUCKETS[@]}"; do
     [ -d "$SNAP/minio/$b" ] || continue
     mc_run "mc mb --ignore-existing l/$b >/dev/null && mc mirror --overwrite --remove --quiet /snap/$b l/$b"

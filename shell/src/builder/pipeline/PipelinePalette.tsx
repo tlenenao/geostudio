@@ -89,14 +89,16 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
     const description = catalog[op]?.paramsSchema.description;
     const descId = `${idPrefix}-${key}`;
     return (
-      <li key={key}>
+      <li
+        key={key}
+        className="relative rounded border border-control bg-surface px-2 py-1 hover:bg-sunken"
+      >
         <button
           type="button"
           data-palette-item=""
           tabIndex={key === tabKey ? 0 : -1}
           onFocus={() => setActiveKey(key)}
           draggable
-          aria-label={op}
           aria-describedby={description ? descId : undefined}
           onDragStart={(e) => {
             e.dataTransfer.setData(PIPELINE_OP_DND_TYPE, op);
@@ -116,25 +118,25 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
             recordUse(op);
             onAdd?.(op);
           }}
-          className="flex w-full cursor-grab items-start gap-2 rounded border border-control bg-surface px-2 py-1 text-left text-ink hover:bg-sunken"
+          // Zone de clic et de glisser étendue à toute la carte, description comprise.
+          className="flex min-h-6 w-full cursor-grab items-start gap-2 rounded text-left text-ink after:absolute after:inset-0"
         >
           <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-2" />
-          <span className="flex flex-col">
-            <span>
-              {op}
-              {catalog[op]?.experimental && (
-                <Badge variant="warn" className="ml-2">
-                  {t("pipelinePalette.experimental")}
-                </Badge>
-              )}
-            </span>{" "}
-            {description && (
-              <span id={descId} className="text-xs text-ink-2">
-                {description}
-              </span>
+          <span>
+            {op}{" "}
+            {catalog[op]?.experimental && (
+              <Badge variant="warn" className="ml-2">
+                {t("pipelinePalette.experimental")}
+              </Badge>
             )}
           </span>
         </button>
+        {/* Hors du bouton : son nom accessible reste l'opération seule (P32.05, WCAG 2.5.3). */}
+        {description && (
+          <p id={descId} className="ml-5 text-xs text-ink-2">
+            {description}
+          </p>
+        )}
       </li>
     );
   }
@@ -181,7 +183,7 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
           )}
           <button
             type="button"
-            className="mt-2 text-left text-ink-2 underline"
+            className="mt-2 min-h-6 text-left text-ink-2 underline"
             aria-expanded={showAll}
             aria-controls={allPanelId}
             onClick={() => setShowAll((v) => !v)}

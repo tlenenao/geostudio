@@ -3,6 +3,7 @@ import { fetchWithTimeout } from "../../api/base";
 
 export type ResolvedShareLink = {
   itemId: string;
+  tenantId?: string; // absent d'un cœur antérieur
   title: string;
   resourceType: string;
   expiresAt: string;

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillGeoJson } from "./typedRoute";
 
 // SHELL-05 / AUD-002 (B) : le tableau d'une collection volumineuse pagine et trie sur le
 // serveur — le cœur ne renvoie qu'une page (10 lignes) d'un total de 250.
@@ -15,17 +16,15 @@ test("table on a large collection pages and sorts server-side with the exact tot
     const desc = (url.searchParams.get("sortby") ?? "").startsWith("-");
     const ids = Array.from({ length: 250 }, (_, i) => i + 1);
     if (desc) ids.reverse();
-    return route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        numberMatched: 250,
-        features: ids.slice(offset, offset + 10).map((i) => ({
-          type: "Feature",
-          id: i,
-          properties: { nom: `Parc ${String(i).padStart(3, "0")}` },
-          geometry: null,
-        })),
-      },
+    return fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      numberMatched: 250,
+      features: ids.slice(offset, offset + 10).map((i) => ({
+        type: "Feature",
+        id: i,
+        properties: { nom: `Parc ${String(i).padStart(3, "0")}` },
+        geometry: null,
+      })),
     });
   });
   await page.goto("/");

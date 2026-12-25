@@ -12,7 +12,7 @@ import {
   type PEdge,
   type PNode,
 } from "../j06b/helpers";
-import { psql } from "../j02/helpers";
+import { psql, resetBudget } from "../j02/helpers";
 import { waitForAppReady } from "../_fixtures/env";
 
 export {
@@ -38,6 +38,7 @@ export async function emptyOut(
   title: string,
   columns: { name: string; sqlType: string }[],
 ): Promise<string> {
+  resetBudget("collections_empty");
   const r = await api.send("POST", "/v1/collections/empty", { title, columns });
   if (r.status !== 201) throw new Error(`empty: ${JSON.stringify(r)}`);
   return r.body.id as string;
@@ -118,6 +119,7 @@ export interface WizardResult {
 // (contournement des agents précédents) et attend sa fin.
 export async function submitWizard(page: Page, title: string): Promise<WizardResult> {
   const creator = await apiFor("creator");
+  resetBudget("collections_empty"); // la création de la sortie consomme ce budget (5/min)
   const resp = page.waitForResponse(
     (r) => /\/v1\/pipelines\/[0-9a-f]+\/run$/.test(r.url()) && r.request().method() === "POST",
   );

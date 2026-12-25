@@ -10,7 +10,7 @@ import { qk } from "../queryKeys";
 export function usePipelineConfig(pk: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["pipeline", pk],
+    queryKey: qk.pipeline(pk),
     queryFn: () => client.getPipelineConfig(pk),
     enabled: options?.enabled ?? true,
   });
@@ -37,7 +37,7 @@ export function useSavePipeline(pk: string) {
   return useMutation({
     mutationFn: (payload: PipelinePayload) => client.savePipelineConfig(pk, payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["pipeline", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.pipeline(pk) });
       showToast(t("toast.pipelineSaved"));
     },
   });
@@ -95,7 +95,7 @@ export function usePipelinePreview(
 export function usePipelineWebhookTokens(pk: string) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["pipeline-webhook-tokens", pk],
+    queryKey: qk.pipelineWebhookTokens(pk),
     queryFn: () => client.listPipelineWebhookTokens(pk),
   });
 }
@@ -107,7 +107,7 @@ export function useCreatePipelineWebhookToken(pk: string) {
   return useMutation({
     mutationFn: () => client.createPipelineWebhookToken(pk),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["pipeline-webhook-tokens", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.pipelineWebhookTokens(pk) });
       showToast(t("toast.webhookTokenCreated"));
     },
   });
@@ -120,7 +120,7 @@ export function useRevokePipelineWebhookToken(pk: string) {
   return useMutation({
     mutationFn: (tokenId: string) => client.revokePipelineWebhookToken(pk, tokenId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["pipeline-webhook-tokens", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.pipelineWebhookTokens(pk) });
       showToast(t("toast.webhookTokenRevoked"));
     },
   });

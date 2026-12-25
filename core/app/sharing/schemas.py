@@ -70,6 +70,8 @@ class ShareLinkListItem(BaseModel):
 
 class ResolvedShareLink(BaseModel):
     itemId: str
+    # Feuille de la marque (GET /looks/tenant-<id>.css) ; déjà lisible dans le jeton du lien.
+    tenantId: str
     title: str
     resourceType: str
     expiresAt: str

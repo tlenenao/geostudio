@@ -130,13 +130,14 @@ dg_otp() { $K get "authentication/flows/direct%20grant/executions" -r geostudio 
   | jq -r ".[] | select(.providerId == \"direct-grant-validate-otp\") | .$1 // empty"; }
 if [ -z "$(dg_otp authenticationConfig)" ]; then
   exec_id="$(dg_otp id)"  # hors du pipe : `compose exec` y avalerait l'entrée de `create`
-  echo '{"alias":"audit-direct-grant-otp-amr","config":{"default.reference.value":"otp"}}' \
+  echo '{"alias":"audit-direct-grant-otp-amr","config":{"default.reference.value":"otp","default.reference.maxAge":"36000"}}' \
     | $K create "authentication/executions/${exec_id}/config" -r geostudio -f - >/dev/null
 fi
 # Un code TOTP ne sert qu'une fois par défaut : parcours (3 workers) et sondes DAST obtiennent
 # plusieurs jetons audit-admin dans la même fenêtre de 30 s. Stack d'audit seulement : le
-# realm livré garde otpPolicyCodeReusable=false.
-$K update realms/geostudio -s otpPolicyCodeReusable=true
+# realm livré garde otpPolicyCodeReusable=false. Fenêtre d'un pas : un code calculé en fin de
+# période arrive après son expiration (realm livré : 0, ASVS V6.5.5).
+$K update realms/geostudio -s otpPolicyCodeReusable=true -s otpPolicyLookAheadWindow=1
 
 ADMIN_SUB=$(sub_of audit-admin); ANALYST_SUB=$(sub_of audit-analyst)
 if [ -z "$ADMIN_SUB" ] || [ -z "$ANALYST_SUB" ]; then

@@ -127,7 +127,7 @@ def sync_masked_role_grants(session: Session, table_name: str, sensitive_fields:
 
 _GEO_LIMIT_FUNCTION_SQL = """
 CREATE OR REPLACE FUNCTION public.app_geo_limit(tbl text) RETURNS geometry
-LANGUAGE sql STABLE AS $fn$
+LANGUAGE sql STABLE PARALLEL SAFE AS $fn$
 SELECT CASE
   WHEN m.v IS NULL THEN NULL::geometry
   WHEN jsonb_array_length(m.v) = 0 THEN ST_GeomFromText('GEOMETRYCOLLECTION EMPTY', 4326)
@@ -188,11 +188,13 @@ def ensure_geo_limit_policy(session: Session, table_name: str) -> bool:
     srid = int(row[1] or 4326)
     lim = f"(SELECT app_geo_limit({lit}))"
     lim_t = f"(SELECT ST_Transform(app_geo_limit({lit}), {srid}))"
-    strict = f"({lim} IS NULL OR ST_CoveredBy({g}, {lim_t}))"
+    # CASE et non `lim IS NULL OR …` : le planificateur suppose « IS NULL » vrai pour 0,5 % des
+    # lignes, alors que « aucune limite » est le cas courant (5 lignes estimées pour 158 000 lues).
+    strict = f"(CASE WHEN {lim} IS NULL THEN true ELSE ST_CoveredBy({g}, {lim_t}) END)"
     partial = (
-        f"({lim} IS NULL OR ST_CoveredBy({g}, {lim_t}) OR "
+        f"(CASE WHEN {lim} IS NULL THEN true ELSE ST_CoveredBy({g}, {lim_t}) OR "
         f"(coalesce(current_setting('app.geo_partial', true), '') = '1' "
-        f"AND ST_Intersects({g}, {lim_t})))"
+        f"AND ST_Intersects({g}, {lim_t})) END)"
     )
     _drop_geo_limit_policies(session, table_name)
     for name, command, using, check in (
@@ -419,6 +421,9 @@ def apply_collection_ddl(
     # GAP-27 : policy de limite géographique sur toute collection géométrique.
     ensure_geo_limit_policy(session, table_name)
     add_table_to_publication(session, table_name)
+    # Une colonne ajoutée ne déclenche pas l'autovacuum : sans statistiques, `tenant_id = …` est
+    # supposé vrai pour 1 ligne sur 200 et fausse le plan de toute lecture sous RLS.
+    session.execute(text(f"ANALYZE public.{t}"))
     session.execute(
         text("SELECT set_config('statement_timeout', :v, true)"), {"v": previous_timeout}
     )

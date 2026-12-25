@@ -2,6 +2,7 @@
 import { lazy, Suspense } from "react";
 import type { DataSource, Theme, Variable, WidgetItem } from "../api/types";
 import { getWidget } from "./registry";
+import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 import { validateExpression } from "./expr";
 import { formatCelError } from "./celError";
 import { HelpHint } from "../ui/kit/HelpHint";
@@ -85,14 +86,16 @@ export function PropsPanel({
         defaults={def?.defaultProps}
         onChange={onChange}
       />
-      <Panel
-        props={item.props}
-        dataSources={dataSources}
-        theme={theme}
-        variables={variables ?? []}
-        generateItemId={generateItemId}
-        onChange={(p) => onChange(p)}
-      />
+      <WidgetErrorBoundary key={item.id}>
+        <Panel
+          props={item.props}
+          dataSources={dataSources}
+          theme={theme}
+          variables={variables ?? []}
+          generateItemId={generateItemId}
+          onChange={(p) => onChange(p)}
+        />
+      </WidgetErrorBoundary>
     </div>
   );
 }

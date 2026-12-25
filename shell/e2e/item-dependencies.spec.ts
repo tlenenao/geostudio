@@ -3,11 +3,19 @@
 // clavier, suggestions après l'enregistrement d'un partage.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { components } from "../src/api/generated/core-schema";
 import { mockCore, mockItemDetail } from "./mocks";
+import { fulfillNoContent, fulfillTyped } from "./typedRoute";
 
-const TARGET = { type: "item", id: "1", title: "Alpha", resourceType: "app" };
-const MAP = { type: "item", id: "m1", title: "Carte chantiers", resourceType: "map" };
-const COL = { type: "collection", id: "chantiers", title: "Chantiers", resourceType: "collection" };
+const TARGET = { type: "item", id: "1", title: "Alpha", resourceType: "app" } as const;
+const MAP = { type: "item", id: "m1", title: "Carte chantiers", resourceType: "map" } as const;
+const COL = {
+  type: "collection",
+  id: "chantiers",
+  title: "Chantiers",
+  resourceType: "collection",
+} as const;
+type Issue = components["schemas"]["IssueRead"];
 const PUBLISH_MAP = {
   id: "missing_access:item:m1:anonymous",
   code: "missing_access",
@@ -23,8 +31,8 @@ const PUBLISH_MAP = {
     allowed: true,
     reason: null,
   },
-};
-const BROKEN = {
+} satisfies Issue;
+const BROKEN: Issue = {
   id: "unavailable_reference:1:zz",
   code: "unavailable_reference",
   consumer: { type: "item", id: "1" },
@@ -49,35 +57,41 @@ const EMPTY_APP = {
   layout: { type: "grid", breakpoints: {}, items: [] },
 };
 
-async function mockDependencies(page: Page, initial: object[], skipAll = false) {
+async function mockDependencies(page: Page, initial: Issue[], skipAll = false) {
   const state = { issues: initial, posted: [] as string[][] };
   await page.route("https://core.test/v1/items/1/dependencies", (r) =>
-    r.fulfill({
-      json: {
-        target: TARGET,
-        nodes: [
-          { ...MAP, direction: "upstream" },
-          { ...COL, direction: "upstream" },
-        ],
-        edges: [
-          { from: { type: "item", id: "1" }, to: { type: "item", id: "m1" } },
-          { from: { type: "item", id: "m1" }, to: { type: "collection", id: "chantiers" } },
-        ],
-        hiddenCount: 0,
-        sharingChecked: true,
-        renderedDependencies: [],
-        truncated: false,
-        issues: state.issues,
-      },
+    fulfillTyped(r, "/v1/items/{item_id}/dependencies", "get", {
+      target: TARGET,
+      nodes: [
+        { ...MAP, direction: "upstream" },
+        { ...COL, direction: "upstream" },
+      ],
+      edges: [
+        { from: { type: "item", id: "1" }, to: { type: "item", id: "m1" } },
+        { from: { type: "item", id: "m1" }, to: { type: "collection", id: "chantiers" } },
+      ],
+      hiddenCount: 0,
+      sharingChecked: true,
+      renderedDependencies: [],
+      truncated: false,
+      issues: state.issues,
     }),
   );
   await page.route("https://core.test/v1/items/1/dependencies/fixes", async (r) => {
     const { fixIds } = r.request().postDataJSON() as { fixIds: string[] };
     state.posted.push(fixIds);
     state.issues = [];
-    await r.fulfill({
-      json: skipAll ? { applied: [], skipped: fixIds } : { applied: fixIds, skipped: [] },
-    });
+    await fulfillTyped(
+      r,
+      "/v1/items/{item_id}/dependencies/fixes",
+      "post",
+      skipAll
+        ? {
+            applied: [],
+            skipped: fixIds.map((fixId) => ({ fixId, reason: "not_offered" as const })),
+          }
+        : { applied: fixIds, skipped: [] },
+    );
   });
   return state;
 }
@@ -135,17 +149,15 @@ test("le graphe se parcourt au clavier et ouvre un item", async ({ page }) => {
     }),
   );
   await page.route("https://core.test/v1/items/m1/dependencies", (r) =>
-    r.fulfill({
-      json: {
-        target: MAP,
-        nodes: [],
-        edges: [],
-        hiddenCount: 0,
-        sharingChecked: true,
-        renderedDependencies: [],
-        truncated: false,
-        issues: [],
-      },
+    fulfillTyped(r, "/v1/items/{item_id}/dependencies", "get", {
+      target: MAP,
+      nodes: [],
+      edges: [],
+      hiddenCount: 0,
+      sharingChecked: true,
+      renderedDependencies: [],
+      truncated: false,
+      issues: [],
     }),
   );
   await page.goto("/items/1?deps=graph");
@@ -157,7 +169,7 @@ test("le graphe se parcourt au clavier et ouvre un item", async ({ page }) => {
 });
 
 test("propose le partage des dépendances après l'enregistrement d'un partage", async ({ page }) => {
-  const grant = {
+  const grant: Issue = {
     ...PUBLISH_MAP,
     id: "missing_access:item:m1:group:g1",
     audience: { type: "group", id: "g1", name: "Terrain" },
@@ -166,11 +178,13 @@ test("propose le partage des dépendances après l'enregistrement d'un partage",
   const state = await mockDependencies(page, [grant]);
   await page.route("https://core.test/v1/items/1/sharing", (r) =>
     r.request().method() === "PUT"
-      ? r.fulfill({ status: 204, body: "" })
-      : r.fulfill({ json: { public: false, groups: [] } }),
+      ? fulfillNoContent(r)
+      : fulfillTyped(r, "/v1/items/{item_id}/sharing", "get", { public: false, groups: [] }),
   );
   await page.route("https://core.test/v1/groups*", (r) =>
-    r.fulfill({ json: [{ id: "g1", name: "Terrain" }] }),
+    fulfillTyped(r, "/v1/groups", "get", [
+      { id: "g1", name: "Terrain", canManage: true, createdBy: "u1" },
+    ]),
   );
   await page.goto("/items/1?panel=share");
   await page.getByRole("button", { name: "Enregistrer" }).click();
@@ -183,7 +197,7 @@ test("propose le partage des dépendances après l'enregistrement d'un partage",
 });
 
 test("annonce un correctif ignoré au lieu de fermer le partage en silence", async ({ page }) => {
-  const grant = {
+  const grant: Issue = {
     ...PUBLISH_MAP,
     id: "missing_access:item:m1:group:g1",
     audience: { type: "group", id: "g1", name: "Terrain" },
@@ -192,11 +206,13 @@ test("annonce un correctif ignoré au lieu de fermer le partage en silence", asy
   await mockDependencies(page, [grant], true);
   await page.route("https://core.test/v1/items/1/sharing", (r) =>
     r.request().method() === "PUT"
-      ? r.fulfill({ status: 204, body: "" })
-      : r.fulfill({ json: { public: false, groups: [] } }),
+      ? fulfillNoContent(r)
+      : fulfillTyped(r, "/v1/items/{item_id}/sharing", "get", { public: false, groups: [] }),
   );
   await page.route("https://core.test/v1/groups*", (r) =>
-    r.fulfill({ json: [{ id: "g1", name: "Terrain" }] }),
+    fulfillTyped(r, "/v1/groups", "get", [
+      { id: "g1", name: "Terrain", canManage: true, createdBy: "u1" },
+    ]),
   );
   await page.goto("/items/1?panel=share");
   await page.getByRole("button", { name: "Enregistrer" }).click();

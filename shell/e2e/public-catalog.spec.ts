@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead, configRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // P35.01 : catalogue consultable sans connexion, alimenté par /v1/public/items.
 test("catalogue public : liste, filtre par type, ouverture d'un site par son slug", async ({
@@ -11,27 +12,33 @@ test("catalogue public : liste, filtre par type, ouverture d'un site par son slu
   await page.route("https://core.test/v1/public/items?*", async (route) => {
     const url = new URL(route.request().url());
     seen.push(url.searchParams.get("type") ?? "");
-    const all = [
+    const all: Parameters<typeof itemRead>[0][] = [
       { pk: "s1", resourceType: "site", title: "Portail ouvert", slug: "portail-ouvert" },
       { pk: "m1", resourceType: "map", title: "Carte ouverte" },
     ];
     const type = url.searchParams.get("type");
     const items = (type ? all.filter((i) => type.split(",").includes(i.resourceType)) : all).map(
-      (i) => ({
-        abstract: "",
-        owner: "alice",
-        thumbnailUrl: null,
-        date: "",
-        configId: null,
-        isPublished: true,
-        keywords: [],
-        license: "",
-        language: "fr",
-        permissions: { read: true, write: false, delete: false, share: false },
-        ...i,
-      }),
+      (i) =>
+        itemRead({
+          abstract: "",
+          owner: "alice",
+          thumbnailUrl: null,
+          date: "",
+          configId: null,
+          isPublished: true,
+          keywords: [],
+          license: "",
+          language: "fr",
+          permissions: { publish: false, read: true, write: false, delete: false, share: false },
+          ...i,
+        }),
     );
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/public/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
+    });
   });
 
   await page.goto("/public");
@@ -54,7 +61,7 @@ test("AUD-075 : une carte publiée s'ouvre sans connexion (plus d'« introuvable
   page,
 }) => {
   await mockCore(page);
-  const item = {
+  const item = itemRead({
     pk: "m1",
     resourceType: "map",
     title: "Carte ouverte",
@@ -67,12 +74,17 @@ test("AUD-075 : une carte publiée s'ouvre sans connexion (plus d'« introuvable
     keywords: [],
     license: "",
     language: "fr",
-    permissions: { read: true, write: false, delete: false, share: false },
-  };
-  await page.route("https://core.test/v1/public/items/m1", (r) => r.fulfill({ json: item }));
+    permissions: { publish: false, read: true, write: false, delete: false, share: false },
+  });
+  await page.route("https://core.test/v1/public/items/m1", (r) =>
+    fulfillTyped(r, "/v1/public/items/{item_id}", "get", item),
+  );
   await page.route("https://core.test/v1/public/configs/by-item/m1", (r) =>
-    r.fulfill({
-      json: {
+    fulfillTyped(
+      r,
+      "/v1/public/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-m",
         itemId: "m1",
         kind: "map",
@@ -85,8 +97,8 @@ test("AUD-075 : une carte publiée s'ouvre sans connexion (plus d'« introuvable
             layers: [],
           },
         },
-      },
-    }),
+      }),
+    ),
   );
   await page.goto("/public/items/m1");
   await expect(page.getByRole("heading", { level: 1, name: "Carte ouverte" })).toBeAttached();

@@ -30,8 +30,8 @@ export function chooseLiveRenderer(
   config: AppConfig,
   data?: Record<string, LiveSourceState>,
 ): ExportRenderer {
-  // Rafraîchissement planifié : AppRenderer relit la source, le DOM figerait un instantané.
-  if (config.dataSources.some((s) => s.refreshSeconds)) return "react";
+  // Source rafraîchie ou en direct : AppRenderer la relit, le DOM figerait un instantané.
+  if (config.dataSources.some((s) => s.refreshSeconds || s.live)) return "react";
   const states = Object.values(data ?? {});
   // Avis de fraîcheur lakehouse et pagination serveur : seulement dans AppRenderer.
   if (states.some((s) => s.lake || (s.total ?? 0) > s.records.length)) return "react";
@@ -124,6 +124,7 @@ export async function applyDomDocument(
     grid,
   });
   if (look && (await loadLook(look)))
-    for (const [name, value] of Object.entries(canvasLookAttrs(look)))
+    // Relu : la marque de l'organisation a pu arriver pendant ce chargement.
+    for (const [name, value] of Object.entries(canvasLookAttrs(appLookAttr(config.look) ?? look)))
       container.setAttribute(name, value);
 }

@@ -7,13 +7,11 @@ import type {
   DatasetColumnMeta,
   FieldError,
   LayerSource,
-  MapLayer,
-  ClusterConfig,
-  PopupConfig,
 } from "./types";
 import { CoreUnreachableError } from "./CoreUnreachableError";
 import { parseProblem } from "./ApiError";
 import { getLocale } from "../i18n";
+import { ANALYTICS_TIMEOUT_MS, anySignal } from "./timeouts";
 
 // SP-B7 : borne toute requête cœur à 15s et convertit un fetch qui rejette
 // (réseau coupé, timeout, DNS, etc.) en CoreUnreachableError — distingué
@@ -21,22 +19,6 @@ import { getLocale } from "../i18n";
 // individuellement) pour que ConnectivityBanner puisse réagir spécifiquement
 // à une injoignabilité, pas à n'importe quel échec de requête.
 const DEFAULT_TIMEOUT_MS = 15_000;
-
-// `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
-// signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).
-export function anySignal(signals: AbortSignal[]): AbortSignal {
-  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
-  const ac = new AbortController();
-  for (const s of signals) {
-    if (s.aborted) {
-      ac.abort(s.reason);
-      break;
-    }
-    // `signal: ac.signal` : écouteurs détachés dès que le signal combiné est annulé (timeout).
-    s.addEventListener("abort", () => ac.abort(s.reason), { once: true, signal: ac.signal });
-  }
-  return ac.signal;
-}
 
 // `timeoutMs` : surcharge ponctuelle pour les appels réputés longs côté
 // cœur (ex. copilotTurn, domains/apps.ts) — tous les autres gardent 15s.
@@ -99,93 +81,6 @@ export const parseErrorResponse = parseProblem;
 export async function ensureOk(res: Response): Promise<Response> {
   if (!res.ok) throw await parseErrorResponse(res);
   return res;
-}
-
-// RawMapLayer/toFrontLayer vivent ici (et non dans domains/layers.ts) pour
-// éviter un cycle itemClient.ts <-> domains/layers.ts : itemClient.ts
-// ré-exporte les deux depuis ce module pour ne pas casser les imports
-// externes existants (tests, `from "./itemClient"`).
-export type RawMapLayer = {
-  id: string;
-  title: string;
-  visible: boolean;
-  kind: string;
-  tilesUrl?: string | null;
-  sourceLayer?: string | null;
-  url?: string | null;
-  opacity?: number | null;
-  deckType?: string | null;
-  dataUrl?: string | null;
-  paint?: Record<string, unknown> | null;
-  props?: Record<string, unknown> | null;
-  popup?: PopupConfig | null;
-  collectionId?: string | null;
-  geometryKind?: "point" | "line" | "polygon" | null;
-  pkColumn?: string | null;
-  renderAs?: "fill" | "circle" | "line" | null;
-  cluster?: ClusterConfig | null;
-  minZoom?: number | null;
-  maxZoom?: number | null;
-  filter?: import("./types").LayerFilterClause[] | null;
-  symbology?: import("../builder/widgets/mapSymbology").LayerSymbology | null;
-};
-
-// P22.02 : tout champ non nul du cœur survit au round-trip (le PUT de
-// saveMapConfig est complet) — les variantes ci-dessous ne fixent que les
-// défauts/normalisations propres à chaque kind.
-export function toFrontLayer(l: RawMapLayer): MapLayer {
-  const extra = Object.fromEntries(Object.entries(l).filter(([, v]) => v != null));
-  return { ...extra, ...toFrontLayerKind(l) } as MapLayer;
-}
-
-function toFrontLayerKind(l: RawMapLayer): MapLayer {
-  const base = { id: l.id, title: l.title, visible: l.visible };
-  switch (l.kind) {
-    case "vector":
-      return {
-        ...base,
-        kind: "vector",
-        tilesUrl: l.tilesUrl ?? "",
-        sourceLayer: l.sourceLayer ?? "",
-        ...(l.paint ? { paint: l.paint } : {}),
-        ...(l.collectionId ? { collectionId: l.collectionId } : {}),
-        ...(l.geometryKind ? { geometryKind: l.geometryKind } : {}),
-        ...(l.pkColumn ? { pkColumn: l.pkColumn } : {}),
-        ...(l.popup ? { popup: l.popup } : {}),
-        ...(l.symbology ? { symbology: l.symbology } : {}),
-      };
-    case "raster":
-      return {
-        ...base,
-        kind: "raster",
-        tilesUrl: l.tilesUrl ?? "",
-        ...(l.opacity != null ? { opacity: l.opacity } : {}),
-      };
-    case "deck":
-      return {
-        ...base,
-        kind: "deck",
-        deckType: (l.deckType ?? "heatmap") as "heatmap" | "hexbin" | "column",
-        dataUrl: l.dataUrl ?? "",
-        ...(l.props ? { props: l.props } : {}),
-      };
-    case "tiles3d":
-      return { ...base, kind: "tiles3d", url: l.url ?? "" };
-    case "feature":
-    default:
-      return {
-        ...base,
-        kind: "feature",
-        url: l.url ?? "",
-        ...(l.paint ? { paint: l.paint } : {}),
-        ...(l.collectionId ? { collectionId: l.collectionId } : {}),
-        ...(l.pkColumn ? { pkColumn: l.pkColumn } : {}),
-        ...(l.popup ? { popup: l.popup } : {}),
-        ...(l.renderAs ? { renderAs: l.renderAs } : {}),
-        ...(l.cluster ? { cluster: l.cluster } : {}),
-        ...(l.symbology ? { symbology: l.symbology } : {}),
-      };
-  }
 }
 
 // Erreurs partagées entre plusieurs domaines (features + exportsIngestion) :
@@ -301,11 +196,12 @@ export async function requestBlob(
     if (tok) headers.Authorization = `Bearer ${tok}`;
     else if (shareToken) headers["X-Share-Link-Token"] = shareToken;
     if (b !== undefined) headers["Content-Type"] = "application/json";
-    return fetchWithTimeout(`${coreUrl}${p}`, {
-      method: m,
-      headers,
-      body: b !== undefined ? JSON.stringify(b) : undefined,
-    });
+    // Un export d'agrégat calcule (et diffuse) jusqu'à la borne serveur des agrégats (REV-427).
+    return fetchWithTimeout(
+      `${coreUrl}${p}`,
+      { method: m, headers, body: b !== undefined ? JSON.stringify(b) : undefined },
+      ANALYTICS_TIMEOUT_MS,
+    );
   };
   let res = await send(token);
   let activeToken = token;

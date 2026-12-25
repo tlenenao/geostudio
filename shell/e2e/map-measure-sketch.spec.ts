@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillGeoJson, fulfillTyped } from "./typedRoute";
 
 // Crée une App vide et atterrit sur l'éditeur (/apps/9/edit). Recopié
 // verbatim d'analytics-context.spec.ts:34-41 — helper local dupliqué par
@@ -40,17 +41,15 @@ async function addFeaturesSource(page: Page, collection: string) {
 // "https://core.test" et le widget affiche l'erreur au lieu de la carte.
 async function appWithAMapWidget(page: Page) {
   await page.route("https://core.test/**/collections/geo/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          {
-            id: 1,
-            geometry: { type: "Point", coordinates: [2.4, 46.6] },
-            properties: { nom: "P1" },
-          },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        {
+          id: 1,
+          geometry: { type: "Point", coordinates: [2.4, 46.6] },
+          properties: { nom: "P1" },
+        },
+      ],
     });
   });
   await createApp(page, "Mesure");
@@ -89,7 +88,9 @@ test("un lecteur mesure une distance sur une app publiée sans aucune écriture"
   page,
 }) => {
   await mockCore(page);
-  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) =>
+    fulfillTyped(route, "/v1/map-icons", "get", []),
+  );
   await appWithAMapWidget(page);
 
   // Attendre que la carte du widget existe AVANT de commencer à compter :
@@ -123,7 +124,9 @@ test("un lecteur mesure une distance sur une app publiée sans aucune écriture"
 
 test("le croquis pose une forme comptabilisée dans la barre d'outils", async ({ page }) => {
   await mockCore(page);
-  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) =>
+    fulfillTyped(route, "/v1/map-icons", "get", []),
+  );
   await appWithAMapWidget(page);
 
   const canvas = page.locator("canvas.maplibregl-canvas").first();
@@ -169,7 +172,9 @@ test("le croquis pose une forme comptabilisée dans la barre d'outils", async ({
 // au centre de la carte ; deux points donnent une distance.
 test("on mesure au clavier en ajoutant des points au centre de la carte", async ({ page }) => {
   await mockCore(page);
-  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) =>
+    fulfillTyped(route, "/v1/map-icons", "get", []),
+  );
   await appWithAMapWidget(page);
 
   await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();

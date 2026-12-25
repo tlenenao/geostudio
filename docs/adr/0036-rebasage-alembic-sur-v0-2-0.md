@@ -1,6 +1,6 @@
 # ADR 0036 — Rebasage de la chaîne Alembic sur le schéma de v0.2.0 (révision 0163)
 
-- Statut : **proposée** (2026-12-08, couloir v0.6-L, tâche 6). À valider par Tanguy (décision D-L1).
+- Statut : **acceptée** (proposée le 2026-12-08, couloir v0.6-L, tâche 6 ; décision D-L1 validée par Tanguy le 2026-12-25).
 - Contexte : CORE-24 (`docs/revue/analyse-v1.0/01-core-architecture.md`). La chaîne compte 90 révisions jusqu'à v0.2.0 ;
   une quarantaine de tests de migrations la rejouent depuis une base vide. Des instances v0.1 et
   v0.2 existent : une fusion destructive des révisions est exclue.

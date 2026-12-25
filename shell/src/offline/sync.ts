@@ -166,6 +166,9 @@ export function createSyncEngine(opts: {
       retryAt: null,
       purged: 0,
     };
+    // Une seule lecture de l'horloge décide « pas encore due » ici ET plus bas : avec deux lectures,
+    // une échéance franchie entre les deux n'était ni envoyée ni reprogrammée.
+    const startedAt = now();
     if (!paused) {
       // Envoyer AVANT d'expirer : une saisie de plus de 30 j encore envoyable part au lieu
       // d'être perdue. La purge n'a lieu qu'après un passage complet (ni pause ni réessai),
@@ -174,7 +177,7 @@ export function createSyncEngine(opts: {
       let completed = true;
       for (const entry of await listEntries(ownerKey)) {
         if (!ACTIVE.has(entry.state)) continue;
-        if (entry.nextTryAt > now()) {
+        if (entry.nextTryAt > startedAt) {
           completed = false;
           continue;
         }
@@ -199,7 +202,7 @@ export function createSyncEngine(opts: {
     }
     const left = (await listEntries(ownerKey)).filter((e) => e.state !== "sent");
     summary.remaining = left.length;
-    const waits = left.filter((e) => ACTIVE.has(e.state) && e.nextTryAt > now());
+    const waits = left.filter((e) => ACTIVE.has(e.state) && e.nextTryAt > startedAt);
     summary.retryAt = waits.length ? Math.min(...waits.map((e) => e.nextTryAt)) : null;
     return summary;
   }

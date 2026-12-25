@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("REV-183 : générer une condition d'affichage, l'appliquer seulement sur clic", async ({
   page,
 }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, copilotEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, copilotEnabled: true });
   });
   let turnBody: Record<string, unknown> = {};
   await page.route("https://core.test/v1/copilot/turn", async (route) => {
     turnBody = route.request().postDataJSON() as Record<string, unknown>;
-    await route.fulfill({
-      json: {
-        reply: "Voici une condition.",
-        clientOps: [{ op: "applyCelDraft", args: { expression: 'user.name == "alice"' } }],
-      },
+    await fulfillTyped(route, "/v1/copilot/turn", "post", {
+      reply: "Voici une condition.",
+      clientOps: [{ op: "applyCelDraft", args: { expression: 'user.name == "alice"' } }],
     });
   });
 
@@ -52,16 +51,14 @@ test("REV-183 : générer une condition d'affichage, l'appliquer seulement sur c
 test("REV-183 : générer une liaison dynamique, liée seulement sur clic", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, copilotEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, copilotEnabled: true });
   });
   let surface = "";
   await page.route("https://core.test/v1/copilot/turn", async (route) => {
     surface = (route.request().postDataJSON() as { surface: string }).surface;
-    await route.fulfill({
-      json: {
-        reply: "",
-        clientOps: [{ op: "applyCelDraft", args: { expression: "user.name" } }],
-      },
+    await fulfillTyped(route, "/v1/copilot/turn", "post", {
+      reply: "",
+      clientOps: [{ op: "applyCelDraft", args: { expression: "user.name" } }],
     });
   });
 
