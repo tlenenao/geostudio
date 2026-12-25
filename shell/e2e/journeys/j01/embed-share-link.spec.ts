@@ -65,6 +65,22 @@ test.describe("j01-010 lien de partage à échéance rejoué en anonyme", () => 
     expect(withAuth).toEqual([]);
   });
 
+  test("cadrage : les origines du lien partent dans une CSP frame-ancestors", async ({
+    request,
+  }) => {
+    const it = await embeddableApp(`${TAG}-embed-csp`);
+    const r = await creator.send("POST", `/v1/items/${it.pk}/share-links`, {
+      ttlDays: 1,
+      allowedOrigins: ["https://partenaire.example"],
+    });
+    expect(r.status).toBe(201);
+    const page = await request.get(`/embed/${r.body.token}`);
+    expect(page.status()).toBe(200);
+    const csp = page.headersArray().filter((h) => /^content-security-policy$/i.test(h.name));
+    expect(csp.map((h) => h.value)).toContain("frame-ancestors https://partenaire.example");
+    expect(page.headers()["x-frame-options"]).toBeUndefined();
+  });
+
   test("expiré : la ligne expirée prime sur le TTL encore valide du jeton → 401 et message", async ({
     page,
   }) => {
