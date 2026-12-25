@@ -77,27 +77,27 @@ def expect_cache(want: str, got: str | None, what: str) -> None:
         raise RuntimeError(f"mesure invalide ({what}) : X-Tile-Cache={got!r}, attendu {want!r}")
 
 
-def _seed(engine, rows: int) -> None:
+def _seed(engine, rows: int, table: str = TABLE) -> None:
     from sqlalchemy import text
 
     with engine.begin() as conn:
-        conn.execute(text(f"DROP TABLE IF EXISTS {TABLE}"))
+        conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
         conn.execute(
             text(
-                f"CREATE TABLE {TABLE} (id serial PRIMARY KEY, name text NOT NULL, "
+                f"CREATE TABLE {table} (id serial PRIMARY KEY, name text NOT NULL, "
                 "geom geometry(Point, 4326))"
             )
         )
         conn.execute(text("SELECT setseed(0.42)"))
         conn.execute(
             text(
-                f"INSERT INTO {TABLE} (name, geom) SELECT 'p' || g, "
+                f"INSERT INTO {table} (name, geom) SELECT 'p' || g, "
                 "ST_SetSRID(ST_MakePoint(-4.8 + random() * 13.0, 42.3 + random() * 8.8), 4326) "
                 "FROM generate_series(1, :n) g"
             ),
             {"n": rows},
         )
-        conn.execute(text(f"ANALYZE {TABLE}"))
+        conn.execute(text(f"ANALYZE {table}"))
 
 
 def _cleanup(engine) -> None:
