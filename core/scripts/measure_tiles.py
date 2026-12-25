@@ -150,6 +150,31 @@ def _client():
     return engine, TestClient(app), tenant_id
 
 
+def _plans(engine, tenant_id: str, z: int = 14) -> dict[str, list[str]]:
+    """Plan réel de la tuile centrale, sous RLS (chemin du produit) puis sans : un index GiST
+    lu sans RLS et ignoré avec se voit ici, pas dans une latence."""
+    import functools
+
+    from sqlalchemy import text
+
+    from app.collections.introspection_pg import introspect_table
+    from app.db import make_session_factory
+    from app.features.rls import rls_scope
+    from app.features.tiles import MAX_TILE_FEATURES, build_probe_sql
+    from app.sql_ident import quote_ident
+
+    x, y = _xy(*CENTER, z)
+    params = {"z": z, "x": x, "y": y, "srid": 4326, "max_features": MAX_TILE_FEATURES}
+    with make_session_factory(engine)() as s:
+        info = introspect_table(s, TABLE)
+        sql = text(
+            "EXPLAIN (ANALYZE, BUFFERS) " + build_probe_sql(functools.partial(quote_ident, s), info)
+        )
+        with rls_scope(s, tenant_id):
+            under = [r[0] for r in s.execute(sql, params)]
+        return {"rls": under, "sans_rls": [r[0] for r in s.execute(sql, params)]}
+
+
 def _get(client, path: str) -> tuple[float, int, str | None]:
     t0 = time.perf_counter()
     r = client.get(path)
@@ -234,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
             "errors_other": sum(1 for s in statuses if s not in (200, 204, 503)),
             "hits": sum(1 for _ms, _s, c in results if c == "hit"),
         }
+        report["plans"] = _plans(engine, tenant_id)
     finally:
         _cleanup(engine)
 
@@ -251,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         f"\nDébit : {t['rps']:.1f} req/s ({t['hits']}/{total} hits), 503 : {t['errors_503']}, "
         f"autres erreurs : {t['errors_other']}"
     )
+    for name, plan in report["plans"].items():
+        print(f"\nPlan z14 ({name}) :", *plan, sep="\n  ")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:
             json.dump(report, fh, indent=2)
