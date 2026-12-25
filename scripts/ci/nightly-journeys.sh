@@ -55,7 +55,8 @@ run docker compose build
 # Image de l'export autoporté : hors compose (lancée par le destinataire du bundle), exigée par j10b/bundle-ui.
 [ -n "${NIGHTLY_PERF_RUNS:-}" ] \
   || run docker build -f deploy/appexport-standalone/Dockerfile -t geostudio-appexport-standalone:local .
-run docker compose up -d
+# Port hôte déjà pris (run 51739174302 : 443 refusé à Traefik) : nommer l'occupant avant de sortir.
+run docker compose up -d || { sudo ss -Hltnp; docker ps --format '{{.Names}} {{.Ports}}'; exit 1; }
 run wait_stack
 run scripts/audit/seed-personas.sh
 run scripts/audit/stack-reset.sh snapshot
