@@ -42,6 +42,7 @@ REF_KEYS = frozenset(
     {
         "collectionId",
         "withCollectionId",
+        "otherCollectionId",
         "datasetId",
         "datasetItemId",
         "targetDatasetId",
@@ -68,6 +69,7 @@ DANGLING_KEYS = frozenset(
     {
         "collectionId",
         "withCollectionId",
+        "otherCollectionId",
         "datasetId",
         "datasetItemId",
         "targetDatasetId",

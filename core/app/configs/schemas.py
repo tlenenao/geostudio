@@ -59,6 +59,15 @@ class BaseModel(_PydanticBaseModel):
         return _check_unknown_keys(cls, data, info)
 
 
+class AnalysisSource(BaseModel):
+    """Analyse spatiale serveur (POST /collections/{id}/analysis) appliquée à une autre source."""
+
+    inputSourceId: str = Field(min_length=1)
+    tool: str = Field(min_length=1, description="Nom d'un outil de GET /analysis/tools.")
+    params: dict[str, Any] = Field(default_factory=dict)
+    otherCollectionId: str | None = None
+
+
 class DataSource(BaseModel):
     id: str
     type: str
@@ -77,6 +86,8 @@ class DataSource(BaseModel):
     # Z07 / ADR 0026 : mise à jour en direct (SSE des versions de collection, lecture seule).
     # Source d'une collection du cœur seulement ; ailleurs le shell l'ignore.
     live: bool | None = None
+    # Requis pour `type: "analysis"`, interdit ailleurs (BuilderConfig._check_analysis_sources).
+    analysis: AnalysisSource | None = None
 
 
 class LayoutItem(BaseModel):
@@ -1027,6 +1038,31 @@ class BuilderConfig(BaseModel):
             raise ValueError("tileset3d config requires a tileset3d payload")
         if self.kind == "terrain3d" and self.terrain3d is None:
             raise ValueError("terrain3d config requires a terrain3d payload")
+        return self
+
+    @model_validator(mode="after")
+    def _check_analysis_sources(self) -> "BuilderConfig":
+        by_id = {ds.id: ds for ds in self.dataSources}
+        for ds in self.dataSources:
+            where = f"data source '{ds.id}'"
+            if ds.type != "analysis":
+                if ds.analysis is not None:
+                    raise ValueError(f"{where}: 'analysis' is only allowed with type 'analysis'")
+                continue
+            if ds.analysis is None:
+                raise ValueError(f"{where}: type 'analysis' requires 'analysis'")
+            if ds.layer or ds.datasetId:
+                # L'entrée est `inputSourceId` : une seconde référence, jamais lue, tromperait
+                # les surfaces qui résolvent les collections d'une app (partage, lignage).
+                raise ValueError(f"{where}: an analysis has no layer nor datasetId of its own")
+            source = by_id.get(ds.analysis.inputSourceId)
+            if source is None:
+                raise ValueError(f"{where}: input source '{ds.analysis.inputSourceId}' not found")
+            if source.type != "features" or source.service != "core":
+                raise ValueError(
+                    f"{where}: input source '{source.id}' must read a core collection "
+                    "(type 'features', service 'core')"
+                )
         return self
 
 
