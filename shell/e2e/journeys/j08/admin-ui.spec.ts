@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { instanceFlag, stamp } from "../_fixtures/env";
 import { openAs } from "../j06/helpers";
@@ -215,7 +216,11 @@ test.describe("j08 conformité — UI", () => {
     const id = page.getByLabel(/Identifiant de l'utilisateur/);
     const erase = page.getByRole("button", { name: "Anonymiser ce compte" });
     await expect(erase).toBeDisabled();
+    // Le nom d'utilisateur retapé confirme la cible (vérifié par le cœur).
+    const confirm = page.getByLabel(/Nom d'utilisateur du compte/);
     await id.fill("identifiant-inconnu");
+    await expect(erase).toBeDisabled();
+    await confirm.fill("inconnu");
     await erase.click();
     await page
       .getByRole("alertdialog")
@@ -223,6 +228,7 @@ test.describe("j08 conformité — UI", () => {
       .click();
     await expect(page.getByText("Utilisateur introuvable dans ce tenant.")).toBeVisible();
     await id.fill(victim.id);
+    await confirm.fill(victim.username);
     await erase.click();
     await page
       .getByRole("alertdialog")
@@ -260,15 +266,17 @@ test.describe("j08 tâches et extensions — UI", () => {
     page,
   }) => {
     const other = (await admin.get("/v1/users?q=audit-creator")).body.users[0].id;
+    // La page n'affiche que les 8 premiers caractères de l'identifiant : ils doivent être uniques.
+    const objectId = randomUUID();
     psql(
-      `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${tag}-ui','{}',now())`,
+      `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${objectId}','{}',now())`,
     );
     await openAs(page, "admin");
     await go(page, "/activity");
     await expect(page.getByText("Usage de la plateforme")).toBeVisible();
     // La ligne insérée ci-dessus (identifiée par son object_id unique), pas n'importe quelle ligne
     // de cet acteur.
-    const row = page.getByRole("row").filter({ hasText: `${tag}-ui` });
+    const row = page.getByRole("row").filter({ hasText: objectId.slice(0, 8) });
     await expect(row.getByRole("cell", { name: "audit-creator" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Utilisateur" })).toBeVisible();
   });

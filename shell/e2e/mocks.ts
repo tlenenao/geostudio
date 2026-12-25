@@ -452,11 +452,14 @@ export async function mockCore(page: Page) {
       return route.abort("blockedbyclient");
     },
   );
+  // Route du cœur non mockée : 404, comme un vrai cœur. Laissée au réseau, elle échouait en
+  // CoreUnreachableError et levait la bannière de connectivité en plein geste (page décalée de
+  // 35 px, le tap tombait à côté — touch-map « deux taps »).
+  await page.route("https://core.test/**", (route) =>
+    fulfillRaw(route, { status: 404, json: { detail: "not mocked" } }),
+  );
   await routeE2eBasemap(page);
-  // P22 : une requête cœur non mockée échoue en CoreUnreachableError et lève la
-  // bannière de connectivité (suivi par requête, plus levée par le premier
-  // succès venu) — le sondage de notifications du chrome est donc mocké ici,
-  // en premier : toute route enregistrée ensuite par un spec le surcharge.
+  // Sondage de notifications du chrome : toute route enregistrée ensuite par un spec le surcharge.
   // REV-367 i : fonds de carte du tenant (aucun par défaut).
   await page.route("https://core.test/v1/basemaps", (route) =>
     fulfillTyped(route, "/v1/basemaps", "get", []),

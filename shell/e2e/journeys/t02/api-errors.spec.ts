@@ -125,8 +125,9 @@ test.describe("t02 API : 401 / 403 / 404 sur chaque famille", () => {
     const tok = await token("admin");
     const bad: string[] = [];
     const urls: string[] = [];
+    // Les flux SSE (/stream) ne se terminent jamais : hors du balayage.
     for (const [path, ops] of Object.entries<any>(spec.paths)) {
-      if (!ops.get || /compliance|logout|\/mcp/.test(path)) continue;
+      if (!ops.get || /compliance|logout|\/mcp|\/stream$/.test(path)) continue;
       for (const val of ["nope", "0".repeat(32)]) {
         const url = path.replace(/\{[^}]+\}/g, val);
         urls.push(url);

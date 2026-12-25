@@ -149,7 +149,10 @@ test.describe("j03 éditeur de carte — symbologie, popups, terrain", () => {
     // Défaut j03-013 : geojsonIntrospect.fetchFeatureCollection fait un fetch() nu (sans jeton) :
     // 404 sur une collection privée → liste de champs vide, symbologie par champ inutilisable.
     await openMap(page, seed.pointsItem);
-    expect(await fieldOptions(page, "Champ couleur")).toBeGreaterThanOrEqual(4);
+    // La liste arrive après le schéma de la collection : même attente que le témoin ci-dessous.
+    await expect
+      .poll(() => fieldOptions(page, "Champ couleur"), { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(4);
   });
 
   test("témoin j03-013 : sur une collection publique la même liste de champs se charge", async ({
