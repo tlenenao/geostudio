@@ -25,8 +25,8 @@ clustering n'existe. Deux ops sont donc ajoutées.
 ## 3. Lot 1 — aperçu sur la carte
 
 ### 3.1 Cœur : filtrer l'entrée d'une analyse
-`AnalysisRequest` gagne `filters` et `bbox`, de même forme et de même validation que
-`AggregateRequestBody`. Une sélection est le filtre `<pk>__in`. Le filtre devient un nœud placé juste après le
+`AnalysisRequest` gagne `filters`, `bbox` et `geomIntersects` (filtre croisé spatial), de même forme et de même
+validation que `AggregateRequestBody`. Une sélection est le filtre `<pk>__in`. Le filtre devient un nœud placé juste après le
 reader, donc après le retrait des champs masqués : filtrer sur un champ masqué ou inconnu rend 422, sans dire
 lequel des deux. Au plus 1 000 valeurs dans un `__in`. Le plafond `core_analysis_max_features` reste vérifié sur
 la collection entière (borne de lecture). Le chemin de lecture, les droits et le refus des limites géographiques
@@ -61,7 +61,7 @@ ne changent pas. Sans filtre, le pipeline généré est identique à aujourd'hui
 
 | Outil | Op | Paramètres | Colonnes ajoutées |
 |---|---|---|---|
-| `nearest` Plus proche équipement | **nouvelle** `transform.nearest` (deux jeux) | `count` 1–10, `maxDistance` m (défaut 10 000) | `nearest_id`, `nearest_distance`, `nearest_rank` |
+| `nearest` Plus proche équipement | **nouvelle** `transform.nearest` (deux jeux) | `count` 1–10, `maxDistance` m (défaut 10 000) | champs de l'équipement préfixés `near_`, puis `nearest_distance`, `nearest_rank` |
 | `density` Densité par maille | `transform.h3Aggregate` | `resolution` 4–10 (défaut 8) | `h3Cell`, `count` |
 | `cluster` Regroupement de points | **nouvelle** `transform.cluster` (DBSCAN) | `distance` m, `minPoints` 2–100 (défaut 5) | `cluster_id` (vide = hors groupe) |
 
@@ -69,7 +69,7 @@ ne changent pas. Sans filtre, le pipeline généré est identique à aujourd'hui
 - `transform.h3Aggregate` suppose des coordonnées WGS84 : l'outil `density` insère une reprojection si la source
   est dans un autre CRS.
 - Les deux ops sont des `OperationContract`, donc aussi disponibles dans l'éditeur de pipelines.
-- DBSCAN : exécution déterministe, au plus 50 000 points ; au-delà, erreur lisible avant calcul.
+- DBSCAN : exécution déterministe, au plus 50 000 points et 5 millions de couples voisins ; au-delà, erreur lisible.
 
 ## 5. Lot 2 — sources réactives
 
