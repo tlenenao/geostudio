@@ -94,6 +94,8 @@ def main() -> int:
     results = {}
     for name, (m, path, body) in routes(state["COLL"], state["MAP_ITEM"]).items():
         n = budgets.get(name, {}).get("n", 30)
+        if name == "export":
+            time.sleep(60)  # quota « jobs » (15/min) : fenêtre neuve, la fumée l'a entamée
         for _ in range(WARMUP):
             call(a.core, m, path, body)
         ms = [call(a.core, m, path, body) for _ in range(n)]

@@ -5,7 +5,7 @@
     "features": { "p95_ms": 300, "n": 40 },
     "tiles": { "p95_ms": 250, "n": 40 },
     "aggregates": { "p95_ms": 500, "n": 40 },
-    "export": { "p95_ms": 500, "n": 15 },
+    "export": { "p95_ms": 500, "n": 10 },
     "getfeatureinfo": { "p95_ms": 500, "n": 40 }
   }
 }

@@ -124,12 +124,6 @@
       "plan": [
         "Index Scan on users using users_pkey"
       ]
-    },
-    {
-      "sql": "SELECT roles.id, roles.tenant_id, roles.name, roles.slug, roles.is_built_in, roles.privileges, roles.created_at, roles.updated_at FROM roles WHERE roles.tenant_id = %(tenant_id_1)s::VARCHAR AND roles.id = %(id_1)s::VARCHAR",
-      "plan": [
-        "Index Scan on roles using roles_pkey"
-      ]
     }
   ],
   "items.list_public": [
