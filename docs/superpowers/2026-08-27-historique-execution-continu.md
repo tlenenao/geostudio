@@ -9105,3 +9105,26 @@ fusionnée dans `dev` (`c979f5d6a`, ~290 commits d'avance) sur la branche `ui/fi
 - **Reste ouvert** : look propre à chaque app publiée (non fait) ; écart de teinte entre accent et danger sur
   certains looks ; CSP du look tenant (`style-src 'self'`) à vérifier derrière Traefik sur un vrai
   déploiement ; parcours `e2e/journeys/j12` (tactile 360 px) à rejouer sur stack réelle.
+
+## 2026-12-25 — Phase 1 vers la 1.0 : qualification sur stack réelle
+
+Plan `docs/superpowers/plans/2026-12-24-chemin-vers-la-1-0.md` (phase 1), directement sur `dev` après la v0.6.1.
+
+- **Livré** : index spatial atteint sous RLS (`&&` déclaré étanche par `db-init`, politique géographique en `CASE`),
+  tuiles agrégées par cellule, JIT coupé, `tiles-bench` avec plans d'exécution ; preuve OTP valable toute la session
+  Keycloak ; `install.sh` sur machine vierge ; reprise et abandon d'une montée de version ; balayage quotidien des
+  comptes supprimés dans Keycloak ; texte des cartes sans police tierce ; marque de l'organisation sur les apps
+  publiques et intégrées ; page introuvable ; une saisie redessine la carte (REV-603) ; charge initiale en un fichier.
+- **Tests** : parcours nocturnes remis au contrat actuel, 404 pour toute route du cœur non simulée, réponses simulées
+  non typées ramenées de 597 à 142 (144 écarts au contrat corrigés dans les mocks, REV-583), suite shell indépendante
+  de l'ordre, planchers de mutation relevés.
+- **Revue finale de branche** (deux relectures indépendantes, défauts invisibles par tâche) : la liste de contrastes
+  durcie retirait une marque enregistrée sous v0.6.1 et bloquait sa page d'administration en 500 ; le balayage
+  quotidien pouvait réactiver un compte tout juste désactivé ; la marque n'atteignait pas le rendu DOM ; la version des
+  données se perdait à chaque reconstruction des couches ; un morceau de code absent emportait la page ou l'éditeur.
+  Tous corrigés avec un test.
+- **Écarts assumés** : une collection déjà en place garde l'ancienne politique géographique (résultats justes,
+  estimations moins bonnes) jusqu'à la prochaine limite posée sur elle ; REV-464 (56 types en attente) reste en 1.1.
+- **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
+- **Reste ouvert** : décisions REV-601 (budget des tuiles denses) et REV-602 (budget LCP d'une app publiée) ; banc
+  agentique vide tant que ses secrets manquent ; `cold-install` ne peut être vert qu'après la prochaine publication.
