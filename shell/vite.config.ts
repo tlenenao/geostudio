@@ -36,6 +36,21 @@ export default defineConfig({
               test: (id: string) => !/\/(index\.html|src\/main\.tsx)$/.test(id),
               priority: 10,
             },
+            // Socle partagé avec la plupart des pages : sans lui, le groupe suivant l'absorbe et le
+            // catalogue public charge tout le rendu d'app.
+            {
+              name: "ui-base",
+              test: /src\/(ui\/kit\/(Input|Textarea|NativeSelect|Checkbox)\.tsx|i18n\/domains\/misc|shell\/useDocumentMeta|pages\/PublicNotFound|map\/(use)?[bB]asemaps)|react-query.*[uU]seQueries/,
+              priority: 6,
+            },
+            { name: "i18n-widgets", test: /src\/i18n\/domains\/widgets/, priority: 6 },
+            // Page d'app publiée et ses dépendances statiques, en un fichier : hors HTTP/2 (six
+            // connexions par hôte), 28 petits morceaux retardaient de 750 ms la requête de config (REV-602).
+            {
+              name: "public-app",
+              test: /src\/(pages\/PublicItemPage\.tsx|api\/domains\/apps\.ts)$/,
+              priority: 5,
+            },
           ],
         },
       },
