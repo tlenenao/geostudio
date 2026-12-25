@@ -655,7 +655,8 @@ export function VisualQueryWizardPage({
                   disabled={
                     submitting ||
                     !title.trim() ||
-                    !baseCollectionId ||
+                    !baseSchema ||
+                    (join !== null && !joinedSchema) ||
                     !filtersValid ||
                     !joinValid ||
                     !summaryValid ||

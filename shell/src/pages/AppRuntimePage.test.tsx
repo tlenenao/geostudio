@@ -193,6 +193,7 @@ test("shows an access-denied message and never fetches the config when getItem f
   const getAppConfig = vi.fn().mockResolvedValue(config);
   renderRuntime({ getItem: vi.fn().mockRejectedValue(new Error("403")), getAppConfig });
   expect(await screen.findByRole("alert")).toHaveTextContent(/accès/i);
+  expect(screen.getByRole("main")).toContainElement(screen.getByRole("alert"));
   expect(getAppConfig).not.toHaveBeenCalled();
 });
 

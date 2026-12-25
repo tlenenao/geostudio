@@ -483,6 +483,14 @@ describe("VisualQueryWizardPage", () => {
     vi.useRealTimers();
   });
 
+  test("Créer reste désactivé tant que le schéma de la collection n'est pas chargé", async () => {
+    renderWizard({ getCollectionSchema: () => new Promise(() => {}) });
+    await screen.findByRole("option", { name: "Incidents" });
+    await userEvent.type(screen.getByLabelText("Titre"), "Requête");
+    await userEvent.selectOptions(screen.getByLabelText("Collection de base"), "incidents");
+    expect(screen.getByRole("button", { name: "Créer" })).toBeDisabled();
+  });
+
   test("le bouton Créer est désactivé tant que la jointure ou le résumé sont incomplets", async () => {
     renderWizard();
     // Cf. le premier test de ce fichier : attendre l'option avant de

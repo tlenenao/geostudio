@@ -195,16 +195,20 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   }
   if (itemQuery.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("appRuntime.accessDenied")}
-      </p>
+      <main className="p-8">
+        <p role="alert" className="text-sm text-danger">
+          {t("appRuntime.accessDenied")}
+        </p>
+      </main>
     );
   }
   if (query.isError || !query.data) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("appRuntime.notFound")}
-      </p>
+      <main className="p-8">
+        <p role="alert" className="text-sm text-danger">
+          {t("appRuntime.notFound")}
+        </p>
+      </main>
     );
   }
   // j04-015 : un pageId inconnu (URL périmée) ne doit pas afficher en silence
