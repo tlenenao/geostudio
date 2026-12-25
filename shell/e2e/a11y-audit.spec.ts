@@ -893,6 +893,14 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "AccessibilityStatementPage");
   });
 
+  test("PublicNotFound (URL inconnue)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/route-inexistante");
+    await expect(page.getByRole("alert")).toHaveText("Page introuvable.");
+    await expect(page.getByRole("main")).toBeVisible();
+    await runAxeAudit(page, "PublicNotFound");
+  });
+
   test("PublicCatalogPage (catalogue public, consultation anonyme)", async ({ page }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/public/items?*", async (route) => {

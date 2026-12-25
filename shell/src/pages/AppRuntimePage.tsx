@@ -32,6 +32,7 @@ import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
 import "../i18n/domains/exportPrint";
 import { qk } from "../api/queryKeys";
+import { PUBLIC_TENANT_ID, useCanvasTenantLook } from "../builder/theme";
 
 // Hors du premier affichage : rendu d'impression et copilote, chargés s'ils servent.
 const AtlasPages = lazy(() =>
@@ -84,6 +85,10 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   });
   const mapConfigsById = Object.fromEntries(pageMapIds.map((pk, i) => [pk, mapQueries[i]?.data]));
   const isExportRender = useIsExportRender();
+  const me = useMe().data;
+  // Export : pas de session, le tenant vient de /me (jeton injecté).
+  const anonymous = !authLoading && !isAuthenticated && !isExportRender;
+  useCanvasTenantLook(query.data?.look, me?.tenantId ?? (anonymous ? PUBLIC_TENANT_ID : undefined));
   const instanceQuery = useInstanceInfo();
   const exportEnabled = instanceQuery.data?.exportEnabled === true;
   const copilotEnabled = instanceQuery.data?.copilotEnabled === true;
@@ -167,7 +172,7 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   const createBookmark = useCreateBookmark();
   // Le cœur exige analytics.view pour créer un signet : sans ce privilège (lecteur,
   // visiteur anonyme) le bouton échouerait à coup sûr — masqué (P35.09).
-  const canSaveView = holdsAnyPrivilege(useMe().data?.privileges ?? [], "analytics.view");
+  const canSaveView = holdsAnyPrivilege(me?.privileges ?? [], "analytics.view");
 
   function handleAnalyticsContextChangeAndTrack(state: AnalyticsContextState) {
     setCurrentAnalyticsContext(state);

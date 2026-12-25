@@ -9,8 +9,8 @@ import {
   onThemeChange,
   subscribeTenantLook,
   TENANT_LOOK,
-  tenantLookId,
-  loadTenantLook,
+  canvasTenantLookId,
+  loadCanvasTenantLook,
 } from "../lib/theme";
 import { useOptionalConfig } from "../ConfigContext";
 import { trackExportTask } from "../shell/exportReady";
@@ -124,7 +124,7 @@ function relativeLuminance(color: string): number | null {
  *  (document d'un cœur plus récent) ; la marque du tenant absente retombe sur le look par défaut. */
 export function appLookAttr(look: AppConfig["look"]): string | null {
   if (look === TENANT_LOOK) {
-    const tenant = tenantLookId();
+    const tenant = canvasTenantLookId();
     return tenant ? `tenant-${tenant}` : DEFAULT_LOOK;
   }
   return look && (LOOKS as readonly string[]).includes(look) ? look : null;
@@ -133,12 +133,19 @@ export function appLookAttr(look: AppConfig["look"]): string | null {
 /** Tenant servi par les routes publiques du cœur (`DEFAULT_TENANT_SLUG`, seul tenant public). */
 export const PUBLIC_TENANT_ID = "default";
 
-/** Visiteur sans session : pas de `/me` pour annoncer le tenant, la feuille de sa marque est donc
- *  demandée par la page publique — seulement si l'app la réclame. */
-export function useVisitorTenantLook(look: AppConfig["look"], tenantId: string | undefined): void {
+/** Page hors AppLayout (publique, intégrée, /apps/:pk) : rien n'y charge la marque du tenant, la page
+ *  la demande donc pour sa toile — seulement si l'app la réclame. */
+export function useCanvasTenantLook(look: AppConfig["look"], tenantId: string | undefined): void {
   const coreUrl = useOptionalConfig()?.coreUrl;
   useEffect(() => {
-    if (look === TENANT_LOOK && coreUrl && tenantId) loadTenantLook(coreUrl, tenantId);
+    if (look !== TENANT_LOOK || !coreUrl || !tenantId) return;
+    // Rendu de rapport : la capture attend la feuille.
+    const release = trackExportTask();
+    const unload = loadCanvasTenantLook(coreUrl, tenantId, release);
+    return () => {
+      unload();
+      release();
+    };
   }, [look, coreUrl, tenantId]);
 }
 
@@ -184,7 +191,7 @@ export function useAppLook(look: AppConfig["look"]): {
   looked: boolean;
   attrs: Record<string, string>;
 } {
-  useSyncExternalStore(subscribeTenantLook, tenantLookId);
+  useSyncExternalStore(subscribeTenantLook, canvasTenantLookId);
   useSyncExternalStore(onThemeChange, htmlTheme);
   const attr = appLookAttr(look);
   const [loaded, setLoaded] = useState<string | null>(null);

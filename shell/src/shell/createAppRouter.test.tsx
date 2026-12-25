@@ -135,3 +135,10 @@ test("une erreur de rendu d'une page affiche le repli français, pas l'écran pa
   expect(screen.queryByText("Unexpected Application Error!")).not.toBeInTheDocument();
   consoleError.mockRestore();
 });
+
+test("une URL inconnue affiche « Page introuvable » dans un <main>, pas l'écran d'erreur", async () => {
+  renderRouter(createAppRouter({ initialEntries: ["/route-inexistante"] }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Page introuvable.");
+  expect(screen.getByRole("main")).toBeInTheDocument();
+  expect(screen.queryByText("Une erreur est survenue.")).not.toBeInTheDocument();
+});

@@ -147,6 +147,7 @@ export const fr = {
 
   // Notifications (SP-39, chantier 4.19)
   "notifications.bell": "Notifications",
+  "notifications.bellUnread": "Notifications, non lues : {count}",
   "notifications.empty": "Aucune notification.",
   "notifications.markAllRead": "Tout marquer comme lu",
   "notifications.preferenceAll": "Tous",

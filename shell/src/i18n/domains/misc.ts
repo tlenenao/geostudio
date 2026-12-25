@@ -229,7 +229,7 @@ export const misc = {
 
   // Catalogue public, SEO et parcours lecteur (P35)
   "publicPage.notFound": "Page introuvable.",
-  "publicPage.notFoundHeading": "Page publique",
+  "publicPage.notFoundHeading": "Page introuvable",
   "publicCatalog.title": "Catalogue public",
   "publicCatalog.description": "Cartes, applications, sites et jeux de données publiés.",
   "publicCatalog.typeLabel": "Type",

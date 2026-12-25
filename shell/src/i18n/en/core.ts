@@ -126,6 +126,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "account.signOutUnsentConfirm": "Sign out",
 
   "notifications.bell": "Notifications",
+  "notifications.bellUnread": "Notifications, {count} unread",
   "notifications.empty": "No notifications.",
   "notifications.markAllRead": "Mark all as read",
   "notifications.preferenceAll": "All",

@@ -23,6 +23,25 @@ export function useItems(params: ListItemsParams, opts?: { enabled?: boolean }) 
   });
 }
 
+/** Item publié et sa configuration, lus en parallèle : le cœur vérifie la publication sur chacune
+ *  des deux routes. La route les demande dès qu'elle est connue, la page les relit du cache. */
+export function usePublicItem(pk: string) {
+  const client = useItemClientInternal();
+  const itemQuery = useQuery({
+    queryKey: qk.publicItem(pk),
+    queryFn: () => client.getPublicItem(pk),
+    retry: false,
+    staleTime: 30_000, // la page se monte après la route : ne pas tout relire
+  });
+  const configQuery = useQuery({
+    queryKey: qk.publicItemConfig(pk),
+    queryFn: () => client.getPublicAppConfig(pk),
+    retry: false,
+    staleTime: 30_000,
+  });
+  return { itemQuery, configQuery };
+}
+
 export function useItemFacets(
   params: Pick<ListItemsParams, "q" | "type" | "scope" | "owner">,
   opts?: { enabled?: boolean },

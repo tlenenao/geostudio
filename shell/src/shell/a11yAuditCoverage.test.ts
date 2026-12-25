@@ -54,6 +54,8 @@ function extractAuditedGotoPaths(): string[] {
 // seule route de ce dépôt à en porter un : "/apps/:pk/:pageId?") : son "/"
 // précédent devient optionnel avec lui.
 function routePathToRegex(path: string): RegExp {
+  // La route « page introuvable » se prouve par une URL que personne ne déclare.
+  if (path === "*") return /^\/route-inexistante$/;
   const OPTIONAL_MARKER = "\u0000OPTIONAL\u0000";
   const segments = path.split("/").map((segment) => {
     if (segment.startsWith(":") && segment.endsWith("?")) return OPTIONAL_MARKER;

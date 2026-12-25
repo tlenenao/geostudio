@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, waitFor, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, test, vi } from "vitest";
 import type { AppConfig, Item, ItemClient } from "../api/types";
@@ -105,32 +105,22 @@ test("shows the shared LoadingState (role=status, spinner) while the config is i
   expect(status.querySelector('[aria-hidden="true"]')).not.toBeNull();
 });
 
-test("fenêtre de titre obsolète : ne déclenche getPublicAppConfig qu'après le succès de getItem, même si getItem résout après getPublicAppConfig aurait pu répondre", async () => {
+test("fenêtre de titre obsolète : rien ne s'affiche avant l'item, même si la config répond d'abord", async () => {
   let resolveItem!: (value: Item) => void;
   const itemPromise = new Promise<Item>((resolve) => {
     resolveItem = resolve;
   });
-  const getPublicAppConfig = vi.fn().mockResolvedValue(config);
-  renderPage({
-    getPublicItem: vi.fn(() => itemPromise),
-    getPublicAppConfig,
-  });
+  const configAnswer = Promise.resolve(config);
+  const getPublicAppConfig = vi.fn(() => configAnswer);
+  renderPage({ getPublicItem: vi.fn(() => itemPromise), getPublicAppConfig });
 
-  // itemQuery est encore en vol : le repli doit rester affiché, et
-  // configQuery — dont dépend le contenu visible — ne doit pas être
-  // déclenchée tant que itemQuery n'a pas réussi. `findByRole` (au lieu
-  // d'une assertion synchrone juste après `render`) laisse les effets
-  // React Query se propager, sinon l'assertion passerait vacuously même
-  // sans le correctif (queryFn appelée dans un effet, pas pendant le rendu).
-  await screen.findByRole("status");
-  expect(getPublicAppConfig).not.toHaveBeenCalled();
+  // Les deux requêtes partent ensemble ; la config a répondu, l'item est encore en vol.
+  await waitFor(() => expect(getPublicAppConfig).toHaveBeenCalledTimes(1));
+  await act(async () => void (await configAnswer));
+  expect(screen.getByRole("status")).toBeInTheDocument();
   expect(document.title).toBe("GeoStudio");
   expect(screen.queryByText("Detail de l'article")).not.toBeInTheDocument();
 
-  // getItem résout maintenant — plus tard que getPublicAppConfig n'aurait
-  // pu le faire si les deux requêtes avaient couru en parallèle (bug
-  // trouvé en revue finale de Task 28 : configQuery non gardée par
-  // itemQuery.isSuccess).
   resolveItem(item);
   await screen.findByText("Detail de l'article");
 

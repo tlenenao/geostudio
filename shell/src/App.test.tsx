@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, renderHook, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { createItemClient } from "./api/itemClient";
@@ -39,7 +39,7 @@ vi.mock("./config", () => ({
   }),
 }));
 const { AppLayout } = await import("./shell/AppLayout");
-const { queryClient } = await import("./App");
+const { queryClient, useStableItemClient } = await import("./App");
 
 // jsdom n'implémente pas window.matchMedia (cf. shell/src/shell/AppLayout.test.tsx) ;
 // AppLayout appelle useNarrowViewport (Task 8) sans mock ici. Stub local au
@@ -74,4 +74,25 @@ test("le QueryClient de App.tsx borne le retry par défaut à 1 (2 appels au tot
   const queryFn = vi.fn().mockRejectedValue(new Error("boom"));
   await queryClient.fetchQuery({ queryKey: ["sp-b7-retry-cap-probe"], queryFn }).catch(() => {});
   expect(queryFn).toHaveBeenCalledTimes(2);
+});
+
+test("le client survit au renouvellement du jeton, lit le jeton courant, et change avec l'utilisateur", async () => {
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({}));
+  const auth = (username: string, token: string): AuthState => ({
+    ...authState,
+    username,
+    getAccessToken: () => token,
+  });
+  const { result, rerender } = renderHook((a: AuthState) => useStableItemClient(a), {
+    initialProps: auth("alice", "t1"),
+  });
+  const first = result.current;
+  rerender(auth("alice", "t2"));
+  expect(result.current).toBe(first);
+  await result.current.getMe();
+  const init = fetchMock.mock.calls[0][1];
+  expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer t2");
+  rerender(auth("bob", "t3"));
+  expect(result.current).not.toBe(first);
+  fetchMock.mockRestore();
 });

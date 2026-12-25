@@ -79,6 +79,7 @@ test("affiche le badge avec le compte non-lu", async () => {
   );
   render(<Harness />);
   expect(await screen.findByText("3")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Notifications, non lues : 3" })).toBeInTheDocument();
 });
 
 test(
@@ -303,7 +304,7 @@ test(
     );
     render(<Harness />);
     await userEvent.click(await screen.findByRole("button", { name: "Notifications" }));
-    expect(await screen.findByLabelText("Notifications", { exact: true })).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Notifications/)).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "Préférence de notification" }),
     ).toBeInTheDocument();

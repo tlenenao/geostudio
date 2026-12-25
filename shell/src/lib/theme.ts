@@ -213,6 +213,46 @@ function setTenant(id: string | null, href: string | null): void {
   tenantListeners.forEach((cb) => cb());
 }
 
+// Marque demandée par une page hors AppLayout (publique, intégrée, /apps/:pk) : elle ne vaut que pour
+// la toile de l'app, jamais pour <html>, et n'est pas mémorisée.
+let canvasTenantId: string | null = null;
+
+/** Tenant dont la feuille est disponible pour la toile d'une app. */
+export function canvasTenantLookId(): string | null {
+  return canvasTenantId ?? tenantId;
+}
+
+/** Charge la feuille de la marque pour la toile ; l'appelant la retire au démontage.
+ *  `settled` : feuille chargée ou en échec. */
+export function loadCanvasTenantLook(coreUrl: string, id: string, settled: () => void): () => void {
+  if (!SAFE_TENANT.test(id) || !/^https?:\/\//.test(coreUrl)) {
+    settled();
+    return () => {};
+  }
+  // i18n-ok: chemin de module, pas du français
+  void import("../styles/fonts/plex-sans.css").catch(() => {});
+  let live = true;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.dataset.gsCanvasTenantLook = id;
+  link.href = `${coreUrl.replace(/\/+$/, "")}/v1/looks/tenant-${id}.css`;
+  const set = (value: string | null) => {
+    canvasTenantId = value;
+    tenantListeners.forEach((cb) => cb());
+  };
+  link.addEventListener("load", () => {
+    if (live) set(id);
+    settled();
+  });
+  link.addEventListener("error", settled);
+  document.head.append(link);
+  return () => {
+    live = false;
+    link.remove();
+    if (canvasTenantId === id) set(null);
+  };
+}
+
 /**
  * Charge (ou recharge, `refresh` après un enregistrement) la marque du tenant `id`, servie par le
  * cœur à `coreUrl` (sans /v1). `id` null ou invalide : retire la marque.

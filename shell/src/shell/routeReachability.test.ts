@@ -21,6 +21,7 @@ const ROUTES_FILE = join(__dirname, "routes.tsx");
 // taire ce test sans avoir vérifié qu'elle est vraiment deep-link-only.
 const DEEP_LINK_ONLY_ROUTES = new Set<string>([
   "/", // racine : atteinte par tout <Link to="/">, trop générique pour un grep utile
+  "*", // page introuvable
   "/login",
   "/logout",
   "/embed/:token",

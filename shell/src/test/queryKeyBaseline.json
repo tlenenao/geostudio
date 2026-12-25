@@ -28,7 +28,6 @@
   "src/pages/EmbedPage.tsx": 1,
   "src/pages/ItemDetailPage.tsx": 2,
   "src/pages/PublicCatalogPage.tsx": 1,
-  "src/pages/PublicItemPage.tsx": 2,
   "src/pages/SitePublicPage.tsx": 2,
   "src/shell/PublishDialog.tsx": 2
 }

@@ -6,6 +6,7 @@ import {
   loadAppRuntime,
   loadDatasetEdit,
   loadItemDetail,
+  loadPublicItem,
 } from "./routePreload";
 import { lazy, Suspense } from "react";
 import {
@@ -29,6 +30,7 @@ import { t } from "../i18n";
 import { useOpenItem } from "./useOpenItem";
 import { resolvePipelineEditorPath } from "./resolvePipelineEditorPath";
 import { useItemClient } from "../api/ItemClientProvider";
+import { useActiveExtensions, usePublicItem } from "../api/hooks";
 import { AppErrorFallback } from "../AppErrorBoundary";
 import { RouteTitle } from "./RouteTitle";
 import type { CatalogTabId } from "../pages/catalog/CatalogTabs";
@@ -47,6 +49,9 @@ const AccessibilityStatementPage = lazy(() =>
   import("../pages/AccessibilityStatementPage").then((m) => ({
     default: m.AccessibilityStatementPage,
   })),
+);
+const PublicNotFound = lazy(() =>
+  import("../pages/PublicNotFound").then((m) => ({ default: m.PublicNotFound })),
 );
 const PublicCatalogPage = lazy(() =>
   import("../pages/PublicCatalogPage").then((m) => ({ default: m.PublicCatalogPage })),
@@ -69,9 +74,7 @@ const AppRuntimePage = lazy(() => loadAppRuntime().then((m) => ({ default: m.App
 const SitePublicPage = lazy(() =>
   import("../pages/SitePublicPage").then((m) => ({ default: m.SitePublicPage })),
 );
-const PublicItemPage = lazy(() =>
-  import("../pages/PublicItemPage").then((m) => ({ default: m.PublicItemPage })),
-);
+const PublicItemPage = lazy(() => loadPublicItem().then((m) => ({ default: m.PublicItemPage })));
 const DatasetPage = lazy(() =>
   import("../pages/DatasetPage").then((m) => ({ default: m.DatasetPage })),
 );
@@ -269,7 +272,15 @@ function SitePublicRoute() {
 
 function PublicItemRoute() {
   const { pk } = useParams();
-  return <PublicItemPage pk={pk!} />;
+  // Données demandées pendant que le code de la page se télécharge ; elle les relit du cache.
+  // La frontière est ici : suspendue plus haut, la route ne lancerait ses requêtes qu'après.
+  usePublicItem(pk!);
+  useActiveExtensions();
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <PublicItemPage pk={pk!} />
+    </Suspense>
+  );
 }
 
 function DatasetRoute() {
@@ -487,6 +498,8 @@ function routeElements() {
       <Route path="/public" element={<PublicCatalogPage />} />
       <Route path="/public/items/:pk" element={<PublicItemRoute />} />
       <Route path="/public/datasets/:collectionId" element={<DatasetRoute />} />
+      {/* Sans elle, une URL inconnue tombait dans l'errorElement (« Une erreur est survenue »). */}
+      <Route path="*" element={<PublicNotFound />} />
     </>
   );
 }

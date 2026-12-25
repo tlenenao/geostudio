@@ -191,7 +191,7 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "desktop.unsupported": "Not available in desktop mode.",
   "icon.unknown": "Unknown Lucide icon: {name}",
   "publicPage.notFound": "Page not found.",
-  "publicPage.notFoundHeading": "Public page",
+  "publicPage.notFoundHeading": "Page not found",
   "publicCatalog.title": "Public catalog",
   "publicCatalog.description": "Published maps, apps, sites and datasets.",
   "publicCatalog.typeLabel": "Type",

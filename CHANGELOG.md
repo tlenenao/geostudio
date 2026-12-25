@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cluster counts and sketch text are drawn with local fonts, and now also appear on the blank basemap.
 - **Accounts deleted in Keycloak**: a daily sweep now disables every deleted account, not only those holding an API
   key, share link or webhook. The sync secret stays empty when `CORE_OIDC_JWKS_URL` points to an external provider.
+- **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
+- **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their
+  description behind a shorter label (WCAG 2.5.3).
+- **Live indicators**: a live event now also refreshes exact indicators and dataset-backed widgets.
+- **Public app page**: the item, its configuration and the extension list are requested together, while the page code
+  downloads (local throttled LCP 3.5 s to 3.0 s).
 - **Stale widgets after data entry**: saving, deleting or restoring a record from a form, or syncing offline entries,
   now also refreshes server-paged tables, exact indicators, period comparisons, sparklines and filter options. Only
   the raw source was reloaded. Comparisons also follow the source's refresh interval and live updates.

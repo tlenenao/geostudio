@@ -7,7 +7,7 @@ import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { AppRenderer } from "../builder/AppRenderer";
 import { LiveDomDocument } from "../renderers/LiveDomDocument";
-import { useVisitorTenantLook } from "../builder/theme";
+import { useCanvasTenantLook } from "../builder/theme";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
 import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExampleWidgets } from "../builder/examples";
@@ -57,7 +57,7 @@ function EmbedApp({ token, ...app }: EmbedAppProps & { token: string }) {
 
 function EmbedAppRenderer({ itemId, title, tenantId }: EmbedAppProps) {
   const query = useAppConfig(itemId, { mode: "runtime" });
-  useVisitorTenantLook(query.data?.look, tenantId);
+  useCanvasTenantLook(query.data?.look, tenantId);
   // AUD-107 : widgets d'extension enregistrés avant le rendu (client sans jeton, lien de partage).
   const extensionsReady = useRegisterExtensions();
   if (!extensionsReady || query.isLoading) {
