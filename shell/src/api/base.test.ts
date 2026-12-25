@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { anySignal, createBase, fetchWithTimeout, requestBlob } from "./base";
 import { CoreUnreachableError } from "./CoreUnreachableError";
 import { ApiError } from "./ApiError";
+import { ANALYTICS_TIMEOUT_MS } from "./timeouts";
 import { createAppsMethods } from "./domains/apps";
 
 describe("createBase — connectivité (SP-B7)", () => {
@@ -319,6 +320,13 @@ describe("timeouts longs et abandon pendant la lecture du corps (revue finale Va
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("requestBlob accorde à un export d'agrégat le délai des agrégats (REV-427)", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    vi.stubGlobal("fetch", async () => new Response("a,b", { status: 200 }));
+    await requestBlob("http://core.test", () => undefined, "POST", "/collections/c/export", {});
+    expect(timeout).toHaveBeenCalledWith(ANALYTICS_TIMEOUT_MS);
   });
 
   it("copilotTurn ne coupe pas un tour de 20s (le cœur accorde 30s)", async () => {

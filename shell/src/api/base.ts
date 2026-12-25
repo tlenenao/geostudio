@@ -14,6 +14,7 @@ import type {
 import { CoreUnreachableError } from "./CoreUnreachableError";
 import { parseProblem } from "./ApiError";
 import { getLocale } from "../i18n";
+import { ANALYTICS_TIMEOUT_MS } from "./timeouts";
 
 // SP-B7 : borne toute requête cœur à 15s et convertit un fetch qui rejette
 // (réseau coupé, timeout, DNS, etc.) en CoreUnreachableError — distingué
@@ -301,11 +302,12 @@ export async function requestBlob(
     if (tok) headers.Authorization = `Bearer ${tok}`;
     else if (shareToken) headers["X-Share-Link-Token"] = shareToken;
     if (b !== undefined) headers["Content-Type"] = "application/json";
-    return fetchWithTimeout(`${coreUrl}${p}`, {
-      method: m,
-      headers,
-      body: b !== undefined ? JSON.stringify(b) : undefined,
-    });
+    // Un export d'agrégat calcule (et diffuse) jusqu'à la borne serveur des agrégats (REV-427).
+    return fetchWithTimeout(
+      `${coreUrl}${p}`,
+      { method: m, headers, body: b !== undefined ? JSON.stringify(b) : undefined },
+      ANALYTICS_TIMEOUT_MS,
+    );
   };
   let res = await send(token);
   let activeToken = token;
