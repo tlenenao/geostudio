@@ -190,6 +190,11 @@ role_password_lines() {
   for var in $ROLE_PASSWORD_VARS; do printf '%s=%s\n' "$var" "$(random_secret)"; done
 }
 
+# Le JWKS du cœur vient-il du Keycloak de la stack ? (vide = défaut du compose = oui)
+uses_bundled_keycloak() {
+  case "$(env_value CORE_OIDC_JWKS_URL)" in "" | http://keycloak:8080/*) return 0 ;; *) return 1 ;; esac
+}
+
 # Génère les secrets absents de .env, sans toucher à une valeur déjà posée (install.sh ET
 # upgrade.sh : une instance antérieure à la v0.4 n'a pas les mots de passe des rôles, et db-init
 # sort en erreur sans eux). Secrets HMAC des jetons : un .env antérieur à bootstrap-env.sh les a
@@ -200,6 +205,8 @@ ensure_generated_secrets() {
   for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET CORE_IDENTITY_SYNC_CLIENT_SECRET KC_AUTOMATION_CLIENT_SECRET \
     GRAFANA_ADMIN_PASSWORD $ROLE_PASSWORD_VARS; do
     value="$(env_value "$var")"
+    # REV-462 : IdP externe = pas de client de synchro à créer ; vide reste vide (synchro coupée).
+    [ "$var" = CORE_IDENTITY_SYNC_CLIENT_SECRET ] && ! uses_bundled_keycloak && continue
     case "$ROLE_PASSWORD_VARS" in *"$var"*) case "${value,,}" in *changezmoi*) value="" ;; esac ;; esac
     if [ -z "$value" ]; then
       set_env_var "$var" "$(random_secret)"
@@ -562,7 +569,8 @@ ensure_mfa_role_and_amr() { # S05/REV-419 : OTP imposé par rôle, et `amr` lu p
 
 ensure_identity_sync_client() { # SEC-05 : lecture de l'état des comptes par le cœur (view-users seul).
   local kc="$1" secret client_id
-  secret="$(grep '^CORE_IDENTITY_SYNC_CLIENT_SECRET=' .env | cut -d= -f2-)"
+  secret="$(env_value CORE_IDENTITY_SYNC_CLIENT_SECRET)"
+  [ -n "$secret" ] || return 0 # REV-462 : synchro coupée (IdP externe)
   client_id="$($COMPOSE exec -T keycloak "$kc" get clients -r geostudio -q clientId=geostudio-identity-sync \
     --fields id 2>/dev/null | jq -r '.[0].id // empty')"
   if [ -z "$client_id" ]; then

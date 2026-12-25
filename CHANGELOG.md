@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   imported collections are analyzed at creation.
 - **Cold install**: `scripts/install.sh` now creates `.env` and its generated secrets before reading the Compose
   configuration. On a blank machine, v0.6.1 stopped on the mandatory per-service MinIO passwords.
+- **Map text without third-party fonts**: raster basemaps no longer fetch glyphs from `demotiles.maplibre.org`; labels,
+  cluster counts and sketch text are drawn with local fonts, and now also appear on the blank basemap.
+- **Accounts deleted in Keycloak**: a daily sweep now disables every deleted account, not only those holding an API
+  key, share link or webhook. The sync secret stays empty when `CORE_OIDC_JWKS_URL` points to an external provider.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
   export. Since Keycloak 26.8.4, the export refused a database written by 26.8.2 ("Database not up-to-date").
 
