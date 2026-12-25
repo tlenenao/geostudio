@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import type * as maplibregl from "maplibre-gl";
 import { expect, test, vi } from "vitest";
 import type { MapConfig } from "../api/types";
-import { useLayerDataVersion } from "./useLayerDataVersion";
+import { useLayerDataVersion, withDataVersion } from "./useLayerDataVersion";
 
 test("une nouvelle version relit les couches de collection en place, jamais au montage", () => {
   const sources: Record<string, { setData: unknown; setTiles: unknown }> = {};
@@ -17,13 +17,19 @@ test("une nouvelle version relit les couches de collection en place, jamais au m
       tilesUrl: "http://c/v1/collections/c1/tiles/{z}/{x}/{y}.mvt?bin=hex",
     },
     { id: "ext", kind: "vector", tilesUrl: "https://tuiles.test/{z}/{x}/{y}.pbf" },
+    { id: "heat", kind: "deck", dataUrl: "http://c/v1/collections/c1/items?limit=9" },
     { id: "absente", kind: "feature", url: "http://c/x" },
   ] as unknown as MapConfig["layers"];
   const mapRef = { current: map };
   const layersRef = { current: layers };
-  const { rerender } = renderHook(({ v }) => useLayerDataVersion(mapRef, layersRef, v), {
-    initialProps: { v: 0 },
-  });
+  const syncDeck = vi.fn();
+  const { rerender } = renderHook(
+    ({ v }) => {
+      layersRef.current = withDataVersion(layers, v);
+      useLayerDataVersion(mapRef, layersRef, v, syncDeck);
+    },
+    { initialProps: { v: 0 } },
+  );
   expect(sources.f.setData).not.toHaveBeenCalled();
   rerender({ v: 7 });
   expect(sources.f.setData).toHaveBeenCalledExactlyOnceWith("http://c/v1/collections/c1/items");
@@ -31,4 +37,8 @@ test("une nouvelle version relit les couches de collection en place, jamais au m
     "http://c/v1/collections/c1/tiles/{z}/{x}/{y}.mvt?bin=hex&_v=7",
   ]);
   expect(sources.ext.setTiles).not.toHaveBeenCalled();
+  expect(syncDeck).toHaveBeenCalledExactlyOnceWith(map);
+  expect(layersRef.current.find((l) => l.id === "heat")).toMatchObject({
+    dataUrl: "http://c/v1/collections/c1/items?limit=9#v=7",
+  });
 });

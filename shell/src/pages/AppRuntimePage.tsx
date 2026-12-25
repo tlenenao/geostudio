@@ -5,6 +5,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { legendLayersOf } from "../builder/widgets/mapWidgetConfig";
 import { AppRenderer } from "../builder/AppRenderer";
+import { WidgetErrorBoundary } from "../builder/WidgetErrorBoundary";
 import { LiveDomDocument } from "../renderers/LiveDomDocument";
 import { EXTENT_DEBOUNCE_MS, type AnalyticsContextState } from "../builder/AnalyticsContext";
 import { getPageLayout, getPages } from "../builder/pages";
@@ -93,6 +94,8 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   const exportEnabled = instanceQuery.data?.exportEnabled === true;
   const copilotEnabled = instanceQuery.data?.copilotEnabled === true;
   const [askOpen, setAskOpen] = useState(false);
+  // Monté à la première ouverture : rien à charger pour qui ne pose pas de question.
+  const [askUsed, setAskUsed] = useState(false);
 
   const extensionsRegistered = useRegisterExtensions();
 
@@ -290,7 +293,14 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
       ) : (
         <RuntimeHeader
           title={itemQuery.data?.title ?? ""}
-          onAsk={copilotEnabled ? () => setAskOpen(true) : undefined}
+          onAsk={
+            copilotEnabled
+              ? () => {
+                  setAskUsed(true);
+                  setAskOpen(true);
+                }
+              : undefined
+          }
         />
       )}
       {showActionBar && (
@@ -330,15 +340,17 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
           legend={legendLayers.length > 0 ? <PrintLayerTitles titles={legendLayers} /> : undefined}
         />
       )}
-      {copilotEnabled && (
-        <Suspense fallback={null}>
-          <ReaderCopilotDrawer
-            open={askOpen}
-            onOpenChange={setAskOpen}
-            itemId={pk}
-            config={query.data}
-          />
-        </Suspense>
+      {copilotEnabled && askUsed && (
+        <WidgetErrorBoundary>
+          <Suspense fallback={null}>
+            <ReaderCopilotDrawer
+              open={askOpen}
+              onOpenChange={setAskOpen}
+              itemId={pk}
+              config={query.data}
+            />
+          </Suspense>
+        </WidgetErrorBoundary>
       )}
       <Dialog
         open={saveDialogOpen}

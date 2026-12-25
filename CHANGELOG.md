@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cluster counts and sketch text are drawn with local fonts, and now also appear on the blank basemap.
 - **Accounts deleted in Keycloak**: a daily sweep now disables every deleted account, not only those holding an API
   key, share link or webhook. The sync secret stays empty when `CORE_OIDC_JWKS_URL` points to an external provider.
+- **Existing organization brands**: the contrast check now covers more colour pairs, but only when a brand is saved. A
+  brand stored by an earlier version keeps being served and can still be edited.
+- **Failed downloads of a page part**: the app copilot and a widget's settings panel no longer take the whole page down.
 - **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
 - **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their
   description behind a shorter label (WCAG 2.5.3).

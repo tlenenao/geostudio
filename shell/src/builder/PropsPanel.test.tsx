@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { registerWidget, _resetRegistry } from "./registry";
 import { registerBuiltinWidgets } from "./widgets";
@@ -167,4 +167,32 @@ test("REV-183 : bouton Générer (chargé à la demande) avec generateItemId", a
   );
   // visibleWhen + liaisons dynamiques (REV-183)
   expect(await screen.findAllByText("Générer")).toHaveLength(2);
+});
+
+test("un panneau dont le code ne se charge pas n'emporte pas l'éditeur", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const Broken = lazy(() => Promise.reject(new Error("chunk")));
+  registerWidget({
+    type: "casse",
+    label: "Cassé",
+    defaultProps: {},
+    defaultSize: { w: 1, h: 1 },
+    PropsPanel: () => (
+      <Suspense fallback={null}>
+        <Broken />
+      </Suspense>
+    ),
+    Component: () => null,
+  });
+  render(
+    <PropsPanel
+      item={{ ...item, id: "c", widget: "casse" }}
+      dataSources={[]}
+      onChange={vi.fn()}
+      onVisibleWhenChange={vi.fn()}
+    />,
+    { wrapper },
+  );
+  expect(await screen.findByText(t("widgetHost.crashedFallback"))).toBeInTheDocument();
+  expect(screen.getByLabelText(t("propsPanel.visibleWhenAria"))).toBeInTheDocument();
 });

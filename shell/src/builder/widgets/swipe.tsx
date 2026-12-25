@@ -12,6 +12,7 @@ import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 import { Slider } from "../../ui/kit/Slider";
+import { useMapDataVersion } from "./useMapDataVersion";
 
 const MapView = lazy(() => import("../../map/MapView").then((m) => ({ default: m.MapView })));
 
@@ -59,6 +60,7 @@ export function registerSwipeWidget(): void {
       const left = useRef<MapViewHandle>(null);
       const right = useRef<MapViewHandle>(null);
       const lastView = useRef<View | null>(null);
+      const dataVersion = useMapDataVersion("swipe");
 
       const base: Omit<MapConfig, "basemap" | "layers"> = {
         view: {
@@ -113,6 +115,7 @@ export function registerSwipeWidget(): void {
               <MapView
                 ref={right}
                 config={rightConfig}
+                dataVersion={dataVersion}
                 onViewChange={follow(left)}
                 hideLegend
                 {...common}

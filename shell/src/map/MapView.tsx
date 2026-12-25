@@ -24,7 +24,7 @@ import { MapLegend } from "./MapLegend";
 import { MapPopup } from "./MapPopup";
 import { useMapPopup } from "./useMapPopup";
 import type { ExprContext } from "../builder/expr";
-import { useLayerDataVersion } from "./useLayerDataVersion";
+import { useLayerDataVersion, withDataVersion } from "./useLayerDataVersion";
 import { resolvePopupContent } from "./popupContent";
 import { clearViewport, publishViewport } from "./viewportTiles";
 import { t } from "../i18n";
@@ -255,7 +255,7 @@ export const MapView = forwardRef<
     themeColorsRef.current = themeColors;
   }, [themeColors]);
   useEffect(() => {
-    layersRef.current = config.layers;
+    layersRef.current = withDataVersion(config.layers, dataVersion);
   });
   const timeRangeRef = useRef(timeRange);
   const timeBaseFiltersRef = useRef<Map<string, FilterSpecification | undefined>>(new Map());
@@ -560,7 +560,7 @@ export const MapView = forwardRef<
     syncDeck(map);
   }, [layersKey, handlePopup, syncDeck]);
 
-  useLayerDataVersion(mapRef, layersRef, dataVersion);
+  useLayerDataVersion(mapRef, layersRef, dataVersion, syncDeck);
 
   // REV-285 (e) : bascule clair/sombre -> setPaintProperty en place (ni carte,
   // ni sources, ni couches recréées). Une couleur fixée par la symbologie ou

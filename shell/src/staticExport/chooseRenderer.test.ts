@@ -179,6 +179,8 @@ describe("chooseLiveRenderer (P07 : intégration légère et rapports)", () => {
     const c = config(SUBSET);
     c.dataSources[0] = { ...c.dataSources[0], refreshSeconds: 30 };
     expect(chooseLiveRenderer(c)).toBe("react");
+    c.dataSources[0] = { ...c.dataSources[0], refreshSeconds: undefined, live: true };
+    expect(chooseLiveRenderer(c)).toBe("react");
     const lake = { s: { ...state(2), lake: { pending: true } } };
     expect(chooseLiveRenderer(config(SUBSET), lake)).toBe("react");
   });

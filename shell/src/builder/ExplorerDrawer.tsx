@@ -14,6 +14,7 @@ import { defaultBasemapStyle } from "../map/basemaps";
 import { useExternalBasemapsEnabled } from "../map/useBasemaps";
 import "../i18n/domains/widgets";
 import { qk } from "../api/queryKeys";
+import { useMapDataVersion } from "./widgets/useMapDataVersion";
 
 const MapView = lazy(() => import("../map/MapView").then((m) => ({ default: m.MapView })));
 const EXPLORER_LIMIT = 200;
@@ -53,6 +54,7 @@ export function ExplorerDrawer() {
     enabled: Boolean(target),
   });
   const dataset = datasetQuery.data;
+  const dataVersion = useMapDataVersion(target?.datasetId ?? "");
 
   const source: DataSource | null = target
     ? {
@@ -136,6 +138,7 @@ export function ExplorerDrawer() {
           <MapView
             ref={mapHandle}
             config={mapConfig}
+            dataVersion={dataVersion}
             getAuthToken={client.getAuthToken}
             getCoreUrl={client.getCoreUrl}
             loadCustomIcon={(iconId) => client.fetchMapIconBlob(iconId)}

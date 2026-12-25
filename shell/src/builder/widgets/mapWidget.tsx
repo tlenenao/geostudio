@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { qk } from "../../api/queryKeys";
 import { registerWidget } from "../registry";
 import { useBusAction } from "../ActionBusContext";
 import { useAnalyticsContext, useSetCrossFilter, useSetExtent } from "../AnalyticsContext";
@@ -29,6 +27,7 @@ import { DataError } from "./DataError";
 import type { MapLayer } from "../../api/types";
 import { trackExportTask } from "../../shell/exportReady";
 import { SampleBadge } from "./SampleBadge";
+import { useMapDataVersion } from "./useMapDataVersion";
 import "../../i18n/domains/widgets";
 import { LoadingState } from "../../ui/kit/LoadingState";
 
@@ -124,14 +123,7 @@ export function registerMapWidget(): void {
       // D13 : carte référencée (hooks avant tout retour anticipé).
       const mapItemId =
         typeof props.mapItemId === "string" && props.mapItemId ? props.mapItemId : null;
-      // REV-603 : ne se relit que sur invalidation (écriture, événement en direct) ; sa valeur
-      // date alors les données et la carte recharge ses sources.
-      const dataVersion = useQuery({
-        queryKey: qk.mapDataVersion(dataSourceId),
-        queryFn: () => Date.now(),
-        initialData: 0,
-        staleTime: Infinity,
-      }).data;
+      const dataVersion = useMapDataVersion(dataSourceId, ctx.data?.resolvedSource);
       const mapItem = useMapConfig(mapItemId ?? "", { enabled: mapItemId !== null });
       // Revue finale Vague C (point 6) : le cadrage automatique (D18, Vague
       // A) écrasait systématiquement le centre/zoom par défaut choisi par
