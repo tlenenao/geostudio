@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { psql } from "../j02/helpers";
+import { psql, resetBudget } from "../j02/helpers";
 import { CORE_URL, passwordGrant, type PersonaName } from "../_fixtures/env";
 
 const KC = process.env.KC_URL ?? "http://localhost:8180";
@@ -36,6 +36,7 @@ export async function apiFor(persona: PersonaName): Promise<Api> {
     body?: unknown,
     headers: Record<string, string> = {},
   ) => {
+    if (path === "/v1/collections/empty") resetBudget("collections_empty");
     const doFetch = () =>
       fetch(`${CORE_URL}${path}`, {
         method,

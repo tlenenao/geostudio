@@ -92,10 +92,7 @@ test.describe("j04 App Builder — édition", () => {
     const s = await getSeed();
     await openBuilder(page, s.emptyApp);
     await page.getByRole("button", { name: "Texte", exact: true }).click();
-    await page
-      .getByRole("link", { name: /Catalogue/ })
-      .first()
-      .click();
+    await page.getByRole("link", { name: "Accueil" }).first().click();
     await expect(
       page.getByRole("alertdialog", { name: /Modifications non enregistrées/ }),
     ).toBeVisible();
@@ -121,10 +118,7 @@ test.describe("j04 App Builder — édition", () => {
     );
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await putDone;
-    await page
-      .getByRole("link", { name: /Catalogue/ })
-      .first()
-      .click();
+    await page.getByRole("link", { name: "Accueil" }).first().click();
     await expect(page).not.toHaveURL(/\/edit/);
     await expect(
       page.getByRole("alertdialog", { name: /Modifications non enregistrées/ }),

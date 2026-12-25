@@ -48,13 +48,13 @@ test.describe("structure des pages (creator)", () => {
     const missing: string[] = [];
     for (const r of [
       "/",
-      "/bookmarks",
+      "/?tab=views",
       `/maps/${seed.mapId}`,
       `/datasets/${seed.datasetId}/edit`,
       "/pipelines/new/visual",
       "/reports/new",
       "/pipelines/new",
-      "/reports",
+      "/?tab=reports",
     ]) {
       await go(s.page, r);
       if ((await s.page.locator("h1").count()) === 0) missing.push(r);
@@ -65,7 +65,7 @@ test.describe("structure des pages (creator)", () => {
   test("t01-004 : le titre du document change à chaque route", async () => {
     // Finding t01-004 : document.title reste « GeoStudio » partout (WCAG 2.4.2).
     const titles = new Set<string>();
-    for (const r of ["/", "/bookmarks", "/settings", "/tasks"]) {
+    for (const r of ["/", "/create", "/settings", "/activity"]) {
       await go(s.page, r);
       titles.add(await s.page.title());
     }

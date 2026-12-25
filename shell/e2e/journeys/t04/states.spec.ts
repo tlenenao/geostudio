@@ -18,7 +18,7 @@ const ADMIN_LISTS = [
   "/admin/users",
   "/admin/collections",
   "/admin/harvest",
-  "/tasks",
+  "/activity",
 ];
 
 test.describe("états d'erreur (le cœur répond 500 aux lectures)", () => {
@@ -43,7 +43,7 @@ test.describe("états d'erreur (le cœur répond 500 aux lectures)", () => {
       await go(creator.page, p);
       items[p] = await stateSnap(creator.page);
     }
-    await go(creator.page, "/bookmarks");
+    await go(creator.page, "/?tab=views");
     catalog = await stateSnap(creator.page);
     await creator.ctx.close();
 

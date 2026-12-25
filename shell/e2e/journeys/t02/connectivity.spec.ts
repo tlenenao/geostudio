@@ -40,7 +40,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("une lecture qui échoue par coupure réseau affiche la bannière et l'erreur de liste", async () => {
     let cut = true;
     await cutReads(s.page, () => cut);
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     await expect(s.page.getByRole("alert").filter({ hasText: LIST_ERROR })).toBeVisible();
     cut = false;
@@ -49,7 +49,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("« Réessayer » après retour du cœur recharge la liste et fait disparaître la bannière", async () => {
     let cut = true;
     await cutReads(s.page, () => cut);
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     cut = false;
     await s.page.getByRole("button", { name: /Réessayer/ }).click();
@@ -62,7 +62,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
     await s.page.clock.install();
     let cut = true;
     await cutReads(s.page, () => cut);
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     cut = false;
     // Horloge simulée : le sondage de la bannière (5 s) tourne sans attente réelle.
@@ -74,7 +74,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("t02-012 : la bannière persiste tant que la lecture de la page échoue", async () => {
     await s.page.clock.install();
     await cutReads(s.page, () => true);
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     // Le sondage de notifications (45 s) réussit pendant que la liste reste en erreur.
     await s.page.clock.fastForward(50_000);
@@ -86,7 +86,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("t02-007 : le mode hors ligne du navigateur est signalé à l'utilisateur", async () => {
     await go(s.page, "/");
     await s.ctx.setOffline(true);
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     const text = (await s.page.locator("body").innerText()) + (await alerts(s.page));
     await s.ctx.setOffline(false);
     expect(text).toMatch(/hors ligne|hors-ligne|connexion|réseau/i);
@@ -102,7 +102,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
       }
       return r.continue();
     });
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible({
       timeout: 40_000,
     });
@@ -126,7 +126,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
       }
       return r.continue();
     });
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     expect(await alerts(s.page)).toMatch(/session|reconnect|connect(ez|er)-vous|expir/i);
   });
 });

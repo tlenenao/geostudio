@@ -117,7 +117,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await session(browser, "admin");
-    await go(page, "/tasks");
+    await go(page, "/activity");
     expect(await seriousViolations(page)).toEqual([]);
     await expect(page.getByRole("heading", { name: "Usage de la plateforme" })).toBeVisible();
     const th = page.getByRole("columnheader", { name: "Action" });

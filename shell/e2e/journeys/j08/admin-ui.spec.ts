@@ -2,7 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { instanceFlag, stamp } from "../_fixtures/env";
 import { openAs } from "../j06/helpers";
-import { apiFor, makeUser, openAsUser, psql, spaGoto, type Api } from "./helpers";
+import { apiFor, makeUser, psql, spaGoto, type Api } from "./helpers";
 
 // SEC-09 : `integrity` obligatoire à l'enregistrement. Le module n'est jamais chargé (URL fictive) :
 // une empreinte sha384 au bon format (48 octets) suffit, le cœur ne télécharge rien.
@@ -25,19 +25,23 @@ async function go(page: Page, path: string): Promise<void> {
 }
 
 test.describe("j08 SettingsNav et droits d'accès", () => {
-  test("l'Administrateur prédéfini voit Général + 7 destinations ; l'infrastructure affiche l'usage sans limite", async ({
+  test("l'Administrateur prédéfini voit toutes les destinations ; l'infrastructure affiche l'usage sans limite", async ({
     page,
   }) => {
     await openAs(page, "admin");
     await go(page, "/settings");
     await expect(navLinks(page)).toHaveText([
       "Général →",
+      "Activité →",
       "Extensions →",
       "Outils d'infrastructure →",
+      "IA et consommation →",
+      "Marque de l'organisation",
       "Rôles et privilèges →",
       "Utilisateurs →",
       "Collections →",
       "Moissonnage →",
+      "Webhooks sortants →",
       // j08-002 : l'anonymisation relève d'admin.users.manage, le lien est donc visible de l'Administrateur.
       "Conformité (RGPD) →",
     ]);
@@ -70,7 +74,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
       "/admin/roles": "Accès réservé à la gestion des rôles.",
       "/admin/compliance": "Accès réservé à la conformité (RGPD).",
       "/admin/extensions": "Accès réservé aux administrateurs.",
-      "/tasks": "Accès réservé — privilège tasks.view requis.",
+      "/activity": "Accès réservé — privilège tasks.view requis.",
     };
     for (const [path, message] of Object.entries(denied)) {
       await go(page, path);
@@ -181,6 +185,11 @@ test.describe("j08 rôles — UI", () => {
 });
 
 test.describe("j08 conformité — UI", () => {
+  let adminRole = "";
+  test.afterEach(() => {
+    if (adminRole) psql(`UPDATE users SET role_id='${adminRole}' WHERE username='audit-admin'`);
+  });
+
   test("titulaire de compliance.manage : anonymise par identifiant, erreur sur id inconnu, purge verrouillée par le slug", async ({
     page,
   }) => {
@@ -190,16 +199,17 @@ test.describe("j08 conformité — UI", () => {
         privileges: ["admin.users.manage"],
       })
     ).body;
-    const officer = await makeUser(`${tag}-dpo`);
-    await admin.send("PATCH", `/v1/users/${officer.id}`, { roleId: role.id });
-    // Plafond « ≤ mes privilèges » (P12) : l'Administrateur ne détient pas compliance.manage et ne peut
-    // ni l'accorder ni affecter un rôle qui le contient ; on élargit le rôle en base après l'affectation.
+    const victim = await makeUser(`${tag}-victim-ui`);
+    // Plafond « ≤ mes privilèges » (P12) : aucun compte de l'API ne peut accorder compliance.manage,
+    // on élargit le rôle en base. S05 : ce privilège exige un second facteur, que seul audit-admin
+    // possède ; il porte donc ce rôle le temps du test.
     psql(
       `UPDATE roles SET privileges='["compliance.manage","admin.users.manage"]' WHERE id='${role.id}'`,
     );
-    const victim = await makeUser(`${tag}-victim-ui`);
+    adminRole = psql("SELECT role_id FROM users WHERE username='audit-admin'").trim();
+    psql(`UPDATE users SET role_id='${role.id}' WHERE username='audit-admin'`);
 
-    await openAsUser(page, officer.username);
+    await openAs(page, "admin");
     await go(page, "/admin/compliance");
     await expect(page.getByRole("heading", { name: "Conformité (RGPD)" })).toBeVisible();
     const id = page.getByLabel(/Identifiant de l'utilisateur/);
@@ -240,7 +250,7 @@ test.describe("j08 tâches et extensions — UI", () => {
     page,
   }) => {
     await openAs(page, "analyst");
-    await go(page, "/tasks");
+    await go(page, "/activity");
     await expect(page.getByText("Aucune tâche récente.")).toBeVisible();
     await expect(page.getByText("Usage de la plateforme")).toHaveCount(0);
   });
@@ -254,7 +264,7 @@ test.describe("j08 tâches et extensions — UI", () => {
       `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${tag}-ui','{}',now())`,
     );
     await openAs(page, "admin");
-    await go(page, "/tasks");
+    await go(page, "/activity");
     await expect(page.getByText("Usage de la plateforme")).toBeVisible();
     // La ligne insérée ci-dessus (identifiée par son object_id unique), pas n'importe quelle ligne
     // de cet acteur.

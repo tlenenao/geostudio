@@ -44,6 +44,7 @@ test.describe("j02 lecteur — API : visibilité et droits", () => {
       write: false,
       delete: false,
       share: false,
+      publish: false,
     });
     expect((await r.get(`/v1/configs/by-item/${s.sharedMap}`)).status).toBe(200);
     const feats = await r.get(`/v1/collections/${s.sharedCol}/items`);

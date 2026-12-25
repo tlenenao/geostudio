@@ -29,7 +29,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
   });
 
   test("le compteur du catalogue s'accorde au singulier (1 élément) et le filtre vide propose de réinitialiser", async () => {
-    await go(s.page, "/bookmarks");
+    await go(s.page, "/?tab=views");
     const text = await s.page.locator("body").innerText();
     expect(text).toMatch(/\b\d+ éléments?\b/);
     expect(text).not.toMatch(/\b1 éléments/);
@@ -92,14 +92,14 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-014 : « 0 éléments » (le français ne met au pluriel qu'à partir de 2).
   test("t04-014 : le compteur du catalogue s'accorde « 0 élément »", async () => {
-    await go(s.page, "/reports");
+    await go(s.page, "/?tab=reports");
     expect(await s.page.locator("body").innerText()).not.toMatch(/\b0 éléments/);
   });
 
   // Finding t04-015 : l'état vide d'une famille (Rapports) invite à créer « votre première carte, appli
   // ou jeu de données » et affiche en plus « 0 élément(s) » + pagination.
   test("t04-015 : l'état vide de la page Rapports parle de rapports", async () => {
-    await go(s.page, "/reports");
+    await go(s.page, "/?tab=reports");
     const body = await s.page.locator("body").innerText();
     expect(body).toMatch(/rapport/i);
     expect(body).not.toMatch(/Créez votre première carte/);
@@ -235,7 +235,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-022 : « Dataset » / « jeu de données » / « Jeu de données partagé » / « App » / « Application » / « appli ».
   test("t04-022 : un seul terme désigne un jeu de données dans l'interface", async () => {
-    await go(s.page, "/reports");
+    await go(s.page, "/?tab=reports");
     const empty = await s.page.locator("body").innerText();
     const usesFrench = /jeu de données/i.test(empty);
     await s.page.getByRole("button", { name: "Nouveau" }).first().click();

@@ -110,7 +110,7 @@ test.describe("cohérence des titres de page (admin)", () => {
     for (const p of [
       "/admin/users",
       "/settings",
-      "/tasks",
+      "/activity",
       "/pipelines/new/visual",
       `/items/${appPk}`,
     ]) {
@@ -122,7 +122,7 @@ test.describe("cohérence des titres de page (admin)", () => {
   // Finding t04-020 : /tasks liste des identifiants hexadécimaux bruts (« item/75f41b05… — 2 », noms d'utilisateur
   // techniques) et cite « audit_log », un nom de table, dans le texte d'aide.
   test("t04-020 : la page Tâches n'expose ni identifiants bruts ni nom de table", async () => {
-    await go(s.page, "/tasks");
+    await go(s.page, "/activity");
     const text = await s.page.locator("body").innerText();
     expect(text).not.toMatch(/[0-9a-f]{32}/);
     expect(text).not.toMatch(/audit_log/);

@@ -17,7 +17,12 @@ const APP_CFG = {
 async function raw(
   method: string,
   path: string,
-  init: { auth?: string; body?: string; headers?: Record<string, string> } = {},
+  init: {
+    auth?: string;
+    body?: string;
+    headers?: Record<string, string>;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<{ status: number; ct: string; retryAfter: string | null; body: any }> {
   const r = await fetch(`${CORE_URL}${path}`, {
     method,
@@ -27,6 +32,7 @@ async function raw(
       ...init.headers,
     },
     body: init.body,
+    signal: init.signal,
   });
   const text = await r.text();
   let body: any = text;
@@ -118,17 +124,27 @@ test.describe("t02 API : 401 / 403 / 404 sur chaque famille", () => {
     const spec = (await (await fetch(`${CORE_URL}/openapi.json`)).json()) as any;
     const tok = await token("admin");
     const bad: string[] = [];
-    let n = 0;
+    const urls: string[] = [];
     for (const [path, ops] of Object.entries<any>(spec.paths)) {
       if (!ops.get || /compliance|logout|\/mcp/.test(path)) continue;
       for (const val of ["nope", "0".repeat(32)]) {
         const url = path.replace(/\{[^}]+\}/g, val);
-        const r = await raw("GET", url, { auth: `Bearer ${tok}` });
-        n++;
-        if (r.status >= 500) bad.push(`${url} -> ${r.status}`);
+        urls.push(url);
       }
     }
-    expect(n).toBeGreaterThan(100);
+    expect(urls.length).toBeGreaterThan(100);
+    // Par lots de 8 ; une route muette plus de 15 s est nommée, au lieu d'user le délai du test.
+    for (let i = 0; i < urls.length; i += 8) {
+      await Promise.all(
+        urls.slice(i, i + 8).map(async (url) => {
+          const r = await raw("GET", url, {
+            auth: `Bearer ${tok}`,
+            signal: AbortSignal.timeout(15_000),
+          }).catch((e: Error) => ({ status: 599, body: e.name }));
+          if (r.status >= 500) bad.push(`${url} -> ${r.status} ${JSON.stringify(r.body)}`);
+        }),
+      );
+    }
     expect(bad).toEqual([]);
   });
 
@@ -161,8 +177,10 @@ test.describe("t02 API : 409, 429 et charges limites", () => {
   });
 
   test("429 : au-delà du budget @audit-flaky, la réponse porte Retry-After et un problem+json", async () => {
-    // Budget « collections_empty » = 5 / 60 s par jeton ; le limiteur passe AVANT l'authentification.
+    // Budget « collections_empty » = 5 / 60 s par utilisateur ; un jeton jamais validé compte sur l'IP
+    // (SEC-07) : une première requête le rattache à son utilisateur.
     const tok = await token("reader");
+    await raw("GET", "/v1/me", { auth: `Bearer ${tok}` });
     const seen: number[] = [];
     let last: Awaited<ReturnType<typeof raw>> | undefined;
     for (let i = 0; i < 7; i++) {

@@ -135,7 +135,7 @@ test.describe("t03 sondages et démontage", () => {
     await loginOidc(page, "creator");
     const cycle = async () => {
       if (withMap) await spaGo(page, `/maps/${pk}`);
-      else await spaGo(page, "/reports");
+      else await spaGo(page, "/?tab=reports");
       await spaGo(page, "/settings");
       await spaGo(page, "/");
     };

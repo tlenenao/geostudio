@@ -101,7 +101,7 @@ test.describe("t03b bundle et écrans pipeline / admin (navigation SPA, cache ch
       "/admin/infrastructure",
       "/admin/harvest",
       "/admin/extensions",
-      "/tasks",
+      "/activity",
       "/analytics/sql",
     ]) {
       const r = await softNav(page, path).catch((e) => {
