@@ -53,6 +53,9 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     const id = page.getByLabel(/^Identifiant de l'utilisateur/);
     await id.focus();
     await page.keyboard.type("identifiant-inconnu");
+    // Confirmation par le nom du compte, avant le bouton.
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("identifiant-inconnu");
     await page.keyboard.press("Tab");
     expect(await focusDesc(page)).toContain("Anonymiser ce compte");
     await page.keyboard.press("Enter");
@@ -80,7 +83,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
         visible: (i.closest("label")?.textContent ?? "").trim(),
       })),
     );
-    expect(rows.length).toBe(2);
+    expect(rows.length).toBe(3);
     for (const r of rows) expect(r.name, r.visible).toContain(r.visible);
     await ctx.close();
   });

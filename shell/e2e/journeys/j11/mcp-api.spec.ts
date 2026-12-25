@@ -169,6 +169,11 @@ test.describe("j11 MCP : permissions de l'utilisateur et parité REST", () => {
       const rest = await (await apiFor(persona)).get(`/v1/collections/${seed.collectionId}/items`);
       const props = (f: any) => Object.keys(f.properties).sort();
       expect(props(r.json.features[0])).toEqual(props(rest.body.features[0]));
+      // Le propriétaire voit ses champs sensibles (unmask_for_owner) ; les autres jamais.
+      if (persona === "creator") {
+        expect(props(r.json.features[0])).toContain("secret");
+        continue;
+      }
       expect(props(r.json.features[0])).not.toContain("secret");
       const f = await mcp.call("query_features", {
         collectionId: seed.collectionId,
@@ -229,7 +234,9 @@ test.describe("j11 MCP : défauts constatés", () => {
     });
     expect(r.isError).toBe(true);
     expect(r.text).not.toContain("unknown CORE_LLM_PROVIDER");
-    expect(r.text.toLowerCase()).toMatch(/indisponible|non configur|unavailable|not configured/);
+    expect(r.text.toLowerCase()).toMatch(
+      /indisponible|(non|pas) configur|unavailable|not configured/,
+    );
   });
 
   // FINDING j11-003 : run_alert_rule commite une évaluation « pending » puis échoue au

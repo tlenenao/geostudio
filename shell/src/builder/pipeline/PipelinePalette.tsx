@@ -119,7 +119,7 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
             onAdd?.(op);
           }}
           // Zone de clic et de glisser étendue à toute la carte, description comprise.
-          className="flex w-full cursor-grab items-start gap-2 rounded text-left text-ink after:absolute after:inset-0"
+          className="flex min-h-6 w-full cursor-grab items-start gap-2 rounded text-left text-ink after:absolute after:inset-0"
         >
           <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-2" />
           <span>

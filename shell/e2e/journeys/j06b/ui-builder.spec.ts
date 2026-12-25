@@ -124,6 +124,7 @@ test.describe("j06b builder de pipeline (UI réelle)", () => {
   // Findings j06b-001 (run depuis l'UI), j06b-014 (recherche sans résultat), j06b-015 (format),
   // j06b-016 (commande webhook affichée) : assertions souples, un seul parcours.
   test("j06b-001 / j06b-014 / j06b-015 / j06b-016 : finitions du builder", async ({ page }) => {
+    test.setTimeout(150_000);
     ensureExportsBucket();
     const seed = await getPlainSeed();
     const creator = await apiFor("creator");
@@ -163,6 +164,6 @@ test.describe("j06b builder de pipeline (UI réelle)", () => {
     await page.getByRole("button", { name: "Exécuter" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /État de l.exécution : Terminé/ }),
-    ).toBeVisible({ timeout: 20_000 });
+    ).toBeVisible({ timeout: 90_000 }); // file partagée avec les autres parcours, cf. waitRun
   });
 });

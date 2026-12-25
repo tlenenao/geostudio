@@ -188,12 +188,12 @@ test.describe("j07 masquage de champ sensible", () => {
         measures: [{ op: "sum", field: "pop" }],
         groupBy: [],
       });
-      expect(agg.status, `${who} agrégat`).toBe(400);
+      expect(agg.status, `${who} agrégat`).toBe(422);
       const grp = await api.send("POST", `/v1/collections/${c}/aggregate`, {
         measures: [{ op: "count" }],
         groupBy: ["pop"],
       });
-      expect(grp.status, `${who} groupBy`).toBe(400);
+      expect(grp.status, `${who} groupBy`).toBe(422);
     }
   });
 

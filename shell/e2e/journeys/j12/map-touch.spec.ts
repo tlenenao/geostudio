@@ -160,8 +160,9 @@ test.describe("j12 carte tactile : mesure et croquis au doigt", () => {
     await openMap(page);
     await page.getByRole("button", { name: "Croquis" }).tap();
     await page.getByRole("button", { name: "Rectangle" }).tap();
-    await page.touchscreen.tap(80, 350);
-    await page.touchscreen.tap(250, 500);
+    // Sous la barre d'outils (qui descend à y ≈ 376 sur 360 px de large).
+    await page.touchscreen.tap(80, 430);
+    await page.touchscreen.tap(250, 560);
     await expect(page.getByText(/1 rectangle/i)).toBeVisible();
   });
 

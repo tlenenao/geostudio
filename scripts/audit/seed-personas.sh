@@ -135,8 +135,9 @@ if [ -z "$(dg_otp authenticationConfig)" ]; then
 fi
 # Un code TOTP ne sert qu'une fois par défaut : parcours (3 workers) et sondes DAST obtiennent
 # plusieurs jetons audit-admin dans la même fenêtre de 30 s. Stack d'audit seulement : le
-# realm livré garde otpPolicyCodeReusable=false.
-$K update realms/geostudio -s otpPolicyCodeReusable=true
+# realm livré garde otpPolicyCodeReusable=false. Fenêtre d'un pas : un code calculé en fin de
+# période arrive après son expiration (realm livré : 0, ASVS V6.5.5).
+$K update realms/geostudio -s otpPolicyCodeReusable=true -s otpPolicyLookAheadWindow=1
 
 ADMIN_SUB=$(sub_of audit-admin); ANALYST_SUB=$(sub_of audit-analyst)
 if [ -z "$ADMIN_SUB" ] || [ -z "$ANALYST_SUB" ]; then

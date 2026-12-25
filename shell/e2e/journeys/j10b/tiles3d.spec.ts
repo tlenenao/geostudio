@@ -91,7 +91,8 @@ test.describe("j10b tileset3d / terrain3d (capacités allumées)", () => {
     expect(await (await get("a.b3dm")).text()).toBe("b3dm-bytes");
     expect((await get("absent.b3dm")).status).toBe(404);
     expect((await get("../../etc/passwd")).status).toBe(404);
-    expect((await get("tileset.json", {})).status).toBe(401);
+    // Lecture anonyme admise sur un tileset publié : un tileset privé est introuvable, pas « 401 ».
+    expect((await get("tileset.json", {})).status).toBe(404);
   });
 
   test("proxy : un lecteur ne voit pas un tileset privé (404) mais le voit une fois publié", async () => {
