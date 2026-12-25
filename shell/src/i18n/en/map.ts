@@ -202,8 +202,6 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapMeasure.shapePolygonPlural": "polygons",
   "mapMeasure.shapeTextSingular": "text",
   "mapMeasure.shapeTextPlural": "texts",
-  "mapMeasure.textLayerUnsupportedWarning":
-    'MapMeasureSketchToolbar: sketch text is not rendered on the map — the basemap style does not declare "glyphs" (text-field requires it). Shapes and measurements are still displayed.',
   "mapMeasure.textPromptMessage": "Marker text:",
   "mapMeasure.textConfirmButton": "Add",
   "mapMeasure.textCancelButton": "Cancel",
@@ -297,8 +295,6 @@ export const mapEn: Record<keyof typeof map, string> = {
 
   "mapView.labelsSkippedNoStyleWarning":
     "MapView: labels skipped for {parentId} — the basemap style is not loaded yet.",
-  "mapView.labelsSkippedNoGlyphsWarning":
-    'MapView: labels skipped for {parentId} — the basemap style does not declare "glyphs" (text-field requires it).',
   "mapView.iconNotLoadedWarning": "MapView: icon {id} not loaded",
   "mapView.localeMapTitle": "Map",
   "mapView.localeToggleAttribution": "Show attribution",

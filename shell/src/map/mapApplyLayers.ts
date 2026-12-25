@@ -478,7 +478,7 @@ export function refreshLabelSources(
     const sourceId = `${layer.id}__labels`;
     const source = map.getSource(sourceId) as { setData?: (d: unknown) => void } | undefined;
     if (!source?.setData) {
-      // Couche d'étiquettes non posée (glyphs absents) : ce n'est PAS une
+      // Couche d'étiquettes non posée (style pas encore chargé) : ce n'est PAS une
       // anomalie ici, addLabelLayer a déjà averti une fois. Ne pas journaliser
       // à chaque `idle`.
       continue;

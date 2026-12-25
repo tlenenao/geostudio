@@ -571,23 +571,6 @@ test("une couche feature interroge sa source GeoJSON sans sourceLayer", async ()
   );
 });
 
-// Le style de MockMap déclare des glyphs par défaut. Pour tester le refus il
-// faut donc une carte dont le style n'en déclare pas AU MOMENT d'appliquer les
-// couches : MapView lit `map.getStyle().glyphs` à chaque `applyLayers`, donc un
-// premier rendu sans étiquette, `map.glyphs = undefined`, puis un rerender avec
-// étiquette suffit.
-test("une carte dont le style ne déclare pas de glyphs ne pose aucune couche d'étiquettes", () => {
-  const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const { rerender } = render(<MapView config={config} />);
-  const map = mapInstances[0];
-  map.glyphs = undefined;
-  rerender(<MapView config={tiled({ geometryKind: "polygon", symbology: labelSymbology })} />);
-  expect(map.getLayer("communes__label")).toBeUndefined();
-  expect(map.getSource("communes__labels")).toBeUndefined();
-  expect(spy).toHaveBeenCalledWith(expect.stringContaining("glyphs"));
-  spy.mockRestore();
-});
-
 test("retirer une couche étiquetée retire sa couche ET sa source d'étiquettes", () => {
   const { rerender } = render(
     <MapView config={tiled({ geometryKind: "polygon", symbology: labelSymbology })} />,
@@ -736,11 +719,9 @@ test("les couches produites par MapView valident contre le vrai style-spec MapLi
   installImageDecodeStub();
   render(<MapView config={{ ...config, layers: [fourEncodingsLayer] }} />);
   const map = mapInstances[0];
-  // Style minimal réel : les sources et le glyphs que les couches exigent
-  // (l'étiquette pose un text-field, qui requiert un endpoint glyphs déclaré).
+  // Style minimal réel : les sources que les couches exigent, sans `glyphs` (REV-546).
   const style = {
     version: 8 as const,
-    glyphs: "https://glyphs.test/{fontstack}/{range}.pbf",
     sources: Object.fromEntries(
       map.sources.map((s) => [
         s.id,
@@ -750,7 +731,7 @@ test("les couches produites par MapView valident contre le vrai style-spec MapLi
     layers: map.layers,
   };
   // Zéro erreur, pas « peu d'erreurs » : une clé layout posée dans paint, un
-  // text-field sans glyphs ou un ["feature-state", …] en layout sortent tous
+  // ["feature-state", …] en layout sortent tous
   // ici, alors que Style.addLayer les avalerait en faisant `return`.
   expect(validateStyleMin(style as never)).toEqual([]);
 });

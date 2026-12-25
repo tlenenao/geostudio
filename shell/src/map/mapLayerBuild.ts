@@ -243,9 +243,7 @@ export const EMPTY_LABEL_COLLECTION = { type: "FeatureCollection" as const, feat
 // `label` de la source. Cette source est vide à la pose : elle est remplie
 // par refreshLabelSources dès que des tuiles sont chargées.
 //
-// `text-field` exige par ailleurs que le STYLE déclare `glyphs`. Sans lui, la
-// couche serait rejetée par le validateur et disparaîtrait sans erreur : on
-// préfère ne pas la poser du tout et le dire.
+// Un style sans `glyphs` convient : MapLibre dessine le texte avec les polices locales (REV-546).
 export function addLabelLayer(
   map: maplibregl.Map,
   spec: { parentId: string; label: LayerLabel },
@@ -259,26 +257,12 @@ export function addLabelLayer(
   // `if (this.style) return this.style.serialize();` et Style.serialize()
   // commence par `if (!this._loaded) return;` (dist/maplibre-gl-dev.js:
   // 45157-45163) — sur un style non encore chargé, getStyle() vaut undefined.
-  //
-  // Le message ne doit donc PAS affirmer une cause qu'il ne connaît pas
-  // (constat N10) : « le style ne déclare pas de glyphs » est faux quand le
-  // style n'est simplement pas encore chargé. Deux messages distincts.
-  const style = map.getStyle() as { glyphs?: string } | undefined;
-  if (style === undefined) {
+  if (map.getStyle() === undefined) {
     console.warn(t("mapView.labelsSkippedNoStyleWarning", { parentId: spec.parentId }));
     return false;
   }
-  if (!style.glyphs) {
-    console.warn(t("mapView.labelsSkippedNoGlyphsWarning", { parentId: spec.parentId }));
-    return false;
-  }
-  // Coût assumé (seconde moitié du constat N10) : serialize() sérialise TOUT
-  // le style — sources et couches comprises via _serializeByIds — et
-  // addLabelLayer est appelé une fois par couche étiquetée à chaque
-  // applyLayers. Lire getStyle() une seule fois par passe et le passer en
-  // argument serait plus économe ; ce n'est pas fait parce que applyLayers a
-  // déjà huit paramètres et que le nombre de couches ÉTIQUETÉES par carte est
-  // de l'ordre de 1 à 3. Consigné dans les suivis.
+  // Coût assumé (constat N10) : serialize() sérialise TOUT le style et addLabelLayer est appelé
+  // une fois par couche étiquetée ; de l'ordre de 1 à 3 par carte.
   const sourceId = `${spec.parentId}__labels`;
   map.addSource(sourceId, {
     type: "geojson",
@@ -436,8 +420,7 @@ export function addAggregateLayer(
 // ARC-01 : regroupement de points d'une couche `feature` (GeoJSON). MapLibre
 // calcule les clusters (`cluster: true`) ; les couches de données écartent les
 // entités `point_count` (notAggregated, même propriété que REV-283a), `__cluster`
-// dessine le cercle, `__cluster_count` le compte (exige `glyphs`, comme les
-// étiquettes — sans lui on omet le compte au lieu de faire rejeter la couche).
+// dessine le cercle, `__cluster_count` le compte.
 export const CLUSTER_DEFAULTS = { radius: 50, maxZoom: 14 } as const;
 
 export function clusterSourceOptions(cluster: ClusterConfig) {
@@ -465,8 +448,7 @@ export function addClusterLayers(
       "circle-opacity": 0.8,
     },
   });
-  const style = map.getStyle() as { glyphs?: string } | undefined;
-  if (cluster.label === false || !style?.glyphs) return;
+  if (cluster.label === false) return;
   map.addLayer({
     id: `${parentId}__cluster_count`,
     type: "symbol",

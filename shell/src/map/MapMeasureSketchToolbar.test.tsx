@@ -39,12 +39,7 @@ function makeMapStub() {
     getCenter() {
       return this.center;
     },
-    // Task 18 pose une couche `symbol` pour le texte de croquis, qui exige que
-    // le style déclare des `glyphs` : le stub en déclare, et un test le retire
-    // pour couvrir la branche de refus.
-    getStyle: (): { glyphs?: string } => ({
-      glyphs: "https://glyphs.test/{fontstack}/{range}.pbf",
-    }),
+    getStyle: () => ({}),
     isStyleLoaded: () => true,
     getSource: vi.fn((id: string) => sources.get(id)),
     addSource: vi.fn((id: string, spec: unknown) => {
@@ -446,20 +441,6 @@ test("une annotation texte atteint la source avec son texte, et sa couche est po
   const data = sketchData(map);
   expect(data?.features).toHaveLength(1);
   expect(data?.features[0].properties.text).toBe("Rendez-vous");
-});
-
-test("sans glyphs dans le style, la couche de texte n'est pas posée et l'auteur est averti", () => {
-  const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const map = makeMapStub();
-  map.getStyle = () => ({});
-  render(<MapMeasureSketchToolbar map={map as never} />);
-  expect(map.layers.map((l) => l.id)).toEqual([
-    "__sketch__line",
-    "__sketch__fill",
-    "__sketch__point",
-  ]);
-  expect(spy).toHaveBeenCalledWith(expect.stringContaining("glyphs"));
-  spy.mockRestore();
 });
 
 // P31.06 : au doigt, MapLibre n'émet que touchstart/move/end (jamais mouse*).

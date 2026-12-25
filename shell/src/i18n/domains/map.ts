@@ -234,8 +234,6 @@ export const map = {
   "mapMeasure.shapePolygonPlural": "polygones",
   "mapMeasure.shapeTextSingular": "texte",
   "mapMeasure.shapeTextPlural": "textes",
-  "mapMeasure.textLayerUnsupportedWarning":
-    'MapMeasureSketchToolbar: texte de croquis non rendu sur la carte — le style du fond de carte ne déclare pas de "glyphs" (text-field l\'exige). Les formes et les mesures restent affichées.',
   "mapMeasure.textPromptMessage": "Texte du marqueur :",
   "mapMeasure.textConfirmButton": "Ajouter",
   "mapMeasure.textCancelButton": "Annuler",
@@ -334,8 +332,6 @@ export const map = {
   // MapView (map)
   "mapView.labelsSkippedNoStyleWarning":
     "MapView: étiquettes ignorées pour {parentId} — le style du fond de carte n'est pas encore chargé.",
-  "mapView.labelsSkippedNoGlyphsWarning":
-    'MapView: étiquettes ignorées pour {parentId} — le style du fond de carte ne déclare pas de "glyphs" (text-field l\'exige).',
   "mapView.iconNotLoadedWarning": "MapView: icône {id} non chargée",
   "mapView.localeMapTitle": "Carte",
   "mapView.localeToggleAttribution": "Afficher les crédits",
