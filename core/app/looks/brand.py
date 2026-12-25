@@ -185,14 +185,16 @@ ALIASES: dict[str, str] = {
 }
 
 _SURFACES = ("background", "surface", "raised", "sunken")
-# Mêmes paires que build-tokens.mjs (garde G1) : (premier plan, fond, ratio minimal).
+# Miroir de shell/scripts/contrast-pairs.json (garde G1, parité testée) : (texte, fond, ratio).
 CONTRAST_PAIRS: tuple[tuple[str, str, float], ...] = (
     *((fg, bg, 4.5) for fg in ("ink", "ink-2", "ink-3", "accent", "danger") for bg in _SURFACES),
+    *(("ink-3", f"{t}-soft", 4.5) for t in ("accent", "warn", "danger", "ok", "ai")),
+    *(("warn", bg, 4.5) for bg in (*_SURFACES, "accent-soft", "warn-soft")),
     ("accent-ink", "accent-soft", 4.5),
     ("on-accent", "accent", 4.5),
+    ("on-accent", "accent-ink", 4.5),  # survol du bouton principal
     ("on-danger", "danger", 4.5),
     ("ok", "ok-soft", 4.5),
-    ("warn", "warn-soft", 4.5),
     ("danger", "danger-soft", 4.5),
     ("ai", "ai-soft", 4.5),
     *(("control", bg, 3.0) for bg in _SURFACES),
