@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Spatial analysis on the map**: select several features (click, Shift+click, box, keyboard list), see the result of a tool
+  on the map right away with its legend, then save it as a collection. New app template "Analyse sur carte".
+- **Three analysis tools**: nearest facility, density by hexagons, clustering of points.
+- **"Analysis" data source**: applies a tool to another source of the app and recomputes when its filters change. Sign-in
+  is required; exported apps do not compute it.
+
 ## [0.6.3] - 2026-12-25
 
 Version 0.6.2 was tagged but never published: its release gate stopped on a test that depended on the clock. This version
