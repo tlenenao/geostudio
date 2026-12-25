@@ -1,7 +1,7 @@
 {
   "cloudflare/@cf/zai-org/glm-4.7-flash": {
     "accepted": 0,
-    "fail": 9,
+    "fail": 10,
     "ok": 1,
     "rejected": 0
   },
@@ -19,13 +19,13 @@
   },
   "gemini/gemini-3.6-flash": {
     "accepted": 0,
-    "fail": 9,
-    "ok": 5,
+    "fail": 10,
+    "ok": 6,
     "rejected": 0
   },
   "gemini/gemini-3.8-flash": {
     "accepted": 0,
-    "fail": 8,
+    "fail": 9,
     "ok": 2,
     "rejected": 0
   },
@@ -43,7 +43,7 @@
   },
   "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
     "accepted": 0,
-    "fail": 5,
+    "fail": 6,
     "ok": 4,
     "rejected": 0
   }

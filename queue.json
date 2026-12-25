@@ -23,7 +23,7 @@
   ],
   "jobs": [
     {
-      "attempts": 0,
+      "attempts": 1,
       "created": 1798144705.561092,
       "id": "audit:sdk:correctness",
       "params": {
@@ -32,6 +32,18 @@
       },
       "priority": 10,
       "skips": 1,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 1,
+      "created": 1798159402.165399,
+      "id": "audit:desktop-etl:correctness",
+      "params": {
+        "module": "desktop-etl",
+        "theme": "correctness"
+      },
+      "priority": 10,
+      "skips": 0,
       "type": "audit_module"
     }
   ]

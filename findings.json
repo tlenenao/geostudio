@@ -114,6 +114,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "294acc0f12bb6ac6": {
+    "finding": {
+      "claim": "issue n°351 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798159443.7200701,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "3a73e7abf3fdbf83": {
     "finding": {
       "claim": "L'issue n°294 affirme que core/pyproject.toml est resté à la version 0.1.0 alors que la release courante est 0.2.0+.",
