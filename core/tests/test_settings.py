@@ -257,10 +257,10 @@ def test_standalone_image_installs_pydantic_settings_when_miniserver_needs_it(tm
     )
     if probe.stdout.strip() != "True":
         pytest.skip("le mini-serveur n'importe pas encore app.settings (tâche 5)")
-    dockerfile = (CORE.parent / "deploy/appexport-standalone/Dockerfile").read_text()
+    reqs = (CORE.parent / "deploy/appexport-standalone/requirements.txt").read_text()
     lock = (CORE / "uv.lock").read_text()
     version = lock.split('name = "pydantic-settings"\nversion = "', 1)[1].split('"', 1)[0]
-    assert f"pydantic-settings=={version}" in dockerfile
+    assert f"pydantic-settings=={version}" in reqs
 
 
 def test_worker_import_refuses_example_values():

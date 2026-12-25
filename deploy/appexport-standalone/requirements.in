@@ -1,0 +1,9 @@
+# Verrou avec empreintes. Régénérer : uv pip compile requirements.in --python-version 3.12 \
+#   --universal --generate-hashes --no-header --no-annotate -o requirements.txt
+# Versions tenues synchrones avec core/uv.lock (AUD-181, gardé par core/tests).
+fastapi==0.138.1
+uvicorn[standard]==0.49.0
+pydantic==2.13.4
+duckdb==1.5.5
+sqlalchemy==2.0.52
+pydantic-settings==2.15.0

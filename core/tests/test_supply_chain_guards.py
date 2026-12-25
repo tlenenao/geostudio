@@ -290,7 +290,6 @@ def test_dockerfiles_install_the_extensions_listed_in_the_manifest_and_verify_th
     # appexport-standalone : spatial seul, mais vérifié contre le même manifeste.
     standalone = (ROOT / "deploy/appexport-standalone/Dockerfile").read_text()
     assert "INSTALL spatial" in standalone and "verify_duckdb_extensions.py" in standalone
-    assert "duckdb==" in standalone
 
 
 def test_manifest_matches_the_locked_duckdb_version():
@@ -300,7 +299,7 @@ def test_manifest_matches_the_locked_duckdb_version():
     uv_lock = (ROOT / "core" / "uv.lock").read_text()
     m = re.search(r'name = "duckdb"\nversion = "([^"]+)"', uv_lock)
     assert m and m.group(1) == lock["duckdb"]
-    standalone = (ROOT / "deploy/appexport-standalone/Dockerfile").read_text()
+    standalone = (ROOT / "deploy/appexport-standalone/requirements.txt").read_text()
     assert f"duckdb=={lock['duckdb']}" in standalone
     for ext in lock["extensions"].values():
         assert set(ext["sha256"]) == {"linux_amd64", "linux_arm64"}

@@ -293,7 +293,7 @@ def test_titiler_dockerfile_pins_the_currently_deployed_version():
         "titiler.mosaic==0.18.4",
         "titiler.application==0.18.4",
     ):
-        assert package in text, f"deploy/titiler/Dockerfile doit épingler {package}"
+        assert package in (TITILER_DOCKERFILE.parent / "requirements.in").read_text().splitlines()
 
 
 def test_minio_dockerfile_builds_from_pinned_agpl_source_not_broken_upstream_recipes():
@@ -3268,7 +3268,7 @@ def test_minio_console_flag_matches_published_port():
 
 def test_titiler_pins_starlette_below_1():
     """j08b-005 : starlette 1.x casse la landing de titiler 0.18.4 (500)."""
-    assert re.search(r'"starlette<1"', (REPO / "deploy/titiler/Dockerfile").read_text())
+    assert re.search(r"^starlette==0\.", (REPO / "deploy/titiler/requirements.txt").read_text(), re.M)
 
 
 # P27.14 : un service long-vivant sans restart ni sonde plante en silence.
@@ -3513,10 +3513,20 @@ def test_minio_build_verifies_the_upstream_commit():
 def test_appexport_standalone_pins_its_pip_dependencies_and_has_a_healthcheck():
     """AUD-181."""
     text = (REPO / "deploy/appexport-standalone/Dockerfile").read_text()
-    install = next(line for line in text.splitlines() if line.startswith("RUN pip install"))
-    for pkg in ("fastapi", "uvicorn[standard]", "pydantic", "duckdb", "sqlalchemy"):
-        assert re.search(rf"{re.escape(pkg)}==\d", install), pkg
+    uv_lock = (REPO / "core/uv.lock").read_text()
+    reqs = (REPO / "deploy/appexport-standalone/requirements.txt").read_text()
+    pins = re.findall(r"^([a-z0-9-]+)(?:\[[a-z]+\])?==([^\s;]+)", reqs, re.M)
+    assert {"fastapi", "uvicorn", "pydantic", "duckdb", "sqlalchemy"} <= {name for name, _ in pins}
+    for name, version in pins:
+        assert f'name = "{name}"\nversion = "{version}"' in uv_lock, f"{name} dérive de uv.lock"
     assert "\nHEALTHCHECK " in text
+
+
+@pytest.mark.parametrize("image", ["appexport-standalone", "titiler"])
+def test_pip_installs_are_locked_by_hash(image):
+    text = (REPO / f"deploy/{image}/Dockerfile").read_text()
+    installs = [line for line in text.splitlines() if "pip install" in line]
+    assert installs and all("--require-hashes" in line for line in installs), installs
 
 
 @pytest.mark.parametrize("dockerfile", ["deploy/minio/Dockerfile", "deploy/titiler/Dockerfile"])
@@ -4633,7 +4643,7 @@ def test_sec11_trivy_fixes_stay_in_the_dockerfiles():
     assert "apk upgrade --no-cache brotli-libs" in (REPO / "shell/Dockerfile").read_text()
     titiler = (REPO / "deploy/titiler/Dockerfile").read_text()
     assert "apt-get -y --no-install-recommends upgrade" in titiler
-    assert '"anyio>=4.14.2"' in titiler
+    assert "anyio>=4.14.2" in (REPO / "deploy/titiler/requirements.in").read_text().splitlines()
     ignores = [
         line for line in (REPO / ".trivyignore").read_text().splitlines()
         if line.strip() and not line.startswith("#")
