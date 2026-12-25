@@ -1464,7 +1464,10 @@ zéro PASS, ou plus de SKIP que de PASS (cas « 3 PASS + 40 SKIP » du premier p
   premier passage CI décide, par défaut, du retrait de classe ou d'une exception documentée.</li>
 <li>Action propriétaire : exiger le contexte <code>ogc-conformance</code> dans la protection de branche de <code>main</code>.</li>
 <li>Les 12 échecs WMS 1.3 (informatif) ne sont pas analysés.</li>
-<li>Le cache de tuiles (GEO-06) a une porte P4 <strong>non attestée</strong> (mesure indicative 10^5, <code>Tiles bench</code> jamais joué).</li>
+<li>Le cache de tuiles (GEO-06) a sa porte P4 mesurée sur runner à 10^6 entités (<code>Tiles bench</code> ; premier vert
+  2026-12-25, chiffres variables d'un runner à l'autre : <code>docs/revue/2026-09-04-backlog.md</code>, REV-492).</li>
+<li><code>X-Tile-Cache: hit</code> laisse deviner à un appelant qu'un autre, <strong>de mêmes droits</strong>, a déjà demandé la tuile.
+  Limite acceptée (REV-497) : aucun contenu ne fuit, et le banc et l'exploitation lisent cet en-tête.</li>
 <li>Aucune ETS publiée pour Records : preuve pytest ; WFS 2.0, cql2-json, STAC 1.1, TMS supplémentaires et PMTiles
   restent des frontières gelées.</li>
 </ul>

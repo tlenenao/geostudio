@@ -1774,7 +1774,7 @@
 <tr>
 <td>V1.2.2</td>
 <td>conforme</td>
-<td>Schémas d'URL sur liste blanche (http, https, mailto : <code>shell/src/builder/widgets/hero.tsx:8</code>, appliquée en <code>shell/src/builder/widgets/index.tsx:192</code>) ; sources de carte limitées à https? ou chemin relatif (<code>shell/src/map/mapLibreStyle.ts:96</code>) ; chemin canonique encodé par quote (<code>core/app/public/routes.py:68</code>) ; liens markdown filtrés par DOMPurify</td>
+<td>Schémas d'URL sur liste blanche (http, https, mailto : <code>shell/src/builder/widgets/hero.tsx:8</code>, appliquée en <code>shell/src/builder/widgets/basic.tsx:169</code>) ; sources de carte limitées à https? ou chemin relatif (<code>shell/src/map/mapLibreStyle.ts:96</code>) ; chemin canonique encodé par quote (<code>core/app/public/routes.py:68</code>) ; liens markdown filtrés par DOMPurify</td>
 </tr>
 <tr>
 <td>V1.2.3</td>
@@ -1940,8 +1940,8 @@
 </tr>
 <tr>
 <td>V2.3.2</td>
-<td>partiel</td>
-<td>Limites appliquées et documentées (<code>docs/guides/limites-et-validation.md</code>, <code>core/app/routing/client.py:29</code>, quotas <code>core/app/quotas/service.py:264</code>) ; CORE_QUOTAS_ENABLED reste faux par défaut (<code>core/app/settings.py:143</code>), choix justifié par l'instance dédiée et en attente de validation (REV-447)</td>
+<td>conforme</td>
+<td>Limites appliquées et documentées (<code>docs/guides/limites-et-validation.md</code>, <code>core/app/routing/client.py:29</code>, quotas <code>core/app/quotas/service.py:264</code>) ; CORE_QUOTAS_ENABLED reste faux par défaut (<code>core/app/settings.py:143</code>), choix justifié par l'instance dédiée et validé par Tanguy le 2026-12-25 (REV-447)</td>
 </tr>
 <tr>
 <td>V2.3.3</td>
@@ -2369,7 +2369,7 @@
 <tr>
 <td>V6.8.4</td>
 <td>conforme</td>
-<td>Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (<code>core/app/auth/dependency.py:214</code>), dont le jeton ne prouve pas l'OTP par amr (<code>core/app/auth/dependency.py:225</code>), sur l'API REST et sur /mcp (<code>core/app/mcp/tools/identity.py:85</code>) ; amr émis par le mappeur du scope acr (<code>deploy/keycloak/geostudio-realm.json:901</code>)</td>
+<td>Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (<code>core/app/auth/dependency.py:215</code>), dont le jeton ne prouve pas l'OTP par amr (<code>core/app/auth/dependency.py:226</code>), sur l'API REST et sur /mcp (<code>core/app/mcp/tools/identity.py:85</code>) ; amr émis par le mappeur du scope acr (<code>deploy/keycloak/geostudio-realm.json:901</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -2617,7 +2617,7 @@
 <tr>
 <td>V10.3.4</td>
 <td>conforme</td>
-<td>Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (<code>core/app/auth/dependency.py:225</code>) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA</td>
+<td>Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (<code>core/app/auth/dependency.py:226</code>) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA</td>
 </tr>
 <tr>
 <td>V10.4.1</td>
@@ -3226,11 +3226,11 @@
 <tbody>
 <tr>
 <td>conforme</td>
-<td>181</td>
+<td>182</td>
 </tr>
 <tr>
 <td>partiel</td>
-<td>38</td>
+<td>37</td>
 </tr>
 <tr>
 <td>non conforme</td>

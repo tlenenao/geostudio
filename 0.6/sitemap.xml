@@ -2,1148 +2,1148 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
     <url>
         <loc>None./</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="None"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/"/>
     </url>
     <url>
         <loc>NonePROCESSUS/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="NonePROCESSUS/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/PROCESSUS/"/>
     </url>
     <url>
         <loc>Noneadr/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/"/>
     </url>
     <url>
         <loc>Noneadr/0001-moteur-autorisation-can/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0001-moteur-autorisation-can/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0001-moteur-autorisation-can/"/>
     </url>
     <url>
         <loc>Noneadr/0002-groupes-geres-par-le-coeur/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0002-groupes-geres-par-le-coeur/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0002-groupes-geres-par-le-coeur/"/>
     </url>
     <url>
         <loc>Noneadr/0003-rls-postgis-differee/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0003-rls-postgis-differee/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0003-rls-postgis-differee/"/>
     </url>
     <url>
         <loc>Noneadr/0004-ogc-api-features-ecriture/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0004-ogc-api-features-ecriture/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0004-ogc-api-features-ecriture/"/>
     </url>
     <url>
         <loc>Noneadr/0005-procrastinate-file-jobs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0005-procrastinate-file-jobs/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0005-procrastinate-file-jobs/"/>
     </url>
     <url>
         <loc>Noneadr/0006-cel-langage-expressions/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0006-cel-langage-expressions/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0006-cel-langage-expressions/"/>
     </url>
     <url>
         <loc>Noneadr/0007-web-components-lit-sdk/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0007-web-components-lit-sdk/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0007-web-components-lit-sdk/"/>
     </url>
     <url>
         <loc>Noneadr/0008-structure-depot-core/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0008-structure-depot-core/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0008-structure-depot-core/"/>
     </url>
     <url>
         <loc>Noneadr/0009-tenant-id-audit-log-partout/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0009-tenant-id-audit-log-partout/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0009-tenant-id-audit-log-partout/"/>
     </url>
     <url>
         <loc>Noneadr/0010-client-ts-genere-openapi/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0010-client-ts-genere-openapi/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0010-client-ts-genere-openapi/"/>
     </url>
     <url>
         <loc>Noneadr/0011-sortie-geonode-superset-redis/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0011-sortie-geonode-superset-redis/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0011-sortie-geonode-superset-redis/"/>
     </url>
     <url>
         <loc>Noneadr/0012-positionnement-connecteurs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0012-positionnement-connecteurs/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0012-positionnement-connecteurs/"/>
     </url>
     <url>
         <loc>Noneadr/0013-script-src-extensions-origines-declarees/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0013-script-src-extensions-origines-declarees/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0013-script-src-extensions-origines-declarees/"/>
     </url>
     <url>
         <loc>Noneadr/0014-supply-chain-cosign-digests/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0014-supply-chain-cosign-digests/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0014-supply-chain-cosign-digests/"/>
     </url>
     <url>
         <loc>Noneadr/0015-tombstone-rgpd-statu-quo/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0015-tombstone-rgpd-statu-quo/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0015-tombstone-rgpd-statu-quo/"/>
     </url>
     <url>
         <loc>Noneadr/0016-cles-api-service/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0016-cles-api-service/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0016-cles-api-service/"/>
     </url>
     <url>
         <loc>Noneadr/0017-soumission-publique-moderee/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0017-soumission-publique-moderee/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0017-soumission-publique-moderee/"/>
     </url>
     <url>
         <loc>Noneadr/0018-ows-wfs-par-le-coeur/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0018-ows-wfs-par-le-coeur/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0018-ows-wfs-par-le-coeur/"/>
     </url>
     <url>
         <loc>Noneadr/0019-borne-ha-documentee/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0019-borne-ha-documentee/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0019-borne-ha-documentee/"/>
     </url>
     <url>
         <loc>Noneadr/0020-rendu-wms-wmts-interne/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0020-rendu-wms-wmts-interne/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0020-rendu-wms-wmts-interne/"/>
     </url>
     <url>
         <loc>Noneadr/0021-relations-entre-collections/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0021-relations-entre-collections/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0021-relations-entre-collections/"/>
     </url>
     <url>
         <loc>Noneadr/0022-groupes-externes-alimentes-par-claims/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0022-groupes-externes-alimentes-par-claims/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0022-groupes-externes-alimentes-par-claims/"/>
     </url>
     <url>
         <loc>Noneadr/0024-raster-cog-proxy-titiler-authentifie/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0024-raster-cog-proxy-titiler-authentifie/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0024-raster-cog-proxy-titiler-authentifie/"/>
     </url>
     <url>
         <loc>Noneadr/0025-routage-valhalla-service-externe/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0025-routage-valhalla-service-externe/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0025-routage-valhalla-service-externe/"/>
     </url>
     <url>
         <loc>Noneadr/0026-temps-reel-sse-lecture-seule/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0026-temps-reel-sse-lecture-seule/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0026-temps-reel-sse-lecture-seule/"/>
     </url>
     <url>
         <loc>Noneadr/0027-webhooks-sortants-et-declencheurs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0027-webhooks-sortants-et-declencheurs/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0027-webhooks-sortants-et-declencheurs/"/>
     </url>
     <url>
         <loc>Noneadr/0028-fermeture-fme-statuts-terminaux/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0028-fermeture-fme-statuts-terminaux/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0028-fermeture-fme-statuts-terminaux/"/>
     </url>
     <url>
         <loc>Noneadr/0029-collecte-terrain-hors-ligne/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0029-collecte-terrain-hors-ligne/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0029-collecte-terrain-hors-ligne/"/>
     </url>
     <url>
         <loc>Noneadr/0030-stabilite-et-depreciation-du-contrat/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0030-stabilite-et-depreciation-du-contrat/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0030-stabilite-et-depreciation-du-contrat/"/>
     </url>
     <url>
         <loc>Noneadr/0031-sdk-ouvert-sandbox-iframe/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0031-sdk-ouvert-sandbox-iframe/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0031-sdk-ouvert-sandbox-iframe/"/>
     </url>
     <url>
         <loc>Noneadr/0032-perimetre-ogc-1-0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0032-perimetre-ogc-1-0/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0032-perimetre-ogc-1-0/"/>
     </url>
     <url>
         <loc>Noneadr/0033-standards-ogc-en-lecture-par-defaut/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0033-standards-ogc-en-lecture-par-defaut/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0033-standards-ogc-en-lecture-par-defaut/"/>
     </url>
     <url>
         <loc>Noneadr/0036-rebasage-alembic-sur-v0-2-0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0036-rebasage-alembic-sur-v0-2-0/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0036-rebasage-alembic-sur-v0-2-0/"/>
     </url>
     <url>
         <loc>Noneadr/0037-perimetre-multi-tenant-une-instance-un-tenant/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0037-perimetre-multi-tenant-une-instance-un-tenant/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0037-perimetre-multi-tenant-une-instance-un-tenant/"/>
     </url>
     <url>
         <loc>Noneadr/0038-menace-donnees-collecte-hors-ligne/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0038-menace-donnees-collecte-hors-ligne/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0038-menace-donnees-collecte-hors-ligne/"/>
     </url>
     <url>
         <loc>Noneadr/0039-politique-qualification-ops-pipeline/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0039-politique-qualification-ops-pipeline/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0039-politique-qualification-ops-pipeline/"/>
     </url>
     <url>
         <loc>Noneadr/0040-ui-generative-et-plateforme-de-composants/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0040-ui-generative-et-plateforme-de-composants/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0040-ui-generative-et-plateforme-de-composants/"/>
     </url>
     <url>
         <loc>Noneadr/0041-pile-llm-gsllm/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0041-pile-llm-gsllm/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0041-pile-llm-gsllm/"/>
     </url>
     <url>
         <loc>Noneadr/0042-manifeste-de-composant-v2/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0042-manifeste-de-composant-v2/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0042-manifeste-de-composant-v2/"/>
     </url>
     <url>
         <loc>Noneadr/0043-ui-generative-ephemere/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0043-ui-generative-ephemere/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0043-ui-generative-ephemere/"/>
     </url>
     <url>
         <loc>Noneadr/0044-contrat-api-securite-et-erreurs-rfc7807/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0044-contrat-api-securite-et-erreurs-rfc7807/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0044-contrat-api-securite-et-erreurs-rfc7807/"/>
     </url>
     <url>
         <loc>Noneadr/0045-analyse-antivirus-clamav-optionnelle/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0045-analyse-antivirus-clamav-optionnelle/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0045-analyse-antivirus-clamav-optionnelle/"/>
     </url>
     <url>
         <loc>Noneadr/0046-wfs-t-hors-perimetre/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0046-wfs-t-hors-perimetre/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0046-wfs-t-hors-perimetre/"/>
     </url>
     <url>
         <loc>Noneadr/0047-registre-local-et-signature-des-extensions/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0047-registre-local-et-signature-des-extensions/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0047-registre-local-et-signature-des-extensions/"/>
     </url>
     <url>
         <loc>Noneconformite/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/"/>
     </url>
     <url>
         <loc>Noneconformite/aipd-modele/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/aipd-modele/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/aipd-modele/"/>
     </url>
     <url>
         <loc>Noneconformite/clauses-sous-traitance-art28/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/clauses-sous-traitance-art28/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/clauses-sous-traitance-art28/"/>
     </url>
     <url>
         <loc>Noneconformite/flux-de-donnees/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/flux-de-donnees/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/flux-de-donnees/"/>
     </url>
     <url>
         <loc>Noneconformite/homologation-rgs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/homologation-rgs/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/homologation-rgs/"/>
     </url>
     <url>
         <loc>Noneconformite/registre-traitements/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/registre-traitements/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/registre-traitements/"/>
     </url>
     <url>
         <loc>Noneguides/2026-07-13-ecrire-un-widget-web-component/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/2026-07-13-ecrire-un-widget-web-component/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/2026-07-13-ecrire-un-widget-web-component/"/>
     </url>
     <url>
         <loc>Noneguides/administration-et-roles/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/administration-et-roles/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/administration-et-roles/"/>
     </url>
     <url>
         <loc>Noneguides/applications-no-code/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/applications-no-code/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/applications-no-code/"/>
     </url>
     <url>
         <loc>Noneguides/copilote-reponses-interactives/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/copilote-reponses-interactives/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/copilote-reponses-interactives/"/>
     </url>
     <url>
         <loc>Noneguides/demarrage/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/demarrage/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/demarrage/"/>
     </url>
     <url>
         <loc>Noneguides/deploiement/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/deploiement/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/deploiement/"/>
     </url>
     <url>
         <loc>Noneguides/ecrire-un-traducteur-genui/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/ecrire-un-traducteur-genui/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/ecrire-un-traducteur-genui/"/>
     </url>
     <url>
         <loc>Noneguides/importer-et-cartographier/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/importer-et-cartographier/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/importer-et-cartographier/"/>
     </url>
     <url>
         <loc>Noneguides/limites-et-validation/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/limites-et-validation/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/limites-et-validation/"/>
     </url>
     <url>
         <loc>Noneguides/mcp-outils/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/mcp-outils/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/mcp-outils/"/>
     </url>
     <url>
         <loc>Noneguides/mcp/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/mcp/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/mcp/"/>
     </url>
     <url>
         <loc>Noneguides/montee-de-version/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/montee-de-version/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/montee-de-version/"/>
     </url>
     <url>
         <loc>Noneguides/notes-de-version-1.0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/notes-de-version-1.0/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/notes-de-version-1.0/"/>
     </url>
     <url>
         <loc>Noneguides/pipelines/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/pipelines/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/pipelines/"/>
     </url>
     <url>
         <loc>Noneguides/televersements/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/televersements/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/televersements/"/>
     </url>
     <url>
         <loc>Noneguides/webhooks-signature/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/webhooks-signature/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/webhooks-signature/"/>
     </url>
     <url>
         <loc>Nonereference/cel/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/cel/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/cel/"/>
     </url>
     <url>
         <loc>Nonereference/changements-api/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/changements-api/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/changements-api/"/>
     </url>
     <url>
         <loc>Nonereference/operations-pipeline/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/operations-pipeline/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/operations-pipeline/"/>
     </url>
     <url>
         <loc>Nonereference/privileges-par-route/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/privileges-par-route/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/privileges-par-route/"/>
     </url>
     <url>
         <loc>Nonereference/variables-environnement/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/variables-environnement/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/variables-environnement/"/>
     </url>
     <url>
         <loc>Nonesecurite/asvs-l2/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/asvs-l2/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/asvs-l2/"/>
     </url>
     <url>
         <loc>Nonesecurite/authentification-et-sessions/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/authentification-et-sessions/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/authentification-et-sessions/"/>
     </url>
     <url>
         <loc>Nonesecurite/auto-evaluation-1.0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/auto-evaluation-1.0/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/auto-evaluation-1.0/"/>
     </url>
     <url>
         <loc>Nonesecurite/flux-et-donnees/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/flux-et-donnees/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/flux-et-donnees/"/>
     </url>
     <url>
         <loc>Nonesecurite/inventaire-cryptographique/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/inventaire-cryptographique/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/inventaire-cryptographique/"/>
     </url>
     <url>
         <loc>Nonesecurite/journalisation/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/journalisation/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/journalisation/"/>
     </url>
     <url>
         <loc>Nonesecurite/matrice-autorisation/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/matrice-autorisation/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/matrice-autorisation/"/>
     </url>
     <url>
         <loc>Nonesecurite/modele-de-menace/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/modele-de-menace/"/>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/modele-de-menace/"/>
     </url>
     <url>
         <loc>Noneen/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="None"/>
     </url>
     <url>
         <loc>Noneen/PROCESSUS/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/PROCESSUS/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="NonePROCESSUS/"/>
     </url>
     <url>
         <loc>Noneen/adr/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/"/>
     </url>
     <url>
         <loc>Noneen/adr/0001-moteur-autorisation-can/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0001-moteur-autorisation-can/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0001-moteur-autorisation-can/"/>
     </url>
     <url>
         <loc>Noneen/adr/0002-groupes-geres-par-le-coeur/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0002-groupes-geres-par-le-coeur/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0002-groupes-geres-par-le-coeur/"/>
     </url>
     <url>
         <loc>Noneen/adr/0003-rls-postgis-differee/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0003-rls-postgis-differee/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0003-rls-postgis-differee/"/>
     </url>
     <url>
         <loc>Noneen/adr/0004-ogc-api-features-ecriture/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0004-ogc-api-features-ecriture/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0004-ogc-api-features-ecriture/"/>
     </url>
     <url>
         <loc>Noneen/adr/0005-procrastinate-file-jobs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0005-procrastinate-file-jobs/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0005-procrastinate-file-jobs/"/>
     </url>
     <url>
         <loc>Noneen/adr/0006-cel-langage-expressions/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0006-cel-langage-expressions/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0006-cel-langage-expressions/"/>
     </url>
     <url>
         <loc>Noneen/adr/0007-web-components-lit-sdk/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0007-web-components-lit-sdk/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0007-web-components-lit-sdk/"/>
     </url>
     <url>
         <loc>Noneen/adr/0008-structure-depot-core/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0008-structure-depot-core/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0008-structure-depot-core/"/>
     </url>
     <url>
         <loc>Noneen/adr/0009-tenant-id-audit-log-partout/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0009-tenant-id-audit-log-partout/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0009-tenant-id-audit-log-partout/"/>
     </url>
     <url>
         <loc>Noneen/adr/0010-client-ts-genere-openapi/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0010-client-ts-genere-openapi/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0010-client-ts-genere-openapi/"/>
     </url>
     <url>
         <loc>Noneen/adr/0011-sortie-geonode-superset-redis/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0011-sortie-geonode-superset-redis/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0011-sortie-geonode-superset-redis/"/>
     </url>
     <url>
         <loc>Noneen/adr/0012-positionnement-connecteurs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0012-positionnement-connecteurs/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0012-positionnement-connecteurs/"/>
     </url>
     <url>
         <loc>Noneen/adr/0013-script-src-extensions-origines-declarees/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0013-script-src-extensions-origines-declarees/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0013-script-src-extensions-origines-declarees/"/>
     </url>
     <url>
         <loc>Noneen/adr/0014-supply-chain-cosign-digests/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0014-supply-chain-cosign-digests/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0014-supply-chain-cosign-digests/"/>
     </url>
     <url>
         <loc>Noneen/adr/0015-tombstone-rgpd-statu-quo/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0015-tombstone-rgpd-statu-quo/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0015-tombstone-rgpd-statu-quo/"/>
     </url>
     <url>
         <loc>Noneen/adr/0016-cles-api-service/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0016-cles-api-service/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0016-cles-api-service/"/>
     </url>
     <url>
         <loc>Noneen/adr/0017-soumission-publique-moderee/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0017-soumission-publique-moderee/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0017-soumission-publique-moderee/"/>
     </url>
     <url>
         <loc>Noneen/adr/0018-ows-wfs-par-le-coeur/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0018-ows-wfs-par-le-coeur/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0018-ows-wfs-par-le-coeur/"/>
     </url>
     <url>
         <loc>Noneen/adr/0019-borne-ha-documentee/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0019-borne-ha-documentee/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0019-borne-ha-documentee/"/>
     </url>
     <url>
         <loc>Noneen/adr/0020-rendu-wms-wmts-interne/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0020-rendu-wms-wmts-interne/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0020-rendu-wms-wmts-interne/"/>
     </url>
     <url>
         <loc>Noneen/adr/0021-relations-entre-collections/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0021-relations-entre-collections/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0021-relations-entre-collections/"/>
     </url>
     <url>
         <loc>Noneen/adr/0022-groupes-externes-alimentes-par-claims/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0022-groupes-externes-alimentes-par-claims/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0022-groupes-externes-alimentes-par-claims/"/>
     </url>
     <url>
         <loc>Noneen/adr/0024-raster-cog-proxy-titiler-authentifie/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0024-raster-cog-proxy-titiler-authentifie/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0024-raster-cog-proxy-titiler-authentifie/"/>
     </url>
     <url>
         <loc>Noneen/adr/0025-routage-valhalla-service-externe/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0025-routage-valhalla-service-externe/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0025-routage-valhalla-service-externe/"/>
     </url>
     <url>
         <loc>Noneen/adr/0026-temps-reel-sse-lecture-seule/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0026-temps-reel-sse-lecture-seule/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0026-temps-reel-sse-lecture-seule/"/>
     </url>
     <url>
         <loc>Noneen/adr/0027-webhooks-sortants-et-declencheurs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0027-webhooks-sortants-et-declencheurs/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0027-webhooks-sortants-et-declencheurs/"/>
     </url>
     <url>
         <loc>Noneen/adr/0028-fermeture-fme-statuts-terminaux/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0028-fermeture-fme-statuts-terminaux/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0028-fermeture-fme-statuts-terminaux/"/>
     </url>
     <url>
         <loc>Noneen/adr/0029-collecte-terrain-hors-ligne/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0029-collecte-terrain-hors-ligne/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0029-collecte-terrain-hors-ligne/"/>
     </url>
     <url>
         <loc>Noneen/adr/0030-stabilite-et-depreciation-du-contrat/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0030-stabilite-et-depreciation-du-contrat/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0030-stabilite-et-depreciation-du-contrat/"/>
     </url>
     <url>
         <loc>Noneen/adr/0031-sdk-ouvert-sandbox-iframe/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0031-sdk-ouvert-sandbox-iframe/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0031-sdk-ouvert-sandbox-iframe/"/>
     </url>
     <url>
         <loc>Noneen/adr/0032-perimetre-ogc-1-0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0032-perimetre-ogc-1-0/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0032-perimetre-ogc-1-0/"/>
     </url>
     <url>
         <loc>Noneen/adr/0033-standards-ogc-en-lecture-par-defaut/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0033-standards-ogc-en-lecture-par-defaut/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0033-standards-ogc-en-lecture-par-defaut/"/>
     </url>
     <url>
         <loc>Noneen/adr/0036-rebasage-alembic-sur-v0-2-0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0036-rebasage-alembic-sur-v0-2-0/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0036-rebasage-alembic-sur-v0-2-0/"/>
     </url>
     <url>
         <loc>Noneen/adr/0037-perimetre-multi-tenant-une-instance-un-tenant/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0037-perimetre-multi-tenant-une-instance-un-tenant/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0037-perimetre-multi-tenant-une-instance-un-tenant/"/>
     </url>
     <url>
         <loc>Noneen/adr/0038-menace-donnees-collecte-hors-ligne/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0038-menace-donnees-collecte-hors-ligne/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0038-menace-donnees-collecte-hors-ligne/"/>
     </url>
     <url>
         <loc>Noneen/adr/0039-politique-qualification-ops-pipeline/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0039-politique-qualification-ops-pipeline/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0039-politique-qualification-ops-pipeline/"/>
     </url>
     <url>
         <loc>Noneen/adr/0040-ui-generative-et-plateforme-de-composants/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0040-ui-generative-et-plateforme-de-composants/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0040-ui-generative-et-plateforme-de-composants/"/>
     </url>
     <url>
         <loc>Noneen/adr/0041-pile-llm-gsllm/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0041-pile-llm-gsllm/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0041-pile-llm-gsllm/"/>
     </url>
     <url>
         <loc>Noneen/adr/0042-manifeste-de-composant-v2/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0042-manifeste-de-composant-v2/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0042-manifeste-de-composant-v2/"/>
     </url>
     <url>
         <loc>Noneen/adr/0043-ui-generative-ephemere/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0043-ui-generative-ephemere/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0043-ui-generative-ephemere/"/>
     </url>
     <url>
         <loc>Noneen/adr/0044-contrat-api-securite-et-erreurs-rfc7807/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0044-contrat-api-securite-et-erreurs-rfc7807/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0044-contrat-api-securite-et-erreurs-rfc7807/"/>
     </url>
     <url>
         <loc>Noneen/adr/0045-analyse-antivirus-clamav-optionnelle/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0045-analyse-antivirus-clamav-optionnelle/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0045-analyse-antivirus-clamav-optionnelle/"/>
     </url>
     <url>
         <loc>Noneen/adr/0046-wfs-t-hors-perimetre/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0046-wfs-t-hors-perimetre/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0046-wfs-t-hors-perimetre/"/>
     </url>
     <url>
         <loc>Noneen/adr/0047-registre-local-et-signature-des-extensions/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/adr/0047-registre-local-et-signature-des-extensions/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneadr/0047-registre-local-et-signature-des-extensions/"/>
     </url>
     <url>
         <loc>Noneen/conformite/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/"/>
     </url>
     <url>
         <loc>Noneen/conformite/aipd-modele/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/aipd-modele/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/aipd-modele/"/>
     </url>
     <url>
         <loc>Noneen/conformite/clauses-sous-traitance-art28/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/clauses-sous-traitance-art28/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/clauses-sous-traitance-art28/"/>
     </url>
     <url>
         <loc>Noneen/conformite/flux-de-donnees/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/flux-de-donnees/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/flux-de-donnees/"/>
     </url>
     <url>
         <loc>Noneen/conformite/homologation-rgs/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/homologation-rgs/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/homologation-rgs/"/>
     </url>
     <url>
         <loc>Noneen/conformite/registre-traitements/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/conformite/registre-traitements/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneconformite/registre-traitements/"/>
     </url>
     <url>
         <loc>Noneen/guides/2026-07-13-ecrire-un-widget-web-component/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/2026-07-13-ecrire-un-widget-web-component/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/2026-07-13-ecrire-un-widget-web-component/"/>
     </url>
     <url>
         <loc>Noneen/guides/administration-et-roles/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/administration-et-roles/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/administration-et-roles/"/>
     </url>
     <url>
         <loc>Noneen/guides/applications-no-code/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/applications-no-code/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/applications-no-code/"/>
     </url>
     <url>
         <loc>Noneen/guides/copilote-reponses-interactives/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/copilote-reponses-interactives/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/copilote-reponses-interactives/"/>
     </url>
     <url>
         <loc>Noneen/guides/demarrage/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/demarrage/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/demarrage/"/>
     </url>
     <url>
         <loc>Noneen/guides/deploiement/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/deploiement/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/deploiement/"/>
     </url>
     <url>
         <loc>Noneen/guides/ecrire-un-traducteur-genui/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/ecrire-un-traducteur-genui/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/ecrire-un-traducteur-genui/"/>
     </url>
     <url>
         <loc>Noneen/guides/importer-et-cartographier/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/importer-et-cartographier/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/importer-et-cartographier/"/>
     </url>
     <url>
         <loc>Noneen/guides/limites-et-validation/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/limites-et-validation/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/limites-et-validation/"/>
     </url>
     <url>
         <loc>Noneen/guides/mcp-outils/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/mcp-outils/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/mcp-outils/"/>
     </url>
     <url>
         <loc>Noneen/guides/mcp/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/mcp/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/mcp/"/>
     </url>
     <url>
         <loc>Noneen/guides/montee-de-version/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/montee-de-version/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/montee-de-version/"/>
     </url>
     <url>
         <loc>Noneen/guides/notes-de-version-1.0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/notes-de-version-1.0/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/notes-de-version-1.0/"/>
     </url>
     <url>
         <loc>Noneen/guides/pipelines/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/pipelines/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/pipelines/"/>
     </url>
     <url>
         <loc>Noneen/guides/televersements/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/televersements/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/televersements/"/>
     </url>
     <url>
         <loc>Noneen/guides/webhooks-signature/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/guides/webhooks-signature/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Noneguides/webhooks-signature/"/>
     </url>
     <url>
         <loc>Noneen/reference/cel/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/cel/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/cel/"/>
     </url>
     <url>
         <loc>Noneen/reference/changements-api/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/changements-api/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/changements-api/"/>
     </url>
     <url>
         <loc>Noneen/reference/operations-pipeline/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/operations-pipeline/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/operations-pipeline/"/>
     </url>
     <url>
         <loc>Noneen/reference/privileges-par-route/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/privileges-par-route/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/privileges-par-route/"/>
     </url>
     <url>
         <loc>Noneen/reference/variables-environnement/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/reference/variables-environnement/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonereference/variables-environnement/"/>
     </url>
     <url>
         <loc>Noneen/securite/asvs-l2/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/asvs-l2/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/asvs-l2/"/>
     </url>
     <url>
         <loc>Noneen/securite/authentification-et-sessions/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/authentification-et-sessions/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/authentification-et-sessions/"/>
     </url>
     <url>
         <loc>Noneen/securite/auto-evaluation-1.0/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/auto-evaluation-1.0/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/auto-evaluation-1.0/"/>
     </url>
     <url>
         <loc>Noneen/securite/flux-et-donnees/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/flux-et-donnees/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/flux-et-donnees/"/>
     </url>
     <url>
         <loc>Noneen/securite/inventaire-cryptographique/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/inventaire-cryptographique/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/inventaire-cryptographique/"/>
     </url>
     <url>
         <loc>Noneen/securite/journalisation/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/journalisation/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/journalisation/"/>
     </url>
     <url>
         <loc>Noneen/securite/matrice-autorisation/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/matrice-autorisation/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/matrice-autorisation/"/>
     </url>
     <url>
         <loc>Noneen/securite/modele-de-menace/</loc>
-        <lastmod>2026-12-24</lastmod>
+        <lastmod>2026-12-25</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="Noneen/securite/modele-de-menace/"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonesecurite/modele-de-menace/"/>

@@ -1471,7 +1471,8 @@ un contrat gelé : il faut dire ce qui est gelé, comment on le change, et l'out
 <p><strong>Critère</strong> (prudent, réversible) : est expérimentale toute opération (a) montée seulement par un
 interrupteur éteint par défaut (<code>export</code>, <code>appexport</code>, <code>ows</code>, <code>ows_wms</code>, <code>tileset3d</code>, <code>terrain3d</code>,
 <code>raster</code>, copilote, <code>admin_tools</code>, plus <code>/v1/routing/</code> tant que <code>CORE_ROUTING_URL</code> est vide), ou
-(b) explicitement en préversion : <code>/v1/extensions*</code> (SDK ouvert en préversion, D5). <code>CORE_ETL_ENABLED</code>
+(b) explicitement en préversion : <code>/v1/extensions*</code> (SDK ouvert en préversion, D5) et
+<code>/v1/referentiels*</code> (dépend d'un service IGN externe, REV-575, validé par Tanguy le 2026-12-25). <code>CORE_ETL_ENABLED</code>
 est éteint dans <code>Settings</code> mais allumé par le compose et <code>.env.example</code> (D8) : les pipelines sont
 dans le contrat. Quand un interrupteur passe allumé par défaut (ex. les 4 services OGC, ADR 0033), son
 routeur perd <code>experimental()</code> : sa surface entre alors dans le gel.
