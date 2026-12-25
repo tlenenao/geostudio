@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Administrators locked out (403 `second_factor_required`)**: the realm now sets how long the one-time code
+  counts in tokens (`default.reference.maxAge`, 10 h). Keycloak defaults to 0, so the `amr` proof vanished one
+  second after the code was typed, and at every token refresh. Existing instances: rerun `scripts/install.sh`
+  or `scripts/upgrade.sh`.
 - **Cold install**: `scripts/install.sh` now creates `.env` and its generated secrets before reading the Compose
   configuration. On a blank machine, v0.6.1 stopped on the mandatory per-service MinIO passwords.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the

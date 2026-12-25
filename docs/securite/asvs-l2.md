@@ -156,7 +156,7 @@
 | V6.8.1 | non applicable | Un seul fournisseur d'identité sans courtage : identityProviders vide (`deploy/keycloak/geostudio-realm.json:1470`) et un seul émetteur accepté (`core/app/auth/dependency.py:315`) |
 | V6.8.2 | conforme | Jeton OIDC rejeté si signature absente ou invalide : clé JWKS puis jwt.decode RS256 (`core/app/auth/dependency.py:305`, `core/app/auth/dependency.py:310`) ; même contrôle pour MCP (`core/app/mcp/auth.py:36`) ; `core/tests/test_mcp_auth.py` |
 | V6.8.3 | non applicable | Pas de SAML : OIDC seulement, aucun fournisseur SAML (`deploy/keycloak/geostudio-realm.json:1470`) |
-| V6.8.4 | conforme | Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (`core/app/auth/dependency.py:214`), dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:225`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
+| V6.8.4 | conforme | Le cœur refuse un administrateur, is_admin ou porteur d'un rôle (sur mesure compris) à privilège admin.*, settings.instance.manage ou compliance.manage (`core/app/auth/dependency.py:215`), dont le jeton ne prouve pas l'OTP par amr (`core/app/auth/dependency.py:226`), sur l'API REST et sur /mcp (`core/app/mcp/tools/identity.py:85`) ; amr émis par le mappeur du scope acr (`deploy/keycloak/geostudio-realm.json:901`) |
 
 ## V7 — Session Management
 
@@ -216,7 +216,7 @@
 | V10.3.1 | conforme | Le cœur vérifie l'audience du jeton d'accès (`core/app/auth/dependency.py:314`, `core/app/mcp/auth.py:40`) |
 | V10.3.2 | conforme | Scope délégué mcp:write exigé pour chaque outil d'écriture MCP (`core/app/mcp/tools/harness.py:71`) ; décisions REST fondées sur sub résolu vers le rôle en base (`core/app/auth/dependency.py:326`) |
 | V10.3.3 | conforme | Utilisateur identifié par sub (`core/app/auth/dependency.py:329`) sous un émetteur unique vérifié (`core/app/auth/dependency.py:315`), recherché par couple tenant et oidc_sub (`core/app/users/repository.py:55`) |
-| V10.3.4 | conforme | Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (`core/app/auth/dependency.py:225`) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA |
+| V10.3.4 | conforme | Force d'authentification vérifiée dans le jeton : amr doit contenir otp pour tout administrateur, rôles sur mesure à privilège d'administration compris (`core/app/auth/dependency.py:226`) ; acr n'est pas retenu, Keycloak le fixe à 1 ou 0 sans niveaux LoA |
 | V10.4.1 | conforme | URI de redirection et de déconnexion exactes, sans joker (`deploy/keycloak/geostudio-realm.json:709`, `deploy/keycloak/geostudio-realm.json:728`) ; https://HOST/ en production (`scripts/lib/common.sh:294`) ; vérifié sur Keycloak 26.8.2 jetable : toute autre redirect_uri est refusée (400) (REV-421 fermé) |
 | V10.4.2 | partiel | Keycloak n'accepte un code d'autorisation qu'une fois (comportement natif) mais ne révoque pas les jetons déjà émis quand un code est rejoué ; aucun réglage dans `deploy/keycloak/geostudio-realm.json:21` (post-1.0) |
 | V10.4.3 | conforme | Code d'autorisation valable 60 s : accessCodeLifespan 60 (`deploy/keycloak/geostudio-realm.json:21`) |

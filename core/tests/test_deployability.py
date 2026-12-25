@@ -4420,6 +4420,9 @@ def test_shipped_realm_requires_otp_by_role_and_maps_amr():
         assert role["condUserRole"] == "geostudio-mfa-required", flow
         otp = configs[execs["auth-otp-form"]["authenticatorConfig"]]
         assert otp["default.reference.value"] == "otp", flow
+        # Keycloak (AmrUtils.isAmrValid) : maxAge absent = 0, `amr` ne vaut que la seconde de
+        # saisie ; l'admin recevait 403 dès l'échange du code ou le premier renouvellement.
+        assert int(otp["default.reference.maxAge"]) >= realm["ssoSessionMaxLifespan"], flow
     acr = next(s for s in realm["clientScopes"] if s["name"] == "acr")
     assert "oidc-amr-mapper" in {m["protocolMapper"] for m in acr["protocolMappers"]}
     assert "acr" in realm["defaultDefaultClientScopes"]

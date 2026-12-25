@@ -130,7 +130,7 @@ dg_otp() { $K get "authentication/flows/direct%20grant/executions" -r geostudio 
   | jq -r ".[] | select(.providerId == \"direct-grant-validate-otp\") | .$1 // empty"; }
 if [ -z "$(dg_otp authenticationConfig)" ]; then
   exec_id="$(dg_otp id)"  # hors du pipe : `compose exec` y avalerait l'entrée de `create`
-  echo '{"alias":"audit-direct-grant-otp-amr","config":{"default.reference.value":"otp"}}' \
+  echo '{"alias":"audit-direct-grant-otp-amr","config":{"default.reference.value":"otp","default.reference.maxAge":"36000"}}' \
     | $K create "authentication/executions/${exec_id}/config" -r geostudio -f - >/dev/null
 fi
 # Un code TOTP ne sert qu'une fois par défaut : parcours (3 workers) et sondes DAST obtiennent

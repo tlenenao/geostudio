@@ -131,7 +131,8 @@ if [ "$1" = "compose" ]; then
               if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ] || printf '%s' "$resource" | grep -q "OTP/executions$"; then
                 cfg='"authenticationConfig":"cfg-id"'
                 [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
-                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"id\":\"cond-exec-id\",\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"id\":\"otp-exec-id\",\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\",\"authenticationConfig\":null}]"
+                amr=null; [ "${FAKE_KC_AMR_EXISTS:-0}" = "1" ] && amr='"amr-cfg-id"'
+                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"id\":\"cond-exec-id\",\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"id\":\"otp-exec-id\",\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\",\"authenticationConfig\":${amr}}]"
                 exit 0
               fi
               echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
@@ -1850,10 +1851,25 @@ def test_install_requires_otp_by_role_and_puts_amr_in_tokens(install_workdir, fa
     assert '"condUserRole":"geostudio-mfa-required","negate":"false"' in log
     assert '"condUserRole":"geostudio-mfa-required","negate":"true"' in log
     assert "create authentication/executions/otp-exec-id/config -r geostudio -f -" in log
-    assert '{"alias":"geostudio-admin-otp-amr","config":{"default.reference.value":"otp"}}' in log
+    amr = '"alias":"geostudio-admin-otp-amr","config":{"default.reference.value":"otp","default.reference.maxAge":"36000"}}'
+    assert "{" + amr in log
     assert "create client-scopes/acr-scope-id/protocol-mappers/models" in log
     assert "-s protocolMapper=oidc-amr-mapper" in log
     assert log.index("oidc-amr-mapper") < log.index("-s browserFlow=geostudio browser")
+
+
+def test_install_repairs_the_amr_lifetime_of_an_existing_realm(install_workdir, fake_bin_path):
+    """Realm posé par v0.6.0/v0.6.1 : référence `otp` sans maxAge, donc 403 pour tout admin dès la
+    seconde suivante. La relance (et upgrade.sh) met la configuration à jour, sans la recréer."""
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_KC_FLOW_EXISTS": "1", "FAKE_KC_AMR_EXISTS": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "update authentication/config/amr-cfg-id -r geostudio -f -" in log
+    assert '{"id":"amr-cfg-id","alias":"geostudio-admin-otp-amr"' in log
+    assert "authentication/executions/otp-exec-id/config" not in log
 
 
 def test_install_refuses_a_half_created_admin_otp_flow(install_workdir, fake_bin_path):

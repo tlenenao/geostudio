@@ -511,7 +511,7 @@ ensure_mfa_role_and_amr() { # S05/REV-419 : OTP imposé par rôle, et `amr` lu p
   # composite (vérifié sur 26.8.2) ; geostudio-admin l'inclut. Le formulaire OTP porte la
   # référence `otp` que le mappeur `amr` (scope `acr`, par défaut sur tous les clients) met dans
   # le jeton : le cœur refuse un administrateur sans elle.
-  local kc="$1" out flow alias negate amr cfg exec scope has
+  local kc="$1" out flow alias negate amr refs cfg exec scope has
   out="$($COMPOSE exec -T keycloak "$kc" create roles -r geostudio -s name=geostudio-mfa-required \
     -s "description=Second facteur (OTP) obligatoire" 2>&1)" || {
     case "$out" in
@@ -533,9 +533,17 @@ ensure_mfa_role_and_amr() { # S05/REV-419 : OTP imposé par rôle, et `amr` lu p
       "$cfg" "$alias" "$negate" \
       | $COMPOSE exec -T keycloak "$kc" update "authentication/config/${cfg}" -r geostudio -f - >/dev/null \
       || return 1
-    if [ -z "$(kc_execution_config "$kc" "$flow" "OTP Form")" ]; then
+    # maxAge (s) = ssoSessionMaxLifespan du realm : absent, il vaut 0 et `amr` disparaît du jeton dès
+    # la seconde qui suit la saisie (échange du code, renouvellement). Réaffirmé sur un realm existant.
+    refs='"config":{"default.reference.value":"otp","default.reference.maxAge":"36000"}'
+    cfg="$(kc_execution_config "$kc" "$flow" "OTP Form")"
+    if [ -n "$cfg" ]; then
+      printf '{"id":"%s","alias":"%s",%s}' "$cfg" "$amr" "$refs" \
+        | $COMPOSE exec -T keycloak "$kc" update "authentication/config/${cfg}" -r geostudio -f - \
+        >/dev/null || return 1
+    else
       exec="$(kc_execution_id "$kc" "$flow" "OTP Form")"
-      printf '{"alias":"%s","config":{"default.reference.value":"otp"}}' "$amr" \
+      printf '{"alias":"%s",%s}' "$amr" "$refs" \
         | $COMPOSE exec -T keycloak "$kc" create "authentication/executions/${exec}/config" -r geostudio -f - \
         >/dev/null || return 1
     fi
