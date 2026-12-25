@@ -32,9 +32,9 @@ ENV HOME=/opt/geostudio-home
 # sqlalchemy.orm.Session pour un alias de type non utilisé ici — coûte
 # l'installation du paquet, jamais une connexion réelle (aucun driver
 # psycopg présent dans cette image).
-# AUD-181 : versions figées sur celles de core/uv.lock (à tenir synchrones à la montée du verrou).
-# ponytail: dépendances transitives non verrouillées ici ; `uv export --frozen` si une dérive est mesurée.
-RUN pip install --no-cache-dir fastapi==0.138.1 'uvicorn[standard]==0.49.0' pydantic==2.13.4 duckdb==1.5.5 sqlalchemy==2.0.51 pydantic-settings==2.15.0
+# AUD-181 : versions de core/uv.lock, dépendances transitives comprises, vérifiées par empreinte.
+COPY deploy/appexport-standalone/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt
 # #302 : hash vérifié contre core/duckdb-extensions.lock.json (cf. core/Dockerfile).
 COPY core/duckdb-extensions.lock.json core/scripts/verify_duckdb_extensions.py /tmp/duckdb-ext/
 RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL spatial')" \

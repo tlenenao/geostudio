@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-25
+
+Version 0.6.2 was tagged but never published: its release gate stopped on a test that depended on the clock. This version
+ships everything listed under 0.6.2.
+
+### Security
+
+- **Python packages locked by hash** in the `titiler` and standalone app export images, transitive dependencies included.
+
 ## [0.6.2] - 2026-12-25
 
 ### Breaking
@@ -1836,7 +1845,8 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.3
 [0.6.2]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.2
 [0.6.1]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.1
 [0.6.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.0

@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       from: {type: string, required: true, default: v0.2.0}
-      to: {type: string, required: true, default: main}
+      to: {type: string, required: true, default: origin/main}
       image_tag: {type: string, required: true, default: edge}
 
 # Deux `edge` rapprochés : seul le dernier est testé (l'image :edge est mouvante). Sous
