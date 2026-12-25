@@ -55,6 +55,9 @@ updates:
       # maplibre-gl 6.22 porte le chunk vendor-map à 1051 Ko pour un budget de 956 Ko.
       - dependency-name: "maplibre-gl"
         update-types: ["version-update:semver-minor"]
+      # luma.gl suit la majeure exigée par deck.gl 9 (^9.4) : jamais seul.
+      - dependency-name: "@luma.gl/*"
+        update-types: ["version-update:semver-major"]
     groups:
       shell-dev-dependencies:
         dependency-type: "development"
@@ -105,6 +108,9 @@ updates:
         versions: [">=3.13"]
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # deploy/backup : postgresql16-client n'existe plus à partir d'Alpine 3.23.
+      - dependency-name: "alpine"
+        versions: [">=3.23"]
     groups:
       docker-images:
         patterns: ["*"]
