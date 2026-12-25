@@ -18,11 +18,13 @@ import type { DataSource, DataSourceState, DatasetConfig } from "../../api/types
 import { SourceMissing } from "./SourceMissing";
 import { t } from "../../i18n";
 import { formatNumber } from "../../lib/format";
+import { DataError } from "./DataError";
 import { SampleBadge, isSampled } from "./SampleBadge";
 import { exactStatisticsSource, pageAggregate } from "./exactAggregate";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
-import { refreshIntervalMs, useDatasets } from "../DataContext";
+import { useDatasets } from "../DataContext";
+import { refreshIntervalMs } from "../dataSourceQuery";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 import { qk } from "../../api/queryKeys";
 import { Input } from "../../ui/kit/Input";
@@ -396,6 +398,7 @@ export function registerIndicatorWidget(): void {
         (exact && exactQuery.isLoading)
       )
         return <LoadingState />;
+      if (data.needsLogin) return <DataError needsLogin />;
       if (data.error) return <p className="text-xs text-danger">{t("widgetIndicator.error")}</p>;
 
       const flatValue = exact

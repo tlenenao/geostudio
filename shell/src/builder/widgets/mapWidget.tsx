@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { registerWidget } from "../registry";
 import { useBusAction } from "../ActionBusContext";
 import { useAnalyticsContext, useSetCrossFilter, useSetExtent } from "../AnalyticsContext";
@@ -127,6 +127,12 @@ export function registerMapWidget(): void {
       );
       useBusAction(ctx.bus, ctx.widgetId, "clearResult", () => setShownResult(null));
       const url = ctx.data?.url;
+      // Source « Analyse » : couche locale, avec un id neuf à chaque résultat (cf. mapRelevantLayer).
+      const analysis = ctx.data?.analysis;
+      const analysisResult = useMemo(
+        () => (analysis ? resultFromPayload(analysis) : null),
+        [analysis],
+      );
       const records = ctx.data?.records;
       const dataSourceId = String(props.dataSourceId ?? "");
       // D13 : carte référencée (hooks avant tout retour anticipé).
@@ -149,7 +155,7 @@ export function registerMapWidget(): void {
       useEffect(() => {
         if (authorSetView) return;
         if (!mapReady) return;
-        if (!url || !records || records.length === 0) return;
+        if ((!url && !analysis) || !records || records.length === 0) return;
         if (lastFittedDataSourceId.current === dataSourceId) return;
         const features: GeoJSON.Feature[] = records
           .filter((r) => r.geometry)
@@ -164,9 +170,10 @@ export function registerMapWidget(): void {
         if (!view) return;
         lastFittedDataSourceId.current = dataSourceId;
         view.fitBounds(bbox);
-      }, [url, records, mapReady, dataSourceId, authorSetView]);
+      }, [url, analysis, records, mapReady, dataSourceId, authorSetView]);
 
-      if (ctx.data?.error) return <DataError status={ctx.data.errorStatus} />;
+      if (ctx.data?.error)
+        return <DataError status={ctx.data.errorStatus} needsLogin={ctx.data.needsLogin} />;
 
       const symbology = props.symbology as LayerSymbology | undefined;
       const geometryKind = detectGeometryKind(ctx.data?.records?.[0]?.geometry);
@@ -189,20 +196,23 @@ export function registerMapWidget(): void {
         paintExtrasOf(symbology, stroke),
       );
 
-      const overlay: MapLayer | null = url
-        ? ({
-            id: `ds-${String(props.dataSourceId)}`,
-            title: t("widgetMap.layerTitle"),
-            visible: true,
-            kind: "feature" as const,
-            url,
-            renderAs,
-            ...(symbology ? { symbology } : {}),
-            popup: props.popup as PopupConfig | undefined,
-            collectionId: ctx.data?.collectionId,
-            pkColumn: ctx.data?.pkColumn,
-          } as MapLayer)
-        : null;
+      const overlay: MapLayer | null = analysisResult
+        ? { ...analysisResult.layer, popup: props.popup as PopupConfig | undefined }
+        : url
+          ? ({
+              id: `ds-${String(props.dataSourceId)}`,
+              title: t("widgetMap.layerTitle"),
+              visible: true,
+              kind: "feature" as const,
+              url,
+              renderAs,
+              ...(symbology ? { symbology } : {}),
+              popup: props.popup as PopupConfig | undefined,
+              collectionId: ctx.data?.collectionId,
+              pkColumn: ctx.data?.pkColumn,
+            } as MapLayer)
+          : null;
+      const results = [shownResult, analysisResult].filter((r) => r !== null);
       const { collectionId, pkColumn } = ctx.data ?? {};
       const selection =
         overlay && collectionId && pkColumn && ctx.mode !== "edit"
@@ -299,15 +309,19 @@ export function registerMapWidget(): void {
               }}
             />
           </Suspense>
-          {shownResult ? (
+          {results.length > 0 ? (
             <div className="absolute bottom-2 right-2 z-10 flex flex-col items-end gap-2">
-              <MapSymbologyLegend {...resultLegend(shownResult)} variant="static" />
-              {shownResult.notice && (
-                <p className="rounded-md bg-surface/90 p-2 text-xs text-ink shadow">
-                  {shownResult.notice}
-                </p>
-              )}
-              {legend && <MapSymbologyLegend legend={legend} variant="static" />}
+              {results.map((r) => (
+                <Fragment key={r.layer.id}>
+                  <MapSymbologyLegend {...resultLegend(r)} variant="static" />
+                  {r.notice && (
+                    <p className="rounded-md bg-surface/90 p-2 text-xs text-ink shadow">
+                      {r.notice}
+                    </p>
+                  )}
+                </Fragment>
+              ))}
+              {legend && !analysisResult && <MapSymbologyLegend legend={legend} variant="static" />}
             </div>
           ) : (
             legend && <MapSymbologyLegend legend={legend} />

@@ -316,6 +316,7 @@ export const widgets = {
   "widgetMap.dataSourceConfig": "Source de données",
   "widgetMap.layerTitle": "Données",
   "widgetMap.resultLayer": "Résultat de l'analyse",
+  "widgetMap.analysisStyleHint": "Couleurs et légende sont choisies selon l'outil d'analyse.",
   "widgetMap.noCluster": "Hors groupe",
   "widgetMap.noValue": "Sans valeur",
   "widgetMap.moreCategories": "Autres catégories : {count}",

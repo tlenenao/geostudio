@@ -220,6 +220,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "common.extensionUnavailable": "Extension unavailable",
 
   "common.dataError": "Data error",
+  "common.analysisNeedsLogin": "Sign in to see this analysis.",
   "common.dataErrorNoAccess":
     "This data is not shared with you: ask the item's owner to give you access.",
   "common.noData": "No data",

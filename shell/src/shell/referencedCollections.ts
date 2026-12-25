@@ -45,6 +45,7 @@ export function useReferencedCollectionIds(item: Item, enabled = true): string[]
   referencedMaps.forEach((q) => collectionIdsOfMap(q.data, ids));
   for (const ds of app.data?.dataSources ?? []) {
     if (ds.type !== "static" && !ds.datasetId && ds.layer) ids.add(ds.layer);
+    if (ds.analysis?.otherCollectionId) ids.add(ds.analysis.otherCollectionId);
   }
   return [...ids];
 }

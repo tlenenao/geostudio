@@ -5075,6 +5075,25 @@ export interface components {
             /** Tool */
             tool: string;
         };
+        /**
+         * AnalysisSource
+         * @description Analyse spatiale serveur (POST /collections/{id}/analysis) appliquée à une autre source.
+         */
+        AnalysisSource: {
+            /** Inputsourceid */
+            inputSourceId: string;
+            /** Othercollectionid */
+            otherCollectionId?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Tool
+             * @description Nom d'un outil de GET /analysis/tools.
+             */
+            tool: string;
+        };
         /** ApiKeyCreate */
         ApiKeyCreate: {
             /** Expiresindays */
@@ -6160,6 +6179,7 @@ export interface components {
         };
         /** DataSource */
         DataSource: {
+            analysis?: components["schemas"]["AnalysisSource"] | null;
             /** Datasetid */
             datasetId?: string | null;
             /** Id */
@@ -10519,6 +10539,7 @@ export interface components {
         };
         /** DataSource */
         DataSourceInput: {
+            analysis?: components["schemas"]["AnalysisSourceInput"] | null;
             /** Datasetid */
             datasetId?: string | null;
             /** Id */
@@ -10537,6 +10558,25 @@ export interface components {
             service: string;
             /** Type */
             type: string;
+        };
+        /**
+         * AnalysisSource
+         * @description Analyse spatiale serveur (POST /collections/{id}/analysis) appliquée à une autre source.
+         */
+        AnalysisSourceInput: {
+            /** Inputsourceid */
+            inputSourceId: string;
+            /** Othercollectionid */
+            otherCollectionId?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Tool
+             * @description Nom d'un outil de GET /analysis/tools.
+             */
+            tool: string;
         };
         /** DatasetPayload */
         DatasetPayloadInput: {

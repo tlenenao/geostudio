@@ -4,7 +4,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { registerWidget } from "../registry";
 import { DataSourceSelect } from "../DataSourceSelect";
 import { useBusAction } from "../ActionBusContext";
-import { refreshIntervalMs, useSetFilter } from "../DataContext";
+import { useSetFilter } from "../DataContext";
+import { refreshIntervalMs } from "../dataSourceQuery";
 import { useSetCrossFilter } from "../AnalyticsContext";
 import { evaluateExpression } from "../expr";
 import { formatFieldValue } from "../fieldFormat";
@@ -16,6 +17,7 @@ import type { WidgetContext } from "../registry";
 import { ExplorerMenu } from "./ExplorerMenu";
 import { DataTable } from "../../ui/kit/DataTable";
 import { SourceMissing } from "./SourceMissing";
+import { SampleBadge } from "./SampleBadge";
 import { DataError, errorStatusOf } from "./DataError";
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
@@ -135,7 +137,7 @@ export function registerDataWidgets(): void {
       const data = ctx.data;
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <DataError status={data.errorStatus} />;
+      if (data.error) return <DataError status={data.errorStatus} needsLogin={data.needsLogin} />;
       if (data.records.length === 0)
         return <p className="text-xs text-muted">{t("common.noData")}</p>;
       const field = String(props.titleField || firstField(data.records) || "");
@@ -367,7 +369,12 @@ export function registerDataWidgets(): void {
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading || (serverMode && serverPage.isPending)) return <LoadingState />;
       if (data.error || (serverMode && serverPage.isError))
-        return <DataError status={data.errorStatus ?? errorStatusOf(serverPage.error)} />;
+        return (
+          <DataError
+            status={data.errorStatus ?? errorStatusOf(serverPage.error)}
+            needsLogin={data.needsLogin}
+          />
+        );
       if (data.records.length === 0)
         return <p className="text-xs text-muted">{t("common.noData")}</p>;
       const rawColumns = (props.columns as TableColumn[] | undefined) ?? [];
@@ -465,6 +472,7 @@ export function registerDataWidgets(): void {
               </p>
             )
           )}
+          {data.analysis && <SampleBadge data={data} />}
           {pageCount > 1 && (
             <div className="mt-auto flex items-center justify-between pt-1 text-xs text-muted">
               <button

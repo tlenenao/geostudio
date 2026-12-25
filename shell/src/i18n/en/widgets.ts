@@ -287,6 +287,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetMap.dataSourceConfig": "Data source",
   "widgetMap.layerTitle": "Data",
   "widgetMap.resultLayer": "Analysis result",
+  "widgetMap.analysisStyleHint": "Colors and legend are chosen by the analysis tool.",
   "widgetMap.noCluster": "Outside any group",
   "widgetMap.noValue": "No value",
   "widgetMap.moreCategories": "Other categories: {count}",

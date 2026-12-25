@@ -4,9 +4,11 @@ import { act, render, screen } from "@testing-library/react";
 import { forwardRef } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
-import type { ItemClient, MapConfig, MapLayer } from "../../api/types";
+import type { DataSourceState, ItemClient, MapConfig, MapLayer } from "../../api/types";
 import { ActionBus } from "../ActionBus";
 import { _resetRegistry, getWidget, type WidgetContext } from "../registry";
+import { registerDataWidgets } from "./data";
+import { registerChartWidget } from "./chart";
 import { registerMapWidget } from "./mapWidget";
 
 let shown: MapLayer | undefined;
@@ -22,24 +24,29 @@ vi.mock("../../map/MapView", () => ({
 beforeEach(() => {
   _resetRegistry();
   registerMapWidget();
+  registerDataWidgets();
+  registerChartWidget();
   shown = undefined;
 });
 
-async function setup() {
+async function setup(data?: Partial<DataSourceState>, widget = "map") {
   const bus = new ActionBus();
   bus.configure([
     { id: "1", from: "an", event: "resultComputed", to: "map", action: "showResult" },
     { id: "2", from: "an", event: "resultCleared", to: "map", action: "clearResult" },
   ]);
-  const Map = getWidget("map")!.Component;
+  const Map = getWidget(widget)!.Component;
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ItemClientProvider client={{} as ItemClient}>
-        <Map props={{}} ctx={{ mode: "runtime", bus, widgetId: "map" } as WidgetContext} />
+        <Map
+          props={{ dataSourceId: "an" }}
+          ctx={{ mode: "runtime", bus, widgetId: "map", data } as WidgetContext}
+        />
       </ItemClientProvider>
     </QueryClientProvider>,
   );
-  await screen.findByTestId("mapview");
+  if (widget === "map" && !data?.error) await screen.findByTestId("mapview");
   return (event: string, payload: unknown = {}) => act(() => bus.emit("an", event, payload));
 }
 
@@ -111,4 +118,45 @@ test("la légende d'un regroupement s'arrête à 12 groupes", async () => {
   });
   expect(screen.getAllByRole("listitem")).toHaveLength(13);
   expect(screen.getByText("Autres catégories : 3")).toBeInTheDocument();
+});
+
+const analysisState = (truncated = false): Partial<DataSourceState> => {
+  const features = [0, 1].map((id) => ({ ...point({ cluster_id: id, nom: `n${id}` }), id }));
+  return {
+    loading: false,
+    error: false,
+    total: truncated ? null : 2,
+    records: features as unknown as DataSourceState["records"],
+    analysis: {
+      tool: "cluster",
+      params: {},
+      truncated,
+      featureCollection: {
+        type: "FeatureCollection",
+        features: features as unknown as GeoJSON.Feature[],
+      },
+    },
+  };
+};
+
+test("une source d'analyse se dessine comme couche de la carte, avec sa légende", async () => {
+  const emit = await setup(analysisState());
+  expect(config.layers).toEqual([expect.objectContaining({ kind: "feature", renderAs: "circle" })]);
+  expect(shown).toBeUndefined();
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  // Le résultat d'un widget Analyse s'y superpose sans la remplacer.
+  emit("resultComputed", { featureCollection: { features: [point({ contour_minutes: 5 })] } });
+  expect(shown).toBeDefined();
+  expect(config.layers).toHaveLength(1);
+});
+
+test("un tableau affiche les lignes d'une analyse et dit si elle est partielle", async () => {
+  await setup(analysisState(true), "table");
+  expect(screen.getByText("n1")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("2");
+});
+
+test.each(["map", "table", "chart"])("%s : visiteur anonyme invité à se connecter", async (w) => {
+  await setup({ loading: false, error: true, records: [], needsLogin: true }, w);
+  expect(await screen.findByText(/Connectez-vous pour voir cette analyse/)).toBeInTheDocument();
 });
