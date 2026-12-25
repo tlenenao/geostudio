@@ -9123,6 +9123,11 @@ Plan `docs/superpowers/plans/2026-12-24-chemin-vers-la-1-0.md` (phase 1), direct
   quotidien pouvait réactiver un compte tout juste désactivé ; la marque n'atteignait pas le rendu DOM ; la version des
   données se perdait à chaque reconstruction des couches ; un morceau de code absent emportait la page ou l'éditeur.
   Tous corrigés avec un test.
+- **Nocturne 51741768009** (627 réussis, 16 échecs, contre 541 et 93) : quatre défauts réels corrigés. Une restauration
+  recrée PostGIS avec de nouveaux OID, que les connexions de PgBouncer gardaient en cache (tuiles en 500, `restore.sh`
+  et `stack-reset.sh`) ; enregistrer une table d'un autre rôle répondait 500 ; opérations de la palette sous 24 px ;
+  la marque enregistrée était revalidée par FastAPI à la réponse. Le reste : parcours en retard sur le contrat, code
+  OTP calculé en fin de période, et le LCP de REV-602.
 - **Écarts assumés** : une collection déjà en place garde l'ancienne politique géographique (résultats justes,
   estimations moins bonnes) jusqu'à la prochaine limite posée sur elle ; REV-464 (56 types en attente) reste en 1.1.
 - **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
