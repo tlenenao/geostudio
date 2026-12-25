@@ -45,6 +45,10 @@ if [ "$1" = "compose" ]; then
       exit 0
       ;;
     config)
+      # Comme le vrai compose : une variable `:?` absente de .env fait échouer `config`.
+      for v in MINIO_APP_PASSWORD MINIO_EXPORT_PASSWORD MINIO_CDC_PASSWORD MINIO_TITILER_PASSWORD; do
+        grep -q "^$v=." .env 2>/dev/null || { echo "required variable $v is missing a value" >&2; exit 1; }
+      done
       echo "${FAKE_COMPOSE_PROFILES:-}"
       exit 0
       ;;
@@ -843,6 +847,18 @@ def test_install_locks_down_an_existing_env_and_generates_the_minio_accounts(
         "MINIO_TITILER_PASSWORD",
     ):
         assert len(values[var]) >= 32, var
+
+
+def test_install_on_a_blank_machine_generates_env_before_reading_compose(
+    install_workdir, fake_bin_path
+):
+    """Installation à froid v0.6.1 : `compose config` (liste des profils) était lu avant la
+    création de .env, donc refusé par les `${MINIO_*_PASSWORD:?}` (REV-438)."""
+    (install_workdir / ".env").unlink()
+    shutil.copy(ENV_EXAMPLE, install_workdir / ".env.example")
+    shutil.copy(REPO / "scripts/bootstrap-env.sh", install_workdir / "scripts/bootstrap-env.sh")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
 
 
 def test_install_pins_the_image_tag_passed_by_the_caller(install_workdir, fake_bin_path):
