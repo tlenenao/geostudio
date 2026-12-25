@@ -19,7 +19,8 @@ def test_suite_defaults_are_not_permissive():
 def test_app_boots_in_production_with_shipped_defaults(core_db, monkeypatch):
     for key in [k for k in os.environ if k.startswith("CORE_") and k.endswith("_ENABLED")]:
         monkeypatch.delenv(key)
-    for key in PERMISSIVE:
+    # Les deux derniers sont assouplis par conftest pour la suite historique (REV-589 t15).
+    for key in (*PERMISSIVE, "CORE_DEFAULT_ROLE", "CORE_ETL_RUN_ISOLATION"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("CORE_ENV", "production")
     monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
@@ -34,7 +35,11 @@ def test_app_boots_in_production_with_shipped_defaults(core_db, monkeypatch):
     monkeypatch.setenv("S3_ACCESS_KEY", "shipped-defaults-test")
     monkeypatch.setenv("S3_SECRET_KEY", "shipped-defaults-test-secret")
     from app.main import create_app
+    from app.settings import get_settings
+    from app.users.repository import default_role_slug
 
+    assert default_role_slug() == "reader"
+    assert get_settings().core_etl_run_isolation == "subprocess"
     client = TestClient(create_app())
     assert client.get("/health").status_code == 200
     assert client.get("/v1/items").status_code == 401  # aucun accès anonyme par défaut
