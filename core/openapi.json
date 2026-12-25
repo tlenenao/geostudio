@@ -702,6 +702,53 @@
       "AnalysisRequest": {
         "additionalProperties": false,
         "properties": {
+          "bbox": {
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox"
+          },
+          "filters": {
+            "additionalProperties": {
+              "maxLength": 65536,
+              "type": "string"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "geomIntersects": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geomintersects"
+          },
           "limit": {
             "default": 1000,
             "maximum": 5000.0,
@@ -759,6 +806,44 @@
           "tool"
         ],
         "title": "AnalysisRequest",
+        "type": "object"
+      },
+      "AnalysisSource": {
+        "description": "Analyse spatiale serveur (POST /collections/{id}/analysis) appliqu\u00e9e \u00e0 une autre source.",
+        "properties": {
+          "inputSourceId": {
+            "minLength": 1,
+            "title": "Inputsourceid",
+            "type": "string"
+          },
+          "otherCollectionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Othercollectionid"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "tool": {
+            "description": "Nom d'un outil de GET /analysis/tools.",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inputSourceId",
+          "tool"
+        ],
+        "title": "AnalysisSource",
         "type": "object"
       },
       "ApiKeyCreate": {
@@ -4037,6 +4122,16 @@
       },
       "DataSource": {
         "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "datasetId": {
             "anyOf": [
               {

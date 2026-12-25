@@ -390,7 +390,7 @@ def test_invalid_filters_are_422(env):
         {"geomIntersects": {"type": "Rien"}},
     ):
         assert _post(env, {"tool": "centroid", **extra}).status_code == 422, extra
-    ok = {"id__in": ",".join(map(str, range(1000)))}
+    ok = {"id__in": ",".join(map(str, range(100_000, 101_000)))}  # 7 000 caractères
     assert _ids(_post(env, {"tool": "centroid", "filters": ok})) == {1, 2, 3}
 
 

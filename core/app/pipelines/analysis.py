@@ -14,7 +14,7 @@ audit). Aucun nouveau chemin de lecture."""
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
@@ -484,6 +484,9 @@ def tool_catalog() -> list[dict[str, Any]]:
 # --- exécution ----------------------------------------------------------------------------------------
 
 
+MAX_FILTER_LENGTH = 65_536
+
+
 class AnalysisRequest(InputModel):
     tool: str
     params: dict[str, Any] = Field(default_factory=dict)
@@ -495,7 +498,10 @@ class AnalysisRequest(InputModel):
     limit: int = Field(1000, ge=1, le=EPHEMERAL_MAX_FEATURES)
     # Restreint l'entrée (sélection sur la carte, filtres d'une source) ; mêmes clés que
     # POST /collections/{id}/aggregate (`champ`, `champ__in`, `champ__gte`…). Emprise en WGS84.
-    filters: dict[str, str] = Field(default_factory=dict)
+    # Borne : une sélection de 1 000 identifiants (UUID compris) tient dans un seul `__in`.
+    filters: dict[str, Annotated[str, Field(max_length=MAX_FILTER_LENGTH)]] = Field(
+        default_factory=dict
+    )
     bbox: tuple[float, float, float, float] | None = None
     geomIntersects: dict[str, Any] | None = None
 
