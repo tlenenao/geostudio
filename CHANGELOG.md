@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stale widgets after data entry**: saving, deleting or restoring a record from a form, or syncing offline entries,
   now also refreshes server-paged tables, exact indicators, period comparisons, sparklines and filter options. Only
   the raw source was reloaded. Comparisons also follow the source's refresh interval and live updates.
+- **Resumed upgrade without network**: `scripts/upgrade.sh` deleted the pinned image files still listed in
+  `COMPOSE_FILE`, which broke every later Compose command. A failed download now leaves them in place.
+- **New pipeline draft**: switching between graph and visual mode keeps the title typed at creation, and the visual
+  mode is only offered to users who can write data.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
   export. Since Keycloak 26.8.4, the export refused a database written by 26.8.2 ("Database not up-to-date").
 
