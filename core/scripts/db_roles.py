@@ -34,6 +34,13 @@ from psycopg import sql
 
 RLS_ROLES = ("gis_rls", "gis_rls_masked")
 EXTENSIONS = ("postgis", "vector", "pg_trgm")
+# Derrière une politique RLS, Postgres ne lit un index que pour un opérateur LEAKPROOF. `&&` de
+# PostGIS ne l'est pas : toute lecture bbox/tuile balayait la table (393 ms au lieu de 0,1 ms à
+# 10^6 points). La fonction ne compare que deux enveloppes et ne lève aucune erreur dépendant des
+# données (gserialized_datum_predicate_2d) : rien ne fuit. Réaffirmé à chaque démarrage, car
+# ALTER EXTENSION UPDATE et une restauration l'effacent. Ne PAS étendre à ST_Intersects & co, qui
+# lèvent sur une géométrie invalide.
+LEAKPROOF_OVERLAPS = "ALTER FUNCTION geometry_overlaps(geometry, geometry) LEAKPROOF"
 PUBLICATION = "geostudio_cdc"
 EXIT_LEGACY_KEYCLOAK = 3
 # Fragments figés : aucune entrée utilisateur n'est interpolée dans ces attributs.
@@ -177,6 +184,7 @@ def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, s
         _exec(cur, "GRANT EXECUTE ON FUNCTION public.geostudio_pitr_ages() TO {}", names.monitor)
         for ext in EXTENSIONS:  # avant Alembic : 0012 fait CREATE EXTENSION IF NOT EXISTS
             _exec(cur, "CREATE EXTENSION IF NOT EXISTS {}", ext)
+        cur.execute(LEAKPROOF_OVERLAPS)
         defaults = (
             (names.migrator, "SELECT, INSERT, UPDATE, DELETE", "TABLES", names.app),
             (names.migrator, "USAGE, SELECT", "SEQUENCES", names.app),

@@ -28,7 +28,7 @@ from sqlalchemy.pool import NullPool
 
 from alembic import command
 from app.audit.writer import write_audit
-from app.collections.ddl import apply_collection_ddl
+from app.collections.ddl import apply_collection_ddl, spatial_index_name
 from app.features.rls import rls_scope
 from scripts import db_roles
 from scripts.ensure_procrastinate_schema import ensure_schema
@@ -96,6 +96,26 @@ def test_rls_scope_isolates_tenants_from_the_non_superuser_runtime(fresh_install
             with rls_scope(s, "t1", geo_limits=None):
                 s.execute(sa.text("INSERT INTO sec_coll (tenant_id, name) VALUES ('t2', 'x')"))
         s.rollback()
+
+
+def test_bbox_read_under_rls_uses_the_spatial_index(fresh_install):
+    """Banc P4 : `&&` non LEAKPROOF derrière la politique de tenant = balayage complet de la
+    table à chaque tuile ou bbox, l'index GiST restant ignoré."""
+    with _app_session(fresh_install) as s:
+        s.execute(sa.text("CREATE TABLE gx (id serial PRIMARY KEY, geom geometry(Point, 4326))"))
+        s.execute(
+            sa.text(
+                "INSERT INTO gx (geom) SELECT ST_SetSRID(ST_MakePoint(mod(g, 100), g / 100), 4326) "
+                "FROM generate_series(0, 4999) g"
+            )
+        )
+        apply_collection_ddl(s, "gx", tenant_id="default")
+        s.execute(sa.text("ANALYZE gx"))
+        s.commit()
+        bbox = "SELECT id FROM gx WHERE geom && ST_MakeEnvelope(1, 1, 2, 2, 4326)"
+        with rls_scope(s, "default", geo_limits=None):
+            plan = "\n".join(s.execute(sa.text(f"EXPLAIN {bbox}")).scalars())
+    assert spatial_index_name("gx") in plan, plan
 
 
 def test_runtime_cannot_disable_or_drop_the_audit_guard(fresh_install):

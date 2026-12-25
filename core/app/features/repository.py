@@ -252,9 +252,9 @@ def _where(
         if info.geometry_column is None:
             raise FilterError("geom_intersects", "collection has no geometry")
         g = quote_ident(session, info.geometry_column)
-        clauses.append(
-            f"ST_Intersects({g}, ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(:gi), 4326), :gisrid))"
-        )
+        # `&&` explicite : sous RLS, lui seul (LEAKPROOF, scripts/db_roles.py) atteint l'index.
+        gi = "ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(:gi), 4326), :gisrid)"
+        clauses.append(f"({g} && {gi} AND ST_Intersects({g}, {gi}))")
         params.update({"gi": json.dumps(geom_intersects), "gisrid": info.srid or 4326})
     if near is not None:
         # #325 : distance réelle à la géométrie (pas à son enveloppe), dans le CRS du point.

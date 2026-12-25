@@ -80,6 +80,8 @@ def expect_cache(want: str, got: str | None, what: str) -> None:
 def _seed(engine, rows: int, table: str = TABLE) -> None:
     from sqlalchemy import text
 
+    from scripts.db_roles import LEAKPROOF_OVERLAPS
+
     with engine.begin() as conn:
         conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
         conn.execute(
@@ -98,6 +100,7 @@ def _seed(engine, rows: int, table: str = TABLE) -> None:
             {"n": rows},
         )
         conn.execute(text(f"ANALYZE {table}"))
+        conn.execute(text(LEAKPROOF_OVERLAPS))  # posé par db-init sur une vraie instance
 
 
 def _cleanup(engine) -> None:
@@ -150,9 +153,9 @@ def _client():
     return engine, TestClient(app), tenant_id
 
 
-def _plans(engine, tenant_id: str, z: int = 14) -> dict[str, list[str]]:
-    """Plan réel de la tuile centrale, sous RLS (chemin du produit) puis sans : un index GiST
-    lu sans RLS et ignoré avec se voit ici, pas dans une latence."""
+def _plans(engine, tenant_id: str) -> dict[str, list[str]]:
+    """Plans réels : sonde z14 sous RLS (chemin du produit) puis sans (un index GiST ignoré
+    derrière la politique se voit ici, pas dans une latence), et agrégat d'une tuile dense."""
     import functools
 
     from sqlalchemy import text
@@ -160,19 +163,30 @@ def _plans(engine, tenant_id: str, z: int = 14) -> dict[str, list[str]]:
     from app.collections.introspection_pg import introspect_table
     from app.db import make_session_factory
     from app.features.rls import rls_scope
-    from app.features.tiles import MAX_TILE_FEATURES, build_probe_sql
+    from app.features.tiles import (
+        MAX_TILE_FEATURES,
+        agg_cell_size,
+        build_agg_mvt_sql,
+        build_probe_sql,
+    )
     from app.sql_ident import quote_ident
 
-    x, y = _xy(*CENTER, z)
-    params = {"z": z, "x": x, "y": y, "srid": 4326, "max_features": MAX_TILE_FEATURES}
+    def params(z: int) -> dict:
+        x, y = _xy(*CENTER, z)
+        tile = {"z": z, "x": x, "y": y, "srid": 4326, "max_features": MAX_TILE_FEATURES}
+        return tile | {"layer": "l", "extent": 4096, "buffer": 64, "cell": agg_cell_size(z)}
+
     with make_session_factory(engine)() as s:
         info = introspect_table(s, TABLE)
-        sql = text(
-            "EXPLAIN (ANALYZE, BUFFERS) " + build_probe_sql(functools.partial(quote_ident, s), info)
-        )
+        quote = functools.partial(quote_ident, s)
+        probe = text("EXPLAIN (ANALYZE, BUFFERS) " + build_probe_sql(quote, info))
+        agg = text("EXPLAIN (ANALYZE, BUFFERS) " + build_agg_mvt_sql(quote, info))
         with rls_scope(s, tenant_id):
-            under = [r[0] for r in s.execute(sql, params)]
-        return {"rls": under, "sans_rls": [r[0] for r in s.execute(sql, params)]}
+            out = {
+                "sonde z14, rls": [r[0] for r in s.execute(probe, params(14))],
+                "agrégat z5, rls": [r[0] for r in s.execute(agg, params(5))],
+            }
+        return out | {"sonde z14, sans rls": [r[0] for r in s.execute(probe, params(14))]}
 
 
 def _get(client, path: str) -> tuple[float, int, str | None]:
@@ -278,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         f"autres erreurs : {t['errors_other']}"
     )
     for name, plan in report["plans"].items():
-        print(f"\nPlan z14 ({name}) :", *plan, sep="\n  ")
+        print(f"\nPlan ({name}) :", *plan, sep="\n  ")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:
             json.dump(report, fh, indent=2)

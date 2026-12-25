@@ -127,7 +127,7 @@ def sync_masked_role_grants(session: Session, table_name: str, sensitive_fields:
 
 _GEO_LIMIT_FUNCTION_SQL = """
 CREATE OR REPLACE FUNCTION public.app_geo_limit(tbl text) RETURNS geometry
-LANGUAGE sql STABLE AS $fn$
+LANGUAGE sql STABLE PARALLEL SAFE AS $fn$
 SELECT CASE
   WHEN m.v IS NULL THEN NULL::geometry
   WHEN jsonb_array_length(m.v) = 0 THEN ST_GeomFromText('GEOMETRYCOLLECTION EMPTY', 4326)

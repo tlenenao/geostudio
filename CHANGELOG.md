@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts in tokens (`default.reference.maxAge`, 10 h). Keycloak defaults to 0, so the `amr` proof vanished one
   second after the code was typed, and at every token refresh. Existing instances: rerun `scripts/install.sh`
   or `scripts/upgrade.sh`.
+- **Map tiles and bbox reads ignored the spatial index**: behind row-level security PostgreSQL scanned the whole
+  table for every tile (393 ms instead of 0.1 ms on 1M points). `db-init` now declares the PostGIS `&&` operator
+  leakproof at every start; the `geom_intersects` filter uses the index as well.
 - **Cold install**: `scripts/install.sh` now creates `.env` and its generated secrets before reading the Compose
   configuration. On a blank machine, v0.6.1 stopped on the mandatory per-service MinIO passwords.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
