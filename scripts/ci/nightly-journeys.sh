@@ -23,6 +23,7 @@ export NIGHTLY=1                        # parcours : un repli d'environnement de
 [ -f .env ] || run scripts/bootstrap-env.sh
 run scripts/audit/enable-flags.sh
 set_kv() { if grep -q "^$1=" .env 2>/dev/null; then run sed -i "s|^$1=.*|$1=$2|" .env; else run sh -c "echo '$1=$2' >> .env"; fi; }
+set_kv COMPOSE_FILE docker-compose.yml:docker-compose.build.yml:deploy/ci/docker-compose.runner.yml
 set_kv COMPOSE_PROFILES export,appexport
 set_kv CORE_AUTH_MODE oidc
 set_kv VITE_AUTH_MODE oidc

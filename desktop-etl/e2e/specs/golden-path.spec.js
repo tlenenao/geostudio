@@ -143,8 +143,12 @@ describe("desktop-etl golden path", () => {
     // Sélecteur par `aria-label` exact (nom de l'op) : un `*=` sur le texte du
     // bouton collisionne dès qu'une description d'une AUTRE op cite
     // « writer.file » (transform.removeSrid le fait) et ajoute le mauvais nœud.
+    // La palette s'ouvre sur les opérations essentielles : déplier le catalogue complet.
+    const showAll = await label("button", ["Toutes les opérations", "All operations"], true);
+    await showAll.waitForExist({ timeout: 60_000 });
+    await showAll.click();
     const readerButton = await $('button[data-palette-item][aria-label="reader.file"]');
-    await readerButton.waitForExist({ timeout: 60_000 });
+    await readerButton.waitForExist({ timeout: 10_000 });
 
     // 2. Ajout des deux nœuds (clic palette, pas de drag requis pour AJOUTER
     // un nœud -- le drag ne sert qu'à CONNECTER deux nœuds entre eux).
