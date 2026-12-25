@@ -57,8 +57,14 @@ ATTRIBUTES: dict[str, str] = {
 # Le worker partage le runtime : plafond large pour les jobs longs. Migrateur et CDC sans
 # statement_timeout (migrations longues, walsender). Valeurs figées, jamais une entrée.
 # ponytail: valeurs en dur ; variable d'environnement le jour où un import légitime dépasse 1 h.
+# jit=off : le coût déclaré des fonctions PostGIS déclenche la compilation à presque chaque lecture
+# (≈ 200 ms par tuile dense, plus que la lecture elle-même).
 ROLE_SETTINGS: dict[str, dict[str, str]] = {
-    "app": {"statement_timeout": "1h", "idle_in_transaction_session_timeout": "15min"},
+    "app": {
+        "statement_timeout": "1h",
+        "idle_in_transaction_session_timeout": "15min",
+        "jit": "off",
+    },
     "migrator": {"statement_timeout": "0", "idle_in_transaction_session_timeout": "15min"},
     "cdc": {"statement_timeout": "0", "idle_in_transaction_session_timeout": "15min"},
     "monitor": {"statement_timeout": "30s", "idle_in_transaction_session_timeout": "1min"},

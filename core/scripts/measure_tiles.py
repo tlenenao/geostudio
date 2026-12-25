@@ -100,7 +100,10 @@ def _seed(engine, rows: int, table: str = TABLE) -> None:
             {"n": rows},
         )
         conn.execute(text(f"ANALYZE {table}"))
-        conn.execute(text(LEAKPROOF_OVERLAPS))  # posé par db-init sur une vraie instance
+        # Posés par db-init sur une vraie instance.
+        conn.execute(text(LEAKPROOF_OVERLAPS))
+        conn.execute(text("ALTER ROLE CURRENT_USER SET jit = off"))
+    engine.dispose()  # un réglage de rôle ne vaut que pour les connexions suivantes
 
 
 def _cleanup(engine) -> None:
@@ -165,6 +168,7 @@ def _plans(engine, tenant_id: str) -> dict[str, list[str]]:
     from app.features.rls import rls_scope
     from app.features.tiles import (
         MAX_TILE_FEATURES,
+        TILE_AGG_PLAN,
         agg_cell_size,
         build_agg_mvt_sql,
         build_probe_sql,
@@ -182,10 +186,9 @@ def _plans(engine, tenant_id: str) -> dict[str, list[str]]:
         probe = text("EXPLAIN (ANALYZE, BUFFERS) " + build_probe_sql(quote, info))
         agg = text("EXPLAIN (ANALYZE, BUFFERS) " + build_agg_mvt_sql(quote, info))
         with rls_scope(s, tenant_id):
-            out = {
-                "sonde z14, rls": [r[0] for r in s.execute(probe, params(14))],
-                "agrégat z5, rls": [r[0] for r in s.execute(agg, params(5))],
-            }
+            out = {"sonde z14, rls": [r[0] for r in s.execute(probe, params(14))]}
+            s.execute(text(TILE_AGG_PLAN))
+            out["agrégat z5, rls"] = [r[0] for r in s.execute(agg, params(5))]
         return out | {"sonde z14, sans rls": [r[0] for r in s.execute(probe, params(14))]}
 
 

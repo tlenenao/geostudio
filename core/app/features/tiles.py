@@ -352,6 +352,11 @@ def build_bin_mvt_sql(
     )
 
 
+# Derrière la politique RLS le planificateur sous-estime les lignes d'un facteur 150 et trie des
+# centaines de milliers de lignes sur disque au lieu de hacher ≈ 256 cellules.
+TILE_AGG_PLAN = "SET LOCAL enable_sort = off"
+
+
 def apply_tile_statement_timeout(session: Session, ms: int = TILE_STATEMENT_TIMEOUT_MS) -> None:
     """Borne la durée d'UNE requête de tuile, dans la transaction courante.
 
@@ -525,6 +530,7 @@ def get_collection_tile(
         ):
             aggregated = True
             apply_tile_statement_timeout(session, TILE_AGG_STATEMENT_TIMEOUT_MS)
+            session.execute(text(TILE_AGG_PLAN))
             try:
                 row = session.execute(text(agg_sql), {**params, "cell": cell}).first()
             except DBAPIError as exc:
