@@ -14,7 +14,7 @@ import type {
 import { CoreUnreachableError } from "./CoreUnreachableError";
 import { parseProblem } from "./ApiError";
 import { getLocale } from "../i18n";
-import { ANALYTICS_TIMEOUT_MS } from "./timeouts";
+import { ANALYTICS_TIMEOUT_MS, anySignal } from "./timeouts";
 
 // SP-B7 : borne toute requête cœur à 15s et convertit un fetch qui rejette
 // (réseau coupé, timeout, DNS, etc.) en CoreUnreachableError — distingué
@@ -22,22 +22,6 @@ import { ANALYTICS_TIMEOUT_MS } from "./timeouts";
 // individuellement) pour que ConnectivityBanner puisse réagir spécifiquement
 // à une injoignabilité, pas à n'importe quel échec de requête.
 const DEFAULT_TIMEOUT_MS = 15_000;
-
-// `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
-// signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).
-export function anySignal(signals: AbortSignal[]): AbortSignal {
-  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
-  const ac = new AbortController();
-  for (const s of signals) {
-    if (s.aborted) {
-      ac.abort(s.reason);
-      break;
-    }
-    // `signal: ac.signal` : écouteurs détachés dès que le signal combiné est annulé (timeout).
-    s.addEventListener("abort", () => ac.abort(s.reason), { once: true, signal: ac.signal });
-  }
-  return ac.signal;
-}
 
 // `timeoutMs` : surcharge ponctuelle pour les appels réputés longs côté
 // cœur (ex. copilotTurn, domains/apps.ts) — tous les autres gardent 15s.

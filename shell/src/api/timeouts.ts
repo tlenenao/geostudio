@@ -9,3 +9,19 @@ export const PIPELINE_PREVIEW_TIMEOUT_MS = 35_000;
 export const ZONAL_TIMEOUT_MS = 25_000;
 /** Import de référentiel : téléchargement amont 30 s (core/app/referentiels/service.py). */
 export const REFERENTIEL_TIMEOUT_MS = 35_000;
+
+// `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
+// signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).
+export function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const ac = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) {
+      ac.abort(s.reason);
+      break;
+    }
+    // `signal: ac.signal` : écouteurs détachés dès que le signal combiné est annulé (timeout).
+    s.addEventListener("abort", () => ac.abort(s.reason), { once: true, signal: ac.signal });
+  }
+  return ac.signal;
+}

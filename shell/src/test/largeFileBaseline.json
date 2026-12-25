@@ -1,5 +1,5 @@
 {
-  "src/api/base.ts": 619,
+  "src/api/base.ts": 605,
   "src/builder/pipeline/SecretParamSelect.tsx": 651,
   "src/map/LayersPanel.tsx": 721,
   "src/map/MapMeasureSketchToolbar.tsx": 648,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { anySignal, createBase, fetchWithTimeout, requestBlob } from "./base";
+import { createBase, fetchWithTimeout, requestBlob } from "./base";
+import { anySignal } from "./timeouts";
 import { CoreUnreachableError } from "./CoreUnreachableError";
 import { ApiError } from "./ApiError";
 import { ANALYTICS_TIMEOUT_MS } from "./timeouts";

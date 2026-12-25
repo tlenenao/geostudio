@@ -430,7 +430,7 @@ export function VisualQueryWizardPage({
 
   const filtersValid =
     !baseSchema || filters.every((row) => isFilterRowValueValid(row, baseSchema));
-  const joinValid = !join || Boolean(join.collectionId && join.on);
+  const joinValid = !join || Boolean(joinedSchema && join.on);
   const summaryValid = !summary || summary.groupBy.length > 0 || summary.metrics.length > 0;
 
   if (createdPipelinePk && createdDatasetPk) {
@@ -656,7 +656,6 @@ export function VisualQueryWizardPage({
                     submitting ||
                     !title.trim() ||
                     !baseSchema ||
-                    (join !== null && !joinedSchema) ||
                     !filtersValid ||
                     !joinValid ||
                     !summaryValid ||
