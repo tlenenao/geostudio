@@ -89,7 +89,9 @@ def raster_item(
 def _intersects(bounds: list, bbox: tuple[float, float, float, float]) -> bool:
     w, s, e, n = (float(v) for v in bounds)
     minx, miny, maxx, maxy = bbox
-    return w <= maxx and e >= minx and s <= maxy and n >= miny
+    # minx > maxx : rectangle à cheval sur l'antiméridien (REV-364 a, #349).
+    lon = (w <= maxx or e >= minx) if minx > maxx else (w <= maxx and e >= minx)
+    return lon and s <= maxy and n >= miny
 
 
 def _in_window(created_at: datetime, window) -> bool:
