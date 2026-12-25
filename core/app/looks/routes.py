@@ -38,15 +38,17 @@ def _not_found() -> ApiError:
     return ApiError(404, ErrorCode.BRAND_NOT_FOUND, "brand not found")
 
 
-@router.get("/tenant/brand")
+@router.get("/tenant/brand", response_model=TenantBrand)
 def get_tenant_brand(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
-) -> TenantBrand:
+) -> Response:
     row = session.get(TenantBrandRow, user.tenant_id)
     if row is None:
         raise _not_found()
-    return TenantBrand.from_stored(row.document)
+    # Réponse déjà rendue : FastAPI revaliderait le modèle, contraste compris.
+    brand = TenantBrand.from_stored(row.document)
+    return Response(brand.model_dump_json(by_alias=True), media_type="application/json")
 
 
 @router.put(
