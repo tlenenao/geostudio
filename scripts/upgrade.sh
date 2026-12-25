@@ -164,14 +164,22 @@ for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
   # Montée neuve (pas une reprise) : un .prev ancien serait celui d'une montée abandonnée.
   if [ "$RESUME" = 0 ]; then rm -f "$f.prev"; fi
   if [ -f "$f" ] && [ ! -f "$f.prev" ]; then cp "$f" "$f.prev"; fi
+  # .cur : ce que COMPOSE_FILE référence déjà en reprise (.prev y est l'ancienne version).
+  if [ "$RESUME" = 1 ] && [ -f "$f" ]; then cp "$f" "$f.cur"; fi
 done
 restore_previous() {
-  # En reprise, la base est déjà migrée : revenir aux anciennes images serait pire.
-  if [ "$RESUME" = 1 ]; then return 0; fi
+  local f
+  # En reprise, la base est déjà migrée : revenir aux anciennes images serait pire. On garde
+  # seulement les fichiers épinglés de cette montée.
+  if [ "$RESUME" = 1 ]; then
+    for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
+      if [ -f "$f.cur" ]; then mv -f "$f.cur" "$f"; fi
+    done
+    return 0
+  fi
   rm -f "$MARKER"
   set_env_var GEOSTUDIO_VERSION "$CURRENT"
   set_env_var COMPOSE_FILE "$PREV_COMPOSE_FILE"
-  local f
   for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
     if [ -f "$f.prev" ]; then mv -f "$f.prev" "$f"; fi
   done
@@ -270,5 +278,5 @@ if [ "$realm_rc" -ne 0 ]; then
   exit 1
 fi
 echo "✓ Realm Keycloak durci (TLS, mots de passe, OTP admin, client de synchro)."
-rm -f docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev "$MARKER"
+rm -f docker-compose.{digests,pitr-digests}.yml.{prev,cur} "$MARKER"
 echo "✓ Montée ${CURRENT} → ${TARGET} vérifiée (cœur joignable, migrations à la tête)."
