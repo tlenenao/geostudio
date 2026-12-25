@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table for every tile (393 ms instead of 0.1 ms on 1M points). `db-init` now declares the PostGIS `&&` operator
   leakproof at every start; the `geom_intersects` filter and CQL2 spatial predicates use the index as well.
 - **Dense low-zoom tiles**: aggregated tiles encode each grid cell once instead of every feature, no longer sort
-  on disk, and the runtime role turns PostgreSQL JIT off.
+  on disk, and the runtime role turns PostgreSQL JIT off. The geographic limit policy (same rule, new wording) no
+  longer skews row estimates; existing collections pick it up the next time a limit is set on them.
 - **Cold install**: `scripts/install.sh` now creates `.env` and its generated secrets before reading the Compose
   configuration. On a blank machine, v0.6.1 stopped on the mandatory per-service MinIO passwords.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the

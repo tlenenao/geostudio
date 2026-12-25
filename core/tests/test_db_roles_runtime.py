@@ -18,6 +18,7 @@ REV-455 (S08) : la RLS des collections est FORCÉE (le runtime propriétaire y e
 scope, le prédicat retombe sur le tenant de l'instance `default` (ADR 0037) : le code système voit
 tout ce tenant, jamais une ligne d'un autre."""
 
+import re
 import uuid
 
 import psycopg
@@ -116,6 +117,11 @@ def test_bbox_read_under_rls_uses_the_spatial_index(fresh_install):
         with rls_scope(s, "default", geo_limits=None):
             plan = "\n".join(s.execute(sa.text(f"EXPLAIN {bbox}")).scalars())
     assert spatial_index_name("gx") in plan, plan
+    # Sans limite géographique (cas courant), la politique ne doit pas écraser l'estimation :
+    # 5 lignes au lieu de 5 000 privait les agrégats denses de parallélisme.
+    with _app_session(fresh_install) as s, rls_scope(s, "default", geo_limits=None):
+        top = s.execute(sa.text("EXPLAIN SELECT * FROM gx")).scalars().first()
+    assert int(re.search(r"rows=(\d+)", top).group(1)) >= 1000, top
 
 
 def test_runtime_cannot_disable_or_drop_the_audit_guard(fresh_install):

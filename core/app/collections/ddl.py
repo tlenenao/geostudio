@@ -188,11 +188,13 @@ def ensure_geo_limit_policy(session: Session, table_name: str) -> bool:
     srid = int(row[1] or 4326)
     lim = f"(SELECT app_geo_limit({lit}))"
     lim_t = f"(SELECT ST_Transform(app_geo_limit({lit}), {srid}))"
-    strict = f"({lim} IS NULL OR ST_CoveredBy({g}, {lim_t}))"
+    # CASE et non `lim IS NULL OR …` : le planificateur suppose « IS NULL » vrai pour 0,5 % des
+    # lignes, alors que « aucune limite » est le cas courant (5 lignes estimées pour 158 000 lues).
+    strict = f"(CASE WHEN {lim} IS NULL THEN true ELSE ST_CoveredBy({g}, {lim_t}) END)"
     partial = (
-        f"({lim} IS NULL OR ST_CoveredBy({g}, {lim_t}) OR "
+        f"(CASE WHEN {lim} IS NULL THEN true ELSE ST_CoveredBy({g}, {lim_t}) OR "
         f"(coalesce(current_setting('app.geo_partial', true), '') = '1' "
-        f"AND ST_Intersects({g}, {lim_t})))"
+        f"AND ST_Intersects({g}, {lim_t})) END)"
     )
     _drop_geo_limit_policies(session, table_name)
     for name, command, using, check in (
