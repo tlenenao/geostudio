@@ -182,6 +182,8 @@ def build_probe_sql(quote: Callable[[str], str], info: TableInfo, src: str | Non
 _MERC_R = 6378137.0
 _MERC_PER_DEG = 20037508.342789244 / 180
 _PI4 = 0.7853981633974483
+# `cells` est MATERIALIZED partout : sinon `WHERE q.geom IS NOT NULL` traverse le GROUP BY et
+# ST_AsMVTGeom est évalué par entité (475 000 fois à z5 sur 10^6 points) au lieu de par cellule.
 _AGG_CELLS_TO_MVT = (
     "SELECT point_count, ST_AsMVTGeom("
     "ST_SetSRID(ST_MakePoint((cx + 0.5) * :cell, (cy + 0.5) * :cell), 3857), "
@@ -206,7 +208,7 @@ def build_agg_mvt_sql(quote: Callable[[str], str], info: TableInfo, src: str | N
         # formule (x linéaire en lon, y = R·ln tan(π/4+φ/2)), sans ST_Transform ni
         # ST_PointOnSurface par ligne ; les centres de cellule sont déjà en 3857.
         return (
-            "WITH cells AS ("
+            "WITH cells AS MATERIALIZED ("
             f"SELECT floor(ST_X({geom}) * {_MERC_PER_DEG} / :cell) AS cx, "
             f"floor({_MERC_R} * ln(tan({_PI4} + radians(ST_Y({geom})) / 2)) / :cell) AS cy, "
             "count(*) AS point_count "
@@ -221,7 +223,7 @@ def build_agg_mvt_sql(quote: Callable[[str], str], info: TableInfo, src: str | N
         f"SELECT ST_PointOnSurface(ST_Transform({geom}, 3857)) AS p "
         f"FROM {table} "
         f"WHERE {geom} && ST_Transform(ST_TileEnvelope(:z, :x, :y), :srid)"
-        "), cells AS ("
+        "), cells AS MATERIALIZED ("
         "SELECT floor(ST_X(p) / :cell) AS cx, floor(ST_Y(p) / :cell) AS cy, "
         "count(*) AS point_count FROM pts GROUP BY 1, 2"
         f"), q AS ({_AGG_CELLS_TO_MVT})"
@@ -323,7 +325,8 @@ def build_bin_mvt_sql(
             "h AS (SELECT CASE WHEN dx > dy AND dx > dz THEN -rr - rs ELSE rq END AS q, "
             "CASE WHEN dx > dy AND dx > dz THEN rr WHEN dy > dz THEN rr ELSE -rq - rs END AS r, "
             "v FROM r1), "
-            "cells AS (SELECT :cell * sqrt(3.0) * (q + r / 2.0) AS mx, :cell * 1.5 * r AS my, "
+            "cells AS MATERIALIZED (SELECT :cell * sqrt(3.0) * (q + r / 2.0) AS mx, "
+            ":cell * 1.5 * r AS my, "
             "count(*) AS point_count, {agg} AS value FROM h GROUP BY 1, 2), "
             "own AS (SELECT * FROM cells, (SELECT ST_TileEnvelope(:z, :x, :y) AS e) env "
             f"WHERE {_own('mx', 'my')}), "
@@ -335,7 +338,7 @@ def build_bin_mvt_sql(
         cells = (
             # Intervalle semi-ouvert : un point exactement sur la frontière de deux
             # tuiles (`&&` est inclusif) n'est compté que dans l'une d'elles.
-            "cells AS (SELECT floor(px / :cell) AS cx, floor(py / :cell) AS cy, "
+            "cells AS MATERIALIZED (SELECT floor(px / :cell) AS cx, floor(py / :cell) AS cy, "
             "count(*) AS point_count, {agg} AS value FROM pts, "
             "(SELECT ST_TileEnvelope(:z, :x, :y) AS e) env "
             f"WHERE {_own('px', 'py')} "
