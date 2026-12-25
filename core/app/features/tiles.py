@@ -357,7 +357,8 @@ def build_bin_mvt_sql(
 
 # Derrière la politique RLS le planificateur sous-estime les lignes d'un facteur 150 et trie des
 # centaines de milliers de lignes sur disque au lieu de hacher ≈ 256 cellules.
-TILE_AGG_PLAN = "SET LOCAL enable_sort = off"
+# parallel_tuple_cost : compter dans chaque processus plutôt que remonter toutes les lignes.
+TILE_AGG_PLAN = "SET LOCAL enable_sort = off; SET LOCAL parallel_tuple_cost = 1"
 
 
 def apply_tile_statement_timeout(session: Session, ms: int = TILE_STATEMENT_TIMEOUT_MS) -> None:
