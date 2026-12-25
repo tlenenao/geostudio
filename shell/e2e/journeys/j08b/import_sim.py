@@ -10,6 +10,7 @@ import sys
 from app.db import make_engine, make_session_factory
 from app.ingestion.importer import run_import
 from app.quotas.service import count_collections_for_tenant, count_items_for_tenant
+from app.settings import reset_settings
 
 tenant, user_id, title = sys.argv[1:4]
 sf = make_session_factory(make_engine(os.environ["DATABASE_URL"]))
@@ -19,6 +20,7 @@ with sf() as s:
     os.environ["CORE_QUOTAS_ENABLED"] = "true"
     os.environ["CORE_QUOTA_MAX_ITEMS_PER_TENANT"] = str(items0)
     os.environ["CORE_QUOTA_MAX_COLLECTIONS_PER_TENANT"] = str(cols0)
+    reset_settings()  # réglages en cache depuis make_engine : relire les limites ci-dessus
     res = run_import(
         s,
         tenant_id=tenant,

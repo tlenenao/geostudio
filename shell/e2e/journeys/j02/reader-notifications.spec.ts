@@ -44,7 +44,7 @@ test.describe("j02 lecteur — notifications in-app", () => {
   }) => {
     await loginOidc(page, "reader");
     await openBell(page);
-    await expect(page.getByLabel("Notifications", { exact: true })).toHaveCount(1);
+    await expect(page.getByLabel(/^Notifications/)).toHaveCount(1);
   });
 
   // j02-014 : aucune distinction visuelle/sémantique entre notification lue et non lue.

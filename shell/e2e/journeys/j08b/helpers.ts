@@ -47,7 +47,9 @@ export function startQuotaCore(limits: {
     if (!(k in overrides)) args.push("-e", e);
   }
   for (const [k, v] of Object.entries(overrides)) args.push("-e", `${k}=${v}`);
-  args.push("geostudio-core", "sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port 8200");
+  // L'image du cœur en service (`:local` bâtie du checkout, ou publiée) : jamais un nom supposé.
+  const image = docker(["inspect", "geostudio-core-1", "--format", "{{.Config.Image}}"]).trim();
+  args.push(image, "sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port 8200");
   stopQuotaCore();
   docker(args);
 }

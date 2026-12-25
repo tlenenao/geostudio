@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { instanceFlag, stamp } from "../_fixtures/env";
 import { openAs } from "../j06/helpers";
-import { apiFor, makeUser, psql, spaGoto, type Api } from "./helpers";
+import { apiFor, makeUser, openAsUser, psql, spaGoto, type Api } from "./helpers";
 
 // SEC-09 : `integrity` obligatoire à l'enregistrement. Le module n'est jamais chargé (URL fictive) :
 // une empreinte sha384 au bon format (48 octets) suffit, le cœur ne télécharge rien.
@@ -93,11 +93,11 @@ test.describe("j08 utilisateurs — UI", () => {
     await expect(page.getByRole("row").filter({ hasText: u.username })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: "audit-reader" })).toHaveCount(0);
     await page.getByRole("combobox", { name: `Rôle de ${u.username}` }).selectOption({
-      label: "Lecteur",
+      label: "Créateur", // le rôle par défaut est déjà Lecteur : il ne prouverait rien
     });
     await expect
       .poll(async () => (await u.api.get("/v1/me")).body.role.slug, { timeout: 10_000 })
-      .toBe("reader");
+      .toBe("creator");
     await page.getByLabel("Rechercher").first().fill(`${tag}-zzz`);
     await expect(page.getByText("Aucun utilisateur ne correspond à cette recherche")).toBeVisible();
   });
@@ -186,11 +186,6 @@ test.describe("j08 rôles — UI", () => {
 });
 
 test.describe("j08 conformité — UI", () => {
-  let adminRole = "";
-  test.afterEach(() => {
-    if (adminRole) psql(`UPDATE users SET role_id='${adminRole}' WHERE username='audit-admin'`);
-  });
-
   test("titulaire de compliance.manage : anonymise par identifiant, erreur sur id inconnu, purge verrouillée par le slug", async ({
     page,
   }) => {
@@ -202,15 +197,16 @@ test.describe("j08 conformité — UI", () => {
     ).body;
     const victim = await makeUser(`${tag}-victim-ui`);
     // Plafond « ≤ mes privilèges » (P12) : aucun compte de l'API ne peut accorder compliance.manage,
-    // on élargit le rôle en base. S05 : ce privilège exige un second facteur, que seul audit-admin
-    // possède ; il porte donc ce rôle le temps du test.
+    // on élargit le rôle en base après l'avoir attribué. audit-admin ne peut pas le porter :
+    // CORE_ADMIN_SUBS lui rend le rôle Administrateur à chaque requête.
+    const dpo = await makeUser(`${tag}-dpo`);
+    const given = await admin.send("PATCH", `/v1/users/${dpo.id}`, { roleId: role.id });
+    expect(given.status).toBe(200);
     psql(
       `UPDATE roles SET privileges='["compliance.manage","admin.users.manage"]' WHERE id='${role.id}'`,
     );
-    adminRole = psql("SELECT role_id FROM users WHERE username='audit-admin'").trim();
-    psql(`UPDATE users SET role_id='${role.id}' WHERE username='audit-admin'`);
 
-    await openAs(page, "admin");
+    await openAsUser(page, dpo.username);
     await go(page, "/admin/compliance");
     await expect(page.getByRole("heading", { name: "Conformité (RGPD)" })).toBeVisible();
     const id = page.getByLabel(/Identifiant de l'utilisateur/);

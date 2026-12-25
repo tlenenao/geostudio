@@ -130,7 +130,11 @@ test.describe("dialogues, menus et popovers (creator)", () => {
       .getByRole("button", { name: /^Sélectionner (Table|Section riche)/ })
       .count();
     expect(before).toBeGreaterThan(0);
-    await s.page.locator("select").first().focus();
+    // Un <select> dans un <details> replié ne prend pas le focus : déplier d'abord.
+    await s.page.getByText("Liaisons dynamiques", { exact: true }).click();
+    const select = s.page.getByRole("combobox", { name: "Propriété à lier" });
+    await select.focus();
+    await expect(select).toBeFocused();
     await s.page.keyboard.press("Backspace");
     // Handler clavier synchrone (évènement discret React) : rien à attendre après la touche.
     expect(

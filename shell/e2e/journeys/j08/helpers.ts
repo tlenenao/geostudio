@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { CORE_URL, SHELL_URL, E2E_CLIENT_ID } from "../_fixtures/env";
+import { AUDIT_OTP_SECRET, CORE_URL, SHELL_URL, E2E_CLIENT_ID, totp } from "../_fixtures/env";
 import { psql } from "../j02/helpers";
 import type { Api } from "../j03/api";
 
@@ -23,14 +23,11 @@ function kcAdminPassword(): string {
   return m[1].trim();
 }
 
-function kcadm(args: string[]): string {
+function kcadm(args: string[], input = ""): string {
   return execFileSync(
     "docker",
-    ["exec", "geostudio-keycloak-1", "/opt/keycloak/bin/kcadm.sh", ...args],
-    {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    },
+    ["exec", "-i", "geostudio-keycloak-1", "/opt/keycloak/bin/kcadm.sh", ...args],
+    { encoding: "utf8", input, stdio: ["pipe", "pipe", "pipe"] },
   );
 }
 
@@ -61,6 +58,7 @@ export async function tokenFor(username: string): Promise<string> {
       client_id: E2E_CLIENT_ID,
       username,
       password: PASSWORD,
+      totp: totp(AUDIT_OTP_SECRET),
     }),
   });
   if (!r.ok) throw new Error(`token ${username}: ${r.status}`);
@@ -100,27 +98,38 @@ export interface Throwaway {
 
 // Compte Keycloak jetable + ligne `users` créée par une première requête /v1/me.
 // Jamais un des 4 personas audit-* : c'est lui qu'on anonymise, rôle-change, etc.
+// S05 : il porte un OTP, sans quoi le cœur refuse (403) tout compte dont le rôle contient un
+// privilège d'administration. audit-admin ne peut pas en tenir lieu : CORE_ADMIN_SUBS lui rend le
+// rôle Administrateur à chaque requête. Seul partialImport pose un credential OTP (cf. seed-personas.sh).
 export async function makeUser(username: string): Promise<Throwaway> {
   kcLogin();
-  kcadm([
-    "create",
-    "users",
-    "-r",
-    "geostudio",
-    "-s",
-    `username=${username}`,
-    "-s",
-    "enabled=true",
-    "-s",
-    `email=${username}@audit.local`,
-    "-s",
-    "emailVerified=true",
-    "-s",
-    "firstName=Jetable",
-    "-s",
-    `lastName=${username}`,
-  ]);
-  kcadm(["set-password", "-r", "geostudio", "--username", username, "--new-password", PASSWORD]);
+  const user = {
+    username,
+    enabled: true,
+    email: `${username}@audit.local`,
+    emailVerified: true,
+    firstName: "Jetable",
+    lastName: username,
+    credentials: [
+      { type: "password", value: PASSWORD, temporary: false },
+      {
+        type: "otp",
+        userLabel: "audit",
+        secretData: JSON.stringify({ value: AUDIT_OTP_SECRET }),
+        credentialData: JSON.stringify({
+          subType: "totp",
+          digits: 6,
+          counter: 0,
+          period: 30,
+          algorithm: "HmacSHA1",
+        }),
+      },
+    ],
+  };
+  kcadm(
+    ["create", "partialImport", "-r", "geostudio", "-f", "-"],
+    JSON.stringify({ ifResourceExists: "FAIL", users: [user] }),
+  );
   const api = apiWithToken(() => tokenFor(username));
   const me = await api.get("/v1/me");
   if (me.status !== 200) throw new Error(`me ${username}: ${me.status}`);
@@ -142,6 +151,8 @@ export async function openAsUser(page: Page, username: string): Promise<void> {
     (r) => r.url() === `${CORE_URL}/v1/me` && r.request().method() === "GET" && r.ok(),
     { timeout: 30_000 },
   );
+  await page.click('input[type="submit"], button[type="submit"]');
+  await page.fill('input[name="otp"]', totp(AUDIT_OTP_SECRET));
   await page.click('input[type="submit"], button[type="submit"]');
   await page.waitForURL((url) => url.origin === new URL(SHELL_URL).origin);
   await me;

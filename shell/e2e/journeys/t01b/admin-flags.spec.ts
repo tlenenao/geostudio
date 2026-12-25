@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stamp } from "../_fixtures/env";
+import { instanceFlag, stamp } from "../_fixtures/env";
 import { apiFor, makeUser, openAsUser, psql } from "../j08/helpers";
 import { focusDesc, go, seriousViolations, session } from "./helpers";
 
@@ -90,8 +90,11 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
   }) => {
     const { ctx, page } = await session(browser, "admin");
     await go(page, "/admin/infrastructure");
-    for (const name of ["Titiler", "Grafana"])
-      await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Grafana", exact: true })).toBeVisible();
+    // OPS-09 : TiTiler n'est proposé qu'avec le profil compose `raster`.
+    await expect(page.getByRole("button", { name: "Titiler", exact: true })).toHaveCount(
+      (await instanceFlag("rasterEnabled")) ? 1 : 0,
+    );
     await expect(page.getByText(/Stockage : /)).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
     await ctx.close();

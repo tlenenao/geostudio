@@ -10,7 +10,7 @@ const HISTORY_KEY = "geostudio.copilot.history";
 
 // Force copilotEnabled=true sur GET /v1/instance : la vraie capacité est éteinte sur
 // cette stack (CORE_LLM_PROVIDER vide). Le reste de la page, le jeton OIDC et l'API
-// restent réels ; seul POST /v1/copilot/turn est simulé.
+// restent réels ; seul POST /v1/copilot/turn/stream est simulé.
 async function enableCopilot(page: Page) {
   await page.route("**/v1/instance", async (route) => {
     const res = await route.fetch();
@@ -24,19 +24,17 @@ interface Turn {
   headers: Record<string, string>;
 }
 
-async function stubTurn(
-  page: Page,
-  answer: (n: number, body: any) => { status?: number; json?: unknown },
-) {
+async function stubTurn(page: Page, answer: (n: number, body: any) => { json?: unknown }) {
   const turns: Turn[] = [];
-  await page.route("**/v1/copilot/turn", async (route) => {
+  // GEO-19 : le shell lit son tour en flux SSE, terminé par un événement `result`.
+  await page.route("**/v1/copilot/turn/stream", async (route) => {
     const body = route.request().postDataJSON();
     turns.push({ body, headers: route.request().headers() });
     const a = answer(turns.length, body);
     await route.fulfill({
-      status: a.status ?? 200,
-      contentType: "application/json",
-      json: a.json ?? { reply: "ok", clientOps: [] },
+      status: 200,
+      contentType: "text/event-stream",
+      body: `event: result\ndata: ${JSON.stringify(a.json ?? { reply: "ok", clientOps: [] })}\n\n`,
     });
   });
   return turns;
@@ -95,7 +93,7 @@ test.describe("j11 copilote : capacité éteinte côté UI", () => {
   });
 });
 
-test.describe("j11 copilote : builder avec cœur simulé sur /copilot/turn", () => {
+test.describe("j11 copilote : builder avec cœur simulé sur /copilot/turn/stream", () => {
   test("un tour envoie l'item, la surface, la config courante, les outils client et un vrai jeton d'audience MCP", async ({
     page,
   }) => {
@@ -146,14 +144,14 @@ test.describe("j11 copilote : builder avec cœur simulé sur /copilot/turn", () 
     await page.getByRole("button", { name: "Texte" }).click();
     await expect(
       page.getByRole("button", {
-        name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche)/,
+        name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche|Indicateur)/,
       }),
     ).toHaveCount(1);
     await ask(page, "Ajoute un indicateur");
     await expect(page.getByText("Fait.")).toBeVisible();
     await expect(
       page.getByRole("button", {
-        name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche)/,
+        name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche|Indicateur)/,
       }),
     ).toHaveCount(2);
     await expect(page.getByText("Action inconnue ignorée : save_app_config")).toBeVisible();

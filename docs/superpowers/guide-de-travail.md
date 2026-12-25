@@ -102,10 +102,12 @@ uv run pytest        # doit être entièrement vert, couverture ≥ seuil
                      # 2-3 sessions concurrentes sur le même postgis-test partagé
                      # produisent des collisions (UniqueViolation, DuplicateTable)
                      # sans rapport avec le code sous revue — rejouer en isolation
-                     # avant de s'imputer une régression (piège SP-49). 1 échec
-                     # INTERMITTENT encore documenté (non reproduit en 30 essais,
-                     # 2026-12-24), à vérifier avant de s'imputer une régression :
-                     # test_deployability.py::test_every_compose_substitution_is_documented.
+                     # avant de s'imputer une régression (piège SP-49).
+                     # Aucun test intermittent connu (2026-12-25) : suite shell en ordre
+                     # aléatoire sur 6 graines (vitest --sequence.shuffle.tests
+                     # --sequence.shuffle.files --sequence.seed=N), collect-offline 42/42.
+                     # test_every_compose_substitution_is_documented ne lit que des fichiers
+                     # suivis : il n'échoue que si une autre session les modifie pendant le run.
                      # test_features_rls::test_scope_preserves_original_sql_error est
                      # corrigé à la source (db.psycopg_url : le pilote psycopg3 est
                      # forcé, sqlstate n'existe pas en psycopg2).

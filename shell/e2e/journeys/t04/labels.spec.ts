@@ -3,7 +3,7 @@ import { stamp } from "../_fixtures/env";
 import { apiFor } from "../j03/api";
 import { createApp, getA11ySeed, go, newSession, type A11ySeed, type Session } from "./helpers";
 
-test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", () => {
+test.describe("libellés, vocabulaire et formats (creator, français choisi sur un navigateur en-US)", () => {
   let s: Session;
   let seed: A11ySeed;
   test.beforeAll(async ({ browser }) => {
@@ -137,7 +137,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
     });
     try {
       await go(n.page, "/");
-      await n.page.getByRole("button", { name: "Notifications", exact: true }).click();
+      await n.page.getByRole("button", { name: /^Notifications/ }).click();
       await expect(n.page.getByText("t04-notif")).toBeVisible();
       const row = n.page.locator("div").filter({ hasText: "t04-notif" }).last();
       // Observé en en-US : « 9/30/2026, 2:05:09 PM ».

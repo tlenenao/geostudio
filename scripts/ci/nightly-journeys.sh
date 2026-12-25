@@ -27,7 +27,8 @@ set_kv COMPOSE_PROFILES export,appexport
 set_kv CORE_AUTH_MODE oidc
 set_kv VITE_AUTH_MODE oidc
 set_kv CORE_ENV development
-set_kv CORE_LLM_PROVIDER fake
+# Parcours joués LLM éteint : j11 vérifie la capacité absente et simule le reste ; rallumé avant la DAST.
+set_kv CORE_LLM_PROVIDER ""
 set_kv S3_PUBLIC_ENDPOINT_URL http://localhost:9000
 # Deux runs de pipeline simultanés (parcours sur 3 workers Playwright). Règle de .env.example :
 # 2 × (2 × 512 Mo) + 512 ≤ ETL_WORKER_MEM_LIMIT, d'où le préréglage « standard » 2560m.
@@ -51,6 +52,9 @@ wait_stack() {
 }
 
 run docker compose build
+# Image de l'export autoporté : hors compose (lancée par le destinataire du bundle), exigée par j10b/bundle-ui.
+[ -n "${NIGHTLY_PERF_RUNS:-}" ] \
+  || run docker build -f deploy/appexport-standalone/Dockerfile -t geostudio-appexport-standalone:local .
 run docker compose up -d
 run wait_stack
 run scripts/audit/seed-personas.sh
@@ -76,6 +80,11 @@ if [ -n "${NIGHTLY_PERF_RUNS:-}" ]; then
   exit 0
 fi
 run scripts/audit/run-suite.sh --lane all --specs-file "$specs" || rc=$?
+
+# La passe DAST qui suit (dast-oidc.sh) doit couvrir les routes du copilote, montées seulement
+# avec un fournisseur : stack remise au snapshot, fournisseur factice allumé.
+set_kv CORE_LLM_PROVIDER fake
+run scripts/audit/stack-reset.sh reset --auth oidc || rc=1
 
 # Q15 / V9 : LCP (4 routes) et INP (tableau de bord) comparés à la référence committée ;
 # régression > 10 % (ou référence absente) = nocturne rouge. Référence proposée en artefact.

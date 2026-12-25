@@ -93,8 +93,17 @@ test.describe("états de chargement (lectures retardées de 5 s)", () => {
   test.beforeAll(async ({ browser }) => {
     const admin = await newSession(browser, "admin");
     await slowCoreReads(admin.page, 5000);
+    const h1 = admin.page.locator("main h1").first();
     for (const p of ADMIN_LISTS) {
-      await go(admin.page, p);
+      // Repasser par une page chargée : le « Chargement… » observé est celui de `p`. `go` attend
+      // la fin du chargement ; ici on photographie dès que le titre de `p` est monté.
+      await go(admin.page, "/settings");
+      await expect(h1).toHaveText("Paramètres");
+      await admin.page.evaluate((path) => {
+        window.history.pushState({}, "", path);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }, p);
+      await expect(h1).not.toHaveText("Paramètres");
       snaps[p] = await stateSnap(admin.page);
     }
     await admin.ctx.close();

@@ -43,11 +43,14 @@ test.describe("j12 carte : rendu et worker", () => {
     await stubBasemap(page);
     await openAs(page, "creator");
     await go(page, `/maps/${m.pk}`);
-    const n = await evalMap<number>(
-      page,
-      "return m.queryRenderedFeatures({layers:['j12-pts']}).length;",
-    );
-    expect(n).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        evalMap<number>(
+          page,
+          "return m.isStyleLoaded() ? m.queryRenderedFeatures({layers:['j12-pts']}).length : 0;",
+        ),
+      )
+      .toBeGreaterThan(0);
   });
 
   test("avec le type MIME rétabli, la carte charge ses tuiles et affiche les 12 points", async ({

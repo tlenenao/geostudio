@@ -110,11 +110,13 @@ test.describe("lcp-routes (V9)", () => {
 
   // La clé (annotation « perf ») est comparée à la référence perf-baseline.json par
   // scripts/perf-report.mjs --baseline (Q15 : régression > 10 % bloquante dans la nocturne).
+  // `/public/items/:id` pour la carte et l'app : anonyme, `/apps/:id` renvoie à Keycloak, et la
+  // mesure porterait sur sa page de connexion.
   const cases: [label: string, key: string, path: () => string, login: boolean][] = [
     ["/", "lcp:/", () => "/", true],
     ["/public", "lcp:/public", () => "/public", false],
     ["/maps/:id (carte publiée)", "lcp:/maps/:id", () => `/public/items/${mapPk}`, false],
-    ["/apps/:id (app publiée)", "lcp:/apps/:id", () => `/apps/${appPk}`, false],
+    ["/apps/:id (app publiée)", "lcp:/apps/:id", () => `/public/items/${appPk}`, false],
   ];
 
   for (const [label, key, path, login] of cases) {

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CORE_URL, stamp } from "../_fixtures/env";
+import { resetBudget } from "../j02/helpers";
 import {
   apiFor,
   createSource,
@@ -27,9 +28,9 @@ test.beforeAll(async () => {
   ]);
 });
 
-// Le limiteur « harvest » (10 écritures/min) est indexé sur l'en-tête Authorization : un jeton
-// neuf par test évite d'épuiser le budget d'un test sur le suivant.
+// SEC-07 : le limiteur « harvest » (10 écritures/min) compte par utilisateur, pas par jeton.
 test.beforeEach(async () => {
+  resetBudget("harvest");
   admin = await apiFor("admin");
 });
 
