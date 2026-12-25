@@ -2,7 +2,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-// G7 (refonte UI) : tailwind-merge 2.x ne connaît que l'échelle d'espacement par défaut. Les
+// G7 (refonte UI) : tailwind-merge ne connaît que l'échelle d'espacement par défaut. Les
 // échelles nommées générées par scripts/build-tokens.mjs (--spacing-control, -control-x, -panel,
 // -stack) lui sont déclarées, sinon `h-control h-control` gardait les deux classes en silence.
 const twMerge = extendTailwindMerge({
@@ -10,7 +10,7 @@ const twMerge = extendTailwindMerge({
     theme: {
       spacing: ["control", "control-x", "panel", "stack"],
       // Couche composant (T9) : rounded-button/-field/-card/-dialog, shadow-card/-dialog.
-      borderRadius: ["button", "field", "card", "dialog"],
+      radius: ["button", "field", "card", "dialog"],
     },
     classGroups: {
       shadow: [{ shadow: ["card", "dialog"] }],
