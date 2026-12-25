@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { getSeed, baseApp, grid } from "./seed";
-import { openBuilder, widgetBtn, spaGo, fixme } from "./helpers";
+import { openBuilder, widgetBtn, spaGo } from "./helpers";
 
 test.setTimeout(90_000);
 
@@ -127,28 +127,27 @@ test.describe("j04 App Builder — édition", () => {
   });
 
   // finding j04-003
-  fixme(
-    "j04-003 : fermer l'onglet (beforeunload) avec un brouillon non enregistré prévient de la perte",
-    async ({ page }) => {
-      const s = await getSeed();
-      await openBuilder(page, s.emptyApp);
-      await page.getByRole("button", { name: "Texte", exact: true }).click();
-      let dialogSeen = false;
-      page.on("dialog", async (d) => {
-        if (d.type() === "beforeunload") dialogSeen = true;
-        await d.dismiss();
-      });
-      await page.evaluate(() =>
-        window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
-      );
-      const prevented = await page.evaluate(() => {
-        const e = new Event("beforeunload", { cancelable: true });
-        window.dispatchEvent(e);
-        return e.defaultPrevented;
-      });
-      expect(prevented || dialogSeen).toBe(true);
-    },
-  );
+  test("j04-003 : fermer l'onglet (beforeunload) avec un brouillon non enregistré prévient de la perte", async ({
+    page,
+  }) => {
+    const s = await getSeed();
+    await openBuilder(page, s.emptyApp);
+    await page.getByRole("button", { name: "Texte", exact: true }).click();
+    let dialogSeen = false;
+    page.on("dialog", async (d) => {
+      if (d.type() === "beforeunload") dialogSeen = true;
+      await d.dismiss();
+    });
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    );
+    const prevented = await page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented || dialogSeen).toBe(true);
+  });
 
   test("condition d'affichage invalide : alerte et Enregistrer désactivé", async ({ page }) => {
     const s = await getSeed();
