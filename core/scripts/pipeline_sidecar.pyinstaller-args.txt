@@ -13,9 +13,7 @@
 # rio-cogeo (app.raster.ingest) charge les TileMatrixSets de morecantile depuis ses données :
 # sans elles, « InvalidIdentifier: WebMercatorQuad » à l'import du sidecar gelé.
 --collect-data morecantile
-# Données lues à l'import par le cœur (app/configs/document_migrations_v2_widget_keys.json…) :
-# sans elles, « FileNotFoundError » avant même « PORT= ».
---collect-data app
+# Données du paquet app : cf. pyinstaller_hooks/hook-app.py.
 --additional-hooks-dir scripts/pyinstaller_hooks
 
 # Si le smoke test (pipeline_sidecar_freeze_smoke.py) échoue avec un
