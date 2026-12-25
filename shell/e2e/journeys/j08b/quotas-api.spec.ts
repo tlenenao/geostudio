@@ -119,6 +119,17 @@ test("j08b-001 : enregistrer une table existante respecte le quota de collection
   expect(r.status).toBe(409);
 });
 
+// Stockage seul limité : les tests ci-dessus ont rempli les quotas d'éléments et de collections, qui
+// refuseraient l'import (409, REV-282d) avant tout contrôle du stockage.
+test("un cœur où seul le stockage est limité démarre", async () => {
+  startQuotaCore({
+    items: base.items + 1000,
+    collections: base.collections + 1000,
+    storage: base.storage + STORAGE_HEADROOM,
+  });
+  await waitQuotaCore();
+});
+
 // Finding j08b-003 : l'objet déjà téléversé est compté deux fois (dans l'usage ET dans additional_bytes).
 test("j08b-003 : un fichier de 3 Ko tient dans 5 Ko de marge de stockage", async () => {
   const pre = (await admin.get("/v1/admin/usage")).body.storageBytes;
@@ -134,7 +145,13 @@ test("j08b-003 : un fichier de 3 Ko tient dans 5 Ko de marge de stockage", async
     latField: "lat",
     lonField: "lon",
   });
-  expect(r.status).not.toBe(409);
+  expect(r.status, JSON.stringify(r.body)).toBe(201);
+  // Import mené à terme : sa source et ses créations ne bougent plus sous les mesures suivantes.
+  await expect
+    .poll(async () => (await creator.get(`/v1/uploads/${r.body.jobId}`)).body.status, {
+      timeout: 60_000,
+    })
+    .toBe("done");
 });
 
 test("storage : un import plus gros que la limite est refusé en 413 avant création du job", async () => {
