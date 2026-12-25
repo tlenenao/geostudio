@@ -60,3 +60,8 @@ def test_move_imports_with_the_override_that_can_succeed(
     }
     subprocess.run(["bash", str(script), "--yes"], env=env, capture_output=True, text=True)
     assert f"import --dir /opt/keycloak/data/move --override {override}" in log.read_text()
+    # Profil `nonserver` de Keycloak = `validate` : sans l'option, un schéma antérieur est refusé.
+    kc_runs = [ln for ln in log.read_text().splitlines() if "--dir /opt/keycloak/data/move" in ln]
+    assert len(kc_runs) == 2
+    for run in kc_runs:
+        assert "--spi-connections-jpa--quarkus--migration-strategy=update" in run

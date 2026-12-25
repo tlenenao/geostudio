@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cold install**: `scripts/install.sh` now creates `.env` and its generated secrets before reading the Compose
+  configuration. On a blank machine, v0.6.1 stopped on the mandatory per-service MinIO passwords.
+- **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
+  export. Since Keycloak 26.8.4, the export refused a database written by 26.8.2 ("Database not up-to-date").
+
 ## [0.6.1] - 2026-12-24
 
 ### Breaking
