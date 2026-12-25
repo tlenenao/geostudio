@@ -2,6 +2,1857 @@
 
 > Fichier **généré** par `scripts/release/api_changelog.py` (oasdiff) — ne pas l'éditer ; le job CI `api-breaking` échoue s'il est périmé. Une section par version publiée, de la plus récente à la plus ancienne ; les routes `x-experimental` y figurent aussi (hors contrat, ADR 0030).
 
+## v0.6.1 (depuis v0.6.0)
+
+### API Changes
+
+#### GET /health
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/admin/api-keys
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/admin/api-keys/{key_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/admin/usage
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/admin/usage/limits
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/alerts/{item_id}/acknowledge
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/alerts/{item_id}/evaluate
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/alerts/{item_id}/evaluations
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/analysis/tools
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/analytics/sql
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/analytics/sql/saved
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/analytics/sql/saved
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/analytics/sql/saved/{query_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/analytics/sql/saved/{query_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/api
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/api-keys
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/api-keys
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/api-keys/{key_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/auth/backchannel-logout
+-  endpoint added
+
+
+#### GET /v1/basemaps
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/basemaps
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/basemaps/{basemap_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/candidates
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/empty
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/collections/{collection_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/collections/{collection_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/aggregate
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/analysis
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/changes
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/collect-kit
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/export
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/export/items
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/export/jobs/{job_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/export/jobs/{job_id}/cancel
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/geo-limits
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/collections/{collection_id}/geo-limits/{target_type}/{target_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/impact
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/indexes
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/indexes
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/collections/{collection_id}/indexes/{index_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/items
+- :warning: removed the enum constraint from the `code` response property for the response status `400`
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/items
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/collections/{collection_id}/items/{fid}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}
+- :warning: removed the enum constraint from the `code` response property for the response status `400`
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/collections/{collection_id}/items/{fid}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/attachments
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/items/{fid}/attachments
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/items/{fid}/attachments/presign
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/attachments/{attachment_id}/file
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/history
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/items/{fid}/history/{version_id}/restore
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/items/{fid}/related/{relation_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/lineage
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/metadata
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/my-entries
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/profile
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/quality-checks
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/quality-checks
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/quality-checks/{report_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/quality-score
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/queryables
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/relations
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/schema
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/sharing
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/collections/{collection_id}/sharing
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/submission-tokens
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/submission-tokens
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/collections/{collection_id}/submission-tokens/{token_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/submissions
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/submissions/{submission_id}/approve
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/submissions/{submission_id}/attachment
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/collections/{collection_id}/submissions/{submission_id}/reject
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/tiles
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/tiles/{tms}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/compliance/audit
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/compliance/audit/verify
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/compliance/purges/{purge_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/compliance/tenants/{tenant_id}/purge
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/compliance/users/{user_id}/disable
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/compliance/users/{user_id}/enable
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/compliance/users/{user_id}/erase
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/compliance/users/{user_id}/export
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/configs
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the new optional request property `config/look`
+-  added the optional property `config/look` to the response with the `201` status
+
+
+#### DELETE /v1/configs/by-item/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/configs/by-item/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### PUT /v1/configs/by-item/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the new optional request property `look`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### DELETE /v1/configs/{config_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/configs/{config_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### PUT /v1/configs/{config_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the new optional request property `look`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### GET /v1/configs/{config_id}/revisions
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/configs/{config_id}/revisions/{version}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### POST /v1/configs/{config_id}/rollback
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### GET /v1/conformance
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/copilot/llm-settings
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/copilot/llm-settings
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/copilot/llm-settings
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/copilot/usage
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/datasets/{item_id}/alerts
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/datasets/{item_id}/arcgis/aggregate
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/datasets/{item_id}/arcgis/export
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/datasets/{item_id}/arcgis/export/items
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/datasets/{item_id}/arcgis/items
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/dcat/catalog
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/dcat/datasets/{collection_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/file-triggers
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/file-triggers
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/file-triggers/{trigger_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/geocode
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/geocode/batch
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/geocode/jobs
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/geocode/jobs/{job_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/geocode/jobs/{job_id}/results/{index}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/geocode/reverse
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/groups
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/groups
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/groups/claim-mappings
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/groups/claim-mappings
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/groups/claim-mappings/{mapping_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/groups/{group_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/groups/{group_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/groups/{group_id}/members
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/groups/{group_id}/members
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/groups/{group_id}/members/{member_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/harvest/feature-layers
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/harvest/layers
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/harvest/sources
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/harvest/sources
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/harvest/sources/{source_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/harvest/sources/{source_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/harvest/sources/{source_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/harvest/sources/{source_id}/records
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/harvest/sources/{source_id}/run
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/instance
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/instance/status
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/facets
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/items/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/items/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/dependencies
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/items/{item_id}/dependencies/fixes
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/items/{item_id}/derived-dashboard
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/impact
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/lineage
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/metadata
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/share-links
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/items/{item_id}/share-links
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/items/{item_id}/share-links/{link_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/sharing
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/items/{item_id}/sharing
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/items/{item_id}/thumbnail
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/items/{item_id}/thumbnail
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/jobs/{job_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/jobs/{job_id}/results
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/live/collections
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/looks/tenant-{tenant_id}.css
+-  endpoint added
+
+
+#### GET /v1/map-icons
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/map-icons
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/map-icons/{icon_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/map-icons/{icon_id}/file
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/maps/{item_id}/export/gpkg
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/me
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/me/preferences
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/me/preferences
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/me/sign-out
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/metadata-catalog
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/notifications
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/notifications/preference
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/notifications/preference
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/notifications/read-all
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/notifications/stream
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/notifications/unread-count
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/notifications/{notification_id}/read
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/ows/wfs
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/ows/wms
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/ows/wmts
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/ows/wmts/1.0.0/WMTSCapabilities.xml
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/pipelines/next-run
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/pipelines/ops
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/preview
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/runs/{run_id}/retry
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/target-collection
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/{item_id}/preview
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/pipelines/{item_id}/reader-state
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/pipelines/{item_id}/reader-state
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/{item_id}/run
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/pipelines/{item_id}/runs
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/{item_id}/runs/{run_id}/cancel
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/{item_id}/trigger
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/pipelines/{item_id}/webhook-tokens
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/pipelines/{item_id}/webhook-tokens
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/pipelines/{item_id}/webhook-tokens/{token_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/processes
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/processes/{process_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/processes/{process_id}/execution
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/configs/by-item/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  added the optional property `config/look` to the response with the `200` status
+
+
+#### GET /v1/public/datasets/{collection_id}/social-preview
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/items
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/items/{item_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/items/{item_id}/social-preview
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/items/{item_id}/thumbnail
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/robots.txt
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/sitemap-{n}.xml
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/sitemap.xml
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/sites/{slug}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/sites/{slug}/social-preview
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/public/submit/{token}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/submit/{token}/challenge
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/public/submit/{token}/kit
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/records
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/records/collections
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/records/collections/{catalog_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/records/collections/{catalog_id}/items
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/records/collections/{catalog_id}/items/{record_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/records/conformance
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/referentiels/communes
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/relations
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/relations/{relation_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/reports/{item_id}/runs
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/roles
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/roles
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/roles/catalog
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/roles/{role_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/roles/{role_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/samples
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/samples/{sample_id}/load
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/schemas
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/schemas/app-config
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/schemas/widgets
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/schemas/{kind}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/secrets
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/secrets
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/secrets/{secret_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PUT /v1/secrets/{secret_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/share-links/{token}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/stac
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/stac/collections
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  `query` request parameter `offset` list-of-types was widened by adding types `string`
+-  for the `query` request parameter `offset`, the min was unset from `0.00`
+
+
+#### GET /v1/stac/collections/{collection_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/stac/collections/{collection_id}/items
+- :warning: removed the enum constraint from the `code` response property for the response status `400`
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+-  `query` request parameter `offset` list-of-types was widened by adding types `string`
+-  for the `query` request parameter `offset`, the min was unset from `0.00`
+
+
+#### GET /v1/stac/collections/{collection_id}/items/{feature_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/stac/conformance
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/stac/search
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/stac/search
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/styles/qgs/import
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/styles/sld
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/styles/sld/import
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/templates/{template_id}/instances
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/tenant/brand
+-  endpoint added
+
+
+#### GET /v1/tenant/brand
+-  endpoint added
+
+
+#### PUT /v1/tenant/brand
+-  endpoint added
+
+
+#### GET /v1/tileMatrixSets
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/tileMatrixSets/{tms_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/uploads
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/uploads/inspect
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/uploads/presign
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/uploads/{job_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/uploads/{job_id}/cancel
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/usage/summary
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/usage/tasks
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/users
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/users/directory
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/users/{user_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/webhooks
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/webhooks
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### DELETE /v1/webhooks/{webhook_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### PATCH /v1/webhooks/{webhook_id}
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### GET /v1/webhooks/{webhook_id}/deliveries
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/webhooks/{webhook_id}/deliveries/{event_id}/replay
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/webhooks/{webhook_id}/rotate-secret
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+#### POST /v1/xlsform/import
+- :warning: removed the enum constraint from the `code` response property for the response status `401`
+- :warning: removed the enum constraint from the `code` response property for the response status `403`
+- :warning: removed the enum constraint from the `code` response property for the response status `422`
+- :warning: removed the enum constraint from the `code` response property for the response status `default`
+
+
+
+
+### Info
+-  the API version changed from `0.6.0` to `0.6.1`
+
 ## v0.6.0 (depuis v0.2.0)
 
 ### API Changes
