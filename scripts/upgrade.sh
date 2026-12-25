@@ -48,7 +48,7 @@ if [ "${1:-}" = "--abandon" ]; then
       here="$(git describe --tags --exact-match 2>/dev/null || true)"
       [ "$here" = "$afrom" ] || echo "  ⚠ checkout actuel (${here:-hors tag}) ≠ ${afrom} : le compose de la montée lancerait db-init sur une image ${afrom} qui n'a pas db_roles.py." >&2 ;;
   esac
-  for f in docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev; do
+  for f in docker-compose.{digests,pitr-digests}.yml.{prev,cur}; do
     if [ -f "$f" ]; then rm -f "$f"; echo "  retiré : $f"; fi
   done
   echo "✓ Montée abandonnée (l'état doit avoir été restauré à la main)."
@@ -162,7 +162,7 @@ echo "── Images de ${TARGET} ──"
 # Les .prev ne sont supprimés qu'après un `up` sain : un `pull` en échec doit tout restaurer.
 for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
   # Montée neuve (pas une reprise) : un .prev ancien serait celui d'une montée abandonnée.
-  if [ "$RESUME" = 0 ]; then rm -f "$f.prev"; fi
+  if [ "$RESUME" = 0 ]; then rm -f "$f.prev" "$f.cur"; fi
   if [ -f "$f" ] && [ ! -f "$f.prev" ]; then cp "$f" "$f.prev"; fi
   # .cur : ce que COMPOSE_FILE référence déjà en reprise (.prev y est l'ancienne version).
   if [ "$RESUME" = 1 ] && [ -f "$f" ]; then cp "$f" "$f.cur"; fi

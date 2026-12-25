@@ -377,12 +377,14 @@ def test_upgrade_abandon_lifts_the_marker_and_stale_prev_files(upgrade_workdir):
     work, _ = upgrade_workdir
     (work / ".upgrade-in-progress").write_text("from=v0.2.0\ntarget=v0.4.0\nbackup=x\n")
     (work / "docker-compose.digests.yml.prev").write_text("old")
+    (work / "docker-compose.digests.yml.cur").write_text("old")
     refused, _, _ = _run(upgrade_workdir, "v0.5.0")
     assert refused.returncode == 1 and "--abandon" in refused.stderr
     result, _, _ = _run(upgrade_workdir, "--abandon")
     assert result.returncode == 0
     assert not (work / ".upgrade-in-progress").exists()
     assert not (work / "docker-compose.digests.yml.prev").exists()
+    assert not (work / "docker-compose.digests.yml.cur").exists()
     # l'opérateur voit quelle sauvegarde restaurer et quels .prev ont disparu
     assert "backup=x" in result.stdout and "from=v0.2.0" in result.stdout
     assert "target=v0.4.0" in result.stdout
