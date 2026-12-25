@@ -635,7 +635,7 @@ test("map emits itemSelected when a feature is clicked", async () => {
   });
 });
 
-test("map emits selectionChanged, capped at 1000 ids ; nothing in edit mode", async () => {
+test("map emits selectionChanged, capped at 1000 ids ; nothing in edit mode or unwired", async () => {
   const bus = new ActionBus();
   const handler = vi.fn();
   bus.register("sink", "log", handler);
@@ -666,6 +666,9 @@ test("map emits selectionChanged, capped at 1000 ids ; nothing in edit mode", as
   );
   expect(lastSelection!.ids).toHaveLength(1000);
   rerender(view("edit"));
+  expect(lastSelection).toBeUndefined();
+  bus.configure([]); // rien n'écoute : pas d'outil de sélection sur la carte
+  rerender(view("runtime"));
   expect(lastSelection).toBeUndefined();
 });
 

@@ -60,7 +60,7 @@ export function MapTopLeftTools({
     [],
   );
   return (
-    <div className="absolute left-2 top-2 z-10 flex flex-wrap items-start gap-1">
+    <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-wrap items-start gap-1 *:pointer-events-auto">
       {map && popupLayerIds.length > 0 && (
         <MapFeatureList
           map={map}

@@ -271,3 +271,17 @@ test("une source « Analyse » suit le filtre de sa source d'entrée", async ({ 
   expect(posted.at(-1)?.filters).toEqual({ nom: "Tulle" });
   expect(posted.length).toBe(before + 1); // une seule relance pour toute la saisie
 });
+
+test.describe("sur téléphone", () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+  test("les outils de la carte laissent son centre au doigt", async ({ page }) => {
+    await openApp(page, MAP_AND_PANEL);
+    await expect(page.getByRole("button", { name: "Sélectionner une zone" })).toBeVisible();
+    const box = (await page.locator("canvas.maplibregl-canvas").first().boundingBox())!;
+    const atCenter = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+    expect(atCenter).toBe("CANVAS");
+  });
+});

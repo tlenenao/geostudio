@@ -214,8 +214,11 @@ export function registerMapWidget(): void {
           : null;
       const results = [shownResult, analysisResult].filter((r) => r !== null);
       const { collectionId, pkColumn } = ctx.data ?? {};
+      // Sans destinataire, ni bouton ni geste de sélection : la carte reste celle d'avant. Câblage
+      // posé dans un effet de l'app, donc connu au rendu qui suit `mapReady`.
+      const selectable = ctx.bus?.isWired(ctx.widgetId ?? "", "selectionChanged");
       const selection =
-        overlay && collectionId && pkColumn && ctx.mode !== "edit"
+        overlay && collectionId && pkColumn && ctx.mode !== "edit" && selectable
           ? {
               layerId: overlay.id,
               pkColumn,
