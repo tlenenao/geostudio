@@ -211,3 +211,34 @@ def test_roles_for_ids_is_a_single_query(core_db):
         finally:
             event.remove(s.get_bind(), "before_cursor_execute", bump)
         assert seen == 1
+
+
+def test_get_role_reads_once_per_transaction_then_sees_other_commits(core_db):
+    """Une requête HTTP demande le rôle 4 à 5 fois : une seule lecture par transaction, et la
+    transaction suivante voit un privilège retiré ailleurs."""
+    Session = factories.session_factory(core_db)
+    with Session() as s:
+        tenant = get_or_create_default_tenant(s)
+        role = create_role(s, tenant_id=tenant.id, name="Relu", privileges=["data.view"])
+        s.commit()
+        ids = {"tenant_id": tenant.id, "role_id": role.id}
+
+    seen: list[str] = []
+    with Session() as s:
+
+        def bump(conn, cursor, statement, params, context, executemany):
+            if "FROM roles" in statement:
+                seen.append(statement)
+
+        event.listen(s.get_bind(), "before_cursor_execute", bump)
+        try:
+            assert [get_role(s, **ids).privileges for _ in range(4)] == [["data.view"]] * 4
+            assert len(seen) == 1
+            assert get_role(s, tenant_id="autre", role_id=ids["role_id"]) is None
+        finally:
+            event.remove(s.get_bind(), "before_cursor_execute", bump)
+        s.rollback()
+        with Session() as other:
+            get_role(other, **ids).privileges = []
+            other.commit()
+        assert get_role(s, **ids).privileges == []
