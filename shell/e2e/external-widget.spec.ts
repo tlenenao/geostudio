@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, WIDGET_ORIGIN } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const EXTERNAL_MANIFEST = {
   id: "example.external-counter",
@@ -20,7 +21,7 @@ test("un widget hébergé sur une origine distincte (CORS) se charge, respecte l
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/extensions*", async (route) => {
-    await route.fulfill({ json: { extensions: [EXTERNAL_MANIFEST] } });
+    await fulfillTyped(route, "/v1/extensions", "get", { extensions: [EXTERNAL_MANIFEST] });
   });
   await page.goto("/");
 

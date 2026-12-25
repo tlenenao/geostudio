@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // Mêmes conventions que dataset-export.spec.ts / map-editor.spec.ts : la
 // carte est créée via la vraie UI (dialogue "Nouveau"), pas injectée en JSON
@@ -26,7 +27,11 @@ test("exporter une carte en PDF depuis la visionneuse : le job atteint 'done' et
   // exécute le gestionnaire le plus récemment enregistré en premier), même
   // patron que les surcharges "site portal" en fin de mocks.ts.
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", {
+      readOnly: false,
+      etlEnabled: false,
+      exportEnabled: true,
+    });
   });
 
   let createdExportBody: unknown = null;
@@ -35,25 +40,17 @@ test("exporter une carte en PDF depuis la visionneuse : le job atteint 'done' et
   await page.route("https://core.test/**/export", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     createdExportBody = route.request().postDataJSON();
-    await route.fulfill({
-      status: 202,
-      contentType: "application/json",
-      body: JSON.stringify({ jobId: "job-e2e-1" }),
-    });
+    await fulfillTyped(route, "/v1/export", "post", { jobId: "job-e2e-1" }, 202);
   });
 
   await page.route("https://core.test/**/export/jobs/job-e2e-1", async (route) => {
     pollCount += 1;
     const status = pollCount < 2 ? "running" : "done";
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        id: "job-e2e-1",
-        status,
-        resultUrl: status === "done" ? "https://minio.example.test/exports/job-e2e-1.pdf" : null,
-        error: null,
-      }),
+    await fulfillTyped(route, "/v1/export/jobs/{job_id}", "get", {
+      id: "job-e2e-1",
+      status,
+      resultUrl: status === "done" ? "https://minio.example.test/exports/job-e2e-1.pdf" : null,
+      error: null,
     });
   });
 
@@ -108,7 +105,11 @@ test("le rendu ?exportRender=1 a une hauteur non nulle (régression C1 — chaî
   // cette classe de régression ; seul un vrai navigateur Playwright le peut.
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", {
+      readOnly: false,
+      etlEnabled: false,
+      exportEnabled: true,
+    });
   });
 
   await createMap(page, "Carte pour vérif hauteur export");
@@ -126,7 +127,11 @@ test("le bouton Exporter est absent quand la capacité est désactivée", async 
   await mockCore(page);
 
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: false } });
+    await fulfillTyped(route, "/v1/instance", "get", {
+      readOnly: false,
+      etlEnabled: false,
+      exportEnabled: false,
+    });
   });
 
   await createMap(page, "Carte sans export");

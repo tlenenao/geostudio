@@ -2,8 +2,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, configRead } from "./mocks";
 import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
+import { fulfillTyped } from "./typedRoute";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 
@@ -39,8 +40,11 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
   await mockCore(page);
 
   await page.route("https://core.test/**/configs/by-item/map-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-map-1",
         itemId: "map-1",
         kind: "map",
@@ -69,8 +73,8 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
             ],
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
@@ -84,19 +88,17 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
   await page.route(
     "https://core.test/**/collections/communes/items/1/attachments*",
     async (route) => {
-      await route.fulfill({
-        json: {
-          attachments: [
-            {
-              id: "att1",
-              fieldKey: "photos",
-              filename: "releve.jpg",
-              contentType: "image/jpeg",
-              byteSize: 10,
-              createdAt: "2026-01-01T00:00:00Z",
-            },
-          ],
-        },
+      await fulfillTyped(route, "/v1/collections/{collection_id}/items/{fid}/attachments", "get", {
+        attachments: [
+          {
+            id: "att1",
+            fieldKey: "photos",
+            filename: "releve.jpg",
+            contentType: "image/jpeg",
+            byteSize: 10,
+            createdAt: "2026-01-01T00:00:00Z",
+          },
+        ],
       });
     },
   );

@@ -60,6 +60,24 @@ export function fulfillDownload<P extends keyof paths>(
   });
 }
 
+type GeoJsonPath = {
+  [P in keyof paths]: Responses<P, "get"> extends {
+    200: { content: { "application/geo+json": unknown } };
+  }
+    ? P
+    : never;
+}[keyof paths];
+
+/** Entités GeoJSON : le chemin est vérifié contre l'OpenAPI, qui ne décrit pas le corps ; seule
+ * l'enveloppe RFC 7946 l'est ici. */
+export function fulfillGeoJson(
+  route: Route,
+  _path: GeoJsonPath,
+  json: { type: "FeatureCollection"; features: object[]; [member: string]: unknown },
+): Promise<void> {
+  return route.fulfill({ json });
+}
+
 /** Réponse hors contrat JSON de l'OpenAPI (flux SSE, GeoJSON statique, route retirée du cœur). */
 export function fulfillRaw(route: Route, options: Parameters<Route["fulfill"]>[0]): Promise<void> {
   return route.fulfill(options);

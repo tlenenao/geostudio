@@ -5,6 +5,7 @@
 // une stack réelle et ne tournent pas en CI).
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_ME, ANALYST_ME, READER_ME, mockCore, mockMe } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 async function openCatalog(page: Page) {
   await mockCore(page);
@@ -76,7 +77,7 @@ test.describe("repères et titres de page", () => {
     const status = page.getByRole("status").filter({ hasText: /élément/ });
     await expect(status).toHaveCount(1);
     await page.route("https://core.test/**/items?*", (route) =>
-      route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 12 } }),
+      fulfillTyped(route, "/v1/items", "get", { items: [], total: 0, page: 1, pageSize: 12 }),
     );
     await page.getByRole("textbox", { name: "Rechercher" }).fill("zzzzzz-introuvable");
     await expect(page.getByRole("status").filter({ hasText: "Aucun résultat" })).toHaveCount(1);
@@ -176,9 +177,11 @@ test.describe("formulaires et panneaux", () => {
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/roles", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      await route.fulfill({ json: [] });
+      await fulfillTyped(route, "/v1/roles", "get", []);
     });
-    await page.route("https://core.test/v1/roles/catalog", (route) => route.fulfill({ json: [] }));
+    await page.route("https://core.test/v1/roles/catalog", (route) =>
+      fulfillTyped(route, "/v1/roles/catalog", "get", []),
+    );
     await page.goto("/admin/roles");
     const add = page.getByRole("button", { name: "Ajouter un rôle" });
     await expect(add).toHaveAttribute("aria-expanded", "false");
@@ -217,7 +220,7 @@ test.describe("réglage de thème", () => {
   test("t01-022 : clair/sombre/auto persistant, appliqué au rechargement", async ({ page }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/notifications/preference", (route) =>
-      route.fulfill({ json: { value: "all" } }),
+      fulfillTyped(route, "/v1/notifications/preference", "get", { value: "all" }),
     );
     await page.goto("/settings");
     const html = page.locator("html");

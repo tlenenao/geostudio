@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCollection, mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // REV-309 : GET /collections plafonne à 100 résultats ; au-delà, la collection
 // de base de la requête visuelle se trouve par la recherche ?q= côté cœur.
@@ -20,7 +21,7 @@ const ALL = Array.from({ length: 150 }, (_, i) =>
 test("plus de 100 collections : la base se trouve par la recherche", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
   });
   await page.route("https://core.test/v1/collections*", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -28,7 +29,7 @@ test("plus de 100 collections : la base se trouve par la recherche", async ({ pa
     const q = url.searchParams.get("q")?.toLowerCase();
     const limit = Number(url.searchParams.get("limit") ?? 100);
     const rows = (q ? ALL.filter((c) => c.title.toLowerCase().includes(q)) : ALL).slice(0, limit);
-    await route.fulfill({ json: { collections: rows } });
+    await fulfillTyped(route, "/v1/collections", "get", { collections: rows });
   });
 
   await page.goto("/pipelines/new/visual");

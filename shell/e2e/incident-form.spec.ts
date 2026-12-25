@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { bindTemplateSources, mockCollection, mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("déclarer un incident : créer sans code, créer/voir/modifier/supprimer une entité", async ({
   page,
@@ -62,8 +63,11 @@ test("un viewer ne voit pas les boutons d'écriture ; une écriture forcée est 
   // récemment enregistrée qui matche, donc ceci l'emporte sur le
   // "**/collections/incidents" (permissions.write:true) déjà enregistré par mockCore.
   await page.route("https://core.test/**/collections/incidents", async (route) => {
-    await route.fulfill({
-      json: mockCollection({
+    await fulfillTyped(
+      route,
+      "/v1/collections/{collection_id}",
+      "get",
+      mockCollection({
         id: "incidents",
         title: "Incidents",
         tableName: "incidents",
@@ -72,7 +76,7 @@ test("un viewer ne voit pas les boutons d'écriture ; une écriture forcée est 
         srid: null,
         permissions: { read: true, write: false, delete: false, share: false },
       }),
-    });
+    );
   });
   await page.route("https://core.test/**/collections/incidents/items*", async (route) => {
     if (route.request().method() === "POST") {

@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from "@playwright/test";
-import { mockCollection, mockCore, mockItemDetail } from "./mocks";
+import {
+  mockCollection,
+  mockCore,
+  mockItemDetail,
+  configRead,
+  itemRead,
+  type ConfigInput,
+} from "./mocks";
+import { fulfillGeoJson, fulfillTyped } from "./typedRoute";
 
 // SP-14b — E2E du contexte analytique global (cross-filter, emprise, plage
 // temporelle, restauration URL, non-régression). Chaque test appelle
@@ -80,16 +88,14 @@ test("a chart click cross-filters a table on the same dataset, second click clea
   // Collection "analytics" : catégorie + valeur numérique (barres cliquables),
   // items filtrés par `categorie` pour observer le cross-filter de bout en bout.
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "categorie", type: "string" },
-          { name: "valeur", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "categorie", type: "string" },
+        { name: "valeur", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
@@ -99,12 +105,18 @@ test("a chart click cross-filters a table on the same dataset, second click clea
       { id: 2, properties: { categorie: "Sud", valeur: 100 } },
     ];
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   // Jeu de données partagé "dataset-1" adossé à "analytics" (timeField vide).
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -118,8 +130,8 @@ test("a chart click cross-filters a table on the same dataset, second click clea
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Cross-filter");
@@ -181,75 +193,90 @@ test("map extent reactivity refetches a reactsToExtent dataset after the debounc
 }) => {
   await mockCore(page);
 
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
 
   // Collection "geo" listée dans le dialog de création de dataset.
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "geo",
-            title: "Géo",
-            tableName: "geo",
-            isPublic: true,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 1,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "geo",
+          title: "Géo",
+          tableName: "geo",
+          isPublic: true,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 1,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/geo/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "geo",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "nom", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "geo",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "nom", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/geo/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          {
-            id: 1,
-            geometry: { type: "Point", coordinates: [2.4, 46.6] },
-            properties: { nom: "P1" },
-          },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        {
+          id: 1,
+          geometry: { type: "Point", coordinates: [2.4, 46.6] },
+          properties: { nom: "P1" },
+        },
+      ],
     });
   });
   // Aggregate (chemin statistiques) : renvoie une ligne, peu importe le bbox.
   await page.route("https://core.test/**/collections/geo/aggregate", async (route) => {
-    await route.fulfill({ json: { categoryKey: "nom", rows: [{ nom: "P1", count: 1 }] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "nom",
+      rows: [{ nom: "P1", count: 1 }],
+    });
   });
   // Jeu de données partagé "dataset-1" : capture le PUT (reactsToExtent réglé via l'UI)
   // et le ressert au runtime.
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "geo", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "geo",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Géo partagé",
@@ -318,38 +345,34 @@ test("map extent reactivity refetches a reactsToExtent dataset after the debounc
 test("a date-range widget filters a timeField-bound dataset", async ({ page }) => {
   await mockCore(page);
 
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/items*", async (route) => {
@@ -362,27 +385,47 @@ test("a date-range widget filters a timeField-bound dataset", async ({ page }) =
     ];
     const features =
       gte && lte ? all.filter((f) => f.properties.date >= gte && f.properties.date <= lte) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Événements partagés",
@@ -417,38 +460,34 @@ test("a date-range widget filters a timeField-bound dataset", async ({ page }) =
 test("the analytics context in the URL restores on reload", async ({ page }) => {
   await mockCore(page);
 
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/items*", async (route) => {
@@ -461,27 +500,47 @@ test("the analytics context in the URL restores on reload", async ({ page }) => 
     ];
     const features =
       gte && lte ? all.filter((f) => f.properties.date >= gte && f.properties.date <= lte) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Événements partagés",
@@ -520,16 +579,14 @@ test("an existing app without interactions never auto-filters on click", async (
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "categorie", type: "string" },
-          { name: "valeur", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "categorie", type: "string" },
+        { name: "valeur", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
@@ -539,11 +596,17 @@ test("an existing app without interactions never auto-filters on click", async (
       { id: 2, properties: { categorie: "Sud", valeur: 100 } },
     ];
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -557,8 +620,8 @@ test("an existing app without interactions never auto-filters on click", async (
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Non-régression");
@@ -647,13 +710,11 @@ test("a select filter multi-value cross-filters a table via field__in", async ({
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "categorie", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "categorie", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
@@ -665,22 +726,27 @@ test("a select filter multi-value cross-filters a table via field__in", async ({
     const features = inList
       ? all.filter((f) => inList.split(",").includes(f.properties.categorie))
       : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/collections/analytics/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: "categorie",
-        rows: [
-          { categorie: "Nord", value: 1 },
-          { categorie: "Sud", value: 1 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "categorie",
+      rows: [
+        { categorie: "Nord", value: 1 },
+        { categorie: "Sud", value: 1 },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -694,8 +760,8 @@ test("a select filter multi-value cross-filters a table via field__in", async ({
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Select cross-filter");
@@ -741,13 +807,11 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/mesures/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "mesures",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "score", type: "number" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "mesures",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "score", type: "number" }],
     });
   });
   await page.route("https://core.test/**/collections/mesures/items*", async (route) => {
@@ -758,16 +822,24 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
       { id: 2, properties: { score: 90 } },
     ];
     const features = gte ? all.filter((f) => f.properties.score >= Number(gte)) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/collections/mesures/aggregate", async (route) => {
-    await route.fulfill({
-      json: { categoryKey: "group", rows: [{ group: "Total", min: 10, max: 90 }] },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ group: "Total", min: 10, max: 90 }],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -781,8 +853,8 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Slider cross-filter");
@@ -831,32 +903,31 @@ test("the context indicator shows chips for active period and cross-filter, clea
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "categorie", type: "string" },
-          { name: "valeur", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "categorie", type: "string" },
+        { name: "valeur", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          { id: 1, properties: { categorie: "Nord", valeur: 100 } },
-          { id: 2, properties: { categorie: "Sud", valeur: 100 } },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        { id: 1, properties: { categorie: "Nord", valeur: 100 } },
+        { id: 2, properties: { categorie: "Sud", valeur: 100 } },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -870,8 +941,8 @@ test("the context indicator shows chips for active period and cross-filter, clea
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Indicateur");
@@ -917,40 +988,38 @@ test("interactions manual: no indicator, select/slider never cross-filter", asyn
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "categorie", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "categorie", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          { id: 1, properties: { categorie: "Nord" } },
-          { id: 2, properties: { categorie: "Sud" } },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        { id: 1, properties: { categorie: "Nord" } },
+        { id: 2, properties: { categorie: "Sud" } },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: "categorie",
-        rows: [
-          { categorie: "Nord", value: 1 },
-          { categorie: "Sud", value: 1 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "categorie",
+      rows: [
+        { categorie: "Nord", value: 1 },
+        { categorie: "Sud", value: 1 },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -964,8 +1033,8 @@ test("interactions manual: no indicator, select/slider never cross-filter", asyn
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Manual non-regression");
@@ -1011,16 +1080,14 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "categorie", type: "string" },
-          { name: "valeur", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "categorie", type: "string" },
+        { name: "valeur", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
@@ -1030,11 +1097,17 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
       { id: 2, properties: { categorie: "Sud", valeur: 100 } },
     ];
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -1048,8 +1121,8 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Explorer");
@@ -1119,23 +1192,25 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
 test("the explorer menu never appears when interactions is manual", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "categorie", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "categorie", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
-    await route.fulfill({
-      json: { type: "FeatureCollection", features: [{ id: 1, properties: { categorie: "Nord" } }] },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [{ id: 1, properties: { categorie: "Nord" } }],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -1149,8 +1224,8 @@ test("the explorer menu never appears when interactions is manual", async ({ pag
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Manuel");
@@ -1174,83 +1249,102 @@ test("the explorer menu never appears when interactions is manual", async ({ pag
 test("a KPI shows a delta badge against the reference period", async ({ page }) => {
   await mockCore(page);
 
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          { id: 1, properties: { nom: "A", date: "2026-01-10" } },
-          { id: 2, properties: { nom: "B", date: "2026-01-20" } },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        { id: 1, properties: { nom: "A", date: "2026-01-10" } },
+        { id: 2, properties: { nom: "B", date: "2026-01-20" } },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
     const body = await route.request().postDataJSON();
     const gte = body.filters?.date__gte;
     if (gte === "2026-01-01")
-      return route.fulfill({
-        json: { categoryKey: "group", rows: [{ group: "Total", value: 120 }] },
+      return fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+        pending: false,
+        categoryKey: "group",
+        rows: [{ group: "Total", value: 120 }],
       });
     if (gte === "2025-11-30")
-      return route.fulfill({
-        json: { categoryKey: "group", rows: [{ group: "Total", value: 100 }] },
+      return fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+        pending: false,
+        categoryKey: "group",
+        rows: [{ group: "Total", value: 100 }],
       });
-    await route.fulfill({ json: { categoryKey: "group", rows: [] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [],
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Événements partagés",
@@ -1299,33 +1393,36 @@ test("a KPI shows a critical pastille when criticalWhen is exceeded, none otherw
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "valeur", type: "number" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "valeur", type: "number" }],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          { id: 1, properties: { valeur: 1 } },
-          { id: 2, properties: { valeur: 1 } },
-          { id: 3, properties: { valeur: 1 } },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        { id: 1, properties: { valeur: 1 } },
+        { id: 2, properties: { valeur: 1 } },
+        { id: 3, properties: { valeur: 1 } },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/aggregate", async (route) => {
-    await route.fulfill({ json: { categoryKey: "group", rows: [{ group: "Total", value: 3 }] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ group: "Total", value: 3 }],
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -1339,8 +1436,8 @@ test("a KPI shows a critical pastille when criticalWhen is exceeded, none otherw
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Seuil CEL");
@@ -1366,91 +1463,107 @@ test("a KPI shows a critical pastille when criticalWhen is exceeded, none otherw
 test("chart compare-periods mode renders two aligned series", async ({ page }) => {
   await mockCore(page);
 
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          { id: 1, properties: { nom: "A", date: "2026-01-01" } },
-          { id: 2, properties: { nom: "B", date: "2026-01-02" } },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        { id: 1, properties: { nom: "A", date: "2026-01-01" } },
+        { id: 2, properties: { nom: "B", date: "2026-01-02" } },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
     const body = await route.request().postDataJSON();
     const gte = body.filters?.date__gte;
     if (gte === "2026-01-01") {
-      return route.fulfill({
-        json: {
-          categoryKey: "date",
-          rows: [
-            { date: "2026-01-01 00:00:00", value: 5 },
-            { date: "2026-01-02 00:00:00", value: 7 },
-          ],
-        },
+      return fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+        pending: false,
+        categoryKey: "date",
+        rows: [
+          { date: "2026-01-01 00:00:00", value: 5 },
+          { date: "2026-01-02 00:00:00", value: 7 },
+        ],
       });
     }
     if (gte === "2025-12-31") {
-      return route.fulfill({
-        json: { categoryKey: "date", rows: [{ date: "2025-12-31 00:00:00", value: 3 }] },
+      return fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+        pending: false,
+        categoryKey: "date",
+        rows: [{ date: "2025-12-31 00:00:00", value: 3 }],
       });
     }
-    await route.fulfill({ json: { categoryKey: "date", rows: [] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "date",
+      rows: [],
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Événements partagés",
@@ -1500,73 +1613,88 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
 }) => {
   await mockCore(page);
 
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          { id: 1, properties: { nom: "A", date: "2026-01-05" } },
-          { id: 2, properties: { nom: "B", date: "2026-01-20" } },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        { id: 1, properties: { nom: "A", date: "2026-01-05" } },
+        { id: 2, properties: { nom: "B", date: "2026-01-20" } },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
-    await route.fulfill({ json: { categoryKey: "group", rows: [{ group: "Total", value: 2 }] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ group: "Total", value: 2 }],
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Événements partagés",
@@ -1614,16 +1742,14 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
 test("a funnel click cross-filters a table on the same dataset (SP-14f)", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "categorie", type: "string" },
-          { name: "valeur", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "categorie", type: "string" },
+        { name: "valeur", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
@@ -1633,11 +1759,17 @@ test("a funnel click cross-filters a table on the same dataset (SP-14f)", async 
       { id: 2, properties: { categorie: "Sud", valeur: 100 } },
     ];
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -1651,8 +1783,8 @@ test("a funnel click cross-filters a table on the same dataset (SP-14f)", async 
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Funnel cross-filter");
@@ -1708,28 +1840,25 @@ test("sankey, treemap and sunburst render from a multi-field groupBy dataset (SP
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/flows/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "flows",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "origin", type: "string" },
-          { name: "destination", type: "string" },
-          { name: "amount", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "flows",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "origin", type: "string" },
+        { name: "destination", type: "string" },
+        { name: "amount", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/flows/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: ["origin", "destination"],
-        rows: [
-          { origin: "Paris", destination: "Lyon", value: 10 },
-          { origin: "Paris", destination: "Marseille", value: 5 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: ["origin", "destination"],
+      rows: [
+        { origin: "Paris", destination: "Lyon", value: 10 },
+        { origin: "Paris", destination: "Marseille", value: 5 },
+      ],
     });
   });
 
@@ -1802,27 +1931,24 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
   await page.clock.install();
   await mockCore(page);
   await page.route("https://core.test/**/collections/pops/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "pops",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "city", type: "string" },
-          { name: "pop", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "pops",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "city", type: "string" },
+        { name: "pop", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/pops/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: "bucketIndex",
-        rows: [
-          { bucketIndex: 0, bucketStart: 0, bucketEnd: 5, count: 3 },
-          { bucketIndex: 1, bucketStart: 5, bucketEnd: 10, count: 7 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "bucketIndex",
+      rows: [
+        { bucketIndex: 0, bucketStart: 0, bucketEnd: 5, count: 3 },
+        { bucketIndex: 1, bucketStart: 5, bucketEnd: 10, count: 7 },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/pops/items*", async (route) => {
@@ -1832,11 +1958,17 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
       { id: 2, properties: { city: "Lyon", pop: 8 } },
     ];
     const features = city ? all.filter((f) => f.properties.city === city) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -1850,8 +1982,8 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Histogram smoke");
@@ -1948,17 +2080,15 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/sales/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "sales",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "region", type: "string" },
-          { name: "quarter", type: "string" },
-          { name: "label", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "sales",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "region", type: "string" },
+        { name: "quarter", type: "string" },
+        { name: "label", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/sales/items*", async (route) => {
@@ -1976,24 +2106,29 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
         (!region || f.properties.region === region) &&
         (!quarter || f.properties.quarter === quarter),
     );
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/collections/sales/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: ["region", "quarter"],
-        rows: [
-          { region: "Nord", quarter: "Q1", value: 100 },
-          { region: "Nord", quarter: "Q2", value: 23 },
-          { region: "Sud", quarter: "Q1", value: 7 },
-          { region: "Sud", quarter: "Q2", value: 41 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: ["region", "quarter"],
+      rows: [
+        { region: "Nord", quarter: "Q1", value: 100 },
+        { region: "Nord", quarter: "Q2", value: 23 },
+        { region: "Sud", quarter: "Q1", value: 7 },
+        { region: "Sud", quarter: "Q2", value: 41 },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -2007,8 +2142,8 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Pivot cross-filter");
@@ -2087,17 +2222,15 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/sales/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "sales",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "region", type: "string" },
-          { name: "quarter", type: "string" },
-          { name: "label", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "sales",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "region", type: "string" },
+        { name: "quarter", type: "string" },
+        { name: "label", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/sales/items*", async (route) => {
@@ -2115,24 +2248,29 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
         (!region || f.properties.region === region) &&
         (!quarter || f.properties.quarter === quarter),
     );
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/collections/sales/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: ["region", "quarter"],
-        rows: [
-          { region: "Nord", quarter: "Q1", value: 100 },
-          { region: "Nord", quarter: "Q2", value: 23 },
-          { region: "Sud", quarter: "Q1", value: 7 },
-          { region: "Sud", quarter: "Q2", value: 41 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: ["region", "quarter"],
+      rows: [
+        { region: "Nord", quarter: "Q1", value: 100 },
+        { region: "Nord", quarter: "Q2", value: 23 },
+        { region: "Sud", quarter: "Q1", value: 7 },
+        { region: "Sud", quarter: "Q2", value: 41 },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -2146,8 +2284,8 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Pivot column cross-filter");
@@ -2209,24 +2347,20 @@ test("an unconfigured pivot (no rows/columns fields) shows a configuration messa
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "categorie", type: "string" },
-          { name: "valeur", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "categorie", type: "string" },
+        { name: "valeur", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [{ id: 1, properties: { categorie: "Nord", valeur: 100 } }],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [{ id: 1, properties: { categorie: "Nord", valeur: 100 } }],
     });
   });
 
@@ -2252,70 +2386,68 @@ test("a map with a categorical color encoding shows a legend built from a groupB
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/communes/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "communes",
-        pk: "id",
-        geometry: { column: "geom", type: "Polygon", srid: 4326 },
-        fields: [{ name: "region", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "communes",
+      pk: "id",
+      geometry: { column: "geom", type: "Polygon", srid: 4326 },
+      fields: [{ name: "region", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/communes/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          {
-            id: 1,
-            geometry: {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [2, 46],
-                  [3, 46],
-                  [3, 47],
-                  [2, 47],
-                  [2, 46],
-                ],
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        {
+          id: 1,
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [2, 46],
+                [3, 46],
+                [3, 47],
+                [2, 47],
+                [2, 46],
               ],
-            },
-            properties: { region: "Nord" },
+            ],
           },
-          {
-            id: 2,
-            geometry: {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [2, 44],
-                  [3, 44],
-                  [3, 45],
-                  [2, 45],
-                  [2, 44],
-                ],
+          properties: { region: "Nord" },
+        },
+        {
+          id: 2,
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [2, 44],
+                [3, 44],
+                [3, 45],
+                [2, 45],
+                [2, 44],
               ],
-            },
-            properties: { region: "Sud" },
+            ],
           },
-        ],
-      },
+          properties: { region: "Sud" },
+        },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/communes/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: "region",
-        rows: [
-          { region: "Nord", value: 1 },
-          { region: "Sud", value: 1 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "region",
+      rows: [
+        { region: "Nord", value: 1 },
+        { region: "Sud", value: 1 },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -2329,8 +2461,8 @@ test("a map with a categorical color encoding shows a legend built from a groupB
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Carte catégorielle");
@@ -2365,49 +2497,56 @@ test("a map with numeric color and size encodings shows a legend with both domai
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/collections/points/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "points",
-        pk: "id",
-        geometry: { column: "geom", type: "Point", srid: 4326 },
-        fields: [
-          { name: "valeur", type: "number" },
-          { name: "montant", type: "number" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "points",
+      pk: "id",
+      geometry: { column: "geom", type: "Point", srid: 4326 },
+      fields: [
+        { name: "valeur", type: "number" },
+        { name: "montant", type: "number" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/points/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          {
-            id: 1,
-            geometry: { type: "Point", coordinates: [2.3, 46.5] },
-            properties: { valeur: 10, montant: 2 },
-          },
-          {
-            id: 2,
-            geometry: { type: "Point", coordinates: [2.5, 46.7] },
-            properties: { valeur: 90, montant: 18 },
-          },
-        ],
-      },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        {
+          id: 1,
+          geometry: { type: "Point", coordinates: [2.3, 46.5] },
+          properties: { valeur: 10, montant: 2 },
+        },
+        {
+          id: 2,
+          geometry: { type: "Point", coordinates: [2.5, 46.7] },
+          properties: { valeur: 90, montant: 18 },
+        },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/points/aggregate", async (route) => {
     const body = route.request().postDataJSON() as { measures?: { field: string }[] };
     const field = body.measures?.[0]?.field;
     if (field === "valeur") {
-      await route.fulfill({ json: { categoryKey: "valeur", rows: [{ min: 10, max: 90 }] } });
+      await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+        pending: false,
+        categoryKey: "valeur",
+        rows: [{ min: 10, max: 90 }],
+      });
       return;
     }
-    await route.fulfill({ json: { categoryKey: "montant", rows: [{ min: 2, max: 18 }] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "montant",
+      rows: [{ min: 2, max: 18 }],
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -2421,8 +2560,8 @@ test("a map with numeric color and size encodings shows a legend with both domai
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Carte numérique");
@@ -2471,13 +2610,11 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
   test.setTimeout(90_000);
   await mockCore(page);
   await page.route("https://core.test/**/collections/zones/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "zones",
-        pk: "id",
-        geometry: { column: "geom", type: "Polygon", srid: 4326 },
-        fields: [{ name: "region", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "zones",
+      pk: "id",
+      geometry: { column: "geom", type: "Polygon", srid: 4326 },
+      fields: [{ name: "region", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/zones/items*", async (route) => {
@@ -2518,22 +2655,27 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
       },
     ];
     const features = id ? all.filter((f) => String(f.id) === id) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/collections/zones/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: "region",
-        rows: [
-          { region: "Nord", value: 1 },
-          { region: "Sud", value: 1 },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "region",
+      rows: [
+        { region: "Nord", value: 1 },
+        { region: "Sud", value: 1 },
+      ],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -2547,8 +2689,8 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Carte cross-filter");
@@ -2622,49 +2764,52 @@ test("a map with no encodings configured issues no domain query (SP-14h)", async
   await mockCore(page);
   let aggregateCalls = 0;
   await page.route("https://core.test/**/collections/parcelles/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "parcelles",
-        pk: "id",
-        geometry: { column: "geom", type: "Polygon", srid: 4326 },
-        fields: [{ name: "region", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "parcelles",
+      pk: "id",
+      geometry: { column: "geom", type: "Polygon", srid: 4326 },
+      fields: [{ name: "region", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/parcelles/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          {
-            id: 1,
-            geometry: {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [2, 46],
-                  [3, 46],
-                  [3, 47],
-                  [2, 47],
-                  [2, 46],
-                ],
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        {
+          id: 1,
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [2, 46],
+                [3, 46],
+                [3, 47],
+                [2, 47],
+                [2, 46],
               ],
-            },
-            properties: { region: "Nord" },
+            ],
           },
-        ],
-      },
+          properties: { region: "Nord" },
+        },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/parcelles/aggregate", async (route) => {
     aggregateCalls++;
-    await route.fulfill({ json: { categoryKey: "region", rows: [] } });
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "region",
+      rows: [],
+    });
   });
   // AUD-137 : sans ce mock, le jeu de données promu répondait 404 ; sous charge les retries de
   // React Query s'épuisaient avant l'assertion et la carte cédait la place à « Erreur de données ».
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -2678,8 +2823,8 @@ test("a map with no encodings configured issues no domain query (SP-14h)", async
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
 
   await createApp(page, "Carte sans symbologie");
@@ -2725,7 +2870,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
   await mockCore(page);
 
   let nextDatasetId = 0;
-  const savedDatasets = new Map<string, Record<string, unknown>>();
+  const savedDatasets = new Map<string, NonNullable<ConfigInput["dataset"]>>();
   function titleFor(itemId: string): string {
     const collectionId = savedDatasets.get(itemId)?.collectionId;
     return collectionId === "incidents-pts" ? "Incidents partagés" : "Communes partagées";
@@ -2737,46 +2882,73 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
     nextDatasetId += 1;
     const itemId = `dataset-${nextDatasetId}`;
     savedDatasets.set(itemId, body.config.dataset);
-    await route.fulfill({ status: 201, json: { id: `cfg-${itemId}`, kind: "dataset", itemId } });
+    await fulfillTyped(
+      route,
+      "/v1/configs",
+      "post",
+      configRead({ id: `cfg-${itemId}`, kind: "dataset", itemId, config: body.config }),
+      201,
+    );
   });
   await page.route("https://core.test/**/configs/by-item/dataset-*", async (route) => {
     const itemId = new URL(route.request().url()).pathname.split("/").pop()!;
     if (route.request().method() === "PUT") {
       savedDatasets.set(itemId, (await route.request().postDataJSON()).dataset);
-      await route.fulfill({
-        json: { id: `cfg-${itemId}`, itemId, kind: "dataset", dataset: savedDatasets.get(itemId) },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: `cfg-${itemId}`,
+          itemId,
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDatasets.get(itemId) },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: `cfg-${itemId}`,
         itemId,
         kind: "dataset",
         config: { kind: "dataset", dataset: savedDatasets.get(itemId) },
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "dataset") return route.fallback();
-    const items = [...savedDatasets.keys()].map((id) => ({
-      pk: id,
-      resourceType: "dataset",
-      title: titleFor(id),
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: `cfg-${id}`,
-      isPublished: false,
-    }));
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 100 } });
+    const items = [...savedDatasets.keys()].map((id) =>
+      itemRead({
+        pk: id,
+        resourceType: "dataset",
+        title: titleFor(id),
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: `cfg-${id}`,
+        isPublished: false,
+      }),
+    );
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 100,
+    });
   });
   await page.route("https://core.test/v1/items/dataset-*", async (route) => {
     const id = route.request().url().split("/").pop()!;
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: id,
         resourceType: "dataset",
         title: titleFor(id),
@@ -2787,54 +2959,48 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
         configId: `cfg-${id}`,
         isPublished: false,
         keywords: [],
-        permissions: { read: true, write: true, delete: true, share: true },
-      },
-    });
+        permissions: { publish: false, read: true, write: true, delete: true, share: true },
+      }),
+    );
   });
 
   await page.route("https://core.test/**/collections/incidents-pts/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "incidents-pts",
-        pk: "id",
-        geometry: { column: "geom", type: "Point", srid: 4326 },
-        fields: [{ name: "titre", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "incidents-pts",
+      pk: "id",
+      geometry: { column: "geom", type: "Point", srid: 4326 },
+      fields: [{ name: "titre", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/communes/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "communes",
-        pk: "id",
-        geometry: { column: "geom", type: "Polygon", srid: 4326 },
-        fields: [{ name: "nom", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "communes",
+      pk: "id",
+      geometry: { column: "geom", type: "Polygon", srid: 4326 },
+      fields: [{ name: "nom", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/communes/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [
-          {
-            id: 1,
-            properties: { nom: "Brive" },
-            geometry: {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [1.0, 45.0],
-                  [2.0, 45.0],
-                  [2.0, 46.0],
-                  [1.0, 46.0],
-                  [1.0, 45.0],
-                ],
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [
+        {
+          id: 1,
+          properties: { nom: "Brive" },
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [1.0, 45.0],
+                [2.0, 45.0],
+                [2.0, 46.0],
+                [1.0, 46.0],
+                [1.0, 45.0],
               ],
-            },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
   });
   // L'indicateur (statistics) sur "incidents-pts" : 5 sans filtre, 2 dès que
@@ -2842,8 +3008,10 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
   await page.route("https://core.test/**/collections/incidents-pts/aggregate", async (route) => {
     const body = await route.request().postDataJSON();
     const count = body.bbox ? 2 : 5;
-    await route.fulfill({
-      json: { categoryKey: "group", rows: [{ group: "Total", value: count }] },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ group: "Total", value: count }],
     });
   });
 
@@ -2912,37 +3080,33 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
 // -------------------------------------------------------------------------
 test("a time player steps a sliding window through a timeField-bound dataset", async ({ page }) => {
   await mockCore(page);
-  let savedDataset: Record<string, unknown> = {};
+  let savedDataset: ConfigInput["dataset"];
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "events",
-            title: "Événements",
-            tableName: "events",
-            isPublic: true,
-            geometryType: null,
-            srid: null,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 2,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "events",
+          title: "Événements",
+          tableName: "events",
+          isPublic: true,
+          geometryType: null,
+          srid: null,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 2,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "events",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "nom", type: "string" },
-          { name: "date", type: "string" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "events",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "nom", type: "string" },
+        { name: "date", type: "string" },
+      ],
     });
   });
   await page.route("https://core.test/**/collections/events/items*", async (route) => {
@@ -2955,27 +3119,47 @@ test("a time player steps a sliding window through a timeField-bound dataset", a
     ];
     const features =
       gte && lte ? all.filter((f) => f.properties.date >= gte && f.properties.date <= lte) : all;
-    await route.fulfill({ json: { type: "FeatureCollection", features } });
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features,
+    });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: savedDataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: savedDataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "events", columns: {}, ...savedDataset },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "events",
+            columns: {},
+            ...savedDataset,
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await mockItemDetail(page, "dataset-1", {
     title: "Événements partagés",

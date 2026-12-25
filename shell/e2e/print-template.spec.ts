@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 // PNG 1x1 : un vrai fichier image pour l'upload du logo.
@@ -14,27 +15,35 @@ const PNG_1X1 = Buffer.from(
 async function setup(page: Page) {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", (route) =>
-    route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } }),
+    fulfillTyped(route, "/v1/instance", "get", {
+      readOnly: false,
+      etlEnabled: false,
+      exportEnabled: true,
+    }),
   );
-  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) =>
+    fulfillTyped(route, "/v1/map-icons", "get", []),
+  );
   await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/vnd.mapbox-vector-tile", body: TILE }),
   );
   await page.route("https://core.test/**/collections/communes/schema", (route) =>
-    route.fulfill({
-      json: {
-        collection: "communes",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "pop", type: "integer", required: false },
-          { name: "revenu", type: "integer", required: false },
-        ],
-      },
+    fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "communes",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "pop", type: "integer", required: false },
+        { name: "revenu", type: "integer", required: false },
+      ],
     }),
   );
   await page.route("https://core.test/**/collections/communes/aggregate", (route) =>
-    route.fulfill({ json: { rows: [{ properties: { min: 0, max: 90 } }] } }),
+    fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "group",
+      rows: [{ properties: { min: 0, max: 90 } }],
+    }),
   );
 }
 
@@ -140,22 +149,23 @@ test("export SVG puis annulation d'un export en cours", async ({ page }) => {
   await page.route("https://core.test/**/export", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     createdBody = route.request().postDataJSON();
-    await route.fulfill({ status: 202, json: { jobId: "job-svg" } });
+    await fulfillTyped(route, "/v1/export", "post", { jobId: "job-svg" }, 202);
   });
   await page.route("https://core.test/**/export/jobs/job-svg", (route) =>
-    route.fulfill({
-      json: {
-        id: "job-svg",
-        status: cancelled ? "cancelled" : "running",
-        resultUrl: null,
-        error: null,
-      },
+    fulfillTyped(route, "/v1/export/jobs/{job_id}", "get", {
+      id: "job-svg",
+      status: cancelled ? "cancelled" : "running",
+      resultUrl: null,
+      error: null,
     }),
   );
   await page.route("https://core.test/**/export/jobs/job-svg/cancel", async (route) => {
     cancelled = true;
-    await route.fulfill({
-      json: { id: "job-svg", status: "cancel_requested", resultUrl: null, error: null },
+    await fulfillTyped(route, "/v1/export/jobs/{job_id}/cancel", "post", {
+      id: "job-svg",
+      status: "cancel_requested",
+      resultUrl: null,
+      error: null,
     });
   });
 

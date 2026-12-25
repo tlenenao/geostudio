@@ -30,6 +30,8 @@ import {
   mockItemDetail,
   mockCopilotTurn,
   mockMe,
+  configRead,
+  itemRead,
 } from "./mocks";
 
 // Violations `critical`/`serious` dont la correction dépasserait le budget de
@@ -115,38 +117,37 @@ async function runAxeAudit(page: Page, pageName: string) {
 async function mockPipelineEditor(page: Page) {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
   });
   await page.route("https://core.test/v1/pipelines/ops", async (route) => {
-    await route.fulfill({
-      json: {
-        "reader.collection": {
-          kind: "reader",
-          paramsSchema: {
-            properties: { collectionId: { type: "string", format: "collection-id" } },
-            required: ["collectionId"],
-          },
+    await fulfillTyped(route, "/v1/pipelines/ops", "get", {
+      "reader.collection": {
+        kind: "reader",
+        paramsSchema: {
+          properties: { collectionId: { type: "string", format: "collection-id" } },
+          required: ["collectionId"],
         },
-        "writer.collection": {
-          kind: "writer",
-          paramsSchema: {
-            properties: { collectionId: { type: "string", format: "collection-id" } },
-            required: ["collectionId"],
-          },
+      },
+      "writer.collection": {
+        kind: "writer",
+        paramsSchema: {
+          properties: { collectionId: { type: "string", format: "collection-id" } },
+          required: ["collectionId"],
         },
       },
     });
   });
   await page.route("https://core.test/v1/collections*", async (route) => {
-    await route.fulfill({
-      json: {
-        collections: [mockCollection({ id: "villes", title: "Villes", tableName: "villes" })],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [mockCollection({ id: "villes", title: "Villes", tableName: "villes" })],
     });
   });
   await page.route("https://core.test/v1/configs/by-item/pipe-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-pipe1",
         itemId: "pipe-1",
         kind: "pipeline",
@@ -176,8 +177,8 @@ async function mockPipelineEditor(page: Page) {
             edges: [{ id: "e1", from: "r1", to: "w1" }],
           },
         },
-      },
-    });
+      }),
+    );
   });
 }
 
@@ -225,10 +226,10 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockCore(page);
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/collections/candidates", async (route) => {
-      await route.fulfill({ json: { candidates: [] } });
+      await fulfillTyped(route, "/v1/collections/candidates", "get", { candidates: [] });
     });
     await page.route("https://core.test/v1/collections*", async (route) => {
-      await route.fulfill({ json: { collections: [mockCollection()] } });
+      await fulfillTyped(route, "/v1/collections", "get", { collections: [mockCollection()] });
     });
     await page.goto("/admin/collections");
     await expect(page.getByText("Points d'intérêt")).toBeVisible();
@@ -272,8 +273,11 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     // après mockCore(page), gagnent sur son propre gestionnaire par défaut
     // (non publié) pour ce seul test.
     await page.route("https://core.test/v1/public/sites/*", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/public/sites/{slug}",
+        "get",
+        itemRead({
           pk: "site-1",
           resourceType: "site",
           slug: "mon-portail",
@@ -284,12 +288,15 @@ test.describe("audit d'accessibilité (axe-core)", () => {
           date: "2026-01-01",
           configId: null,
           isPublished: true,
-        },
-      });
+        }),
+      );
     });
     await page.route("https://core.test/v1/public/configs/by-item/site-1", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/public/configs/by-item/{item_id}",
+        "get",
+        configRead({
           id: "cfg-site",
           itemId: "site-1",
           kind: "site",
@@ -317,8 +324,8 @@ test.describe("audit d'accessibilité (axe-core)", () => {
             messages: [],
             pages: [],
           },
-        },
-      });
+        }),
+      );
     });
     await page.goto("/sites/mon-portail");
     await expect(page.getByText("Bienvenue sur le portail")).toBeVisible();
@@ -365,8 +372,11 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     // client "/items/dataset-a11y" via ItemDetailPage — même rationale que
     // "/items/1"/"/items/9" documentée dans mocks.ts.
     await page.route("https://core.test/v1/items/dataset-a11y", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/items/{item_id}",
+        "get",
+        itemRead({
           pk: "dataset-a11y",
           resourceType: "dataset",
           title: "Points d'intérêt (partagé)",
@@ -378,12 +388,15 @@ test.describe("audit d'accessibilité (axe-core)", () => {
           isPublished: false,
           keywords: [],
           permissions: { read: true, write: true, delete: true, share: true, publish: true },
-        },
-      });
+        }),
+      );
     });
     await page.route("https://core.test/v1/configs/by-item/dataset-a11y", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "get",
+        configRead({
           id: "cfg-dataset-a11y",
           itemId: "dataset-a11y",
           kind: "dataset",
@@ -392,18 +405,28 @@ test.describe("audit d'accessibilité (axe-core)", () => {
             // "incidents" : collection dont le schéma est déjà mocké par
             // défaut dans mockCore() (mocks.ts) — pas besoin d'un mock de
             // schéma dédié.
-            dataset: { source: "collection", collectionId: "incidents", columns: {} },
+            dataset: {
+              reactsToExtent: false,
+              source: "collection",
+              collectionId: "incidents",
+              columns: {},
+            },
           },
-        },
-      });
+        }),
+      );
     });
     // AlertRuleEditor (section « Alertes » de ce panneau, SP-16b) — liste
     // vide, pas de règle existante à afficher.
     await page.route("https://core.test/v1/datasets/dataset-a11y/alerts", async (route) => {
-      await route.fulfill({ json: [] });
+      await fulfillTyped(route, "/v1/datasets/{item_id}/alerts", "get", []);
     });
     await page.route("https://core.test/v1/metadata-catalog", async (route) => {
-      await route.fulfill({ json: { licenses: [], languages: [] } });
+      await fulfillTyped(route, "/v1/metadata-catalog", "get", {
+        licenses: [],
+        languages: [],
+        frequencies: [],
+        inspireThemes: [],
+      });
     });
     await page.goto("/datasets/dataset-a11y/edit");
     await expect(
@@ -419,24 +442,28 @@ test.describe("audit d'accessibilité (axe-core)", () => {
       title: "Rapport hebdomadaire",
     });
     await page.route("https://core.test/v1/configs/by-item/report-a11y", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "get",
+        configRead({
           id: "cfg-report-a11y",
           itemId: "report-a11y",
           kind: "report",
           config: {
             kind: "report",
             report: {
+              format: "pdf",
               bookmarkItemId: "bookmark-1",
-              refreshPolicy: { enabled: true, cron: "0 8 * * MON" },
+              refreshPolicy: { timezone: "UTC", enabled: true, cron: "0 8 * * MON" },
               channels: [{ kind: "webhook", url: "https://example.test/hook" }],
             },
           },
-        },
-      });
+        }),
+      );
     });
     await page.route("https://core.test/v1/reports/report-a11y/runs*", async (route) => {
-      await route.fulfill({ json: [] });
+      await fulfillTyped(route, "/v1/reports/{item_id}/runs", "get", []);
     });
     await page.goto("/reports/report-a11y/edit");
     await expect(page.getByRole("heading", { name: "Modifier le rapport planifié" })).toBeVisible();
@@ -447,7 +474,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockCore(page);
     // P18.12 : la page est gardée par l'indisponibilité ETL, on l'active.
     await page.route("https://core.test/v1/instance", async (route) => {
-      await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+      await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
     });
     await page.goto("/pipelines/new/visual");
     await expect(page.getByRole("heading", { name: "Nouvelle requête visuelle" })).toBeVisible();
@@ -492,7 +519,10 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockCore(page);
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/instance", async (route) => {
-      await route.fulfill({ json: { readOnly: false, adminToolsEnabled: true } });
+      await fulfillTyped(route, "/v1/instance", "get", {
+        readOnly: false,
+        adminToolsEnabled: true,
+      });
     });
     await page.goto("/admin/infrastructure");
     await expect(page.getByRole("heading", { name: "Outils d'infrastructure" })).toBeVisible();
@@ -504,24 +534,22 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/roles", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      await route.fulfill({
-        json: [
-          {
-            id: "role-admin",
-            name: "Administrateur",
-            slug: "admin",
-            isBuiltIn: true,
-            privileges: ["admin.roles.manage"],
-          },
-          {
-            id: "role-1",
-            name: "Support",
-            slug: "support",
-            isBuiltIn: false,
-            privileges: ["data.view"],
-          },
-        ],
-      });
+      await fulfillTyped(route, "/v1/roles", "get", [
+        {
+          id: "role-admin",
+          name: "Administrateur",
+          slug: "admin",
+          isBuiltIn: true,
+          privileges: ["admin.roles.manage"],
+        },
+        {
+          id: "role-1",
+          name: "Support",
+          slug: "support",
+          isBuiltIn: false,
+          privileges: ["data.view"],
+        },
+      ]);
     });
     await page.goto("/admin/roles");
     await expect(page.getByRole("heading", { name: "Rôles" })).toBeVisible();
@@ -533,12 +561,16 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/roles", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      await route.fulfill({
-        json: [
-          { id: "role-admin", name: "Administrateur", slug: "admin", isBuiltIn: true },
-          { id: "role-reader", name: "Lecteur", slug: "reader", isBuiltIn: true },
-        ],
-      });
+      await fulfillTyped(route, "/v1/roles", "get", [
+        {
+          id: "role-admin",
+          name: "Administrateur",
+          slug: "admin",
+          isBuiltIn: true,
+          privileges: [],
+        },
+        { id: "role-reader", name: "Lecteur", slug: "reader", isBuiltIn: true, privileges: [] },
+      ]);
     });
     await page.route("https://core.test/v1/users**", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
@@ -562,7 +594,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/harvest/sources", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      await route.fulfill({ json: { sources: [] } });
+      await fulfillTyped(route, "/v1/harvest/sources", "get", { sources: [] });
     });
     await page.goto("/admin/harvest");
     await expect(page.getByRole("heading", { name: "Moissonnage" })).toBeVisible();
@@ -606,24 +638,22 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     // garde etlEnabled ne laisse passer le rendu (sinon spinner infini,
     // cf. le commentaire "D09" de PipelineBuilderPage.tsx).
     await page.route("https://core.test/v1/instance", async (route) => {
-      await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+      await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
     });
     await page.route("https://core.test/v1/pipelines/ops", async (route) => {
-      await route.fulfill({
-        json: {
-          "reader.collection": {
-            kind: "reader",
-            paramsSchema: {
-              properties: { collectionId: { type: "string", format: "collection-id" } },
-              required: ["collectionId"],
-            },
+      await fulfillTyped(route, "/v1/pipelines/ops", "get", {
+        "reader.collection": {
+          kind: "reader",
+          paramsSchema: {
+            properties: { collectionId: { type: "string", format: "collection-id" } },
+            required: ["collectionId"],
           },
-          "writer.collection": {
-            kind: "writer",
-            paramsSchema: {
-              properties: { collectionId: { type: "string", format: "collection-id" } },
-              required: ["collectionId"],
-            },
+        },
+        "writer.collection": {
+          kind: "writer",
+          paramsSchema: {
+            properties: { collectionId: { type: "string", format: "collection-id" } },
+            required: ["collectionId"],
           },
         },
       });
@@ -658,10 +688,13 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await mockCore(page);
     await mockMe(page, ADMIN_ME);
     await page.route("https://core.test/v1/copilot/usage", (route) =>
-      route.fulfill({ json: { dailyLimit: null, usedToday: 0, days: [] } }),
+      fulfillTyped(route, "/v1/copilot/usage", "get", { dailyLimit: null, usedToday: 0, days: [] }),
     );
     await page.route("https://core.test/v1/copilot/llm-settings", (route) =>
-      route.fulfill({ json: { configured: false, hasApiKey: false } }),
+      fulfillTyped(route, "/v1/copilot/llm-settings", "get", {
+        configured: false,
+        hasApiKey: false,
+      }),
     );
     await page.goto("/admin/copilot");
     await expect(
@@ -685,7 +718,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     // Seule route que mockCore() ne fournit pas par défaut pour cette page
     // (settings-page.spec.ts la mocke explicitement, elle aussi).
     await page.route("https://core.test/v1/notifications/preference", async (route) => {
-      await route.fulfill({ json: { value: "all" } });
+      await fulfillTyped(route, "/v1/notifications/preference", "get", { value: "all" });
     });
     await page.goto("/settings");
     await expect(page.getByRole("link", { name: "Général →" })).toBeVisible();
@@ -904,29 +937,27 @@ test.describe("audit d'accessibilité (axe-core)", () => {
   test("PublicCatalogPage (catalogue public, consultation anonyme)", async ({ page }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/public/items?*", async (route) => {
-      await route.fulfill({
-        json: {
-          items: [
-            {
-              pk: "m1",
-              resourceType: "map",
-              title: "Carte ouverte",
-              abstract: "Une carte",
-              owner: "alice",
-              thumbnailUrl: null,
-              date: "",
-              configId: null,
-              isPublished: true,
-              keywords: [],
-              license: "",
-              language: "fr",
-              permissions: { read: true, write: false, delete: false, share: false },
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 12,
-        },
+      await fulfillTyped(route, "/v1/public/items", "get", {
+        items: [
+          itemRead({
+            pk: "m1",
+            resourceType: "map",
+            title: "Carte ouverte",
+            abstract: "Une carte",
+            owner: "alice",
+            thumbnailUrl: null,
+            date: "",
+            configId: null,
+            isPublished: true,
+            keywords: [],
+            license: "",
+            language: "fr",
+            permissions: { publish: false, read: true, write: false, delete: false, share: false },
+          }),
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 12,
       });
     });
     await page.goto("/public");
@@ -990,40 +1021,34 @@ test.describe("audit d'accessibilité (axe-core)", () => {
   }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/instance", async (route) => {
-      await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
+      await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true });
     });
     await page.route("https://core.test/v1/collections*", async (route) => {
-      await route.fulfill({
-        json: {
-          collections: [
-            mockCollection({ id: "villes", title: "Villes", tableName: "villes" }),
-            mockCollection({
-              id: "villes-out",
-              title: "Villes filtrées (sortie)",
-              tableName: "villes_out",
-            }),
-          ],
-        },
+      await fulfillTyped(route, "/v1/collections", "get", {
+        collections: [
+          mockCollection({ id: "villes", title: "Villes", tableName: "villes" }),
+          mockCollection({
+            id: "villes-out",
+            title: "Villes filtrées (sortie)",
+            tableName: "villes_out",
+          }),
+        ],
       });
     });
     await page.route("https://core.test/v1/collections/villes/schema", async (route) => {
-      await route.fulfill({
-        json: {
-          collection: "villes",
-          pk: "id",
-          geometry: null,
-          fields: [{ name: "nom", type: "string" }],
-        },
+      await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+        collection: "villes",
+        pk: "id",
+        geometry: null,
+        fields: [{ name: "nom", type: "string" }],
       });
     });
     await page.route("https://core.test/v1/collections/villes-out/schema", async (route) => {
-      await route.fulfill({
-        json: {
-          collection: "villes-out",
-          pk: "id",
-          geometry: null,
-          fields: [{ name: "nom", type: "string" }],
-        },
+      await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+        collection: "villes-out",
+        pk: "id",
+        geometry: null,
+        fields: [{ name: "nom", type: "string" }],
       });
     });
     // Pipeline minimal décompilable par decompilePipelineToWizardState :
@@ -1031,8 +1056,11 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     // direct entre les deux (aucun filtre/jointure/résumé — la fonction ne
     // les exige pas, elle boucle simplement sur les arêtes sortantes).
     await page.route("https://core.test/v1/configs/by-item/pipe-vq-1", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "get",
+        configRead({
           id: "cfg-pipe-vq-1",
           itemId: "pipe-vq-1",
           kind: "pipeline",
@@ -1062,8 +1090,8 @@ test.describe("audit d'accessibilité (axe-core)", () => {
               edges: [{ id: "e1", from: "r1", to: "w1" }],
             },
           },
-        },
-      });
+        }),
+      );
     });
     // Item du dataset de sortie — préremplit le champ Titre et le panneau
     // "browse" (type + date de modification). itemQuery(pipelinePk) n'a pas
@@ -1071,8 +1099,11 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     // mockCore() renvoie déjà permissions.write=true pour tout id non
     // explicitement mocké.
     await page.route("https://core.test/v1/items/dataset-vq-1", async (route) => {
-      await route.fulfill({
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/items/{item_id}",
+        "get",
+        itemRead({
           pk: "dataset-vq-1",
           resourceType: "dataset",
           title: "Villes filtrées",
@@ -1085,8 +1116,8 @@ test.describe("audit d'accessibilité (axe-core)", () => {
           keywords: [],
           permissions: { read: true, write: true, delete: true, share: true, publish: true },
           updatedAt: "2026-01-02T00:00:00Z",
-        },
-      });
+        }),
+      );
     });
     await page.goto("/pipelines/pipe-vq-1/visual");
     await expect(page.getByRole("heading", { name: "Modifier la requête" })).toBeVisible();

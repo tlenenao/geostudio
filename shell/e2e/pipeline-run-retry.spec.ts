@@ -1,33 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, configRead, type ConfigInput } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // ARC-K2 (F3/F5) : paramètres de run saisis avant « Exécuter », puis reprise
 // d'un run échoué depuis le nœud en échec.
 test("un auteur lance un pipeline paramétré puis reprend le run échoué", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/instance", (route) =>
-    route.fulfill({ json: { readOnly: false, etlEnabled: true } }),
+    fulfillTyped(route, "/v1/instance", "get", { readOnly: false, etlEnabled: true }),
   );
   await page.route("https://core.test/v1/pipelines/ops", (route) =>
-    route.fulfill({
-      json: {
-        "reader.collection": {
-          kind: "reader",
-          paramsSchema: {
-            properties: { collectionId: { type: "string", format: "collection-id" } },
-          },
+    fulfillTyped(route, "/v1/pipelines/ops", "get", {
+      "reader.collection": {
+        kind: "reader",
+        paramsSchema: {
+          properties: { collectionId: { type: "string", format: "collection-id" } },
         },
-        "writer.collection": {
-          kind: "writer",
-          paramsSchema: {
-            properties: { collectionId: { type: "string", format: "collection-id" } },
-          },
+      },
+      "writer.collection": {
+        kind: "writer",
+        paramsSchema: {
+          properties: { collectionId: { type: "string", format: "collection-id" } },
         },
       },
     }),
   );
-  const config = {
+  const config: ConfigInput = {
     kind: "pipeline",
     pipeline: {
       parameters: [{ name: "minPop", type: "integer", required: true }],
@@ -40,7 +39,12 @@ test("un auteur lance un pipeline paramétré puis reprend le run échoué", asy
     },
   };
   await page.route("https://core.test/v1/configs/by-item/pipe-1", (route) =>
-    route.fulfill({ json: { id: "cfg-pipe1", itemId: "pipe-1", kind: "pipeline", config } }),
+    fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({ id: "cfg-pipe1", itemId: "pipe-1", kind: "pipeline", config }),
+    ),
   );
 
   let runBody: unknown = null;
@@ -48,17 +52,20 @@ test("un auteur lance un pipeline paramétré puis reprend le run échoué", asy
   let resumed = false;
   await page.route("https://core.test/v1/pipelines/pipe-1/run", async (route) => {
     runBody = route.request().postDataJSON();
-    await route.fulfill({ status: 202, json: { runId: "run-1" } });
+    await fulfillTyped(route, "/v1/pipelines/{item_id}/run", "post", { runId: "run-1" }, 202);
   });
   await page.route("https://core.test/v1/pipelines/runs/run-1/retry", async (route) => {
     retryBody = route.request().postDataJSON();
     resumed = true;
-    await route.fulfill({ status: 202, json: { runId: "run-2" } });
+    await fulfillTyped(route, "/v1/pipelines/runs/{run_id}/retry", "post", { runId: "run-2" }, 202);
   });
   await page.route("https://core.test/v1/pipelines/pipe-1/runs*", async (route) => {
     const base = { startedAt: "2026-08-06T10:00:00Z", nodeStats: {}, params: { minPop: 5 } };
-    await route.fulfill({
-      json: resumed
+    await fulfillTyped(
+      route,
+      "/v1/pipelines/{item_id}/runs",
+      "get",
+      resumed
         ? [
             {
               ...base,
@@ -66,6 +73,7 @@ test("un auteur lance un pipeline paramétré puis reprend le run échoué", asy
               status: "succeeded",
               finishedAt: "2026-08-06T10:00:09Z",
               error: null,
+              resumable: false,
               attempt: 1,
               resumeOf: "run-1",
             },
@@ -81,7 +89,7 @@ test("un auteur lance un pipeline paramétré puis reprend le run échoué", asy
               resumable: true,
             },
           ],
-    });
+    );
   });
 
   await page.goto("/pipelines/pipe-1/edit");

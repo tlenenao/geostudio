@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { fulfillNoContent, fulfillTyped } from "./typedRoute";
 
 // L9 (AUD-106/149) : /admin/copilot — consommation de jetons du tenant et
 // fournisseur LLM propre au tenant (clé en écriture seule).
@@ -11,12 +12,10 @@ test("l'administrateur voit la consommation, règle son fournisseur puis l'effac
   await mockCore(page);
   await mockMe(page, ADMIN_ME);
   await page.route("https://core.test/v1/copilot/usage", (route) =>
-    route.fulfill({
-      json: {
-        dailyLimit: 5000,
-        usedToday: 1200,
-        days: [{ day: "2026-10-18", calls: 4, promptTokens: 900, completionTokens: 300 }],
-      },
+    fulfillTyped(route, "/v1/copilot/usage", "get", {
+      dailyLimit: 5000,
+      usedToday: 1200,
+      days: [{ day: "2026-10-18", calls: 4, promptTokens: 900, completionTokens: 300 }],
     }),
   );
   let configured = false;
@@ -26,21 +25,22 @@ test("l'administrateur voit la consommation, règle son fournisseur puis l'effac
     if (method === "PUT") {
       putBody = route.request().postDataJSON();
       configured = true;
-      return route.fulfill({
-        json: {
-          configured: true,
-          model: "gpt-x",
-          apiUrl: "https://llm.example.com/v1",
-          hasApiKey: true,
-        },
+      return fulfillTyped(route, "/v1/copilot/llm-settings", "put", {
+        configured: true,
+        model: "gpt-x",
+        apiUrl: "https://llm.example.com/v1",
+        hasApiKey: true,
       });
     }
     if (method === "DELETE") {
       configured = false;
-      return route.fulfill({ status: 204 });
+      return fulfillNoContent(route);
     }
-    return route.fulfill({
-      json: configured
+    return fulfillTyped(
+      route,
+      "/v1/copilot/llm-settings",
+      "get",
+      configured
         ? {
             configured: true,
             model: "gpt-x",
@@ -48,7 +48,7 @@ test("l'administrateur voit la consommation, règle son fournisseur puis l'effac
             hasApiKey: true,
           }
         : { configured: false, hasApiKey: false },
-    });
+    );
   });
 
   await page.goto("/admin/copilot");

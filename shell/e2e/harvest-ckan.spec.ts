@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { mockCore, mockMe, ADMIN_ME, itemRead } from "./mocks";
 import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
+import { fulfillTyped } from "./typedRoute";
 
 const PORTAL = "https://demo.data.gouv.fr";
 
@@ -13,14 +14,16 @@ test("un admin déclare une source CKAN en référencement, la moissonne, et l'i
 
   let created: unknown = null;
   let runCount = 0;
-  const harvestedById = new Map<string, Record<string, unknown>>();
+  const harvestedById = new Map<string, ReturnType<typeof itemRead>>();
 
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-1",
           type: "ckan",
           url: PORTAL,
@@ -31,49 +34,62 @@ test("un admin déclare une source CKAN en référencement, la moissonne, et l'i
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({
-      json: {
-        sources: created
-          ? [
-              {
-                id: "src-1",
-                type: "ckan",
-                url: PORTAL,
-                mode: "reference",
-                enabled: true,
-                intervalMinutes: null,
-                lastRunAt: runCount > 0 ? "2026-07-24T10:00:00Z" : null,
-                lastStatus: runCount > 0 ? "ok" : null,
-                lastError: null,
-              },
-            ]
-          : [],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: created
+        ? [
+            {
+              id: "src-1",
+              type: "ckan",
+              url: PORTAL,
+              mode: "reference",
+              enabled: true,
+              intervalMinutes: null,
+              lastRunAt: runCount > 0 ? "2026-07-24T10:00:00Z" : null,
+              lastStatus: runCount > 0 ? "ok" : null,
+              lastError: null,
+            },
+          ]
+        : [],
     });
   });
 
   await page.route("https://core.test/v1/harvest/sources/src-1/run", async (route) => {
     runCount += 1;
-    harvestedById.set("pkg-tableur", {
-      pk: "ext-ckan-1",
-      resourceType: "external",
-      title: "Recensement des commerces (CKAN distant)",
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: null,
-      isPublished: false,
-    });
-    await route.fulfill({ status: 202, json: { status: "queued" } });
+    harvestedById.set(
+      "pkg-tableur",
+      itemRead({
+        pk: "ext-ckan-1",
+        resourceType: "external",
+        title: "Recensement des commerces (CKAN distant)",
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: null,
+        isPublished: false,
+      }),
+    );
+    await fulfillTyped(
+      route,
+      "/v1/harvest/sources/{source_id}/run",
+      "post",
+      { status: "queued" },
+      202,
+    );
   });
 
   await page.route("https://core.test/v1/items*", async (route) => {
     const items = Array.from(harvestedById.values());
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
+    });
   });
 
   await page.goto("/admin/harvest");
@@ -119,14 +135,16 @@ test("un admin déclare une source CKAN en copie, la moissonne, et la collection
 
   let created: unknown = null;
   let runCount = 0;
-  const harvestedById = new Map<string, Record<string, unknown>>();
+  const harvestedById = new Map<string, ReturnType<typeof itemRead>>();
 
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-1",
           type: "ckan",
           url: PORTAL,
@@ -137,54 +155,34 @@ test("un admin déclare une source CKAN en copie, la moissonne, et la collection
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({
-      json: {
-        sources: created
-          ? [
-              {
-                id: "src-1",
-                type: "ckan",
-                url: PORTAL,
-                mode: "copy",
-                enabled: true,
-                intervalMinutes: null,
-                lastRunAt: runCount > 0 ? "2026-07-24T10:00:00Z" : null,
-                lastStatus: runCount > 0 ? "ok" : null,
-                lastError: null,
-              },
-            ]
-          : [],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: created
+        ? [
+            {
+              id: "src-1",
+              type: "ckan",
+              url: PORTAL,
+              mode: "copy",
+              enabled: true,
+              intervalMinutes: null,
+              lastRunAt: runCount > 0 ? "2026-07-24T10:00:00Z" : null,
+              lastStatus: runCount > 0 ? "ok" : null,
+              lastError: null,
+            },
+          ]
+        : [],
     });
   });
 
   await page.route("https://core.test/v1/harvest/sources/src-1/run", async (route) => {
     runCount += 1;
-    harvestedById.set("pkg-sentiers", {
-      pk: "col-item-1",
-      resourceType: "map",
-      title: "Sentiers de randonnée (CKAN, copie)",
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: "cfg-col-1",
-      isPublished: false,
-    });
-    await route.fulfill({ status: 202, json: { status: "queued" } });
-  });
-
-  await page.route("https://core.test/v1/items*", async (route) => {
-    const items = Array.from(harvestedById.values());
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
-  });
-
-  await page.route("https://core.test/v1/items/col-item-1", async (route) => {
-    await route.fulfill({
-      json: {
+    harvestedById.set(
+      "pkg-sentiers",
+      itemRead({
         pk: "col-item-1",
         resourceType: "map",
         title: "Sentiers de randonnée (CKAN, copie)",
@@ -194,8 +192,44 @@ test("un admin déclare une source CKAN en copie, la moissonne, et la collection
         date: "2026-01-01",
         configId: "cfg-col-1",
         isPublished: false,
-      },
+      }),
+    );
+    await fulfillTyped(
+      route,
+      "/v1/harvest/sources/{source_id}/run",
+      "post",
+      { status: "queued" },
+      202,
+    );
+  });
+
+  await page.route("https://core.test/v1/items*", async (route) => {
+    const items = Array.from(harvestedById.values());
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
     });
+  });
+
+  await page.route("https://core.test/v1/items/col-item-1", async (route) => {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
+        pk: "col-item-1",
+        resourceType: "map",
+        title: "Sentiers de randonnée (CKAN, copie)",
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: "cfg-col-1",
+        isPublished: false,
+      }),
+    );
   });
 
   await page.route("https://core.test/**/configs/by-item/**", async (route) => {

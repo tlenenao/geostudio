@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, type Page } from "@playwright/test";
-import { mockCollection, mockCore } from "./mocks";
+import { mockCollection, mockCore, configRead, itemRead } from "./mocks";
+import { fulfillGeoJson, fulfillTyped } from "./typedRoute";
 
 // Mêmes conventions que analytics-context.spec.ts (SP-14b/14d) : construit
 // l'app via la vraie UI du builder, jamais en injectant du JSON brut.
@@ -35,23 +36,25 @@ test("exporter un widget table en CSV depuis une app en mode runtime", async ({ 
   await mockCore(page);
 
   await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "analytics",
-        pk: "id",
-        geometry: { column: "geometry", type: "Point", srid: 4326 },
-        fields: [{ name: "region", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "analytics",
+      pk: "id",
+      geometry: { column: "geometry", type: "Point", srid: 4326 },
+      fields: [{ name: "region", type: "string" }],
     });
   });
   await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
-    await route.fulfill({
-      json: { type: "FeatureCollection", features: [{ id: 1, properties: { region: "Nord" } }] },
+    await fulfillGeoJson(route, "/v1/collections/{collection_id}/items", {
+      type: "FeatureCollection",
+      features: [{ id: 1, properties: { region: "Nord" } }],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
@@ -65,8 +68,8 @@ test("exporter un widget table en CSV depuis une app en mode runtime", async ({ 
             reactsToExtent: false,
           },
         },
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/collections/analytics/export/items*", async (route) => {
     const url = new URL(route.request().url());
@@ -109,47 +112,54 @@ test("exporter depuis DatasetEditPage en XLSX", async ({ page }) => {
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "villes",
-            title: "Villes",
-            tableName: "villes",
-            isPublic: true,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 1,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "villes",
+          title: "Villes",
+          tableName: "villes",
+          isPublic: true,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 1,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/villes/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "villes",
-        pk: "id",
-        geometry: { column: "geometry", type: "Point", srid: 4326 },
-        fields: [{ name: "nom", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "villes",
+      pk: "id",
+      geometry: { column: "geometry", type: "Point", srid: 4326 },
+      fields: [{ name: "nom", type: "string" }],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "villes", columns: {} },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "villes",
+            columns: {},
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/v1/items/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "dataset-1",
         resourceType: "dataset",
         title: "Villes partagées",
@@ -160,8 +170,8 @@ test("exporter depuis DatasetEditPage en XLSX", async ({ page }) => {
         configId: "cfg-dataset",
         isPublished: false,
         keywords: [],
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/collections/villes/export/items*", async (route) => {
     const url = new URL(route.request().url());

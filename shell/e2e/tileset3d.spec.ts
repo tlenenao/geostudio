@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore, mockMe } from "./mocks";
+import { mockCore, mockMe, itemRead } from "./mocks";
+import { fulfillNoContent, fulfillTyped } from "./typedRoute";
 
 async function mockTileset3DUploadFlow(page: Page) {
   let jobPolls = 0;
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: false, tileset3dEnabled: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: false, tileset3dEnabled: true });
   });
   // GAP-31 : le bouton "Nouveau tileset 3D" du TopBar est gardé par
   // AppLayout, qui lit désormais Me.capabilities.tileset3dEnabled (GET
@@ -15,7 +16,12 @@ async function mockTileset3DUploadFlow(page: Page) {
   await page.route(
     "https://core.test/**/tileset3d/uploads/job-1/parts/1/presign",
     async (route) => {
-      await route.fulfill({ json: { uploadUrl: "https://minio.test/tileset3d-part-1" } });
+      await fulfillTyped(
+        route,
+        "/v1/tileset3d/uploads/{job_id}/parts/{part_number}/presign",
+        "post",
+        { uploadUrl: "https://minio.test/tileset3d-part-1" },
+      );
     },
   );
   await page.route("https://minio.test/tileset3d-part-1", async (route) => {
@@ -23,55 +29,59 @@ async function mockTileset3DUploadFlow(page: Page) {
   });
   await page.route("https://core.test/**/tileset3d/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ json: { jobId: "job-1" } });
+    await fulfillTyped(route, "/v1/tileset3d/uploads", "post", { jobId: "job-1" });
   });
   await page.route("https://core.test/**/tileset3d/uploads/job-1/complete", async (route) => {
-    await route.fulfill({ status: 204, body: "" });
+    await fulfillNoContent(route);
   });
   await page.route("https://core.test/**/tileset3d/uploads/job-1", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     jobPolls += 1;
     if (jobPolls < 2) {
-      await route.fulfill({ json: { status: "finalizing", errorMessage: null, itemId: null } });
+      await fulfillTyped(route, "/v1/tileset3d/uploads/{job_id}", "get", {
+        status: "finalizing",
+        errorMessage: null,
+        itemId: null,
+      });
     } else {
-      await route.fulfill({ json: { status: "done", errorMessage: null, itemId: "t1" } });
+      await fulfillTyped(route, "/v1/tileset3d/uploads/{job_id}", "get", {
+        status: "done",
+        errorMessage: null,
+        itemId: "t1",
+      });
     }
   });
   await page.route("https://core.test/v1/items?*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "tileset3d") return route.fallback();
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "t1",
-            resourceType: "tileset3d",
-            title: "Ville de test E2E",
-            abstract: "",
-            owner: "mockuser",
-            thumbnailUrl: null,
-            date: "2026-01-01",
-            configId: null,
-            isPublished: false,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 200,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "t1",
+          resourceType: "tileset3d",
+          title: "Ville de test E2E",
+          abstract: "",
+          owner: "mockuser",
+          thumbnailUrl: null,
+          date: "2026-01-01",
+          configId: null,
+          isPublished: false,
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 200,
     });
   });
   await page.route("https://core.test/v1/tileset3d/t1/tileset.json", async (route) => {
-    await route.fulfill({
-      json: {
-        asset: { version: "1.0" },
+    await fulfillTyped(route, "/v1/tileset3d/{item_id}/{path}", "get", {
+      asset: { version: "1.0" },
+      geometricError: 500,
+      root: {
+        boundingVolume: { region: [0, 0, 0, 0, 0, 0] },
         geometricError: 500,
-        root: {
-          boundingVolume: { region: [0, 0, 0, 0, 0, 0] },
-          geometricError: 500,
-          refine: "ADD",
-          children: [],
-        },
+        refine: "ADD",
+        children: [],
       },
     });
   });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 
@@ -28,11 +29,10 @@ test("author 5 quantile classes on a tiled layer, save, reload, and the rendered
   );
 
   await page.route("https://core.test/**/collections/*/aggregate", async (route) => {
-    await route.fulfill({
-      json: {
-        categoryKey: "value",
-        rows: [{ value: 0, min: 0, q1: 20, q2: 40, q3: 60, q4: 80, max: 100 }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/aggregate", "post", {
+      pending: false,
+      categoryKey: "value",
+      rows: [{ value: 0, min: 0, q1: 20, q2: 40, q3: 60, q4: 80, max: 100 }],
     });
   });
 

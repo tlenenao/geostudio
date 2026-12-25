@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, configRead, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("create an arcgis-sourced dataset from a harvested layer, consume it live in an app", async ({
   page,
@@ -8,7 +9,9 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
   await mockCore(page);
 
   await page.route("https://core.test/**/harvest/feature-layers*", async (route) => {
-    await route.fulfill({ json: { layers: [{ id: "layer-1", title: "Bâtiments" }] } });
+    await fulfillTyped(route, "/v1/harvest/feature-layers", "get", {
+      layers: [{ id: "layer-1", title: "Bâtiments" }],
+    });
   });
 
   let datasetCreated: Record<string, unknown> | null = null;
@@ -17,32 +20,51 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
       datasetCreated = body.config.dataset;
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-dataset", kind: "dataset", itemId: "dataset-1" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({
+          id: "cfg-dataset",
+          kind: "dataset",
+          itemId: "dataset-1",
+          config: body.config,
+        }),
+        201,
+      );
       return;
     }
     return route.fallback();
   });
 
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "arcgis", arcgisItemId: "layer-1", columns: {} },
+          dataset: {
+            reactsToExtent: false,
+            source: "arcgis",
+            arcgisItemId: "layer-1",
+            columns: {},
+          },
         },
-      },
-    });
+      }),
+    );
   });
 
   await page.route("https://core.test/v1/items/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "dataset-1",
         resourceType: "dataset",
         title: "Bâtiments (live)",
@@ -53,8 +75,8 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
         configId: "cfg-dataset",
         isPublished: false,
         keywords: [],
-      },
-    });
+      }),
+    );
   });
 
   // DataSourceSelect liste les datasets partagés via useItems({type:"dataset"}) :
@@ -63,42 +85,41 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
   await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "dataset") return route.fallback();
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            pk: "dataset-1",
-            resourceType: "dataset",
-            title: "Bâtiments (live)",
-            abstract: "",
-            owner: "mockuser",
-            thumbnailUrl: null,
-            date: "2026-01-01",
-            configId: "cfg-dataset",
-            isPublished: false,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 100,
-      },
+    await fulfillTyped(route, "/v1/items", "get", {
+      items: [
+        itemRead({
+          pk: "dataset-1",
+          resourceType: "dataset",
+          title: "Bâtiments (live)",
+          abstract: "",
+          owner: "mockuser",
+          thumbnailUrl: null,
+          date: "2026-01-01",
+          configId: "cfg-dataset",
+          isPublished: false,
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 100,
     });
   });
 
   await page.route("https://core.test/**/datasets/dataset-1/arcgis/items*", async (route) => {
-    await route.fulfill({
-      json: {
-        type: "FeatureCollection",
-        features: [{ type: "Feature", id: 1, properties: { nom: "Bâtiment A" }, geometry: null }],
-        numberMatched: 1,
-        numberReturned: 1,
-        links: [],
-      },
+    await fulfillTyped(route, "/v1/datasets/{item_id}/arcgis/items", "get", {
+      type: "FeatureCollection",
+      features: [{ type: "Feature", id: 1, properties: { nom: "Bâtiment A" }, geometry: null }],
+      numberMatched: 1,
+      numberReturned: 1,
+      links: [],
     });
   });
 
   await page.route("https://core.test/**/datasets/dataset-1/arcgis/aggregate", async (route) => {
-    await route.fulfill({ json: { categoryKey: "group", rows: [{ group: "Total", value: 1 }] } });
+    await fulfillTyped(route, "/v1/datasets/{item_id}/arcgis/aggregate", "post", {
+      categoryKey: "group",
+      rows: [{ group: "Total", value: 1 }],
+    });
   });
 
   // 1. Créer le dataset partagé "arcgis" depuis le catalogue, à partir de la

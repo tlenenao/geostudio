@@ -2,6 +2,7 @@
 
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ANALYST_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("un analyste exécute une requête SQL, voit le résultat, et recharge une requête depuis l'historique", async ({
   page,
@@ -17,8 +18,11 @@ test("un analyste exécute une requête SQL, voit le résultat, et recharge une 
   // this suite, see admin-extensions.spec.ts).
   await page.route("https://core.test/v1/analytics/sql", async (route) => {
     posted = await route.request().postDataJSON();
-    await route.fulfill({
-      json: { columns: ["nom", "surface"], rows: [["Parc A", 12]], truncated: false },
+    await fulfillTyped(route, "/v1/analytics/sql", "post", {
+      columns: ["nom", "surface"],
+      rows: [["Parc A", 12]],
+      truncated: false,
+      asOf: {},
     });
   });
 
@@ -73,7 +77,12 @@ test("un utilisateur non-analyste ne voit pas le lien SQL Lab et reçoit un mess
   let sqlCalled = false;
   await page.route("https://core.test/v1/analytics/sql", async (route) => {
     sqlCalled = true;
-    await route.fulfill({ json: { columns: [], rows: [], truncated: false } });
+    await fulfillTyped(route, "/v1/analytics/sql", "post", {
+      columns: [],
+      rows: [],
+      truncated: false,
+      asOf: {},
+    });
   });
 
   await page.goto("/analytics/sql");

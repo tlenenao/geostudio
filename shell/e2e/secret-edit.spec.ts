@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCollection, mockCore } from "./mocks";
+import { mockCollection, mockCore, configRead, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 // REV-297 : « Modifier » un secret (PUT /secrets/{id}) depuis le sélecteur de
 // secret de l'éditeur d'alerte, et affichage du 422 motivé par le cœur.
@@ -10,47 +11,54 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
   await mockCore(page);
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "incidents",
-            title: "Incidents",
-            tableName: "incidents",
-            isPublic: true,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 3,
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "incidents",
+          title: "Incidents",
+          tableName: "incidents",
+          isPublic: true,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 3,
+        }),
+      ],
     });
   });
   await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "incidents",
-        pk: "id",
-        geometry: { column: "geometry", type: "Point", srid: 4326 },
-        fields: [{ name: "category", type: "string" }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "incidents",
+      pk: "id",
+      geometry: { column: "geometry", type: "Point", srid: 4326 },
+      fields: [{ name: "category", type: "string" }],
     });
   });
   await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "incidents", columns: {} },
+          dataset: {
+            reactsToExtent: false,
+            source: "collection",
+            collectionId: "incidents",
+            columns: {},
+          },
         },
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/v1/items/dataset-1", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "dataset-1",
         resourceType: "dataset",
         title: "Incidents partagés",
@@ -61,12 +69,12 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
         configId: "cfg-dataset",
         isPublished: false,
         keywords: [],
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/datasets/dataset-1/alerts", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({ json: [] });
+    await fulfillTyped(route, "/v1/datasets/{item_id}/alerts", "get", []);
   });
 
   const summary = {
@@ -80,7 +88,7 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
   let putAttempts = 0;
   await page.route("https://core.test/v1/secrets", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({ json: [summary] });
+    await fulfillTyped(route, "/v1/secrets", "get", [summary]);
   });
   await page.route("https://core.test/v1/secrets/s-smtp", async (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
@@ -94,7 +102,10 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
       return;
     }
     putBody = route.request().postDataJSON();
-    await route.fulfill({ json: { ...summary, updatedAt: "2026-10-10T00:00:00Z" } });
+    await fulfillTyped(route, "/v1/secrets/{secret_id}", "put", {
+      ...summary,
+      updatedAt: "2026-10-10T00:00:00Z",
+    });
   });
 
   await page.goto("/datasets/dataset-1/edit");

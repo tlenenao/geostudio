@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, READER_ME } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("Paramètres : créer une clé d'API affiche le secret une fois, puis la révoquer", async ({
   page,
@@ -8,7 +9,7 @@ test("Paramètres : créer une clé d'API affiche le secret une fois, puis la r�
   await mockCore(page);
   await mockMe(page, READER_ME);
   await page.route("https://core.test/v1/notifications/preference", (route) =>
-    route.fulfill({ json: { value: "all" } }),
+    fulfillTyped(route, "/v1/notifications/preference", "get", { value: "all" }),
   );
   const base = {
     id: "k1",
@@ -18,19 +19,26 @@ test("Paramètres : créer une clé d'API affiche le secret une fois, puis la r�
     expiresAt: "2027-01-01T00:00:00Z",
     revokedAt: null as string | null,
     lastUsedAt: null,
+    readOnly: false,
   };
   let keys: (typeof base)[] = [];
   await page.route("https://core.test/v1/api-keys", async (route) => {
     if (route.request().method() === "POST") {
       keys = [base];
-      await route.fulfill({ status: 201, json: { ...base, token: "gsk_0123456789ab_SECRET" } });
+      await fulfillTyped(
+        route,
+        "/v1/api-keys",
+        "post",
+        { ...base, token: "gsk_0123456789ab_SECRET" },
+        201,
+      );
       return;
     }
-    await route.fulfill({ json: keys });
+    await fulfillTyped(route, "/v1/api-keys", "get", keys);
   });
   await page.route("https://core.test/v1/api-keys/k1", async (route) => {
     keys = [{ ...base, revokedAt: "2026-10-11T09:00:00Z" }];
-    await route.fulfill({ json: keys[0] });
+    await fulfillTyped(route, "/v1/api-keys/{key_id}", "delete", keys[0]);
   });
 
   await page.goto("/settings");

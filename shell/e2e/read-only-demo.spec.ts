@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { bindTemplateSources, mockCore, mockMe } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("mode démo lecture seule : bannière visible, Formulaire masqué, écriture forcée refusée (403)", async ({
   page,
@@ -13,7 +14,7 @@ test("mode démo lecture seule : bannière visible, Formulaire masqué, écritur
   // (form.tsx) lit encore GET /instance directement.
   await mockMe(page, { capabilities: { readOnly: true } });
   await page.route("https://core.test/v1/instance", async (route) => {
-    await route.fulfill({ json: { readOnly: true } });
+    await fulfillTyped(route, "/v1/instance", "get", { readOnly: true });
   });
   await page.route("https://core.test/**/collections/incidents/items*", async (route) => {
     if (route.request().method() === "POST") {

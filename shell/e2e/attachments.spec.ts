@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
 import { bindTemplateSources, mockCore } from "./mocks";
+import { fulfillNoContent, fulfillTyped } from "./typedRoute";
 
 // Navigation : même patron qu'incident-form.spec.ts (widget Formulaire déjà
 // exercé en E2E) — gabarit "application-de-saisie", pré-câblé sur la
@@ -22,17 +23,15 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
   // déjà enregistré par mockCore, en ajoutant un champ "photos" de type
   // "attachment" à côté des champs "titre"/"gravite" existants.
   await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "incidents",
-        pk: "id",
-        geometry: null,
-        fields: [
-          { name: "titre", type: "string", required: true, maxLength: 120 },
-          { name: "gravite", type: "enum", required: true, values: ["faible", "moyenne", "haute"] },
-          { name: "photos", type: "attachment", required: false, label: "Photos" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "incidents",
+      pk: "id",
+      geometry: null,
+      fields: [
+        { name: "titre", type: "string", required: true, maxLength: 120 },
+        { name: "gravite", type: "enum", required: true, values: ["faible", "moyenne", "haute"] },
+        { name: "photos", type: "attachment", required: false, label: "Photos" },
+      ],
     });
   });
 
@@ -40,9 +39,12 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
   await page.route(
     "https://core.test/**/collections/incidents/items/1/attachments/presign",
     async (route) => {
-      await route.fulfill({
-        json: { uploadUrl: "http://localhost/upload", key: "t/incidents/1/x-a.jpg" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/collections/{collection_id}/items/{fid}/attachments/presign",
+        "post",
+        { uploadUrl: "http://localhost/upload", key: "t/incidents/1/x-a.jpg" },
+      );
     },
   );
   await page.route("http://localhost/upload", async (route) => {
@@ -53,9 +55,11 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
     async (route) => {
       if (route.request().method() === "POST") {
         confirmed = true;
-        await route.fulfill({
-          status: 201,
-          json: {
+        await fulfillTyped(
+          route,
+          "/v1/collections/{collection_id}/items/{fid}/attachments",
+          "post",
+          {
             id: "att1",
             fieldKey: "photos",
             filename: "a.jpg",
@@ -63,24 +67,23 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
             byteSize: 10,
             createdAt: "2026-01-01T00:00:00Z",
           },
-        });
+          201,
+        );
         return;
       }
-      await route.fulfill({
-        json: {
-          attachments: confirmed
-            ? [
-                {
-                  id: "att1",
-                  fieldKey: "photos",
-                  filename: "a.jpg",
-                  contentType: "image/jpeg",
-                  byteSize: 10,
-                  createdAt: "2026-01-01T00:00:00Z",
-                },
-              ]
-            : [],
-        },
+      await fulfillTyped(route, "/v1/collections/{collection_id}/items/{fid}/attachments", "get", {
+        attachments: confirmed
+          ? [
+              {
+                id: "att1",
+                fieldKey: "photos",
+                filename: "a.jpg",
+                contentType: "image/jpeg",
+                byteSize: 10,
+                createdAt: "2026-01-01T00:00:00Z",
+              },
+            ]
+          : [],
       });
     },
   );
@@ -88,7 +91,7 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
     "https://core.test/**/collections/incidents/items/1/attachments/att1",
     async (route) => {
       confirmed = false;
-      await route.fulfill({ status: 204, body: "" });
+      await fulfillNoContent(route);
     },
   );
   // Preuve de sortie de C1 (revue finale de branche) : le fichier n'est plus

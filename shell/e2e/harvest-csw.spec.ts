@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { mockCore, mockMe, ADMIN_ME, itemRead } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const CSW_URL = "https://geonetwork.example.com/geonetwork/srv/eng/csw";
 
@@ -12,14 +13,16 @@ test("un admin déclare une source CSW, la moissonne, et l'item apparaît au cat
 
   let created: unknown = null;
   let runCount = 0;
-  const harvestedById = new Map<string, Record<string, unknown>>();
+  const harvestedById = new Map<string, ReturnType<typeof itemRead>>();
 
   await page.route("https://core.test/v1/harvest/sources", async (route) => {
     if (route.request().method() === "POST") {
       created = await route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        json: {
+      await fulfillTyped(
+        route,
+        "/v1/harvest/sources",
+        "post",
+        {
           id: "src-1",
           type: "csw",
           url: CSW_URL,
@@ -30,49 +33,62 @@ test("un admin déclare une source CSW, la moissonne, et l'item apparaît au cat
           lastStatus: null,
           lastError: null,
         },
-      });
+        201,
+      );
       return;
     }
-    await route.fulfill({
-      json: {
-        sources: created
-          ? [
-              {
-                id: "src-1",
-                type: "csw",
-                url: CSW_URL,
-                mode: "reference",
-                enabled: true,
-                intervalMinutes: null,
-                lastRunAt: runCount > 0 ? "2026-07-24T10:00:00Z" : null,
-                lastStatus: runCount > 0 ? "ok" : null,
-                lastError: null,
-              },
-            ]
-          : [],
-      },
+    await fulfillTyped(route, "/v1/harvest/sources", "get", {
+      sources: created
+        ? [
+            {
+              id: "src-1",
+              type: "csw",
+              url: CSW_URL,
+              mode: "reference",
+              enabled: true,
+              intervalMinutes: null,
+              lastRunAt: runCount > 0 ? "2026-07-24T10:00:00Z" : null,
+              lastStatus: runCount > 0 ? "ok" : null,
+              lastError: null,
+            },
+          ]
+        : [],
     });
   });
 
   await page.route("https://core.test/v1/harvest/sources/src-1/run", async (route) => {
     runCount += 1;
-    harvestedById.set("iso-1", {
-      pk: "iso-1",
-      resourceType: "external",
-      title: "Batiments cadastraux (CSW distant)",
-      abstract: "",
-      owner: "mockuser",
-      thumbnailUrl: null,
-      date: "2026-01-01",
-      configId: null,
-      isPublished: false,
-    });
-    await route.fulfill({ status: 202, json: { status: "queued" } });
+    harvestedById.set(
+      "iso-1",
+      itemRead({
+        pk: "iso-1",
+        resourceType: "external",
+        title: "Batiments cadastraux (CSW distant)",
+        abstract: "",
+        owner: "mockuser",
+        thumbnailUrl: null,
+        date: "2026-01-01",
+        configId: null,
+        isPublished: false,
+      }),
+    );
+    await fulfillTyped(
+      route,
+      "/v1/harvest/sources/{source_id}/run",
+      "post",
+      { status: "queued" },
+      202,
+    );
   });
 
   await page.route("https://core.test/v1/items*", async (route) => {
     const items = Array.from(harvestedById.values());
-    await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+    await fulfillTyped(route, "/v1/items", "get", {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 12,
+    });
   });
 
   await page.goto("/admin/harvest");

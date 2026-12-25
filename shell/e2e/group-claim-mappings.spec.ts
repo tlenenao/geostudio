@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, ADMIN_ME } from "./mocks";
+import { fulfillNoContent, fulfillTyped } from "./typedRoute";
 
 // ARC-24 : un administrateur mappe une valeur de claim IdP vers un groupe du cœur.
 test("un administrateur ajoute puis retire un mapping claim vers groupe", async ({ page }) => {
@@ -7,7 +8,7 @@ test("un administrateur ajoute puis retire un mapping claim vers groupe", async 
   await mockMe(page, ADMIN_ME);
   let mappings: { id: string; groupId: string; claimValue: string }[] = [];
   let posted: unknown = null;
-  await page.route("https://core.test/v1/roles", (r) => r.fulfill({ json: [] }));
+  await page.route("https://core.test/v1/roles", (r) => fulfillTyped(r, "/v1/roles", "get", []));
   await page.route(/https:\/\/core\.test\/v1\/users(\?.*)?$/, (r) =>
     r.fulfill({ json: { users: [], total: 0 } }),
   );
@@ -18,13 +19,13 @@ test("un administrateur ajoute puis retire un mapping claim vers groupe", async 
     if (route.request().method() === "POST") {
       posted = route.request().postDataJSON();
       mappings = [{ id: "m1", groupId: "g1", claimValue: "SIG" }];
-      return route.fulfill({ status: 201, json: mappings[0] });
+      return fulfillTyped(route, "/v1/groups/claim-mappings", "post", mappings[0], 201);
     }
-    return route.fulfill({ json: mappings });
+    return fulfillTyped(route, "/v1/groups/claim-mappings", "get", mappings);
   });
   await page.route("https://core.test/v1/groups/claim-mappings/m1", async (route) => {
     mappings = [];
-    await route.fulfill({ status: 204 });
+    await fulfillNoContent(route);
   });
 
   await page.goto("/admin/users");

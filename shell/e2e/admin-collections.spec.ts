@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore, mockMe, mockCollection, ADMIN_ME } from "./mocks";
-import { fulfillTyped } from "./typedRoute";
+import { fulfillTyped, fulfillNoContent } from "./typedRoute";
 
 test("un admin gère le cycle de vie complet d'une collection depuis le shell", async ({ page }) => {
   await mockCore(page);
@@ -18,35 +18,31 @@ test("un admin gère le cycle de vie complet d'une collection depuis le shell", 
   // this suite). Registered after mockCore(page), so its more specific
   // pattern wins over mockCore's own "**/collections*" catch-all.
   await page.route("https://core.test/v1/collections/candidates", async (route) => {
-    await route.fulfill({
-      json: {
-        candidates: [
-          {
-            tableName: "points_interet",
-            registrable: true,
-            geometryType: "Point",
-            srid: 4326,
-            columnCount: 3,
-          },
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections/candidates", "get", {
+      candidates: [
+        {
+          tableName: "points_interet",
+          registrable: true,
+          geometryType: "Point",
+          srid: 4326,
+          columnCount: 3,
+        },
+      ],
     });
   });
 
   await page.route("https://core.test/v1/collections*", async (route) => {
     if (route.request().method() === "POST") {
       registered = await route.request().postDataJSON();
-      await route.fulfill({ status: 201, json: mockCollection() });
+      await fulfillTyped(route, "/v1/collections", "post", mockCollection(), 201);
       return;
     }
-    await route.fulfill({
-      json: {
-        collections: deleted
-          ? []
-          : registered
-            ? [mockCollection({ title: patchedTitle ?? "Points d'intérêt" })]
-            : [],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: deleted
+        ? []
+        : registered
+          ? [mockCollection({ title: patchedTitle ?? "Points d'intérêt" })]
+          : [],
     });
   });
 
@@ -60,7 +56,7 @@ test("un admin gère le cycle de vie complet d'une collection depuis le shell", 
     }
     if (method === "DELETE") {
       deleted = true;
-      await route.fulfill({ status: 204, body: "" });
+      await fulfillNoContent(route);
       return;
     }
     if (route.request().url().endsWith("/sharing")) {
@@ -78,9 +74,14 @@ test("un admin gère le cycle de vie complet d'une collection depuis le shell", 
   // REV-277 : sans `q`, seuls les groupes de l'appelant ; avec `q`, la recherche.
   await page.route("https://core.test/v1/groups*", async (route) => {
     const q = new URL(route.request().url()).searchParams.get("q");
-    await route.fulfill({
-      json: q ? [{ id: "g2", name: "Équipe externe" }] : [{ id: "g1", name: "Équipe terrain" }],
-    });
+    await fulfillTyped(
+      route,
+      "/v1/groups",
+      "get",
+      q
+        ? [{ id: "g2", name: "Équipe externe", canManage: true, createdBy: "u1" }]
+        : [{ id: "g1", name: "Équipe terrain", canManage: true, createdBy: "u1" }],
+    );
   });
 
   await page.goto("/admin/collections");
@@ -237,7 +238,7 @@ test("un utilisateur non-admin ne voit pas le lien Collections et une navigation
   let collectionsAdminCalled = false;
   await page.route("https://core.test/v1/collections*", async (route) => {
     collectionsAdminCalled = true;
-    await route.fulfill({ json: { collections: [] } });
+    await fulfillTyped(route, "/v1/collections", "get", { collections: [] });
   });
 
   await page.goto("/admin/collections");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCollection, mockCore, mockItemDetail } from "./mocks";
+import { mockCollection, mockCore, mockItemDetail, configRead, type ConfigInput } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 test("create a dataset, edit a column label, then promote an app's inline source", async ({
   page,
@@ -8,36 +9,32 @@ test("create a dataset, edit a column label, then promote an app's inline source
   await mockCore(page);
 
   let datasetCreated = false;
-  let datasetColumns: Record<string, unknown> = {};
+  let datasetColumns: NonNullable<ConfigInput["dataset"]>["columns"] = {};
   let promotePostedCollectionId: string | null = null;
 
   await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: {
-        collections: [
-          mockCollection({
-            id: "parcs",
-            title: "Parcs",
-            tableName: "parcs",
-            isPublic: true,
-            permissions: { read: true, write: true, delete: false, share: false },
-            featureCount: 3,
-            owner: "alice",
-          }),
-        ],
-      },
+    await fulfillTyped(route, "/v1/collections", "get", {
+      collections: [
+        mockCollection({
+          id: "parcs",
+          title: "Parcs",
+          tableName: "parcs",
+          isPublic: true,
+          permissions: { read: true, write: true, delete: false, share: false },
+          featureCount: 3,
+          owner: "alice",
+        }),
+      ],
     });
   });
 
   await page.route("https://core.test/**/collections/parcs/schema", async (route) => {
-    await route.fulfill({
-      json: {
-        collection: "parcs",
-        pk: "id",
-        geometry: null,
-        fields: [{ name: "nom", type: "string", required: true }],
-      },
+    await fulfillTyped(route, "/v1/collections/{collection_id}/schema", "get", {
+      collection: "parcs",
+      pk: "id",
+      geometry: null,
+      fields: [{ name: "nom", type: "string", required: true }],
     });
   });
 
@@ -45,22 +42,38 @@ test("create a dataset, edit a column label, then promote an app's inline source
     if (route.request().method() === "PUT") {
       const body = await route.request().postDataJSON();
       datasetColumns = body.dataset.columns;
-      await route.fulfill({
-        json: { id: "cfg-dataset", itemId: "dataset-1", kind: "dataset", dataset: body.dataset },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs/by-item/{item_id}",
+        "put",
+        configRead({
+          id: "cfg-dataset",
+          itemId: "dataset-1",
+          kind: "dataset",
+          config: { kind: "dataset", dataset: body.dataset },
+        }),
+      );
       return;
     }
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/configs/by-item/{item_id}",
+      "get",
+      configRead({
         id: "cfg-dataset",
         itemId: "dataset-1",
         kind: "dataset",
         config: {
           kind: "dataset",
-          dataset: { source: "collection", collectionId: "parcs", columns: datasetColumns },
+          dataset: {
+            source: "collection",
+            collectionId: "parcs",
+            columns: datasetColumns,
+            reactsToExtent: false,
+          },
         },
-      },
-    });
+      }),
+    );
   });
 
   await mockItemDetail(page, "dataset-1", {
@@ -73,10 +86,18 @@ test("create a dataset, edit a column label, then promote an app's inline source
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
       datasetCreated = true;
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-dataset", kind: "dataset", itemId: "dataset-1" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({
+          id: "cfg-dataset",
+          kind: "dataset",
+          itemId: "dataset-1",
+          config: body.config,
+        }),
+        201,
+      );
       return;
     }
     return route.fallback();
@@ -112,10 +133,18 @@ test("create a dataset, edit a column label, then promote an app's inline source
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
       promotePostedCollectionId = body.config.dataset.collectionId;
-      await route.fulfill({
-        status: 201,
-        json: { id: "cfg-dataset-2", kind: "dataset", itemId: "dataset-2" },
-      });
+      await fulfillTyped(
+        route,
+        "/v1/configs",
+        "post",
+        configRead({
+          id: "cfg-dataset-2",
+          kind: "dataset",
+          itemId: "dataset-2",
+          config: body.config,
+        }),
+        201,
+      );
       return;
     }
     return route.fallback();

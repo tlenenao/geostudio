@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", import.meta.url)));
 
@@ -20,7 +21,9 @@ test("un contour, une opacité et une étiquette survivent à l'enregistrement e
   await mockCore(page);
   // La bibliothèque d'icônes du tenant est interrogée par l'éditeur dès son
   // montage : sans cette route, la requête part vers un hôte non routé.
-  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) =>
+    fulfillTyped(route, "/v1/map-icons", "get", []),
+  );
   // Tuiles de la couche : même fixture que map-symbology.spec.ts.
   await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
+import { fulfillTyped } from "./typedRoute";
 
 const GAUGE_MANIFEST = {
   id: "acme.gauge",
@@ -34,7 +35,9 @@ test("une extension dont l'action lève une exception ne bloque pas le message c
 }) => {
   await mockCore(page);
   await page.route("https://core.test/**/extensions*", async (route) => {
-    await route.fulfill({ json: { extensions: [GAUGE_MANIFEST, THROWING_MANIFEST] } });
+    await fulfillTyped(route, "/v1/extensions", "get", {
+      extensions: [GAUGE_MANIFEST, THROWING_MANIFEST],
+    });
   });
   await page.goto("/");
 

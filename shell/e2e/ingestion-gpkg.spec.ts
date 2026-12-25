@@ -1,46 +1,55 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead } from "./mocks";
 import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
+import { fulfillTyped } from "./typedRoute";
 
 async function mockGpkgIngestionFlow(page: Page) {
   let jobPolls = 0;
   await page.route("https://core.test/**/uploads/presign", async (route) => {
-    await route.fulfill({
-      json: { uploadUrl: "https://minio.test/upload-gpkg", key: "t/abc-multi.gpkg" },
+    await fulfillTyped(route, "/v1/uploads/presign", "post", {
+      uploadUrl: "https://minio.test/upload-gpkg",
+      key: "t/abc-multi.gpkg",
     });
   });
   await page.route("https://minio.test/upload-gpkg", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
   await page.route("https://core.test/**/uploads/inspect", async (route) => {
-    await route.fulfill({
-      json: {
-        layers: [
-          { name: "villes", featureCount: 2, geometryType: "Point" },
-          { name: "routes", featureCount: 5, geometryType: "LineString" },
-        ],
-      },
+    await fulfillTyped(route, "/v1/uploads/inspect", "post", {
+      layers: [
+        { name: "villes", featureCount: 2, geometryType: "Point" },
+        { name: "routes", featureCount: 5, geometryType: "LineString" },
+      ],
     });
   });
   await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({ json: { jobId: "job-gpkg" } });
+    await fulfillTyped(route, "/v1/uploads", "post", { jobId: "job-gpkg" });
   });
   await page.route("https://core.test/**/uploads/job-gpkg", async (route) => {
     jobPolls += 1;
     if (jobPolls < 2) {
-      await route.fulfill({
-        json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
+      await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+        status: "pending",
+        errorMessage: null,
+        collectionId: null,
+        itemId: null,
       });
     } else {
-      await route.fulfill({
-        json: { status: "done", errorMessage: null, collectionId: "ingest_multi", itemId: "88" },
+      await fulfillTyped(route, "/v1/uploads/{job_id}", "get", {
+        status: "done",
+        errorMessage: null,
+        collectionId: "ingest_multi",
+        itemId: "88",
       });
     }
   });
   await page.route("https://core.test/v1/items/88", async (route) => {
-    await route.fulfill({
-      json: {
+    await fulfillTyped(
+      route,
+      "/v1/items/{item_id}",
+      "get",
+      itemRead({
         pk: "88",
         resourceType: "map",
         title: "Réseau",
@@ -50,8 +59,8 @@ async function mockGpkgIngestionFlow(page: Page) {
         date: "2026-01-01",
         configId: null,
         isPublished: false,
-      },
-    });
+      }),
+    );
   });
   await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/88") || route.request().method() !== "GET") {

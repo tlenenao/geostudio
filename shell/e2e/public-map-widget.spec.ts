@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCore, itemRead, configRead, type ConfigInput } from "./mocks";
 import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
+import { fulfillTyped } from "./typedRoute";
 
 // C1 (revue finale v0.5-F) : une app publique dont le widget carte référence un
 // item `map` (D13) doit afficher la carte au visiteur anonyme si — et seulement
@@ -9,7 +10,7 @@ import { E2E_BASEMAP_STYLE } from "./fixtures/mapStyle";
 // GET /configs/by-item/{carte} imite le cœur pour un visiteur anonyme : il
 // répond selon l'état de publication de la carte, jamais selon le jeton mock
 // (le gestionnaire générique de mocks.ts répondrait pour n'importe quel id).
-const MAP_CONFIG = {
+const MAP_CONFIG = configRead({
   id: "cfg-map-pub",
   itemId: "map-pub",
   kind: "map",
@@ -22,9 +23,9 @@ const MAP_CONFIG = {
       layers: [],
     },
   },
-};
+});
 
-const APP_CONFIG = {
+const APP_CONFIG: ConfigInput = {
   version: 1,
   kind: "app",
   theme: {},
@@ -42,8 +43,11 @@ const APP_CONFIG = {
 test("app publique : carte référencée publiée affichée, carte privée refusée", async ({ page }) => {
   await mockCore(page);
   await page.route("https://core.test/v1/public/items/pub-app", (route) =>
-    route.fulfill({
-      json: {
+    fulfillTyped(
+      route,
+      "/v1/public/items/{item_id}",
+      "get",
+      itemRead({
         pk: "pub-app",
         resourceType: "app",
         title: "App publique",
@@ -54,19 +58,29 @@ test("app publique : carte référencée publiée affichée, carte privée refus
         configId: null,
         isPublished: true,
         keywords: [],
-      },
-    }),
+      }),
+    ),
   );
   await page.route("https://core.test/v1/public/configs/by-item/pub-app", (route) =>
-    route.fulfill({
-      json: { id: "cfg-app", itemId: "pub-app", kind: "app", version: 1, config: APP_CONFIG },
-    }),
+    fulfillTyped(
+      route,
+      "/v1/public/configs/by-item/{item_id}",
+      "get",
+      configRead({
+        id: "cfg-app",
+        itemId: "pub-app",
+        kind: "app",
+        version: 1,
+        config: APP_CONFIG,
+      }),
+    ),
   );
   const mapReads: string[] = [];
   await page.route("https://core.test/v1/configs/by-item/map-*", (route) => {
     const id = new URL(route.request().url()).pathname.split("/").pop() ?? "";
     mapReads.push(id);
-    if (id === "map-pub") return route.fulfill({ json: MAP_CONFIG });
+    if (id === "map-pub")
+      return fulfillTyped(route, "/v1/configs/by-item/{item_id}", "get", MAP_CONFIG);
     return route.fulfill({ status: 404, json: { detail: "config not found" } });
   });
 
