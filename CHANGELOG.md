@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
 - **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their
   description behind a shorter label (WCAG 2.5.3).
+- **Map widget after data entry**: saved, synced or live changes now appear on the map without moving or reloading it.
 - **Live indicators**: a live event now also refreshes exact indicators and dataset-backed widgets.
 - **Public app page**: the item, its configuration and the extension list are requested together, while the page code
   downloads (local throttled LCP 3.5 s to 3.0 s).

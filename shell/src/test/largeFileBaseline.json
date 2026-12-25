@@ -3,7 +3,7 @@
   "src/builder/pipeline/SecretParamSelect.tsx": 651,
   "src/map/LayersPanel.tsx": 721,
   "src/map/MapMeasureSketchToolbar.tsx": 631,
-  "src/map/MapView.tsx": 694,
+  "src/map/MapView.tsx": 693,
   "src/map/mapApplyLayers.ts": 646,
   "src/pages/AppBuilderPage.tsx": 703,
   "src/pages/PipelineBuilderPage.tsx": 685,

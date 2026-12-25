@@ -49,6 +49,7 @@ export const qk = {
   extensions: (...a: unknown[]) => ["extensions", ...a] as const,
   harvestSources: (...a: unknown[]) => ["harvest-sources", ...a] as const,
   myEntries: (...a: unknown[]) => ["my-entries", ...a] as const,
+  mapDataVersion: (sourceId: string) => ["map-data-version", sourceId] as const,
   attachments: (...a: unknown[]) => ["attachments", ...a] as const,
 } as const;
 
@@ -67,6 +68,7 @@ const SOURCE_QUERY_PREFIXES = new Set<unknown>([
   "analytics-filter-bounds",
   "my-entries",
   "related-records",
+  "map-data-version",
 ]);
 
 /** Prédicat d'invalidation : une écriture ou une nouvelle version périme tout ce qui en dérive. */

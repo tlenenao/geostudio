@@ -113,9 +113,12 @@ test("l'administrateur règle la marque : aperçu en direct, refus de contraste,
   // Correction puis enregistrement : le shell charge la feuille du tenant et bascule de look.
   await accentLight.fill("#1d4ed8");
   await page.getByRole("button", { name: "Enregistrer la marque" }).click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Marque enregistrée : elle s'applique à tout le tenant.",
-  );
+  // Deux zones d'état : l'avertissement « accent proche du danger » (vide ici) et l'enregistrement.
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Marque enregistrée : elle s'applique à tout le tenant." }),
+  ).toBeVisible();
   expect((state.puts.at(-1) as TenantBrand).accent[600]).toBe("#1d4ed8");
   await expect(html(page)).toHaveAttribute("data-look", "tenant-t-mock");
 

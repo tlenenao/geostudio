@@ -35,5 +35,5 @@ test("créer un site, le publier, le consulter en anonyme", async ({ page }) => 
 test("un site non publié / inexistant → introuvable sans fuite", async ({ page }) => {
   await mockCore(page);
   await page.goto("/sites/inexistant");
-  await expect(page.getByText(/introuvable/i)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Page introuvable.");
 });

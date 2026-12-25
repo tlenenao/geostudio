@@ -15,6 +15,7 @@ import { AnalyticsContextProvider, useAnalyticsContext } from "../AnalyticsConte
 import { ExplorerProvider } from "../ExplorerContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 import { t } from "../../i18n";
+import { isSourceQuery } from "../../api/queryKeys";
 
 // Radix (kit : Checkbox, Slider des éditeurs de carte) appelle ResizeObserver, absent de jsdom.
 beforeEach(() => {
@@ -34,6 +35,7 @@ const flyToSpy = vi.fn();
 const highlightSpy = vi.fn();
 const fitBoundsSpy = vi.fn();
 let lastConfig: MapConfig | null = null;
+let lastDataVersion: number | undefined;
 
 vi.mock("../../map/MapView", () => ({
   MapView: forwardRef(
@@ -46,6 +48,7 @@ vi.mock("../../map/MapView", () => ({
         themeColors,
         interactiveTools,
         cooperativeGestures,
+        dataVersion,
         onReady,
       }: {
         config: MapConfig;
@@ -63,11 +66,13 @@ vi.mock("../../map/MapView", () => ({
         themeColors?: unknown;
         interactiveTools?: boolean;
         cooperativeGestures?: boolean;
+        dataVersion?: number;
         onReady?: () => void;
       },
       ref: React.Ref<{ flyTo: unknown; highlight: unknown; fitBounds: unknown }>,
     ) => {
       lastConfig = config;
+      lastDataVersion = dataVersion;
       useImperativeHandle(ref, () => ({
         flyTo: flyToSpy,
         highlight: highlightSpy,
@@ -1522,4 +1527,19 @@ test("un mapItemId illisible affiche un état explicite, pas une carte vide (D13
   );
   expect(await screen.findByText(t("widgetMap.mapItemError"))).toBeTruthy();
   expect(screen.queryByTestId("mapview")).toBeNull();
+});
+
+test("REV-603 : une invalidation des sources (saisie, direct) date une nouvelle version pour la carte", async () => {
+  const Component = getWidget("map")!.Component;
+  const qc = new QueryClient();
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={{} as ItemClient}>
+        <Component props={{ dataSourceId: "s1" }} ctx={{ mode: "runtime" }} />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(lastDataVersion).toBe(0));
+  await act(() => qc.invalidateQueries({ predicate: isSourceQuery }));
+  await waitFor(() => expect(lastDataVersion).toBeGreaterThan(0));
 });
