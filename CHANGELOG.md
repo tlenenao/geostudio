@@ -1845,7 +1845,7 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.3...HEAD
 [0.6.3]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.3
 [0.6.2]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.2
 [0.6.1]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.1
