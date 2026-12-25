@@ -936,6 +936,13 @@ def test_failed_delivery_is_exposed_retried_then_stops_once_delivered(env, monke
     assert len(calls) == 3
 
 
+def test_the_test_worker_runs_no_periodic_job():
+    connector = testing.InMemoryConnector()
+    with alert_jobs.app.replace_connector(connector) as app:
+        app.run_worker(wait=False, queues=["maintenance"])
+    assert connector.jobs == {}
+
+
 def test_retry_is_bounded(env, monkeypatch):
     calls = []
 

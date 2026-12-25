@@ -46,6 +46,17 @@ def _fresh_tile_proxy_cache():
     _clear_tile_proxy_cache()
 
 
+@pytest.fixture(autouse=True)
+def _no_periodic_jobs(monkeypatch):
+    """Un worker de test n'exécute que ce que le test diffère : sinon les balayages périodiques
+    s'y glissent dès que l'horloge passe un multiple de 5 min (porte de release v0.6.2)."""
+
+    async def _idle(self):
+        return None
+
+    monkeypatch.setattr("procrastinate.periodic.PeriodicDeferrer.worker", _idle)
+
+
 # Valeur fixe, committée, dev/test uniquement — create_app() (SP-15e)
 # valide CORE_SECRETS_MASTER_KEY de façon eager ; sans ce défaut, TOUT test
 # appelant create_app() (le pattern `env()` répété dans tout le dépôt)
