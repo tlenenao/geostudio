@@ -1,6 +1,6 @@
 # Auto-évaluation de sécurité GeoStudio 1.0
 
-<!-- asvs: conforme=181 partiel=38 non-conforme=3 non-applicable=31 -->
+<!-- asvs: conforme=182 partiel=37 non-conforme=3 non-applicable=31 -->
 
 ## Déclaration
 
@@ -33,7 +33,7 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
 ## Résultats
 
 - ASVS niveau 2 : 253 exigences évaluées, décompte en commentaire de tête de page (recalculé par
-  `core/tests/test_security_self_assessment.py`) : 181 conformes, 38 partielles,
+  `core/tests/test_security_self_assessment.py`) : 182 conformes, 37 partielles,
   3 non conformes, 31 non applicables.
 - Alertes CodeQL, Dependabot et secret scanning : la porte V7 exige **0 alerte ouverte** au tag ; une alerte
   rejetée l'est avec une justification écrite dans GitHub. État constaté le 2026-12-08 : voir « Écarts
