@@ -13,13 +13,14 @@ audit). Aucun nouveau chemin de lecture."""
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.analytics.aggregate import UnknownAggregateField, inline_where
 from app.audit.writer import write_audit
 from app.auth.dependency import is_raster_enabled, is_routing_enabled
 from app.collections.introspection import (
@@ -403,6 +404,11 @@ class AnalysisRequest(InputModel):
         None, min_length=1, description="Titre de la collection créée (output=collection)."
     )
     limit: int = Field(1000, ge=1, le=EPHEMERAL_MAX_FEATURES)
+    # Restreint l'entrée (sélection sur la carte, filtres d'une source) ; mêmes clés que
+    # POST /collections/{id}/aggregate (`champ`, `champ__in`, `champ__gte`…). Emprise en WGS84.
+    filters: dict[str, str] = Field(default_factory=dict)
+    bbox: tuple[float, float, float, float] | None = None
+    geomIntersects: dict[str, Any] | None = None
 
 
 def _prop_columns(info: TableInfo) -> list[ColumnInfo]:
@@ -471,6 +477,7 @@ def _payload(
     out_srid: int,
     keep_columns: list[str] | None,
     target_collection_id: str | None,
+    where: str | None = None,
 ) -> tuple[PipelinePayload, str]:
     params = dict(op_params)
     if tool.needs_other:
@@ -479,8 +486,12 @@ def _payload(
         PipelineNode(
             id="r1", kind="reader", op="reader.collection", params={"collectionId": source_id}
         ),
-        PipelineNode(id="t1", kind="transform", op=tool.op, params=params),
     ]
+    if where is not None:  # après le reader : les champs masqués n'y sont déjà plus
+        nodes.append(
+            PipelineNode(id="f1", kind="transform", op="transform.filter", params={"expr": where})
+        )
+    nodes.append(PipelineNode(id="t1", kind="transform", op=tool.op, params=params))
     last = "t1"
 
     def chain(node: PipelineNode) -> None:
@@ -566,6 +577,16 @@ def run_analysis(
     tool, args = _validate(req, info, other_info, max(counts) if counts else None)
     op_params = tool.op_params(args)
     out_srid = _srids(tool, op_params, info, other_info)
+    try:
+        # Le reader renomme toujours la géométrie en `geometry`.
+        where = inline_where(
+            replace(info, geometry_column="geometry"),
+            filters=req.filters,
+            bbox=req.bbox,
+            geom_intersects=req.geomIntersects,
+        )
+    except UnknownAggregateField as exc:
+        raise AnalysisError(f"filtre invalide : {exc.message}") from exc
 
     if req.output == "collection":
         require_privilege(session, user, Privilege.DATA_MANAGE.value)
@@ -605,6 +626,7 @@ def run_analysis(
             out_srid=out_srid,
             keep_columns=[*keep, *[n for n, _t in tool.added(args, other_info)]],
             target_collection_id=target.id,
+            where=where,
         )
         stats = run_pipeline(
             session,
@@ -652,6 +674,7 @@ def run_analysis(
         out_srid=out_srid,
         keep_columns=None,
         target_collection_id=None,
+        where=where,
     )
     rows = preview_pipeline(
         session=session,

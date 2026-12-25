@@ -355,6 +355,80 @@ def test_masked_fields_are_never_readable_through_analysis(env, monkeypatch):
     assert _post(env, {"tool": "dissolve", "params": {"groupBy": ["pop"]}}).status_code == 422
 
 
+def _ids(r):
+    assert r.status_code == 200, r.text
+    return {f["properties"]["id"] for f in r.json()["featureCollection"]["features"]}
+
+
+def test_filters_limit_the_analysis_to_the_selection(env):
+    _seed(env)
+    assert _ids(_post(env, {"tool": "centroid", "filters": {"id__in": "1,3"}})) == {1, 3}
+    assert _ids(_post(env, {"tool": "centroid", "filters": {"pop__gte": "7"}})) == {1, 3}
+    assert _ids(_post(env, {"tool": "centroid", "bbox": [5, 5, 6, 6]})) == {2}
+    around = {"type": "Polygon", "coordinates": [[[0, 0], [0.55, 0], [0.55, 1], [0, 1], [0, 0]]]}
+    assert _ids(_post(env, {"tool": "centroid", "geomIntersects": around})) == {1}
+
+
+def test_filter_value_is_a_literal_never_sql(env):
+    _seed(env)
+    for value in ("x' OR '1'='1", "?", "Nord') OR ('1'='1", "\\' OR 1=1 --"):
+        assert _ids(_post(env, {"tool": "centroid", "filters": {"region": value}})) == set()
+    # deux valeurs dont l'une contient un point d'interrogation : pas de décalage
+    f = {"region__ne": "a?b", "id__in": "1"}
+    assert _ids(_post(env, {"tool": "centroid", "filters": f})) == {1}
+
+
+def test_invalid_filters_are_422(env):
+    _seed(env)
+    for extra in (
+        {"filters": {"inconnu": "1"}},
+        {"filters": {"tenant_id": "1"}},
+        {"filters": {'id" OR 1=1 --': "1"}},
+        {"filters": {"id": "abc"}},
+        {"filters": {"id__in": ",".join(map(str, range(1001)))}},
+        {"geomIntersects": {"type": "Rien"}},
+    ):
+        assert _post(env, {"tool": "centroid", **extra}).status_code == 422, extra
+    ok = {"id__in": ",".join(map(str, range(1000)))}
+    assert _ids(_post(env, {"tool": "centroid", "filters": ok})) == {1, 2, 3}
+
+
+def test_a_masked_field_filter_looks_like_an_unknown_one(env, monkeypatch):
+    _seed(env)
+    unknown = _post(env, {"tool": "centroid", "filters": {"nope": "1"}})
+    monkeypatch.setattr(
+        "app.pipelines.analysis_routes.masked_fields_for", lambda *a, **k: frozenset({"pop"})
+    )
+    monkeypatch.setattr(runtime, "_masked_fields", lambda *a, **k: frozenset({"pop"}))
+    masked = _post(env, {"tool": "centroid", "filters": {"pop": "1"}})
+    assert masked.status_code == unknown.status_code == 422
+    assert masked.text.replace("pop", "nope") == unknown.text
+
+
+def test_pipeline_is_unchanged_without_filter():
+    req = analysis.AnalysisRequest(tool="centroid")
+    kw = {"source_id": "c", "out_srid": 4326, "keep_columns": None, "target_collection_id": None}
+    payload, _ = analysis._payload(analysis.TOOLS["centroid"], {}, req, **kw)
+    assert [n.id for n in payload.nodes] == ["r1", "t1", "w0"]
+    payload, _ = analysis._payload(analysis.TOOLS["centroid"], {}, req, where="true", **kw)
+    assert [n.id for n in payload.nodes] == ["r1", "f1", "t1", "w0"]
+
+
+def test_spatial_filters_are_wgs84_whatever_the_collection_crs():
+    import duckdb
+
+    from app.analytics.aggregate import inline_where
+
+    info = dataclasses.replace(VILLES, srid=2154)
+    c = duckdb.connect()
+    c.execute("INSTALL spatial; LOAD spatial;")
+    # Tour Eiffel en Lambert-93
+    c.execute("CREATE TABLE t AS SELECT 1 AS id, ST_Point(648237, 6862271) AS geometry")
+    for bbox, n in (((2, 48, 3, 49), 1), ((3, 48, 4, 49), 0)):
+        where = inline_where(info, filters={}, bbox=bbox)
+        assert c.execute(f"SELECT count(*) FROM t WHERE {where}").fetchone() == (n,)
+
+
 def test_geo_limited_collection_is_refused_fail_closed(env):
     _seed(env)
     app, *_ = env
@@ -470,7 +544,11 @@ def test_output_collection_creates_a_writable_collection_with_rows(
             source=src,
             other=None,
             req=analysis.AnalysisRequest(
-                tool="buffer", params={"distance": 500}, output="collection", title="Tampons"
+                tool="buffer",
+                params={"distance": 500},
+                output="collection",
+                title="Tampons",
+                filters={"region": "Nord"},
             ),
             introspect=introspect_table,
             masked_source=frozenset(),
@@ -482,18 +560,18 @@ def test_output_collection_creates_a_writable_collection_with_rows(
             apply_ddl=apply_collection_ddl,
         )
         s.commit()
-        assert out["rowCount"] == 2 and out["srid"] == 4326
+        assert out["rowCount"] == 1 and out["srid"] == 4326  # filtre : Nord seulement
         table = s.execute(
             text("SELECT table_name, feature_count FROM collections WHERE id = :i"),
             {"i": out["collectionId"]},
         ).one()
-        assert table.feature_count == 2
+        assert table.feature_count == 1
         n, gtypes = s.execute(
             text(
                 f"SELECT count(*), array_agg(DISTINCT ST_GeometryType(geom)) FROM {table.table_name}"
             )
         ).one()
-        assert n == 2 and gtypes == ["ST_MultiPolygon"]
+        assert n == 1 and gtypes == ["ST_MultiPolygon"]
         audit = s.execute(
             text("SELECT count(*) FROM audit_log WHERE action = 'analysis.run' AND object_id = :i"),
             {"i": out["collectionId"]},

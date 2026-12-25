@@ -501,6 +501,53 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
     return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
 
 
+# Valeurs d'un `<champ>__in` en littéraux (sélection sur la carte) : borne la taille du SQL.
+MAX_IN_VALUES = 1_000
+_PLACEHOLDER = re.compile(r"\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|\?")
+
+
+def inline_where(
+    table_info: TableInfo,
+    *,
+    filters: dict[str, str],
+    bbox: tuple[float, float, float, float] | None = None,
+    geom_intersects: dict[str, Any] | None = None,
+) -> str | None:
+    """Même WHERE que /aggregate (sans le mot-clé), valeurs en littéraux SQL : expression d'un
+    `transform.filter`, qui n'a pas de paramètres liés. `bbox` et `geom_intersects` sont en
+    WGS84, comparés à la géométrie ramenée en WGS84 si la collection a un autre CRS.
+    Lève UnknownAggregateField ; None = aucun filtre."""
+    request = AggregateRequestBody(filters=filters, bbox=bbox, geomIntersects=geom_intersects)
+    _validate_fields(request, table_info)
+    for name, value in filters.items():
+        if name.endswith("__in") and len(split_in_values(value)) > MAX_IN_VALUES:
+            raise UnknownAggregateField(f"filters.{name}", f"at most {MAX_IN_VALUES} values")
+    where, params = _build_where(AggregateRequestBody(filters=filters), table_info)
+    clauses = [where.removeprefix("WHERE ")] if where else []
+    if table_info.geometry_column is not None:  # sinon refusé par _validate_fields
+        geom = _qi(table_info.geometry_column)
+        if table_info.srid not in (None, 4326):
+            geom = f"ST_Transform({geom}, 'EPSG:{int(table_info.srid)}', 'EPSG:4326', true)"
+        if bbox is not None:
+            sql, bparams = bbox_intersects_sql(geom, bbox)
+            clauses.append(sql)
+            params += bparams
+        if geom_intersects is not None:
+            clauses.append(f"ST_Intersects({geom}, ST_GeomFromGeoJSON(?))")
+            params.append(json.dumps(geom_intersects))
+    if not clauses:
+        return None
+    values = iter(params)
+
+    def literal(m: re.Match[str]) -> str:
+        if m.group() != "?":
+            return m.group()  # identifiant ou chaîne : un « ? » dedans n'est pas un paramètre
+        v = next(values)
+        return repr(float(v)) if isinstance(v, int | float) else _sql_lit(str(v))
+
+    return _PLACEHOLDER.sub(literal, " AND ".join(clauses))
+
+
 def bbox_intersects_sql(geom: str, bbox: Sequence[float]) -> tuple[str, list[float]]:
     """Clause DuckDB `ST_Intersects` pour un bbox 4326. Ouest > est = à cheval sur
     l'antiméridien (REV-364 a, même sémantique que /items) : deux enveloppes, car
