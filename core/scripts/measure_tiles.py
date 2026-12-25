@@ -99,7 +99,6 @@ def _seed(engine, rows: int, table: str = TABLE) -> None:
             ),
             {"n": rows},
         )
-        conn.execute(text(f"ANALYZE {table}"))
         # Posés par db-init sur une vraie instance.
         conn.execute(text(LEAKPROOF_OVERLAPS))
         conn.execute(text("ALTER ROLE CURRENT_USER SET jit = off"))

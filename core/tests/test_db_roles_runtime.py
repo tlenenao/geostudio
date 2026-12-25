@@ -111,8 +111,7 @@ def test_bbox_read_under_rls_uses_the_spatial_index(fresh_install):
             )
         )
         apply_collection_ddl(s, "gx", tenant_id="default")
-        s.execute(sa.text("ANALYZE gx"))
-        s.commit()
+        s.commit()  # sans ANALYZE : apply_collection_ddl s'en charge
         bbox = "SELECT id FROM gx WHERE geom && ST_MakeEnvelope(1, 1, 2, 2, 4326)"
         with rls_scope(s, "default", geo_limits=None):
             plan = "\n".join(s.execute(sa.text(f"EXPLAIN {bbox}")).scalars())

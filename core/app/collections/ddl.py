@@ -421,6 +421,9 @@ def apply_collection_ddl(
     # GAP-27 : policy de limite géographique sur toute collection géométrique.
     ensure_geo_limit_policy(session, table_name)
     add_table_to_publication(session, table_name)
+    # Une colonne ajoutée ne déclenche pas l'autovacuum : sans statistiques, `tenant_id = …` est
+    # supposé vrai pour 1 ligne sur 200 et fausse le plan de toute lecture sous RLS.
+    session.execute(text(f"ANALYZE public.{t}"))
     session.execute(
         text("SELECT set_config('statement_timeout', :v, true)"), {"v": previous_timeout}
     )
