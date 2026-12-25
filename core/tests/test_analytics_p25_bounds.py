@@ -148,6 +148,19 @@ def test_lake_as_of_reports_latest_flush_or_none(tmp_path, conn):
     assert lake_as_of(conn, str(tmp_path), "t1", "c1") == "1970-01-01T00:00:05+00:00"
 
 
+def test_lake_as_of_is_read_once_per_file_list(tmp_path, conn, monkeypatch):
+    """Fraîcheur relue seulement quand la liste des fichiers change (API bench : 576 ms de p95)."""
+    from app.analytics import aggregate
+
+    _lake(tmp_path, SMALL)
+    first = lake_as_of(conn, str(tmp_path), "t1", "c1")
+    monkeypatch.setattr(aggregate, "retry_on_vanished_file", lambda _f: (9.0,))
+    assert lake_as_of(conn, str(tmp_path), "t1", "c1") == first
+    old = next(tmp_path.rglob("*.parquet"))
+    old.with_name("zz-nouveau.parquet").write_bytes(old.read_bytes())
+    assert lake_as_of(conn, str(tmp_path), "t1", "c1") == "1970-01-01T00:00:09+00:00"
+
+
 def test_shell_contains_filter_form_is_case_insensitive_with_literal_wildcards():
     """P25.13 : forme SQL produite par compileFilter.ts, vérifiée sur DuckDB."""
     c = duckdb.connect()

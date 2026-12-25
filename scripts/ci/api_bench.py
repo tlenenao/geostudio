@@ -96,8 +96,10 @@ def main() -> int:
         n = budgets.get(name, {}).get("n", 30)
         for _ in range(WARMUP):
             call(a.core, m, path, body)
-        results[name] = p95([call(a.core, m, path, body) for _ in range(n)])
-        print(f"[api-bench] {name}: p95 {results[name]:.0f} ms (n={n})")
+        ms = [call(a.core, m, path, body) for _ in range(n)]
+        results[name] = p95(ms)
+        median = sorted(ms)[len(ms) // 2]
+        print(f"[api-bench] {name}: p95 {results[name]:.0f} ms, médiane {median:.0f} ms (n={n})")
     problems = verdict(results, budgets)
     json.dump({"p95_ms": results, "problems": problems}, open(a.out, "w"), indent=2)
     for p in problems:

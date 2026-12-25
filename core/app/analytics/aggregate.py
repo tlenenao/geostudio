@@ -808,6 +808,7 @@ def _tenant_slot(tenant_id: str) -> Iterator[None]:
 
 _CACHE_MAX_ROWS = 2000
 _result_cache: "OrderedDict[str, tuple[str | list[str], list[dict[str, Any]]]]" = OrderedDict()
+_as_of_cache: "OrderedDict[tuple[str, ...], str]" = OrderedDict()
 _cache_lock = threading.Lock()
 
 
@@ -936,8 +937,14 @@ def lake_as_of(
     """P25.10/11 : horodatage ISO du dernier flush CDC présent dans le lac, ou
     None si le lac n'a encore aucune donnée pour la collection (réplication en
     attente). Le lac a jusqu'à ~30 s de retard sur la base."""
-    if not _has_any_file(conn, base_uri, tenant_id, collection_id):
+    files = tuple(_lake_files(conn, base_uri, tenant_id, collection_id))
+    if not files:
         return None
+    # Même invalidation que `_result_cache` : fichiers immuables, liste changée = clé changée.
+    with _cache_lock:
+        if files in _as_of_cache:
+            _as_of_cache.move_to_end(files)
+            return _as_of_cache[files]
     glob = f"{base_uri}/tenant_id={tenant_id}/collection_id={collection_id}/dt=*/*.parquet"
     try:
         with statement_timeout(conn):  # même budget que l'agrégat lui-même
@@ -951,7 +958,12 @@ def lake_as_of(
         return None
     if not row or row[0] is None:
         return None
-    return datetime.fromtimestamp(float(row[0]), UTC).isoformat()
+    as_of = datetime.fromtimestamp(float(row[0]), UTC).isoformat()
+    with _cache_lock:
+        _as_of_cache[files] = as_of
+        while len(_as_of_cache) > _CACHE_MAX_ENTRIES:
+            _as_of_cache.popitem(last=False)
+    return as_of
 
 
 def _run_collection_aggregate(
