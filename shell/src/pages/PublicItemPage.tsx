@@ -3,19 +3,18 @@ import { usePublicItem } from "../api/hooks";
 import { AppRenderer } from "../builder/AppRenderer";
 import { PUBLIC_TENANT_ID, useCanvasTenantLook } from "../builder/theme";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
-import { registerBuiltinWidgets } from "../builder/widgets";
+import { useWidgetsFor } from "../builder/widgetsOnDemand";
 import { useDocumentMeta } from "../shell/useDocumentMeta";
 import { t } from "../i18n";
 import { PublicNotFound } from "./PublicNotFound";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/misc";
 
-registerBuiltinWidgets();
-
 export function PublicItemPage({ pk }: { pk: string }) {
   // AUD-107 : les widgets d'extension doivent être connus avant le rendu public.
   const extensionsReady = useRegisterExtensions();
   const { itemQuery, configQuery } = usePublicItem(pk);
+  const widgetsReady = useWidgetsFor(configQuery.data);
 
   useCanvasTenantLook(configQuery.data?.look, PUBLIC_TENANT_ID);
 
@@ -39,6 +38,7 @@ export function PublicItemPage({ pk }: { pk: string }) {
   if (itemQuery.isError || configQuery.isError || !configQuery.data) {
     return <PublicNotFound />;
   }
+  if (!widgetsReady) return <LoadingState />;
   return (
     <main className="h-full w-full">
       {/* REV-284(b) : repère de titre pour les technologies d'assistance. */}

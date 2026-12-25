@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import "./expr"; // inscrit le moteur CEL (exprEvaluator)
 import { expect, test, vi } from "vitest";
 import { ActionBus } from "./ActionBus";
 

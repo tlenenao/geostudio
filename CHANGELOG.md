@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Registering a table owned by another PostgreSQL role** (loaded with ogr2ogr, for instance) answered 500; it is now
   a 400 that names the cause.
 - **Failed downloads of a page part**: the app copilot and a widget's settings panel no longer take the whole page down.
+- **Slow first display of published apps**: a public page downloads the data widgets and the expression engine only when
+  the app uses them (about 1 s less on slow 4G for a text-only app).
 - **Unknown addresses**: they now show "Page not found" instead of a generic error screen without a main landmark.
 - **Accessible names**: the notification bell announces its unread count, and pipeline operations no longer hide their
   description behind a shorter label (WCAG 2.5.3).

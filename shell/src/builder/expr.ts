@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { evaluate, parse } from "cel-js";
 import type { AnalyticsContextState } from "./AnalyticsContext";
+import { installEvaluator } from "./exprEvaluator";
 
 export type ExprContext = {
   vars: Record<string, unknown>;
@@ -24,3 +25,5 @@ export function validateExpression(expr: string): string | null {
   if (result.isSuccess) return null;
   return result.errors.join("; ");
 }
+
+installEvaluator(evaluateExpression);

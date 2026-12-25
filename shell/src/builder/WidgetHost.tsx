@@ -17,7 +17,7 @@ import { useActionBus } from "./ActionBusContext";
 import { useSetVariable, useVariables } from "./VariablesContext";
 import { AnalyticsSelectionScope, useAnalyticsContext } from "./AnalyticsContext";
 import { useAuth } from "../auth/useAuth";
-import { evaluateExpression } from "./expr";
+import { evaluateExpression } from "./exprEvaluator";
 import { resolveWidgetProps, useWidgetManifest } from "./WidgetManifestsContext";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
