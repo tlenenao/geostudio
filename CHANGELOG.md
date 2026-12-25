@@ -95,6 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Loading IGN communes** (`POST /v1/referentiels/communes`) is now a preview, outside the 1.0 API freeze: it depends on
+  an external IGN service.
 - **App canvas tokens (UI overhaul T15)**: app themes now set the semantic names (`--gs-primary`, `--gs-text`,
   `--gs-border`…) read by the generated utilities; `--gs-color-*` remain as deprecated aliases for
   third-party extensions.

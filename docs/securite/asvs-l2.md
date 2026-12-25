@@ -60,7 +60,7 @@
 | V2.2.2 | conforme | Le serveur revalide toute écriture : validate_for_write (`core/app/features/validation.py:92`), réappliqué à la modération (`core/app/public_submit/routes.py:548`), contrôle des relations (`core/app/relations/service.py:370`) |
 | V2.2.3 | conforme | Combinaisons vérifiées : bbox min et max (`core/app/items/routes.py:78`), sources × cibles bornées (`core/app/routing/client.py:319`), requête d'alerte scalaire unique (`core/app/configs/schemas.py:645`), règles CEL inter-attributs (`core/app/features/cel_rules.py:62`) |
 | V2.3.1 | conforme | Étapes enchaînées dans l'ordre : confirmation de pièce jointe exigeant la clé émise par le présigné (`core/app/attachments/routes.py:303`), clé d'import à usage unique (`core/app/ingestion/routes.py:226`), défi de preuve de travail émis avant la soumission (`core/app/public_submit/routes.py:129`), modération seulement sur l'état pending (`core/app/public_submit/routes.py:545`) |
-| V2.3.2 | partiel | Limites appliquées et documentées (`docs/guides/limites-et-validation.md`, `core/app/routing/client.py:29`, quotas `core/app/quotas/service.py:264`) ; CORE_QUOTAS_ENABLED reste faux par défaut (`core/app/settings.py:143`), choix justifié par l'instance dédiée et en attente de validation (REV-447) |
+| V2.3.2 | conforme | Limites appliquées et documentées (`docs/guides/limites-et-validation.md`, `core/app/routing/client.py:29`, quotas `core/app/quotas/service.py:264`) ; CORE_QUOTAS_ENABLED reste faux par défaut (`core/app/settings.py:143`), choix justifié par l'instance dédiée et validé par Tanguy le 2026-12-25 (REV-447) |
 | V2.3.3 | conforme | Une transaction par requête, commit unique et rollback complet sur exception (`core/app/db.py:111`) ; effets S3 compensés au refus de quota (`core/app/quotas/service.py:301`) |
 | V2.3.4 | conforme | Verrous consultatifs sur « compter puis insérer » des quotas (`core/app/quotas/service.py:247`) et des runs de pipeline (`core/app/pipelines/repository.py:96`) ; SELECT FOR UPDATE sur la modération (`core/app/public_submit/routes.py:457`) et le rollback de config (`core/app/configs/repository.py:277`) |
 | V2.4.1 | conforme | Limiteur du cœur à budgets par groupe de coût (sql, llm, jobs, geocode, public-submit…) (`core/app/ratelimit/limiter.py:96`) à backend Postgres partagé ; limiteur Traefik par IP (`docker-compose.prod.yml:186`) ; preuve de travail sur la soumission anonyme (`core/app/collect/pow.py:49`) ; `core/tests/test_ratelimit_budgets.py` |
@@ -359,8 +359,8 @@
 
 | Statut | Exigences |
 |---|---|
-| conforme | 181 |
-| partiel | 38 |
+| conforme | 182 |
+| partiel | 37 |
 | non conforme | 3 |
 | non applicable | 31 |
 | total | 253 |

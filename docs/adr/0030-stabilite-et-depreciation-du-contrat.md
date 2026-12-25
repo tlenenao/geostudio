@@ -33,7 +33,8 @@ Publiées mais hors gel : chaque opération porte `x-experimental: true` et `x-s
 **Critère** (prudent, réversible) : est expérimentale toute opération (a) montée seulement par un
 interrupteur éteint par défaut (`export`, `appexport`, `ows`, `ows_wms`, `tileset3d`, `terrain3d`,
 `raster`, copilote, `admin_tools`, plus `/v1/routing/` tant que `CORE_ROUTING_URL` est vide), ou
-(b) explicitement en préversion : `/v1/extensions*` (SDK ouvert en préversion, D5). `CORE_ETL_ENABLED`
+(b) explicitement en préversion : `/v1/extensions*` (SDK ouvert en préversion, D5) et
+`/v1/referentiels*` (dépend d'un service IGN externe, REV-575, validé par Tanguy le 2026-12-25). `CORE_ETL_ENABLED`
 est éteint dans `Settings` mais allumé par le compose et `.env.example` (D8) : les pipelines sont
 dans le contrat. Quand un interrupteur passe allumé par défaut (ex. les 4 services OGC, ADR 0033), son
 routeur perd `experimental()` : sa surface entre alors dans le gel.

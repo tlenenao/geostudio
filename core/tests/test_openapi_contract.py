@@ -57,7 +57,7 @@ def _operations(schema: dict):
 
 
 # Préversions déclarées (ADR 0030, « à valider par Tanguy ») : toujours montées, hors gel.
-PREVIEW_PREFIXES = ("/v1/extensions", "/v1/routing")
+PREVIEW_PREFIXES = ("/v1/extensions", "/v1/referentiels", "/v1/routing")
 
 
 def _segment_match(path: str, prefix: str) -> bool:

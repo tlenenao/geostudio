@@ -37533,7 +37533,9 @@
         "tags": [
           "referentiels"
         ],
-        "x-required-privilege": "data.manage"
+        "x-experimental": true,
+        "x-required-privilege": "data.manage",
+        "x-stability-level": "alpha"
       }
     },
     "/v1/relations": {
