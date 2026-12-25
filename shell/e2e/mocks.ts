@@ -456,6 +456,7 @@ export async function mockCore(page: Page) {
   // CoreUnreachableError et levait la bannière de connectivité en plein geste (page décalée de
   // 35 px, le tap tombait à côté — touch-map « deux taps »).
   await page.route("https://core.test/**", (route) =>
+    // hors-contrat-openapi : filet 404 des routes du cœur non mockées
     fulfillRaw(route, { status: 404, json: { detail: "not mocked" } }),
   );
   await routeE2eBasemap(page);
