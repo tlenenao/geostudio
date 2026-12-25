@@ -1,13 +1,13 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
+      "startServerCommand": "node scripts/lhci-server.mjs",
       "startServerReadyPattern": "127.0.0.1:4173",
       "startServerReadyTimeout": 60000,
       "numberOfRuns": 3,
       "url": [
         "http://127.0.0.1:4173/",
-        "http://127.0.0.1:4173/maps/lhci",
+        "http://127.0.0.1:4173/maps/lhci-carte",
         "http://127.0.0.1:4173/apps/lhci/edit",
         "http://127.0.0.1:4173/apps/lhci"
       ],
@@ -51,7 +51,7 @@
           }
         },
         {
-          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/(maps/lhci|apps/lhci/edit)$",
+          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:4173/(maps/lhci-carte|apps/lhci/edit)$",
           "assertions": {
             "resource-summary:script:size": ["error", { "maxNumericValue": 3500000 }]
           }
