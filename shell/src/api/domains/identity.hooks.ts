@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
+import { qk } from "@/api/queryKeys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import type { RoleCreateInput, RolePatchInput } from "../types";
 
 export function useMe() {
   const client = useItemClientInternal();
-  return useQuery({ queryKey: ["me"], queryFn: () => client.getMe() });
+  return useQuery({ queryKey: qk.me(), queryFn: () => client.getMe() });
 }
 
 export function useRolesCatalog() {
   const client = useItemClientInternal();
-  return useQuery({ queryKey: ["roles", "catalog"], queryFn: () => client.getPrivilegeCatalog() });
+  return useQuery({ queryKey: qk.roles("catalog"), queryFn: () => client.getPrivilegeCatalog() });
 }
 
 export function useRoles(options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["roles"],
+    queryKey: qk.roles(),
     queryFn: () => client.listRoles(),
     enabled: options?.enabled ?? true,
   });
@@ -28,7 +29,7 @@ export function useCreateRole() {
   return useMutation({
     mutationFn: (input: RoleCreateInput) => client.createRole(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["roles"] });
+      void queryClient.invalidateQueries({ queryKey: qk.roles() });
     },
   });
 }
@@ -39,7 +40,7 @@ export function useUpdateRole(id: string) {
   return useMutation({
     mutationFn: (patch: RolePatchInput) => client.updateRole(id, patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["roles"] });
+      void queryClient.invalidateQueries({ queryKey: qk.roles() });
     },
   });
 }
@@ -50,7 +51,7 @@ export function useDeleteRole() {
   return useMutation({
     mutationFn: (id: string) => client.deleteRole(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["roles"] });
+      void queryClient.invalidateQueries({ queryKey: qk.roles() });
     },
   });
 }
@@ -61,7 +62,7 @@ export function useUsers(
 ) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["users", params],
+    queryKey: qk.users(params),
     queryFn: () => client.listUsers(params),
     enabled: opts?.enabled ?? true,
   });
@@ -74,14 +75,14 @@ export function useUpdateUserRole() {
     mutationFn: (vars: { id: string; roleId: string }) =>
       client.updateUserRole(vars.id, vars.roleId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      void queryClient.invalidateQueries({ queryKey: qk.users() });
       // Un admin peut changer son propre rôle depuis cette page (seule garde
       // serveur : anti-lockout sur le dernier titulaire des privilèges
       // sensibles, pas une interdiction de l'auto-rétrogradation). Sans
       // cette invalidation, useMe() ("me") continuerait de servir l'ancien
       // jeu de privilèges en cache — nav/domaines/RequirePrivilege resteraient
       // faux jusqu'à un rechargement complet.
-      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      void queryClient.invalidateQueries({ queryKey: qk.me() });
     },
   });
 }
@@ -93,7 +94,7 @@ export function useEraseUser() {
     mutationFn: ({ userId, confirmUsername }: { userId: string; confirmUsername: string }) =>
       client.eraseUser(userId, confirmUsername),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      void queryClient.invalidateQueries({ queryKey: qk.users() });
     },
   });
 }
@@ -103,7 +104,7 @@ export function useDisableUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => client.disableUser(userId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["users"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.users() }),
   });
 }
 
@@ -112,7 +113,7 @@ export function useEnableUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => client.enableUser(userId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["users"] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.users() }),
   });
 }
 

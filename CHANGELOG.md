@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cluster counts and sketch text are drawn with local fonts, and now also appear on the blank basemap.
 - **Accounts deleted in Keycloak**: a daily sweep now disables every deleted account, not only those holding an API
   key, share link or webhook. The sync secret stays empty when `CORE_OIDC_JWKS_URL` points to an external provider.
+- **Stale widgets after data entry**: saving, deleting or restoring a record from a form, or syncing offline entries,
+  now also refreshes server-paged tables, exact indicators, period comparisons, sparklines and filter options. Only
+  the raw source was reloaded. Comparisons also follow the source's refresh interval and live updates.
 - **Upgrade from v0.2/v0.3**: `scripts/keycloak-move-db.sh` lets Keycloak migrate the legacy schema during the
   export. Since Keycloak 26.8.4, the export refused a database written by 26.8.2 ("Database not up-to-date").
 

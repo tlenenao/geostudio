@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { qk } from "@/api/queryKeys";
 import "../../../i18n/domains/widgetForm";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,7 +67,7 @@ export function AttachmentFieldInput({
 }) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: ["attachments", collectionId, fid, fieldKey],
+    queryKey: qk.attachments(collectionId, fid, fieldKey),
     queryFn: () => client.listAttachments(collectionId, fid!, fieldKey),
     enabled: fid !== null,
   });
@@ -87,14 +88,14 @@ export function AttachmentFieldInput({
       }
     }
     void queryClient.invalidateQueries({
-      queryKey: ["attachments", collectionId, fid, fieldKey],
+      queryKey: qk.attachments(collectionId, fid, fieldKey),
     });
   }
 
   async function handleDelete(attachmentId: string) {
     if (fid === null) return;
     await client.deleteAttachment(collectionId, fid, attachmentId);
-    void queryClient.invalidateQueries({ queryKey: ["attachments", collectionId, fid, fieldKey] });
+    void queryClient.invalidateQueries({ queryKey: qk.attachments(collectionId, fid, fieldKey) });
   }
 
   async function handleDownload(attachmentId: string) {

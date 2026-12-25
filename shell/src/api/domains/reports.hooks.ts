@@ -23,7 +23,7 @@ export function useCreateReportSchedule() {
 export function useReportScheduleConfig(pk: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["report-schedule", pk],
+    queryKey: qk.reportSchedule(pk),
     queryFn: () => client.getReportScheduleConfig(pk),
     enabled: options?.enabled ?? true,
   });
@@ -36,7 +36,7 @@ export function useSaveReportSchedule(pk: string) {
   return useMutation({
     mutationFn: (payload: ReportSchedulePayload) => client.saveReportScheduleConfig(pk, payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["report-schedule", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.reportSchedule(pk) });
       showToast(t("toast.reportScheduleSaved"));
     },
   });

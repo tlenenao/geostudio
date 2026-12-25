@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { isSourceQuery } from "@/api/queryKeys";
 import "../../../i18n/domains/widgetForm";
 import "../../../i18n/domains/misc";
 import { useRef, useState } from "react";
@@ -189,7 +190,7 @@ export function FormComponent({
     if (editingId === null) return;
     try {
       await remove.mutateAsync();
-      void queryClient.invalidateQueries({ queryKey: ["datasource"] });
+      void queryClient.invalidateQueries({ predicate: isSourceQuery });
       ctx.bus?.emit(ctx.widgetId ?? "", "submitted", { properties: {} });
       resetTo();
     } catch (err) {
@@ -398,8 +399,7 @@ export function FormComponent({
     try {
       const { fid, failed } = await write.mutateAsync({ properties, geometry });
       if (queuedRef.current && outbox) await outbox.remove(queuedRef.current.opId);
-      void queryClient.invalidateQueries({ queryKey: ["datasource"] });
-      void queryClient.invalidateQueries({ queryKey: ["my-entries", collectionId] });
+      void queryClient.invalidateQueries({ predicate: isSourceQuery });
       ctx.bus?.emit(ctx.widgetId ?? "", "submitted", { properties });
       if (Object.keys(failed).length > 0) {
         // Ne jamais vider le formulaire : saisie créée, photos à renvoyer par un nouvel envoi.
@@ -428,7 +428,7 @@ export function FormComponent({
         setConflict(true);
         editedRef.current = new Set();
         void syncFromServer(editingId, true);
-        void queryClient.invalidateQueries({ queryKey: ["datasource"] });
+        void queryClient.invalidateQueries({ predicate: isSourceQuery });
       } else if (err instanceof FeatureValidationError) {
         const byField: Record<string, string> = {};
         err.errors.forEach((fe) => {
@@ -527,7 +527,7 @@ export function FormComponent({
           onRestored={() => {
             editedRef.current = new Set();
             void syncFromServer(editingId, true);
-            void queryClient.invalidateQueries({ queryKey: ["datasource"] });
+            void queryClient.invalidateQueries({ predicate: isSourceQuery });
           }}
         />
       )}

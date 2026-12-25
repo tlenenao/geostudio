@@ -13,7 +13,7 @@ import { useItemClient } from "../api/ItemClientProvider";
 import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
-import { qk } from "../api/queryKeys";
+import { isSourceQuery, qk } from "../api/queryKeys";
 import { keepStreaming } from "../api/sse";
 import { errorStatusOf } from "./widgets/DataError";
 
@@ -208,9 +208,6 @@ export function refreshIntervalMs(source: DataSource | undefined): number | fals
 }
 
 const LIVE_FALLBACK_MS = 60_000;
-// Requêtes d'une source (clé [préfixe, sourceId, …]) : la source, la page serveur du tableau,
-// l'agrégat exact de l'indicateur.
-const SOURCE_QUERY_PREFIXES = new Set(["datasource", "table-page", "indicator-exact"]);
 
 /** Z07 / ADR 0026 : un seul flux SSE pour toutes les collections en direct de l'app ; une
  * version qui change relit les requêtes des sources de cette collection (droits et filtres
@@ -241,9 +238,7 @@ function useLiveSources(sources: DataSource[], states: Record<string, DataSource
               if (!changed) continue;
               const sourceIds = new Set(live.filter(([, c]) => c === cid).map(([s]) => s));
               void queryClient.invalidateQueries({
-                predicate: (q) =>
-                  SOURCE_QUERY_PREFIXES.has(q.queryKey[0] as string) &&
-                  sourceIds.has(q.queryKey[1] as string),
+                predicate: (q) => isSourceQuery(q) && sourceIds.has(q.queryKey[1] as string),
               });
             }
           },

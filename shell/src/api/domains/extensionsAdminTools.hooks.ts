@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { qk } from "@/api/queryKeys";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import type {
@@ -12,7 +13,7 @@ import type {
 export function useActiveExtensions() {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["extensions"],
+    queryKey: qk.extensions(),
     // Optionnel : un ItemClient de test qui n'implémente pas encore la
     // méthode (mocks existants de AppBuilderPage.test.tsx/AppRuntimePage.test.tsx,
     // Partial<ItemClient>) résout silencieusement à [] plutôt que de faire
@@ -24,7 +25,7 @@ export function useActiveExtensions() {
 export function useAllExtensions(options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["extensions", "all"],
+    queryKey: qk.extensions("all"),
     // Même garde défensive que useActiveExtensions ci-dessus, pour les mêmes
     // mocks de test (Partial<ItemClient>).
     queryFn: () => client.listAllExtensions?.() ?? Promise.resolve([]),
@@ -39,7 +40,7 @@ export function useSetExtensionEnabled() {
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
       client.setExtensionEnabled(id, enabled),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["extensions"] });
+      void queryClient.invalidateQueries({ queryKey: qk.extensions() });
     },
   });
 }
@@ -50,7 +51,7 @@ export function useCreateExtension() {
   return useMutation({
     mutationFn: (input: ExtensionCreateInput) => client.createExtension(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["extensions"] });
+      void queryClient.invalidateQueries({ queryKey: qk.extensions() });
     },
   });
 }
@@ -62,7 +63,7 @@ export function useUpdateExtension() {
     mutationFn: ({ id, patch }: { id: string; patch: ExtensionPatchInput }) =>
       client.updateExtension(id, patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["extensions"] });
+      void queryClient.invalidateQueries({ queryKey: qk.extensions() });
     },
   });
 }
@@ -73,7 +74,7 @@ export function useDeleteExtension() {
   return useMutation({
     mutationFn: (id: string) => client.deleteExtension(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["extensions"] });
+      void queryClient.invalidateQueries({ queryKey: qk.extensions() });
     },
   });
 }
@@ -108,7 +109,7 @@ export function useHarvestSourceRecords(id: string, options?: { limit?: number }
 export function useHarvestSources(options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["harvest-sources"],
+    queryKey: qk.harvestSources(),
     queryFn: () => client.listHarvestSources(),
     enabled: options?.enabled ?? true,
   });
@@ -120,7 +121,7 @@ export function useCreateHarvestSource() {
   return useMutation({
     mutationFn: (input: HarvestSourceCreateInput) => client.createHarvestSource(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["harvest-sources"] });
+      void queryClient.invalidateQueries({ queryKey: qk.harvestSources() });
     },
   });
 }
@@ -131,7 +132,7 @@ export function useUpdateHarvestSource(id: string) {
   return useMutation({
     mutationFn: (patch: HarvestSourcePatchInput) => client.updateHarvestSource(id, patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["harvest-sources"] });
+      void queryClient.invalidateQueries({ queryKey: qk.harvestSources() });
     },
   });
 }
@@ -142,7 +143,7 @@ export function useDeleteHarvestSource() {
   return useMutation({
     mutationFn: (id: string) => client.deleteHarvestSource(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["harvest-sources"] });
+      void queryClient.invalidateQueries({ queryKey: qk.harvestSources() });
     },
   });
 }
@@ -153,7 +154,7 @@ export function useRunHarvestSource() {
   return useMutation({
     mutationFn: (id: string) => client.runHarvestSource(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["harvest-sources"] });
+      void queryClient.invalidateQueries({ queryKey: qk.harvestSources() });
     },
   });
 }

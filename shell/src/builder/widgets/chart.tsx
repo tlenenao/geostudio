@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { registerWidget } from "../registry";
 import { DataSourceSelect } from "../DataSourceSelect";
 import { useAnalyticsContext, useSetCrossFilter } from "../AnalyticsContext";
+import { refreshIntervalMs } from "../DataContext";
 import { useItemClient } from "../../api/ItemClientProvider";
 import {
   bucketFor,
@@ -483,6 +484,7 @@ export function registerChartWidget(): void {
         queryKey: ["chart-compare-current", currentSource?.id, currentSource?.query],
         queryFn: () => client.queryDataSource(currentSource as DataSource),
         enabled: Boolean(compareActive && currentSource),
+        refetchInterval: refreshIntervalMs(data?.resolvedSource),
       });
       const referenceSource: DataSource | null =
         compareActive && referenceRange
@@ -505,6 +507,7 @@ export function registerChartWidget(): void {
         queryKey: ["chart-compare-reference", referenceSource?.id, referenceSource?.query],
         queryFn: () => client.queryDataSource(referenceSource as DataSource),
         enabled: Boolean(compareActive && referenceSource),
+        refetchInterval: refreshIntervalMs(data?.resolvedSource),
       });
 
       if (compareActive) {
