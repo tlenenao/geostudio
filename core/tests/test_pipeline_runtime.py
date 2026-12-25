@@ -710,6 +710,7 @@ def test_run_pipeline_sort_order_survives_to_directly_connected_writer(tmp_path,
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_writes_into_target_collection(pg_engine, monkeypatch, tmp_path):
     Base.metadata.create_all(pg_engine)
     Session = make_session_factory(pg_engine)
@@ -822,6 +823,7 @@ def test_run_pipeline_writes_into_target_collection(pg_engine, monkeypatch, tmp_
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_writes_into_provisioned_empty_collection(pg_engine, monkeypatch, tmp_path):
     # P10.04 / j05b-002 : la sortie de l'assistant de requête visuelle est une
     # collection provisionnée (tenant_id NOT NULL sans défaut), jamais la
@@ -922,6 +924,7 @@ def test_run_pipeline_writes_into_provisioned_empty_collection(pg_engine, monkey
         )
 
 
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_writer_collection_mode_replace_purges_before_each_run(
     pg_engine, monkeypatch, tmp_path
 ):
@@ -1090,6 +1093,7 @@ def test_run_pipeline_writer_collection_mode_replace_purges_before_each_run(
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_writer_collection_mode_append_default_accumulates_rows(
     pg_engine, monkeypatch, tmp_path
 ):
@@ -1566,6 +1570,7 @@ def _dataset_pipeline_payload(
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_writer_dataset_creates_new_dataset_item(pg_engine, monkeypatch, tmp_path):
     from app.configs import repository as configs_repo
     from app.items.models import Item
@@ -1652,6 +1657,7 @@ def test_writer_dataset_creates_new_dataset_item(pg_engine, monkeypatch, tmp_pat
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_rejects_writer_dataset_without_data_manage_privilege(
     pg_engine, monkeypatch, tmp_path
 ):
@@ -1770,6 +1776,7 @@ def test_run_pipeline_rejects_writer_dataset_without_data_manage_privilege(
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_writer_dataset_updates_existing_dataset_preserving_metadata(
     pg_engine, monkeypatch, tmp_path
 ):
@@ -1875,6 +1882,7 @@ def test_writer_dataset_updates_existing_dataset_preserving_metadata(
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_writer_dataset_update_preserves_source_pipeline_id(pg_engine, monkeypatch, tmp_path):
     from app.configs import repository as configs_repo
     from app.configs.schemas import BuilderConfig, DatasetPayload
@@ -1986,6 +1994,7 @@ def test_writer_dataset_update_preserves_source_pipeline_id(pg_engine, monkeypat
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_writer_dataset_refuses_update_without_write_access(pg_engine, monkeypatch, tmp_path):
     from app.configs import repository as configs_repo
     from app.configs.schemas import BuilderConfig, DatasetPayload
@@ -2088,6 +2097,7 @@ def test_writer_dataset_refuses_update_without_write_access(pg_engine, monkeypat
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_use_case_3_incidents_near_schools_by_commune(pg_engine, monkeypatch, tmp_path):
     """buffer(500m on schools) -> countWithin(incidents) -> aggregate(by
     commune) -> writer.dataset — design §3.4's worked example, end to end."""
@@ -2462,6 +2472,7 @@ def test_run_pipeline_reader_connector_rest_never_leaks_secret_value(
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_fan_out_one_reader_feeds_two_writers(pg_engine, monkeypatch, tmp_path):
     """Régression SP-15g §1 : rien n'empêche aujourd'hui un nœud d'alimenter
     plusieurs nœuds avals (fan-out) — ce test en fait une capacité officielle,
@@ -3216,6 +3227,7 @@ def test_run_pipeline_transform_http_call_end_to_end(tmp_path, monkeypatch, http
     assert rows["2"][header.index("httpStatus")] == "success"
 
 
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_run_pipeline_writer_collection_enforces_attribute_domains(
     pg_engine, monkeypatch, tmp_path
 ):

@@ -419,6 +419,7 @@ def test_buffer_500m_on_10000_points_under_10s(env):
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_output_collection_creates_a_writable_collection_with_rows(
     pg_engine, monkeypatch, tmp_path
 ):
@@ -650,6 +651,7 @@ def test_isochrone_tool_returns_one_polygon_per_contour(env, monkeypatch):
 
 
 @pytest.mark.postgis
+@pytest.mark.usefixtures("core_db")  # REV-588 : propre avant et après, même en échec
 def test_join_attributes_and_isochrone_write_an_output_collection(pg_engine, monkeypatch, tmp_path):
     """K03 : les colonnes rapportées du second jeu et celles du routage sont créées puis écrites."""
     import httpx
