@@ -1,0 +1,14 @@
+{
+  "measured_at": "2026-12-25",
+  "sha": "24e4dfedd3da444b6394daea333f176eadea4d37",
+  "result": {
+    "rows": 1000000,
+    "polygons": 400,
+    "outcome": "ok",
+    "duration_s": 196.1,
+    "child_peak_rss_mb": 751,
+    "written": 1000000,
+    "memory_limit": "1GB",
+    "run_memory_mb": 0
+  }
+}
