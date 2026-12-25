@@ -676,6 +676,7 @@ _Z_RMS = "écart RMS en Z (unité verticale), pas une distance au sol"
 _GEOREF = "géoréférencement raster : unités du CRS cible par définition"
 _TRANSLATE = "translation : un « mètre » n'a pas de sens constant en degrés"
 EXEMPT = {
+    ("transform.nearest", "maxDistance"): "toujours en mètres au sol, comme nearest_distance",
     ("reader.wcs", "width"): "pixels",
     ("reader.wcs", "height"): "pixels",
     ("reader.wms", "width"): "pixels",
