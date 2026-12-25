@@ -1,12 +1,8 @@
 {
-  "src/api/base.ts": 605,
-  "src/builder/pipeline/SecretParamSelect.tsx": 651,
-  "src/map/LayersPanel.tsx": 721,
   "src/map/MapMeasureSketchToolbar.tsx": 631,
-  "src/map/MapView.tsx": 693,
-  "src/map/mapApplyLayers.ts": 646,
+  "src/map/MapView.tsx": 688,
   "src/pages/AppBuilderPage.tsx": 703,
   "src/pages/PipelineBuilderPage.tsx": 685,
   "src/pages/VisualQueryWizardPage.tsx": 686,
-  "src/shell/ImportFileButton.tsx": 705
+  "src/shell/ImportFileButton.tsx": 618
 }

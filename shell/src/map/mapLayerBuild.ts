@@ -324,7 +324,7 @@ export function addEffectLayers(
 }
 
 // ARC-17 Dot Density : source GeoJSON de points remplie par
-// `refreshDotSources` (mapApplyLayers) depuis les polygones chargés, comme
+// `refreshDotSources` (mapRefreshSources) depuis les polygones chargés, comme
 // les étiquettes.
 export function addDotLayer(
   map: maplibregl.Map,

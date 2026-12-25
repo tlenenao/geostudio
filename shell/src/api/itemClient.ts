@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ItemClient } from "./types";
 import { lazyDomain } from "./lazyDomain";
-import {
-  createBase,
-  FeatureValidationError,
-  SqlQueryError,
-  toFrontLayer,
-  type RawMapLayer,
-} from "./base";
+import { createBase, FeatureValidationError, SqlQueryError } from "./base";
+import { toFrontLayer, type RawMapLayer } from "./mapLayerMapping";
 import { createAttachmentsMethods } from "./domains/attachments";
 import { createCollectKitMethods } from "./domains/collectKit";
 import { createImpactMethods } from "./domains/impact";

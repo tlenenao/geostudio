@@ -32,13 +32,8 @@ import { isHostedCollectionUrl, isHostedRasterUrl, isHostedTerrainUrl } from "./
 import { MapTopLeftTools, mapLibreLocale } from "./MapTopLeftTools";
 import { aggregateDefaultColor, HIGHLIGHT_ID, highlightColor } from "./mapLayerBuild";
 import { onThemeChange } from "../lib/theme";
-import {
-  applyLayers,
-  applyTimeFilters,
-  loadIconImages,
-  refreshLabelSources,
-  mapRelevantLayer,
-} from "./mapApplyLayers";
+import { applyLayers, loadIconImages } from "./mapApplyLayers";
+import { applyTimeFilters, refreshLabelSources, mapRelevantLayer } from "./mapRefreshSources";
 import { tilesetKey, releaseLumaCanvasObserver, applyTerrain, needsDeck } from "./mapDeckTerrain";
 import "../i18n/domains/map";
 

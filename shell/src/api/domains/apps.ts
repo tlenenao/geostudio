@@ -13,7 +13,8 @@ import type {
   Variable,
 } from "../types";
 import { apiErrorFromProblem } from "../ApiError";
-import { ensureOk, toFrontLayer, type ItemClientBase, type RawMapLayer } from "../base";
+import { ensureOk, type ItemClientBase } from "../base";
+import { toFrontLayer, type RawMapLayer } from "../mapLayerMapping";
 import { ifMatchHeader } from "../ifMatch";
 import { takeSseEvents } from "../sse";
 import { datasetPreviewConfig, mapRuntimeConfig } from "./publicSynth";

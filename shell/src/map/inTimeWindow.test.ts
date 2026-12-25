@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from "vitest";
-import { inTimeWindow } from "./mapApplyLayers";
+import { inTimeWindow } from "./mapRefreshSources";
 
 const range = { from: "2024-01-01", to: "2024-01-07" };
 

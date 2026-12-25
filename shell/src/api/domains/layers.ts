@@ -13,8 +13,9 @@ import type {
   QgisProjectImport,
   TenantBasemapOut,
 } from "../types";
-import type { ItemClientBase, RawMapLayer } from "../base";
-import { ensureOk, parseErrorResponse, requestBlob, toFrontLayer } from "../base";
+import type { ItemClientBase } from "../base";
+import { toFrontLayer, type RawMapLayer } from "../mapLayerMapping";
+import { ensureOk, parseErrorResponse, requestBlob } from "../base";
 import { ifMatchHeader } from "../ifMatch";
 import { ApiError } from "../ApiError";
 import { ANALYTICS_TIMEOUT_MS } from "../timeouts";
