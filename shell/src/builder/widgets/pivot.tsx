@@ -83,7 +83,7 @@ export function registerPivotWidget(): void {
 
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <DataError status={data.errorStatus} />;
+      if (data.error) return <DataError status={data.errorStatus} needsLogin={data.needsLogin} />;
       if (data.records.length === 0)
         return <p className="text-xs text-muted">{t("common.noData")}</p>;
 

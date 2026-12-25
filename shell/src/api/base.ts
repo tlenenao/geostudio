@@ -129,6 +129,7 @@ export type ItemClientBase = {
     body?: unknown,
     timeoutMs?: number,
     extraHeaders?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<T>;
   // P07.06 : fetch authentifié (Authorization + renouvellement silencieux sur
   // 401, rejeu unique) pour les sites qui ne passent pas par request().
@@ -299,6 +300,7 @@ export function createBase(opts: {
     body?: unknown,
     timeoutMs?: number,
     extraHeaders?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<T> {
     const shareToken = getShareLinkToken?.();
     const send = (token: string | undefined) => {
@@ -312,6 +314,7 @@ export function createBase(opts: {
           method,
           headers,
           body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal,
         },
         timeoutMs,
       );

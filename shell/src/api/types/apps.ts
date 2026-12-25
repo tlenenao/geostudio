@@ -45,7 +45,7 @@ export type Variable = {
 
 export type DataSource = {
   id: string;
-  type: "features" | "static" | "statistics";
+  type: "features" | "static" | "statistics" | "analysis";
   service: string;
   layer: string; // résolu automatiquement si datasetId est présent
   datasetId?: string;
@@ -54,6 +54,13 @@ export type DataSource = {
   refreshSeconds?: number;
   // Z07 / ADR 0026 : mise à jour en direct (collection du cœur seulement).
   live?: boolean;
+  // Seulement pour `type: "analysis"` : outil serveur appliqué à une source `features` du cœur.
+  analysis?: {
+    inputSourceId: string;
+    tool: string;
+    params: Record<string, unknown>;
+    otherCollectionId?: string;
+  };
 };
 
 export type DatasetColumnMeta = {
@@ -139,6 +146,15 @@ export type DataSourceState = {
   hasGeometry?: boolean;
   // Lignes d'un contexte précédent gardées pendant le rechargement : pas définitives.
   stale?: boolean;
+  /** Source « Analyse » : résultat et réglages qui l'ont produit (ils fixent son style). */
+  analysis?: {
+    tool: string;
+    params: Record<string, unknown>;
+    featureCollection: GeoJSON.FeatureCollection;
+    truncated: boolean;
+  };
+  /** Source « Analyse » lue sans compte : aucune requête n'est envoyée. */
+  needsLogin?: boolean;
 };
 
 export type ActionMessage = {

@@ -24,6 +24,7 @@ import {
   clusterSourceOptions,
   makeClusterClickHandler,
 } from "./mapLayerBuild";
+import type { FeatureClickOptions } from "./mapSelection";
 import { ignAttribution } from "./basemaps";
 import { applyLayerFilter } from "./layerFilter";
 import "../i18n/domains/map";
@@ -47,7 +48,7 @@ export function applyLayers(
   clickHandlers: Map<string, (e: maplibregl.MapLayerMouseEvent) => void>,
   // Ref-backed, par instance de MapView — voir lastLabelPayloadsRef.
   lastLabelPayloads: Map<string, string>,
-  onFeatureClick: (record: DataRecord) => void,
+  onFeatureClick: (record: DataRecord, opts: FeatureClickOptions) => void,
   onPopup: (
     layerId: string,
     properties: Record<string, unknown>,
@@ -221,7 +222,7 @@ export function applyLayers(
         for (const id of layerIds) {
           const handler = makeFeatureClickHandler(
             layer.pkColumn,
-            onFeatureClick,
+            (record, opts) => onFeatureClick(record, { ...opts, layerId: layer.id }),
             // Le popup est toujours identifié par l'id de la COUCHE de la
             // config, jamais par celui d'une sous-couche : c'est lui que
             // MapView recroise avec config.layers.
@@ -265,7 +266,7 @@ export function applyLayers(
         const cluster = layer.renderAs === "circle" ? layer.cluster : undefined;
         map.addSource(layer.id, {
           type: "geojson",
-          data: layer.url,
+          data: layer.data ?? layer.url,
           ...(cluster ? clusterSourceOptions(cluster) : {}),
         });
         const featureGeometryKind: GeometryKind =
@@ -354,7 +355,7 @@ export function applyLayers(
         // AUD-049 : `pkColumn` transmis (sélection/cross-filter sur PK non numérique).
         const handler = makeFeatureClickHandler(
           layer.pkColumn,
-          onFeatureClick,
+          (record, opts) => onFeatureClick(record, { ...opts, layerId: layer.id }),
           (properties, lngLat, featureId) => onPopup(layer.id, properties, lngLat, featureId),
         );
         map.on("click", layer.id, handler);

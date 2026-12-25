@@ -3,6 +3,7 @@ import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import { getTimeZone } from "../../lib/format";
 import { ifMatchHeader } from "../ifMatch";
 import type {
+  AnalysisRequest,
   CollectionProfile,
   CollectionSchema,
   CreateDatasetInput,
@@ -61,6 +62,23 @@ function parseBboxQueryValue(
   // I1 : point unique (page, total, agrégat exact, export, ArcGIS) — jamais de bbox hors
   // bornes WGS84 envoyé au cœur (400 sur /items), cf. normalizeWgs84Bbox.
   return normalizeWgs84Bbox(parts as [number, number, number, number]) ?? undefined;
+}
+
+// Pagination, tri et format : sans effet sur l'entrée d'une analyse. `bbox-crs` n'y est pas : le
+// cœur le refuse, ce qui vaut mieux qu'une emprise ignorée en silence.
+const NOT_FILTERS = new Set(["limit", "offset", "sortby", "cursor", "f", "format"]);
+
+/** Requête effective d'une source `features` → champs de filtre de POST /collections/{id}/analysis. */
+export function analysisFiltersOf(
+  query: Record<string, unknown>,
+): Pick<AnalysisRequest, "filters" | "bbox" | "geomIntersects"> {
+  const { filters, bbox, geomIntersects } = buildAggregateBody(
+    Object.fromEntries(Object.entries(query).filter(([k]) => !NOT_FILTERS.has(k))),
+  );
+  return { filters, bbox, geomIntersects } as Pick<
+    AnalysisRequest,
+    "filters" | "bbox" | "geomIntersects"
+  >;
 }
 
 function buildAggregateBody(query: Record<string, unknown>): Record<string, unknown> {
@@ -205,6 +223,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     const resolved = source.datasetId
       ? { ...source, query, layer: cachedDataset?.collectionId ?? source.layer }
       : source;
+    if (resolved.type === "analysis") throw new Error("analysis sources have no page of their own");
     if (resolved.type === "static") {
       return asPage((resolved.query.records as DataRecord[] | undefined) ?? []);
     }

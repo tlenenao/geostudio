@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { registerWidget } from "../registry";
 import { DataSourceSelect } from "../DataSourceSelect";
 import { useAnalyticsContext, useSetCrossFilter } from "../AnalyticsContext";
-import { refreshIntervalMs } from "../DataContext";
+import { refreshIntervalMs } from "../dataSourceQuery";
 import { useItemClient } from "../../api/ItemClientProvider";
 import {
   bucketFor,
@@ -542,7 +542,7 @@ export function registerChartWidget(): void {
 
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <DataError status={data.errorStatus} />;
+      if (data.error) return <DataError status={data.errorStatus} needsLogin={data.needsLogin} />;
       if (data.records.length === 0)
         return <p className="text-xs text-muted">{t("common.noData")}</p>;
       const option = buildOption(props as unknown as ChartProps, data.records);

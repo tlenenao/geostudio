@@ -11,11 +11,18 @@ export function createAnalysisMethods(base: Pick<ItemClientBase, "request">): An
       const body = await base.request<{ tools: AnalysisTool[] }>("GET", "/analysis/tools");
       return body.tools;
     },
-    async runAnalysis(collectionId: string, body: AnalysisRequest): Promise<AnalysisResult> {
+    async runAnalysis(
+      collectionId: string,
+      body: AnalysisRequest,
+      signal?: AbortSignal,
+    ): Promise<AnalysisResult> {
       return base.request<AnalysisResult>(
         "POST",
         `/collections/${encodeURIComponent(collectionId)}/analysis`,
         body,
+        undefined,
+        undefined,
+        signal,
       );
     },
   };

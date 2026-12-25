@@ -50,6 +50,7 @@ const NAME_KEYS: Record<string, MessageKey> = {
   "galerie-de-fonds-de-carte": "template.basemapGallery",
   "fiches-d-entites": "template.entitySheet",
   "atlas-par-entite": "template.atlas",
+  "analyse-sur-carte": "template.mapAnalysis",
 };
 
 // Le JSON n'est pas vérifié par tsc contre `Template` (littéraux élargis) : la

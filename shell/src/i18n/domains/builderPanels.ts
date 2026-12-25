@@ -46,6 +46,17 @@ export const builderPanels = {
   "dataSourcePanel.typeFeaturesOption": "Entités",
   "dataSourcePanel.typeStatisticsOption": "Statistiques",
   "dataSourcePanel.typeStaticOption": "Statique",
+  "dataSourcePanel.typeAnalysisOption": "Analyse",
+  "dataSourcePanel.analysisInput": "Source à analyser",
+  "dataSourcePanel.analysisLabel": "Analyse : {tool}",
+  "dataSourcePanel.analysisOrphan":
+    "Choisissez une source de type « Entités » du cœur : sans elle, l'application ne pourra pas être enregistrée.",
+  "dataSourcePanel.analysisToolMissing":
+    "Choisissez un outil : sans lui, l'application ne pourra pas être enregistrée.",
+  "dataSourcePanel.analysisIncomplete":
+    "Il manque des paramètres obligatoires : l'analyse ne peut pas être calculée.",
+  "dataSourcePanel.analysisLoginHint":
+    "Résultat réservé aux visiteurs connectés, même si l'application est publique.",
   "dataSourcePanel.typeAria": "Type de la source {id}",
   "dataSourcePanel.removeSourceAria": "Retirer {label}",
   "dataSourcePanel.collectionAria": "Collection de la source {id}",

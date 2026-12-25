@@ -73,12 +73,15 @@ export type MapMeasureSketchToolbarMap = Pick<
 export function MapMeasureSketchToolbar({
   map,
   onActiveChange,
+  suspended,
 }: {
   map: MapMeasureSketchToolbarMap;
   // Prévient l'hôte qu'un mode mesure/croquis est actif, pour qu'il suspende
   // ses propres interactions (popups). Optionnel : les tests unitaires de
   // cette tâche rendent le composant sans lui.
   onActiveChange?: (active: boolean) => void;
+  // Un autre outil capte les gestes : quitte le mode en cours, garde les croquis posés.
+  suspended?: boolean;
 }) {
   const [mode, setMode] = useState<ToolbarMode>("idle");
   const [points, setPoints] = useState<LngLat[]>([]);
@@ -113,16 +116,7 @@ export function MapMeasureSketchToolbar({
   const freehandRef = useRef<LngLat[]>([]);
   // `map.on` n'est enregistré qu'une fois (dépendance [map]) mais le handler
   // doit voir l'état courant : une ref, tenue à jour DANS UN EFFET.
-  //
-  // Constat I9 (Important) du 2026-08-28 : la version précédente écrivait
-  // `modeRef.current = mode;` **pendant le rendu** en invoquant « un patron
-  // déjà utilisé ailleurs dans MapView ». Mesuré : `MapView.tsx` ne mute
-  // JAMAIS une ref pendant le rendu — ses trois refs de props sont assignées
-  // dans un `useEffect` (lignes 555-567 : onViewChange, onFeatureClick,
-  // onReady, getAuthToken, getCoreUrl, layers, terrain), et les autres
-  // (`mapRef`, `styleLoadedRef`) dans l'effet de montage. Le patron invoqué
-  // n'existait pas — et c'est précisément celui que la correction 2.16
-  // demandait de remplacer par « une ref + effet » en Task 12.
+  // Jamais pendant le rendu (même patron que les refs de MapView).
   const modeRef = useRef(mode);
   useEffect(() => {
     modeRef.current = mode;
@@ -451,6 +445,10 @@ export function MapMeasureSketchToolbar({
     pendingCornerRef.current = null;
     setPendingCorner(null);
   }
+
+  useEffect(() => {
+    if (suspended) startMode("idle");
+  }, [suspended]);
 
   function clearAll() {
     setPendingText(null);

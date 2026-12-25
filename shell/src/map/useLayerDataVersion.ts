@@ -41,7 +41,7 @@ export function useLayerDataVersion(
     for (const l of layersRef.current) {
       const source = map.getSource(l.id);
       if (!source) continue;
-      if (l.kind === "feature") void (source as maplibregl.GeoJSONSource).setData(l.url);
+      if (l.kind === "feature") void (source as maplibregl.GeoJSONSource).setData(l.data ?? l.url);
       else if (l.kind === "vector" && fromCollection(l.tilesUrl))
         (source as maplibregl.VectorTileSource).setTiles([l.tilesUrl]);
     }

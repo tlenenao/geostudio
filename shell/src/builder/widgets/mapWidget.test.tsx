@@ -15,6 +15,7 @@ import { AnalyticsContextProvider, useAnalyticsContext } from "../AnalyticsConte
 import { ExplorerProvider } from "../ExplorerContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 import { t } from "../../i18n";
+import type { MapSelection } from "../../map/mapSelection";
 import { isSourceQuery } from "../../api/queryKeys";
 
 // Radix (kit : Checkbox, Slider des éditeurs de carte) appelle ResizeObserver, absent de jsdom.
@@ -36,6 +37,7 @@ const highlightSpy = vi.fn();
 const fitBoundsSpy = vi.fn();
 let lastConfig: MapConfig | null = null;
 let lastDataVersion: number | undefined;
+let lastSelection: MapSelection | undefined;
 
 vi.mock("../../map/MapView", () => ({
   MapView: forwardRef(
@@ -50,6 +52,7 @@ vi.mock("../../map/MapView", () => ({
         cooperativeGestures,
         dataVersion,
         onReady,
+        selection,
       }: {
         config: MapConfig;
         onViewChange?: (v: {
@@ -57,11 +60,15 @@ vi.mock("../../map/MapView", () => ({
           zoom: number;
           bbox: [number, number, number, number];
         }) => void;
-        onFeatureClick?: (record: {
-          id: string | number;
-          properties: Record<string, unknown>;
-          geometry?: unknown;
-        }) => void;
+        onFeatureClick?: (
+          record: {
+            id: string | number;
+            properties: Record<string, unknown>;
+            geometry?: unknown;
+          },
+          opts: { additive: boolean },
+        ) => void;
+        selection?: MapSelection;
         loadCustomIcon?: (iconId: string) => Promise<Blob>;
         themeColors?: unknown;
         interactiveTools?: boolean;
@@ -73,6 +80,7 @@ vi.mock("../../map/MapView", () => ({
     ) => {
       lastConfig = config;
       lastDataVersion = dataVersion;
+      lastSelection = selection;
       useImperativeHandle(ref, () => ({
         flyTo: flyToSpy,
         highlight: highlightSpy,
@@ -108,11 +116,14 @@ vi.mock("../../map/MapView", () => ({
             type="button"
             data-testid="feature"
             onClick={() =>
-              onFeatureClick?.({
-                id: 1,
-                properties: { nom: "Parc A" },
-                geometry: { type: "Point", coordinates: [5, 6] },
-              })
+              onFeatureClick?.(
+                {
+                  id: 1,
+                  properties: { nom: "Parc A" },
+                  geometry: { type: "Point", coordinates: [5, 6] },
+                },
+                { additive: false },
+              )
             }
           >
             feature
@@ -551,8 +562,8 @@ test("map widget renders an empty map when no source is bound", async () => {
   expect(view).toHaveTextContent("layers:0");
 });
 
-test("map declares extentChanged/itemSelected events and flyTo/highlight actions", () => {
-  expect(getWidget("map")!.events).toEqual(["extentChanged", "itemSelected"]);
+test("map declares extentChanged/itemSelected/selectionChanged events and flyTo/highlight actions", () => {
+  expect(getWidget("map")!.events).toEqual(["extentChanged", "itemSelected", "selectionChanged"]);
   expect(getWidget("map")!.actions).toEqual(expect.arrayContaining(["flyTo", "highlight"]));
 });
 
@@ -622,6 +633,40 @@ test("map emits itemSelected when a feature is clicked", async () => {
     properties: { nom: "Parc A" },
     geometry: { type: "Point", coordinates: [5, 6] },
   });
+});
+
+test("map emits selectionChanged, capped at 1000 ids ; nothing in edit mode", async () => {
+  const bus = new ActionBus();
+  const handler = vi.fn();
+  bus.register("sink", "log", handler);
+  bus.configure([{ id: "m", from: "map1", event: "selectionChanged", to: "sink", action: "log" }]);
+  const Map = getWidget("map")!.Component;
+  const data = state({ url: "https://x/items", collectionId: "c1", pkColumn: "id" });
+  const view = (mode: string) =>
+    withClient(
+      <Map
+        props={{ dataSourceId: "s1" }}
+        ctx={{ mode, bus, widgetId: "map1", data } as WidgetContext}
+      />,
+    );
+  const { rerender } = render(view("runtime"));
+  await screen.findByTestId("mapview");
+  act(() => lastSelection!.onChange(["1", "2"]));
+  const base = { collectionId: "c1", pkColumn: "id" };
+  expect(handler).toHaveBeenLastCalledWith({
+    ...base,
+    ids: ["1", "2"],
+    count: 2,
+    truncated: false,
+  });
+  expect(lastSelection!.ids).toEqual(["1", "2"]);
+  act(() => lastSelection!.onChange(Array.from({ length: 1001 }, (_, i) => String(i))));
+  expect(handler).toHaveBeenLastCalledWith(
+    expect.objectContaining({ count: 1000, truncated: true }),
+  );
+  expect(lastSelection!.ids).toHaveLength(1000);
+  rerender(view("edit"));
+  expect(lastSelection).toBeUndefined();
 });
 
 test("map sets the extent (debounced by the provider) when the view moves and interactions is auto", async () => {

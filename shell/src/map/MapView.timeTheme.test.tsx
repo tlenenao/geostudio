@@ -120,7 +120,10 @@ test("a feature layer with a text pkColumn emits onFeatureClick from the propert
   map.fireOnLayer("click", "a", {
     features: [{ properties: { uid: "abc-1" }, geometry: { type: "Point", coordinates: [1, 2] } }],
   });
-  expect(onFeatureClick).toHaveBeenCalledWith(expect.objectContaining({ id: "abc-1" }));
+  expect(onFeatureClick).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "abc-1" }),
+    expect.anything(),
+  );
 });
 
 // REV-304 : les cellules `__agg` n'ont pas de champ temporel : masquées pendant la fenêtre,

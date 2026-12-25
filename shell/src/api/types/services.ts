@@ -113,6 +113,10 @@ export type AnalysisRequest = {
   output: "ephemeral" | "collection";
   title?: string;
   limit?: number;
+  // Limitent l'entrée de l'analyse, mêmes suffixes que /aggregate (`<champ>__in`…).
+  filters?: Record<string, string>;
+  bbox?: [number, number, number, number]; // WGS84
+  geomIntersects?: Record<string, unknown>;
 };
 
 export type AnalysisResult = {
