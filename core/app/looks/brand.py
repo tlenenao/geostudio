@@ -24,6 +24,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
     model_validator,
 )
 
@@ -240,11 +241,19 @@ class TenantBrand(BaseModel):
     fontDisplay: FontKey = "archivo"
 
     @model_validator(mode="after")
-    def _wcag_aa(self) -> "TenantBrand":
+    def _wcag_aa(self, info: ValidationInfo) -> "TenantBrand":
+        # Une marque déjà enregistrée reste servie quand la liste de paires se durcit
+        # (v0.6.1 -> suivante) : le contraste se juge à l'écriture, la structure toujours.
+        if info.context and info.context.get("stored"):
+            return self
         failures = contrast_failures(resolve(self))
         if failures:
             raise ValueError("contraste WCAG AA insuffisant : " + " ; ".join(failures))
         return self
+
+    @classmethod
+    def from_stored(cls, document: object) -> "TenantBrand":
+        return cls.model_validate(document, context={"stored": True})
 
 
 def resolve(brand: TenantBrand) -> Resolved:

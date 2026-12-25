@@ -107,6 +107,13 @@ def test_insufficient_contrast_is_refused_with_the_failing_pairs():
     assert "--gs-accent sur --gs-surface" in str(exc.value)
 
 
+def test_stored_brand_survives_a_stricter_contrast_list_but_not_a_malformed_colour():
+    stored = {"accent": {k: "#9fc5ff" for k in COBALT}}
+    assert TenantBrand.from_stored(stored).accent.s600 == "#9fc5ff"
+    with pytest.raises(ValidationError):
+        TenantBrand.from_stored({"accent": {**COBALT, "600": "red;}*{x:url(//e)"}})
+
+
 def test_base_look_itself_passes_the_contrast_gate():
     assert contrast_failures(BASE) == []
 

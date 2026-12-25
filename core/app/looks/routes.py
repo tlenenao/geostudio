@@ -46,7 +46,7 @@ def get_tenant_brand(
     row = session.get(TenantBrandRow, user.tenant_id)
     if row is None:
         raise _not_found()
-    return TenantBrand.model_validate(row.document)
+    return TenantBrand.from_stored(row.document)
 
 
 @router.put(
@@ -119,7 +119,7 @@ def get_tenant_look_css(
         raise _not_found()
     try:
         # Revalidé à la lecture : une ligne altérée en base n'atteint jamais le CSS.
-        css = render_css(tenant_id, TenantBrand.model_validate(row.document))
+        css = render_css(tenant_id, TenantBrand.from_stored(row.document))
     except ValueError:  # ValidationError en hérite
         logger.warning("marque du tenant %s invalide : look par défaut servi", tenant_id)
         raise _not_found() from None

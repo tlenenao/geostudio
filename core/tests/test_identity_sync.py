@@ -166,6 +166,8 @@ def test_daily_sweep_disables_a_deleted_account_without_credentials_rev456(env, 
     monkeypatch.setattr(httpx, "Client", lambda **kw: real_client(transport=transport, **kw))
     from app.compliance.jobs import sweep_deleted_identities_task, sync_identity_states_task
 
+    # Jamais en même temps : l'instantané du balayage réactiverait un compte tout juste désactivé.
+    assert sync_identity_states_task.lock == sweep_deleted_identities_task.lock == "identity_sync"
     sync_identity_states_task(0)
     with Session() as s:
         assert s.get(User, regular_id).disabled_at is None  # aucun accès : hors du tick minute

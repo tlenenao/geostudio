@@ -147,6 +147,20 @@ def test_tampered_row_never_reaches_the_css(env):
     assert client.get(CSS).status_code == 404
 
 
+def test_brand_stored_under_an_older_contrast_list_is_still_served(env):
+    """Montée de version : une liste de paires durcie ne retire pas la marque déjà en place."""
+    app, client, Session, admin, _creator = env
+    act_as(app, admin)
+    client.put("/v1/tenant/brand", json=BRAND)
+    low = {k: "#9fc5ff" for k in COBALT}
+    with Session() as s:
+        s.get(TenantBrandRow, "default").document = {**BRAND, "accent": low}
+        s.commit()
+    assert client.get("/v1/tenant/brand").json()["accent"] == low
+    assert client.get(CSS).status_code == 200
+    assert client.put("/v1/tenant/brand", json={**BRAND, "accent": low}).status_code == 422
+
+
 @pytest.mark.parametrize("path", ['/v1/looks/tenant-x"]{}.css', "/v1/looks/tenant-a%20b.css"])
 def test_unsafe_tenant_id_in_the_path_is_404(env, path):
     _app, client, *_ = env
