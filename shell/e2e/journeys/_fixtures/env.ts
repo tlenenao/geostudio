@@ -49,6 +49,14 @@ export function passwordGrant(persona: PersonaName, extra: Record<string, string
   });
 }
 
+// Le limiteur du cœur compte par minute d'horloge (`time.time() // 60`) : une rafale à cheval sur
+// deux minutes voit son compteur repartir de zéro et n'atteint jamais le 429. À appeler juste avant
+// la rafale : attend la minute suivante s'il reste moins de `marginMs` dans celle-ci.
+export async function freshRateWindow(marginMs = 20_000): Promise<void> {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < marginMs) await new Promise((r) => setTimeout(r, left + 500));
+}
+
 export async function loginOidc(page: Page, persona: PersonaName): Promise<void> {
   const { username, password } = PERSONAS[persona];
   await page.goto("/");

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { apiFor, type Api } from "./seeds";
-import { stamp, CORE_URL } from "../_fixtures/env";
+import { stamp, CORE_URL, freshRateWindow } from "../_fixtures/env";
 import { psql } from "../j02/helpers";
 import {
   createPipeline,
@@ -83,9 +83,11 @@ test.describe("j06b webhook entrant", () => {
   test("j06b-011 : 60 essais avec des jetons faux DIFFÉRENTS sont limités (429), comme avec le même jeton", async () => {
     const a = await mk("wh-rl");
     const same: number[] = [];
+    await freshRateWindow();
     for (let i = 0; i < 35; i++) same.push((await trigger(a.itemId!, `meme-${tag}`)).status);
     expect(same.filter((c) => c === 429).length).toBeGreaterThanOrEqual(1); // contrôle : passe
     const vary: number[] = [];
+    await freshRateWindow();
     for (let i = 0; i < 60; i++) vary.push((await trigger(a.itemId!, `${tag}-essai-${i}`)).status);
     expect(vary.filter((c) => c === 429).length).toBeGreaterThanOrEqual(1);
   });
