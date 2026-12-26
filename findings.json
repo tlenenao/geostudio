@@ -368,6 +368,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "5f7e770f442df778": {
+    "finding": {
+      "claim": "Le binaire du sidecar est copié dans 'src-tauri/binaries/' par le script de préparation, mais le code Rust (main.rs) et la configuration Tauri (tauri.conf.json) indiquent que le binaire doit être nommé sans préfixe de dossier pour être correctement résolu par Tauri.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 46,
+          "line_start": 37,
+          "path": "desktop-etl/src-tauri/src/main.rs",
+          "quote": "// tauri-plugin-shell résout ce nom relativement au dossier de\n            // l'exécutable final (relative_command_path, process/mod.rs) —\n            // il faut donc le nom NU, sans le préfixe \"binaries/\" ni le\n            // suffixe de triplet-cible : c'est sous cette forme que Tauri\n            /"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter 'node desktop-etl/scripts/prepare-sidecar-binary.mjs' puis tenter de lancer l'application.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278174.4634473,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "67fd426ddc40719e": {
     "finding": {
       "claim": "La configuration CSP autorise des connexions non sécurisées vers 127.0.0.1 sur tous les ports, ce qui expose l'application à des attaques de type cross-site scripting ou interaction non autorisée avec d'autres services locaux.",
@@ -474,6 +502,24 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "7c6ec1a3e50c3507": {
+    "finding": {
+      "claim": "issue n°366 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798278174.4634473,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"

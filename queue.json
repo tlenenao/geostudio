@@ -26,18 +26,5 @@
       "type": "audit_module"
     }
   ],
-  "jobs": [
-    {
-      "attempts": 2,
-      "created": 1798247099.143014,
-      "id": "audit:desktop-etl:tests",
-      "params": {
-        "module": "desktop-etl",
-        "theme": "tests"
-      },
-      "priority": 10,
-      "skips": 0,
-      "type": "audit_module"
-    }
-  ]
+  "jobs": []
 }
