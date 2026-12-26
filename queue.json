@@ -28,7 +28,7 @@
   ],
   "jobs": [
     {
-      "attempts": 1,
+      "attempts": 2,
       "created": 1798247099.143014,
       "id": "audit:desktop-etl:tests",
       "params": {

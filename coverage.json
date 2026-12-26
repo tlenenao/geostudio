@@ -5,6 +5,7 @@
   "core|i18n-a11y": 1797983439.4624126,
   "core|security": 1798055043.2838519,
   "core|tests": 1797965545.427251,
+  "desktop-etl|concurrency": 1798269251.0262103,
   "desktop-etl|correctness": 1798231809.9974737,
   "desktop-etl|docs-drift": 1798247178.371529,
   "desktop-etl|security": 1798231823.4490523,
