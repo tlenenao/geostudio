@@ -139,6 +139,11 @@ class Ledger:
                 until = max(until, self._clock() + 86400)
             self._blocks[key] = {"until": float(until), "reason": reason, "fails": fails}
 
+    def fails(self, key: str) -> int:
+        """Failures in a row (unusable answers included); 0 after a success."""
+        with self._lock:
+            return self._blocks.get(key, {}).get("fails", 0)
+
     def succeeded(self, key: str) -> None:
         with self._lock:
             self._blocks.pop(key, None)

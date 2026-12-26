@@ -173,7 +173,8 @@ class Router:
 
     def _quality(self, route: Route) -> float:
         s = self.perf.get(route.key, {})
-        reliability = (s.get("ok", 0) + 1) / (s.get("ok", 0) + s.get("fail", 0) + 2)
+        # Failures in a row, not the lifetime count: a repaired route must get its chance back.
+        reliability = 1 / (1 + self.ledger.fails(route.key))
         precision = (s.get("accepted", 0) + 1) / (s.get("accepted", 0) + s.get("rejected", 0) + 2)
         return reliability * precision
 
@@ -201,6 +202,8 @@ class Router:
         s = self.perf.setdefault(route.key, {"ok": 0, "fail": 0, "accepted": 0, "rejected": 0})
         if ok is not None:
             s["ok" if ok else "fail"] += 1
+        if ok:
+            self.ledger.succeeded(route.key)
         if accepted is True:
             s["accepted"] += 1
         elif accepted is False:

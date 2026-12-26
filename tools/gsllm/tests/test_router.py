@@ -100,9 +100,15 @@ class RouterTests(unittest.TestCase):
 
     def test_reliability_and_feedback_reorder_equal_routes(self):
         r = self.router()
+        first = r.pick(NEED).provider.id
+        route = Route_of(self.providers[first])
         for _ in range(5):
-            r.record(Route_of(self.providers["a"]), ok=False)
-        self.assertNotEqual(r.pick(NEED).provider.id, "a")
+            r.record(route, ok=False)
+        self.assertEqual(r.pick(NEED).provider.id, first)      # a lifetime count alone condemns nobody
+        self.ledger.block(route.key, self.clock(), "format", failed=True)
+        self.assertNotEqual(r.pick(NEED).provider.id, first)   # not paused, but behind the others
+        r.record(route, ok=True)
+        self.assertEqual(r.pick(NEED).provider.id, first)      # repaired: its place is back
 
     def test_record_with_ok_none_only_touches_feedback(self):
         r = self.router()

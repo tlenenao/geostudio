@@ -130,6 +130,8 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(router.perf["a/a/m"]["fail"], 2)
         self.assertTrue(panel.aborted)
         self.assertEqual(panel.abort_reason, "format")
+        self.assertTrue(all("réponse illisible" in e for e in panel.errors))
+        self.assertEqual(sum(panel.ledger.fails(k) for k in panel.router.perf), len(panel.errors))
 
     def test_format_retry_recomputes_the_estimate(self):
         script = Script({"a": ["pas du json", {"findings": []}]})

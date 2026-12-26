@@ -137,7 +137,6 @@ class Panel:
             except (AttributeError, TypeError, ValueError):
                 used = tokens  # the call really happened: charge the reservation, never release it
             self.ledger.settle(token, {"rpm": 1, "rpd": 1, "tpm": used, "tpd": used})
-            self.ledger.succeeded(route.key)
             now = self.router.clock()
             for dim, v in got.quota.items():
                 if isinstance(v, dict):  # "retry_after" is a bare float
@@ -154,6 +153,12 @@ class Panel:
         self.ledger.block(route.key, self.router.clock() + seconds, e.kind, failed=e.kind != "rate_limit")
         self.router.record(route, ok=False)
         self.errors.append(f"{route.key} : {e.kind} {e}"[:300])
+
+    def _unusable(self, route, text: str) -> None:
+        """The answer came but cannot be read: a failure in a row, without a pause before the format retry."""
+        self.ledger.block(route.key, self.router.clock(), "format", failed=True)
+        self.router.record(route, ok=False)
+        self.errors.append(f"{route.key} : réponse illisible ({len(text)} car.) {text[:160]!r}")
 
     @staticmethod
     def _excerpt(read_file, path: str, start: int, end: int) -> str | None:
@@ -206,7 +211,7 @@ class Panel:
                 found = parse_findings(text)
             except ValueError:
                 self.abort_reason = "format"
-                self.router.record(route, ok=False)
+                self._unusable(route, text)
                 if retry_used:
                     break
                 retry_used = True
@@ -288,6 +293,9 @@ class Panel:
         if text is None:
             return [("unverified", models, "contestation impossible (fournisseur)")] * len(parts)
         parsed = _parse_verdicts(text, len(parts))
-        self.router.record(challenger, ok=bool(parsed))
+        if parsed:
+            self.router.record(challenger, ok=True)
+        else:
+            self._unusable(challenger, text)
         return [(VERDICTS[parsed[n][0]], models, parsed[n][1]) if n in parsed
                 else ("unverified", models, "verdict du contestataire illisible") for n in range(1, len(parts) + 1)]
