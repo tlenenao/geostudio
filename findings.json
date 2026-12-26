@@ -124,6 +124,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "0ffe67ccb7a08b26": {
+    "finding": {
+      "claim": "issue n°372 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "160ad905b9902c26": {
     "finding": {
       "claim": "Le test de version vérifie l'alignement avec le shell, mais le fichier index.d.ts généré est ignoré par Git, ce qui rend le test dépendant de l'état local du système de fichiers plutôt que du dépôt.",
@@ -233,6 +251,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "2abebd66a23dca71": {
+    "finding": {
+      "claim": "La fonction `_workflow_ok` retourne un tuple `(run, line)` au lieu de `(KO, line)` ou `(OK, line)` quand le run est vert, ce qui casse la logique de l'appelant qui attend un booléen ou un code d'erreur.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 79,
+          "line_start": 68,
+          "path": "scripts/release/one_dot_zero_status.py",
+          "quote": "def _workflow_ok(ctx: Ctx, workflow: str, branch: str = \"main\"):\n    \"\"\"Dernier run terminé de `branch`, s\\'il est vert et récent : un vert d\\'ailleurs ne prouve rien.\"\"\"\n    run = ctx.latest(workflow, branch=branch)\n    if run is None:\n        return None, f\"{workflow}.yml : aucun run terminé sur {"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `_workflow_ok` et vérifier le type du premier élément du tuple retourné.",
+      "severity": "medium"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : scripts/release/one_dot_zero_status.py:68"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "3a73e7abf3fdbf83": {
     "finding": {
       "claim": "L'issue n°294 affirme que core/pyproject.toml est resté à la version 0.1.0 alors que la release courante est 0.2.0+.",
@@ -279,6 +324,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "41199728ef9932b0": {
+    "finding": {
+      "claim": "La nouvelle migration 0335 ne teste pas la réversibilité de la suppression de l'IP (downgrade) sur une base contenant des données, ce qui contredit la classe de défaut n°8.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 36,
+          "line_start": 22,
+          "path": "core/tests/test_migration_0335_self_erasure_ip.py",
+          "quote": "def test_0335_clears_only_the_ip_of_self_erasures(throwaway_database_url):\n    command.upgrade(_cfg(), \"0334\")\n    eng = sa.create_engine(throwaway_database_url)\n    with eng.begin() as conn:\n        _seed_base(conn)\n        for action, own in ((\"user.erase\", True), (\"user.erase\", False), (\"user.sig"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter la suite de tests de la migration 0335 sur une base contenant des logs d'audit.",
+      "severity": "medium"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.6-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "44fc4889fb7efcb9": {
     "finding": {
       "claim": "Le script de mesure de performance utilise des chaînes de caractères codées en dur pour les régions, ce qui empêche une localisation (i18n) correcte des données de test.",
@@ -302,6 +375,34 @@
     ],
     "notes": [
       "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "4e0270ceff2afc8e": {
+    "finding": {
+      "claim": "La fonction `fetch_geojson` dans `core/app/referentiels/service.py` ne respecte pas le timeout total configuré (`TOTAL_TIMEOUT_SECONDS`). Le code lit le flux ligne par ligne, mais la condition de timeout est vérifiée après chaque lecture, ce qui permet au délai total de dépasser la valeur configurée si le flux est long.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 54,
+          "line_start": 48,
+          "path": "core/app/referentiels/service.py",
+          "quote": "def fetch_geojson(url: str) -> bytes:\n    # Lecture en flux : le plafond s'applique AVANT d'avoir tout chargé en mémoire.\n    with build_guarded_client(timeout=READ_TIMEOUT_SECONDS) as client, client.stream(\"GET\", url) as response:\n        response.raise_for_status()\n        buf = bytearray()\n      "
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Envoyer une requête WFS avec une réponse longue (plusieurs Mo) et observer si la fonction attend plus de `TOTAL_TIMEOUT_SECONDS` avant de lever une exception.",
+      "severity": "high"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/referentiels/service.py:48",
+      "citation introuvable : core/app/referentiels/service.py:55"
     ],
     "reason": "",
     "status": "unverified"
@@ -447,6 +548,34 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "6327a89e62254641": {
+    "finding": {
+      "claim": "Le test de la migration 0335 ne vérifie pas que la garde (constraint) est bien refermée après la migration, ce qui est une pratique de sécurité importante.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 36,
+          "line_start": 35,
+          "path": "core/tests/test_migration_0335_self_erasure_ip.py",
+          "quote": "with pytest.raises(sa.exc.DBAPIError), eng.begin() as conn:  # la garde est bien refermée\n        conn.execute(sa.text(\"UPDATE audit_log SET ip = NULL\"))"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test et tenter manuellement de réinsérer une IP dans la table audit_log.",
+      "severity": "medium"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.6-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"
@@ -834,6 +963,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "9290e90edffc3bf4": {
+    "finding": {
+      "claim": "Le test de la migration 0335 ne vérifie pas que l'IP est conservée pour l'effacement de soi (action 'user.erase' avec 'own': True), ce qui est une condition de réussite du test.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 28,
+          "line_start": 27,
+          "path": "core/tests/test_migration_0335_self_erasure_ip.py",
+          "quote": "for action, own in ((\"user.erase\", True), (\"user.erase\", False), (\"user.sign_out\", True)):\n            assert conn.execute(_INSERT, {\"action\": action, \"own\": own}).rowcount == 1"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test et vérifier le contenu de la table audit_log.",
+      "severity": "low"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.6-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "99c9025635af90f7": {
     "finding": {
       "claim": "Le script `backup.sh` expose les mots de passe PostgreSQL et MinIO en clair dans les variables d'environnement lors de l'exécution de `pg_dump` et `mc alias set`.",
@@ -1062,6 +1219,34 @@
     "reason": "",
     "status": "confirmed"
   },
+  "b940a4dfccfb0c4f": {
+    "finding": {
+      "claim": "La fonction `_baseline_problem` vérifie que les clés des métriques correspondent à `PERF_METRICS`, mais ne vérifie pas que les valeurs sont des nombres positifs (int ou float) avant de les comparer.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 189,
+          "line_start": 180,
+          "path": "scripts/release/one_dot_zero_status.py",
+          "quote": "def _baseline_problem(path: Path) -> str | None:\n    try:\n        metrics = json.loads(path.read_text(encoding=\"utf-8\")).get(\"metrics\")\n    except (ValueError, AttributeError):\n        return \"JSON illisible\"\n    if not isinstance(metrics, dict) or set(metrics) != PERF_METRICS:\n        return \"métri"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Créer un fichier `perf-baseline.json` avec des valeurs non numériques (ex: \"null\" ou \"string\") et appeler `_baseline_problem`.",
+      "severity": "low"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.6-flash"
+    ],
+    "notes": [
+      "Le constat est faux. La fonction `_baseline_problem` vérifie explicitement que toutes les valeurs sont des entiers ou des flottants strictement positifs aux lignes 187-188 de `scripts/release/one_dot_zero_status.py` : `if not all(type(v) in (int, float) and v > 0 for v in metrics.values()): return \"valeurs non mesurées\"`."
+    ],
+    "reason": "",
+    "status": "refuted"
+  },
   "bdb413250ef33c44": {
     "finding": {
       "claim": "issue n°281 : valid",
@@ -1207,6 +1392,61 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "c7a0265922c043f3": {
+    "finding": {
+      "claim": "La fonction `_workflow_ok` ne vérifie pas la branche spécifiée par l'utilisateur pour le workflow `nightly-journeys`, ce qui pourrait permettre de passer des preuves périmées d'une autre branche.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 79,
+          "line_start": 68,
+          "path": "scripts/release/one_dot_zero_status.py",
+          "quote": "def _workflow_ok(ctx: Ctx, workflow: str, branch: str = \"main\"):\n    \"\"\"Dernier run terminé de `branch`, s\\'il est vert et récent : un vert d\\'ailleurs ne prouve rien.\"\"\"\n    run = ctx.latest(workflow, branch=branch)\n    if run is None:\n        return None, f\"{workflow}.yml : aucun run terminé sur {"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Appeler `_workflow_ok(ctx, 'nightly-journeys', branch='dev')` alors que le dernier run vert est sur `main`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : scripts/release/one_dot_zero_status.py:68"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "ccded8daf87a3c7c": {
+    "finding": {
+      "claim": "La fonction `fetch_geojson` utilise une variable `guarded` non définie dans le bloc `with` (ligne 51), ce qui provoquera une erreur `NameError` lors de son exécution.",
+      "confidence": 0.95,
+      "evidence": [
+        {
+          "line_end": 51,
+          "line_start": 50,
+          "path": "core/app/referentiels/service.py",
+          "quote": "    guarded = build_guarded_client(timeout=READ_TIMEOUT_SECONDS)\n    with guarded as client, client.stream(\"GET\", url) as response:"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter le module `core.app.referentiels.service` et appeler la fonction `fetch_geojson`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "La variable `guarded` est bien définie à la ligne 50 du fichier `core/app/referentiels/service.py` avant d'être utilisée dans le bloc `with` à la ligne 51."
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "cd326ac7a272626e": {
     "finding": {
@@ -1380,6 +1620,33 @@
     "notes": [
       "contestation impossible (fournisseur)",
       "triage : seul un constat stale-issue est publiable"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "ec4d257813d60d5b": {
+    "finding": {
+      "claim": "La fonction `fetch_geojson` ne gère pas l'exception `httpx.TimeoutException` qui peut être levée par `client.stream` si le délai d'attente est dépassé, ce qui pourrait entraîner une erreur non gérée.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 54,
+          "line_start": 48,
+          "path": "core/app/referentiels/service.py",
+          "quote": "def fetch_geojson(url: str) -> bytes:\n    # Lecture en flux : le plafond s'applique AVANT d'avoir tout chargé en mémoire.\n    with build_guarded_client(timeout=READ_TIMEOUT_SECONDS) as client, client.stream(\"GET\", url) as response:\n        response.raise_for_status()\n        buf = bytearray()\n      "
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Simuler une réponse lente ou un timeout réseau et observer si l'exception est correctement capturée.",
+      "severity": "medium"
+    },
+    "first_seen": 1798312237.57871,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/referentiels/service.py:48"
     ],
     "reason": "",
     "status": "unverified"
