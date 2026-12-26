@@ -30,6 +30,7 @@ Contracts:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 
 from . import client as _client
@@ -82,12 +83,15 @@ def _need(messages: list) -> Need:
     return Need(est_input=chars // 3 + BASE_TOKENS, est_output=EST_OUTPUT, json_mode=False)
 
 
+_FENCED = re.compile(r"\A\s*```[A-Za-z]*\s*(\{.*\})\s*```\s*\Z", re.S)  # the whole answer in one Markdown fence
+
+
 def _parse_verdicts(text: str, n: int) -> dict:
     """{finding number: (verdict, reason)}; a missing or malformed entry is simply absent."""
     if len(text) > MAX_VERDICT_CHARS:
         return {}
     try:
-        doc = json.loads(text)
+        doc = json.loads(_FENCED.sub(r"\1", text))
     except (ValueError, RecursionError):
         return {}
     if not isinstance(doc, dict):
@@ -158,7 +162,7 @@ class Panel:
         """The answer came but cannot be read: a failure in a row, without a pause before the format retry."""
         self.ledger.block(route.key, self.router.clock(), "format", failed=True)
         self.router.record(route, ok=False)
-        self.errors.append(f"{route.key} : réponse illisible ({len(text)} car.) {text[:160]!r}")
+        self.errors.append(f"{route.key} : réponse illisible ({len(text)} car.) {text[:100]!r} … {text[-100:]!r}")
 
     @staticmethod
     def _excerpt(read_file, path: str, start: int, end: int) -> str | None:

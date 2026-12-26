@@ -5,7 +5,7 @@ import unittest
 from gsllm.client import Completion, ProviderError
 from gsllm.ledger import Ledger, QuotaExceeded
 from gsllm.manifest import Model, Provider
-from gsllm.panel import MAX_CHALLENGED, Panel
+from gsllm.panel import MAX_CHALLENGED, Panel, _parse_verdicts
 from gsllm.router import Router
 
 DAY = 86400
@@ -132,6 +132,13 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(panel.abort_reason, "format")
         self.assertTrue(all("réponse illisible" in e for e in panel.errors))
         self.assertEqual(sum(panel.ledger.fails(k) for k in panel.router.perf), len(panel.errors))
+
+    def test_verdicts_in_a_markdown_fence_are_read(self):
+        doc = '{"verdicts": [{"id": 1, "verdict": "refuted", "reason": "voir ```x```"}]}'
+        want = {1: ("refuted", "voir ```x```")}
+        for text in (doc, f"```json\n{doc}\n```", f"```\n{doc}```\n"):
+            self.assertEqual(_parse_verdicts(text, 1), want)
+        self.assertEqual(_parse_verdicts(f"```json\n{doc[:-3]}\n```", 1), {})
 
     def test_format_retry_recomputes_the_estimate(self):
         script = Script({"a": ["pas du json", {"findings": []}]})

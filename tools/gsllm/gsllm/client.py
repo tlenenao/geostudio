@@ -39,6 +39,7 @@ def _scrub(text: str, secrets: list) -> str:
     for s in secrets:
         if s:
             text = text.replace(s, "[clé masquée]")
+    text = re.sub(r"account '[^']*'", "account …", text)  # NVIDIA names ours; the log is public
     return re.sub(r"\s+", " ", text)[:300]
 
 
