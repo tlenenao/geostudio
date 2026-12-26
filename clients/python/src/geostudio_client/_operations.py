@@ -4,7 +4,7 @@
 # ruff: noqa: E501
 from typing import Any
 
-__version__ = '0.6.3'
+__version__ = '0.6.4'
 
 
 class Operations:
