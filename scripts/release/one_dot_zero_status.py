@@ -26,6 +26,8 @@ OK, KO, UNKNOWN = "✓", "✗", "?"
 GATE_IDS = tuple(f"G{i}" for i in range(1, 11))
 FIVE_NEVER_RUN = ("agentic-bench", "chaos", "contributor-cold-start", "e2e-flaky", "tiles-bench")
 MIN_BUNDLE_MARGIN_KB = 32
+MAX_PROOF_AGE_DAYS = 8  # les workflows de preuve sont hebdomadaires, plus un jour de retard du cron
+PERF_METRICS = {"inp:dashboard", "lcp:/", "lcp:/apps/:id", "lcp:/maps/:id", "lcp:/public"}
 Cmd = Callable[[list[str]], str]
 
 
@@ -63,11 +65,17 @@ def _verdict(problems: list[str], evidence: list[str]):
     return (KO if problems else OK), evidence + problems
 
 
-def _workflow_ok(ctx: Ctx, workflow: str, **kw):
-    run = ctx.latest(workflow, branch=None, **kw)
+def _workflow_ok(ctx: Ctx, workflow: str, branch: str = "main"):
+    """Dernier run terminé de `branch`, s'il est vert et récent : un vert d'ailleurs ne prouve rien."""
+    run = ctx.latest(workflow, branch=branch)
     if run is None:
-        return None, f"{workflow}.yml : aucun run terminé"
-    line = f"{workflow}.yml run {run['databaseId']} ({run['headBranch']}) : {run['conclusion']}"
+        return None, f"{workflow}.yml : aucun run terminé sur {branch}"
+    line = (
+        f"{workflow}.yml run {run['databaseId']} ({branch}, {run['createdAt'][:10]}) : "
+        f"{run['conclusion']}"
+    )
+    if (ctx.now - G["_at"](run)).days >= MAX_PROOF_AGE_DAYS:
+        return None, f"{line}, périmé (plus de {MAX_PROOF_AGE_DAYS} jours)"
     return (run if run["conclusion"] == "success" else None), line
 
 
@@ -141,6 +149,9 @@ def g5(ctx: Ctx):
         if run is None:
             bad.append(f"{wf} : pas de run vert")
     nights = G["success_streak"](ctx.runs("nightly-journeys", event="schedule"), max_gap_days=1.5)
+    if nights and G["_days"](ctx.now - G["_at"](nights[0])) > 1.5:
+        ev.append(f"dernière nocturne le {nights[0]['createdAt']}, trop ancienne")
+        nights = []
     ev.append(f"nocturne des parcours : {len(nights)}/5 nuits vertes d'affilée")
     if len(nights) < 5:
         bad.append("nocturne : moins de 5 nuits vertes")
@@ -166,12 +177,26 @@ def _initial_kb(manifest_path: Path) -> float:
     return sum((dist / f).stat().st_size for f in files) / 1024
 
 
+def _baseline_problem(path: Path) -> str | None:
+    try:
+        metrics = json.loads(path.read_text(encoding="utf-8")).get("metrics")
+    except (ValueError, AttributeError):
+        return "JSON illisible"
+    if not isinstance(metrics, dict) or set(metrics) != PERF_METRICS:
+        return "métriques attendues : " + ", ".join(sorted(PERF_METRICS))
+    if not all(type(v) in (int, float) and v > 0 for v in metrics.values()):
+        return "valeurs non mesurées"
+    return None
+
+
 def g6(ctx: Ctx):
     bad, ev = [], []
     base = ctx.root / "shell/e2e/journeys/t03/perf-baseline.json"
     ev.append(f"perf-baseline.json : {'présent' if base.exists() else 'absent'}")
     if not base.exists():
         bad.append("shell/e2e/journeys/t03/perf-baseline.json absent")
+    elif problem := _baseline_problem(base):
+        bad.append(f"perf-baseline.json : {problem}")
     manifest = ctx.root / "shell/dist/.vite/manifest.json"
     if not manifest.exists():
         ev.append("marge de bundle illisible : shell/dist absent (npm run build)")

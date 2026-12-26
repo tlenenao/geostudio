@@ -56,7 +56,12 @@ class World:
         if args[0] == "run" and args[1] == "view":
             return {"jobs": [{"name": n, "conclusion": c} for n, c in self.jobs.items()]}
         if args[0] == "run":
-            return self.runs.get(args[args.index("--workflow") + 1].removesuffix(".yml"), [])
+            name = args[args.index("--workflow") + 1].removesuffix(".yml")
+            runs = self.runs.get(name, [])
+            if name in ("ci", "release"):  # mêmes runs quelle que soit la branche demandée
+                return runs
+            branch = args[args.index("--branch") + 1]
+            return [r for r in runs if r["headBranch"] == branch]
         url = args[1]
         if "code-scanning" in url:
             return self.alerts
@@ -69,7 +74,9 @@ def tree(tmp_path, **drop):
     """Copie minimale des fichiers que les portes lisent ; `drop` retire un chemin."""
     files = {
         "docs/superpowers/guide-de-travail.md": "rien d'instable",
-        "shell/e2e/journeys/t03/perf-baseline.json": "{}",
+        "shell/e2e/journeys/t03/perf-baseline.json": (
+            REPO / "shell/e2e/journeys/t03/perf-baseline.json"
+        ).read_text(),
         "shell/.bundle-size-threshold": "640",
         "shell/dist/.vite/manifest.json": json.dumps(
             {"src/main.tsx": {"isEntry": True, "file": "assets/m.js"}}
@@ -126,6 +133,42 @@ def test_g2_both_install_workflows_must_be_green(tmp_path):
     w = World()
     w.runs["upgrade-test"] = [run(conclusion="failure")]
     assert status("G2", w, tmp_path) == "✗"
+
+
+def test_a_green_run_of_another_branch_or_too_old_proves_nothing(tmp_path):
+    """#355 : « même jour, même commit », pas un vert assemblé."""
+    for gate, workflow in (("G2", "cold-install"), ("G3", "restore-drill"), ("G5", "chaos")):
+        w = World()
+        w.runs[workflow] = [run(0, branch="dev"), run(1, "failure")]
+        assert status(gate, w, tmp_path) == "✗", gate
+        w.runs[workflow] = [run(0, branch="dev")]
+        assert status(gate, w, tmp_path) == "✗", gate
+        w.runs[workflow] = [run(9)]
+        assert status(gate, w, tmp_path) == "✗", gate
+        w.runs[workflow] = [run(7)]
+        assert status(gate, w, tmp_path) == "✓", gate
+
+
+def test_g5_a_streak_that_stopped_is_not_a_streak(tmp_path):
+    w = World()
+    w.runs["nightly-journeys"] = [run(d) for d in range(3, 9)]
+    assert status("G5", w, tmp_path) == "✗"
+
+
+def test_g6_an_empty_or_unmeasured_baseline_fails(tmp_path):
+    root = tree(tmp_path)
+    base = root / "shell/e2e/journeys/t03/perf-baseline.json"
+    good = json.loads(base.read_text())
+    for bad in (
+        "{}",
+        "[]",
+        "pas du json",
+        json.dumps({**good, "metrics": {"lcp:/": 1}}),
+        json.dumps({**good, "metrics": dict.fromkeys(good["metrics"], 0)}),
+    ):
+        base.write_text(bad)
+        ctx = S["Ctx"](root, World(), NOW, backlog_cmd())
+        assert S["evaluate"](ctx, ["G6"])[0]["status"] == "✗", bad
 
 
 def test_g3_requires_the_pitr_job(tmp_path):
