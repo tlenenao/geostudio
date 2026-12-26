@@ -1882,8 +1882,8 @@ explicite supérieur à sa borne serveur.</p>
 <tr>
 <td>Import de référentiel <code>POST /v1/referentiels/*</code></td>
 <td><code>referentiels</code> (5)</td>
-<td>téléchargement 30 s (<code>core/app/referentiels/service.py:48</code>)</td>
-<td>35 s (<code>REFERENTIEL_TIMEOUT_MS</code>)</td>
+<td>téléchargement 60 s au total, 30 s par lecture (<code>core/app/referentiels/service.py</code>), puis import dans la requête ; réessayer crée une seconde collection</td>
+<td>120 s (<code>REFERENTIEL_TIMEOUT_MS</code>)</td>
 </tr>
 <tr>
 <td>Copilote et MCP <code>/v1/copilot/turn</code>, <code>/mcp</code></td>

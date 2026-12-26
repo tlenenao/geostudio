@@ -1402,7 +1402,7 @@
 <blockquote>
 <p>Fichier <strong>généré</strong> par <code>core/scripts/gen_reference_docs.py</code> — ne pas l'éditer ; <code>core/tests/test_reference_docs.py</code> échoue s'il est périmé.</p>
 </blockquote>
-<p>145 opérations. Les schémas complets des paramètres sont servis par <code>GET /v1/pipelines/ops</code> et l'outil MCP <code>list_pipeline_ops</code>.</p>
+<p>147 opérations. Les schémas complets des paramètres sont servis par <code>GET /v1/pipelines/ops</code> et l'outil MCP <code>list_pipeline_ops</code>.</p>
 <h2 id="lecteurs">Lecteurs</h2>
 <table>
 <thead>
@@ -1647,6 +1647,12 @@
 <td><code>transform.cleanAreaGapsOverlaps</code></td>
 <td>Nettoie une couverture de polygones : un chevauchement est attribué au premier polygone (ordre d'entrée), les interstices de surface au plus <code>maxGapArea</code> sont comblés en les rattachant au voisin partageant la plus longue frontière. <code>gapTolerance</code> (&gt; 0) ferme aussi les interstices ouverts plus étroits que cette distance. <code>groupBy</code> nettoie chaque groupe séparément. <code>maxGapArea</code> en m² et <code>gapTolerance</code> en mètres par défaut (<code>unit</code>) ; ex. <code>{"maxGapArea": 50, "gapTolerance": 0.5}</code>.</td>
 <td><code>maxGapArea</code>*, <code>gapTolerance</code>, <code>unit</code>, <code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.cluster</code></td>
+<td>Regroupe les lignes proches (DBSCAN) : un groupe naît là où au moins <code>minPoints</code> points, lui compris, sont à moins de <code>distance</code>. Ajoute <code>cluster_id</code> (1, 2, … dans l'ordre stable des lignes), NULL hors de tout groupe. Une géométrie non ponctuelle compte pour son centroïde ; une géométrie absente ou vide reste hors groupe.</td>
+<td><code>distance</code>*, <code>minPoints</code>, <code>unit</code></td>
 <td></td>
 </tr>
 <tr>
@@ -1911,6 +1917,12 @@
 <td><code>transform.minimumBoundingCircle</code></td>
 <td>Remplace la géométrie par le plus petit cercle qui la contient entièrement. Calculé en process via Shapely (agrège toutes les lignes de l'entrée en un seul cercle).</td>
 <td><code>groupBy</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>transform.nearest</code></td>
+<td>Rattache à chaque ligne ses <code>count</code> plus proches voisins dans la seconde entrée, à moins de <code>maxDistance</code> mètres au sol : une ligne par voisin, avec ses attributs préfixés par <code>prefix</code>, la distance <code>nearest_distance</code> (mètres) et le rang <code>nearest_rank</code> (1 = le plus proche). Une ligne sans voisin est gardée, avec des valeurs NULL.</td>
+<td><code>withCollectionId</code>, <code>count</code>, <code>maxDistance</code>, <code>prefix</code></td>
 <td></td>
 </tr>
 <tr>

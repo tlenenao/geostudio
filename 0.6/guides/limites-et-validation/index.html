@@ -1506,7 +1506,7 @@ avec <code>postgres</code>. Dépassement : <code>429</code>. Source : <code>core
 <tr>
 <td><code>analytics</code></td>
 <td>120</td>
-<td>agrégats, profils, exports d'agrégat, aperçus de pipeline</td>
+<td>agrégats, profils, exports d'agrégat, analyses spatiales, aperçus de pipeline</td>
 </tr>
 <tr>
 <td><code>llm</code></td>
@@ -1645,6 +1645,46 @@ héberge plusieurs équipes ou veut un garde-fou de stockage active les quotas e
 <td>Analyse spatiale</td>
 <td><code>CORE_ANALYSIS_MAX_FEATURES</code></td>
 <td><code>CORE_ANALYSIS_MAX_FEATURES</code> = 100000 entités</td>
+</tr>
+<tr>
+<td>Analyse affichée</td>
+<td>entités rendues, durée</td>
+<td><code>app.pipelines.analysis.EPHEMERAL_MAX_FEATURES</code> = 5000, durée d'un aperçu de pipeline</td>
+</tr>
+<tr>
+<td>Analyse enregistrée</td>
+<td>durée</td>
+<td><code>app.pipelines.analysis.COLLECTION_TIMEOUT_S</code> = 300 s ; au-delà, passer par un pipeline</td>
+</tr>
+<tr>
+<td>Regroupement par proximité</td>
+<td>points, paires de voisins</td>
+<td><code>app.pipelines.ops.proximity.MAX_CLUSTER_POINTS</code> = 50000, <code>app.pipelines.ops.proximity.MAX_CLUSTER_PAIRS</code> = 5000000</td>
+</tr>
+<tr>
+<td>Plus proche voisin</td>
+<td><code>maxDistance</code></td>
+<td>1 000 km ; une grande distance entre deux jeux denses atteint la limite de durée</td>
+</tr>
+<tr>
+<td>Isochrones</td>
+<td>entités de départ</td>
+<td><code>app.pipelines.ops.routing.MAX_ROWS</code> = 500, <code>app.pipelines.ops.routing.PREVIEW_ROWS</code> = 5 à l'aperçu</td>
+</tr>
+<tr>
+<td>Sélection sur la carte</td>
+<td>entités</td>
+<td>1 000 (<code>shell/src/map/mapSelection.ts</code>)</td>
+</tr>
+<tr>
+<td>Filtre d'une analyse</td>
+<td>caractères par filtre</td>
+<td><code>app.pipelines.analysis.MAX_FILTER_LENGTH</code> = 65536</td>
+</tr>
+<tr>
+<td>Agrégats et analyses simultanés</td>
+<td>par tenant et par réplica</td>
+<td><code>app.analytics.aggregate._TENANT_SLOTS</code> = 4, attente de 10 s puis <code>429</code></td>
 </tr>
 <tr>
 <td>Aperçu de pipeline</td>
