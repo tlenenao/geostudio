@@ -86,7 +86,7 @@ une image sans SBOM attesté bloque le compose épinglé et la Release.
 - **Canal `edge`** : image signée mais sans SBOM ni scan (coût) ; ne pas l'utiliser en production.
 - **Extensions DuckDB** (`httpfs`, `spatial`, `h3` communautaire) téléchargées au build, absentes
   du SBOM.
-- Keycloak 24.0.5 et pgbouncer sont suivis par Dependabot (compose) mais leur montée
+- Keycloak et pgbouncer sont suivis par Dependabot (compose) mais leur montée
   de version reste une décision manuelle.
 
 ## Alertes Dependabot sans correctif : rejets motivés (R09, 2026-12-23)
@@ -99,3 +99,14 @@ avec la raison ci-dessous (à réexaminer avant le 2027-03-01, même échéance 
 | GHSA-x24x-6cph-g679 (critique), GHSA-8w9h-qcf8-jg86, GHSA-xx49-6mph-j9xm | orjson ≤ 3.13.0, `core/uv.lock` | Aucun correctif publié. Transitif de dlt, qui l'importe en dur (impossible à exclure du verrou) ; `app/pipelines/__init__.py` force `DLT_USE_JSON=simplejson`, donc les données des connecteurs ne passent jamais par orjson (`test_dlt_never_uses_orjson`). Rejet : risque toléré, atténué. |
 | GHSA-rr9w-vmjp-9cg9 | pillow ≤ 13.0.0, `core/uv.lock` | Aucun correctif publié. Défaut limité à `ImageMath` ; `app/` n'utilise que `Image` et `ImageDraw` (rendu WMS). Rejet : code vulnérable non utilisé. |
 | GHSA-67qx-9g9r-35qr, -42h4-gpjh-8xhf, -qx47-vpjg-465w, -f3vc-4w2g-4762, -5pwf-qwq7-cwxj, -pvqx-4ghw-x6gp (domutils) ; GHSA-wp8c-jm64-5g84 (parse5) ; GHSA-2xp8-p559-r942, -4x64-245j-54h4, -9j36-46c5-8qff (css-what) | `desktop-etl/e2e/package-lock.json` | Correctifs seulement dans de nouvelles majeures que cheerio 1.2.0 (via webdriverio 10) n'accepte pas. Harnais de test WebdriverIO de desktop-etl, gelé, Windows seulement, déclenché à la main, jamais livré ; il ne parse que le DOM de notre propre application. Dénis de service sur HTML/sélecteurs hostiles : inatteignables. Rejet : risque toléré. |
+
+### Avis RustSec de l'application de bureau (2026-12-26)
+
+Signalés par Scorecard (contrôle « Vulnerabilities »), tous transitifs de Tauri dans
+`desktop-etl/src-tauri/Cargo.lock`. L'application est gelée, en préversion et construite pour Windows seulement.
+
+| Avis | Paquet | Lecture |
+|---|---|---|
+| RUSTSEC-2024-0429 | glib 0.18.5 (corrigé en 0.20.0) | Bibliothèque GTK : absente du binaire Windows. |
+| RUSTSEC-2026-0717 | tao 0.35.3 (corrigé en 0.37.2) | Plantage sans écran X11 : Linux seulement. À lever avec la prochaine montée de Tauri. |
+| RUSTSEC-2024-0370, -2025-0075, -0080, -0081, -0098, -0100, -2026-0543 | proc-macro-error, unic-*, chrono | Paquets non maintenus, sans faille connue par ces avis. |
