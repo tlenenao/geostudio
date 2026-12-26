@@ -69,6 +69,8 @@ vi.mock("../map/MapView", async (importOriginal) => {
   return importOriginal();
 });
 
+// Module réel chargé d'avance : passé la barrière, le test ne dépend plus de la vitesse du poste.
+await vi.importActual("../map/MapView");
 const { MapEditorPage } = await import("./MapEditorPage");
 
 const config: MapConfig = {

@@ -8,11 +8,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
+import { applyDatasetFilters } from "../lib/datasetMetrics";
+import { lastDataOf, refreshIntervalMs } from "./dataSourceQuery";
+import { useAnalysisSources } from "./useAnalysisSources";
 import { isSourceQuery, qk } from "../api/queryKeys";
 import { keepStreaming } from "../api/sse";
 import { errorStatusOf } from "./widgets/DataError";
@@ -22,15 +25,6 @@ type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
 /** Identité d'une source : l'id seul n'est pas global (gabarits : même id, autre collection). */
 const sourceIdentity = (s: DataSource) =>
   ["datasource", s.id, s.type, s.service, s.layer, s.datasetId ?? null] as const;
-
-function lastDataOf(qc: QueryClient, s: DataSource) {
-  let best: { at: number; data: unknown } | undefined;
-  for (const q of qc.getQueryCache().findAll({ queryKey: sourceIdentity(s) })) {
-    if (q.state.data !== undefined && (!best || q.state.dataUpdatedAt > best.at))
-      best = { at: q.state.dataUpdatedAt, data: q.state.data };
-  }
-  return best?.data as never;
-}
 
 const EMPTY_RECORDS: DataRecord[] = [];
 
@@ -123,13 +117,27 @@ export function DataProvider({
     }
   });
 
-  function mergedQueryFor(s: DataSource): DataSource {
-    const contextPatch = derivePatch(s, analyticsCtx, datasets);
+  function mergedQueryFor(s: DataSource, includeOwn = false): DataSource {
+    const contextPatch = derivePatch(s, analyticsCtx, datasets, includeOwn);
     return { ...s, query: { ...s.query, ...contextPatch, ...(filters[s.id] ?? {}) } };
   }
 
+  const analysisStates = useAnalysisSources(sources, (input) => {
+    const { query } = mergedQueryFor(input, true);
+    if (!input.datasetId) return input.layer ? { collectionId: input.layer, query } : null;
+    const dataset = datasets[input.datasetId];
+    if (!dataset)
+      return datasetResults[datasetIds.indexOf(input.datasetId)].isError ? null : undefined;
+    if (dataset.source !== "collection") return null;
+    return {
+      collectionId: dataset.collectionId,
+      query: applyDatasetFilters(query, dataset.filters),
+    };
+  });
+
+  const plainSources = sources.filter((s) => s.type !== "analysis");
   const results = useQueries({
-    queries: sources.map((s) => {
+    queries: plainSources.map((s) => {
       const merged = mergedQueryFor(s);
       return {
         queryKey: [...sourceIdentity(s), merged.query],
@@ -137,7 +145,7 @@ export function DataProvider({
         // affichées pendant le rechargement (isLoading reste faux, aucun spinner).
         // useQueries crée un observateur neuf par clé : `keepPreviousData` n'a rien à reprendre,
         // on relit donc la dernière réponse en cache de cette source.
-        placeholderData: () => lastDataOf(queryClient, s),
+        placeholderData: () => lastDataOf(queryClient, sourceIdentity(s)),
         // AUD-131 (D7) : rafraîchissement planifié par source, sans flux. react-query le met en
         // pause onglet masqué (refetchIntervalInBackground = false par défaut) ; borné à 5 s.
         refetchInterval: refreshIntervalMs(s),
@@ -151,7 +159,12 @@ export function DataProvider({
 
   const prevStates = useRef<Record<string, DataSourceState>>({});
   const states: Record<string, DataSourceState> = {};
-  sources.forEach((s, i) => {
+  const keep = (id: string, next: DataSourceState) => {
+    const prev = prevStates.current[id];
+    states[id] = prev && sameDataSourceState(prev, next) ? prev : next;
+  };
+  for (const [id, next] of Object.entries(analysisStates)) keep(id, next);
+  plainSources.forEach((s, i) => {
     const r = results[i];
     const merged = mergedQueryFor(s);
     const dataset = s.datasetId ? datasets[s.datasetId] : undefined;
@@ -184,8 +197,7 @@ export function DataProvider({
       resolvedSource: merged,
       hasGeometry,
     };
-    const prev = prevStates.current[s.id];
-    states[s.id] = prev && sameDataSourceState(prev, next) ? prev : next;
+    keep(s.id, next);
   });
   useEffect(() => {
     prevStates.current = states;
@@ -201,16 +213,6 @@ export function DataProvider({
   );
 }
 
-/** AUD-131 (D7) : intervalle de rafraîchissement planifié d'une source (borné à 5 s), partagé
- * par la source et ses requêtes dérivées (page serveur du tableau, agrégat exact — revue I2).
- * Source en direct (Z07) : sondage lent de repli si le flux est coupé (proxy, plafond). */
-export function refreshIntervalMs(source: DataSource | undefined): number | false {
-  if (source?.refreshSeconds) return Math.max(5, source.refreshSeconds) * 1000;
-  return source?.live ? LIVE_FALLBACK_MS : false;
-}
-
-const LIVE_FALLBACK_MS = 60_000;
-
 /** Z07 / ADR 0026 : un seul flux SSE pour toutes les collections en direct de l'app ; une
  * version qui change relit les requêtes des sources de cette collection (droits et filtres
  * inchangés : le flux ne porte aucune donnée). La 1re version vue n'est qu'une synchronisation. */
@@ -218,9 +220,12 @@ function useLiveSources(sources: DataSource[], states: Record<string, DataSource
   const client = useItemClient();
   const queryClient = useQueryClient();
   const pairs = JSON.stringify(
-    sources
-      .filter((s) => s.live && states[s.id]?.collectionId)
-      .map((s) => [s.id, states[s.id].collectionId, s.datasetId ?? null]),
+    sources.flatMap((s) => {
+      // Une analyse suit la source qu'elle lit.
+      const read = s.analysis ? sources.find((x) => x.id === s.analysis?.inputSourceId) : s;
+      const collectionId = read?.live && states[read.id]?.collectionId;
+      return collectionId ? [[s.id, collectionId, s.datasetId ?? null]] : [];
+    }),
   );
   useEffect(() => {
     const live = JSON.parse(pairs) as [string, string, string | null][];

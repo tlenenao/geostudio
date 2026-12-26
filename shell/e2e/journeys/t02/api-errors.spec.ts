@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
 import { expect, test } from "@playwright/test";
-import { CORE_URL, stamp } from "../_fixtures/env";
+import { CORE_URL, freshRateWindow, stamp } from "../_fixtures/env";
 import { apiFor, token } from "../j03/api";
-import { psql } from "../j02/helpers";
+import { psql, resetBudget } from "../j02/helpers";
 import { docker } from "./helpers";
 
 const APP_CFG = {
@@ -177,11 +177,13 @@ test.describe("t02 API : 409, 429 et charges limites", () => {
     expect(dup.body.detail).toContain(slug);
   });
 
-  test("429 : au-delà du budget @audit-flaky, la réponse porte Retry-After et un problem+json", async () => {
+  test("429 : au-delà du budget, la réponse porte Retry-After et un problem+json", async () => {
     // Budget « collections_empty » = 5 / 60 s par utilisateur ; un jeton jamais validé compte sur l'IP
     // (SEC-07) : une première requête le rattache à son utilisateur.
     const tok = await token("reader");
     await raw("GET", "/v1/me", { auth: `Bearer ${tok}` });
+    await freshRateWindow();
+    resetBudget("collections_empty");
     const seen: number[] = [];
     let last: Awaited<ReturnType<typeof raw>> | undefined;
     for (let i = 0; i < 7; i++) {

@@ -50,6 +50,14 @@ export const qk = {
   harvestSources: (...a: unknown[]) => ["harvest-sources", ...a] as const,
   myEntries: (...a: unknown[]) => ["my-entries", ...a] as const,
   mapDataVersion: (sourceId: string) => ["map-data-version", sourceId] as const,
+  /** Préfixe « datasource » : une écriture dans l'app périme aussi l'analyse (isSourceQuery). */
+  analysisSource: (sourceId: string, collectionId: string) =>
+    ["datasource", sourceId, "analysis", collectionId] as const,
+  analysisSourceRun: (sourceId: string, collectionId: string, run: unknown) =>
+    [...qk.analysisSource(sourceId, collectionId), run] as const,
+  analysisTools: () => ["analysis-tools"] as const,
+  analysisCollections: () => ["analysis-collections"] as const,
+  analysisRasters: () => ["analysis-rasters"] as const,
   attachments: (...a: unknown[]) => ["attachments", ...a] as const,
 } as const;
 

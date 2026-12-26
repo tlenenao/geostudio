@@ -101,3 +101,7 @@ def act_as(app, user: User) -> None:
     from app.auth.dependency import get_current_user
 
     app.dependency_overrides[get_current_user] = lambda: user
+
+
+def point_wkt(p) -> str:
+    return f"POINT({p[0]!r} {p[1]!r})"

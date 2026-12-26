@@ -76,6 +76,11 @@ export class ActionBus {
     }
   }
 
+  /** Un message part-il de cet événement ? Un widget peut taire une interface que rien n'écoute. */
+  isWired(widgetId: string, event: string): boolean {
+    return this.wiring.has(`${widgetId} ${event}`);
+  }
+
   // Keeps the vars/user available to a message's `when` condition current.
   // Called by AppRenderer (Task 3) whenever live variables or the
   // authenticated user change.

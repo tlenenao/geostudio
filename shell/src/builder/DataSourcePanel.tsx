@@ -4,6 +4,7 @@ import type { DataRecord, DataSource } from "../api/types";
 import type { BucketGranularity } from "../lib/comparisonWindow";
 import { t } from "../i18n";
 import { ANALYTICS_AGGREGATES, aggregateNeedsP, DEFAULT_PERCENTILE } from "./aggregates";
+import { AnalysisSourceFields, withSourceType } from "./AnalysisSourceFields";
 import { PercentileInput } from "./PercentileInput";
 import { Button } from "../ui/kit/Button";
 import { useDatasetConfig } from "../api/hooks";
@@ -181,11 +182,15 @@ export function DataSourcePanel({
                 aria-label={t("dataSourcePanel.typeAria", { id: s.id })}
                 className="text-xs"
                 value={s.type}
-                onChange={(e) => patch(s.id, { type: e.target.value as DataSource["type"] })}
+                onChange={(e) => {
+                  const next = withSourceType(s, e.target.value as DataSource["type"], sources);
+                  onChange(sources.map((x) => (x.id === s.id ? next : x)));
+                }}
               >
                 <option value="features">{t("dataSourcePanel.typeFeaturesOption")}</option>
                 <option value="statistics">{t("dataSourcePanel.typeStatisticsOption")}</option>
                 <option value="static">{t("dataSourcePanel.typeStaticOption")}</option>
+                <option value="analysis">{t("dataSourcePanel.typeAnalysisOption")}</option>
               </NativeSelect>
               <button
                 type="button"
@@ -203,6 +208,14 @@ export function DataSourcePanel({
                 className="mt-1 text-xs"
                 value={s.layer}
                 onChange={(e) => patch(s.id, { layer: e.target.value })}
+              />
+            )}
+            {s.type === "analysis" && (
+              <AnalysisSourceFields
+                source={s}
+                sources={sources}
+                sourceLabel={sourceLabel}
+                onChange={(analysis) => patch(s.id, { analysis })}
               />
             )}
             {s.type !== "static" && (
@@ -223,7 +236,7 @@ export function DataSourcePanel({
                 }
               >
                 <option value="">{t("dataSourcePanel.refreshNever")}</option>
-                {s.service === "core" && (
+                {s.service === "core" && s.type !== "analysis" && (
                   // Z07 / ADR 0026 : flux SSE des versions de la collection du cœur.
                   <option value="live">{t("dataSourcePanel.refreshLive")}</option>
                 )}

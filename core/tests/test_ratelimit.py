@@ -151,6 +151,7 @@ def test_route_group_budgets_pipeline_ddl_and_previews():
     assert rg("/v1/pipelines/target-collection", "POST", _EXPORT_PATH_RE) == "collections_empty"
     assert rg("/v1/pipelines/preview", "POST", _EXPORT_PATH_RE) == "analytics"
     assert rg("/v1/pipelines/p1/preview", "POST", _EXPORT_PATH_RE) == "analytics"
+    assert rg("/v1/collections/c1/analysis", "POST", _EXPORT_PATH_RE) == "analytics"
     assert rg("/v1/pipelines/p1/runs", "POST", _EXPORT_PATH_RE) is None
 
 

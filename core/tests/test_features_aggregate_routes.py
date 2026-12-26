@@ -189,7 +189,7 @@ def test_aggregate_saturated_tenant_gets_429_with_retry_after(env, monkeypatch):
     monkeypatch.setattr(agg, "_TENANT_SLOTS", 1)
     monkeypatch.setattr(agg, "_SLOT_WAIT_SECONDS", 0.05)
     monkeypatch.setattr(agg, "_slots", {})
-    with agg._tenant_slot(tenant_id):  # le seul créneau est pris
+    with agg.tenant_slot(tenant_id):  # le seul créneau est pris
         response = client.post(
             f"/v1/collections/{col['id']}/aggregate",
             json={"groupBy": "region", "agg": "count"},

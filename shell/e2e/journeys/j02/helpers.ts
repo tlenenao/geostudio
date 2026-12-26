@@ -5,7 +5,7 @@ export function psql(sql: string): string {
     "docker",
     [
       "exec",
-      "geostudio-postgis-1",
+      process.env.AUDIT_POSTGIS_CONTAINER ?? "geostudio-postgis-1",
       "psql",
       "-U",
       "gis",

@@ -2,7 +2,13 @@
 // D13 : le widget carte référence un item `map` (props.mapItemId). Les réglages inline
 // (fond, terrain, vue, couches) ne sont plus produits par le builder ; ils restent lus pour
 // une config importée ou écrite par un agent avant conversion (cf. migration 0251).
-import type { MapConfig, MapLayer, MapTerrainConfig, WidgetItem } from "../../api/types";
+import type {
+  DataRecord,
+  MapConfig,
+  MapLayer,
+  MapTerrainConfig,
+  WidgetItem,
+} from "../../api/types";
 
 // Même liste que `INLINE_MAP_KEYS` de core/app/configs/map_widgets.py.
 export const INLINE_MAP_KEYS = [
@@ -78,4 +84,25 @@ export function mapItemIdsOf(node: unknown, found: string[] = []): string[] {
     Object.values(obj).forEach((child) => mapItemIdsOf(child, found));
   }
   return found;
+}
+
+/** Clés primaires texte : MapLibre ne garde qu'un identifiant numérique (`01001` devient 1001), donc
+ *  la couche se nourrit des enregistrements déjà chargés, clé brute en attribut. `null` pour des
+ *  clés numériques : la carte lit alors l'adresse. */
+export function textKeyedData(
+  records: DataRecord[] | undefined,
+  pkColumn: string | undefined,
+): GeoJSON.FeatureCollection | null {
+  if (!pkColumn || !records?.some((r) => String(Number(r.id)) !== String(r.id))) return null;
+  return {
+    type: "FeatureCollection",
+    features: records
+      .filter((r) => r.geometry)
+      .map((r) => ({
+        type: "Feature",
+        id: r.id,
+        properties: { ...r.properties, [pkColumn]: r.id },
+        geometry: r.geometry as GeoJSON.Geometry,
+      })),
+  };
 }

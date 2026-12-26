@@ -57,6 +57,7 @@ CASES = [
     ("transform.sampler", {"mode": "random", "value": 10, "seed": 7}, False),
     ("transform.mergeChildren", {"parentOn": "id", "childOn": "zid", "childrenColumn": "k"}, True),
     ("transform.resolveOverlaps", {}, True),
+    ("transform.nearest", {"count": 2, "maxDistance": 3000}, True),
 ]
 
 
@@ -534,7 +535,10 @@ _OUT_CASES = [
     ("transform.spatialJoin", {"predicate": "dwithin", "distance": 500, "match": m, "how": h}, True)
     for m in ("first", "all")
     for h in ("left", "inner")
-] + [("transform.neighborFinder", {"count": 2, "unit": "native"}, False)]  # fmt: skip
+] + [
+    ("transform.neighborFinder", {"count": 2, "unit": "native"}, False),
+    ("transform.nearest", {"count": 2}, True),
+]  # fmt: skip
 
 
 @pytest.mark.parametrize(

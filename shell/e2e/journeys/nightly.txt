@@ -18,6 +18,7 @@ e2e/journeys/j04/form-map.spec.ts
 e2e/journeys/j04/wiring-ui.spec.ts
 e2e/journeys/j04/rights-history.spec.ts
 e2e/journeys/j05/aggregate-api.spec.ts
+e2e/journeys/j05/analysis-map.spec.ts
 e2e/journeys/j05/sql-api.spec.ts
 e2e/journeys/j05/sqllab-ui.spec.ts
 e2e/journeys/j05b/context.spec.ts

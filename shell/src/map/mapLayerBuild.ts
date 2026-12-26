@@ -344,7 +344,7 @@ export function addDotLayer(
 
 export function makeFeatureClickHandler(
   pkColumn: string | undefined,
-  onFeatureClick: (record: DataRecord) => void,
+  onFeatureClick: (record: DataRecord, opts: { additive: boolean }) => void,
   // Toujours appelé : c'est `handlePopup` (côté React, qui relit la config à
   // chaque rendu) qui décide si la couche a encore un popup — le handler ne
   // capture donc plus `layer.popup`, et une modification du popup n'oblige
@@ -359,20 +359,19 @@ export function makeFeatureClickHandler(
     const f = e.features?.[0];
     if (!f) return;
     const properties = (f.properties ?? {}) as Record<string, unknown>;
-    // `f.id` (id de feature top-level MapLibre) prime sur properties[pkColumn] :
-    // ST_AsMVT retire la colonne PK des attributs quand elle est entière
-    // (feature_id_name, cf. core/app/features/tiles.py::mvt_feature_id_column)
-    // — elle n'existe alors QUE dans f.id, jamais dans properties (chantier
-    // 4.12, Tâche 20). properties[pkColumn] reste le repli pour une PK non
-    // entière ou une couche `feature` (GeoJSON, jamais de feature_id MVT).
-    const fallback = pkColumn ? properties[pkColumn] : undefined;
-    const id = (f.id ?? fallback) as string | number | undefined;
+    // properties[pkColumn] prime : l'id MapLibre est un nombre, une clé texte y serait altérée
+    // (`01001` → 1001). `f.id` sert quand la clé est absente des attributs : ST_AsMVT en retire
+    // une PK entière (feature_id_name, core/app/features/tiles.py::mvt_feature_id_column).
+    const key = pkColumn ? properties[pkColumn] : undefined;
+    const id = (key ?? f.id) as string | number | undefined;
     // Le popup s'ouvre même sans identité utilisable : les attributs sont là,
     // c'est la seule chose dont il a besoin — mais on transmet quand même
     // l'id résolu, dont dépend maintenant aussi le popup (pièces jointes).
-    onPopup(properties, e.lngLat, id);
+    // Maj+clic compose une sélection : pas de popup à chaque ajout.
+    const additive = Boolean(e.originalEvent?.shiftKey);
+    if (!additive) onPopup(properties, e.lngLat, id);
     if (id == null) return;
-    onFeatureClick({ id, properties, geometry: f.geometry });
+    onFeatureClick({ id, properties, geometry: f.geometry }, { additive });
   };
 }
 

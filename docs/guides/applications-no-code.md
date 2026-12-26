@@ -38,6 +38,26 @@ grille responsive (réglage par point de rupture).
   datasets liés (lien spatial ou clé).
 - **Thèmes**, annuler/rétablir (50 niveaux), historique de versions.
 
+## Analyser depuis la carte
+
+Le modèle « Analyse sur carte » relie une carte et un widget Analyse. Choisissez une ou plusieurs entités (clic,
+Maj+clic, « Sélectionner une zone », ou les cases de « Entités de la vue » au clavier), puis un outil : l'aperçu se
+calcule sur le serveur et s'affiche sur la carte avec sa légende. « Enregistrer en collection » le conserve.
+
+Outils ajoutés pour la carte : plus proche équipement, densité par hexagones et regroupement de points.
+
+Une collection qui vient d'être créée ou remplie n'est analysable qu'après une trentaine de secondes : le widget invite
+alors à réessayer.
+
+Une source de données de type « Analyse » applique un outil à une autre source `features` de l'app et se recalcule
+quand les filtres de celle-ci changent. Une carte, un tableau ou un graphique s'y branche comme à toute source.
+
+- **Filtre** : visez un widget relié à la source d'entrée ; un filtre posé sur l'analyse elle-même est sans effet.
+- **Connexion requise** : un visiteur anonyme voit une invitation à se connecter. Une app exportée ne calcule pas
+  l'analyse.
+- **Limites** : 1 000 entités sélectionnées ; 5 000 entités affichées ; l'aperçu d'isochrones traite les 5 premières
+  entités ; le regroupement refuse une emprise de plus de 1 000 km de rayon.
+
 ## Prévisualiser, publier, exporter
 
 - **Aperçu** : même rendu que l'exécution, sans enregistrer.

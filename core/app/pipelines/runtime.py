@@ -33,6 +33,7 @@ global se résout dans le module où la fonction est définie."""
 
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -69,6 +70,7 @@ from app.pipelines import compiler, connector_runtime
 from app.pipelines.checkpoints import Checkpoint
 from app.pipelines.collection_writer import write_rows
 from app.pipelines.errors import (  # noqa: F401 (réexportés pour compatibilité)
+    CollectionNotReplicatedError,
     PipelineCancelledError,
     PipelineRuntimeError,
     PipelineTerminatedError,
@@ -318,7 +320,7 @@ def _materialize_reader_once(
     # qu'une vue dont le schéma serait un mensonge (même choix que
     # sql_sandbox, qui lève SqlSandboxError dans exactement ce cas).
     if not _has_any_file(conn, base_uri, tenant_id, collection_id):
-        raise PipelineRuntimeError(f"collection '{collection_id}' has no data yet")
+        raise CollectionNotReplicatedError(f"collection '{collection_id}' has no data yet")
     geom_col = table_info.geometry_column
     # Liste explicite (pk + colonnes déclarées + géométrie renommée), jamais
     # "SELECT *" : "live" porte aussi les colonnes de plomberie du CDC
@@ -1327,6 +1329,7 @@ def run_pipeline(
     run_id: str | None = None,
     reader_state: ReaderState | None = None,
     checkpoint: Checkpoint | None = None,
+    max_seconds: float | None = None,
 ) -> list[NodeStat]:
     # Import local, même rationale que dans _prepare() : voir registries.py
     # pour le raisonnement complet sur pourquoi cet import doit rester
@@ -1344,7 +1347,9 @@ def run_pipeline(
     published_token = raster_publish.RUN_PUBLISHED_KEYS.set(published)
     lake_reads: dict[str, dict[str, Any]] = {}
     try:
-        with _RunGuard(conn, should_cancel, _run_timeout_s()) as guard:
+        with _RunGuard(
+            conn, should_cancel, min(max_seconds or math.inf, _run_timeout_s())
+        ) as guard:
             check_token = RUN_CHECK.set(guard.check)
             lake_wait_token = RUN_LAKE_WAIT.set({})
             try:

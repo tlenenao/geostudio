@@ -12,6 +12,8 @@ export function derivePatch(
   source: DataSource,
   ctx: AnalyticsContextState,
   datasets: Record<string, DatasetConfig>,
+  // Une analyse nourrie par `source` suit aussi l'entité choisie sur la carte de `source`.
+  includeOwn = false,
 ): Record<string, unknown> {
   if (!source.datasetId) return {};
   const dataset = datasets[source.datasetId];
@@ -32,7 +34,8 @@ export function derivePatch(
   // distincts, OU intra-champ (valeurs d'un même widget) ; deux widgets sur le même champ :
   // la dernière entrée gagne (limite documentée).
   for (const entry of Object.values(ctx.crossFilter[source.datasetId] ?? {})) {
-    if (entry.originSourceId !== source.id) applyCrossFilterValue(patch, entry.field, entry.value);
+    if (includeOwn || entry.originSourceId !== source.id)
+      applyCrossFilterValue(patch, entry.field, entry.value);
   }
 
   // SP-14n — cross-filter inter-datasets : pour chaque AUTRE dataset avec un

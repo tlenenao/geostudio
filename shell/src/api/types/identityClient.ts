@@ -107,7 +107,11 @@ export interface IdentityClient {
   computeRoute(points: RoutePoint[], costing?: RouteCosting): Promise<RouteResult>;
   // ARC-25 : widget « Analyse ».
   listAnalysisTools(): Promise<AnalysisTool[]>;
-  runAnalysis(collectionId: string, body: AnalysisRequest): Promise<AnalysisResult>;
+  runAnalysis(
+    collectionId: string,
+    body: AnalysisRequest,
+    signal?: AbortSignal,
+  ): Promise<AnalysisResult>;
   getInstanceInfo(): Promise<InstanceInfo>;
   getWidgetManifests?(): Promise<Record<string, components["schemas"]["ComponentManifest"]>>;
   getQuotaUsage(): Promise<QuotaUsage>;

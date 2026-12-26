@@ -48,6 +48,7 @@ function decide(
   if (pages.length > 1 || config.navigationMode === "story") return "react";
   if (config.variables?.length || config.messages?.length || config.interactions === "auto")
     return "react";
+  if (config.dataSources.some((s) => s.type === "analysis")) return "react"; // lue par DataContext
   const items = pages[0]?.layout.items ?? config.layout.items;
   for (const item of items) {
     const manifest = DOM_MANIFESTS[item.widget];

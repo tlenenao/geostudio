@@ -73,6 +73,13 @@ def validate_extension_permissions(
             source = data_sources_by_id.get(value)
             if source is not None and source.type == "static":
                 continue
+            # Une analyse rend des champs de son entrée ET de son second jeu : les deux comptent.
+            other = None
+            if source is not None and source.analysis is not None:
+                other = source.analysis.otherCollectionId
+                source = data_sources_by_id.get(source.analysis.inputSourceId)
             collection = _source_collection(session, source) if source is not None else None
             if collection is None or collection not in allowed:
                 raise ExtensionPermissionError(node["widget"], prop_name, collection or value)
+            if other and other not in allowed:
+                raise ExtensionPermissionError(node["widget"], prop_name, other)

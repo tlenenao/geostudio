@@ -5,6 +5,9 @@
 export const ANALYTICS_TIMEOUT_MS = 65_000;
 /** Aperçu de pipeline : CORE_PIPELINES_PREVIEW_TIMEOUT_S (30 s). */
 export const PIPELINE_PREVIEW_TIMEOUT_MS = 35_000;
+/** Analyse enregistrée en collection : COLLECTION_TIMEOUT_S (core/app/pipelines/analysis.py), plus
+ *  l'attente d'un créneau (10 s). Coupée avant, un second clic créerait la collection en double. */
+export const ANALYSIS_COLLECTION_TIMEOUT_MS = 315_000;
 /** Calcul zonal : 20 s côté cœur (core/app/raster/zonal.py). */
 export const ZONAL_TIMEOUT_MS = 25_000;
 /** Import de référentiel : téléchargement amont 30 s (core/app/referentiels/service.py). */

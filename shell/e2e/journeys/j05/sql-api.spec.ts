@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
 import { expect, test } from "@playwright/test";
 import { aggregate, apiFor, sql, type Api } from "./helpers";
+import { freshRateWindow } from "../_fixtures/env";
 import { resetBudget } from "../j02/helpers";
 import { getSeed, type Seed } from "./seed";
 
@@ -136,6 +137,7 @@ test.describe("j05 SQL Lab — API", () => {
       headers: { authorization: `Bearer ${tok}` },
     });
     const statuses: number[] = [];
+    await freshRateWindow();
     for (let i = 0; i < 11; i++) {
       last = await fetch(url, {
         method: "POST",

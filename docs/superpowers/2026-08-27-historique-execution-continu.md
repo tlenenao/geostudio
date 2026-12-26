@@ -9133,3 +9133,17 @@ Plan `docs/superpowers/plans/2026-12-24-chemin-vers-la-1-0.md` (phase 1), direct
 - **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
 - **Reste ouvert** : décisions REV-601 (budget des tuiles denses) et REV-602 (budget LCP d'une app publiée) ; banc
   agentique vide tant que ses secrets manquent ; `cold-install` ne peut être vert qu'après la prochaine publication.
+
+## 2026-12-25 — Analyse spatiale liée à la carte
+
+Spec `docs/superpowers/specs/2026-12-25-analyse-spatiale-carte-design.md`, plan
+`docs/superpowers/plans/2026-12-25-analyse-spatiale-carte.md`, branche à part (cœur et shell en parallèle).
+
+- **Livré** : filtres, emprise et géométrie sur l'entrée d'une analyse ; outils `nearest`, `density`, `cluster` ;
+  sélection multiple sur la carte ; aperçu automatique et légende ; source `analysis` ; modèle « Analyse sur carte ».
+- **Trouvé en revue** : aperçu d'isochrones dit tronqué alors que la sélection tenait dans le plafond ; sélection de
+  1 000 identifiants refusée par la borne commune de 4 096 caractères par chaîne.
+- **Écarts assumés** : l'éditeur prévient d'une source d'entrée supprimée, le cœur refuse l'enregistrement (422) ; un
+  filtre visant l'analyse elle-même est ignoré ; pas de calcul dans une app exportée.
+- **Non couvert en E2E** : le visiteur anonyme (l'authentification simulée fournit toujours un jeton), testé en unitaire.
+- **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.

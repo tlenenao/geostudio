@@ -7,6 +7,7 @@ import {
   inlineMapConfig,
   legendLayersOf,
   mapItemIdsOf,
+  textKeyedData,
 } from "./mapWidgetConfig";
 
 const vector = (id: string, collectionId: string): MapLayer =>
@@ -60,4 +61,23 @@ test("mapItemIdsOf suit pages et widgets imbriqués, sans doublon", () => {
     pages: [{ layout: { items: [map("c", "m1"), map("d", ""), map("e", 3)] } }],
   };
   expect(mapItemIdsOf(config)).toEqual(["m1", "m2"]);
+});
+
+test("textKeyedData : clé texte portée en attribut, rien pour des clés numériques", () => {
+  const rec = (id: string | number) => ({
+    id,
+    properties: { nom: "x" },
+    geometry: { type: "Point", coordinates: [1, 2] },
+  });
+  expect(textKeyedData([rec(1), rec("2")], "gid")).toBeNull();
+  expect(textKeyedData([rec("01001")], undefined)).toBeNull();
+  const fc = textKeyedData([rec("01001"), { id: "2A004", properties: {} }], "insee");
+  expect(fc?.features).toEqual([
+    {
+      type: "Feature",
+      id: "01001",
+      properties: { nom: "x", insee: "01001" },
+      geometry: { type: "Point", coordinates: [1, 2] },
+    },
+  ]);
 });

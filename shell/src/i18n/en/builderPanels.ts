@@ -41,6 +41,16 @@ export const builderPanelsEn: Record<keyof typeof builderPanels, string> = {
   "dataSourcePanel.typeFeaturesOption": "Features",
   "dataSourcePanel.typeStatisticsOption": "Statistics",
   "dataSourcePanel.typeStaticOption": "Static",
+  "dataSourcePanel.typeAnalysisOption": "Analysis",
+  "dataSourcePanel.analysisInput": "Source to analyze",
+  "dataSourcePanel.analysisLabel": "Analysis: {tool}",
+  "dataSourcePanel.analysisOrphan":
+    'Choose a core source of type "Features": the app cannot be saved without it.',
+  "dataSourcePanel.analysisToolMissing": "Choose a tool: the app cannot be saved without it.",
+  "dataSourcePanel.analysisIncomplete":
+    "Required parameters are missing: the analysis cannot be computed.",
+  "dataSourcePanel.analysisLoginHint":
+    "Result shown to signed-in visitors only, even if the app is public.",
   "dataSourcePanel.typeAria": "Type of source {id}",
   "dataSourcePanel.removeSourceAria": "Remove {label}",
   "dataSourcePanel.collectionAria": "Collection of source {id}",
