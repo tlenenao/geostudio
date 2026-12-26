@@ -70,6 +70,7 @@ from app.pipelines import compiler, connector_runtime
 from app.pipelines.checkpoints import Checkpoint
 from app.pipelines.collection_writer import write_rows
 from app.pipelines.errors import (  # noqa: F401 (réexportés pour compatibilité)
+    CollectionNotReplicatedError,
     PipelineCancelledError,
     PipelineRuntimeError,
     PipelineTerminatedError,
@@ -319,7 +320,7 @@ def _materialize_reader_once(
     # qu'une vue dont le schéma serait un mensonge (même choix que
     # sql_sandbox, qui lève SqlSandboxError dans exactement ce cas).
     if not _has_any_file(conn, base_uri, tenant_id, collection_id):
-        raise PipelineRuntimeError(f"collection '{collection_id}' has no data yet")
+        raise CollectionNotReplicatedError(f"collection '{collection_id}' has no data yet")
     geom_col = table_info.geometry_column
     # Liste explicite (pk + colonnes déclarées + géométrie renommée), jamais
     # "SELECT *" : "live" porte aussi les colonnes de plomberie du CDC

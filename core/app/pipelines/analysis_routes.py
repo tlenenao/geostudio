@@ -26,7 +26,7 @@ from app.pipelines.analysis import (
     run_analysis,
     tool_catalog,
 )
-from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.errors import CollectionNotReplicatedError, PipelineRuntimeError
 from app.settings import get_settings
 from app.sharing.geo_limits import GeoLimits, refuse_if_geo_limited
 from app.users.models import User
@@ -86,5 +86,12 @@ def run_collection_analysis(
             )
     except AnalysisError as exc:
         raise _error("analysis", "invalid_analysis", str(exc)) from exc
+    except CollectionNotReplicatedError as exc:
+        raise _error(
+            "analysis",
+            "data_not_ready",
+            "Les données de cette collection ne sont pas encore prêtes pour l'analyse. Si elle "
+            "vient d'être créée ou remplie, réessayez dans une minute.",
+        ) from exc
     except PipelineRuntimeError as exc:
         raise _error("analysis", "analysis_failed", str(exc)) from exc

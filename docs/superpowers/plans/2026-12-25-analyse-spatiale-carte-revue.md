@@ -22,5 +22,6 @@ Aucun bloquant établi. À corriger avant la fusion dans `dev` (I1 à I6), le re
 - [x] **Trouvé ensuite** une sélection de plus de 4 096 caractères rendait `500` : `inline_where` revalidait les filtres avec la
   borne ordinaire des corps de requête.
 
-Reste aussi : suite complète du cœur avec couverture, bilan des fonctionnalités régénéré, export autoporté, suite Playwright complète
-rejouée, essai dans un navigateur sur une vraie installation.
+Clos le 2026-12-26 : suites et couverture rejouées en CI (`dev` 7e503ac0b), bilan régénéré, essai dans un navigateur sur une
+vraie pile OIDC. Cet essai a trouvé un message technique (« has no data yet ») sur une collection pas encore répliquée ;
+il est gardé par le parcours nocturne `shell/e2e/journeys/j05/analysis-map.spec.ts`.

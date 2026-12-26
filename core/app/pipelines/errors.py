@@ -30,3 +30,8 @@ class PipelineCancelledError(PipelineRuntimeError):
 class PipelineTerminatedError(PipelineRuntimeError):
     """Arrêt volontaire déclaré par l'auteur (`transform.terminator`) : échec définitif du
     run, jamais rejoué par la politique `retry` (déterministe sur les mêmes données)."""
+
+
+class CollectionNotReplicatedError(PipelineRuntimeError):
+    """Collection encore absente du lac : la réplication (CDC) dépose les premières lignes après
+    une trentaine de secondes. Transitoire pour une collection qui vient d'être créée."""

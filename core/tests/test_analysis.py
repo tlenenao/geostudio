@@ -447,6 +447,14 @@ def test_geo_limited_collection_is_refused_fail_closed(env):
     assert r.status_code in (403, 422) and r.status_code != 200
 
 
+def test_a_collection_not_replicated_yet_says_to_retry(env):
+    # Lac vide (pas de _seed) : l'état normal d'une collection créée il y a quelques secondes.
+    r = _post(env, {"tool": "centroid", "params": {}})
+    assert r.status_code == 422, r.text
+    error = r.json()["errors"][0]
+    assert error["code"] == "data_not_ready" and "réessayez" in error["message"]
+
+
 def test_unreadable_collection_is_404(env):
     _seed(env)
     _app, client, *_ = env
