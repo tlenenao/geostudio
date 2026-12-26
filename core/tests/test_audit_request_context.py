@@ -111,6 +111,40 @@ def test_erasing_the_account_erases_the_ip_but_keeps_the_trace(env):
         assert row.request_id == "r2"
 
 
+def test_erasing_oneself_leaves_no_ip_behind_even_on_the_erasure_row(env):
+    client, Session = env
+    client.post("/v1/me/sign-out")
+    res = client.post(
+        "/v1/compliance/users/me/erase",
+        json={"confirmUsername": "alice"},
+        headers={"X-Request-ID": "r3"},
+    )
+    assert res.status_code == 204, res.text
+    with Session() as s:
+        row = s.scalars(select(AuditLog).where(AuditLog.action == "user.erase")).one()
+        assert (row.request_id, row.ip) == ("r3", None)
+        assert [r.ip for r in s.scalars(select(AuditLog)) if r.ip is not None] == []
+
+
+def test_an_administrator_erasing_someone_else_keeps_their_own_ip(env, monkeypatch):
+    client, Session = env
+    monkeypatch.setattr("app.audit.writer.current_client_ip", lambda: "203.0.113.9")
+    with Session() as s:
+        user = s.scalar(select(User))
+        admin = get_or_create_user(
+            s,
+            tenant_id=user.tenant_id,
+            oidc_sub="sub-admin",
+            username="root",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        anonymize_user(s, tenant_id=user.tenant_id, user_id=user.id, actor_id=admin.id)
+        row = s.scalars(select(AuditLog).where(AuditLog.action == "user.erase")).one()
+        assert (row.actor_id, row.ip) == (admin.id, "203.0.113.9")
+
+
 def test_the_ip_is_the_one_rewritten_by_the_inner_proxy_middleware():
     """ProxyHeadersMiddleware est plus interne que RequestIdMiddleware : l'IP doit se lire à la
     demande, pas à l'entrée (sinon l'audit porterait l'IP du proxy)."""

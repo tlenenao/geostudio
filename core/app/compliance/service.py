@@ -118,4 +118,7 @@ def anonymize_user(
         object_type="user",
         object_id=user_id,
         payload={},
+        # Effacement de soi : l'IP serait celle de la personne effacée (#358). Un administrateur
+        # qui efface un autre compte garde la sienne : c'est l'acteur, tracé comme ailleurs.
+        record_ip=actor_id is not None and actor_id != user_id,
     )
