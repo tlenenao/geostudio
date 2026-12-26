@@ -120,6 +120,7 @@ test("clicking any mixed-geometry sub-layer reports the same feature, keyed by t
   });
   expect(onFeatureClick).toHaveBeenCalledWith(
     expect.objectContaining({ id: 7, properties: { nom: "Tulle" } }),
+    expect.anything(),
   );
 });
 
@@ -196,6 +197,7 @@ test("clicking a tiled feature reports it, like a geojson one", () => {
   });
   expect(onFeatureClick).toHaveBeenCalledWith(
     expect.objectContaining({ id: 7, properties: { nom: "Tulle" } }),
+    expect.anything(),
   );
 });
 
@@ -213,7 +215,10 @@ test("a tiled feature with a text primary key falls back to the pk property", ()
     features: [{ id: null, properties: { code: "19272", nom: "Tulle" } }],
     lngLat: { lng: 1, lat: 2 },
   });
-  expect(onFeatureClick).toHaveBeenCalledWith(expect.objectContaining({ id: "19272" }));
+  expect(onFeatureClick).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "19272" }),
+    expect.anything(),
+  );
 });
 
 test("the click handler of a removed tiled layer is detached", () => {

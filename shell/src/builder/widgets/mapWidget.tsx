@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { registerWidget } from "../registry";
 import { useBusAction } from "../ActionBusContext";
 import { useAnalyticsContext, useSetCrossFilter, useSetExtent } from "../AnalyticsContext";
@@ -14,9 +14,10 @@ import {
 } from "./mapSymbology";
 import type { LayerSymbology } from "./mapSymbology";
 import { MapSymbologyLegend } from "../../map/MapSymbologyLegend";
+import { resultFromPayload, resultLegend } from "./resultSymbology";
 import type { MapConfig, PopupConfig } from "../../api/types";
 import { useMapConfig } from "../../api/hooks";
-import { composeWidgetMapConfig, inlineMapConfig } from "./mapWidgetConfig";
+import { composeWidgetMapConfig, inlineMapConfig, textKeyedData } from "./mapWidgetConfig";
 import type { MapViewHandle } from "../../map/MapView";
 import { ExplorerMenu } from "./ExplorerMenu";
 import { defaultBasemapStyle } from "../../map/basemaps";
@@ -26,6 +27,7 @@ import { t } from "../../i18n";
 import { DataError } from "./DataError";
 import type { MapLayer } from "../../api/types";
 import { trackExportTask } from "../../shell/exportReady";
+import { capSelection } from "../../map/mapSelection";
 import { SampleBadge } from "./SampleBadge";
 import { useMapDataVersion } from "./useMapDataVersion";
 import "../../i18n/domains/widgets";
@@ -68,8 +70,8 @@ export function registerMapWidget(): void {
         default: "",
       },
     ],
-    events: ["extentChanged", "itemSelected"],
-    actions: ["flyTo", "highlight", "setBasemap"],
+    events: ["extentChanged", "itemSelected", "selectionChanged"],
+    actions: ["flyTo", "highlight", "setBasemap", "showResult", "clearResult"],
     // Panneau d'édition (symbologie, popups, couches) hors du chunk du runtime : ~200 Ko.
     PropsPanel: (p) => (
       <Suspense fallback={<LoadingState />}>
@@ -117,8 +119,25 @@ export function registerMapWidget(): void {
       useBusAction(ctx.bus, ctx.widgetId, "highlight", (payload) => {
         handle.current?.highlight(geometryFromPayload(payload));
       });
+      const [selectedIds, setSelectedIds] = useState<string[]>([]);
+      // Résultat temporaire (analyse, itinéraire), jamais écrit dans la config.
+      const [shownResult, setShownResult] = useState<ReturnType<typeof resultFromPayload>>(null);
+      useBusAction(ctx.bus, ctx.widgetId, "showResult", (payload) =>
+        setShownResult(resultFromPayload(payload)),
+      );
+      useBusAction(ctx.bus, ctx.widgetId, "clearResult", () => setShownResult(null));
       const url = ctx.data?.url;
+      // Source « Analyse » : couche locale, avec un id neuf à chaque résultat (cf. mapRelevantLayer).
+      const analysis = ctx.data?.analysis;
+      const analysisResult = useMemo(
+        () => (analysis ? resultFromPayload(analysis) : null),
+        [analysis],
+      );
       const records = ctx.data?.records;
+      const keyedData = useMemo(
+        () => textKeyedData(records, ctx.data?.pkColumn),
+        [records, ctx.data?.pkColumn],
+      );
       const dataSourceId = String(props.dataSourceId ?? "");
       // D13 : carte référencée (hooks avant tout retour anticipé).
       const mapItemId =
@@ -140,7 +159,7 @@ export function registerMapWidget(): void {
       useEffect(() => {
         if (authorSetView) return;
         if (!mapReady) return;
-        if (!url || !records || records.length === 0) return;
+        if ((!url && !analysis) || !records || records.length === 0) return;
         if (lastFittedDataSourceId.current === dataSourceId) return;
         const features: GeoJSON.Feature[] = records
           .filter((r) => r.geometry)
@@ -155,9 +174,10 @@ export function registerMapWidget(): void {
         if (!view) return;
         lastFittedDataSourceId.current = dataSourceId;
         view.fitBounds(bbox);
-      }, [url, records, mapReady, dataSourceId, authorSetView]);
+      }, [url, analysis, records, mapReady, dataSourceId, authorSetView]);
 
-      if (ctx.data?.error) return <DataError status={ctx.data.errorStatus} />;
+      if (ctx.data?.error)
+        return <DataError status={ctx.data.errorStatus} needsLogin={ctx.data.needsLogin} />;
 
       const symbology = props.symbology as LayerSymbology | undefined;
       const geometryKind = detectGeometryKind(ctx.data?.records?.[0]?.geometry);
@@ -180,20 +200,47 @@ export function registerMapWidget(): void {
         paintExtrasOf(symbology, stroke),
       );
 
-      const overlay: MapLayer | null = url
-        ? ({
-            id: `ds-${String(props.dataSourceId)}`,
-            title: t("widgetMap.layerTitle"),
-            visible: true,
-            kind: "feature" as const,
-            url,
-            renderAs,
-            ...(symbology ? { symbology } : {}),
-            popup: props.popup as PopupConfig | undefined,
-            collectionId: ctx.data?.collectionId,
-            pkColumn: ctx.data?.pkColumn,
-          } as MapLayer)
-        : null;
+      const overlay: MapLayer | null = analysisResult
+        ? { ...analysisResult.layer, popup: props.popup as PopupConfig | undefined }
+        : url
+          ? ({
+              id: `ds-${String(props.dataSourceId)}`,
+              title: t("widgetMap.layerTitle"),
+              visible: true,
+              kind: "feature" as const,
+              url,
+              ...(keyedData ? { data: keyedData } : {}),
+              renderAs,
+              ...(symbology ? { symbology } : {}),
+              popup: props.popup as PopupConfig | undefined,
+              collectionId: ctx.data?.collectionId,
+              pkColumn: ctx.data?.pkColumn,
+            } as MapLayer)
+          : null;
+      const results = [shownResult, analysisResult].filter((r) => r !== null);
+      const { collectionId, pkColumn } = ctx.data ?? {};
+      // Sans destinataire, ni bouton ni geste de sélection : la carte reste celle d'avant. Câblage
+      // posé dans un effet de l'app, donc connu au rendu qui suit `mapReady`.
+      const selectable = ctx.bus?.isWired(ctx.widgetId ?? "", "selectionChanged");
+      const selection =
+        overlay && collectionId && pkColumn && ctx.mode !== "edit" && selectable
+          ? {
+              layerId: overlay.id,
+              pkColumn,
+              ids: selectedIds,
+              onChange: (next: string[]) => {
+                const { ids, truncated } = capSelection(next);
+                setSelectedIds(ids);
+                ctx.bus?.emit(ctx.widgetId ?? "", "selectionChanged", {
+                  collectionId,
+                  pkColumn,
+                  ids,
+                  count: ids.length,
+                  truncated,
+                });
+              },
+            }
+          : undefined;
       if (mapItemId && mapItem.isError) {
         return (
           <p role="alert" className="text-xs text-danger">
@@ -241,6 +288,8 @@ export function registerMapWidget(): void {
                 ctx: analyticsCtx,
               }}
               themeColors={ctx.theme?.colors}
+              selection={selection}
+              resultLayer={shownResult?.layer}
               interactiveTools={ctx.mode !== "edit"}
               // F07 : sur écran tactile, la carte d'un tableau de bord ne capture plus le défilement.
               cooperativeGestures={ctx.mode !== "edit" && coarsePointer()}
@@ -253,10 +302,10 @@ export function registerMapWidget(): void {
                 ctx.bus?.emit(ctx.widgetId ?? "", "extentChanged", v);
                 setExtent(v.bbox);
               }}
-              onFeatureClick={(record) => {
+              onFeatureClick={(record, { additive }) => {
+                if (additive) return; // compose la sélection, sans changer l'entité courante
                 ctx.bus?.emit(ctx.widgetId ?? "", "itemSelected", record);
                 const datasetId = ctx.data?.datasetId;
-                const pkColumn = ctx.data?.pkColumn;
                 if (datasetId && pkColumn)
                   setCrossFilter(
                     datasetId,
@@ -268,7 +317,23 @@ export function registerMapWidget(): void {
               }}
             />
           </Suspense>
-          {legend && <MapSymbologyLegend legend={legend} />}
+          {results.length > 0 ? (
+            <div className="absolute bottom-2 right-2 z-10 flex flex-col items-end gap-2">
+              {results.map((r) => (
+                <Fragment key={r.layer.id}>
+                  <MapSymbologyLegend {...resultLegend(r)} variant="static" />
+                  {r.notice && (
+                    <p className="rounded-md bg-surface/90 p-2 text-xs text-ink shadow">
+                      {r.notice}
+                    </p>
+                  )}
+                </Fragment>
+              ))}
+              {legend && !analysisResult && <MapSymbologyLegend legend={legend} variant="static" />}
+            </div>
+          ) : (
+            legend && <MapSymbologyLegend legend={legend} />
+          )}
           {ctx.data && url && (
             <div className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-surface/90 px-1">
               <SampleBadge data={ctx.data} />

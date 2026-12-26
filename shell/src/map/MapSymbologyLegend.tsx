@@ -21,8 +21,11 @@ import "../i18n/domains/widgets";
 export function MapSymbologyLegend({
   legend,
   variant = "floating",
+  hidden = 0,
 }: {
   legend: LegendSpec;
+  /** Catégories omises faute de place. */
+  hidden?: number;
   variant?: "floating" | "static";
 }) {
   return (
@@ -44,6 +47,7 @@ export function MapSymbologyLegend({
               {e.value}
             </li>
           ))}
+          {hidden > 0 && <li>{t("widgetMap.moreCategories", { count: hidden })}</li>}
         </ul>
       )}
       {legend.color?.kind === "classed" && (

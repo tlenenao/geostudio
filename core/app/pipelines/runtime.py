@@ -33,6 +33,7 @@ global se résout dans le module où la fonction est définie."""
 
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -1327,6 +1328,7 @@ def run_pipeline(
     run_id: str | None = None,
     reader_state: ReaderState | None = None,
     checkpoint: Checkpoint | None = None,
+    max_seconds: float | None = None,
 ) -> list[NodeStat]:
     # Import local, même rationale que dans _prepare() : voir registries.py
     # pour le raisonnement complet sur pourquoi cet import doit rester
@@ -1344,7 +1346,9 @@ def run_pipeline(
     published_token = raster_publish.RUN_PUBLISHED_KEYS.set(published)
     lake_reads: dict[str, dict[str, Any]] = {}
     try:
-        with _RunGuard(conn, should_cancel, _run_timeout_s()) as guard:
+        with _RunGuard(
+            conn, should_cancel, min(max_seconds or math.inf, _run_timeout_s())
+        ) as guard:
             check_token = RUN_CHECK.set(guard.check)
             lake_wait_token = RUN_LAKE_WAIT.set({})
             try:

@@ -41,10 +41,25 @@ export function useLayerDataVersion(
     for (const l of layersRef.current) {
       const source = map.getSource(l.id);
       if (!source) continue;
-      if (l.kind === "feature") void (source as maplibregl.GeoJSONSource).setData(l.url);
+      if (l.kind === "feature") void (source as maplibregl.GeoJSONSource).setData(l.data ?? l.url);
       else if (l.kind === "vector" && fromCollection(l.tilesUrl))
         (source as maplibregl.VectorTileSource).setTiles([l.tilesUrl]);
     }
     if (layersRef.current.some((l) => l.kind === "deck")) syncDeck(map);
   }, [mapRef, layersRef, version, syncDeck]);
+}
+
+/** Couche locale dont les données changent sous le même id : `data` est hors de `layersKey`
+ *  (`mapRelevantLayer`), la source est donc mise à jour en place. */
+export function useLocalLayerData(mapRef: RefObject<maplibregl.Map | null>, layers: Layers): void {
+  const seen = useRef(new Map<string, unknown>());
+  useEffect(() => {
+    for (const l of layers) {
+      if (l.kind !== "feature") continue;
+      const changed = seen.current.has(l.id) && seen.current.get(l.id) !== l.data;
+      seen.current.set(l.id, l.data);
+      const source = changed ? mapRef.current?.getSource(l.id) : undefined;
+      if (source) void (source as maplibregl.GeoJSONSource).setData(l.data ?? l.url);
+    }
+  }, [mapRef, layers]);
 }

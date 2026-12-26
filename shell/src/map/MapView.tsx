@@ -12,26 +12,23 @@ import {
 } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { FilterSpecification } from "maplibre-gl";
-import {
-  BLANK_BACKGROUND_ID,
-  BLANK_BASEMAP,
-  blankBackgroundColor,
-  resolveBasemapStyle,
-} from "./basemaps";
+import { resolveBasemapStyle } from "./basemaps";
 import type { MapboxOverlay } from "@deck.gl/mapbox";
-import type { DataRecord, MapConfig, ThemeColors } from "../api/types";
+import type { DataRecord, MapConfig, MapLayer, ThemeColors } from "../api/types";
 import { MapLegend } from "./MapLegend";
 import { MapPopup } from "./MapPopup";
 import { useMapPopup } from "./useMapPopup";
 import type { ExprContext } from "../builder/expr";
-import { useLayerDataVersion, withDataVersion } from "./useLayerDataVersion";
+import { useLayerDataVersion, useLocalLayerData, withDataVersion } from "./useLayerDataVersion";
 import { resolvePopupContent } from "./popupContent";
 import { clearViewport, publishViewport } from "./viewportTiles";
 import { t } from "../i18n";
 import { isHostedCollectionUrl, isHostedRasterUrl, isHostedTerrainUrl } from "./hostedCoreUrl";
-import { MapTopLeftTools, mapLibreLocale } from "./MapTopLeftTools";
-import { aggregateDefaultColor, HIGHLIGHT_ID, highlightColor } from "./mapLayerBuild";
-import { onThemeChange } from "../lib/theme";
+import { MapTopLeftTools, mapLibreLocale, type ActiveMapTool } from "./MapTopLeftTools";
+import type { FeatureClickOptions, MapSelection } from "./mapSelection";
+import { useMapOverlays } from "./useMapOverlays";
+import { useMapThemeSync } from "./useMapThemeSync";
+import { HIGHLIGHT_ID, highlightColor } from "./mapLayerBuild";
 import { applyLayers, loadIconImages } from "./mapApplyLayers";
 import { applyTimeFilters, refreshLabelSources, mapRelevantLayer } from "./mapRefreshSources";
 import { tilesetKey, releaseLumaCanvasObserver, applyTerrain, needsDeck } from "./mapDeckTerrain";
@@ -70,7 +67,11 @@ export const MapView = forwardRef<
       pitch: number;
       bearing: number;
     }) => void;
-    onFeatureClick?: (record: DataRecord) => void;
+    onFeatureClick?: (record: DataRecord, opts: FeatureClickOptions) => void;
+    // Sélection multiple (clic, Maj+clic, rectangle, liste) sur une couche ; état tenu par l'hôte.
+    selection?: MapSelection;
+    // Couche temporaire au-dessus des autres (résultat d'analyse), hors de `config`.
+    resultLayer?: MapLayer;
     // Fired once the map has settled after its first load (MapLibre "idle":
     // no pending tiles/style/sprite loads) *and* every visible tiles3d layer's
     // root tileset has loaded — the real "ready to capture" signal for
@@ -138,6 +139,8 @@ export const MapView = forwardRef<
     hideLegend,
     themeColors,
     interactiveTools,
+    selection,
+    resultLayer,
     getAuthToken,
     getCoreUrl,
     getShareLinkToken,
@@ -215,7 +218,7 @@ export const MapView = forwardRef<
   // handler de clic par couche, et la popup (z-20, MapPopup.tsx:34) recouvre la
   // barre d'outils (z-10) et le texte même que les preuves E2E 4.5 de Task 20
   // asserteront. Constat I16.
-  const [toolsActive, setToolsActive] = useState(false);
+  const [activeTool, setActiveTool] = useState<ActiveMapTool>(null);
   // Keep the latest callback/layers reachable from the mount-time closures so
   // the async "load" and "moveend" handlers never read stale values.
   const onViewChangeRef = useRef(onViewChange);
@@ -250,19 +253,13 @@ export const MapView = forwardRef<
   }, [getShareLinkToken]);
   useEffect(() => {
     loadCustomIconRef.current = loadCustomIcon;
-  }, [loadCustomIcon]);
-  useEffect(() => {
     themeColorsRef.current = themeColors;
-  }, [themeColors]);
-  useEffect(() => {
     layersRef.current = withDataVersion(config.layers, dataVersion);
   });
   const timeRangeRef = useRef(timeRange);
   const timeBaseFiltersRef = useRef<Map<string, FilterSpecification | undefined>>(new Map());
   useEffect(() => {
     timeRangeRef.current = timeRange;
-  });
-  useEffect(() => {
     terrainRef.current = config.terrain;
   });
 
@@ -320,6 +317,18 @@ export const MapView = forwardRef<
     [handleTilesetLoad],
   );
 
+  const { handleFeatureClick, applyOverlays, highlightSelection, releaseSelection } =
+    useMapOverlays({
+      mapRef,
+      styleLoadedRef,
+      layersRef,
+      selection,
+      resultLayer,
+      themeColorsRef,
+      activeTool,
+      onFeatureClickRef,
+    });
+
   // Un seul clic ouvre au plus un popup : une deuxième entité cliquée
   // remplace l'état plutôt que de l'empiler (setPopup, pas un tableau).
   // La porte « cette couche a-t-elle un popup ? » est ICI et pas dans le
@@ -341,11 +350,9 @@ export const MapView = forwardRef<
       // `/sites/{slug}` construit toujours `kind: "feature"`, jamais
       // `vector` — les deux champs y sont optionnels et absents pour une
       // couche GeoJSON externe pure, qui reste donc sans pièces jointes).
-      // `featureId` (résolu en amont par makeFeatureClickHandler — Tâche 20)
-      // prime sur properties[pkColumn] : ST_AsMVT retire la colonne PK des
-      // attributs quand elle est entière, elle n'existe alors que dans
-      // f.id (cf. core/app/features/tiles.py::mvt_feature_id_column).
-      const pkValue = featureId ?? (layer.pkColumn ? properties[layer.pkColumn] : undefined);
+      // properties[pkColumn] prime, même règle que makeFeatureClickHandler ; la liste des
+      // entités transmet, elle, l'id MapLibre brut (altéré pour une clé texte).
+      const pkValue = (layer.pkColumn ? properties[layer.pkColumn] : undefined) ?? featureId;
       const fid =
         (layer.kind === "vector" || layer.kind === "feature") && layer.pkColumn && pkValue != null
           ? String(pkValue)
@@ -411,10 +418,11 @@ export const MapView = forwardRef<
         appliedRef.current,
         clickHandlersRef.current,
         lastLabelPayloadsRef.current,
-        (r) => onFeatureClickRef.current?.(r),
+        handleFeatureClick,
         handlePopup,
         themeColorsRef.current,
       );
+      applyOverlays(map);
       void loadIconImages(map, iconImageIds, loadCustomIconRef.current);
       applyTimeFilters(map, layersRef.current, timeRangeRef.current, timeBaseFiltersRef.current);
       // Un changement de config ne doit pas attendre le prochain `idle` pour
@@ -540,13 +548,14 @@ export const MapView = forwardRef<
     // `layersKey`, mais doit appliquer les couches courantes (la ref est
     // rafraîchie par un effet déclaré plus haut, donc exécuté avant celui-ci).
     const layers = layersRef.current;
+    releaseSelection(map);
     const iconImageIds = applyLayers(
       map,
       layers,
       appliedRef.current,
       clickHandlersRef.current,
       lastLabelPayloadsRef.current,
-      (r) => onFeatureClickRef.current?.(r),
+      handleFeatureClick,
       handlePopup,
       themeColorsRef.current,
     );
@@ -558,34 +567,20 @@ export const MapView = forwardRef<
     // repeupler les étiquettes d'une couche dont les tuiles sont déjà là.
     refreshLabelSources(map, layers, lastLabelPayloadsRef.current, timeRangeRef.current);
     syncDeck(map);
-  }, [layersKey, handlePopup, syncDeck]);
+    applyOverlays(map);
+  }, [layersKey, handlePopup, handleFeatureClick, applyOverlays, releaseSelection, syncDeck]);
 
   useLayerDataVersion(mapRef, layersRef, dataVersion, syncDeck);
+  useLocalLayerData(mapRef, config.layers);
 
-  // REV-285 (e) : bascule clair/sombre -> setPaintProperty en place (ni carte,
-  // ni sources, ni couches recréées). Une couleur fixée par la symbologie ou
-  // par themeColors.primary n'est pas dérivée du thème : on n'y touche pas.
-  useEffect(
-    () =>
-      onThemeChange(() => {
-        const map = mapRef.current;
-        if (!map || !styleLoadedRef.current) return;
-        // AUD-126 : le fond vierge souverain suit le thème (jeton --gs-map-land).
-        if (map.getLayer(BLANK_BACKGROUND_ID) && basemapStyleRef.current === BLANK_BASEMAP.style) {
-          map.setPaintProperty(BLANK_BACKGROUND_ID, "background-color", blankBackgroundColor());
-        }
-        if (map.getLayer(HIGHLIGHT_ID)) {
-          map.setPaintProperty(HIGHLIGHT_ID, "line-color", highlightColor());
-        }
-        if (themeColorsRef.current?.primary) return;
-        for (const l of layersRef.current) {
-          if (l.kind === "vector" && map.getLayer(`${l.id}__agg`)) {
-            map.setPaintProperty(`${l.id}__agg`, "circle-color", aggregateDefaultColor());
-          }
-        }
-      }),
-    [],
-  );
+  useMapThemeSync({
+    mapRef,
+    styleLoadedRef,
+    layersRef,
+    themeColorsRef,
+    basemapStyleRef,
+    highlightSelection,
+  });
 
   // REV-304 : un pas du lecteur temporel ne fait que re-filtrer (setFilter).
   const timeFrom = timeRange?.from;
@@ -656,10 +651,10 @@ export const MapView = forwardRef<
   );
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" data-map-view>
       <div ref={containerRef} className="h-full w-full" data-testid="map-container" />
       {!hideLegend && <MapLegend layers={config.layers} />}
-      {popup && popupPoint && !toolsActive && (
+      {popup && popupPoint && activeTool === null && (
         <MapPopup
           content={resolvePopupContent(popupConfig, popup.properties, popupSchema, popupContext)}
           x={popupPoint.x}
@@ -675,11 +670,15 @@ export const MapView = forwardRef<
         map={readyMap}
         layers={config.layers}
         interactiveTools={interactiveTools}
-        onToolsActiveChange={setToolsActive}
+        selection={selection}
+        onToolChange={setActiveTool}
         onSelect={(it) => {
           handlePopup(it.layerId, it.properties, it.lngLat, it.id);
           if (it.id != null)
-            onFeatureClickRef.current?.({ id: it.id, properties: it.properties, geometry: null });
+            handleFeatureClick(
+              { id: it.id, properties: it.properties, geometry: null },
+              { additive: false, layerId: it.layerId },
+            );
         }}
       />
     </div>

@@ -88,7 +88,8 @@ def resolve_guest_scope(
     allowed_item_ids = {claims.item_id}
     allowed_collection_ids: set[str] = set()
     for ds in root.config.dataSources:
-        if ds.type == "static":
+        # Une analyse exige un compte : son second jeu (`otherCollectionId`) reste fermé au lien.
+        if ds.type in ("static", "analysis"):
             continue
         if ds.datasetId:
             # Cloisonnement tenant explicite : get_access_facts filtre déjà

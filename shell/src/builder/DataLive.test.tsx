@@ -6,7 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { DataSource, ItemClient } from "../api/types";
 import { ItemClientProvider } from "../api/ItemClientProvider";
-import { DataProvider, refreshIntervalMs, useDataStates } from "./DataContext";
+import { DataProvider, useDataStates } from "./DataContext";
+import { refreshIntervalMs } from "./dataSourceQuery";
 import { DataSourcePanel } from "./DataSourcePanel";
 
 function Quiet() {

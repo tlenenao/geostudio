@@ -41,6 +41,7 @@ from app.pipelines.ops import (
     geometry,
     messaging,
     mongodb,
+    proximity,
     quality,
     raster_processing,
     srid_join_topojson,
@@ -693,6 +694,7 @@ LANE_MODULES: tuple[ModuleType, ...] = (
     srid_join_topojson,
     quality,
     subpipeline,
+    proximity,
 )
 
 
@@ -1002,6 +1004,10 @@ def op_limits() -> dict[str, dict[str, float]]:
         "maxRowsWithoutDistance": filtering.NEIGHBOR_FINDER_MAX_ROWS_WITHOUT_DISTANCE
     }
     out["transform.zonalStats"] = {"maxPolygons": zonal.MAX_POLYGONS}
+    out["transform.cluster"] = {
+        "maxPoints": proximity.MAX_CLUSTER_POINTS,
+        "maxPairs": proximity.MAX_CLUSTER_PAIRS,
+    }
     out["transform.geocode"] = {"maxAddresses": geocode.MAX_ADDRESSES}
     return {op: v for op, v in out.items() if op in OPERATIONS}
 

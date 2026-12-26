@@ -135,7 +135,7 @@ export function MapWidgetPanel({ props, onChange, dataSources, theme }: PanelPro
     <div className="flex flex-col gap-2 text-sm">
       <DataSourceSelect
         value={dataSourceId}
-        dataSources={dataSources.filter((s) => s.type === "features")}
+        dataSources={dataSources.filter((s) => s.type === "features" || s.type === "analysis")}
         onChange={(id) => onChange({ ...props, dataSourceId: id })}
       />
       <MapItemSection props={props} onChange={onChange} fallbackStyle={fallbackStyle} />
@@ -198,60 +198,64 @@ export function MapWidgetPanel({ props, onChange, dataSources, theme }: PanelPro
           </div>
         </>
       )}
-      <MapSymbologyEditor
-        value={props.symbology as LayerSymbology | undefined}
-        availableFields={availableFields}
-        themeColors={theme?.colors}
-        runStatistics={(query) =>
-          client.queryDataSource({
-            id: `map-domain-${datasetId}`,
-            type: "statistics",
-            service: "core",
-            // `datasetId` se résout automatiquement côté queryDataSource
-            // (types.ts:438) ; sans lui (source "features" branchée
-            // directement sur une collection, cas valide et
-            // sélectionnable — DataSourceSelect ne filtre que sur
-            // `type === "features"`), c'est `dataSource.layer` qui porte
-            // l'id de collection. Le hardcode précédent à "" produisait
-            // un POST vers `/collections//aggregate` (I5 de la revue
-            // finale SP-25) — la garde `enabled: Boolean(datasetId &&
-            // field)` d'avant SP-25 avait été retirée sans repli.
-            layer: dataSource?.layer ?? "",
-            datasetId,
-            query,
-          })
-        }
-        // GAP-52 (4/4) : Jenks fonctionne désormais sur ce host via
-        // ItemClient.sampleDataSourceField (résout collectionId depuis
-        // dataSource.layer ou datasetId, symétrique de queryStatistics
-        // ci-dessus) — `?.()` obligatoire (défaut n°5, brief Task 12) :
-        // un ItemClient de test partiel n'implémente pas forcément cette
-        // méthode.
-        jenksAvailable={true}
-        sampleField={(field, limit) =>
-          client.sampleDataSourceField?.(
-            { layer: dataSource?.layer ?? "", datasetId },
-            field,
-            limit,
-          ) ?? Promise.reject(new Error(t("widgetMap.sampleFieldUnavailable")))
-        }
-        // `?.()` OBLIGATOIRE, pas cosmétique (défaut n° 5 de la brief
-        // Task 12) : ce PropsPanel est rendu inconditionnellement, et
-        // `renderPropsPanel` (mapWidget.test.tsx:126) le monte avec
-        // `client={{} as unknown as ItemClient}` — un client entièrement
-        // vide. Sans `?.`, `client.listMapIcons()` lève SYNCHRONIQUEMENT
-        // dans le callback d'effet et fait échouer le rendu de tous les
-        // tests passant par `renderPropsPanel` — le `.catch()` de
-        // l'effet n'attrape rien, il n'y a pas encore de promesse.
-        listCustomIcons={() => client.listMapIcons?.() ?? Promise.resolve([])}
-        uploadCustomIcon={(file, title, category) =>
-          // UN SEUL appel (D7) : plus de presign → PUT → POST. Le cœur
-          // reçoit les octets, choisit la clé S3, assainit, puis écrit.
-          client.uploadMapIcon(file, title, category)
-        }
-        deleteCustomIcon={(id) => client.deleteMapIcon(id)}
-        onChange={(symbology) => onChange({ ...props, symbology })}
-      />
+      {dataSource?.type === "analysis" ? (
+        <p className="text-xs text-ink-2">{t("widgetMap.analysisStyleHint")}</p>
+      ) : (
+        <MapSymbologyEditor
+          value={props.symbology as LayerSymbology | undefined}
+          availableFields={availableFields}
+          themeColors={theme?.colors}
+          runStatistics={(query) =>
+            client.queryDataSource({
+              id: `map-domain-${datasetId}`,
+              type: "statistics",
+              service: "core",
+              // `datasetId` se résout automatiquement côté queryDataSource
+              // (types.ts:438) ; sans lui (source "features" branchée
+              // directement sur une collection, cas valide et
+              // sélectionnable — DataSourceSelect ne filtre que sur
+              // `type === "features"`), c'est `dataSource.layer` qui porte
+              // l'id de collection. Le hardcode précédent à "" produisait
+              // un POST vers `/collections//aggregate` (I5 de la revue
+              // finale SP-25) — la garde `enabled: Boolean(datasetId &&
+              // field)` d'avant SP-25 avait été retirée sans repli.
+              layer: dataSource?.layer ?? "",
+              datasetId,
+              query,
+            })
+          }
+          // GAP-52 (4/4) : Jenks fonctionne désormais sur ce host via
+          // ItemClient.sampleDataSourceField (résout collectionId depuis
+          // dataSource.layer ou datasetId, symétrique de queryStatistics
+          // ci-dessus) — `?.()` obligatoire (défaut n°5, brief Task 12) :
+          // un ItemClient de test partiel n'implémente pas forcément cette
+          // méthode.
+          jenksAvailable={true}
+          sampleField={(field, limit) =>
+            client.sampleDataSourceField?.(
+              { layer: dataSource?.layer ?? "", datasetId },
+              field,
+              limit,
+            ) ?? Promise.reject(new Error(t("widgetMap.sampleFieldUnavailable")))
+          }
+          // `?.()` OBLIGATOIRE, pas cosmétique (défaut n° 5 de la brief
+          // Task 12) : ce PropsPanel est rendu inconditionnellement, et
+          // `renderPropsPanel` (mapWidget.test.tsx:126) le monte avec
+          // `client={{} as unknown as ItemClient}` — un client entièrement
+          // vide. Sans `?.`, `client.listMapIcons()` lève SYNCHRONIQUEMENT
+          // dans le callback d'effet et fait échouer le rendu de tous les
+          // tests passant par `renderPropsPanel` — le `.catch()` de
+          // l'effet n'attrape rien, il n'y a pas encore de promesse.
+          listCustomIcons={() => client.listMapIcons?.() ?? Promise.resolve([])}
+          uploadCustomIcon={(file, title, category) =>
+            // UN SEUL appel (D7) : plus de presign → PUT → POST. Le cœur
+            // reçoit les octets, choisit la clé S3, assainit, puis écrit.
+            client.uploadMapIcon(file, title, category)
+          }
+          deleteCustomIcon={(id) => client.deleteMapIcon(id)}
+          onChange={(symbology) => onChange({ ...props, symbology })}
+        />
+      )}
       <PopupEditor
         value={props.popup as PopupConfig | undefined}
         availableFields={availableFields}

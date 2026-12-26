@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # ruff: noqa: E501
-"""Widget « Analyse » (ARC-25) : un outil d'analyse spatiale = UNE op de pipeline existante
-(`OperationContract`) appliquée à un dataset, sans nouveau moteur ni nouvelle op.
+"""Widget « Analyse » (ARC-25) : un outil d'analyse spatiale = UNE op de pipeline
+(`OperationContract`) appliquée à un dataset, sans nouveau moteur ni SQL propre à l'analyse.
 
 Le service synthétise un mini-pipeline `reader.collection -> transform.<op> [-> select -> writer]` et le
 confie au runtime de pipeline, dont le reader lit le lac GeoParquet PAR LE MÊME CHEMIN que
@@ -13,13 +13,14 @@ audit). Aucun nouveau chemin de lecture."""
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any, Literal
+from dataclasses import dataclass, replace
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.analytics.aggregate import MAX_FILTER_LENGTH, UnknownAggregateField, inline_where
 from app.audit.writer import write_audit
 from app.auth.dependency import is_raster_enabled, is_routing_enabled
 from app.collections.introspection import (
@@ -31,9 +32,11 @@ from app.collections.introspection import (
 from app.collections.provisioning import create_empty_collection
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelineEdge, PipelineNode, PipelinePayload
+from app.filter_values import split_in_values
 from app.input_model import InputModel
 from app.pipelines import compiler
 from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ops import proximity
 from app.pipelines.ops import routing as routing_op
 from app.pipelines.ops.routing import CostingName
 from app.pipelines.runtime import preview_pipeline, run_pipeline
@@ -44,7 +47,10 @@ from app.settings import get_settings
 from app.users.models import User
 
 EPHEMERAL_MAX_FEATURES = 5000
+# Sortie collection : exécutée dans la requête HTTP, donc loin des 6 h d'un run de pipeline.
+COLLECTION_TIMEOUT_S = 300
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,58}$")
+_JS_MAX_INT = 2**53 - 1
 _RESERVED_COLUMNS = {"id", "tenant_id", "geom", "geometry"}
 _SQL_TYPE = {
     "string": "text",
@@ -208,6 +214,52 @@ class IsochroneArgs(BaseModel):
         return self
 
 
+class NearestArgs(BaseModel):
+    count: int = Field(
+        1, ge=1, le=10, title="Nombre de voisins", description="Une ligne par voisin trouvé."
+    )
+    maxDistance: float = Field(
+        10_000,
+        gt=0,
+        le=1_000_000,
+        title="Distance maximale (m)",
+        description="Au-delà, l'entité est gardée sans voisin (champs vides).",
+    )
+    prefix: str = Field(
+        "near_",
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,30}$",
+        title="Préfixe",
+        description="Préfixe des champs rapportés du second jeu.",
+    )
+
+
+class DensityArgs(BaseModel):
+    resolution: int = Field(
+        8,
+        ge=4,
+        le=10,
+        title="Finesse",
+        description="Taille des hexagones (H3) : 4 = environ 45 km de large, 8 = 1 km, 10 = 130 m.",
+    )
+
+
+class ClusterArgs(BaseModel):
+    distance: float = Field(
+        ...,
+        gt=0,
+        le=1_000_000,
+        title="Distance (m)",
+        description="Distance maximale entre deux points voisins d'un groupe, en mètres.",
+    )
+    minPoints: int = Field(
+        5,
+        ge=2,
+        le=100,
+        title="Taille minimale",
+        description="Nombre de points, lui compris, à cette distance pour former un groupe.",
+    )
+
+
 def _join_added(a: BaseModel, other: TableInfo | None) -> list[tuple[str, str]]:
     assert other is not None
     return [
@@ -222,7 +274,7 @@ class AnalysisTool:
     name: str
     label: str
     help: str
-    op: str  # op de pipeline réutilisée (OperationContract), jamais une nouvelle
+    op: str  # op de pipeline (OperationContract)
     args: type[BaseModel]
     needs_other: bool = False
     # (géométrie source -> type de géométrie de la collection de sortie) ; None = non déterminable
@@ -233,6 +285,10 @@ class AnalysisTool:
     added: Callable[[BaseModel, TableInfo | None], list[tuple[str, str]]] = lambda a, o: []
     # aperçu éphémère borné par l'op elle-même (routage : PREVIEW_ROWS origines) ; None = aucun
     preview_cap: int | None = None
+    # CRS exigé par l'op : l'entrée y est reprojetée si besoin
+    input_srid: int | None = None
+    # écarte les entités sans géométrie, dont l'op ferait un groupe à part
+    needs_geometry: bool = False
     # capacité d'instance optionnelle (outil absent du catalogue et refusé si éteinte)
     enabled: Callable[[], bool] = lambda: True
 
@@ -373,6 +429,42 @@ TOOLS: dict[str, AnalysisTool] = {
             preview_cap=routing_op.PREVIEW_ROWS,
             enabled=is_routing_enabled,
         ),
+        AnalysisTool(
+            "nearest",
+            "Plus proche équipement",
+            "Rapporte sur chaque entité les champs des entités les plus proches d'un second jeu, avec "
+            "leur distance en mètres (à vol d'oiseau).",
+            "transform.nearest",
+            NearestArgs,
+            needs_other=True,
+            added=lambda a, o: [
+                *_join_added(a, o),
+                ("nearest_distance", "double precision"),
+                ("nearest_rank", "bigint"),
+            ],
+        ),
+        AnalysisTool(
+            "density",
+            "Densité",
+            "Compte les entités par hexagone d'une grille régulière (H3).",
+            "transform.h3Aggregate",
+            DensityArgs,
+            out_geometry=_POLYGON,
+            op_params=lambda a: {**a.model_dump(), "metrics": {"count": "count(*)"}},
+            keep=lambda a, cols: [],
+            added=lambda a, o: [("h3Cell", "bigint"), ("count", "bigint")],
+            input_srid=4326,
+            needs_geometry=True,
+        ),
+        AnalysisTool(
+            "cluster",
+            "Regroupement",
+            "Repère les groupes d'entités proches : cluster_id donne le numéro du groupe, vide pour "
+            f"une entité isolée. Au plus {proximity.MAX_CLUSTER_POINTS} entités.",
+            "transform.cluster",
+            ClusterArgs,
+            added=lambda a, o: [("cluster_id", "bigint")],
+        ),
     ]
 }
 
@@ -403,6 +495,14 @@ class AnalysisRequest(InputModel):
         None, min_length=1, description="Titre de la collection créée (output=collection)."
     )
     limit: int = Field(1000, ge=1, le=EPHEMERAL_MAX_FEATURES)
+    # Restreint l'entrée (sélection sur la carte, filtres d'une source) ; mêmes clés que
+    # POST /collections/{id}/aggregate (`champ`, `champ__in`, `champ__gte`…). Emprise en WGS84.
+    # Borne : une sélection de 1 000 identifiants (UUID compris) tient dans un seul `__in`.
+    filters: dict[str, Annotated[str, Field(max_length=MAX_FILTER_LENGTH)]] = Field(
+        default_factory=dict
+    )
+    bbox: tuple[float, float, float, float] | None = None
+    geomIntersects: dict[str, Any] | None = None
 
 
 def _prop_columns(info: TableInfo) -> list[ColumnInfo]:
@@ -436,8 +536,9 @@ def _validate(
     for field in getattr(args, "groupBy", []):
         if field not in visible:
             raise AnalysisError(f"champ de regroupement inconnu ou non lisible : '{field}'")
+    kept = tool.keep(args, sorted(visible))
     for cc, _type in tool.added(args, other):
-        if not _IDENT.match(cc) or cc in _RESERVED_COLUMNS or cc in visible:
+        if not _IDENT.match(cc) or cc in _RESERVED_COLUMNS or cc in kept:
             raise AnalysisError(f"nom de colonne ajoutée invalide ou déjà utilisé : '{cc}'")
     if feature_count is not None and feature_count > max_features():
         raise AnalysisError(
@@ -455,7 +556,7 @@ def _srids(
         return compiler.transform_output_srid(
             tool.op,
             op_params,
-            input_srid=info.srid or 4326,
+            input_srid=tool.input_srid or info.srid or 4326,
             join_srid=(other.srid or 4326) if other else None,
         )
     except ValueError as exc:
@@ -471,6 +572,8 @@ def _payload(
     out_srid: int,
     keep_columns: list[str] | None,
     target_collection_id: str | None,
+    where: str | None = None,
+    source_srid: int = 4326,
 ) -> tuple[PipelinePayload, str]:
     params = dict(op_params)
     if tool.needs_other:
@@ -479,8 +582,23 @@ def _payload(
         PipelineNode(
             id="r1", kind="reader", op="reader.collection", params={"collectionId": source_id}
         ),
-        PipelineNode(id="t1", kind="transform", op=tool.op, params=params),
     ]
+    if tool.needs_geometry:
+        where = " AND ".join(filter(None, ["NOT ST_IsEmpty(geometry)", where]))
+    if where is not None:  # après le reader : les champs masqués n'y sont déjà plus
+        nodes.append(
+            PipelineNode(id="f1", kind="transform", op="transform.filter", params={"expr": where})
+        )
+    if tool.input_srid not in (None, source_srid):
+        nodes.append(
+            PipelineNode(
+                id="p1",
+                kind="transform",
+                op="transform.reproject",
+                params={"targetCrs": f"EPSG:{tool.input_srid}"},
+            )
+        )
+    nodes.append(PipelineNode(id="t1", kind="transform", op=tool.op, params=params))
     last = "t1"
 
     def chain(node: PipelineNode) -> None:
@@ -566,6 +684,16 @@ def run_analysis(
     tool, args = _validate(req, info, other_info, max(counts) if counts else None)
     op_params = tool.op_params(args)
     out_srid = _srids(tool, op_params, info, other_info)
+    try:
+        # Le reader renomme toujours la géométrie en `geometry`.
+        where = inline_where(
+            replace(info, geometry_column="geometry"),
+            filters=req.filters,
+            bbox=req.bbox,
+            geom_intersects=req.geomIntersects,
+        )
+    except UnknownAggregateField as exc:
+        raise AnalysisError(f"filtre invalide : {exc.message}") from exc
 
     if req.output == "collection":
         require_privilege(session, user, Privilege.DATA_MANAGE.value)
@@ -605,6 +733,8 @@ def run_analysis(
             out_srid=out_srid,
             keep_columns=[*keep, *[n for n, _t in tool.added(args, other_info)]],
             target_collection_id=target.id,
+            where=where,
+            source_srid=info.srid or 4326,
         )
         stats = run_pipeline(
             session,
@@ -615,6 +745,7 @@ def run_analysis(
             access_key=access_key,
             secret_key=secret_key,
             base_uri=base_uri,
+            max_seconds=COLLECTION_TIMEOUT_S,
         )
         written = next(s.rowCount for s in stats if s.op == "writer.collection")
         session.execute(
@@ -652,6 +783,8 @@ def run_analysis(
         out_srid=out_srid,
         keep_columns=None,
         target_collection_id=None,
+        where=where,
+        source_srid=info.srid or 4326,
     )
     rows = preview_pipeline(
         session=session,
@@ -665,14 +798,21 @@ def run_analysis(
         base_uri=base_uri,
         limit=req.limit + 1,
     )
-    truncated = len(rows) > req.limit or (
-        tool.preview_cap is not None
-        and (source.feature_count is None or source.feature_count > tool.preview_cap)
-    )
+    truncated = len(rows) > req.limit
+    if tool.preview_cap is not None:
+        # Entrée connue par sa sélection, sinon par la collection ; un autre filtre laisse le doute.
+        selected = req.filters.get(f"{info.pk_column}__in")
+        known = len(set(split_in_values(selected))) if selected else source.feature_count
+        reached = len({row.get(info.pk_column) for row in rows}) >= tool.preview_cap
+        truncated |= reached and (known is None or known > tool.preview_cap)
     features = []
     for row in rows[: req.limit]:
         geometry = row.pop("geometry", None)
-        features.append({"type": "Feature", "geometry": geometry, "properties": row})
+        # Un entier au-delà de 2^53 (h3Cell) serait arrondi par JSON.parse : rendu en texte.
+        props = {
+            k: str(v) if isinstance(v, int) and abs(v) > _JS_MAX_INT else v for k, v in row.items()
+        }
+        features.append({"type": "Feature", "geometry": geometry, "properties": props})
     return {
         "tool": tool.name,
         "output": "ephemeral",

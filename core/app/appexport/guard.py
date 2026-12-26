@@ -128,6 +128,14 @@ def check_export_guard(
                 "les sources de type agrégat (statistics)"
             )
             continue
+        if source.type == "analysis":
+            # POST /collections/{id}/analysis exige un utilisateur connecté, et le mini-serveur
+            # n'a pas le moteur : même refus que le widget « Analyse », dans tous les modes.
+            reasons.append(
+                f"source '{source.id}' : une analyse spatiale exige une connexion au serveur, "
+                "elle n'est pas exportable"
+            )
+            continue
         if source.type not in ("features", "statistics"):
             reasons.append(f"source '{source.id}' : type '{source.type}' non supporté")
             continue

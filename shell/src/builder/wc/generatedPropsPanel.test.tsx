@@ -164,3 +164,24 @@ test("n'affiche aucun avertissement si aucune source n'est encore choisie", () =
   render(<Panel props={{ source: "" }} dataSources={DS} onChange={() => {}} />, { wrapper });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+test("une source « Analyse » est proposée si toutes ses collections sont permises", () => {
+  const Panel = makeGeneratedPropsPanel(manifestWithDataSource);
+  const analysis = (id: string, inputSourceId: string, otherCollectionId?: string): DataSource => ({
+    id,
+    type: "analysis",
+    service: "core",
+    layer: "",
+    query: {},
+    analysis: { inputSourceId, tool: "buffer", params: {}, otherCollectionId },
+  });
+  const sources = [
+    ...DS,
+    analysis("ok", "ds-a"),
+    analysis("ko", "ds-b"),
+    analysis("ko2", "ds-a", "villes"),
+  ];
+  render(<Panel props={{ source: "" }} dataSources={sources} onChange={() => {}} />, { wrapper });
+  const select = screen.getByLabelText("Source de données") as HTMLSelectElement;
+  expect(Array.from(select.options).map((o) => o.value)).toEqual(["", "ds-a", "ok"]);
+});

@@ -107,6 +107,8 @@ test("excludes the cross-filter patch when this source is the origin", () => {
     },
   };
   expect(derivePatch(source, ctx, { "ds-1": dataset })).toEqual({});
+  // Entrée d'une analyse : l'entité choisie sur sa propre carte compte.
+  expect(derivePatch(source, ctx, { "ds-1": dataset }, true)).toEqual({ region: "Nord" });
 });
 
 test("uses field__in with a comma-joined value for an array cross-filter value", () => {

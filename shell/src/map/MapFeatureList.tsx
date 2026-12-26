@@ -5,6 +5,8 @@ import { useId, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { t } from "../i18n";
 import "../i18n/domains/map";
+import { Checkbox } from "../ui/kit/Checkbox";
+import { featureIdOf, toggleId, type MapSelection } from "./mapSelection";
 
 type Item = {
   key: string;
@@ -52,7 +54,7 @@ export function collectViewFeatures(
     if (!layerId) continue;
     const properties = (f.properties ?? {}) as Record<string, unknown>;
     if ("point_count" in properties) continue; // cellule/cluster, pas une entité
-    const key = `${layerId}:${f.id ?? JSON.stringify(properties)}`;
+    const key = `${layerId}:${f.id}:${JSON.stringify(properties)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     items.push({
@@ -72,14 +74,30 @@ export function MapFeatureList({
   map,
   popupLayerIds,
   onSelect,
+  selection,
 }: {
   map: MapLibreMap;
   popupLayerIds: string[];
   onSelect: (item: Item) => void;
+  /** Une case par entité de la couche sélectionnable : équivalent clavier du rectangle. */
+  selection?: MapSelection;
 }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const panelId = useId();
   const open = items !== null;
+  function checkbox(it: Item) {
+    if (!selection || it.layerId !== selection.layerId) return null;
+    const id = featureIdOf(it, selection.pkColumn);
+    if (id === undefined) return null;
+    return (
+      <Checkbox
+        className="ml-2 shrink-0"
+        aria-label={t("mapFeatureList.selectAria", { name: it.label })}
+        checked={selection.ids.includes(id)}
+        onCheckedChange={() => selection.onChange(toggleId(selection.ids, id))}
+      />
+    );
+  }
   return (
     <div className="flex max-w-[16rem] flex-col gap-1 text-xs">
       <button
@@ -101,7 +119,8 @@ export function MapFeatureList({
               className="max-h-48 overflow-auto rounded border border-rule bg-surface"
             >
               {items.map((it) => (
-                <li key={it.key}>
+                <li key={it.key} className="flex items-center">
+                  {checkbox(it)}
                   <button
                     type="button"
                     className="w-full px-2 py-1 text-left text-ink hover:bg-raised"

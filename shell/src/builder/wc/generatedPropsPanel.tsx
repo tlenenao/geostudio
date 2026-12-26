@@ -11,11 +11,19 @@ import { Checkbox } from "../../ui/kit/Checkbox";
 // proposées dans ce panneau. Le module WC arbitraire chargé par l'extension
 // peut appeler n'importe quelle collection permise par le token du visiteur —
 // la frontière réelle reste can()/RLS côté cœur, inchangée.
+// Une source « Analyse » n'a pas de couche à elle : elle lit celle de son entrée et la seconde.
+function collectionsOf(source: DataSource, dataSources: DataSource[]): string[] {
+  const { analysis } = source;
+  if (!analysis) return [source.layer];
+  const input = dataSources.find((ds) => ds.id === analysis.inputSourceId);
+  return [input?.layer ?? "", ...(analysis.otherCollectionId ? [analysis.otherCollectionId] : [])];
+}
+
 function permittedDataSources(dataSources: DataSource[], manifest: WcWidgetManifest): DataSource[] {
   const perm = manifest.permissions;
   if (!perm || perm.collections === "all") return dataSources;
   const allowed = new Set(perm.collections);
-  return dataSources.filter((ds) => allowed.has(ds.layer));
+  return dataSources.filter((ds) => collectionsOf(ds, dataSources).every((id) => allowed.has(id)));
 }
 
 // Détecte un binding déjà écrit qui pointe vers une source devenue hors
@@ -32,7 +40,8 @@ function boundOutsidePermissions(
   if (!perm || perm.collections === "all" || !value) return false;
   const source = dataSources.find((ds) => ds.id === value);
   if (!source) return false;
-  return !new Set(perm.collections).has(source.layer);
+  const allowed = new Set(perm.collections);
+  return !collectionsOf(source, dataSources).every((id) => allowed.has(id));
 }
 
 export function makeGeneratedPropsPanel(manifest: WcWidgetManifest) {
