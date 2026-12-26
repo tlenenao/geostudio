@@ -124,6 +124,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "199cca9ca23b5cd5": {
+    "finding": {
+      "claim": "La méthode `verdicts` est définie mais n'est pas testée dans le fichier de test principal, ce qui empêche de vérifier son comportement ou de s'assurer qu'elle est utilisée correctement.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 32,
+          "line_start": 31,
+          "path": "tools/gsllm/tests/test_panel.py",
+          "quote": "def verdicts(*names):\n    return {\"verdicts\": [{\"id\": i, \"verdict\": v, \"reason\": f\"raison {i}\"} for i, v in enumerate(names, 1)]}"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter les tests du fichier `test_panel.py` ne couvre pas la logique interne de la fonction `verdicts` définie à la ligne 31.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "La fonction `verdicts` est effectivement invoquée dans le test `test_challenges_are_capped_and_made_in_one_call` (ligne 242‑246) où elle est utilisée pour générer une réponse simulée. Le test vérifie que le nombre d’appels à la provider `b` est bien 1, ce qui démontre que la fonction est testée. Le constat initial est donc faux."
+    ],
+    "reason": "",
+    "status": "refuted"
+  },
   "1d61f50fb7b09cf8": {
     "finding": {
       "claim": "issue n°363 : valid",
@@ -424,6 +452,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "6a7290d4d61f6c8c": {
+    "finding": {
+      "claim": "Le test `test_a_failed_call_is_charged_unless_refused` ne vérifie pas que les appels réussis (avec une réponse valide) ne sont pas débités du quota de réponse par défaut (rpd).",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 276,
+          "line_start": 270,
+          "path": "tools/gsllm/tests/test_panel.py",
+          "quote": "def test_a_failed_call_is_charged_unless_refused(self):\n        for kind, spent in ((\"timeout\", 1), (\"server\", 1), (\"bad_response\", 1), (\"auth\", 0), (\"rate_limit\", 0), (\"gone\", 0)):\n            with self.subTest(kind=kind):\n                self.ledger = Ledger(clock=self.clock)\n                panel"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test `test_a_failed_call_is_charged_unless_refused` ne confirme pas que les appels réussis ne sont pas débités.",
+      "severity": "low"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "Constat 3 est identique au constat 2 et repose sur le même extrait de test. Comme pour le constat 2, le code ne contient pas de vérification d’appels réussis, donc la question demeure sans réponse définitive."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "6b74ee84b65006ac": {
     "finding": {
       "claim": "issue n°334 : valid",
@@ -438,6 +494,34 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "6fafef723ad4da4e": {
+    "finding": {
+      "claim": "La fonction cmd_tick ne génère plus de rapport de revue si l'option --no-rotation est activée, alors que le code de la fonction _review_report reste présent.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 517,
+          "line_start": 516,
+          "path": "tools/gsllm/gsllm/cli.py",
+          "quote": "elif git_range_resolves(str(repo.root), rng, run=c.run):\n        _review_report(c, repo, rng, report, store)"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer la commande avec --no-rotation et une plage de révision définie.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
     ],
     "reason": "",
     "status": "unverified"
@@ -587,6 +671,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "86491381a1456275": {
+    "finding": {
+      "claim": "Le script `backup.sh` expose les mots de passe PostgreSQL et MinIO en clair dans les variables d'environnement lors de l'exécution de `pg_dump` et `mc alias set`.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 69,
+          "line_start": 68,
+          "path": "deploy/backup/backup.sh",
+          "quote": "PGPASSWORD=\"$PG_PASSWORD\" pg_dump -h \"$PG_HOST\" -p \"$PG_PORT\" -U gis -d gis \\n  --format=custom --file=\"${WORKDIR}/postgres.dump\""
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Exécuter `docker inspect <container_id>` ou consulter les logs du conteneur pour voir les variables d'environnement ou les processus en cours d'exécution.",
+      "severity": "high"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : deploy/backup/backup.sh:68"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "86ab228a369bcb7c": {
     "finding": {
       "claim": "issue n°349 : valid",
@@ -623,6 +734,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "8b18996997554e6d": {
+    "finding": {
+      "claim": "La fonction cmd_challenge n'ajoute plus de lot si la plage de révision n'est pas résolue, ce qui empêche la revue de la PR.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 395,
+          "line_start": 387,
+          "path": "tools/gsllm/gsllm/cli.py",
+          "quote": "def cmd_challenge(c: Ctx) -> int:\n    rng = c.args.range\n    if not git_range_resolves(c.args.checkout, rng, run=c.run):\n        raise UsageError(f\"range non résolue : {rng!r}\")\n    repo = Repo(c.args.checkout)\n    repo.already = _state(c).get(\"coverage.json\", {})\n    lots = change_lots(repo.diff_fi"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer la commande avec une plage non résolue (ex: --range invalid).",
+      "severity": "high"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "8e6f3eb1a4a39599": {
     "finding": {
       "claim": "issue n°320 : valid",
@@ -637,6 +776,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "99c9025635af90f7": {
+    "finding": {
+      "claim": "Le script `backup.sh` expose les mots de passe PostgreSQL et MinIO en clair dans les variables d'environnement lors de l'exécution de `pg_dump` et `mc alias set`.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 73,
+          "line_start": 72,
+          "path": "deploy/backup/backup.sh",
+          "quote": "PGPASSWORD=\"$PG_PASSWORD\" pg_dump -h \"$PG_HOST\" -p \"$PG_PORT\" -U gis -d keycloak \\n  --format=custom --file=\"${WORKDIR}/keycloak.dump\""
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Exécuter `docker inspect <container_id>` ou consulter les logs du conteneur pour voir les variables d'environnement ou les processus en cours d'exécution.",
+      "severity": "high"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : deploy/backup/backup.sh:72"
     ],
     "reason": "",
     "status": "unverified"
@@ -686,6 +852,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "a1bdf7f1c434702c": {
+    "finding": {
+      "claim": "The `Job.run` method now accepts arbitrary keyword arguments (`**kw`) but the callers (e.g., `JOB_TYPES[\"challenge_change\"].run`) do not supply the expected `required` argument, causing a `KeyError` when tests access `p.kw[\"required\"]`.",
+      "confidence": 0.92,
+      "evidence": [
+        {
+          "line_end": 266,
+          "line_start": 260,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "def test_challenge_change_reads_the_head_and_requires_the_whole_lot(self):\n    p = FakePanel()\n    JOB_TYPES[\"challenge_change\"].run(Job(\"c\", \"challenge_change\", {\"range\": \"a..b\", \"lot\": 1}, 90, 1.0), ctx(p))\n    self.assertEqual(p.kw[\"read_file\"](\"core/a.py\"), \"tête\")\n    self.assertTrue(p.calls[0]"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Run `tools/gsllm/tests/test_jobs.py::RunnerTests.test_challenge_change_reads_the_head_and_requires_the_whole_lot` which asserts `p.kw[\"required\"]` exists.",
+      "severity": "high"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "fichier introuvable : tools/gsllm/jobs.py"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "a3194e8c4d3a6e30": {
     "finding": {
       "claim": "issue n°279 : valid",
@@ -728,6 +921,34 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "b1c12bb94ca14e2a": {
+    "finding": {
+      "claim": "La fonction `_quality` dans `router.py` utilise désormais le compteur de défaillances consécutives (`ledger.fails`) au lieu du compteur de défaillances cumulatif. Cela implique que si une route est réparée (succès), son score de fiabilité est réinitialisé à 1, ce qui peut la faire remonter dans le classement bien qu'elle ait un historique d'échecs important.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 179,
+          "line_start": 174,
+          "path": "tools/gsllm/gsllm/router.py",
+          "quote": "def _quality(self, route: Route) -> float:\n        s = self.perf.get(route.key, {})\n        # Failures in a row, not the lifetime count: a repaired route must get its chance back.\n        reliability = 1 / (1 + self.ledger.fails(route.key))"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Simuler une route avec 10 échecs, puis un succès, et vérifier que son score de fiabilité est de 1.0, alors qu'elle devrait refléter sa mauvaise réputation.",
+      "severity": "high"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
     ],
     "reason": "",
     "status": "unverified"
@@ -824,6 +1045,88 @@
     "reason": "",
     "status": "unverified"
   },
+  "c2ec13cf1b31ce62": {
+    "finding": {
+      "claim": "The `JobContext` constructor signature was changed to replace `git_diff` with `diff_files` and add `read_at`, but other parts of the codebase still reference the old `git_diff` attribute, leading to potential `AttributeError` at runtime.",
+      "confidence": 0.78,
+      "evidence": [
+        {
+          "line_end": 238,
+          "line_start": 233,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "def ctx(panel, files=None, diff=\"+x = 1\", log=\"feat: x\", issue=None, module_files=(\"core/a.py\",)):\n    files = {\"CLAUDE.md\": CLAUDE_MD, \"core/a.py\": \"x = 1 + 2 + 3\\n\"} if files is None else files\n    return JobContext(panel=panel, read_file=files.get, diff_files=lambda r: [(\"core/a.py\", \"@@ -0,0 +1 "
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Search for `context.git_diff` usage outside of the test suite; invoking such code after the change will raise an exception.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "fichier introuvable : tools/gsllm/jobs.py"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "c465ee01df67aeb5": {
+    "finding": {
+      "claim": "La fonction `record` dans `review.py` ne met pas à jour le compteur de défaillances cumulatif (`ledger.fails`) lors d'un succès. Cela crée une incohérence : le compteur de défaillances consécutives est réinitialisé par `_quality`, mais le compteur cumulatif n'est pas incrémenté lors d'un succès, ce qui pourrait fausser les calculs futurs si le compteur cumulatif est utilisé ailleurs.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 209,
+          "line_start": 202,
+          "path": "tools/gsllm/gsllm/router.py",
+          "quote": "s = self.perf.setdefault(route.key, {\"ok\": 0, \"fail\": 0, \"accepted\": 0, \"rejected\": 0})\n        if ok is not None:\n            s[\"ok\" if ok else \"fail\"] += 1\n        if ok:\n            self.ledger.succeeded(route.key)"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Vérifier l'état du ledger après un cycle de succès/échec pour s'assurer que le compteur cumulatif est correctement mis à jour.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "c63a8e494015428e": {
+    "finding": {
+      "claim": "La fonction `enqueue` dans `review.py` supprime toutes les entrées de `coverage.json` qui commencent par `read|` et qui ne sont pas des valeurs numériques récentes (plus vieilles que `KEEP`). Cela peut entraîner la suppression de clés de progression de revue qui ne sont pas encore marquées comme lues, ce qui pourrait provoquer une rélecture inutile ou un blocage de la progression.",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 40,
+          "line_start": 38,
+          "path": "tools/gsllm/gsllm/review.py",
+          "quote": "for k in [k for k, v in coverage.items() if k.startswith((\"head|\", \"lot|\")\n              or (k.startswith(\"read|\") and not (isinstance(v, (int, float)) and now - v < KEEP))]:\n        del coverage[k]"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Forcer la suppression d'une entrée `read|...` ancienne et vérifier qu'elle est réinsérée dans la file d'attente.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/gsllm/review.py:38"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "cd326ac7a272626e": {
     "finding": {
       "claim": "issue n°322 : valid",
@@ -888,6 +1191,62 @@
     "reason": "",
     "status": "unverified"
   },
+  "d9a245e0994a4750": {
+    "finding": {
+      "claim": "La fonction `_parse_verdicts` retourne un dictionnaire vide `{}` pour les entrées malformées ou manquantes, ce qui peut être confondu avec une entrée valide mais vide, alors qu'elle devrait probablement retourner `None` pour indiquer un échec de parsing.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 104,
+          "line_start": 86,
+          "path": "tools/gsllm/gsllm/panel.py",
+          "quote": "def _parse_verdicts(text: str, n: int) -> dict:\n    \"\"\"{finding number: (verdict, reason)}; a missing or malformed entry is simply absent.\"\"\"\n    if len(text) > MAX_VERDICT_CHARS:\n        return {}\n    try:\n        doc = json.loads(text)\n    except (ValueError, RecursionError):\n        return {}"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `_parse_verdicts` avec un texte JSON invalide ou malformé.",
+      "severity": "high"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.8-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "e7ff6c30967231eb": {
+    "finding": {
+      "claim": "Le test `test_challenge_enqueues_one_job_per_lot_at_priority_90` ne vérifie pas que le paramètre `lot` est correctement géré par le système de file d'attente et de traitement (tick).",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 252,
+          "line_start": 247,
+          "path": "tools/gsllm/tests/test_cli.py",
+          "quote": "self.assertEqual((job[\"type\"], job[\"priority\"], job[\"params\"]),\n                         (\"challenge_change\", 90, {\"range\": \"HEAD..head\", \"lot\": 1}))"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test en simulant un traitement partiel (ex: `--max-jobs 1`) et vérifier que le lot suivant est traité après le premier.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "ea9ad64913738c0c": {
     "finding": {
       "claim": "Le back-channel logout utilise l'heure de réception du jeton au lieu de son heure d'émission (iat) pour définir la date de révocation, ce qui révoque indûment des sessions ouvertes après l'émission du jeton de déconnexion.",
@@ -917,6 +1276,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "f271133889409f09": {
+    "finding": {
+      "claim": "La fonction `_parse_verdicts` ne vérifie pas que la clé 'id' est présente dans chaque entrée de la liste `rows` avant de vérifier son type, ce qui pourrait entraîner une erreur `KeyError`.",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 103,
+          "line_start": 100,
+          "path": "tools/gsllm/gsllm/panel.py",
+          "quote": "if (isinstance(r, dict) and type(r.get(\"id\")) is int and 1 <= r[\"id\"] <= n\n                and isinstance(r.get(\"verdict\"), str) and r[\"verdict\"] in VERDICTS and isinstance(r.get(\"reason\"), str)):"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `_parse_verdicts` avec un texte JSON où une entrée de la liste 'verdicts' ne contient pas la clé 'id'.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.8-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "f70903bb1b3ac717": {
     "finding": {
       "claim": "issue n°271 : valid",
@@ -931,6 +1318,34 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "f7a2c9b185a36f78": {
+    "finding": {
+      "claim": "La fonction `_parse_verdicts` ne gère pas correctement le cas où `rows` est une chaîne de caractères (JSON invalide) ou un autre type non attendu, ce qui pourrait provoquer une erreur lors de l'appel à `isinstance(r, dict)`.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 104,
+          "line_start": 95,
+          "path": "tools/gsllm/gsllm/panel.py",
+          "quote": "rows = doc.get(\"verdicts\")\n    if rows is None and n == 1:  # a lone verdict is unambiguous\n        rows = [{**doc, \"id\": 1}]\n    out, twice = {}, set()\n    for r in rows if isinstance(rows, list) else []:"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `_parse_verdicts` avec un texte JSON où la clé 'verdicts' a une valeur non-liste.",
+      "severity": "medium"
+    },
+    "first_seen": 1798278878.0511155,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.8-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"

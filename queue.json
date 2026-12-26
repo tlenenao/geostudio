@@ -26,5 +26,30 @@
       "type": "audit_module"
     }
   ],
-  "jobs": []
+  "jobs": [
+    {
+      "attempts": 1,
+      "created": 1798278564.706778,
+      "id": "review:110f386c14c2:7",
+      "params": {
+        "lot": 7,
+        "range": "da938136e38def53fb9513fe1c5c98e58a962168..110f386c14c27968dc46f0ba6d27054730546862"
+      },
+      "priority": 90,
+      "skips": 0,
+      "type": "challenge_change"
+    },
+    {
+      "attempts": 1,
+      "created": 1798278841.661743,
+      "id": "audit:deploy:tests",
+      "params": {
+        "module": "deploy",
+        "theme": "tests"
+      },
+      "priority": 10,
+      "skips": 0,
+      "type": "audit_module"
+    }
+  ]
 }
