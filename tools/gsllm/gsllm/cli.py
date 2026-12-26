@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import client
+from . import client, review
 from .jobs import JOB_TYPES, REVIEW_PRIORITY, Job, JobContext, Queue, Tick, change_lots, git_range_resolves, load_rules, record_feedback, routable
 from .ledger import Ledger, QuotaExceeded
 from .manifest import ManifestError, load_providers
@@ -387,9 +387,11 @@ def cmd_challenge(c: Ctx) -> int:
     rng = c.args.range
     if not git_range_resolves(c.args.checkout, rng, run=c.run):
         raise UsageError(f"range non résolue : {rng!r}")
-    lots = change_lots(Repo(c.args.checkout).diff_files(rng))
+    repo = Repo(c.args.checkout)
+    repo.already = _state(c).get("coverage.json", {})
+    lots = change_lots(repo.diff_files(rng))
     if not lots:
-        c.say("rien à relire : seulement de la documentation ou des fichiers générés")
+        c.say("rien à relire : documentation, fichiers générés ou versions déjà relues")
     return _enqueue(c, "challenge_change", [{"range": rng, "lot": n} for n in range(1, len(lots) + 1)], REVIEW_PRIORITY)
 
 
@@ -404,28 +406,37 @@ def cmd_resume(c: Ctx) -> int:
 
 
 # -- tick ------------------------------------------------------------------------------
-def _review_report(c: Ctx, repo: Repo, asked: list, report) -> None:
+def _review_report(c: Ctx, repo: Repo, rng: str, report, store: dict) -> None:
     """What the review of a change really covered (stdout, annotation, job summary): silence is not a clean bill."""
     done = {j.params["lot"] for j in report.done if j.type == "challenge_change"}
-    lots = change_lots(repo.diff_files(asked[0].params["range"]))
-    total = {p for paths, _ in lots for p in paths}
+    lots = change_lots(repo.diff_files(rng))
+    changes = repo.changes(rng)
+    before = [p for p, _, new in changes if review.read_key(p, new) in repo.already]
     unread = sorted({p for n, (paths, _) in enumerate(lots, 1) if n not in done for p in paths})
-    line = (f"{len(done)} lot(s) relu(s) sur {len(lots)}, {len(total) - len(unread)} fichier(s) entièrement lu(s) "
-            f"sur {len(total)} (hors documentation et fichiers générés)")
-    head = "REVUE NON FAITE : aucun modèle disponible" if not done else ("revue partielle" if unread else "revue complète")
+    line = (f"{len(changes) - len(unread)} fichier(s) relu(s) sur {len(changes)}, dont {len(before)} déjà relu(s) sur dev "
+            f"et {len(done)} lot(s) sur {len(lots)} à l'instant (hors documentation et fichiers générés)")
+    head = ("revue complète" if not unread else "revue partielle" if done or before
+            else "REVUE NON FAITE : aucun modèle disponible")
     c.say(f"{head} — {line}")
     if unread and c.env.get("GITHUB_ACTIONS") == "true":
         c.say(f"::warning title=gsllm::{head} — {line}")
     summary = c.env.get("GITHUB_STEP_SUMMARY")
     if not summary:
         return
-    rows = [f"**{head}** — {line}", ""]
-    for v in report.verdicts:
-        f = v.finding
-        where = ", ".join(f"{e.path}:{e.line_start}" for e in f.evidence)
-        rows.append(f"- {v.status} ({f.severity}) {f.claim} — {where} — {' ; '.join(v.notes)}")
-    if not report.verdicts and done:
-        rows.append("Aucun constat sur les lots relus.")
+    records = [(v.status, verdict_to_record(v)["finding"], v.notes) for v in report.verdicts]
+    now, paths = {v.fingerprint for v in report.verdicts}, {p for p, _, _ in changes}
+    known = [(e["status"], e["finding"], e.get("notes", ())) for fp, e in store.items()
+             if fp not in now and isinstance(e, dict) and e.get("status") in PUBLISHABLE and e.get("human") != "rejected"
+             and isinstance(e.get("finding"), dict)
+             and any(x.get("path") in paths for x in e["finding"].get("evidence", []))]
+    rows = [f"**{head}** — {line}"]
+    for title, group in (("Constats de cette revue", records), ("Constats déjà relevés sur dev", known)):
+        rows += ["", f"**{title}**", ""] if group else []
+        for status, f, notes in group:
+            where = ", ".join(f"{x['path']}:{x['line_start']}" for x in f["evidence"])
+            rows.append(f"- {status} ({f.get('severity', '?')}) {f['claim']} — {where} — {' ; '.join(notes)}")
+    if not records and not known and not unread:
+        rows += ["", "Aucun constat."]
     rows += ["", f"Non relus : {', '.join(unread[:100])}"] if unread else []
     with open(summary, "a", encoding="utf-8") as out:
         out.write("## gsllm, revue du changement\n\n" + "".join(
@@ -455,9 +466,12 @@ def cmd_tick(c: Ctx) -> int:
 
     def checkpoint() -> None:
         _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state()})
-    tick, added = None, 0
+    tick, added, added_lots = None, 0, 0
     try:
-        asked = [Job(**j) for j in queue.to_state()["jobs"] if j["type"] == "challenge_change"]
+        if c.args.no_rotation:
+            repo.already = coverage
+        else:
+            added_lots = review.enqueue(repo, queue, coverage, float(c.clock()))
         queued = {j["id"] for j in queue.to_state()["jobs"]}
         for n in triage_candidates(issues, coverage, bot_login=c.args.bot_login, now=c.clock()):
             if added >= MAX_TRIAGE_PER_TICK:
@@ -473,13 +487,15 @@ def cmd_tick(c: Ctx) -> int:
                     themes=rules.themes, is_runnable=routable(router), max_seconds=c.args.max_seconds,
                     max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint,
                     idle_jobs=c.args.idle_jobs, min_age=c.args.rotation_min_age_hours * 3600,
-                    wait=c.sleep if c.args.no_rotation else None)  # review of a change: worth the wait
+                    wait=c.sleep)
         tick.run()
     finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
         verdicts = tick.report.verdicts if tick is not None else []
         try:
             # a fingerprint a human already judged is never re-emitted (a rejected finding stays unpublished)
             judged = {fp for fp, e in store.items() if isinstance(e, dict) and e.get("human") is not None}
+            if tick is not None and not c.args.no_rotation:
+                review.record(repo, coverage, tick.report.done, float(c.clock()))
             merge_findings(store, verdicts, c.clock())
             publishable = [verdict_to_record(v) for v in verdicts if v.status in PUBLISHABLE and v.fingerprint not in judged]
             write_json(verdicts_out, publishable)
@@ -491,8 +507,14 @@ def cmd_tick(c: Ctx) -> int:
     c.say(f"tick : {report.jobs_run} job(s), arrêt={report.stopped}, {len(report.verdicts)} verdict(s) dont "
           f"{len(publishable)} publiable(s), {added} triage(s) mis en file, {panel.calls_made} appel(s), file={len(queue)}")
     c.say(*(f"échec fournisseur : {clean(redact(e, secrets))}" for e in panel.errors))
-    if asked:
-        _review_report(c, repo, asked, report)
+    rng = c.env.get("GSLLM_RANGE") or ""
+    if not c.args.no_rotation:
+        left = sum(j["type"] == "challenge_change" for j in queue.to_state()["jobs"])
+        read = sum(j.type == "challenge_change" for j in report.done)
+        if added_lots or read or left:
+            c.say(f"relecture au fil de l'eau : {added_lots} lot(s) ajouté(s), {read} relu(s), {left} en attente")
+    elif git_range_resolves(str(repo.root), rng, run=c.run):
+        _review_report(c, repo, rng, report, store)
     return 0
 
 

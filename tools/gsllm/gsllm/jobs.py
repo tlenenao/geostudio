@@ -218,7 +218,7 @@ class Queue:
         """One more tick in which these queued jobs were not runnable; drop them at MAX_SKIPS."""
         kept = []
         for j in self._jobs:
-            if j.id in ids:
+            if j.id in ids and j.type != "challenge_change":  # a review waits for quota as long as it takes
                 j = replace(j, skips=j.skips + 1)
                 if j.skips >= MAX_SKIPS:
                     self.drop(j, f"never routable : refusé par is_runnable pendant {j.skips} ticks")

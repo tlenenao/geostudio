@@ -8,6 +8,7 @@
 # Le code relu est lu dans les objets git (jamais extrait, jamais exécuté), par lots, documentation et
 # fichiers générés exclus. Résultat : résumé de job (part réellement relue comprise, « REVUE NON FAITE »
 # en avertissement si aucun modèle n'a répondu) + artefact ; aucun commentaire sur la PR.
+# gsllm-tick relit dev au fil de l'eau : ce job ne relit que les versions de fichiers qui manquent.
 # Le compteur de quotas commun (automation/state) est lu au départ, jamais réécrit (un seul écrivain :
 # gsllm-tick) ; ce que la revue dépense n'est donc vu du tick que par un 429.
 # Variables : GSLLM_ENABLED (`true`), GSLLM_DATA_USE_ACCEPTED et les portes `requires_env_true`
@@ -42,7 +43,18 @@ jobs:
           persist-credentials: false
       - name: Tests unitaires de la pile
         run: python3 -m unittest discover -s tools/gsllm -t tools/gsllm
+      - name: Lire l'état commun (quotas, versions déjà relues sur dev, constats)
+        run: |
+          mkdir -p "$RUNNER_TEMP/state"
+          git ls-remote --exit-code --heads origin automation/state >/dev/null || exit 0
+          git fetch --no-tags --depth=1 origin refs/heads/automation/state
+          for f in ledger.json perf.json coverage.json findings.json; do
+            if git ls-tree FETCH_HEAD "$f" | grep '^100644 blob ' >/dev/null; then
+              git show "FETCH_HEAD:$f" >"$RUNNER_TEMP/state/$f"
+            fi
+          done
       - name: Mettre la revue en file
+        id: file
         env:
           PYTHONPATH: tools/gsllm
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -53,16 +65,7 @@ jobs:
           git fetch --no-tags origin "$HEAD_SHA"
           mb=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$mb..$HEAD_SHA"
-      - name: Lire le compteur de quotas commun
-        run: |
-          mkdir -p "$RUNNER_TEMP/state"
-          git ls-remote --exit-code --heads origin automation/state >/dev/null || exit 0
-          git fetch --no-tags --depth=1 origin refs/heads/automation/state
-          for f in ledger.json perf.json; do
-            if git ls-tree FETCH_HEAD "$f" | grep '^100644 blob ' >/dev/null; then
-              git show "FETCH_HEAD:$f" >"$RUNNER_TEMP/state/$f"
-            fi
-          done
+          echo "range=$mb..$HEAD_SHA" >>"$GITHUB_OUTPUT"
       - name: Tick
         # --no-rotation : un challenge qui avorte ne retombe jamais sur un audit de rotation.
         # Un modèle gratuit accepte un appel par minute : le tick attend, au plus --max-seconds en tout.
@@ -70,6 +73,7 @@ jobs:
         timeout-minutes: 18
         env:
           PYTHONPATH: tools/gsllm
+          GSLLM_RANGE: ${{ steps.file.outputs.range }}
           AIHORDE_API_KEY: ${{ secrets.AIHORDE_API_KEY }}
           CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

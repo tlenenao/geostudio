@@ -13,7 +13,8 @@ from gsllm.cli import main
 from gsllm.findings import Evidence, Finding, fingerprint
 from gsllm.publish import verdict_to_record
 from gsllm.panel import Verdict
-from gsllm import jobs
+from gsllm import jobs, review
+from gsllm.jobs import Job
 from gsllm.runtime import MAX_GIT_CHARS, Repo, compact_findings, merge_findings, normalize_item
 from gsllm.state import MAX_BYTES
 from gsllm.state import load_state, save_state
@@ -261,13 +262,68 @@ class QueueCommandTests(CliCase):
         base = ("--checkout", str(repo))
         self.assertEqual(self.run_cli(*base, "challenge", "--range", "HEAD..head", runner=subprocess.run)[0], 0)
         code, out, err = self.run_cli(*base, "tick", "--no-rotation", "--max-jobs", "2", runner=subprocess.run,
-                                      env={"A_KEY": SECRET, "GITHUB_STEP_SUMMARY": str(summary)})
+                                      env={"A_KEY": SECRET, "GITHUB_STEP_SUMMARY": str(summary), "GSLLM_RANGE": "HEAD..head"})
         self.assertEqual(code, 0, err)
         (entry,) = load_state(self.state)["findings.json"].values()
         self.assertEqual(entry["status"], "single-family", entry)  # the base checkout has no line 2
-        self.assertIn("revue complète — 1 lot(s) relu(s) sur 1", out)
+        self.assertIn("revue complète — 1 fichier(s) relu(s) sur 1, dont 0 déjà relu(s) sur dev et 1 lot(s) sur 1", out)
         self.assertIn("ligne ajoutée fautive", summary.read_text())
         self.assertNotIn("x.md", summary.read_text())
+
+    def test_dev_is_reviewed_as_it_goes_and_the_pr_only_reads_the_rest(self):
+        repo = self.make_repo()
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+        def commit(**files):
+            for name, text in files.items():
+                (repo / "core" / f"{name}.py").write_text(text)
+            git(repo, "add", ".")
+            git(repo, "commit", "-q", "-m", "x")
+
+        def read():
+            return {k.split("|")[1] for k in load_state(self.state)["coverage.json"] if k.startswith("read|")}
+
+        def tick(*answers):
+            server = self.fake([Response(200, {"choices": [{"message": {"content": a}}], "usage": {}}) for a in answers])
+            manifest(self.prov, "a", server.base_url)
+            code, out, err = self.run_cli("--checkout", str(repo), "tick", "--max-jobs", "1", runner=subprocess.run,
+                                          env={"A_KEY": SECRET} if answers else {})
+            self.assertEqual(code, 0, err)
+            return out, server
+        nothing = '{"findings": []}'
+        commit(a="value = compute(1, 2)\nun = 1\n", b="b = 1\n")
+        self.assertIn("1 lot(s) ajouté(s), 0 relu(s), 1 en attente", tick()[0])
+        commit(b="b = 2\n")                                  # lands while the first range is still queued
+        out, _ = tick(nothing)
+        self.assertIn("0 lot(s) ajouté(s), 1 relu(s), 0 en attente", out)
+        self.assertEqual(read(), {"core/a.py", "core/b.py"})   # b as it was in the first range
+        pr = ("--checkout", str(repo), "challenge", "--range", "origin/main..HEAD")
+        self.assertEqual(self.run_cli(*pr, runner=subprocess.run)[0], 0)
+        summary = self.root / "summary.md"
+        server = self.fake([Response(200, {"choices": [{"message": {"content": nothing}}], "usage": {}})])
+        manifest(self.prov, "a", server.base_url)
+        _, out, _ = self.run_cli("--checkout", str(repo), "tick", "--no-rotation", "--out", str(self.root / "pr"),
+                                 runner=subprocess.run,
+                                 env={"A_KEY": SECRET, "GSLLM_RANGE": "origin/main..HEAD", "GITHUB_STEP_SUMMARY": str(summary)})
+        self.assertIn("revue complète — 2 fichier(s) relu(s) sur 2, dont 1 déjà relu(s) sur dev et 1 lot(s) sur 1", out)
+        sent = json.dumps(server.requests[0].body)
+        self.assertIn("core/b.py", sent)
+        self.assertNotIn("core/a.py", sent)
+        self.assertIn("Aucun constat.", summary.read_text())
+
+    def test_a_file_whose_earlier_change_was_not_read_is_not_marked(self):
+        repo = self.make_repo()
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        for text in ("value = 1\n", "value = 2\n"):
+            (repo / "core" / "a.py").write_text(text)
+            git(repo, "commit", "-q", "-am", "x")
+        r, coverage = Repo(repo), {}
+        job = Job("r", "challenge_change", {"range": f"{r.commit('HEAD~1')}..{r.commit('HEAD')}", "lot": 1}, 90, 1.0)
+        review.record(r, coverage, [job], NOW)
+        self.assertFalse([k for k in coverage if k.startswith("read|")])
+        job = Job("r", "challenge_change", {"range": f"origin/main..{r.commit('HEAD')}", "lot": 1}, 90, 1.0)
+        review.record(r, coverage, [job], NOW)
+        self.assertEqual(len([k for k in coverage if k.startswith("read|core/a.py|")]), 1)
 
     def test_a_review_without_any_model_says_so(self):
         repo, summary = self.change(), self.root / "summary.md"
@@ -275,7 +331,7 @@ class QueueCommandTests(CliCase):
         base = ("--checkout", str(repo))
         self.run_cli(*base, "challenge", "--range", "HEAD..head", runner=subprocess.run)
         code, out, _ = self.run_cli(*base, "tick", "--no-rotation", runner=subprocess.run,
-                                    env={"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(summary)})
+                                    env={"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(summary), "GSLLM_RANGE": "HEAD..head"})
         self.assertEqual(code, 0)
         self.assertIn("::warning title=gsllm::REVUE NON FAITE", out)
         self.assertIn("core/a.py", summary.read_text())
@@ -486,7 +542,7 @@ class RepoTests(unittest.TestCase):
         self.assertIsNone(r.read_file("core/a.py"))
 
     def test_git_diff_and_log_use_argv_and_end_of_options(self):
-        popen = FakePopen(b"core/a.py\0")
+        popen = FakePopen(b":100644 100644 aa bb M\0core/a.py\0")
         r = Repo(self.repo, root=self.repo, popen=popen)
         self.assertEqual([p for p, _ in r.diff_files("a..b")], ["core/a.py"])
         r.git_log("a..b")

@@ -949,7 +949,7 @@ def test_gsllm_challenge_and_tests_guards_detect_each_defect():
     ch(lambda j, wf: _on(wf).update({"pull_request_target": None}), "pull_request_target")
     ch(lambda j, wf: _on(wf)["pull_request"].pop("paths-ignore"), "paths-ignore")
     ch(
-        lambda j, wf: j["steps"][2]["env"].update({"HEAD_SHA": "${{ github.head_ref }}"}),
+        lambda j, wf: j["steps"][3]["env"].update({"HEAD_SHA": "${{ github.head_ref }}"}),
         "--range doit venir",
     )
     ch(
@@ -965,8 +965,8 @@ def test_gsllm_challenge_and_tests_guards_detect_each_defect():
         lambda j, wf: _sub(j["steps"][4], "--max-seconds 600", "--max-seconds 660"),
         "au-delà du délai de l'étape Tick",
     )
-    ch(lambda j, wf: _sub(j["steps"][2], '"$mb..$HEAD_SHA"', '"$BASE_SHA..$HEAD_SHA"'), "--range")
-    ch(lambda j, wf: _sub(j["steps"][2], "git merge-base", "echo"), "merge-base")
+    ch(lambda j, wf: _sub(j["steps"][3], '"$mb..$HEAD_SHA"', '"$BASE_SHA..$HEAD_SHA"'), "--range")
+    ch(lambda j, wf: _sub(j["steps"][3], "git merge-base", "echo"), "merge-base")
     ch(lambda j, wf: _sub(j["steps"][4], " --no-rotation", ""), "--no-rotation")
     t = copy.deepcopy(real_t)
     t["jobs"]["tests"]["steps"][1]["env"] = {"K": "${{ toJSON(secrets) }}"}

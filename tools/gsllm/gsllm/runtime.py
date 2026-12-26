@@ -41,6 +41,7 @@ NOT_REVIEWED = tuple(f":(top,exclude,glob){g}" for g in (
     "docs/**", "**/*.md", "**/*.jsonl", "**/*.lock", "**/package-lock.json", "**/requirements*.txt", "**/*.svg",
     "**/*-snapshots/**", "**/__snapshots__/**", "core/openapi.json", "shell/src/api/generated/**",
     "shell/src/styles/tokens/build/**"))
+DIFF_OPTS = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames")
 MAX_INPUTS_BYTES = 20 * 1024 * 1024
 TITLE_CAP, BODY_CAP, COMMENT_CAP, MAX_COMMENTS = 500, 20000, 4000, 30
 MAX_NOTES, MAX_NOTE, MAX_REASON, MAX_QUOTE_KEPT = 20, 2000, 500, 300
@@ -77,6 +78,7 @@ class Repo:
                 raise ValueError(f"pas un dépôt git : {path}")
             root = Path(top)
         self.root = Path(os.path.realpath(root))
+        self.already: dict = {}  # coverage of the continuous review (see review.py): versions to leave out
         self._tracked: frozenset | None = None
 
     def _git_at(self, where: Path, args: list) -> str:
@@ -149,14 +151,27 @@ class Repo:
             return []
         return sorted(p for p in self.tracked() if p.startswith(module + "/"))
 
-    def diff_files(self, rng) -> list:
-        """[(path, diff)] of the range, docs and generated files left out. Data only: nothing is executed."""
+    def commit(self, rev) -> str:
+        """Full sha of ``rev``, "" when it does not resolve."""
+        return self._git(["rev-parse", "--verify", "--quiet", "--end-of-options", f"{rev}^{{commit}}"]).strip()
+
+    def merge_base(self, a, b) -> str:
+        return self._git(["merge-base", "--end-of-options", a, b]).strip()
+
+    def changes(self, rng) -> list:
+        """[(path, old blob, new blob)] of the range, docs and generated files left out."""
         if _range_parts(rng) is None:
             return []
-        opts = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"]
-        names = self._git(["diff", *opts, "--name-only", "-z", "--end-of-options", rng, "--", ".", *NOT_REVIEWED])
-        return [(p, self._git(["diff", *opts, "--end-of-options", rng, "--", f":(top,literal){p}"]))
-                for p in names.split("\0") if _safe_path(p)]
+        raw = self._git(["diff", "--raw", "--no-abbrev", "-z", *DIFF_OPTS, "--end-of-options", rng, "--", ".", *NOT_REVIEWED])
+        # ponytail: MAX_GIT_CHARS cuts the list beyond ~1200 files; page it if a change ever gets there
+        rows = raw.split("\0")
+        return [(p, m.split(" ")[2], m.split(" ")[3]) for m, p in zip(rows[::2], rows[1::2])
+                if m.startswith(":") and _safe_path(p)]
+
+    def diff_files(self, rng) -> list:
+        """[(path, diff)] of the changes not already read (``already``). Data only: nothing is executed."""
+        return [(p, self._git(["diff", *DIFF_OPTS, "--end-of-options", rng, "--", f":(top,literal){p}"]))
+                for p, _, new in self.changes(rng) if f"read|{p}|{new}" not in self.already]
 
     def read_at(self, rng) -> Callable[[str], str | None]:
         """``read_file`` of the head commit of ``rng`` (the reviewed code, never checked out nor executed)."""
