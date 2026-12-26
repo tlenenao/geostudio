@@ -4,7 +4,8 @@
 // HTTP/1.1, six connexions pour ~80 fichiers ajoutaient plus d'une seconde), avec un faux cœur
 // sous `/api` : même origine qu'en production, donc sans preflight ni seconde connexion. Sans lui,
 // le LCP mesuré était celui du bandeau « Connexion au serveur perdue », pas du contenu.
-// Réponses minimales au contrat des quatre pages de .lighthouserc.json ; toute autre route : 404.
+// Réponses au contrat OpenAPI du cœur (gardées par lhci-server.test.mjs) pour les quatre pages de
+// .lighthouserc.json, capacités allumées ; toute autre route : 404.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +22,9 @@ const item = (pk, resourceType, title) => ({
   owner: "alice",
   thumbnailUrl: null,
   date: "2026-01-01",
+  updatedAt: "2026-01-02",
+  contentStatus: "none",
+  categories: [],
   configId: `cfg-${pk}`,
   isPublished: false,
   keywords: [],
@@ -69,7 +73,23 @@ const config = (itemId, kind, body) => ({
   config: body,
 });
 
-const ROUTES = {
+const capabilities = {
+  readOnly: false,
+  etlEnabled: true,
+  exportEnabled: true,
+  appExportEnabled: true,
+  tileset3dEnabled: true,
+  terrain3dEnabled: true,
+  copilotEnabled: true,
+  adminToolsEnabled: true,
+  quotasEnabled: true,
+  rasterEnabled: true,
+  routingEnabled: true,
+  externalBasemapsEnabled: true,
+  experimentalOpsEnabled: false, // éteinte par défaut en production
+};
+
+export const ROUTES = {
   "/style.json": {
     version: 8,
     sources: {},
@@ -79,7 +99,12 @@ const ROUTES = {
     id: "u1",
     username: "alice",
     email: null,
-    displayName: "Alice",
+    tenantId: "t1",
+    tenantSlug: "default",
+    firstName: "Alice",
+    lastName: "Martin",
+    version: "1.0.0",
+    capabilities,
     role: { id: "role-creator", name: "Créateur", slug: "creator" },
     privileges: [
       "catalog.manage",
@@ -92,11 +117,16 @@ const ROUTES = {
       "tasks.view",
     ],
   },
-  "/v1/instance": { readOnly: false },
+  "/v1/instance": capabilities,
   "/v1/extensions": { extensions: [] },
-  "/v1/basemaps": { basemaps: [] },
+  "/v1/basemaps": [],
+  "/v1/schemas/widgets": { widgets: {}, manifests: {} },
   "/v1/collections": { collections: [], total: 0 },
-  "/v1/items/facets": { owners: ["alice"], keywords: [], statuses: [] },
+  "/v1/items/facets": {
+    owners: [{ username: "alice", count: items.length }],
+    keywords: [],
+    statuses: [],
+  },
   "/v1/items/lhci": items[0],
   "/v1/items/lhci-carte": items[1],
   "/v1/configs/by-item/lhci": config("lhci", "app", appConfig),

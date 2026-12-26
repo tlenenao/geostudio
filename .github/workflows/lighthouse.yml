@@ -2,7 +2,8 @@ name: Lighthouse
 
 # T2.2 / G6 : budgets Lighthouse (LCP, CLS, TBT, poids JS) sur 4 pages du shell servies par
 # `vite preview` sur le build (shell/.lighthouserc.json). Dispatch seulement : à promouvoir dans ci.yml
-# une fois les budgets confirmés sur runner. Pas de cœur derrière : mesure la charge du shell.
+# une fois les budgets confirmés sur runner. Un faux cœur répond sous `/api`, même origine qu'en
+# production (shell/scripts/lhci-server.mjs), avec des réponses au contrat OpenAPI.
 on:
   workflow_dispatch:
 
@@ -23,7 +24,6 @@ jobs:
         working-directory: shell
     env:
       VITE_AUTH_MODE: mock
-      VITE_CORE_URL: http://127.0.0.1:8200
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
