@@ -27,6 +27,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "059f364ea2d8234b": {
+    "finding": {
+      "claim": "The new `_blank` helper returns the set of tables *after* truncation, so the `before` snapshot used by `_drop_new_tables` no longer represents the tables present before the test. Consequently, newly created tables are not dropped, leading to state leakage between tests.",
+      "confidence": 0.97,
+      "evidence": [
+        {
+          "line_end": 458,
+          "line_start": 448,
+          "path": "core/tests/conftest.py",
+          "quote": "def _blank(core_schema) -> set[str]:\n    \"\"\"Vide la base partagée ; rend les tables présentes avant le test.\"\"\"\n    engine, (probe, _) = core_schema\n    with engine.begin() as conn:\n        dirty = conn.execute(probe).scalars().all()\n        if dirty:\n            conn.execute(\n                text(\""
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Run the test suite with multiple tests that create temporary tables using the `core_db` fixture. Observe that tables created in earlier tests persist and cause `DuplicateTable` errors in later tests.",
+      "severity": "high"
+    },
+    "first_seen": 1798295170.796794,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : core/tests/conftest.py:448"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "0701a0ef40031e73": {
     "finding": {
       "claim": "issue n°294 : valid",
@@ -420,6 +447,33 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "67c45e54a09662ac": {
+    "finding": {
+      "claim": "The autouse fixture `_blank_pg_engine` incorrectly skips cleanup when both `pg_engine` and `core_db` are present, because it returns early after yielding, leaving newly created tables undeleted.",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "line_end": 476,
+          "line_start": 468,
+          "path": "core/tests/conftest.py",
+          "quote": "@pytest.fixture(autouse=True)\ndef _blank_pg_engine(request):\n    \"\"\"Un test qui prend `pg_engine` sans `core_db` partait des lignes laissées par le précédent\n    (échec selon l'ordre d'exécution) : même base vierge que `core_db`.\"\"\"\n    names = request.fixturenames\n    if \"pg_engine\" not in names or"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Create a test that uses both `pg_engine` and `core_db` fixtures. After the test, inspect the database; tables created by the test remain.",
+      "severity": "medium"
+    },
+    "first_seen": 1798295170.796794,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : core/tests/conftest.py:468"
     ],
     "reason": "",
     "status": "unverified"
@@ -925,6 +979,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "a8e16203adf0ac82": {
+    "finding": {
+      "claim": "Le script de sauvegarde backup.sh exclut des buckets de données, mais la synchronisation de cette liste avec les tests de déploiement n'est pas automatisée ou vérifiée par un test unitaire dédié, reposant uniquement sur un commentaire.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 91,
+          "line_start": 90,
+          "path": "deploy/backup/backup.sh",
+          "quote": "Toute exclusion nouvelle doit aussi être déclarée dans\n91: core/tests/test_deployability.py::BACKUP_EXCLUDED_BUCKETS."
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Vérifier la présence de la liste des buckets dans core/tests/test_deployability.py par rapport à deploy/backup/buckets.sh.",
+      "severity": "medium"
+    },
+    "first_seen": 1798295170.796794,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : deploy/backup/backup.sh:90"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "b1c12bb94ca14e2a": {
     "finding": {
       "claim": "La fonction `_quality` dans `router.py` utilise désormais le compteur de défaillances consécutives (`ledger.fails`) au lieu du compteur de défaillances cumulatif. Cela implique que si une route est réparée (succès), son score de fiabilité est réinitialisé à 1, ce qui peut la faire remonter dans le classement bien qu'elle ait un historique d'échecs important.",
@@ -1215,6 +1296,33 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "dd23307024d58433": {
+    "finding": {
+      "claim": "In `core/tests/test_supply_chain_guards.py` the step index adjustments shift environment variable updates and timeout modifications to the wrong step numbers, potentially leaving the original step without the intended guard settings.",
+      "confidence": 0.78,
+      "evidence": [
+        {
+          "line_end": 966,
+          "line_start": 949,
+          "path": "core/tests/test_supply_chain_guards.py",
+          "quote": "ch(lambda j, wf: j[\"steps\"][2][\"env\"].update({\"HEAD_SHA\": \"${{ github.head_ref }}\"}),\n-    lambda j, wf: j[\"steps\"][3][\"env\"].update({\"GITHUB_TOKEN\": \"${{ github.token }}\"}),\n+    lambda j, wf: j[\"steps\"][4][\"env\"].update({\"GITHUB_TOKEN\": \"${{ github.token }}\"}),\n-    ch(lambda j, wf: j[\"steps\"][3]."
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Run the CI job that validates guard configurations; the step that should receive `HEAD_SHA` and `GITHUB_TOKEN` now receives them on a different step, causing missing environment variables in the intended step.",
+      "severity": "low"
+    },
+    "first_seen": 1798295170.796794,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : core/tests/test_supply_chain_guards.py:949"
     ],
     "reason": "",
     "status": "unverified"
