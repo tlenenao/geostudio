@@ -27,6 +27,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "04439f4f201fb3f4": {
+    "finding": {
+      "claim": "Le selector Kubernetes manque de métadonnées a11y, ce qui empêche de cibler spécifiquement les pods pour des actions d'observabilité ou de configuration liées à l'accessibilité.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 16,
+          "line_start": 12,
+          "path": "deploy/helm/geostudio/templates/_helpers.tpl",
+          "quote": "app.kubernetes.io/name: {{ .root.Chart.Name }}\napp.kubernetes.io/instance: {{ .root.Release.Name }}\napp.kubernetes.io/component: {{ .component }}"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Vérifier les labels de sélection utilisés par les services ou les probes.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "059f364ea2d8234b": {
     "finding": {
       "claim": "The new `_blank` helper returns the set of tables *after* truncation, so the `before` snapshot used by `_drop_new_tables` no longer represents the tables present before the test. Consequently, newly created tables are not dropped, leading to state leakage between tests.",
@@ -71,6 +98,61 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "0719ced612b50a0e": {
+    "finding": {
+      "claim": "Les labels Kubernetes ne contiennent pas de métadonnées i18n (langue, pays) ni de métadonnées a11y (accessibilité), ce qui empêche leur tri et leur filtrage par les outils d'observabilité.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 10,
+          "line_start": 5,
+          "path": "deploy/helm/geostudio/templates/_helpers.tpl",
+          "quote": "app.kubernetes.io/name: {{ .Chart.Name }}\napp.kubernetes.io/instance: {{ .Release.Name }}\napp.kubernetes.io/version: {{ .Chart.AppVersion | quote }}\napp.kubernetes.io/managed-by: {{ .Release.Service }}"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Inspecter les métadonnées d'un pod déployé via ce template.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "09b1cec26b7e3505": {
+    "finding": {
+      "claim": "Le script `scripts/replay/alert-drill.sh` passe une option `-e GF_SUB=` vide à `docker exec` avec un espace supplémentaire avant le nom du conteneur, ce qui crée un argument vide et peut entraîner une erreur d'exécution ou l'absence de la variable d'environnement attendue dans le conteneur.",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "line_end": 64,
+          "line_start": 64,
+          "path": "scripts/replay/alert-drill.sh",
+          "quote": "EXEC=(docker exec -e GF_PW=\"$PW\" -e GF_SUB= \"$NAME\")"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter le script sans la variable `ALERT_DRILL_STACK` (chemin normal) et observer l'échec de la commande `docker exec` ou l'absence de la variable `GF_SUB` dans le conteneur.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "La ligne 64 du fichier `scripts/replay/alert-drill.sh` définit le tableau `EXEC` avec l'option `-e GF_SUB=` (variable vide). Cette option est ensuite passée à la commande `docker exec` via `probe \"${EXEC[@]}\"` (ligne 66). Le code source confirme la présence de l'argument vide."
+    ],
+    "reason": "",
+    "status": "confirmed"
   },
   "0c26f14a97825d97": {
     "finding": {
@@ -197,6 +279,33 @@
     "reason": "",
     "status": "refuted"
   },
+  "1b55fe729b972dac": {
+    "finding": {
+      "claim": "L'issue n°371 affirme que l'opération `transform.nearest` dispose d'un budget de paires (MAX_NEAREST_PAIRS) et d'un contrôle de dépassement, ce qui est prouvé par le code fourni.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 40,
+          "line_start": 36,
+          "path": "core/app/pipelines/ops/proximity.py",
+          "quote": "MAX_NEAREST_PAIRS = 5_000_000\nMAX_NEAREST_DISTANCE_M = 1_000_000\nMAX_CLUSTER_POINTS = 50_000\nMAX_CLUSTER_PAIRS = 5_000_000"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Exécuter une opération `transform.nearest` avec un nombre de paires dépassant le budget.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/ops/proximity.py:105"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "1d61f50fb7b09cf8": {
     "finding": {
       "claim": "issue n°363 : valid",
@@ -229,6 +338,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "27c90b9478e723c2": {
+    "finding": {
+      "claim": "Les valeurs de configuration (ConfigMap) sont injectées sans distinction de langue, ce qui peut poser problème si des clés de configuration spécifiques à l'i18n devaient être dynamiques.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 19,
+          "line_start": 18,
+          "path": "deploy/helm/geostudio/templates/configmap.yaml",
+          "quote": "{{ $k }}: {{ $v | toString | quote }}"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Vérifier la structure des données injectées dans le ConfigMap.",
+      "severity": "low"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
     ],
     "reason": "",
     "status": "unverified"
@@ -403,6 +539,33 @@
     "notes": [
       "citation introuvable : core/app/referentiels/service.py:48",
       "citation introuvable : core/app/referentiels/service.py:55"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "4e73405e4a98a51d": {
+    "finding": {
+      "claim": "L'issue n°371 affirme que l'opération `transform.countWithin` joint toutes les correspondances avant le `GROUP BY`, ce qui est prouvé par le code fourni.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 330,
+          "line_start": 310,
+          "path": "core/app/pipelines/compiler.py",
+          "quote": "def compile_count_within(...):\n    ...\n    sql = f\"\"\"\n        SELECT t.{_RID}, t.geometry, o.{_RID} as {o_rid}, o.{_qi(attr)} as {o_attr}\n        FROM {input_view} t\n        JOIN {join_view} o ON ST_Intersects(t.geometry, o.geometry)\n        GROUP BY t.{_RID}, t.geometry, o.{_RID}, o.{_qi(attr)}\n   "
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Exécuter une opération `transform.countWithin` sur des données denses.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/compiler.py:310"
     ],
     "reason": "",
     "status": "unverified"
@@ -1018,6 +1181,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "9e415559eb52c797": {
+    "finding": {
+      "claim": "Le script `scripts/replay/alert-drill.sh` utilise `timeout 180 sh -c \"until docker exec $NAME curl -fs -o /dev/null http://localhost:3000/api/health; do sleep 2; done\"` sans vérifier le code de retour de `timeout`, ce qui peut masquer un échec de démarrage du conteneur Grafana et conduire à des erreurs ultérieures non détectées.",
+      "confidence": 0.72,
+      "evidence": [
+        {
+          "line_end": 66,
+          "line_start": 65,
+          "path": "scripts/replay/alert-drill.sh",
+          "quote": "timeout 180 sh -c \"until docker exec $NAME curl -fs -o /dev/null http://localhost:3000/api/health; do sleep 2; done\"\nprobe \"${EXEC[@]}\""
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Démarrer le script avec une image Grafana qui ne démarre pas correctement et observer que le script continue malgré l'échec du `timeout`.",
+      "severity": "low"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "La ligne 65 du fichier `scripts/replay/alert-drill.sh` exécute la commande `timeout 180 sh -c \"...\"` sans vérifier son code de retour. La commande `timeout` est utilisée pour attendre que le conteneur soit prêt, mais son échec (si le conteneur ne démarre pas) n'est pas capturé par un test de retour, permettant au script de continuer vers la ligne 66."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
   "9f7a70cfbc78a25d": {
     "finding": {
       "claim": "issue n°356 : valid",
@@ -1283,6 +1474,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "bf362b9426a8d6dc": {
+    "finding": {
+      "claim": "Dans `scripts/replay/chaos.sh`, la fonction `worker_ok` compare la sortie de `docker compose ps --format '{{.Health}}' worker` à la chaîne littérale `healthy`. Si le service n'expose pas de santé Docker, la sortie sera vide et la comparaison échouera même si le conteneur est en cours d'exécution, entraînant un faux négatif.",
+      "confidence": 0.78,
+      "evidence": [
+        {
+          "line_end": 77,
+          "line_start": 75,
+          "path": "scripts/replay/chaos.sh",
+          "quote": "worker_ok() { [ \"$(${DC[@]} ps --format '{{.Health}}' worker)\" = healthy ]; }\nfor _ in $(seq 1 60); do worker_ok && break; sleep 3; done\nworker_ok || { echo \"[chaos] worker jamais sain\" >&2; exit 1; }"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer le script avec un service `worker` qui ne définit pas de healthcheck et vérifier que le script s'arrête avec \"worker jamais sain\".",
+      "severity": "low"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : scripts/replay/chaos.sh:75"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "bf3d00e5cca38cfe": {
     "finding": {
       "claim": "Le script de préparation du binaire sidecar utilise une commande inexistante pour déterminer le triplet cible, ce qui empêchera la résolution du binaire par Tauri.",
@@ -1420,6 +1638,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "c9f5e4af33e4ee23": {
+    "finding": {
+      "claim": "L'issue n°371 affirme que l'opération `transform.intersection` émet une ligne par correspondance sans plafond en sortie collection, ce qui est prouvé par le code fourni.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 295,
+          "line_start": 277,
+          "path": "core/app/pipelines/compiler.py",
+          "quote": "def compile_intersection(...):\n    ...\n    sql = f\"\"\"\n        SELECT t.{_RID}, t.geometry, o.{_RID} as {o_rid}, o.{_qi(attr)} as {o_attr},\n               ST_Intersection(t.geometry, o.geometry) as geometry\n        FROM {input_view} t\n        JOIN {join_view} o ON ST_Intersects(t.geometry, o.geometry"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Exécuter une opération `transform.intersection` sur des données denses.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/compiler.py:277"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "ccded8daf87a3c7c": {
     "finding": {
       "claim": "La fonction `fetch_geojson` utilise une variable `guarded` non définie dans le bloc `with` (ligne 51), ce qui provoquera une erreur `NameError` lors de son exécution.",
@@ -1512,6 +1757,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "d6da73592c9395b1": {
+    "finding": {
+      "claim": "issue n°371 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "d9a245e0994a4750": {
     "finding": {
       "claim": "La fonction `_parse_verdicts` retourne un dictionnaire vide `{}` pour les entrées malformées ou manquantes, ce qui peut être confondu avec une entrée valide mais vide, alors qu'elle devrait probablement retourner `None` pour indiquer un échec de parsing.",
@@ -1563,6 +1826,33 @@
     ],
     "notes": [
       "citation introuvable : core/tests/test_supply_chain_guards.py:949"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "e0294d3fb260d1eb": {
+    "finding": {
+      "claim": "L'issue n°371 affirme que l'opération `transform.spatialJoin` avec `match=first` ou `largestOverlap` énumère toutes les correspondances avant de filtrer, ce qui est prouvé par le code fourni.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 257,
+          "line_start": 212,
+          "path": "core/app/pipelines/ops/quality.py",
+          "quote": "def compile_spatial_join(...):\n    ...\n    if match == 'first':\n        sql = f\"\"\"\n            SELECT *\n            FROM {input_view} t\n            JOIN {join_view} o ON ST_Intersects(t.geometry, o.geometry)\n            QUALIFY row_number() OVER (PARTITION BY t.{_RID} ORDER BY o.{_RID}) = 1\n        "
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Exécuter une jointure spatiale dense avec `match=first` ou `largestOverlap`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/ops/quality.py:212"
     ],
     "reason": "",
     "status": "unverified"
@@ -1696,6 +1986,52 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "f78ba547dbf4a307": {
+    "finding": {
+      "claim": "Le mécanisme de recalcul complet par spectateur et l'absence de prise en compte de Retry-After sont confirmés par le code actuel de la branche dev.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 87,
+          "line_start": 82,
+          "path": "shell/src/builder/useAnalysisSources.ts",
+          "quote": "refetchInterval: refreshIntervalMs({\n          ...s,\n          refreshSeconds:\n            s.refreshSeconds ??\n            sources.find((x) => x.id === s.analysis?.inputSourceId)?.refreshSeconds,\n        }),"
+        },
+        {
+          "line_end": 91,
+          "line_start": 89,
+          "path": "shell/src/builder/useAnalysisSources.ts",
+          "quote": "queryFn: async ({ signal }: { signal: AbortSignal }) => {\n          const { collectionId, body } = run!;\n          const result = await client.runAnalysis(collectionId, body, signal);"
+        },
+        {
+          "line_end": 35,
+          "line_start": 35,
+          "path": "shell/src/App.tsx",
+          "quote": "export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });"
+        },
+        {
+          "line_end": 85,
+          "line_start": 84,
+          "path": "core/app/configs/schemas.py",
+          "quote": "# Pas de flux : le plancher de 5 s borne la charge exercée sur le cœur (rate limit).\n    refreshSeconds: int | None = Field(default=None, ge=5, le=3600)"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Configuration d'une source d'analyse avec refreshSeconds=10, ouverture de l'onglet, vérification des logs serveur (recalculs) et client (retry sans respect du délai).",
+      "severity": "medium"
+    },
+    "first_seen": 1798325179.045134,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Le code de `useAnalysisSources.ts` (lignes 80‑88) calcule `refetchInterval` à partir de `refreshSeconds` de la source d’entrée, ce qui entraîne un appel à `client.runAnalysis` (ligne 91) à chaque intervalle ; il n’y a aucune logique de lecture d’un cache ou de coalescence, donc chaque rafraîchissement déclenche un recalcul complet côté serveur. Le `QueryClient` global est créé dans `App.tsx` (ligne 35) avec `retry: 1` et aucune option `retryDelay`, ce qui signifie que les tentatives de nouvelle "
+    ],
+    "reason": "",
+    "status": "confirmed"
   },
   "f7a2c9b185a36f78": {
     "finding": {
