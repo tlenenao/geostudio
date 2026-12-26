@@ -864,7 +864,8 @@ class EndToEndTests(CliCase):
         usage = {"prompt_tokens": 10, "completion_tokens": 10}
         a = self.fake([Response(200, {"choices": [{"message": {"content": json.dumps({"findings": [new, judged]})}}],
                                       "usage": usage})] * 2)
-        upheld = {"choices": [{"message": {"content": '{"verdict": "upheld", "reason": "tient"}'}}], "usage": usage}
+        upheld = {"choices": [{"message": {"content": json.dumps({"verdicts": [
+            {"id": i, "verdict": "upheld", "reason": "tient"} for i in (1, 2)]})}}], "usage": usage}
         b = self.fake([Response(200, upheld)] * 4)
         manifest(self.prov, "a", a.base_url)
         manifest(self.prov, "b", b.base_url)

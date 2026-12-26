@@ -20,6 +20,7 @@ context = 131072
 max_output = 65536
 limit_source = "published"
 limits = { rpm = 10, rpd = 100, tpm = 8000, tpd = 200000 }
+body = { reasoning_effort = "low" }  # le raisonnement compte dans max_tokens
 
 [[models]]
 id = "openai/gpt-oss-120b"
@@ -28,3 +29,4 @@ context = 131072
 max_output = 65536
 limit_source = "published"
 limits = { rpm = 10, rpd = 100, tpm = 8000, tpd = 200000 }
+body = { reasoning_effort = "low" }  # le raisonnement compte dans max_tokens

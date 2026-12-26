@@ -608,6 +608,14 @@ class RealManifestTests(unittest.TestCase):
         self.assert_fits()
         self.assertEqual(self.sent[0][0], "groq")
 
+    def test_background_jobs_leave_half_of_the_day_to_reviews(self):
+        for key in ("groq/openai/gpt-oss-20b", "groq/openai/gpt-oss-120b"):
+            token = self.ledger.reserve(key, {"rpd": 50}, {"rpd": 100})
+            self.ledger.settle(token, {"rpd": 50})
+        check = routable(self.router)
+        self.assertFalse(check(audit("a", 10, 1.0)))
+        self.assertTrue(check(Job("c", "challenge_change", {"range": "a..b", "lot": 1}, 90, 1.0)))
+
     def test_tick_with_a_large_module_makes_calls(self):
         tick = Tick(queue=Queue({}, load_rules()), coverage={}, modules=["core"], themes=["correctness"],
                     is_runnable=routable(self.router), max_seconds=100, max_jobs=2, clock=lambda: self.now,

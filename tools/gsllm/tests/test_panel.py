@@ -28,6 +28,10 @@ FAKE = {"findings": [finding(quote="os.system(cmd)", claim="inventé")]}
 UPHELD = {"verdict": "upheld", "reason": "vu"}
 
 
+def verdicts(*names):
+    return {"verdicts": [{"id": i, "verdict": v, "reason": f"raison {i}"} for i, v in enumerate(names, 1)]}
+
+
 class Script:
     """Replaces client.chat: answers per provider id, records who was called and with what."""
     def __init__(self, answers):
@@ -233,15 +237,58 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(self.ledger.used("a/a/m", "rpd"), 1)
         self.assertEqual(self.ledger.used("a/a/m", "tpd"), 150)  # settled on real usage
 
-    def test_challenges_are_capped(self):
+    def test_challenges_are_capped_and_made_in_one_call(self):
         many = {"findings": [finding(claim=f"constat {i}") for i in range(MAX_CHALLENGED + 2)]}
-        script = Script({"a": many, "b": UPHELD})
+        script = Script({"a": many, "b": verdicts(*["upheld"] * MAX_CHALLENGED)})
         panel, _ = self.panel(script)
         out = panel.run("audit", "contexte", "bug")
-        self.assertEqual(script.calls.count("b"), MAX_CHALLENGED)
+        self.assertEqual(script.calls.count("b"), 1)
         self.assertEqual([v.status for v in out].count("confirmed"), MAX_CHALLENGED)
         self.assertEqual([v.status for v in out[MAX_CHALLENGED:]], ["unverified", "unverified"])
-        self.assertEqual(panel.calls_made, 1 + MAX_CHALLENGED)
+        self.assertEqual(panel.calls_made, 2)
+
+    def test_grouped_verdicts_go_to_their_own_finding(self):
+        many = {"findings": [finding(claim="un"), finding(quote="os.system(cmd)", claim="inventé"),
+                             finding(claim="deux"), finding(claim="trois"), finding(claim="quatre")]}
+        reply = verdicts("upheld", "refuted", "upheld", "upheld")
+        del reply["verdicts"][2]  # no answer for "trois"
+        reply["verdicts"].append({"id": 4, "verdict": "refuted", "reason": "se contredit"})
+        reply["verdicts"].append({"id": 9, "verdict": "upheld", "reason": "hors liste"})
+        panel, _ = self.panel(Script({"a": many, "b": reply}))
+        out = panel.run("audit", "contexte", "bug")
+        self.assertEqual([(v.finding.claim, v.status) for v in out],
+                         [("un", "confirmed"), ("inventé", "unverified"), ("deux", "refuted"),
+                          ("trois", "unverified"), ("quatre", "unverified")])
+
+    def test_a_lone_verdict_never_confirms_several_findings(self):
+        many = {"findings": [finding(claim="un"), finding(claim="deux")]}
+        panel, _ = self.panel(Script({"a": many, "b": UPHELD}))
+        self.assertEqual([v.status for v in panel.run("audit", "c", "bug")], ["unverified"] * 2)
+
+    def test_a_failed_call_is_charged_unless_refused(self):
+        for kind, spent in (("timeout", 1), ("server", 1), ("bad_response", 1), ("auth", 0), ("rate_limit", 0), ("gone", 0)):
+            with self.subTest(kind=kind):
+                self.ledger = Ledger(clock=self.clock)
+                panel, _ = self.panel(Script({"a": [ProviderError(kind, "x")]}), providers={"a": self.providers["a"]})
+                panel.run("audit", "c", "bug")
+                self.assertEqual(self.ledger.used("a/a/m", "rpd"), spent)
+
+    def test_a_route_failing_three_times_in_a_row_gets_one_try_per_day(self):
+        script = Script({"a": [ProviderError("server", "x")] * 3 + [{"findings": []}, ProviderError("server", "x")]})
+        panel, _ = self.panel(script, providers={"a": self.providers["a"]})
+        for wait in (301, 301):
+            panel.run("audit", "c", "bug")
+            self.clock.t += wait
+            self.assertIsNone(self.ledger.blocked("a/a/m"))
+        panel.run("audit", "c", "bug")
+        self.clock.t += 86399
+        self.assertEqual(self.ledger.blocked("a/a/m"), "server")
+        self.clock.t += 2
+        panel.run("audit", "c", "bug")
+        self.assertFalse(panel.aborted)
+        panel.run("audit", "c", "bug")  # the success in between cleared the count: back to a short block
+        self.clock.t += 301
+        self.assertIsNone(self.ledger.blocked("a/a/m"))
 
     def test_bad_challenger_replies_never_confirm(self):
         for reply in ({"verdict": "unclear", "reason": "?"}, "pas du json", {"verdict": "oui", "reason": "x"},

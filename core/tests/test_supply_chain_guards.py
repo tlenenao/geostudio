@@ -957,17 +957,17 @@ def test_gsllm_challenge_and_tests_guards_detect_each_defect():
         "hors de l'étape Tick",
     )
     ch(
-        lambda j, wf: j["steps"][3]["env"].update({"GITHUB_TOKEN": "${{ github.token }}"}),
+        lambda j, wf: j["steps"][4]["env"].update({"GITHUB_TOKEN": "${{ github.token }}"}),
         "GITHUB_TOKEN visible",
     )
-    ch(lambda j, wf: j["steps"][3].pop("timeout-minutes"), "délai de l'étape Tick")
+    ch(lambda j, wf: j["steps"][4].pop("timeout-minutes"), "délai de l'étape Tick")
     ch(
-        lambda j, wf: _sub(j["steps"][3], "--max-seconds 600", "--max-seconds 660"),
+        lambda j, wf: _sub(j["steps"][4], "--max-seconds 600", "--max-seconds 660"),
         "au-delà du délai de l'étape Tick",
     )
     ch(lambda j, wf: _sub(j["steps"][2], '"$mb..$HEAD_SHA"', '"$BASE_SHA..$HEAD_SHA"'), "--range")
     ch(lambda j, wf: _sub(j["steps"][2], "git merge-base", "echo"), "merge-base")
-    ch(lambda j, wf: _sub(j["steps"][3], " --no-rotation", ""), "--no-rotation")
+    ch(lambda j, wf: _sub(j["steps"][4], " --no-rotation", ""), "--no-rotation")
     t = copy.deepcopy(real_t)
     t["jobs"]["tests"]["steps"][1]["env"] = {"K": "${{ toJSON(secrets) }}"}
     assert "tests : aucun secret ni variable" in gsllm_tests_violations(t)

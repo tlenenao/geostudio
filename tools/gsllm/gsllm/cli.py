@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import client
-from .jobs import JOB_TYPES, Job, JobContext, Queue, Tick, change_lots, git_range_resolves, load_rules, record_feedback, routable
+from .jobs import JOB_TYPES, REVIEW_PRIORITY, Job, JobContext, Queue, Tick, change_lots, git_range_resolves, load_rules, record_feedback, routable
 from .ledger import Ledger, QuotaExceeded
 from .manifest import ManifestError, load_providers
 from .panel import Panel
@@ -390,7 +390,7 @@ def cmd_challenge(c: Ctx) -> int:
     lots = change_lots(Repo(c.args.checkout).diff_files(rng))
     if not lots:
         c.say("rien à relire : seulement de la documentation ou des fichiers générés")
-    return _enqueue(c, "challenge_change", [{"range": rng, "lot": n} for n in range(1, len(lots) + 1)], 90)
+    return _enqueue(c, "challenge_change", [{"range": rng, "lot": n} for n in range(1, len(lots) + 1)], REVIEW_PRIORITY)
 
 
 def cmd_pause(c: Ctx) -> int:

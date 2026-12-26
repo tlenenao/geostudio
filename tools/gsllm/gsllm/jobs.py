@@ -50,6 +50,7 @@ ROTATION_PRIORITY = 10
 MAX_ATTEMPTS = 3
 MAX_SKIPS = 6
 MIN_PRIORITY, MAX_PRIORITY = 0, 100
+REVIEW_PRIORITY, BACKGROUND_FLOOR = 90, 0.5  # audits and triage leave half of each day's quota to reviews
 MAX_NUMBER = 10**9
 MIN_USEFUL_CONTEXT = 6000  # chars: a route that cannot take this much is not worth a call
 MAX_DROPPED = 50
@@ -449,6 +450,8 @@ def routable(router) -> Callable[[Job], bool]:
     need = Need(est_input=(PROMPT_OVERHEAD + MIN_USEFUL_CONTEXT) // 3 + 500, est_output=EST_OUTPUT, json_mode=False)
 
     def check(job: Job) -> bool:
+        # The last job checked is the one that runs: its floor also rules the routes the panel picks.
+        router.floor = 0.0 if job.priority >= REVIEW_PRIORITY else BACKGROUND_FLOOR
         return bool(router.candidates(need))
     return check
 

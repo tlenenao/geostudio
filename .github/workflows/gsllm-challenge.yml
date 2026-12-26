@@ -8,7 +8,8 @@
 # Le code relu est lu dans les objets git (jamais extrait, jamais exécuté), par lots, documentation et
 # fichiers générés exclus. Résultat : résumé de job (part réellement relue comprise, « REVUE NON FAITE »
 # en avertissement si aucun modèle n'a répondu) + artefact ; aucun commentaire sur la PR.
-# L'état (ledger) n'est ni restauré ni persisté : un 429 bloque la route (pas de repli).
+# Le compteur de quotas commun (automation/state) est lu au départ, jamais réécrit (un seul écrivain :
+# gsllm-tick) ; ce que la revue dépense n'est donc vu du tick que par un 429.
 # Variables : GSLLM_ENABLED (`true`), GSLLM_DATA_USE_ACCEPTED et les portes `requires_env_true`
 # (cf. gsllm-tick.yml). Actif seulement une fois présent sur la branche par défaut.
 name: gsllm challenge
@@ -52,6 +53,16 @@ jobs:
           git fetch --no-tags origin "$HEAD_SHA"
           mb=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$mb..$HEAD_SHA"
+      - name: Lire le compteur de quotas commun
+        run: |
+          mkdir -p "$RUNNER_TEMP/state"
+          git ls-remote --exit-code --heads origin automation/state >/dev/null || exit 0
+          git fetch --no-tags --depth=1 origin refs/heads/automation/state
+          for f in ledger.json perf.json; do
+            if git ls-tree FETCH_HEAD "$f" | grep '^100644 blob ' >/dev/null; then
+              git show "FETCH_HEAD:$f" >"$RUNNER_TEMP/state/$f"
+            fi
+          done
       - name: Tick
         # --no-rotation : un challenge qui avorte ne retombe jamais sur un audit de rotation.
         # Un modèle gratuit accepte un appel par minute : le tick attend, au plus --max-seconds en tout.

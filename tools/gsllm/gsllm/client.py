@@ -53,6 +53,7 @@ def _is_timeout(e: BaseException) -> bool:
     return isinstance(e, TimeoutError) or (isinstance(e, urllib.error.URLError) and isinstance(e.reason, TimeoutError))
 
 
+USER_AGENT = "gsllm/1.0"  # urllib's default one is refused by Groq's front (403, code 1010) whatever the key
 MAX_CATALOG_BYTES = 5 * 1024 * 1024
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024  # a chat answer: bounded read, never the whole stream in memory
 MAX_ERROR_BYTES = 4096  # error detail is scrubbed and cut to 300 chars anyway
@@ -65,7 +66,7 @@ def list_models(provider, env, *, timeout: float = 30):
         raise ProviderError("auth", f"{provider.id}: credentials not configured")
     secrets = [key] + [env.get(n, "") for n in provider.extra_env]
     req = urllib.request.Request(_base_url(provider, env) + "/models", method="GET",
-                                 headers={"Authorization": f"Bearer {key}"})
+                                 headers={"User-Agent": USER_AGENT, "Authorization": f"Bearer {key}"})
     try:
         with _OPENER.open(req, timeout=timeout) as resp:
             raw = resp.read(MAX_CATALOG_BYTES + 1)
@@ -82,14 +83,14 @@ def list_models(provider, env, *, timeout: float = 30):
         raise ProviderError("bad_response", _scrub(str(e), secrets)) from None
 
 
-def chat(provider, model, env, messages, *, max_tokens: int, json_mode: bool = False, timeout: float = 60) -> Completion:
+def chat(provider, model, env, messages, *, max_tokens: int, json_mode: bool = False, timeout: float = 110) -> Completion:
     key = env.get(provider.key_env, "")
     if not key or any(not env.get(n) for n in provider.extra_env):
         raise ProviderError("auth", f"{provider.id}: credentials not configured")
     adapter = ADAPTERS[provider.protocol]
     path, body = adapter.build(model, messages, max_tokens, json_mode)
     req = urllib.request.Request(_base_url(provider, env) + path, data=json.dumps(body).encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+                                 headers={"User-Agent": USER_AGENT, "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     secrets = [key] + [env.get(n, "") for n in provider.extra_env]
     try:
         with _OPENER.open(req, timeout=timeout) as resp:

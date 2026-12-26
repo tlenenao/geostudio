@@ -41,7 +41,7 @@ def _text(content) -> str | None:
 
 class OpenAIChat:
     def build(self, model, messages: list, max_tokens: int, json_mode: bool):
-        body = {"model": model.id, "messages": messages, "max_tokens": min(max_tokens, model.max_output), "temperature": 0.2}
+        body = {**model.body, "model": model.id, "messages": messages, "max_tokens": min(max_tokens, model.max_output), "temperature": 0.2}
         if json_mode and model.json_mode:
             body["response_format"] = {"type": "json_object"}
         return "/chat/completions", body

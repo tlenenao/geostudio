@@ -21,6 +21,7 @@ import time
 import uuid
 
 OBSERVATION_MAX_AGE = 900
+BREAKER_FAILS = 3
 
 
 class QuotaExceeded(RuntimeError):
@@ -130,9 +131,17 @@ class Ledger:
         with self._lock:
             self._obs.setdefault(key, {})[dim] = {"remaining": remaining, "reset_at": float(reset_at), "at": self._clock()}
 
-    def block(self, key: str, until: float, reason: str) -> None:
+    def block(self, key: str, until: float, reason: str, failed: bool = False) -> None:
+        """``failed``: the route itself is at fault. From BREAKER_FAILS in a row, one try per day."""
         with self._lock:
-            self._blocks[key] = {"until": float(until), "reason": reason}
+            fails = self._blocks.get(key, {}).get("fails", 0) + failed
+            if failed and fails >= BREAKER_FAILS:
+                until = max(until, self._clock() + 86400)
+            self._blocks[key] = {"until": float(until), "reason": reason, "fails": fails}
+
+    def succeeded(self, key: str) -> None:
+        with self._lock:
+            self._blocks.pop(key, None)
 
     def blocked(self, key: str) -> str | None:
         with self._lock:

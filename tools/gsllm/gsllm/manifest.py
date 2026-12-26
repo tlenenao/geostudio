@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 PROTOCOLS = {"openai-chat"}
@@ -12,6 +12,7 @@ DIMENSIONS = {"rpm", "rpd", "tpm", "tpd"}
 DATA_USE = {"none", "may_train"}
 LIMIT_SOURCES = {"published", "guardrail"}
 GATE_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+BODY_KEYS = {"reasoning_effort", "chat_template_kwargs"}
 PLACEHOLDER = re.compile(r"\{([A-Z0-9_]+)\}")
 
 
@@ -28,6 +29,7 @@ class Model:
     json_mode: bool
     limits: dict[str, int]
     limit_source: str
+    body: dict = field(default_factory=dict)  # extra request fields (reasoning switches); never overrides ours
 
 
 @dataclass(frozen=True)
@@ -88,8 +90,10 @@ def _model(raw: object, where: str) -> Model:
         _require(isinstance(value, int) and not isinstance(value, bool) and value > 0, where, f"limit {dim} must be a positive int")
     source = raw.get("limit_source", "guardrail")
     _require(source in LIMIT_SOURCES, where, "limit_source must be published or guardrail")
+    body = raw.get("body", {})
+    _require(isinstance(body, dict) and set(body) <= BODY_KEYS, where, f"body: only {sorted(BODY_KEYS)}")
     return Model(mid, family, _int(raw, "context", where, 1), _int(raw, "max_output", where, 1),
-                 _bool(raw, "json_mode", where, False), dict(limits), source)
+                 _bool(raw, "json_mode", where, False), dict(limits), source, dict(body))
 
 
 def _provider(path: Path) -> Provider:

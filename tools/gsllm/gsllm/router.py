@@ -54,6 +54,7 @@ class Router:
     def __init__(self, providers: dict, ledger: Ledger, env, perf: dict | None = None, clock=time.time):
         self.providers, self.ledger, self.env, self.clock = providers, ledger, env, clock
         self.perf = perf if perf is not None else {}
+        self.floor = 0.0  # share of the daily budget kept for reviews while a background job runs
 
     # -- eligibility -------------------------------------------------------
     def _set(self, name: str) -> bool:
@@ -110,7 +111,7 @@ class Router:
                 if daily:
                     _, end = self.ledger.window(dim, p.reset_hour_utc, now)
                     hours = max((end - now) / 3600, MIN_HOURS)
-                reserve = p.reserve if daily and hours >= SWEEP_HOURS else 0.0
+                reserve = max(p.reserve, self.floor) if daily and hours >= SWEEP_HOURS else 0.0
                 spendable = limit * (1 - reserve) - self.ledger.used(route.key, dim, p.reset_hour_utc)
                 score = max(spendable, 0) / limit / hours
             worst = score if worst is None else min(worst, score)

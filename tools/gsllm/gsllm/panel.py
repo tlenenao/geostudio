@@ -49,6 +49,7 @@ RETRY_SLACK_TOKENS = 100  # room for FIX_PROMPT on a format retry
 MAX_REASON = 500
 BLOCK_SECONDS = {"gone": 86400, "auth": 21600}
 DEFAULT_BLOCK = 300
+REFUSED = ("rate_limit", "auth", "gone")  # turned down before any model ran: nothing spent
 QUOTA_BLOCK = 60
 VERDICTS = {"upheld": "confirmed", "refuted": "refuted", "unclear": "unverified"}
 
@@ -59,10 +60,10 @@ PROPOSE_PROMPT = ("Tâche : {task}. Thème : {theme}. Relève uniquement des con
                   "chacun avec au moins une citation exacte (chemin, lignes, extrait). Aucun constat sûr : "
                   '{{"findings":[]}}.')
 FIX_PROMPT = "Ta réponse précédente n'était pas exploitable. Corrige ta sortie : JSON valide uniquement, conforme au schéma."
-CHALLENGE_PROMPT = ("Un autre relecteur affirme le constat ci-dessous. Tente de le réfuter à partir du code réel fourni "
-                    "(extraits lus dans le dépôt, avec numéros de ligne). Réponds uniquement "
-                    '{"verdict":"upheld|refuted|unclear","reason":"..."} : upheld si le constat tient, refuted s\'il '
-                    "est faux, unclear si le code fourni ne permet pas de trancher.")
+CHALLENGE_PROMPT = ("Un autre relecteur affirme les constats numérotés ci-dessous. Tente de réfuter chacun, séparément, à partir du "
+                    "code réel fourni (extraits lus dans le dépôt, avec numéros de ligne). Réponds uniquement "
+                    '{"verdicts":[{"id":1,"verdict":"upheld|refuted|unclear","reason":"..."}]}, un verdict par constat : '
+                    "upheld si le constat tient, refuted s'il est faux, unclear si le code fourni ne permet pas de trancher.")
 
 
 @dataclass(frozen=True)
@@ -81,16 +82,26 @@ def _need(messages: list) -> Need:
     return Need(est_input=chars // 3 + BASE_TOKENS, est_output=EST_OUTPUT, json_mode=False)
 
 
-def _parse_verdict(text: str):
+def _parse_verdicts(text: str, n: int) -> dict:
+    """{finding number: (verdict, reason)}; a missing or malformed entry is simply absent."""
     if len(text) > MAX_VERDICT_CHARS:
-        return None
+        return {}
     try:
         doc = json.loads(text)
     except (ValueError, RecursionError):
-        return None
-    if not isinstance(doc, dict) or doc.get("verdict") not in VERDICTS or not isinstance(doc.get("reason"), str):
-        return None
-    return doc["verdict"], doc["reason"][:MAX_REASON]
+        return {}
+    if not isinstance(doc, dict):
+        return {}
+    rows = doc.get("verdicts")
+    if rows is None and n == 1:  # a lone verdict is unambiguous
+        rows = [{**doc, "id": 1}]
+    out, twice = {}, set()
+    for r in rows if isinstance(rows, list) else []:
+        if (isinstance(r, dict) and type(r.get("id")) is int and 1 <= r["id"] <= n
+                and isinstance(r.get("verdict"), str) and r["verdict"] in VERDICTS and isinstance(r.get("reason"), str)):
+            twice |= {r["id"]} & set(out)
+            out[r["id"]] = (r["verdict"], r["reason"][:MAX_REASON])
+    return {k: v for k, v in out.items() if k not in twice}  # contradictory answers settle nothing
 
 
 class Panel:
@@ -118,12 +129,15 @@ class Panel:
                 got = self.call(p, m, self.env, messages, max_tokens=est_out, json_mode=True)
             except ProviderError as e:
                 self._block(route, e)
+                if e.kind not in REFUSED:  # the provider may have spent it: charge it, never assume it was free
+                    self.ledger.settle(token, {"rpm": 1, "rpd": 1, "tpm": tokens, "tpd": tokens})
                 raise
             try:
                 used = max(0, int(got.usage.get("input", 0))) + max(0, int(got.usage.get("output", 0)))
             except (AttributeError, TypeError, ValueError):
                 used = tokens  # the call really happened: charge the reservation, never release it
             self.ledger.settle(token, {"rpm": 1, "rpd": 1, "tpm": used, "tpd": used})
+            self.ledger.succeeded(route.key)
             now = self.router.clock()
             for dim, v in got.quota.items():
                 if isinstance(v, dict):  # "retry_after" is a bare float
@@ -137,7 +151,7 @@ class Panel:
 
     def _block(self, route, e: ProviderError) -> None:
         seconds = max(e.retry_after or 0, 60) if e.kind == "rate_limit" else BLOCK_SECONDS.get(e.kind, DEFAULT_BLOCK)
-        self.ledger.block(route.key, self.router.clock() + seconds, e.kind)
+        self.ledger.block(route.key, self.router.clock() + seconds, e.kind, failed=e.kind != "rate_limit")
         self.router.record(route, ok=False)
         self.errors.append(f"{route.key} : {e.kind} {e}"[:300])
 
@@ -219,59 +233,61 @@ class Panel:
         if proposer is None:
             self.aborted = True
             return []
-        out, challenged, fallback_used = [], 0, False
+        out: list = []
+        todo: list = []  # (index in out, finding, fingerprint, prompt part): contested together, in one call
+        base = (proposer.key,)
         for f in found:
-            fp, base = fingerprint(f), (proposer.key,)
+            fp = fingerprint(f)
             check = verify(f, read_file)
-            if not check.ok:
-                out.append(Verdict(f, fp, "unverified", base, check.reasons))
-                continue
-            if challenged >= MAX_CHALLENGED:
-                out.append(Verdict(f, fp, "unverified", base, ("non contesté : plafond de contestations atteint",)))
-                continue
-            excerpts = [self._excerpt(read_file, e.path, e.line_start, e.line_end) for e in f.evidence]
-            if any(x is None for x in excerpts):  # file vanished between verify and challenge
-                out.append(Verdict(f, fp, "unverified", base, ("fichier illisible pour la contestation",)))
-                continue
-            claim = json.dumps({"kind": f.kind, "severity": f.severity, "claim": f.claim,
-                                "reproduction": f.reproduction}, ensure_ascii=False)
-            code = "\n\n".join(wrap_untrusted("code", f"{e.path}\n{x}") for e, x in zip(f.evidence, excerpts))
-            exclude = frozenset({proposer.model.family})
-            head = [CHALLENGE_PROMPT, wrap_untrusted("constat", claim), code]
-            fixed = len(SYSTEM_RULES) + sum(len(h) + 2 for h in head)
-            messages = [{"role": "system", "content": SYSTEM_RULES},
-                        {"role": "user", "content": "\n\n".join([*head, self._fit(context, fixed, exclude)])}]
-            need = _need(messages)
-            challenger = self.router.pick(need, exclude_families=exclude)
-            if challenger is None:
-                # "configured at all" (minimal need): a challenge too large for every other family stays unverified
-                if self.router.has_other_family(Need(0, EST_OUTPUT), proposer.model.family):
-                    out.append(Verdict(f, fp, "unverified", base, ("contestataire indisponible (bloqué ou épuisé)",)))
+            notes = check.reasons
+            if check.ok:
+                excerpts = [self._excerpt(read_file, e.path, e.line_start, e.line_end) for e in f.evidence]
+                if any(x is None for x in excerpts):  # file vanished between verify and challenge
+                    notes = ("fichier illisible pour la contestation",)
+                elif len(todo) >= MAX_CHALLENGED:
+                    notes = ("non contesté : plafond de contestations atteint",)
                 else:
-                    out.append(Verdict(f, fp, "single-family", base, ("aucun contestataire d'une autre famille",)))
-                continue
-            challenged += 1
-            text = None
-            while text is None:
-                try:
-                    text = self._ask(challenger, messages, need)
-                except (ProviderError, QuotaExceeded):
-                    nxt = None if fallback_used else self.router.pick(need, exclude_families=exclude)
-                    fallback_used = True
-                    if nxt is None or nxt.key == challenger.key:
-                        break
-                    challenger = nxt
-            models = (proposer.key, challenger.key)
-            if text is None:
-                out.append(Verdict(f, fp, "unverified", models, ("contestation impossible (fournisseur)",)))
-                continue
-            parsed = _parse_verdict(text)
-            self.router.record(challenger, ok=parsed is not None)
-            if parsed is None:
-                out.append(Verdict(f, fp, "unverified", models, ("verdict du contestataire illisible",)))
-                continue
-            status = VERDICTS[parsed[0]]
-            if status == "refuted":
-                self.router.record(proposer, ok=None, accepted=False)
-            out.append(Verdict(f, fp, status, models, (parsed[1],)))
+                    claim = json.dumps({"kind": f.kind, "severity": f.severity, "claim": f.claim,
+                                        "reproduction": f.reproduction}, ensure_ascii=False)
+                    todo.append((len(out), f, fp, "\n\n".join(
+                        [f"Constat {len(todo) + 1}", wrap_untrusted("constat", claim),
+                         *(wrap_untrusted("code", f"{e.path}\n{x}") for e, x in zip(f.evidence, excerpts))])))
+            out.append(Verdict(f, fp, "unverified", base, notes))
+        if todo:
+            for (i, f, fp, _), (status, models, note) in zip(todo, self._challenge(proposer, [t[3] for t in todo], context)):
+                if status == "refuted":
+                    self.router.record(proposer, ok=None, accepted=False)
+                out[i] = Verdict(f, fp, status, models, (note,))
         return out
+
+    def _challenge(self, proposer, parts: list, context: str) -> list:
+        """[(status, models, note)] of every part. At most 2 calls."""
+        exclude = frozenset({proposer.model.family})
+        head = [CHALLENGE_PROMPT, *parts]
+        fixed = len(SYSTEM_RULES) + sum(len(h) + 2 for h in head)
+        messages = [{"role": "system", "content": SYSTEM_RULES},
+                    {"role": "user", "content": "\n\n".join([*head, self._fit(context, fixed, exclude)])}]
+        need, base = _need(messages), (proposer.key,)
+        challenger = self.router.pick(need, exclude_families=exclude)
+        if challenger is None:
+            # "configured at all" (minimal need): a challenge too large for every other family stays unverified
+            if self.router.has_other_family(Need(0, EST_OUTPUT), proposer.model.family):
+                return [("unverified", base, "contestataire indisponible (bloqué ou épuisé)")] * len(parts)
+            return [("single-family", base, "aucun contestataire d'une autre famille")] * len(parts)
+        text, fallback_used = None, False
+        while text is None:
+            try:
+                text = self._ask(challenger, messages, need)
+            except (ProviderError, QuotaExceeded):
+                nxt = None if fallback_used else self.router.pick(need, exclude_families=exclude)
+                fallback_used = True
+                if nxt is None or nxt.key == challenger.key:
+                    break
+                challenger = nxt
+        models = (proposer.key, challenger.key)
+        if text is None:
+            return [("unverified", models, "contestation impossible (fournisseur)")] * len(parts)
+        parsed = _parse_verdicts(text, len(parts))
+        self.router.record(challenger, ok=bool(parsed))
+        return [(VERDICTS[parsed[n][0]], models, parsed[n][1]) if n in parsed
+                else ("unverified", models, "verdict du contestataire illisible") for n in range(1, len(parts) + 1)]
