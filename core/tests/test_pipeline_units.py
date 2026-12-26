@@ -19,6 +19,7 @@ from app.pipelines.compiler import compile_transform_sql
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.contracts import OPERATIONS
 from app.pipelines.units import conservative_native_length, meters_per_unit, require_srid
+from tests.factories import point_wkt
 
 ORACLE_FEATURES = (
     "automatisation-construire-un-pipeline-etl-no-code-graphe-reader-transform-writer",
@@ -146,12 +147,8 @@ P_NORTH = GEOD.fwd(10.0, 60.0, 0.0, 1100.0)[:2]
 _NF_COLS = ["id", "source_index", "neighbor_index", "neighbor_distance", "neighbor_rank", "wkt"]
 
 
-def _pt(p) -> str:
-    return f"POINT({p[0]!r} {p[1]!r})"
-
-
 def test_neighbor_finder_ranks_by_ground_distance():
-    pts = [_pt(P0), _pt(P_EAST), _pt(P_NORTH)]
+    pts = [point_wkt(P0), point_wkt(P_EAST), point_wkt(P_NORTH)]
     out = _run("transform.neighborFinder", {"count": 1}, pts)
     row = dict(zip(_NF_COLS, [r for r in out if r[0] == 0][0], strict=True))
     assert math.isclose(row["neighbor_distance"], 900.0, rel_tol=1e-4)
@@ -164,8 +161,8 @@ def test_spatial_join_dwithin_is_in_ground_meters():
     out = _run(
         "transform.spatialJoin",
         {"predicate": "dwithin", "distance": 1000.0, "match": "all", "how": "inner"},
-        [_pt(P0)],
-        join=[("east", _pt(P_EAST)), ("north", _pt(P_NORTH))],
+        [point_wkt(P0)],
+        join=[("east", point_wkt(P_EAST)), ("north", point_wkt(P_NORTH))],
     )
     assert [r[1] for r in out] == ["east"]  # colonnes : id, join_name, wkt
 
@@ -182,8 +179,12 @@ def test_spatial_join_dwithin_meters_left_keeps_unmatched_rows_once(match):
     out = _run(
         "transform.spatialJoin",
         {"predicate": "dwithin", "distance": 1000.0, "match": match, "how": "left"},
-        [_pt(P0), _pt(P_FAR)],
-        join=[("east2", _pt(p_east2)), ("north", _pt(P_NORTH)), ("east", _pt(P_EAST))],
+        [point_wkt(P0), point_wkt(P_FAR)],
+        join=[
+            ("east2", point_wkt(p_east2)),
+            ("north", point_wkt(P_NORTH)),
+            ("east", point_wkt(P_EAST)),
+        ],
     )
     got = sorted((r[0], r[1] or "") for r in out)
     want = [(0, "east"), (0, "east2"), (1, "")] if match == "all" else [(0, "east"), (1, "")]
@@ -252,8 +253,8 @@ def test_dwithin_meters_at_poles_and_antimeridian(p0, az, dist, radius):
     out = _run(
         "transform.spatialJoin",
         {"predicate": "dwithin", "distance": radius, "match": "all", "how": "inner"},
-        [_pt(p0)],
-        join=[("o", _pt(other))],
+        [point_wkt(p0)],
+        join=[("o", point_wkt(other))],
     )
     assert [r[1] for r in out] == ["o"]
 
@@ -262,7 +263,7 @@ def test_dwithin_meters_at_poles_and_antimeridian(p0, az, dist, radius):
 def test_neighbor_finder_max_distance_at_poles_and_antimeridian(p0, az, dist, radius):
     other = GEOD.fwd(p0[0], p0[1], az, dist)[:2]
     params = {"count": 1, "maxDistance": radius}
-    out = _run("transform.neighborFinder", params, [_pt(p0), _pt(other)])
+    out = _run("transform.neighborFinder", params, [point_wkt(p0), point_wkt(other)])
     row = dict(zip(_NF_COLS, out[0], strict=True))
     assert row["neighbor_index"] is not None
     assert math.isclose(row["neighbor_distance"], dist, rel_tol=1e-4)
@@ -285,24 +286,26 @@ def test_dwithin_meters_agrees_with_geod(lat, lon, az, radius, ratio):
     out = _run(
         "transform.spatialJoin",
         {"predicate": "dwithin", "distance": radius, "match": "all", "how": "inner"},
-        [_pt((lon, lat))],
-        join=[("o", _pt(other))],
+        [point_wkt((lon, lat))],
+        join=[("o", point_wkt(other))],
     )
     assert bool(out) == (dist <= radius)
 
 
 def _snap(tol, pts, ref, **extra):
-    return _run("transform.snapToLayer", {"tolerance": tol, **extra}, pts, join=[("r", _pt(ref))])
+    return _run(
+        "transform.snapToLayer", {"tolerance": tol, **extra}, pts, join=[("r", point_wkt(ref))]
+    )
 
 
 def test_snap_tolerance_is_in_ground_meters():
     target = GEOD.fwd(10.0, 60.0, 90.0, 30.0)[:2]
-    s = shapely.from_wkt(_snap(50.0, [_pt(P0)], target)[0][-1])
-    k = shapely.from_wkt(_snap(20.0, [_pt(P0)], target)[0][-1])
+    s = shapely.from_wkt(_snap(50.0, [point_wkt(P0)], target)[0][-1])
+    k = shapely.from_wkt(_snap(20.0, [point_wkt(P0)], target)[0][-1])
     assert GEOD.inv(s.x, s.y, *target)[2] < 1e-3
     assert GEOD.inv(k.x, k.y, *P0)[2] < 1e-3
     # natif : 50 degrés accrochent tout
-    n = shapely.from_wkt(_snap(50.0, [_pt(P0)], target, unit="native")[0][-1])
+    n = shapely.from_wkt(_snap(50.0, [point_wkt(P0)], target, unit="native")[0][-1])
     assert GEOD.inv(n.x, n.y, *target)[2] < 1e-3
 
 
@@ -310,8 +313,8 @@ def test_snap_meters_keeps_null_empty_and_empty_reference():
     out = _run(
         "transform.snapToLayer",
         {"tolerance": 50.0},
-        [_pt(P0), "POINT EMPTY"],
-        join=[("r", _pt(P0))],
+        [point_wkt(P0), "POINT EMPTY"],
+        join=[("r", point_wkt(P0))],
     )
     assert [r[-1] for r in out][1] == "POINT EMPTY"
     c = duck()
@@ -392,7 +395,7 @@ def test_densify_meters_keeps_null_and_empty_geometries():
 def test_snap_agrees_with_geod(lat, az, dist, tol):
     assume(abs(dist - tol) / tol > 0.02)  # loin de la frontière numérique
     target = GEOD.fwd(10.0, lat, az, dist)[:2]
-    out = shapely.from_wkt(_snap(tol, [_pt((10.0, lat))], target)[0][-1])
+    out = shapely.from_wkt(_snap(tol, [point_wkt((10.0, lat))], target)[0][-1])
     snapped = GEOD.inv(out.x, out.y, *target)[2] < 1e-2
     assert snapped == (dist < tol)
 
@@ -651,11 +654,11 @@ def test_snap_is_exact_when_snapped_and_untouched_when_not():
     ref = (2.3523, 48.8567)
     near = GEOD.fwd(*ref, 90.0, 20.0)[:2]  # à 20 m de la référence
     far = GEOD.fwd(*ref, 90.0, 500.0)[:2]
-    rows = _snap(50.0, [_pt(near), _pt(far)], ref)
+    rows = _snap(50.0, [point_wkt(near), point_wkt(far)], ref)
     assert rows[0][-1] == "POINT (2.3523 48.8567)"  # sommet accroché == référence, exactement
     c = duck()
     try:
-        c.execute("CREATE TABLE a AS SELECT ST_GeomFromText(?) AS geometry", [_pt(far)])
+        c.execute("CREATE TABLE a AS SELECT ST_GeomFromText(?) AS geometry", [point_wkt(far)])
         want = c.execute("SELECT ST_AsText(geometry) FROM a").fetchone()[0]
     finally:
         c.close()
@@ -666,7 +669,7 @@ def test_snap_meters_clips_reference_but_still_snaps_to_a_far_segment_vertex():
     # grande référence : seule la part proche compte, l'accrochage à un segment reste correct
     line = "LINESTRING(10 60.0001, 10.001 60.0001, 20 61)"
     p = GEOD.fwd(10.0005, 60.0001, 0.0, 10.0)[:2]
-    rows = _run("transform.snapToLayer", {"tolerance": 50.0}, [_pt(p)], join=[("r", line)])
+    rows = _run("transform.snapToLayer", {"tolerance": 50.0}, [point_wkt(p)], join=[("r", line)])
     out = shapely.from_wkt(rows[0][-1])
     assert abs(out.y - 60.0001) < 1e-9
 

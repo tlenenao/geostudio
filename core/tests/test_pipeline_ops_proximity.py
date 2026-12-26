@@ -13,6 +13,7 @@ from app.pipelines.compiler import compile_transform_sql
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops import proximity
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
+from tests.factories import point_wkt
 from tests.test_pipeline_units import EDGE_CASES, _plan, duck
 
 ORACLE_FEATURES = (
@@ -20,10 +21,6 @@ ORACLE_FEATURES = (
 )
 GEOD = Geod(ellps="WGS84")
 P0 = (2.0, 48.0)
-
-
-def _wkt(p) -> str:
-    return f"POINT({p[0]!r} {p[1]!r})"
 
 
 # ------------------------------------------------------------------------------------ nearest
@@ -69,8 +66,10 @@ def test_nearest_ranks_neighbours_by_ground_distance_and_keeps_lonely_rows():
     # À 48°, 900 m vers l'est font plus de degrés que 1 000 m vers le nord.
     east, north = GEOD.fwd(*P0, 90, 900)[:2], GEOD.fwd(*P0, 0, 1000)[:2]
     far, lonely = GEOD.fwd(*P0, 0, 5000)[:2], GEOD.fwd(*P0, 180, 60_000)[:2]
-    ref = [("nord", _wkt(north)), ("loin", _wkt(far)), ("est", _wkt(east))]
-    out = _nearest([_wkt(P0), _wkt(lonely), None, "POINT EMPTY"], ref, count=2, maxDistance=2000)
+    ref = [("nord", point_wkt(north)), ("loin", point_wkt(far)), ("est", point_wkt(east))]
+    out = _nearest(
+        [point_wkt(P0), point_wkt(lonely), None, "POINT EMPTY"], ref, count=2, maxDistance=2000
+    )
     assert [(r[0], r[1], r[3]) for r in out] == [
         (0, "est", 1),
         (0, "nord", 2),
@@ -81,35 +80,37 @@ def test_nearest_ranks_neighbours_by_ground_distance_and_keeps_lonely_rows():
     assert math.isclose(out[0][2], 900, rel_tol=1e-4) and math.isclose(
         out[1][2], 1000, rel_tol=1e-4
     )
-    assert [r[1] for r in _nearest([_wkt(P0)], ref)] == ["est"]  # défaut : un voisin
-    assert [r[1] for r in _nearest([_wkt(P0)], ref, maxDistance=899)] == [None]
-    assert _nearest([_wkt(P0)], []) == [(0, None, None, None)]
+    assert [r[1] for r in _nearest([point_wkt(P0)], ref)] == ["est"]  # défaut : un voisin
+    assert [r[1] for r in _nearest([point_wkt(P0)], ref, maxDistance=899)] == [None]
+    assert _nearest([point_wkt(P0)], []) == [(0, None, None, None)]
 
 
 def test_nearest_distance_is_in_meters_from_a_projected_crs():
     to = Transformer.from_crs(4326, 2154, always_xy=True)
     other = GEOD.fwd(*P0, 37, 1234)[:2]
-    out = _nearest([_wkt(to.transform(*P0))], [("a", _wkt(to.transform(*other)))], srid=2154)
+    out = _nearest(
+        [point_wkt(to.transform(*P0))], [("a", point_wkt(to.transform(*other)))], srid=2154
+    )
     assert out[0][1] == "a" and math.isclose(out[0][2], 1234, rel_tol=1e-4)
 
 
 def test_nearest_measures_to_the_edge_of_a_polygon():
     poly = shapely.box(P0[0] + 0.01, 47.9, P0[0] + 0.02, 48.1)
-    d = _nearest([_wkt(P0)], [("p", poly.wkt)])[0][2]
+    d = _nearest([point_wkt(P0)], [("p", poly.wkt)])[0][2]
     assert math.isclose(d, GEOD.inv(*P0, P0[0] + 0.01, 48.0)[2], rel_tol=1e-3)
 
 
 @pytest.mark.parametrize(("p0", "az", "dist", "radius"), EDGE_CASES)
 def test_nearest_at_poles_and_antimeridian(p0, az, dist, radius):
     other = GEOD.fwd(*p0, az, dist)[:2]
-    out = _nearest([_wkt(p0)], [("o", _wkt(other))], maxDistance=radius)
+    out = _nearest([point_wkt(p0)], [("o", point_wkt(other))], maxDistance=radius)
     assert out[0][1] == "o" and math.isclose(out[0][2], dist, rel_tol=1e-4)
 
 
 def test_nearest_ties_follow_the_stable_order_of_the_second_input():
-    p = _wkt(GEOD.fwd(*P0, 0, 100)[:2])
+    p = point_wkt(GEOD.fwd(*P0, 0, 100)[:2])
     for ref in ([("b", p), ("a", p)], [("a", p), ("b", p)]):
-        assert [r[1] for r in _nearest([_wkt(P0)], ref)] == ["a"]
+        assert [r[1] for r in _nearest([point_wkt(P0)], ref)] == ["a"]
 
 
 def test_nearest_stays_an_indexed_spatial_join():
@@ -211,9 +212,9 @@ def _cluster(rows, srid=4326, order="", **params):
 def test_cluster_op_in_ground_meters_keeps_every_row_and_geometry():
     near = [GEOD.fwd(*P0, az, 40)[:2] for az in (0, 120, 240)]
     rows = [
-        (7, _wkt(GEOD.fwd(*P0, 90, 5000)[:2])),
-        (1, _wkt(P0)),
-        *[(i + 2, _wkt(p)) for i, p in enumerate(near)],
+        (7, point_wkt(GEOD.fwd(*P0, 90, 5000)[:2])),
+        (1, point_wkt(P0)),
+        *[(i + 2, point_wkt(p)) for i, p in enumerate(near)],
         (5, None),
         (6, "POINT EMPTY"),
     ]
