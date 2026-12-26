@@ -8,6 +8,9 @@ import { overlayInstances } from "../test/MockDeckgl";
 import { installImageDecodeStub } from "../test/imageDecodeStub";
 import type { MapViewHandle } from "./MapView";
 import { config } from "./MapView.testUtils";
+// Chargés à la demande par MapTopLeftTools : importés ici pour ne pas dépendre de la vitesse du poste.
+import "./MapMeasureSketchToolbar";
+import "./MapSelectionTool";
 
 vi.mock("maplibre-gl", async () => {
   const { MockMap } = await import("../test/MockMaplibreMap");
@@ -119,7 +122,7 @@ test("emits a feature click via onFeatureClick", () => {
   );
 });
 
-test("sélection : clic remplace, Maj+clic compose sans popup, autre couche ignorée, surbrillance", () => {
+test("sélection : clic remplace, Maj+clic compose sans popup, autre couche ignorée, surbrillance", async () => {
   const onChange = vi.fn();
   const feature = (id: string) => ({
     id,
@@ -158,7 +161,7 @@ test("sélection : clic remplace, Maj+clic compose sans popup, autre couche igno
   click("b", 5);
   expect(onChange).not.toHaveBeenCalled();
   // Un clic de mesure ne touche pas la sélection.
-  fireEvent.click(screen.getByRole("button", { name: "Mesurer" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mesurer" }));
   click("a", 5);
   expect(onChange).not.toHaveBeenCalled();
   expect(JSON.stringify(map.getFilter("__selection__line"))).toContain('["literal",["1"]]');

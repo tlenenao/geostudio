@@ -7,6 +7,9 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { MapFeatureList } from "./MapFeatureList";
 import { capSelection, idsInBox, MAX_SELECTION, toggleId } from "./mapSelection";
 import { MapTopLeftTools } from "./MapTopLeftTools";
+// Chargés à la demande par MapTopLeftTools : importés ici pour ne pas dépendre de la vitesse du poste.
+import "./MapMeasureSketchToolbar";
+import "./MapSelectionTool";
 
 // Radix Checkbox appelle ResizeObserver, absent de jsdom.
 beforeEach(() => {
@@ -135,8 +138,8 @@ test("rectangle : sélectionne les entités, dragPan suspendu puis rétabli au d
   const map = fakeMap([feat(1), feat(2)]);
   const onIds = vi.fn();
   const { unmount } = render(<Harness map={map} initial={["9"]} onIds={onIds} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Sélectionner une zone" }));
   expect(map.boxZoom.enabled).toBe(false); // sinon MapLibre avale Maj+clic
-  await userEvent.click(screen.getByRole("button", { name: "Sélectionner une zone" }));
   expect(map.dragPan.enabled).toBe(false);
   map.fire("mousedown", down(50, 60));
   map.fire("mousemove", { point: { x: 10, y: 20 } });
@@ -178,7 +181,7 @@ test("« Effacer la sélection » et Échap vident la sélection", async () => {
   const onIds = vi.fn();
   const map = fakeMap();
   const { unmount } = render(<Harness map={map} initial={["1", "2"]} onIds={onIds} />);
-  expect(screen.getByRole("status")).toHaveTextContent("Entités sélectionnées : 2");
+  expect(await screen.findByRole("status")).toHaveTextContent("Entités sélectionnées : 2");
   await userEvent.click(screen.getByRole("button", { name: "Effacer la sélection" }));
   expect(onIds).toHaveBeenLastCalledWith([]);
   expect(screen.queryByRole("button", { name: "Effacer la sélection" })).toBeNull();
@@ -187,7 +190,7 @@ test("« Effacer la sélection » et Échap vident la sélection", async () => {
   render(<Harness map={map} initial={["1"]} onIds={onIds} />);
   fireEvent.keyDown(document.body, { key: "Escape" }); // hors de la carte : ignoré
   expect(onIds).not.toHaveBeenCalled();
-  screen.getByRole("button", { name: "Sélectionner une zone" }).focus();
+  (await screen.findByRole("button", { name: "Sélectionner une zone" })).focus();
   await userEvent.keyboard("{Escape}");
   expect(onIds).toHaveBeenLastCalledWith([]);
 });
@@ -195,8 +198,8 @@ test("« Effacer la sélection » et Échap vident la sélection", async () => {
 test("sélection de zone et mesure s'excluent", async () => {
   const onTool = vi.fn();
   render(<Harness map={fakeMap()} onTool={onTool} />);
-  const zone = screen.getByRole("button", { name: "Sélectionner une zone" });
-  const measure = screen.getByRole("button", { name: "Mesurer" });
+  const zone = await screen.findByRole("button", { name: "Sélectionner une zone" });
+  const measure = await screen.findByRole("button", { name: "Mesurer" });
   await userEvent.click(measure);
   expect(onTool).toHaveBeenLastCalledWith("measure");
   await userEvent.click(zone);

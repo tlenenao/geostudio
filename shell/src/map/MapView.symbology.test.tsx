@@ -13,6 +13,8 @@ import { installImageDecodeStub } from "../test/imageDecodeStub";
 
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import { clickPayload, config, tiled } from "./MapView.testUtils";
+// Chargés à la demande par MapTopLeftTools : importés ici pour ne pas dépendre de la vitesse du poste.
+import "./MapMeasureSketchToolbar";
 
 vi.mock("maplibre-gl", async () => {
   const { MockMap } = await import("../test/MockMaplibreMap");
@@ -638,9 +640,9 @@ test("deux instances de MapView partageant un layer.id ne partagent pas leur gar
   await vi.waitFor(() => expect(sourceB.setDataCalls).toBe(1));
 });
 
-test("la barre mesure/croquis est montée quand interactiveTools est vrai", () => {
+test("la barre mesure/croquis est montée quand interactiveTools est vrai", async () => {
   render(<MapView config={config} interactiveTools />);
-  expect(screen.getByRole("button", { name: "Mesurer" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Mesurer" })).toBeInTheDocument();
 });
 
 test("la barre mesure/croquis est absente par défaut", () => {
@@ -661,7 +663,7 @@ test("la popup est suspendue pendant une mesure", async () => {
   expect(await screen.findByText("Tulle")).toBeInTheDocument();
 
   // …mais plus une fois la mesure activée.
-  await userEvent.click(screen.getByRole("button", { name: "Mesurer" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Mesurer" }));
   expect(screen.queryByText("Tulle")).not.toBeInTheDocument();
 });
 
