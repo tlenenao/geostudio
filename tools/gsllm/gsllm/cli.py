@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import client
-from .jobs import JOB_TYPES, Job, JobContext, Queue, Tick, git_range_resolves, load_rules, record_feedback, routable
+from .jobs import JOB_TYPES, Job, JobContext, Queue, Tick, change_lots, git_range_resolves, load_rules, record_feedback, routable
 from .ledger import Ledger, QuotaExceeded
 from .manifest import ManifestError, load_providers
 from .panel import Panel
@@ -69,6 +69,7 @@ class Ctx:
     out: object
     err: object
     clock: Callable[[], float]
+    sleep: Callable[[float], None] = time.sleep
 
     def say(self, *lines) -> None:
         for line in lines:
@@ -359,15 +360,16 @@ def cmd_providers_sync(c: Ctx) -> int:
 
 
 # -- queue ---------------------------------------------------------------------------
-def _enqueue(c: Ctx, jtype: str, params: dict, priority: int) -> int:
-    digest = hashlib.sha256(json.dumps([jtype, params], sort_keys=True).encode()).hexdigest()[:12]
+def _enqueue(c: Ctx, jtype: str, many: list, priority: int) -> int:
     queue = Queue(_state(c).get("queue.json", {}), _rules(c))
-    try:
-        queue.push(Job(f"cli:{digest}", jtype, params, priority, float(c.clock())))
-    except ValueError as e:  # Queue.push is the validation boundary (unknown type included)
-        raise UsageError(f"{e} (types connus : {', '.join(sorted(JOB_TYPES))})") from e
+    for params in many:
+        digest = hashlib.sha256(json.dumps([jtype, params], sort_keys=True).encode()).hexdigest()[:12]
+        try:
+            queue.push(Job(f"cli:{digest}", jtype, params, priority, float(c.clock())))
+        except ValueError as e:  # Queue.push is the validation boundary (unknown type included)
+            raise UsageError(f"{e} (types connus : {', '.join(sorted(JOB_TYPES))})") from e
+        c.say(f"en file : {jtype} {json.dumps(params, ensure_ascii=False)} priorité {priority} ({len(queue)} job(s))")
     _save(c, c.args.state, {"queue.json": queue.to_state()})
-    c.say(f"en file : {jtype} {json.dumps(params, ensure_ascii=False)} priorité {priority} ({len(queue)} job(s))")
     return 0
 
 
@@ -378,11 +380,17 @@ def cmd_enqueue(c: Ctx) -> int:
             raise UsageError(f"--param attend k=v, reçu {kv!r}")
         k, v = kv.split("=", 1)
         params[k] = v
-    return _enqueue(c, c.args.type, params, c.args.priority)
+    return _enqueue(c, c.args.type, [params], c.args.priority)
 
 
 def cmd_challenge(c: Ctx) -> int:
-    return _enqueue(c, "challenge_change", {"range": c.args.range}, 90)
+    rng = c.args.range
+    if not git_range_resolves(c.args.checkout, rng, run=c.run):
+        raise UsageError(f"range non résolue : {rng!r}")
+    lots = change_lots(Repo(c.args.checkout).diff_files(rng))
+    if not lots:
+        c.say("rien à relire : seulement de la documentation ou des fichiers générés")
+    return _enqueue(c, "challenge_change", [{"range": rng, "lot": n} for n in range(1, len(lots) + 1)], 90)
 
 
 def cmd_pause(c: Ctx) -> int:
@@ -396,6 +404,34 @@ def cmd_resume(c: Ctx) -> int:
 
 
 # -- tick ------------------------------------------------------------------------------
+def _review_report(c: Ctx, repo: Repo, asked: list, report) -> None:
+    """What the review of a change really covered (stdout, annotation, job summary): silence is not a clean bill."""
+    done = {j.params["lot"] for j in report.done if j.type == "challenge_change"}
+    lots = change_lots(repo.diff_files(asked[0].params["range"]))
+    total = {p for paths, _ in lots for p in paths}
+    unread = sorted({p for n, (paths, _) in enumerate(lots, 1) if n not in done for p in paths})
+    line = (f"{len(done)} lot(s) relu(s) sur {len(lots)}, {len(total) - len(unread)} fichier(s) entièrement lu(s) "
+            f"sur {len(total)} (hors documentation et fichiers générés)")
+    head = "REVUE NON FAITE : aucun modèle disponible" if not done else ("revue partielle" if unread else "revue complète")
+    c.say(f"{head} — {line}")
+    if unread and c.env.get("GITHUB_ACTIONS") == "true":
+        c.say(f"::warning title=gsllm::{head} — {line}")
+    summary = c.env.get("GITHUB_STEP_SUMMARY")
+    if not summary:
+        return
+    rows = [f"**{head}** — {line}", ""]
+    for v in report.verdicts:
+        f = v.finding
+        where = ", ".join(f"{e.path}:{e.line_start}" for e in f.evidence)
+        rows.append(f"- {v.status} ({f.severity}) {f.claim} — {where} — {' ; '.join(v.notes)}")
+    if not report.verdicts and done:
+        rows.append("Aucun constat sur les lots relus.")
+    rows += ["", f"Non relus : {', '.join(unread[:100])}"] if unread else []
+    with open(summary, "a", encoding="utf-8") as out:
+        out.write("## gsllm, revue du changement\n\n" + "".join(
+            (ln if ln.startswith("**") else clean(defang(ln, allowed_hosts=()))) + "\n" for ln in rows) + "\n")
+
+
 def cmd_tick(c: Ctx) -> int:
     providers, st = _providers(c), _state(c)
     try:
@@ -415,12 +451,13 @@ def cmd_tick(c: Ctx) -> int:
     out = Path(c.args.out or c.args.state)
     verdicts_out = Path(c.args.verdicts_out) if c.args.verdicts_out else out / "verdicts" / "verdicts.json"
     panel = Panel(router, ledger, c.env, repo.read_file)
-    ctx = JobContext(panel, repo.read_file, repo.git_diff, repo.git_log, issues.get, repo.module_files)
+    ctx = JobContext(panel, repo.read_file, repo.diff_files, repo.read_at, repo.git_log, issues.get, repo.module_files)
 
     def checkpoint() -> None:
         _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state()})
     tick, added = None, 0
     try:
+        asked = [Job(**j) for j in queue.to_state()["jobs"] if j["type"] == "challenge_change"]
         queued = {j["id"] for j in queue.to_state()["jobs"]}
         for n in triage_candidates(issues, coverage, bot_login=c.args.bot_login, now=c.clock()):
             if added >= MAX_TRIAGE_PER_TICK:
@@ -435,7 +472,8 @@ def cmd_tick(c: Ctx) -> int:
         tick = Tick(queue=queue, coverage=coverage, modules=() if c.args.no_rotation else rules.modules,
                     themes=rules.themes, is_runnable=routable(router), max_seconds=c.args.max_seconds,
                     max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint,
-                    idle_jobs=c.args.idle_jobs, min_age=c.args.rotation_min_age_hours * 3600)
+                    idle_jobs=c.args.idle_jobs, min_age=c.args.rotation_min_age_hours * 3600,
+                    wait=c.sleep if c.args.no_rotation else None)  # review of a change: worth the wait
         tick.run()
     finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
         verdicts = tick.report.verdicts if tick is not None else []
@@ -449,8 +487,12 @@ def cmd_tick(c: Ctx) -> int:
             _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state(), "perf.json": router.perf,
                            "coverage.json": coverage, "findings.json": compact_findings(store)})
     report = tick.report
+    secrets = [v for k, v in c.env.items() if _SENSITIVE.search(k)]
     c.say(f"tick : {report.jobs_run} job(s), arrêt={report.stopped}, {len(report.verdicts)} verdict(s) dont "
           f"{len(publishable)} publiable(s), {added} triage(s) mis en file, {panel.calls_made} appel(s), file={len(queue)}")
+    c.say(*(f"échec fournisseur : {clean(redact(e, secrets))}" for e in panel.errors))
+    if asked:
+        _review_report(c, repo, asked, report)
     return 0
 
 
@@ -675,7 +717,7 @@ def _parser() -> argparse.ArgumentParser:
     return root
 
 
-def main(argv=None, *, env=None, runner=None, stdout=None, stderr=None, clock=None) -> int:
+def main(argv=None, *, env=None, runner=None, stdout=None, stderr=None, clock=None, sleep=None) -> int:
     env = dict(os.environ) if env is None else env
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
     with redirect_stdout(stdout), redirect_stderr(stderr):
@@ -683,7 +725,7 @@ def main(argv=None, *, env=None, runner=None, stdout=None, stderr=None, clock=No
             args = _parser().parse_args(argv)
         except SystemExit as e:  # --help (0) or argparse usage error (2)
             return e.code if isinstance(e.code, int) else 2
-    c = Ctx(args, env, runner or subprocess.run, stdout, stderr, clock or time.time)
+    c = Ctx(args, env, runner or subprocess.run, stdout, stderr, clock or time.time, sleep or time.sleep)
     try:
         return args.func(c)
     except UsageError as e:

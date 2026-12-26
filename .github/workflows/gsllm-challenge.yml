@@ -5,7 +5,9 @@
 # Jamais `pull_request_target`, jamais une PR de fork ni de Dependabot. La pile gsllm exécutée est
 # celle de la base de la PR (le diff n'est que lu), mais ce fichier de workflow vient de la ref de
 # fusion : un auteur du même dépôt peut le modifier dans sa PR (il a déjà l'écriture : accepté).
-# Résultat : résumé de job + artefact ; aucun commentaire sur la PR.
+# Le code relu est lu dans les objets git (jamais extrait, jamais exécuté), par lots, documentation et
+# fichiers générés exclus. Résultat : résumé de job (part réellement relue comprise, « REVUE NON FAITE »
+# en avertissement si aucun modèle n'a répondu) + artefact ; aucun commentaire sur la PR.
 # L'état (ledger) n'est ni restauré ni persisté : un 429 bloque la route (pas de repli).
 # Variables : GSLLM_ENABLED (`true`), GSLLM_DATA_USE_ACCEPTED et les portes `requires_env_true`
 # (cf. gsllm-tick.yml). Actif seulement une fois présent sur la branche par défaut.
@@ -28,7 +30,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
       && github.actor != 'dependabot[bot]' && vars.GSLLM_ENABLED == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -52,8 +54,9 @@ jobs:
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . challenge --range "$mb..$HEAD_SHA"
       - name: Tick
         # --no-rotation : un challenge qui avorte ne retombe jamais sur un audit de rotation.
+        # Un modèle gratuit accepte un appel par minute : le tick attend, au plus --max-seconds en tout.
         # Marge de 480 s entre --max-seconds et ce délai (un job peut durer ~8 min).
-        timeout-minutes: 12
+        timeout-minutes: 18
         env:
           PYTHONPATH: tools/gsllm
           AIHORDE_API_KEY: ${{ secrets.AIHORDE_API_KEY }}
@@ -74,16 +77,7 @@ jobs:
           GSLLM_DATA_USE_ACCEPTED: ${{ vars.GSLLM_DATA_USE_ACCEPTED }}
         run: >-
           python3 -m gsllm --state "$RUNNER_TEMP/state" --checkout . tick --out "$RUNNER_TEMP/outputs"
-          --bot-login app/github-actions --max-seconds 240 --max-jobs 1 --no-rotation
-      - name: Résumé de job
-        env:
-          PYTHONPATH: tools/gsllm
-        run: |
-          {
-            echo "## gsllm challenge"
-            echo
-            python3 -m gsllm --state "$RUNNER_TEMP/outputs" findings list | sed 's/^/- /'
-          } >>"$GITHUB_STEP_SUMMARY"
+          --bot-login app/github-actions --max-seconds 600 --max-jobs 12 --no-rotation
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gsllm-challenge

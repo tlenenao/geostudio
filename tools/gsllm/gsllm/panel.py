@@ -97,6 +97,8 @@ class Panel:
     def __init__(self, router, ledger, env, read_file, call=_client.chat):
         self.router, self.ledger, self.env, self.read_file, self.call = router, ledger, env, read_file, call
         self.calls_made = 0
+        self.kept = 0  # chars of context really sent by the last _fit
+        self.errors: list = []  # "route : kind detail" (detail already scrubbed by client.chat)
         self.aborted, self.abort_reason = False, None
 
     # -- metered call ----------------------------------------------------
@@ -137,9 +139,11 @@ class Panel:
         seconds = max(e.retry_after or 0, 60) if e.kind == "rate_limit" else BLOCK_SECONDS.get(e.kind, DEFAULT_BLOCK)
         self.ledger.block(route.key, self.router.clock() + seconds, e.kind)
         self.router.record(route, ok=False)
+        self.errors.append(f"{route.key} : {e.kind} {e}"[:300])
 
-    def _excerpt(self, path: str, start: int, end: int) -> str | None:
-        text = self.read_file(path)
+    @staticmethod
+    def _excerpt(read_file, path: str, start: int, end: int) -> str | None:
+        text = read_file(path)
         if text is None:
             return None
         lines = text.splitlines()
@@ -162,6 +166,7 @@ class Panel:
             if excess <= 0 or keep == 0:
                 break
             keep = max(0, keep - excess - 50)
+        self.kept = min(keep, len(context))
         return wrapped
 
     # -- phases ----------------------------------------------------------
@@ -199,11 +204,17 @@ class Panel:
             return route, found
         return None, []
 
-    def run(self, task: str, context: str, theme: str) -> list:
+    def run(self, task: str, context: str, theme: str, *, read_file=None, required: int = 0) -> list:
+        """``read_file``: version of the code the quotes are checked against (default: the checkout).
+        ``required``: leading chars of context without which the run is pointless (abort "no-route")."""
+        read_file = read_file or self.read_file
         self.aborted, self.abort_reason = False, None
         head = [PROPOSE_PROMPT.format(task=task, theme=theme), SCHEMA_HINT]
         fixed = len(SYSTEM_RULES) + sum(len(h) + 2 for h in head)
         user = "\n\n".join([*head, self._fit(context, fixed)])
+        if self.kept < min(required, len(context)):  # never claim to have read a cut diff
+            self.aborted, self.abort_reason = True, "no-route"
+            return []
         proposer, found = self._propose([{"role": "system", "content": SYSTEM_RULES}, {"role": "user", "content": user}])
         if proposer is None:
             self.aborted = True
@@ -211,14 +222,14 @@ class Panel:
         out, challenged, fallback_used = [], 0, False
         for f in found:
             fp, base = fingerprint(f), (proposer.key,)
-            check = verify(f, self.read_file)
+            check = verify(f, read_file)
             if not check.ok:
                 out.append(Verdict(f, fp, "unverified", base, check.reasons))
                 continue
             if challenged >= MAX_CHALLENGED:
                 out.append(Verdict(f, fp, "unverified", base, ("non contesté : plafond de contestations atteint",)))
                 continue
-            excerpts = [self._excerpt(e.path, e.line_start, e.line_end) for e in f.evidence]
+            excerpts = [self._excerpt(read_file, e.path, e.line_start, e.line_end) for e in f.evidence]
             if any(x is None for x in excerpts):  # file vanished between verify and challenge
                 out.append(Verdict(f, fp, "unverified", base, ("fichier illisible pour la contestation",)))
                 continue

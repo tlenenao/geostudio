@@ -28,6 +28,7 @@ import subprocess
 import tempfile
 import threading
 from pathlib import Path
+from typing import Callable
 
 from .findings import _safe_path
 from .jobs import GIT_TIMEOUT, _range_parts
@@ -35,6 +36,11 @@ from .publish import LABELS, author_is, verdict_to_record
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_GIT_CHARS = 200000
+# Never sent to review: prose, lockfiles, generated or recorded files (they ate the whole diff budget).
+NOT_REVIEWED = tuple(f":(top,exclude,glob){g}" for g in (
+    "docs/**", "**/*.md", "**/*.jsonl", "**/*.lock", "**/package-lock.json", "**/requirements*.txt", "**/*.svg",
+    "**/*-snapshots/**", "**/__snapshots__/**", "core/openapi.json", "shell/src/api/generated/**",
+    "shell/src/styles/tokens/build/**"))
 MAX_INPUTS_BYTES = 20 * 1024 * 1024
 TITLE_CAP, BODY_CAP, COMMENT_CAP, MAX_COMMENTS = 500, 20000, 4000, 30
 MAX_NOTES, MAX_NOTE, MAX_REASON, MAX_QUOTE_KEPT = 20, 2000, 500, 300
@@ -143,10 +149,29 @@ class Repo:
             return []
         return sorted(p for p in self.tracked() if p.startswith(module + "/"))
 
-    def git_diff(self, rng) -> str:
+    def diff_files(self, rng) -> list:
+        """[(path, diff)] of the range, docs and generated files left out. Data only: nothing is executed."""
         if _range_parts(rng) is None:
-            return ""
-        return self._git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--end-of-options", rng, "--"])
+            return []
+        opts = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"]
+        names = self._git(["diff", *opts, "--name-only", "-z", "--end-of-options", rng, "--", ".", *NOT_REVIEWED])
+        return [(p, self._git(["diff", *opts, "--end-of-options", rng, "--", f":(top,literal){p}"]))
+                for p in names.split("\0") if _safe_path(p)]
+
+    def read_at(self, rng) -> Callable[[str], str | None]:
+        """``read_file`` of the head commit of ``rng`` (the reviewed code, never checked out nor executed)."""
+        parts = _range_parts(rng)
+
+        def read(path) -> str | None:
+            if not _safe_path(path) or parts is None:
+                return None
+            entry = self._git(["ls-tree", "-z", "--full-tree", "--end-of-options", parts[-1], "--", path]).split("\0")[0]
+            meta, _, name = entry.partition("\t")
+            mode, _, rest = meta.partition(" ")
+            if name != path or mode not in ("100644", "100755"):  # no symlink, no submodule
+                return None
+            return self._git(["cat-file", "blob", rest.split(" ")[1]])
+        return read
 
     def git_log(self, rng) -> str:
         if _range_parts(rng) is None:

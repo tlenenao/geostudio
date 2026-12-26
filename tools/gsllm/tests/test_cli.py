@@ -78,7 +78,7 @@ class CliCase(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         base = ["--providers", str(self.prov), "--state", str(self.state)]
         code = main(base + list(argv), env=env if env is not None else {}, runner=runner or FakeRunner(),
-                    stdout=out, stderr=err, clock=lambda: NOW)
+                    stdout=out, stderr=err, clock=lambda: NOW, sleep=lambda s: None)
         return code, out.getvalue(), err.getvalue()
 
     def fake(self, script=()):
@@ -231,15 +231,54 @@ class QueueCommandTests(CliCase):
         (job,) = self.queue()
         self.assertEqual((job["type"], job["priority"], job["params"]), ("audit_module", 70, {"module": "core", "theme": "security"}))
 
-    def test_challenge_range_is_priority_90_and_resolved_with_git(self):
-        runner = FakeRunner()
-        code, _, err = self.run_cli("challenge", "--range", "abc123..def456", runner=runner)
+    def change(self):
+        """A repo left on the base while the reviewed commit adds a line to core/a.py (and a doc)."""
+        repo = self.make_repo()
+        (repo / "core" / "a.py").write_text("value = compute(1, 2)\nother = compute(3, 4)\n")
+        (repo / "docs").mkdir()
+        (repo / "docs" / "x.md").write_text("prose\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "two")
+        git(repo, "branch", "head")
+        git(repo, "reset", "-q", "--hard", "HEAD~1")
+        return repo
+
+    def test_challenge_enqueues_one_job_per_lot_at_priority_90(self):
+        code, _, err = self.run_cli("--checkout", str(self.change()), "challenge", "--range", "HEAD..head", runner=subprocess.run)
         self.assertEqual(code, 0, err)
         (job,) = self.queue()
-        self.assertEqual((job["type"], job["priority"], job["params"]), ("challenge_change", 90, {"range": "abc123..def456"}))
-        revparse = [a for a, _ in runner.calls if "rev-parse" in a and "--verify" in a]
-        self.assertEqual(len(revparse), 2)
-        self.assertTrue(all("--end-of-options" in a for a in revparse))
+        self.assertEqual((job["type"], job["priority"], job["params"]),
+                         ("challenge_change", 90, {"range": "HEAD..head", "lot": 1}))
+
+    def test_review_checks_the_quotes_on_the_reviewed_commit_and_reports_its_coverage(self):
+        repo, summary = self.change(), self.root / "summary.md"
+        content = json.dumps({"findings": [{"kind": "bug", "severity": "high", "claim": "ligne ajoutée fautive",
+                                            "reproduction": "repro", "confidence": 0.9,
+                                            "evidence": [{"path": "core/a.py", "line_start": 2, "line_end": 2,
+                                                          "quote": "other = compute(3, 4)"}]}]})
+        server = self.fake([Response(200, {"choices": [{"message": {"content": content}}], "usage": {}})])
+        manifest(self.prov, "a", server.base_url)
+        base = ("--checkout", str(repo))
+        self.assertEqual(self.run_cli(*base, "challenge", "--range", "HEAD..head", runner=subprocess.run)[0], 0)
+        code, out, err = self.run_cli(*base, "tick", "--no-rotation", "--max-jobs", "2", runner=subprocess.run,
+                                      env={"A_KEY": SECRET, "GITHUB_STEP_SUMMARY": str(summary)})
+        self.assertEqual(code, 0, err)
+        (entry,) = load_state(self.state)["findings.json"].values()
+        self.assertEqual(entry["status"], "single-family", entry)  # the base checkout has no line 2
+        self.assertIn("revue complète — 1 lot(s) relu(s) sur 1", out)
+        self.assertIn("ligne ajoutée fautive", summary.read_text())
+        self.assertNotIn("x.md", summary.read_text())
+
+    def test_a_review_without_any_model_says_so(self):
+        repo, summary = self.change(), self.root / "summary.md"
+        manifest(self.prov, "a")
+        base = ("--checkout", str(repo))
+        self.run_cli(*base, "challenge", "--range", "HEAD..head", runner=subprocess.run)
+        code, out, _ = self.run_cli(*base, "tick", "--no-rotation", runner=subprocess.run,
+                                    env={"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(summary)})
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=gsllm::REVUE NON FAITE", out)
+        self.assertIn("core/a.py", summary.read_text())
 
     def test_challenge_unresolvable_range_is_exit_2(self):
         runner = FakeRunner({("git", "-C"): (1, "")})
@@ -447,29 +486,41 @@ class RepoTests(unittest.TestCase):
         self.assertIsNone(r.read_file("core/a.py"))
 
     def test_git_diff_and_log_use_argv_and_end_of_options(self):
-        popen = FakePopen(b"out")
+        popen = FakePopen(b"core/a.py\0")
         r = Repo(self.repo, root=self.repo, popen=popen)
-        self.assertEqual(r.git_diff("a..b"), "out")
-        self.assertEqual(r.git_log("a..b"), "out")
-        self.assertEqual(r.git_diff("--output=/tmp/x"), "")
-        self.assertEqual(len(popen.procs), 2)
+        self.assertEqual([p for p, _ in r.diff_files("a..b")], ["core/a.py"])
+        r.git_log("a..b")
+        self.assertEqual(r.diff_files("--output=/tmp/x"), [])
+        self.assertEqual(len(popen.procs), 3)
         for proc in popen.procs:
             self.assertIs(proc.kw["shell"], False)
-            self.assertIn("--end-of-options", proc.argv)
-            self.assertEqual(proc.argv[-1], "--")
+            self.assertLess(proc.argv.index("--end-of-options"), proc.argv.index("a..b"))
+            self.assertIn("--", proc.argv)
 
     def test_git_output_is_read_bounded_and_the_process_killed_on_overflow(self):
         popen = FakePopen(b"x" * (MAX_GIT_CHARS * 3))
-        out = Repo(self.repo, root=self.repo, popen=popen).git_diff("a..b")
+        out = Repo(self.repo, root=self.repo, popen=popen).git_log("a..b")
         self.assertLessEqual(len(out), MAX_GIT_CHARS + 20)
         self.assertTrue(popen.procs[0].killed)
         self.assertLessEqual(popen.procs[0].stdout.pos, MAX_GIT_CHARS + 1)
 
-    def test_real_git_diff_against_the_checkout(self):
+    def test_real_diff_and_read_at_against_the_checkout(self):
         (self.repo / "core" / "a.py").write_text("value = compute(1, 3)\n")
-        git(self.repo, "commit", "-q", "-am", "two")
-        self.assertIn("+value = compute(1, 3)", Repo(self.repo).git_diff("HEAD~1..HEAD"))
-        self.assertIn("two", Repo(self.repo).git_log("HEAD~1..HEAD"))
+        (self.repo / "core" / "[id].py").write_text("bracket = 1\n")
+        (self.repo / "core" / "package-lock.json").write_text("{}\n")
+        os.symlink("a.py", self.repo / "core" / "alias.py")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "two")
+        r = Repo(self.repo)
+        diffs = dict(r.diff_files("HEAD~1..HEAD"))
+        self.assertIn("+value = compute(1, 3)", diffs["core/a.py"])
+        self.assertIn("+bracket = 1", diffs["core/[id].py"])
+        self.assertNotIn("core/package-lock.json", diffs)
+        self.assertIn("two", r.git_log("HEAD~1..HEAD"))
+        self.assertEqual(r.read_at("HEAD..HEAD~1")("core/a.py"), "value = compute(1, 2)\n")
+        self.assertEqual(r.read_at("HEAD~1..HEAD")("core/a.py"), "value = compute(1, 3)\n")
+        for bad in ("core/alias.py", "core", "../x", "absent.py"):
+            self.assertIsNone(r.read_at("HEAD~1..HEAD")(bad), bad)
 
 
 class CollectTests(CliCase):

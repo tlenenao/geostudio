@@ -71,6 +71,8 @@ de la frontière d'écriture dans `core/tests/test_supply_chain_guards.py` (14),
 Risques résiduels explicites :
 
 - la dépense du job `challenge` n'est pas dans le ledger partagé (pas d'état partagé) : seul un 429 ferme la route ;
+- une grosse PR n'est relue qu'en partie (un appel par minute et par modèle gratuit) : le résumé du job donne la part
+  relue et les fichiers non relus, ou « REVUE NON FAITE » si aucun modèle n'a répondu ;
 - le consentement `data_use` est décidé par Tanguy, pas par l'implémentation ; les fournisseurs gratuits peuvent
   conserver ou entraîner sur les prompts d'un dépôt public ;
 - non vérifié avant le premier vrai run : login `app/github-actions`, sauvegarde de l'état au timeout de l'étape,
