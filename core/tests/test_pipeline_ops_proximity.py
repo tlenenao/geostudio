@@ -3,6 +3,7 @@
 
 import math
 
+import duckdb
 import numpy as np
 import pytest
 import shapely
@@ -60,6 +61,20 @@ def _nearest(src, ref, srid=4326, **params):
         return [(r[0], r[2], r[3], r[4]) for r in cur.fetchall()]
     finally:
         c.close()
+
+
+def test_nearest_refuses_a_dense_case_before_measuring_any_distance(monkeypatch):
+    monkeypatch.setattr(proximity, "MAX_NEAREST_PAIRS", 6)
+    pts = [point_wkt((P0[0] + i / 1000, P0[1])) for i in range(3)]
+    assert len(_nearest(pts, [(str(i), w) for i, w in enumerate(pts[:2])])) == 3  # 6 paires
+    ref = [(str(i), w) for i, w in enumerate(pts)]
+    with pytest.raises(duckdb.Error, match="plus de 6 paires à comparer"):
+        _nearest(pts, ref)
+    # la distance maximale réduit les paires : le conseil du message suffit
+    assert [r[1] for r in _nearest(pts, ref, maxDistance=10)] == ["0", "1", "2"]
+    assert ops_catalog()["transform.nearest"]["limits"] == {"maxPairs": 6}
+    with pytest.raises(ValidationError):
+        proximity.TransformNearestParams(maxDistance=1_000_001)
 
 
 def test_nearest_ranks_neighbours_by_ground_distance_and_keeps_lonely_rows():

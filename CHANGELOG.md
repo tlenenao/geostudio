@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import of French municipalities**: the browser gave up after 35 s while the server could still succeed, so a retry
   created a duplicate. It now waits 120 s.
+- **Nearest facility on dense data** ran until the time limit. Beyond five million candidate pairs it is now refused at
+  once with advice (reduce the maximum distance or filter), and below that it runs about four times faster. The maximum
+  distance of `transform.nearest` is capped at 1,000 km.
 
 ## [0.6.3] - 2026-12-25
 

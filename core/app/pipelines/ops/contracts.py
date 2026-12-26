@@ -1004,6 +1004,7 @@ def op_limits() -> dict[str, dict[str, float]]:
         "maxRowsWithoutDistance": filtering.NEIGHBOR_FINDER_MAX_ROWS_WITHOUT_DISTANCE
     }
     out["transform.zonalStats"] = {"maxPolygons": zonal.MAX_POLYGONS}
+    out["transform.nearest"] = {"maxPairs": proximity.MAX_NEAREST_PAIRS}
     out["transform.cluster"] = {
         "maxPoints": proximity.MAX_CLUSTER_POINTS,
         "maxPairs": proximity.MAX_CLUSTER_PAIRS,

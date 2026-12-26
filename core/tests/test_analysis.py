@@ -815,6 +815,15 @@ def test_nearest_brings_the_closest_features_of_the_other_dataset(env):
         assert _post(env, bad).status_code == 422, bad
 
 
+def test_nearest_refuses_a_dense_case_with_a_usable_message(env, monkeypatch):
+    _seed(env)
+    monkeypatch.setattr("app.pipelines.ops.proximity.MAX_NEAREST_PAIRS", 1)
+    body = {"tool": "nearest", "otherCollectionId": env[-1]["zones"]}
+    r = _post(env, {**body, "params": {"maxDistance": 1_000_000}})
+    assert r.status_code == 422, r.text
+    assert "réduire la distance maximale" in r.text
+
+
 def test_nearest_never_brings_a_masked_field_of_the_other_dataset(env, monkeypatch):
     _seed(env)
     monkeypatch.setattr(
@@ -1042,6 +1051,12 @@ def test_join_attributes_and_isochrone_write_an_output_collection(pg_engine, mon
             )
         ).all()
         assert [tuple(r) for r in rows] == [(5, None, None, None), (10, "Z1", 0.0, 1)]
+        monkeypatch.setattr("app.pipelines.ops.proximity.MAX_NEAREST_PAIRS", 0)  # #367
+        dense = analysis.AnalysisRequest(
+            tool="nearest", otherCollectionId=zones.id, output="collection", title="Dense"
+        )
+        with pytest.raises(analysis.PipelineRuntimeError, match="réduire la distance maximale"):
+            run(dense, other=zones)
         rows = s.execute(
             text(f"""SELECT "h3Cell", count, ST_GeometryType(geom) FROM {out["density"]}""")
         ).all()
