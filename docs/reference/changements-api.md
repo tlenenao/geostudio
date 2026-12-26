@@ -2,6 +2,56 @@
 
 > Fichier **généré** par `scripts/release/api_changelog.py` (oasdiff) — ne pas l'éditer ; le job CI `api-breaking` échoue s'il est périmé. Une section par version publiée, de la plus récente à la plus ancienne ; les routes `x-experimental` y figurent aussi (hors contrat, ADR 0030).
 
+## v0.6.4 (depuis v0.6.3)
+
+### API Changes
+
+#### POST /v1/collections/{collection_id}/analysis
+-  added the new optional request property `bbox`
+-  added the new optional request property `filters`
+-  added the new optional request property `geomIntersects`
+
+
+#### POST /v1/configs
+-  added the new optional request property `config/dataSources/items/analysis`
+-  added the optional property `config/dataSources/items/analysis` to the response with the `201` status
+
+
+#### GET /v1/configs/by-item/{item_id}
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+#### PUT /v1/configs/by-item/{item_id}
+-  added the new optional request property `dataSources/items/analysis`
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+#### GET /v1/configs/{config_id}
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+#### PUT /v1/configs/{config_id}
+-  added the new optional request property `dataSources/items/analysis`
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+#### GET /v1/configs/{config_id}/revisions/{version}
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+#### POST /v1/configs/{config_id}/rollback
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+#### GET /v1/public/configs/by-item/{item_id}
+-  added the optional property `config/dataSources/items/analysis` to the response with the `200` status
+
+
+
+
+### Info
+-  the API version changed from `0.6.3` to `0.6.4`
+
 ## v0.6.3 (depuis v0.6.2)
 
 ### Info

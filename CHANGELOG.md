@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-26
+
 ### Added
 
 - **Spatial analysis on the map**: select several features (click, Shift+click, box, keyboard list), see the result of a tool
@@ -1869,7 +1871,8 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.4
 [0.6.3]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.3
 [0.6.2]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.2
 [0.6.1]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.1
