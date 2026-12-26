@@ -38,6 +38,7 @@ class ClientTests(unittest.TestCase):
         c = call()
         self.assertEqual((c.text, c.usage), ("hello", {"input": 7, "output": 3}))
         self.assertEqual(fake.requests[0].headers["Authorization"], "Bearer sk-secret-123")
+        self.assertNotIn("urllib", fake.requests[0].headers["User-Agent"])  # refused by Groq's front (403/1010)
         self.assertEqual(fake.requests[0].path, "/chat/completions")
         self.assertEqual(c.quota["rpd"]["remaining"], 41)
 

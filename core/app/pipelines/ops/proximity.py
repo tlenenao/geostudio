@@ -22,7 +22,6 @@ from app.pipelines.ordering import OrderArg, numbered
 from app.pipelines.units import (
     METRIC_FRAME_MAX_RADIUS_M,
     DistanceUnit,
-    meters_distance_sql,
     metric_execute,
     require_srid,
     with_aeqd,
@@ -34,6 +33,8 @@ CONTRACTS: list[OperationContract] = []
 READERS: dict[str, Callable[..., Any]] = {}
 WRITERS: dict[str, Callable[..., Any]] = {}
 
+MAX_NEAREST_PAIRS = 5_000_000
+MAX_NEAREST_DISTANCE_M = 1_000_000
 MAX_CLUSTER_POINTS = 50_000
 MAX_CLUSTER_PAIRS = 5_000_000
 _CHUNK = 100  # points par requête d'index : borne la mémoire avant le contrôle des paires
@@ -51,7 +52,11 @@ class TransformNearestParams(BaseModel):
     withCollectionId: str | None = Field(None, json_schema_extra={"format": "collection-id"})
     count: int = Field(1, ge=1, le=10)
     maxDistance: float = Field(
-        10_000, gt=0, allow_inf_nan=False, description="Distance maximale, en mètres au sol."
+        10_000,
+        gt=0,
+        le=MAX_NEAREST_DISTANCE_M,
+        allow_inf_nan=False,
+        description="Distance maximale, en mètres au sol.",
     )
     prefix: str = Field("near_", pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,30}$")
 
@@ -84,19 +89,40 @@ def compile_nearest(
         f"(SELECT *, ST_Transform(geometry, 'EPSG:{srid}', 'EPSG:4326', true) AS __gs_g4 "
         f"FROM {numbered(_qi(join_view), '__gs_oid', join_order)})"
     )
-    dist = meters_distance_sql("t.__gs_g4", "o.__gs_g4", "t.__gs_aeqd")
-    attrs = "".join(f", o.{_qi(c)} AS {_qi(n)}" for c, n in zip(right, out, strict=True))
-    names = "".join(f", m.{_qi(n)}" for n in out)
+    # Projections hors des paires : la gauche une fois, la droite une fois par repère local
+    # (partagé par toutes les lignes d'un même degré, cf. `with_aeqd`).
+    left_m = "ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true) AS __gs_tm"
+    names = "".join(f", o.{_qi(c)} AS {_qi(n)}" for c, n in zip(right, out, strict=True))
+    # #367 : les paires candidates sont comptées avant toute distance (deux projections par
+    # paire) ; la LIMIT arrête la jointure dès que le budget est dépassé.
+    too_many = (
+        f"{op} : plus de {MAX_NEAREST_PAIRS} paires à comparer — réduire la distance maximale "
+        "ou filtrer les données"
+    )
     return (
-        f"WITH __gs_t AS MATERIALIZED {t_src}, "
-        f"__gs_m AS (SELECT t.__gs_rid AS __gs_mrid, o.__gs_oid, {dist} AS __gs_d{attrs} "
-        f"FROM __gs_t t JOIN {o_src} o ON ST_Intersects(t.__gs_win, o.__gs_g4)), "
+        f"WITH __gs_t AS MATERIALIZED (SELECT *, {left_m} FROM {t_src}), "
+        f"__gs_o AS MATERIALIZED {o_src}, "
+        "__gs_p AS MATERIALIZED (SELECT t.__gs_rid AS __gs_prid, o.__gs_oid AS __gs_poid "
+        "FROM __gs_t t JOIN __gs_o o ON ST_Intersects(t.__gs_win, o.__gs_g4) "
+        f"LIMIT {MAX_NEAREST_PAIRS + 1}), "
+        f"__gs_b AS MATERIALIZED (SELECT CASE WHEN count(*) > {MAX_NEAREST_PAIRS} "
+        f"THEN error('{too_many}')::BOOLEAN ELSE true END AS __gs_ok FROM __gs_p), "
+        "__gs_f AS MATERIALIZED (SELECT q.*, "
+        "ST_Transform(o.__gs_g4, 'EPSG:4326', q.__gs_frame, true) AS __gs_om "
+        "FROM (SELECT DISTINCT t.__gs_aeqd AS __gs_frame, p.__gs_poid FROM __gs_p p "
+        "JOIN __gs_t t ON t.__gs_rid = p.__gs_prid WHERE (SELECT __gs_ok FROM __gs_b)) q "
+        "JOIN __gs_o o ON o.__gs_oid = q.__gs_poid), "
+        "__gs_m AS (SELECT p.__gs_prid AS __gs_mrid, p.__gs_poid AS __gs_moid, "
+        "ST_Distance(t.__gs_tm, f.__gs_om) AS __gs_d FROM __gs_p p "
+        "JOIN __gs_t t ON t.__gs_rid = p.__gs_prid "
+        "JOIN __gs_f f ON f.__gs_frame = t.__gs_aeqd AND f.__gs_poid = p.__gs_poid), "
         "__gs_n AS (SELECT *, row_number() OVER (PARTITION BY __gs_mrid "
-        f"ORDER BY __gs_d, __gs_oid) AS __gs_rank FROM __gs_m WHERE __gs_d <= {p.maxDistance} "
+        f"ORDER BY __gs_d, __gs_moid) AS __gs_rank FROM __gs_m WHERE __gs_d <= {p.maxDistance} "
         f"QUALIFY __gs_rank <= {p.count}) "
-        f"SELECT t.* EXCLUDE (__gs_g4, __gs_aeqd, __gs_win, __gs_rid){names}, "
+        f"SELECT t.* EXCLUDE (__gs_g4, __gs_aeqd, __gs_win, __gs_rid, __gs_tm){names}, "
         "m.__gs_d AS nearest_distance, m.__gs_rank AS nearest_rank "
-        "FROM __gs_t t LEFT JOIN __gs_n m ON m.__gs_mrid = t.__gs_rid"
+        "FROM __gs_t t LEFT JOIN __gs_n m ON m.__gs_mrid = t.__gs_rid "
+        "LEFT JOIN __gs_o o ON o.__gs_oid = m.__gs_moid"
     )
 
 

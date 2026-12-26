@@ -445,18 +445,45 @@ def _core_schema(pg_engine_with_procrastinate_schema):
 _PUBLIC_TABLES = text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
 
 
-@pytest.fixture()
-def core_db(_core_schema, test_db_url, monkeypatch):
-    """CORE-05 : base PostGIS vierge pour un test."""
-    engine, truncate = _core_schema
-    probe, _ = truncate
+def _blank(core_schema) -> set[str]:
+    """Vide la base partagée ; rend les tables présentes avant le test."""
+    engine, (probe, _) = core_schema
     with engine.begin() as conn:
         dirty = conn.execute(probe).scalars().all()
         if dirty:
             conn.execute(
                 text("TRUNCATE " + ", ".join(f'"{t}"' for t in dirty) + " RESTART IDENTITY CASCADE")
             )
-        before = set(conn.execute(_PUBLIC_TABLES).scalars())
+        return set(conn.execute(_PUBLIC_TABLES).scalars())
+
+
+def _drop_new_tables(engine: Engine, before: set[str]) -> None:
+    # REV-577 : une table de données créée par le test (`incidents`…) survivait au TRUNCATE et
+    # cassait le prochain test du shard qui la recrée (DuplicateTable).
+    with engine.begin() as conn:
+        for t in sorted(set(conn.execute(_PUBLIC_TABLES).scalars()) - before):
+            conn.execute(text(f'DROP TABLE IF EXISTS "{t}" CASCADE'))
+
+
+@pytest.fixture(autouse=True)
+def _blank_pg_engine(request):
+    """Un test qui prend `pg_engine` sans `core_db` partait des lignes laissées par le précédent
+    (échec selon l'ordre d'exécution) : même base vierge que `core_db`."""
+    names = request.fixturenames
+    if "pg_engine" not in names or "core_db" in names:
+        yield
+        return
+    core_schema = request.getfixturevalue("_core_schema")
+    before = _blank(core_schema)
+    yield
+    _drop_new_tables(core_schema[0], before)
+
+
+@pytest.fixture()
+def core_db(_core_schema, test_db_url, monkeypatch):
+    """CORE-05 : base PostGIS vierge pour un test."""
+    engine = _core_schema[0]
+    before = _blank(_core_schema)
     monkeypatch.setenv("DATABASE_URL", test_db_url)
     # Le connecteur procrastinate fige son conninfo à l'import de app.jobs (vide hors
     # DATABASE_URL) : open_sync_defer() ouvrirait un pool vers un conninfo invalide et chaque defer
@@ -513,11 +540,7 @@ def core_db(_core_schema, test_db_url, monkeypatch):
                     ),
                     {"pids": list(pids)},
                 )
-        # REV-577 : une table de données créée par le test (`incidents`…) survivait au TRUNCATE et
-        # cassait le prochain test du shard qui la recrée (DuplicateTable).
-        with engine.begin() as conn:
-            for t in sorted(set(conn.execute(_PUBLIC_TABLES).scalars()) - before):
-                conn.execute(text(f'DROP TABLE IF EXISTS "{t}" CASCADE'))
+        _drop_new_tables(engine, before)
 
 
 # T08 : fixtures de données communes, fabriquées par tests/factories.py. Un fichier qui

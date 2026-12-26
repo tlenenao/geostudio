@@ -23,3 +23,4 @@ context = 131072
 max_output = 4096
 limit_source = "guardrail"
 limits = { rpm = 30, tpm = 12000, tpd = 100000 }
+body = { chat_template_kwargs = { enable_thinking = false } }  # sinon tout max_tokens part en raisonnement : réponse vide

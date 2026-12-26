@@ -165,5 +165,5 @@ autre) :
 - Exécution `dry-run` de `publish` : résumé de job lisible, aucune issue créée.
 - Découpe du contexte : `Panel._fit` taille le contexte sur la plus grande fenêtre disponible, ce qui peut écarter
   les routes à petite fenêtre (et fausser « dépenser avant la remise à zéro ») : réglage à mesurer sur les vrais runs.
-- Durée réelle d'un job (`--max-seconds` 840 pour le tick, 240 pour le challenge, marge de 480 s avant le délai de
+- Durée réelle d'un job (`--max-seconds` 840 pour le tick, 600 pour le challenge, marge de 480 s avant le délai de
   l'étape) : ajuster si un job dépasse ~8 min.

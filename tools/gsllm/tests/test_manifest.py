@@ -117,6 +117,19 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "acme/small"):
             load(GOOD.replace("rpm = 10", "rps = 10"))
 
+    def test_reasoning_models_have_their_switch_and_nothing_else_is_accepted(self):
+        from gsllm.protocols import ADAPTERS
+        providers = load_providers(Path(__file__).resolve().parent.parent / "providers")
+        glm = providers["cloudflare"].models[0]
+        _, body = ADAPTERS["openai-chat"].build(glm, [], 100, False)
+        self.assertEqual((body["chat_template_kwargs"], body["model"]), ({"enable_thinking": False}, glm.id))
+        self.assertTrue(all(m.body == {"reasoning_effort": "low"} for m in providers["groq"].models))
+        with tempfile.TemporaryDirectory() as d:
+            src = (Path(__file__).resolve().parent.parent / "providers" / "groq.toml").read_text(encoding="utf-8")
+            (Path(d) / "groq.toml").write_text(src.replace("reasoning_effort", "model"), encoding="utf-8")
+            with self.assertRaises(ManifestError):
+                load_providers(Path(d))
+
     def test_shipped_families_are_lineages_not_size_tiers(self):
         """The challenger must be another family: Flash-Lite may never "confirm" Flash."""
         providers = load_providers(Path(__file__).resolve().parent.parent / "providers")

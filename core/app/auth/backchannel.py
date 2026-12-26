@@ -5,6 +5,7 @@ prend fin hors du shell (console, autre client) ; le cœur applique la même ré
 (REST et /mcp). Les clés d'API et jetons d'export ne sont pas concernés (comme à la déconnexion)."""
 
 import time
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -13,7 +14,6 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth import dependency
-from app.clock import naive_utcnow
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.observability import security_event
@@ -70,15 +70,21 @@ def validate_logout_token(token: str) -> dict[str, Any]:
 
 
 def revoke_subject(session: Session, claims: dict[str, Any]) -> bool:
-    """Pose la date « jetons émis avant » du sujet. False si le sujet est inconnu : la spécification
-    veut alors un 200 (le cœur n'a rien à révoquer), sans écriture."""
+    """Pose la date « jetons émis avant » du sujet. False si rien n'est à révoquer (sujet inconnu,
+    jeton rejoué, déconnexion plus récente déjà posée) : 200 selon la spécification."""
     tenant = get_or_create_default_tenant(session)
     user = session.scalar(
         select(User).where(User.tenant_id == tenant.id, User.oidc_sub == claims["sub"])
     )
     if user is None:
         return False
-    user.tokens_valid_after = naive_utcnow()
+    # Heure d'émission, pas de réception : une session rouverte entre les deux survit (#356).
+    # +1 s : `iat` est à la seconde, un jeton émis la même seconde est révoqué aussi.
+    cutoff = datetime.fromtimestamp(int(claims["iat"]), UTC).replace(tzinfo=None)
+    cutoff += timedelta(seconds=1)
+    if user.tokens_valid_after is not None and user.tokens_valid_after >= cutoff:
+        return False
+    user.tokens_valid_after = cutoff
     write_audit(
         session,
         tenant_id=user.tenant_id,

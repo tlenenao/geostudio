@@ -94,7 +94,7 @@ explicite supérieur à sa borne serveur.
 | Calcul zonal `POST /v1/raster/{id}/zonal-stats` | `zonal` (10) | 20 s, 1 000 polygones, 2 calculs simultanés par process (`core/app/raster/zonal.py:22`) | 25 s (`ZONAL_TIMEOUT_MS`) |
 | Conversion raster et terrain 3D | `jobs` (15) | asynchrone : `CORE_RASTER_CONVERSION_TIMEOUT_SECONDS`, `CORE_TERRAIN3D_CONVERSION_TIMEOUT_SECONDS` (900 s), plafonds de taille d'upload | sondage (5 min) |
 | Géocodage `/v1/geocode`, `/batch`, `/reverse`, `/jobs` | `geocode` (60) | appel amont 10 s (`core/app/geocoding/egress.py:14`) ; lot volumineux en job asynchrone | 15 s |
-| Import de référentiel `POST /v1/referentiels/*` | `referentiels` (5) | téléchargement 30 s (`core/app/referentiels/service.py:48`) | 35 s (`REFERENTIEL_TIMEOUT_MS`) |
+| Import de référentiel `POST /v1/referentiels/*` | `referentiels` (5) | téléchargement 60 s au total, 30 s par lecture (`core/app/referentiels/service.py`), puis import dans la requête ; réessayer crée une seconde collection | 120 s (`REFERENTIEL_TIMEOUT_MS`) |
 | Copilote et MCP `/v1/copilot/turn`, `/mcp` | `llm` (120) | appel LLM 30 s (`core/app/copilot/llm_provider.py:18`), tour 30 s (`core/app/copilot/routes.py:41`), `CORE_LLM_DAILY_TOKENS` | 35 s (`shell/src/api/domains/apps.ts:29`) |
 | Itinéraires (REST, MCP, opérations de pipeline) | `routing` (100, par appel amont) | 15 s (`core/app/routing/client.py:37`) | 15 s |
 | Moissonnage et requêtes ArcGIS en direct | `harvest` (10) | 10 s par appel amont, `CORE_HARVEST_MAX_RESPONSE_BYTES` ; moisson en job | 15 s |

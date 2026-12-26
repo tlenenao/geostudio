@@ -9,6 +9,10 @@ on:
   schedule:
     - cron: "47 1 * * *"
   workflow_dispatch:
+    inputs:
+      seeds:
+        description: "Graines de l'ordre aléatoire du cœur (liste JSON)"
+        default: "[1]"
 
 concurrency:
   group: e2e-flaky
@@ -17,6 +21,59 @@ concurrency:
 permissions: {}
 
 jobs:
+  # T1.5 : la suite du cœur en ordre aléatoire (modules, classes, tests), une graine nouvelle par
+  # nuit. Un rouge ici est un test qui dépend de l'ordre : le reproduire avec
+  # `CORE_TEST_SHARD=i/8 uv run --with pytest-randomly==4.0.1 pytest --no-cov --randomly-seed=N`, puis corriger l'isolation à la source.
+  core-random-order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds || format('[{0}]', github.run_number)) }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        working-directory: core
+    env:
+      CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_test
+      PG_DUMP: docker exec -i ci-postgres pg_dump
+      CORE_REQUIRE_DB: "1"
+      GEOSTUDIO_REQUIRE_HELM: "1"
+      GEOSTUDIO_REQUIRE_CHROMIUM: "1"
+      CORE_TEST_SHARD: ${{ matrix.shard }}/8
+      SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_test \
+            -p 5432:5432 geostudio-postgis-ci:latest \
+            -c wal_level=logical \
+            -c output_plugin_libraries=wal2json,pgoutput,test_decoding
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
+      - uses: ./.github/actions/docker-mirror/logout
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync
+      - run: uv run playwright install --with-deps chromium
+      - run: >-
+          uv run --with pytest-randomly==4.0.1 pytest -rs --no-cov --randomly-seed="$SEED"
+          --deselect tests/test_s3_public_storage.py::test_real_minio_cors_bucket_and_presign_roundtrip
+
   replay:
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -53,9 +110,9 @@ jobs:
           retention-days: 14
 
   notify:
-    needs: replay
+    needs: [replay, core-random-order]
     # always() : un timeout ou une annulation du rejeu notifie aussi, failure() ne le voit pas.
-    if: always() && github.event_name == 'schedule' && needs.replay.result != 'success'
+    if: always() && github.event_name == 'schedule' && (needs.replay.result != 'success' || needs.core-random-order.result != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -70,5 +127,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NOTIFY_LABEL: e2e-flaky
-          NOTIFY_TITLE: Tests E2E instables au rejeu nocturne
+          NOTIFY_TITLE: Tests instables au rejeu nocturne (E2E ou ordre aléatoire du cœur)
         run: scripts/ci/notify-drill-failure.sh

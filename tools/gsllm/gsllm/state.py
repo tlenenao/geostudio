@@ -12,7 +12,7 @@ A pre-existing symlink at a target path is replaced (``os.replace``), its target
 
 Shapes (each file is a JSON object):
 - ledger.json: ``Ledger.to_state()``; queue.json: ``Queue.to_state()``; perf.json: ``Router.perf``;
-  coverage.json: ``{"module|theme": epoch}``.
+  coverage.json: ``{"module|theme": epoch}``, plus the progress of the continuous review (see review.py).
 - findings.json: ``{fingerprint: {"status": str, "models": [str], "first_seen": epoch,
   "human": null | "accepted" | "rejected", "reason": str, "notes": [str], "finding": {...}}}`` written
   by ``runtime.merge_findings``/``compact_findings``: ``finding`` is the publish record's finding (full

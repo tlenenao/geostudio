@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **`starlette` 1.x and `idna` updated in the `titiler` image**: seven advisories, two of them high.
+- **Back-channel logout** revokes the tokens issued before the logout itself, not before its reception: a session reopened
+  since is kept, and a replayed logout token has no effect.
+- **Erasing one's own account** no longer leaves the IP address on the `user.erase` audit row; migration 0335 clears past
+  rows.
+
+### Fixed
+
+- **Import of French municipalities**: the browser gave up after 35 s while the server could still succeed, so a retry
+  created a duplicate. It now waits 120 s.
+- **Nearest facility on dense data** ran until the time limit. Beyond five million candidate pairs it is now refused at
+  once with advice (reduce the maximum distance or filter), and below that it runs about four times faster. The maximum
+  distance of `transform.nearest` is capped at 1,000 km.
 
 ## [0.6.3] - 2026-12-25
 

@@ -70,7 +70,14 @@ de la frontière d'écriture dans `core/tests/test_supply_chain_guards.py` (14),
 
 Risques résiduels explicites :
 
-- la dépense du job `challenge` n'est pas dans le ledger partagé (pas d'état partagé) : seul un 429 ferme la route ;
+- le job `challenge` lit le ledger partagé au départ mais n'y écrit pas : le tick ne voit sa dépense que par un 429 ;
+- les audits et triages laissent la moitié du quota quotidien aux revues, sauf dans les deux dernières heures avant la
+  remise à zéro ; un appel en échec est compté, sauf refus (clé, 429, modèle retiré) ; trois échecs d'affilée d'une
+  route la limitent à un essai par jour ; les constats d'un même job sont contestés en un seul appel ;
+- `gsllm-tick` relit les commits de `dev` au fil de l'eau (`review.py`), avant les audits, une plage à la fois ; le job
+  `challenge` d'une PR ne relit que les versions de fichiers qui manquent et affiche les constats déjà relevés ;
+- la relecture d'une PR peut rester partielle (un appel par minute et par modèle gratuit) : le résumé du job donne la part
+  relue et les fichiers non relus, ou « REVUE NON FAITE » si aucun modèle n'a répondu ;
 - le consentement `data_use` est décidé par Tanguy, pas par l'implémentation ; les fournisseurs gratuits peuvent
   conserver ou entraîner sur les prompts d'un dépôt public ;
 - non vérifié avant le premier vrai run : login `app/github-actions`, sauvegarde de l'état au timeout de l'étape,

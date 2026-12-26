@@ -10,8 +10,9 @@ export const PIPELINE_PREVIEW_TIMEOUT_MS = 35_000;
 export const ANALYSIS_COLLECTION_TIMEOUT_MS = 315_000;
 /** Calcul zonal : 20 s côté cœur (core/app/raster/zonal.py). */
 export const ZONAL_TIMEOUT_MS = 25_000;
-/** Import de référentiel : téléchargement amont 30 s (core/app/referentiels/service.py). */
-export const REFERENTIEL_TIMEOUT_MS = 35_000;
+/** Import de référentiel (core/app/referentiels/service.py) : téléchargement jusqu'à 60 s, plus une
+ *  dernière lecture (30 s), puis import dans la requête. Coupé avant, un réessai crée un doublon. */
+export const REFERENTIEL_TIMEOUT_MS = 120_000;
 
 // `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
 // signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).

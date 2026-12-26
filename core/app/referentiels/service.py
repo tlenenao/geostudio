@@ -6,7 +6,8 @@ Egress : garde du géocodage (même hôte data.geopf.fr, allowlist CORE_GEOCODIN
 Champ de filtre vérifié le 2026-12-08 par DescribeFeatureType : `code_insee_du_departement`
 (le brief supposait `insee_dep`, refusé par le service).
 ponytail: import synchrone dans la requête (≈ 300 à 700 communes, quelques Mo) ; passer en job
-si un référentiel national est ajouté."""
+si un référentiel national est ajouté. Chaque appel crée une collection (pas d'idempotence) : le
+délai du shell dépasse donc la borne d'ici (REFERENTIEL_TIMEOUT_MS, test_referentiels*)."""
 
 import re
 import time
@@ -25,6 +26,7 @@ from app.ingestion.parsers import EmptyImportError, IngestionParseError
 WFS_URL = "https://data.geopf.fr/wfs/ows"
 TYPENAME = "ADMINEXPRESS-COG-CARTO.LATEST:commune"
 MAX_BYTES = 50 * 1024 * 1024
+READ_TIMEOUT_SECONDS = 30.0  # par lecture
 TOTAL_TIMEOUT_SECONDS = 60.0  # délai total, pas seulement par lecture (anti goutte-à-goutte)
 _DEPARTEMENT = re.compile(r"^(?:0[1-9]|[1-8]\d|9[0-5]|2A|2B|97[1-6])$")
 
@@ -45,7 +47,8 @@ def communes_url(departement: str) -> str:
 
 def fetch_geojson(url: str) -> bytes:
     # Lecture en flux : le plafond s'applique AVANT d'avoir tout chargé en mémoire.
-    with build_guarded_client(timeout=30.0) as client, client.stream("GET", url) as response:
+    guarded = build_guarded_client(timeout=READ_TIMEOUT_SECONDS)
+    with guarded as client, client.stream("GET", url) as response:
         response.raise_for_status()
         buf = bytearray()
         deadline = time.monotonic() + TOTAL_TIMEOUT_SECONDS

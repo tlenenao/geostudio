@@ -16,6 +16,7 @@ def write_audit(
     object_type: str,
     object_id: str,
     payload: dict | None = None,
+    record_ip: bool = True,
 ) -> None:
     session.add(
         AuditLog(
@@ -27,7 +28,7 @@ def write_audit(
             object_id=object_id,
             # Le payload explicite prime sur le contexte ambiant (AUD-103).
             request_id=current_request_id(),  # REV-430
-            ip=current_client_ip(),
+            ip=current_client_ip() if record_ip else None,
             payload={**(audit_extra.get() or {}), **(payload or {})},
         )
     )

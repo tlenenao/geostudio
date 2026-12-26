@@ -112,6 +112,40 @@ def test_a_valid_logout_token_revokes_the_subject_tokens(env):
         assert (row.actor_kind, row.object_id, row.request_id) == ("system", user.id, "bcl-1")
 
 
+def _accepted(user, iat):
+    try:
+        dependency.reject_token_issued_before_sign_out(user, {"iat": iat})
+    except Exception:
+        return False
+    return True
+
+
+def test_a_late_or_replayed_token_spares_the_session_reopened_since(env):
+    """#356 : la révocation porte sur l'heure d'émission du logout token, pas de réception."""
+    client, Session, token = env
+    issued = int(time.time()) - 180
+    late = token(iat=issued)
+    assert client.post(URL, data={"logout_token": late}).status_code == 200
+    user = _user(Session)
+    assert not _accepted(user, issued - 1)
+    assert not _accepted(user, issued)  # même seconde : dans le doute, révoqué
+    assert _accepted(user, issued + 60)  # session rouverte avant la réception
+    assert client.post(URL, data={"logout_token": late}).status_code == 200  # rejeu : sans effet
+    assert _user(Session).tokens_valid_after == user.tokens_valid_after
+    with Session() as s:
+        rows = s.scalars(select(AuditLog).where(AuditLog.action == "user.backchannel_logout")).all()
+        assert len(rows) == 1
+
+
+def test_the_cutoff_never_moves_back(env):
+    client, Session, token = env
+    now = int(time.time())
+    client.post(URL, data={"logout_token": token(iat=now)})
+    newer = _user(Session).tokens_valid_after
+    client.post(URL, data={"logout_token": token(iat=now - 200)})
+    assert _user(Session).tokens_valid_after == newer
+
+
 def test_an_unknown_subject_is_not_an_error_and_not_audited(env):
     client, Session, token = env
     res = client.post(URL, data={"logout_token": token(sub="ghost")})
@@ -137,6 +171,7 @@ def _forged():
         {"jti": None},
         {"iat": None},
         {"iat": int(time.time()) - 3600, "exp": int(time.time()) + 60},  # émis il y a une heure
+        {"iat": int(time.time()) + 3600, "exp": int(time.time()) + 7200},  # émis dans le futur
         {"exp": int(time.time()) - 10},
     ],
     ids=lambda o: ",".join(f"{k}={'-' if v is None else 'x'}" for k, v in o.items()),
