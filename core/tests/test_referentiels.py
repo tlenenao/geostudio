@@ -158,3 +158,17 @@ def test_route_refused_without_any_egress_when_external_disabled(core_db, monkey
     assert resp.status_code == 409
     assert resp.json()["code"] == "conflict"
     assert calls == []
+
+
+def test_the_shell_waits_longer_than_the_server_can_take():
+    """#363 : coupé avant le cœur, le shell annonce un échec et le réessai crée un doublon."""
+    import re
+    from pathlib import Path
+
+    from app.referentiels.service import READ_TIMEOUT_SECONDS, TOTAL_TIMEOUT_SECONDS
+
+    source = Path(__file__).resolve().parents[2] / "shell/src/api/timeouts.ts"
+    match = re.search(r"REFERENTIEL_TIMEOUT_MS = ([\d_]+);", source.read_text(encoding="utf-8"))
+    assert match
+    # Le délai total n'est contrôlé qu'entre deux lectures ; l'import suit dans la requête.
+    assert int(match[1]) / 1000 >= TOTAL_TIMEOUT_SECONDS + READ_TIMEOUT_SECONDS + 15
