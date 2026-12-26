@@ -450,6 +450,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "79bd081514c6161d": {
+    "finding": {
+      "claim": "Le fichier README.md mentionne des étapes de build et de préparation du sidecar qui ne correspondent pas aux scripts réels du projet (par exemple l'argument de prepare-sidecar-binary.mjs ou la commande cargo tauri dev).",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 14,
+          "line_start": 13,
+          "path": "desktop-etl/README.md",
+          "quote": "2. `node desktop-etl/scripts/prepare-sidecar-binary.mjs core/dist/pipeline-sidecar.exe`\n3. `cd shell && npm run build:desktop-runtime`"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Comparer desktop-etl/README.md lignes 13-14 avec desktop-etl/scripts/prepare-sidecar-binary.mjs lignes 10-14.",
+      "severity": "medium"
+    },
+    "first_seen": 1798247178.3715713,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.5-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "7de6b084ca0da0b4": {
     "finding": {
       "claim": "Le test j09-012 vérifie l'affichage de l'état d'une règle d'alerte, mais le test contient une assertion négative qui semble contradictoire avec le comportement attendu (ne pas contenir 'firing' alors que la règle est configurée pour déclencher).",

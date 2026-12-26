@@ -2,7 +2,7 @@
   "blocks": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "reason": "bad_response",
-      "until": 1798232123.4458687
+      "until": 1798247478.368852
     },
     "gemini/gemini-3.1-flash-lite": {
       "reason": "timeout",
@@ -70,37 +70,37 @@
     "gemini/gemini-3.5-flash-lite": {
       "rpd": {
         "start": 1798185600,
-        "used": 3
+        "used": 4
       },
       "rpm": {
-        "start": 1798231800,
+        "start": 1798247100,
         "used": 1
       },
       "tpd": {
         "start": 1798185600,
-        "used": 13378
+        "used": 24304
       },
       "tpm": {
-        "start": 1798231800,
-        "used": 1327
+        "start": 1798247100,
+        "used": 10926
       }
     },
     "gemini/gemini-3.6-flash": {
       "rpd": {
         "start": 1798185600,
-        "used": 1
+        "used": 3
       },
       "rpm": {
-        "start": 1798211460,
+        "start": 1798247100,
         "used": 1
       },
       "tpd": {
         "start": 1798185600,
-        "used": 6624
+        "used": 28045
       },
       "tpm": {
-        "start": 1798211460,
-        "used": 6624
+        "start": 1798247100,
+        "used": 10722
       }
     },
     "gemini/gemini-3.8-flash": {
