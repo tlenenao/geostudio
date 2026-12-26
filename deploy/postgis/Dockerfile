@@ -18,7 +18,7 @@ RUN git clone --depth 1 --branch 1.20 https://github.com/tianon/gosu /src \
     && test "$(git rev-parse HEAD)" = "${GOSU_COMMIT}" \
     && CGO_ENABLED=0 GOARCH="${TARGETARCH}" go build -trimpath -ldflags '-d -w' -o /out/gosu .
 
-FROM postgres:16-bookworm@sha256:d81f7b51697014367236d07ec58b54153fc28f828b72bf247fe5c7487520bcb0
+FROM postgres:19-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
 
 COPY --from=gosu /out/gosu /usr/local/bin/gosu
 
