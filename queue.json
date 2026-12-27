@@ -24,20 +24,12 @@
       "id": "audit:sdk:correctness",
       "reason": "abandonné après 3 tentative(s) : provider",
       "type": "audit_module"
-    }
-  ],
-  "jobs": [
+    },
     {
-      "attempts": 2,
-      "created": 1798338528.6055658,
       "id": "audit:scripts:tests",
-      "params": {
-        "module": "scripts",
-        "theme": "tests"
-      },
-      "priority": 10,
-      "skips": 0,
+      "reason": "abandonné après 3 tentative(s) : provider",
       "type": "audit_module"
     }
-  ]
+  ],
+  "jobs": []
 }

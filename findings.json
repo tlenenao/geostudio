@@ -278,6 +278,71 @@
     "reason": "",
     "status": "unverified"
   },
+  "11d24d42d437648a": {
+    "finding": {
+      "claim": "issue n°382 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798389365.3267674,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "128c4a7b895cf181": {
+    "finding": {
+      "claim": "issue n°380 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798389365.3267674,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "150c8f3f1d38ebc5": {
+    "finding": {
+      "claim": "Le test test_security_posture_is_written_for_buyers vérifie la présence de mentions de sécurité dans SECURITY.md mais ne vérifie pas la cohérence des versions mentionnées avec la version du dépôt.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 106,
+          "line_start": 99,
+          "path": "core/tests/test_security_docs.py",
+          "quote": "def test_security_posture_is_written_for_buyers():\n    security = (REPO / \"SECURITY.md\").read_text()\n    readme = (REPO / \"README.md\").read_text()\n    assert \"instance dédiée\" in security and \"instance dédiée\" in readme\n    assert \"auto-évaluée\" in security\n    assert (\n        \"docs/securite/modele"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test test_security_posture_is_written_for_buyers.",
+      "severity": "medium"
+    },
+    "first_seen": 1798389365.3267674,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "Le test `test_security_posture_is_written_for_buyers` (lignes 99‑106 de `core/tests/test_security_docs.py`) ne contient que des assertions sur la présence de chaînes spécifiques dans `SECURITY.md` et `README.md`. Il n’y a aucune vérification de la cohérence entre la version mentionnée dans `SECURITY.md` et la version du dépôt (déclarée dans `core/pyproject.toml`). Par conséquent, le constat selon lequel le test ne vérifie pas la cohérence des versions est correct, et le test ne couvre pas cette ",
+      "triage : seul un constat stale-issue est publiable"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "160ad905b9902c26": {
     "finding": {
       "claim": "Le test de version vérifie l'alignement avec le shell, mais le fichier index.d.ts généré est ignoré par Git, ce qui rend le test dépendant de l'état local du système de fichiers plutôt que du dépôt.",
@@ -652,6 +717,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "46a1e065035cbb97": {
+    "finding": {
+      "claim": "issue n°381 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798389365.3267674,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "4ded1c9387acbcda": {
     "finding": {
       "claim": "Les montages de volumes pour les scans CI sont en lecture-écriture (RW) alors que les outils n'ont pas besoin d'écrire dans le dépôt, permettant potentiellement la corruption du checkout du runner.",
@@ -782,6 +865,35 @@
     ],
     "reason": "",
     "status": "confirmed"
+  },
+  "5364a6ae2357ffa6": {
+    "finding": {
+      "claim": "SECURITY.md mentionne explicitement que les correctifs de sécurité ne sont fournis que pour la dernière release de la ligne 1.x, alors que la version actuelle du dépôt est 0.6.4.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 11,
+          "line_start": 5,
+          "path": "SECURITY.md",
+          "quote": "Supported versions\nOnly the latest release tagged on the 1.x line receives security fixes and is supported for 90 days from release."
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Vérifier la présence de la chaîne '1.x' dans SECURITY.md et comparer avec la version du projet.",
+      "severity": "medium"
+    },
+    "first_seen": 1798389365.3267674,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : SECURITY.md:5",
+      "citation introuvable : SECURITY.md:53",
+      "triage : seul un constat stale-issue est publiable"
+    ],
+    "reason": "",
+    "status": "unverified"
   },
   "57085d5e249881a1": {
     "finding": {
@@ -1653,6 +1765,35 @@
     ],
     "reason": "",
     "status": "confirmed"
+  },
+  "b7dad69d3df58936": {
+    "finding": {
+      "claim": "SUPPORT.md indique que seule la dernière version publiée reçoit les correctifs de sécurité, ce qui est contradictoire avec SECURITY.md.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 8,
+          "line_start": 5,
+          "path": "SUPPORT.md",
+          "quote": "Supported versions\nOnly the latest published version receives security fixes and is supported for 90 days from release."
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Comparer les sections 'Supported versions' ou 'Security fix delivery timeline' de SECURITY.md et SUPPORT.md.",
+      "severity": "medium"
+    },
+    "first_seen": 1798389365.3267674,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : SUPPORT.md:5",
+      "citation introuvable : SUPPORT.md:15",
+      "triage : seul un constat stale-issue est publiable"
+    ],
+    "reason": "",
+    "status": "unverified"
   },
   "b940a4dfccfb0c4f": {
     "finding": {
