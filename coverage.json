@@ -78,6 +78,7 @@
   "read|tools/gsllm/tests/test_panel.py|4a42a9e044b2b7ce0f7e3b46b83dd651eed40c27": 1798295170.7388942,
   "read|tools/gsllm/tests/test_router.py|84868c084838b384fd96871edc97af8156bf8a11": 1798295170.7388942,
   "scripts|correctness": 1798325177.6277046,
+  "scripts|security": 1798338528.6055586,
   "sdk|concurrency": 1798144631.1998076,
   "sdk|correctness": 1798231811.1069515,
   "sdk|docs-drift": 1798123810.2209527,
@@ -121,5 +122,6 @@
   "triage|366": 1798278011.0051138,
   "triage|370": 1798325107.038356,
   "triage|371": 1798325102.4692867,
-  "triage|372": 1798312162.5097008
+  "triage|372": 1798312162.5097008,
+  "triage|377": 1798338522.6552854
 }

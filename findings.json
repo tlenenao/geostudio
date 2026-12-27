@@ -188,6 +188,33 @@
     "reason": "",
     "status": "confirmed"
   },
+  "0db327c37ba22782": {
+    "finding": {
+      "claim": "Le script utilise des requêtes HTTP non chiffrées (http) pour communiquer avec Grafana et le webhook, exposant les données d’authentification et les alertes en clair sur le réseau local.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 24,
+          "line_start": 22,
+          "path": "scripts/replay/alert-drill.sh",
+          "quote": "g() { curl -fsS -u \"admin:${GF_PW}\" -H \"Content-Type: application/json\" \"$@\"; }\nG=\"http://localhost:3000${GF_SUB}/api\"\n..."
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Observer les URLs utilisées dans les appels curl et docker run (http://localhost:3000, http://host.docker.internal).",
+      "severity": "medium"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : scripts/replay/alert-drill.sh:22"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "0ebab25514bfca5c": {
     "finding": {
       "claim": "issue n°278 : valid",
@@ -220,6 +247,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "10416904979fc0b0": {
+    "finding": {
+      "claim": "Le script expose le mot de passe administrateur Grafana via une variable d’environnement transmise au conteneur, ce qui peut être récupéré par tout processus pouvant lire les variables d’environnement du conteneur.",
+      "confidence": 0.95,
+      "evidence": [
+        {
+          "line_end": 57,
+          "line_start": 56,
+          "path": "scripts/replay/alert-drill.sh",
+          "quote": "PW=\"$(openssl rand -hex 16)\"\npython3 scripts/ci/alert-sink.py \"$OUT/alerts.jsonl\" \"$PORT\" &\n..."
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Exécuter le script alert-drill.sh et inspecter les variables d’environnement du conteneur Docker lancé (docker exec <container> env).",
+      "severity": "high"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : scripts/replay/alert-drill.sh:56"
     ],
     "reason": "",
     "status": "unverified"
@@ -442,6 +496,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "3c59f286cbbfeda6": {
+    "finding": {
+      "claim": "Le script désactive la vérification du certificat TLS dans les appels curl (option -k non présente mais le protocole utilisé est HTTP, ce qui évite la vérification, mais indique une absence de chiffrement).",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 23,
+          "line_start": 22,
+          "path": "scripts/replay/alert-drill.sh",
+          "quote": "g() { curl -fsS -u \"admin:${GF_PW}\" -H \"Content-Type: application/json\" \"$@\"; }"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Vérifier l’absence d’options curl telles que --tlsv1.2 ou --cacert dans les appels.",
+      "severity": "low"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le script utilise l'URL 'http://localhost:3000' (ligne 23) et non 'https', ce qui confirme l'absence de chiffrement TLS et la désactivation implicite de la vérification de certificat."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
   "3e7b720c778ba5d7": {
     "finding": {
       "claim": "issue n°276 : valid",
@@ -488,6 +570,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "446d2540b16f019b": {
+    "finding": {
+      "claim": "Le script génère des mots de passe aléatoires avec openssl rand mais ne les stocke pas de façon sécurisée, les laissant potentiellement accessibles dans les fichiers temporaires ou les variables d’environnement.",
+      "confidence": 0.75,
+      "evidence": [
+        {
+          "line_end": 38,
+          "line_start": 36,
+          "path": "scripts/replay/chaos.sh",
+          "quote": "PG_PASSWORD=$(openssl rand -hex 12)\nMINIO_USER=chaos-$(openssl rand -hex 4)\nMINIO_PASSWORD=$(openssl rand -hex 12)"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Examiner le contenu du fichier .env généré et les variables d’environnement du conteneur.",
+      "severity": "low"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le code fourni montre la génération sécurisée des mots de passe avec 'openssl rand -hex 12' (ligne 36-39) et leur écriture dans un fichier '.env' (ligne 34-40). Cependant, le fichier '.env' lui-même n'est pas fourni, et le code ne montre pas s'il est supprimé ou chiffré après utilisation, ce qui empêche de conclure sur la sécurité de son stockage final."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "44fc4889fb7efcb9": {
     "finding": {
       "claim": "Le script de mesure de performance utilise des chaînes de caractères codées en dur pour les régions, ce qui empêche une localisation (i18n) correcte des données de test.",
@@ -511,6 +621,36 @@
     ],
     "notes": [
       "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "4ded1c9387acbcda": {
+    "finding": {
+      "claim": "Les montages de volumes pour les scans CI sont en lecture-écriture (RW) alors que les outils n'ont pas besoin d'écrire dans le dépôt, permettant potentiellement la corruption du checkout du runner.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 3,
+          "line_start": 3,
+          "path": ".github/workflows/gitleaks.yml",
+          "quote": "docker run --rm -v \"$PWD:/repo\" -w /repo zricethezav/gitleaks:v8.30.1"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Vérifier les options de montage des volumes dans les jobs gitleaks et actionlint.",
+      "severity": "low"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : .github/workflows/gitleaks.yml:3",
+      "citation introuvable : .github/workflows/gitleaks.yml:69",
+      "citation introuvable : .github/workflows/gitleaks.yml:88",
+      "triage : seul un constat stale-issue est publiable"
     ],
     "reason": "",
     "status": "unverified"
@@ -711,6 +851,37 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "612561fcf669b380": {
+    "finding": {
+      "claim": "Les workflows CI exécutent des images Docker tierces (gitleaks, actionlint) en utilisant des tags mutables sans digest, exposant le système à une attaque par re-push de tag compromis.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 3,
+          "line_start": 3,
+          "path": ".github/workflows/gitleaks.yml",
+          "quote": "docker run --rm -v \"$PWD:/repo\" -w /repo zricethezav/gitleaks:v8.30.1"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Vérifier la présence de tags sans digest dans les exécutions docker run des workflows.",
+      "severity": "medium"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : .github/workflows/gitleaks.yml:3",
+      "citation introuvable : .github/workflows/gitleaks.yml:69",
+      "citation introuvable : .github/workflows/gitleaks.yml:88",
+      "citation introuvable : .pre-commit-config.yaml:94",
+      "triage : seul un constat stale-issue est publiable"
     ],
     "reason": "",
     "status": "unverified"
@@ -1438,6 +1609,24 @@
     "reason": "",
     "status": "refuted"
   },
+  "b99289c7234d1c00": {
+    "finding": {
+      "claim": "issue n°377 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "bdb413250ef33c44": {
     "finding": {
       "claim": "issue n°281 : valid",
@@ -1756,6 +1945,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "d3a81c4ab805e56a": {
+    "finding": {
+      "claim": "Le script transmet le mot de passe Grafana (GF_PW) en clair dans la ligne de commande du conteneur Docker via l’option -e, ce qui peut être visible dans l’historique des processus du système hôte.",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "line_end": 44,
+          "line_start": 42,
+          "path": "scripts/replay/alert-drill.sh",
+          "quote": "EXEC=(docker compose exec -T -e GF_PW=\"$PW\" -e GF_SUB=/admin/grafana otel-lgtm)\nprobe \"${EXEC[@]}\"\ntrap 'unprobe \"${EXEC[@]}\" || true' EXIT"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Lancer le script et inspecter les processus Docker en cours (ps aux | grep docker).",
+      "severity": "medium"
+    },
+    "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le mot de passe n'est pas transmis en clair dans la ligne de commande du conteneur. Le script lit la valeur depuis le fichier '.env' (ligne 41) et l'assigne à la variable d'environnement 'GF_PW' via l'option '-e' (ligne 42)."
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "d6da73592c9395b1": {
     "finding": {

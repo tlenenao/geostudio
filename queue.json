@@ -29,11 +29,23 @@
   "jobs": [
     {
       "attempts": 1,
-      "created": 1798325113.2647014,
-      "id": "audit:scripts:security",
+      "created": 1798338528.6055658,
+      "id": "audit:scripts:tests",
       "params": {
         "module": "scripts",
-        "theme": "security"
+        "theme": "tests"
+      },
+      "priority": 10,
+      "skips": 0,
+      "type": "audit_module"
+    },
+    {
+      "attempts": 1,
+      "created": 1798338528.6055658,
+      "id": "audit:scripts:docs-drift",
+      "params": {
+        "module": "scripts",
+        "theme": "docs-drift"
       },
       "priority": 10,
       "skips": 0,
