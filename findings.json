@@ -958,6 +958,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "59aaf913b34f4d9e": {
+    "finding": {
+      "claim": "issue n°379 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798405210.0710623,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "5d6b49ef48bd932b": {
     "finding": {
       "claim": "issue n°290 : valid",
@@ -1442,6 +1460,24 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "8b81436f173657dc": {
+    "finding": {
+      "claim": "issue n°383 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798405210.0710623,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
@@ -2014,6 +2050,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "c69a4bc44d6c42d2": {
+    "finding": {
+      "claim": "`add_header` in `scripts/add-license-headers.py` raises a KeyError when processing a file with an unsupported suffix, because it unconditionally indexes `HEADER_BY_SUFFIX` with `path.suffix`.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 45,
+          "line_start": 42,
+          "path": "scripts/add-license-headers.py",
+          "quote": "    header = HEADER_BY_SUFFIX[path.suffix]\n    text = path.read_text(encoding=\"utf-8\")\n    if header.strip() in text.splitlines()[:3]:\n        return \"skipped\""
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Run `scripts/add-license-headers.py` on a file with an extension not present in `HEADER_BY_SUFFIX`, e.g. `example.md`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798405210.0710623,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "c7a0265922c043f3": {
     "finding": {
       "claim": "La fonction `_workflow_ok` ne vérifie pas la branche spécifiée par l'utilisateur pour le workflow `nightly-journeys`, ce qui pourrait permettre de passer des preuves périmées d'une autre branche.",
@@ -2368,6 +2431,24 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "e8ffac6d35b1fd63": {
+    "finding": {
+      "claim": "issue n°384 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798405210.0710623,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
