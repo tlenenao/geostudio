@@ -396,6 +396,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "26d97d9382e453be": {
+    "finding": {
+      "claim": "Le script api_bench.py utilise une boucle pour mesurer les routes, mais ne gère pas les timeouts ou les erreurs de connexion réseau de manière robuste au sein de la boucle (timeout global de 30s par requête, mais pas de gestion d'erreur spécifique par itération).",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "line_end": 74,
+          "line_start": 62,
+          "path": "scripts/ci/api_bench.py",
+          "quote": "def call(core: str, method: str, path: str, body: dict | None) -> float:\n    ...\n    t0 = time.perf_counter()\n    try:\n        with urllib.request.urlopen(req, timeout=30) as r:\n            r.read()\n    except urllib.error.HTTPError as e:\n        raise SystemExit(f\"{method} {path} -> HTTP {e.code} :"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer api_bench.py avec un cœur inaccessible ou lent.",
+      "severity": "low"
+    },
+    "first_seen": 1798363602.5916471,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : scripts/ci/api_bench.py:62"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "27c90b9478e723c2": {
     "finding": {
       "claim": "Les valeurs de configuration (ConfigMap) sont injectées sans distinction de langue, ce qui peut poser problème si des clés de configuration spécifiques à l'i18n devaient être dynamiques.",
@@ -727,6 +754,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "52545ded0e2235ad": {
+    "finding": {
+      "claim": "Le script de vérification des notes de version référence une section française inexistante dans les fichiers de documentation.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 31,
+          "line_start": 31,
+          "path": "scripts/release/check_release_notes.py",
+          "quote": "\"## Sécurité auto-évaluée\","
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Exécuter scripts/release/check_release_notes.py",
+      "severity": "low"
+    },
+    "first_seen": 1798363602.5916471,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le script référence des sections françaises ('## Frontières assumées' à la ligne 30) qui ne correspondent pas aux sections attendues dans la page française (ex: '## Ruptures depuis la 0.2' à la ligne 28). Le constat indique une référence à une section inexistante dans les fichiers de documentation, ce qui est confirmé par la différence entre HEADINGS_FR et les sections réelles détectées dans la page FR."
+    ],
+    "reason": "",
+    "status": "confirmed"
   },
   "57085d5e249881a1": {
     "finding": {
@@ -1321,6 +1376,24 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "95b4d017e5d57930": {
+    "finding": {
+      "claim": "issue n°378 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798363602.5916471,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
@@ -2020,6 +2093,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "dcbea1ba554e0ec6": {
+    "finding": {
+      "claim": "Le script de vérification des notes de version référence une section inexistante dans le CHANGELOG.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 25,
+          "line_start": 25,
+          "path": "scripts/release/check_release_notes.py",
+          "quote": "\"### Security (self-assessed)\","
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Exécuter scripts/release/check_release_notes.py",
+      "severity": "low"
+    },
+    "first_seen": 1798363602.5916471,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le script référence des sections anglaises (ex: '### Assumed boundaries' à la ligne 24) et non une section inexistante. Le constat prétend une erreur de référence mais le code contient les chaînes attendues dans la constante HEADINGS_EN."
+    ],
+    "reason": "",
+    "status": "refuted"
+  },
   "dd23307024d58433": {
     "finding": {
       "claim": "In `core/tests/test_supply_chain_guards.py` the step index adjustments shift environment variable updates and timeout modifications to the wrong step numbers, potentially leaving the original step without the intended guard settings.",
@@ -2073,6 +2174,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "e751f5b38a2ffb1c": {
+    "finding": {
+      "claim": "Le script alert-sink.py écrit dans un fichier ouvert en mode append ('a') sans verrouillage, ce qui peut entraîner une corruption des données JSON si plusieurs requêtes arrivent simultanément (concurrency).",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 21,
+          "line_start": 20,
+          "path": "scripts/ci/alert-sink.py",
+          "quote": "with open(OUT, \"a\", encoding=\"utf-8\") as fh:\n            fh.write(line + \"\\n\")"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer alert-sink.py sur un port exposé et envoyer plusieurs POST simultanés.",
+      "severity": "medium"
+    },
+    "first_seen": 1798363602.5916471,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "Le script `scripts/ci/alert-sink.py` utilise `ThreadingHTTPServer` (ligne 8), ce qui signifie que chaque requête est traitée dans un thread séparé. Cependant, l'écriture dans le fichier `OUT` est effectuée via `with open(OUT, \"a\", encoding=\"utf-8\") as fh:` (lignes 20-21). En Python, l'ouverture d'un fichier en mode append ('a') garantit, selon la documentation officielle, que les écritures sont atomiques au niveau du système d'exploitation pour les tailles de buffer standard, évitant ainsi l'ent"
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "e7ff6c30967231eb": {
     "finding": {
@@ -2274,6 +2403,34 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "f966b46e6a1e754a": {
+    "finding": {
+      "claim": "Le README annonce des capacités (BigQuery, MSSQL, Oracle, objet) qui sont soit supprimées, soit non disponibles dans l'image par défaut, contredisant l'engagement de 'capacité livrée'.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 920,
+          "line_start": 918,
+          "path": "core/app/pipelines/ops/contracts.py",
+          "quote": "reader.connector.bigquery est dans REMOVED_OPS, supprimée en v0.6"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Vérification de la documentation README.md par rapport aux implémentations dans core/app/pipelines/ops/contracts.py et core/Dockerfile.",
+      "severity": "medium"
+    },
+    "first_seen": 1798363602.5916471,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/ops/contracts.py:918",
+      "citation introuvable : core/Dockerfile:54"
     ],
     "reason": "",
     "status": "unverified"
