@@ -443,6 +443,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "220699615a35f8de": {
+    "finding": {
+      "claim": "La documentation du guide d'extension widget est périmée concernant le chemin d'accès et la configuration du module.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 23,
+          "line_start": 23,
+          "path": "docs/revue/audit-2026-10-16/parcours/dev-tiers.md",
+          "quote": "Guide unique, périmé sur le chemin et sur `moduleUrl` ; HTTPS obligatoire, aucun test local possible (F9)."
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Audit manuel du guide d'extension widget par rapport au code source.",
+      "severity": "medium"
+    },
+    "first_seen": 1798444738.1890833,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le constat affirme que le guide d'extension widget est périmé concernant le chemin d'accès et la configuration du module. Le code fourni (docs/revue/audit-2026-10-16/parcours/dev-tiers.md, lignes 21-23) indique que l'étape 7 (Extension widget) n'a pas pu être rejouée car l'administrateur est absent. Par conséquent, le constat repose sur une évaluation de la documentation (note 4) et non sur une vérification du code réel, ce qui invalide l'affirmation selon laquelle le code réel prouve la pérempt"
+    ],
+    "reason": "",
+    "status": "refuted"
+  },
   "220dfd0cb2ec7799": {
     "finding": {
       "claim": "issue n°280 : valid",
@@ -1123,6 +1151,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "5fd4cece6a3642e2": {
+    "finding": {
+      "claim": "issue n°387 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798444738.1890833,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "612561fcf669b380": {
     "finding": {
       "claim": "Les workflows CI exécutent des images Docker tierces (gitleaks, actionlint) en utilisant des tags mutables sans digest, exposant le système à une attaque par re-push de tag compromis.",
@@ -1178,6 +1224,33 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "649ee75c0bcf59f4": {
+    "finding": {
+      "claim": "Le README.md manque d'exemples concrets pour l'authentification et l'utilisation de l'API, rendant la documentation d'accueil insuffisante.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 34,
+          "line_start": 34,
+          "path": "docs/revue/audit-2026-10-16/parcours/dev-tiers.md",
+          "quote": "README.md cite REST/OGC/MCP (l.56, 111-124) sans exemple d'appel ni d'authentification."
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Lecture du README.md et comparaison avec les besoins d'un développeur tiers.",
+      "severity": "medium"
+    },
+    "first_seen": 1798444738.1890833,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : docs/revue/audit-2026-10-16/parcours/dev-tiers.md:34"
     ],
     "reason": "",
     "status": "unverified"
@@ -1701,6 +1774,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "9da14009106f5feb": {
+    "finding": {
+      "claim": "La documentation OpenAPI ne reflète pas les mécanismes de sécurité réels (absence de securitySchemes).",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 30,
+          "line_start": 30,
+          "path": "docs/revue/audit-2026-10-16/parcours/dev-tiers.md",
+          "quote": "170 opérations, `security` sur 0, exemples 0, `description` sur 9, `servers` absent. 150 opérations déclarent `authorization` comme simple paramètre d'en-tête optionnel"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Inspection du fichier /openapi.json généré par l'instance.",
+      "severity": "high"
+    },
+    "first_seen": 1798444738.1890833,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le constat affirme que la documentation OpenAPI ne reflète pas les mécanismes de sécurité réels (absence de securitySchemes). Le code fourni (docs/revue/audit-2026-10-16/parcours/dev-tiers.md, lignes 30-31) confirme ce constat : il est noté que 150 opérations déclarent 'authorization' comme simple paramètre d'en-tête optionnel au lieu d'un 'securitySchemes', et que le bouton 'Authorize' de Swagger n'existe pas. Cette observation est basée sur l'inspection du fichier /openapi.json généré par l'in"
+    ],
+    "reason": "",
+    "status": "confirmed"
   },
   "9e415559eb52c797": {
     "finding": {
