@@ -543,6 +543,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "27db23f894a127ca": {
+    "finding": {
+      "claim": "issue n°391 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798484108.713381,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "294acc0f12bb6ac6": {
     "finding": {
       "claim": "issue n°351 : valid",
@@ -921,6 +939,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "5078e2b3d75ed43c": {
+    "finding": {
+      "claim": "L'audit j06-001 identifie que la stack d'audit tourne avec ETL désactivé, empêchant tout test réel des fonctionnalités pipeline (builder, connecteurs, runs).",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 302,
+          "line_start": 301,
+          "path": "core/app/main.py",
+          "quote": "create_app (montage conditionnel des routes pipelines)"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "cd shell && npx playwright test -c playwright.journeys.config.ts e2e/journeys/j06/etl-disabled-api › \"les routes pipelines ne sont pas montées (404)\"",
+      "severity": "medium"
+    },
+    "first_seen": 1798484108.713381,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "lignes hors fichier : core/app/main.py:301-302"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "52545ded0e2235ad": {
     "finding": {
       "claim": "Le script de vérification des notes de version référence une section française inexistante dans les fichiers de documentation.",
@@ -1065,6 +1110,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "593a522a75c3583b": {
+    "finding": {
+      "claim": "La garde d'egress SSRF laisse passer des adresses non globales (CGNAT 100.64.0.0/10, Tailscale fec0::/10) qui ne sont pas bloquées par les fonctions actuelles.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 43,
+          "line_start": 35,
+          "path": "core/app/pipelines/egress.py",
+          "quote": "_is_internal"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "cd shell && npx playwright test -c playwright.journeys.config.ts e2e/journeys/j06/graph-and-egress (retirer test.fixme) : \"j06-003 : bloque 100.100.100.200 (CGNAT / métadonnées Alibaba)\"",
+      "severity": "low"
+    },
+    "first_seen": 1798484108.713381,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/egress.py:35"
     ],
     "reason": "",
     "status": "unverified"
@@ -1380,6 +1452,24 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "705911e609d3ea88": {
+    "finding": {
+      "claim": "issue n°390 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798484108.713381,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
@@ -2244,6 +2334,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "c296486bec21a536": {
+    "finding": {
+      "claim": "La validation des graphes pipeline accepte des topologies invalides (writer sans entrée, transform sans entrée) qui provoquent des erreurs internes opaques lors de l'exécution.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 48,
+          "line_start": 29,
+          "path": "core/app/configs/pipeline_validation.py",
+          "quote": "_check_topology"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "cd shell && npx playwright test -c playwright.journeys.config.ts e2e/journeys/j06/graph-and-egress (retirer test.fixme) : \"j06-002 : un writer sans arête entrante est rejeté à l'enregistrement\"",
+      "severity": "high"
+    },
+    "first_seen": 1798484108.713381,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/runtime.py:686"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "c2ec13cf1b31ce62": {
     "finding": {
       "claim": "The `JobContext` constructor signature was changed to replace `git_diff` with `diff_files` and add `read_at`, but other parts of the codebase still reference the old `git_diff` attribute, leading to potential `AttributeError` at runtime.",
@@ -2782,6 +2899,24 @@
     "notes": [
       "contestation impossible (fournisseur)",
       "triage : seul un constat stale-issue est publiable"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "eafca238f7f51cd7": {
+    "finding": {
+      "claim": "issue n°392 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798484108.713381,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
