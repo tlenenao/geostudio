@@ -2,7 +2,7 @@
   "cloudflare/@cf/zai-org/glm-4.7-flash": {
     "accepted": 0,
     "fail": 18,
-    "ok": 19,
+    "ok": 21,
     "rejected": 5
   },
   "gemini/gemini-3.1-flash-lite": {
@@ -32,13 +32,13 @@
   "groq/openai/gpt-oss-120b": {
     "accepted": 0,
     "fail": 8,
-    "ok": 10,
+    "ok": 11,
     "rejected": 1
   },
   "groq/openai/gpt-oss-20b": {
     "accepted": 0,
     "fail": 11,
-    "ok": 8,
+    "ok": 10,
     "rejected": 0
   },
   "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {

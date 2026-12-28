@@ -560,6 +560,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "2e81fe0385b755f9": {
+    "finding": {
+      "claim": "L'utilisation de la version épinglée RELEASE.2025-10-15T17-29-55Z est recommandée pour corriger un CVE, mais le plan ne spécifie pas de procédure de revue de sécurité ou de mise à jour automatique pour ce CVE.",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 30,
+          "line_start": 27,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-25-reconstruction-image-minio-source.md",
+          "quote": "Version épinglée : **`RELEASE.2025-10-15T17-29-55Z`** (dernière release amont au moment de ce design, corrige un CVE réel) — PAS `RELEASE.2025-09-07T16-13-09Z` (version actuellement pinnée mais avec un CVE connu)."
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Vérifier si le CVE mentionné dans le contexte a été correctement traité ou si une procédure de revue de sécurité est en place pour les futures mises à jour de version.",
+      "severity": "medium"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Le plan indique simplement la version épinglée `RELEASE.2025-10-15T17-29-55Z` sans détailler de processus de revue de sécurité ou de mise à jour automatique. Aucun autre fichier du dépôt ne décrit une telle procédure, donc on ne peut pas conclure si elle existe ou non."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "3a73e7abf3fdbf83": {
     "finding": {
       "claim": "L'issue n°294 affirme que core/pyproject.toml est resté à la version 0.1.0 alors que la release courante est 0.2.0+.",
@@ -630,6 +658,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "40861b4577bd1e06": {
+    "finding": {
+      "claim": "Le plan recommande de copier le fichier LICENSE et CREDITS du dépôt source dans l'image, mais ne spécifie pas de vérification de l'intégrité (hash) de ces fichiers pour s'assurer qu'ils n'ont pas été altérés pendant le build.",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "line_end": 44,
+          "line_start": 41,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-25-reconstruction-image-minio-source.md",
+          "quote": "Licence : `LICENSE` + `CREDITS` du dépôt source copiés dans l'image (`/licenses/`), documentés dans `deploy/minio/LICENSE-MINIO.md` — même patron que `deploy/backup/LICENSE-BACKUP.md`."
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Vérifier si les fichiers LICENSE et CREDITS sont signés ou hashés avant d'être copiés dans l'image Docker.",
+      "severity": "low"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : docs/archive/v0/superpowers/plans/2026-09-25-reconstruction-image-minio-source.md:41"
     ],
     "reason": "",
     "status": "unverified"
@@ -918,6 +973,34 @@
     ],
     "notes": [
       "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "57521e06174a4694": {
+    "finding": {
+      "claim": "Le plan de reconstruction de l'image MinIO (Task 1) mentionne l'ajout d'un test dans `core/tests/test_deployability.py`, mais le code fourni pour ce test est tronqué et incomplet.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 104,
+          "line_start": 96,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-25-reconstruction-image-minio-source.md",
+          "quote": "Puis ajouter le test, par exemple juste après `test_titiler_dockerfile_pins_the_currently_deployed_version` (ligne 291) :\n\n```python\ndef test_minio_dockerfile_builds_from_pinned_agpl_source_not_broken_upstream_recipes():"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Vérifier la fin de la section Step 1 du Task 1.",
+      "severity": "medium"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"
@@ -1292,6 +1375,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "7c6262fd10a483a0": {
+    "finding": {
+      "claim": "Le plan de retrait du sidecar QGIS (Task 31) mentionne la régénération de fichiers OpenAPI et TypeScript, mais ne spécifie pas de tests pour vérifier la suppression effective des opérations QGIS et la non-régression des tests existants.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 51,
+          "line_start": 49,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-20-vague2-and-qgis-removal.md",
+          "quote": "Dernière tâche (Task 31) : régénérer `openapi.json`/`core-schema.d.ts`, mettre à jour la matrice de couverture FME, l'inventaire de fonctionnalités, et `CLAUDE.md` (§ Commandes, § stack, § Livré, note de rupture pour les déploiements existants)."
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Vérifier la section de la Task 31 pour la présence de tests de validation.",
+      "severity": "medium"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "7c6ec1a3e50c3507": {
     "finding": {
       "claim": "issue n°366 : valid",
@@ -1365,6 +1476,24 @@
       "severity": "low"
     },
     "first_seen": 1798211514.6130264,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "84b10f0b7c9fda82": {
+    "finding": {
+      "claim": "issue n°385 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798419436.3210196,
     "human": null,
     "models": [],
     "notes": [
@@ -1774,6 +1903,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "b560ccfda2169385": {
+    "finding": {
+      "claim": "Le plan de reconstruction de l'image MinIO contient une instruction de build qui pourrait exposer des secrets de build (variables d'environnement) dans l'image finale si elles ne sont pas nettoyées.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 33,
+          "line_start": 31,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-25-reconstruction-image-minio-source.md",
+          "quote": "Reproduire EXACTEMENT la cible `build` du Makefile amont (`CGO_ENABLED=0 GOARCH=$TARGETARCH go build -tags kqueue -trimpath --ldflags \"$(go run buildscripts/gen-ldflags.go)\" -o ...`)."
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Construire l'image Docker avec le Dockerfile fourni et inspecter l'image résultante pour vérifier la présence de variables d'environnement sensibles.",
+      "severity": "high"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Le texte fourni ne contient pas le Dockerfile ni les instructions de build réelles. Aucun extrait ne montre que des variables d'environnement sont copiées dans l'image finale, il est donc impossible de confirmer ou d'infirmer l'exposition de secrets."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "b5abb04502b78ccd": {
     "finding": {
       "claim": "Le contrat OpenAPI déclare l'authentification optionnelle sur les 294 opérations, y compris les écritures admin/secrets qui exigent un jeton",
@@ -1869,6 +2026,24 @@
       "severity": "low"
     },
     "first_seen": 1798338558.1526475,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "ba8d3bce768cd40d": {
+    "finding": {
+      "claim": "issue n°386 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798419436.3210196,
     "human": null,
     "models": [],
     "notes": [
@@ -2158,6 +2333,34 @@
     ],
     "reason": "",
     "status": "refuted"
+  },
+  "cd1d3966c852bf16": {
+    "finding": {
+      "claim": "Le plan de fusion des pages Paramètres et Administration mentionne une tâche de tests E2E (Task 5) mais ne fournit pas de spécification ou de test pour cette tâche, créant un risque de non-conformité avec la contrainte de couverture E2E.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 7,
+          "line_start": 7,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-20-settings-page-fusionnee.md",
+          "quote": "Cinq unités indépendantes : (1) un contexte React pour exposer la config runtime (`oidcAuthority`/`authMode`) aux pages, (2) le renommage de `AdminNav` en `SettingsNav` avec une entrée « Général » toujours visible, (3) la page `SettingsPage` elle-même, (4) la fusion du domaine `admin` dans `settings"
+        }
+      ],
+      "kind": "doc-drift",
+      "reproduction": "Lancer la commande `npm run lint` ou vérifier la présence de tests Playwright dans le plan.",
+      "severity": "medium"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
   },
   "cd326ac7a272626e": {
     "finding": {
@@ -2653,6 +2856,33 @@
     "notes": [
       "citation introuvable : core/app/pipelines/ops/contracts.py:918",
       "citation introuvable : core/Dockerfile:54"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "f9a99c4d9d4736db": {
+    "finding": {
+      "claim": "Le plan de découvrabilité (Task 2) mentionne la création de tests pour les liens `/bookmarks` et `/analytics/sql`, mais ne fournit pas le code complet du test pour le cas d'atterrissage Analytique, laissant une partie de la logique non définie.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 142,
+          "line_start": 126,
+          "path": "docs/archive/v0/superpowers/plans/2026-09-24-vague-a-bloquants-decouvrabilite.md",
+          "quote": "Dans `shell/src/pages/CatalogPage.test.tsx`, ajouter après le test \"masque le lien vers /reports sur une vue à fixedType fixé...\" (fin ~ligne 277) :\n\n```tsx\ntest(\"propose un lien vers /bookmarks quand le type de la barre de domaines est bookmark (atterrissage Analytique)\", async () => {"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Comparer la section Step 1 du Task 2 avec la section Step 1 du Task 1.",
+      "severity": "medium"
+    },
+    "first_seen": 1798419436.3210196,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : docs/archive/v0/superpowers/plans/2026-09-24-vague-a-bloquants-decouvrabilite.md:126"
     ],
     "reason": "",
     "status": "unverified"
