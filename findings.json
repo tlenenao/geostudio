@@ -370,6 +370,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "1666ea6713681aaa": {
+    "finding": {
+      "claim": "issue n°394 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798510941.237764,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "199cca9ca23b5cd5": {
     "finding": {
       "claim": "La méthode `verdicts` est définie mais n'est pas testée dans le fichier de test principal, ce qui empêche de vérifier son comportement ou de s'assurer qu'elle est utilisée correctement.",
@@ -606,6 +624,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "2d2099929f655e71": {
+    "finding": {
+      "claim": "Le plafond de 32 Mio est contournable en chunked car le middleware ne compte pas les octets en flux et exige un Content-Length.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 179,
+          "line_start": 176,
+          "path": "core/app/bootstrap/middleware.py",
+          "quote": "# Le plafond par défaut est de 32 Mio pour les écritures /v1 et /mcp\n# Il n'est appliqué que si un Content-Length décimal est déclaré\n# Le middleware body_limit laisse donc passer tout corps chunked (ou sans longueur déclarée)"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "POST /v1/items avec Transfer-Encoding: chunked et un corps > 32 Mio.",
+      "severity": "low"
+    },
+    "first_seen": 1798510941.237764,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : core/app/bootstrap/middleware.py:176"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "2e81fe0385b755f9": {
     "finding": {
       "claim": "L'utilisation de la version épinglée RELEASE.2025-10-15T17-29-55Z est recommandée pour corriger un CVE, mais le plan ne spécifie pas de procédure de revue de sécurité ou de mise à jour automatique pour ce CVE.",
@@ -630,6 +675,24 @@
     ],
     "notes": [
       "Le plan indique simplement la version épinglée `RELEASE.2025-10-15T17-29-55Z` sans détailler de processus de revue de sécurité ou de mise à jour automatique. Aucun autre fichier du dépôt ne décrit une telle procédure, donc on ne peut pas conclure si elle existe ou non."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "2ed6b31b2cfe2202": {
+    "finding": {
+      "claim": "issue n°396 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798510941.237764,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
@@ -1621,6 +1684,24 @@
       "severity": "low"
     },
     "first_seen": 1798123933.0914438,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "81c6baf798ce843d": {
+    "finding": {
+      "claim": "issue n°395 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798510941.237764,
     "human": null,
     "models": [],
     "notes": [

@@ -8,24 +8,24 @@
   "gemini/gemini-3.1-flash-lite": {
     "accepted": 0,
     "fail": 3,
-    "ok": 26,
+    "ok": 27,
     "rejected": 2
   },
   "gemini/gemini-3.5-flash-lite": {
     "accepted": 0,
     "fail": 3,
-    "ok": 27,
+    "ok": 28,
     "rejected": 0
   },
   "gemini/gemini-3.6-flash": {
     "accepted": 0,
-    "fail": 16,
-    "ok": 10,
+    "fail": 17,
+    "ok": 11,
     "rejected": 0
   },
   "gemini/gemini-3.8-flash": {
     "accepted": 0,
-    "fail": 16,
+    "fail": 17,
     "ok": 3,
     "rejected": 0
   },
@@ -38,7 +38,7 @@
   "groq/openai/gpt-oss-20b": {
     "accepted": 0,
     "fail": 11,
-    "ok": 12,
+    "ok": 13,
     "rejected": 0
   },
   "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {

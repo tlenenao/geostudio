@@ -31,5 +31,18 @@
       "type": "audit_module"
     }
   ],
-  "jobs": []
+  "jobs": [
+    {
+      "attempts": 1,
+      "created": 1798510829.8210247,
+      "id": "audit:core/alembic:security",
+      "params": {
+        "module": "core/alembic",
+        "theme": "security"
+      },
+      "priority": 10,
+      "skips": 0,
+      "type": "audit_module"
+    }
+  ]
 }
