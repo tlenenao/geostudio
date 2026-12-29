@@ -917,6 +917,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "4b38fa02905c0806": {
+    "finding": {
+      "claim": "issue n°412 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798566882.0376792,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "4ded1c9387acbcda": {
     "finding": {
       "claim": "Les montages de volumes pour les scans CI sont en lecture-écriture (RW) alors que les outils n'ont pas besoin d'écrire dans le dépôt, permettant potentiellement la corruption du checkout du runner.",
@@ -1278,6 +1296,24 @@
       "severity": "low"
     },
     "first_seen": 1797983440.0872474,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "5d98621dc9c268f5": {
+    "finding": {
+      "claim": "issue n°403 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798566882.0376792,
     "human": null,
     "models": [],
     "notes": [
@@ -2166,6 +2202,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "a81e3073b21b38aa": {
+    "finding": {
+      "claim": "La question longue est renvoyée jusqu'à trois fois dans la boucle de réparation SQL, amplifiant le risque de dépassement de quota.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 274,
+          "line_start": 274,
+          "path": "core/app/mcp/tools/query_generation.py",
+          "quote": "_SQL_REPAIRS = 2"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Appeler generate_sql_query avec une question de plus de 2000 caractères.",
+      "severity": "medium"
+    },
+    "first_seen": 1798566882.0376792,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/mcp/tools/query_generation.py:360"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "a8e16203adf0ac82": {
     "finding": {
       "claim": "Le script de sauvegarde backup.sh exclut des buckets de données, mais la synchronisation de cette liste avec les tests de déploiement n'est pas automatisée ou vérifiée par un test unitaire dédié, reposant uniquement sur un commentaire.",
@@ -2624,6 +2687,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "c8ef84ce19cc60c3": {
+    "finding": {
+      "claim": "issue n°411 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798566882.0376792,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "c9f5e4af33e4ee23": {
     "finding": {
       "claim": "L'issue n°371 affirme que l'opération `transform.intersection` émet une ligne par correspondance sans plafond en sortie collection, ce qui est prouvé par le code fourni.",
@@ -2817,6 +2898,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "d9238e2fc4877b60": {
+    "finding": {
+      "claim": "Le quota LLM n'est pas vérifié après l'appel, permettant une consommation supérieure au plafond quotidien.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 130,
+          "line_start": 126,
+          "path": "core/app/copilot/governance.py",
+          "quote": "def check_quota(session: Session, tenant_id: str) -> None:\n    \"\"\"Refuse avant l'appel si le plafond du jour est atteint (un tour peut le dépasser).\"\"\"\n    limit = daily_limit(session, tenant_id)\n    if limit is not None and tokens_used_today(session, tenant_id) >= limit:\n        raise LlmQuotaExcee"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Appeler generate_sql_query avec une question très longue après avoir atteint le quota.",
+      "severity": "medium"
+    },
+    "first_seen": 1798566882.0376792,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/mcp/tools/query_generation.py:227",
+      "citation introuvable : core/app/mcp/tools/query_generation.py:248"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "d9a245e0994a4750": {
     "finding": {
       "claim": "La fonction `_parse_verdicts` retourne un dictionnaire vide `{}` pour les entrées malformées ou manquantes, ce qui peut être confondu avec une entrée valide mais vide, alors qu'elle devrait probablement retourner `None` pour indiquer un échec de parsing.",
@@ -2955,6 +3064,34 @@
     "reason": "",
     "status": "refuted"
   },
+  "e782ea9dbdad6094": {
+    "finding": {
+      "claim": "La borne de longueur sur la question n'est pas appliquée pour les générateurs MCP SQL et visuel, alors que les générateurs CEL l'appliquent.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 308,
+          "line_start": 307,
+          "path": "core/app/mcp/tools/query_generation.py",
+          "quote": "def generate_sql_query(question: str, ...) -> str:"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Appeler generate_sql_query ou generate_visual_query avec une question de plus de 2000 caractères.",
+      "severity": "medium"
+    },
+    "first_seen": 1798566882.0376792,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/mcp/tools/query_generation.py:307",
+      "citation introuvable : core/app/mcp/tools/query_generation.py:377"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "e7ff6c30967231eb": {
     "finding": {
       "claim": "Le test `test_challenge_enqueues_one_job_per_lot_at_priority_90` ne vérifie pas que le paramètre `lot` est correctement géré par le système de file d'attente et de traitement (tick).",
@@ -2993,6 +3130,24 @@
       "severity": "low"
     },
     "first_seen": 1798405210.0710623,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "e9fcd31d9b2782b4": {
+    "finding": {
+      "claim": "issue n°410 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798566882.0376792,
     "human": null,
     "models": [],
     "notes": [

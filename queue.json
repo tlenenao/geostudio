@@ -33,18 +33,7 @@
   ],
   "jobs": [
     {
-      "attempts": 1,
-      "created": 1798538291.3011072,
-      "id": "triage:403",
-      "params": {
-        "number": 403
-      },
-      "priority": 20,
-      "skips": 0,
-      "type": "triage_issue"
-    },
-    {
-      "attempts": 1,
+      "attempts": 2,
       "created": 1798538316.5436766,
       "id": "audit:core/alembic:concurrency",
       "params": {
