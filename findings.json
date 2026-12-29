@@ -416,6 +416,24 @@
     "reason": "",
     "status": "refuted"
   },
+  "1a1f4fb91caf58a4": {
+    "finding": {
+      "claim": "issue n°418 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "1b55fe729b972dac": {
     "finding": {
       "claim": "L'issue n°371 affirme que l'opération `transform.nearest` dispose d'un budget de paires (MAX_NEAREST_PAIRS) et d'un contrôle de dépassement, ce qui est prouvé par le code fourni.",
@@ -2340,6 +2358,34 @@
     "reason": "",
     "status": "confirmed"
   },
+  "b60cd9937ee19aab": {
+    "finding": {
+      "claim": "L'issue affirme que les tuiles MVT sont servies sans `Vary: X-Share-Link-Token` alors que le code prouve que le middleware de sécurité gère globalement les en-têtes de cache pour les requêtes porteuses de jetons de partage.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 12,
+          "line_start": 9,
+          "path": "core/app/bootstrap/security_headers.py",
+          "quote": "`Cache-Control: no-store` par défaut (ASVS V14.3.2) sur toute réponse à une requête porteuse d'un jeton (Authorization, lien de partage, cookie) qui ne déclare pas sa propre politique de cache"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "N/A",
+      "severity": "low"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "b7dad69d3df58936": {
     "finding": {
       "claim": "SUPPORT.md indique que seule la dernière version publiée reçoit les correctifs de sécurité, ce qui est contradictoire avec SECURITY.md.",
@@ -2396,6 +2442,24 @@
     ],
     "reason": "",
     "status": "refuted"
+  },
+  "b9803bff402c69c0": {
+    "finding": {
+      "claim": "issue n°417 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
   },
   "b99289c7234d1c00": {
     "finding": {
@@ -2520,6 +2584,34 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "c0010a0c6d6ce94e": {
+    "finding": {
+      "claim": "Le workflow expose une clé secrète maître en clair dans l'environnement du job `load`, exposant potentiellement des données sensibles si le runner est compromis.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 86,
+          "line_start": 82,
+          "path": ".github/workflows/tiles-bench.yml",
+          "quote": "    env:\n      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_bench\n      CORE_AUTH_MODE: mock\n      CORE_ENV: development\n      CORE_SECRETS_MASTER_KEY: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\""
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Inspecter les variables d'environnement du job `load` lors de l'exécution du workflow.",
+      "severity": "high"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
     ],
     "reason": "",
     "status": "unverified"
@@ -3230,6 +3322,62 @@
     "reason": "",
     "status": "unverified"
   },
+  "eccea64ba4b04785": {
+    "finding": {
+      "claim": "Le job `load` ne vérifie pas la validité du fichier de sortie JSON avant de l'archiver, risquant de stocker des artefacts vides ou corrompus.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 116,
+          "line_start": 113,
+          "path": ".github/workflows/tiles-bench.yml",
+          "quote": "        run: uv run python scripts/load_v9.py --rows \"$ROWS\" --json load-v9.json"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le workflow `tiles-bench.yml` et vérifier le contenu de l'artefact `load-v9.json` s'il est vide ou malformé.",
+      "severity": "medium"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "efa0c70d39553e40": {
+    "finding": {
+      "claim": "Le job `bench` ne vérifie pas que le fichier de sortie JSON contient les champs attendus avant de l'archiver, ce qui pourrait entraîner la création d'artefacts corrompus ou vides.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 65,
+          "line_start": 62,
+          "path": ".github/workflows/tiles-bench.yml",
+          "quote": "        run: uv run python scripts/measure_tiles.py --rows \"$ROWS\" --json tiles-bench.json --gate"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le workflow `tiles-bench.yml` et vérifier le contenu de l'artefact `tiles-bench.json` s'il est vide ou malformé.",
+      "severity": "medium"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "f271133889409f09": {
     "finding": {
       "claim": "La fonction `_parse_verdicts` ne vérifie pas que la clé 'id' est présente dans chaque entrée de la liste `rows` avant de vérifier son type, ce qui pourrait entraîner une erreur `KeyError`.",
@@ -3321,6 +3469,34 @@
     ],
     "reason": "",
     "status": "confirmed"
+  },
+  "f78d19de62b91055": {
+    "finding": {
+      "claim": "Le paramètre `predicate` de l'outil d'analyse `countWithin` est implémenté de manière opposée à sa description : le paramètre `contains` est traduit en `ST_Contains(o.geometry, t.geometry)` (o contient t) alors que la description indique 'l'autre jeu est contenu' (t contient o).",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 109,
+          "line_start": 106,
+          "path": "core/app/pipelines/analysis.py",
+          "quote": "predicate: Literal[\"intersects\", \"contains\"] = Field(\n        \"intersects\",\n        description=\"intersects = touche ou recouvre ; contains = l'autre jeu est contenu.\",\n    )"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Utiliser l'outil d'analyse avec une collection de zones en entrée et une collection d'équipements en second jeu, avec le paramètre `predicate='contains'`. Le résultat comptera les équipements qui contiennent les zones (généralement 0), et non les équipements situés à l'intérieur des zones.",
+      "severity": "medium"
+    },
+    "first_seen": 1798586899.6312356,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/pipelines/compiler.py:315",
+      "triage : seul un constat stale-issue est publiable"
+    ],
+    "reason": "",
+    "status": "unverified"
   },
   "f7a2c9b185a36f78": {
     "finding": {

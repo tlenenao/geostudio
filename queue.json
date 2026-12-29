@@ -33,12 +33,23 @@
   ],
   "jobs": [
     {
-      "attempts": 2,
-      "created": 1798538316.5436766,
-      "id": "audit:core/alembic:concurrency",
+      "attempts": 1,
+      "created": 1798586866.4623094,
+      "id": "triage:416",
       "params": {
-        "module": "core/alembic",
-        "theme": "concurrency"
+        "number": 416
+      },
+      "priority": 20,
+      "skips": 0,
+      "type": "triage_issue"
+    },
+    {
+      "attempts": 1,
+      "created": 1798586878.6189427,
+      "id": "audit:.github/workflows:security",
+      "params": {
+        "module": ".github/workflows",
+        "theme": "security"
       },
       "priority": 10,
       "skips": 0,
