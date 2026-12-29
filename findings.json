@@ -697,6 +697,24 @@
     "reason": "",
     "status": "unverified"
   },
+  "39803b09afd2b757": {
+    "finding": {
+      "claim": "issue n°405 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798538317.293035,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "3a73e7abf3fdbf83": {
     "finding": {
       "claim": "L'issue n°294 affirme que core/pyproject.toml est resté à la version 0.1.0 alors que la release courante est 0.2.0+.",
@@ -983,6 +1001,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "5013fdefa52a4a2f": {
+    "finding": {
+      "claim": "L'issue n°404 affirme que la fonction `find_run_by_idempotency_key` ne compare que les identifiants et ignore les paramètres, ce qui est confirmé par le code actuel.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 143,
+          "line_start": 134,
+          "path": "core/app/pipelines/repository.py",
+          "quote": "def find_run_by_idempotency_key(\n    session: Session, *, tenant_id: str, pipeline_item_id: str, key: str\n) -> str | None:\n    return session.scalar(\n        select(PipelineRun.id).where(\n            PipelineRun.tenant_id == tenant_id,\n            PipelineRun.pipeline_item_id == pipeline_item_id,\n            PipelineRun.idempotency_key == key,\n        )\n    )"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Appeler `POST /pipelines/{id}/trigger` deux fois avec la même `Idempotency-Key` et des paramètres différents.",
+      "severity": "low"
+    },
+    "first_seen": 1798538317.293035,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le code de la fonction `find_run_by_idempotency_key` (core/app/pipelines/repository.py:134-143) ne sélectionne que l'identifiant `PipelineRun.id` en filtrant sur `(tenant_id, pipeline_item_id, idempotency_key)`. Il ne retourne pas les paramètres stockés (`params`) pour permettre une comparaison, confirmant le constat que seuls les identifiants sont comparés et que les paramètres sont ignorés lors de la recherche."
+    ],
+    "reason": "",
+    "status": "confirmed"
   },
   "501fea7fd5b494a3": {
     "finding": {
