@@ -90,21 +90,15 @@ c'est l'état vu depuis ce poste, pas celui du workflow (les budgets et blocages
 de fichiers d'état sont ceux de la branche (`ledger.json`, `queue.json`, `perf.json`, `coverage.json`,
 `findings.json`). `findings list` masque les issues triées (`kind = triage`, jamais publiables) ; `--all` les montre.
 
-Tableau de bord (G03) : `python3 -m gsllm --state "$state" dashboard --out ../../docs/revue/gsllm-tableau-de-bord.md`
-régénère la page des quotas (utilisé/limite, remise, appels, précision, blocage), du bilan du dry-run et des constats
-publiables (`confirmed`, `single-family`) ou jugés ; les `unverified` et le triage sont comptés, jamais listés
-(la page est un canal de publication, ADR 0041). Elle ne lit que l'état (aucune variable d'environnement, aucun réseau) : à régénérer et committer sur `dev`
-au fil des jugements, jamais à éditer à la main.
-
-## Lire un passage
-
-Ouvrir le run `gsllm-tick` dans GitHub Actions : le résumé du job `think` donne la branche et le commit relus, la version
-de l'outil, les fichiers et le modèle de chaque lot, les constats, les pannes et leur raison, l'état de chaque modèle,
-l'examen, la contre-expertise et les changements de catalogue. « Rien : aucun nouveau changement à relire » est un
-passage normal. « Aucun modèle disponible » dit que la file attend : la section « Modèles » donne la cause.
-
-Un modèle « refusé » à l'examen continue de relire les commits (ses constats restent des hypothèses) mais ne
-contre-expertise rien. Pour le faire repasser : corriger ou ajouter un cas dans `tools/gsllm/bench/cases.json`.
+Tableau de bord (G03) : le workflow `.github/workflows/gsllm-dashboard.yml` régénère et publie automatiquement
+`docs/revue/gsllm-tableau-de-bord.md` depuis la branche canonique `automation/state`, après chaque exécution de
+`gsllm tick`, avec un passage de rattrapage horaire et un déclenchement manuel. Il lit les cinq fichiers d'état,
+valide l'arbre avant lecture, puis ne modifie que cette page Markdown sur `dev` via l'API Contents ; aucun secret
+fournisseur ni appel LLM n'est impliqué. Le job de rendu est en lecture seule ; le job de publication dispose de
+`contents: write` mais ne peut écrire que le chemin exact de cette page. En cas d'échec de publication (conflit de
+version ou erreur API), le run est rouge et le prochain passage retente depuis l'état canonique. Ne plus régénérer
+ni committer cette page à la main. Le workflow planifié doit être présent sur la branche par défaut pour s'activer ;
+après intégration de `dev` vers `main`, vérifier un premier run vert et la date UTC du fichier.
 
 ## Que faire d'un constat
 
