@@ -31,41 +31,5 @@
       "type": "audit_module"
     }
   ],
-  "jobs": [
-    {
-      "attempts": 1,
-      "created": 1798594097.595156,
-      "id": "review:9a3b40513204:5",
-      "params": {
-        "lot": 5,
-        "range": "f979d07e3a75d11134fa0b11ada0052fe9e1b4ed..9a3b405132048ca73a5316ffe76cf9b7265ca94f"
-      },
-      "priority": 90,
-      "skips": 0,
-      "type": "challenge_change"
-    },
-    {
-      "attempts": 1,
-      "created": 1798586866.4623094,
-      "id": "triage:416",
-      "params": {
-        "number": 416
-      },
-      "priority": 20,
-      "skips": 1,
-      "type": "triage_issue"
-    },
-    {
-      "attempts": 1,
-      "created": 1798586878.6189427,
-      "id": "audit:.github/workflows:security",
-      "params": {
-        "module": ".github/workflows",
-        "theme": "security"
-      },
-      "priority": 10,
-      "skips": 1,
-      "type": "audit_module"
-    }
-  ]
+  "jobs": []
 }

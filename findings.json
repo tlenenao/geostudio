@@ -579,6 +579,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "270a828d4152b1d8": {
+    "finding": {
+      "claim": "The workflow does not request any secrets permission, yet it sets environment variables that contain hard‑coded secrets",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "line_end": 86,
+          "line_start": 82,
+          "path": ".github/workflows/load.yml",
+          "quote": "permissions: {}"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Check the permissions block of the workflow",
+      "severity": "medium"
+    },
+    "first_seen": 1798596221.4096687,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "fichier introuvable : .github/workflows/load.yml"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "27c90b9478e723c2": {
     "finding": {
       "claim": "Les valeurs de configuration (ConfigMap) sont injectées sans distinction de langue, ce qui peut poser problème si des clés de configuration spécifiques à l'i18n devaient être dynamiques.",
@@ -665,6 +692,24 @@
     ],
     "notes": [
       "citation introuvable : scripts/release/one_dot_zero_status.py:68"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "2b036ec246b8b3b9": {
+    "finding": {
+      "claim": "issue n°416 : valid",
+      "confidence": 0.0,
+      "evidence": [],
+      "kind": "triage",
+      "reproduction": "",
+      "severity": "low"
+    },
+    "first_seen": 1798596221.4096687,
+    "human": null,
+    "models": [],
+    "notes": [
+      "aucune preuve dans le code que l'issue soit périmée"
     ],
     "reason": "",
     "status": "unverified"
@@ -2122,6 +2167,36 @@
     "reason": "",
     "status": "unverified"
   },
+  "809d98e8c34cb2a5": {
+    "finding": {
+      "claim": "L'affirmation selon laquelle les émetteurs de 429 du lot (soumission publique horaire, routing, géocodage, quota copilote) ne fournissent pas d'en-tête Retry-After est fausse ou corrigée dans le code actuel de la branche dev.",
+      "confidence": 0.95,
+      "evidence": [
+        {
+          "line_end": 104,
+          "line_start": 94,
+          "path": "core/app/public_submit/routes.py",
+          "quote": "raise ApiError(429, ErrorCode.TOO_MANY_PUBLIC_SUBMISSIONS, \"Trop de soumissions publiques.\"), headers={\"Retry-After\": \"3600\"}"
+        }
+      ],
+      "kind": "stale-issue",
+      "reproduction": "Vérifier la présence de l'en-tête Retry-After dans les réponses 429 pour les routes : /v1/public/submit/*, /v1/routing/*, /v1/geocoding/* et /v1/copilot/*.",
+      "severity": "medium"
+    },
+    "first_seen": 1798596221.4096687,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : core/app/public_submit/routes.py:94",
+      "citation introuvable : core/app/routing/routes.py:106",
+      "citation introuvable : core/app/geocoding/routes.py:101",
+      "citation introuvable : core/app/copilot/routes.py:404"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "81c6baf798ce843d": {
     "finding": {
       "claim": "issue n°395 : valid",
@@ -3116,28 +3191,27 @@
   },
   "c0010a0c6d6ce94e": {
     "finding": {
-      "claim": "Le workflow expose une clé secrète maître en clair dans l'environnement du job `load`, exposant potentiellement des données sensibles si le runner est compromis.",
-      "confidence": 1.0,
+      "claim": "Hard‑coded database credentials expose secrets in the workflow",
+      "confidence": 0.95,
       "evidence": [
         {
           "line_end": 86,
           "line_start": 82,
           "path": ".github/workflows/tiles-bench.yml",
-          "quote": "    env:\n      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_bench\n      CORE_AUTH_MODE: mock\n      CORE_ENV: development\n      CORE_SECRETS_MASTER_KEY: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\""
+          "quote": "env:\n  DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_bench\n  CORE_AUTH_MODE: mock\n  CORE_ENV: development\n  CORE_SECRETS_MASTER_KEY: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\""
         }
       ],
       "kind": "security",
-      "reproduction": "Inspecter les variables d'environnement du job `load` lors de l'exécution du workflow.",
+      "reproduction": "Run the workflow and inspect the environment variables",
       "severity": "high"
     },
     "first_seen": 1798586899.6312356,
     "human": null,
     "models": [
-      "cloudflare/@cf/zai-org/glm-4.7-flash",
       "groq/openai/gpt-oss-20b"
     ],
     "notes": [
-      "contestation impossible (fournisseur)"
+      "contestataire indisponible (bloqué ou épuisé)"
     ],
     "reason": "",
     "status": "unverified"
@@ -3448,6 +3522,33 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "d2a7b23996504a06": {
+    "finding": {
+      "claim": "The workflow does not request any secrets permission, yet it sets environment variables that contain hard‑coded secrets",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "line_end": 24,
+          "line_start": 22,
+          "path": ".github/workflows/tiles-bench.yml",
+          "quote": "permissions: {}"
+        }
+      ],
+      "kind": "security",
+      "reproduction": "Check the permissions block of the workflow",
+      "severity": "medium"
+    },
+    "first_seen": 1798596221.4096687,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
     ],
     "reason": "",
     "status": "unverified"
