@@ -12,4 +12,4 @@ Spec : `docs/superpowers/specs/2026-12-30-gsllm-relecture-examen-design.md`.
 - [x] T5 Veille des catalogues (`watch.py`) ; tests : référence, écarts, une fois par jour, aucune clé d'un fournisseur
       désactivé.
 - [x] T6 ADR 0041, runbook, README, livre et historique.
-- [ ] T7 Vérifier un passage planifié réel après la poussée sur `dev`.
+- [x] T7 Passage réel 52654287449 : 12 lots relus, examen commencé, rien de publié.
