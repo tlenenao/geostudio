@@ -232,6 +232,43 @@
     "at": 1798594345.2206833,
     "tries": 1
   },
+  "exam|70428959|gemini/gemini-3.1-flash-lite": {
+    "answers": {
+      "antimeridien-a": "upheld",
+      "champ-inconnu": "refuted",
+      "comptage-inverse": "upheld",
+      "content-length-a": "refuted",
+      "course-runs": "refuted",
+      "deconnexion-a": "upheld",
+      "entete-couches-a": "upheld",
+      "etiquettes-sld-a": "upheld",
+      "horloge-a": "refuted",
+      "idempotence": "refuted",
+      "jeton-illisible": "refuted",
+      "jeton-negatif": "refuted",
+      "mesures-negatives": "refuted",
+      "pk-uuid": "upheld",
+      "rotation-secret-b": "upheld"
+    },
+    "at": 1798631295.112554,
+    "tries": 0
+  },
+  "exam|70428959|gemini/gemini-3.5-flash-lite": {
+    "answers": {
+      "antimeridien-a": "upheld",
+      "champ-inconnu": "refuted",
+      "content-length-a": "refuted",
+      "course-runs": "refuted",
+      "deconnexion-a": "upheld",
+      "etiquettes-sld-a": "upheld",
+      "horloge-a": "refuted",
+      "idempotence": "refuted",
+      "jeton-illisible": "refuted",
+      "mesures-negatives": "refuted"
+    },
+    "at": 1798631293.1052032,
+    "tries": 0
+  },
   "exam|70428959|groq/openai/gpt-oss-120b": {
     "answers": {
       "antimeridien-a": "upheld",
@@ -304,9 +341,9 @@
     "at": 1798596160.3665085,
     "tries": 0
   },
-  "head|17baf9e05f15f64ab57701c1238083cd2f2afa66": 1798602175.0189648,
-  "lot|17baf9e05f15f64ab57701c1238083cd2f2afa66|1": 1798602347.5545955,
-  "lot|17baf9e05f15f64ab57701c1238083cd2f2afa66|2": 1798602347.5545955,
+  "head|7def8e34bf23bfb5e78bca05b93f9bf634fdadf3": 1798631211.6081433,
+  "lot|7def8e34bf23bfb5e78bca05b93f9bf634fdadf3|1": 1798631356.1265872,
+  "lot|7def8e34bf23bfb5e78bca05b93f9bf634fdadf3|2": 1798631356.1265872,
   "read|.env.example|e9eb7b493c50053b2501ced0342d6d852cb70c64": 1798312237.5165951,
   "read|.github/workflows/e2e-flaky.yml|2f5f864575731e86e90617599c6c1d68d58b6361": 1798295170.7388942,
   "read|.github/workflows/gsllm-challenge.yml|3757df4c35c4f533b02c5c901decb83658220361": 1798295170.7388942,
@@ -320,6 +357,7 @@
   "read|core/app/pipelines/ops/contracts.py|40b2418b2947265ddafa4213fe364c85471a7010": 1798312237.5165951,
   "read|core/app/pipelines/ops/proximity.py|813423fd3a025256d83c8a969499952ba32c748b": 1798312237.5165951,
   "read|core/app/referentiels/service.py|80f4956e442d2e846a51136741c7c8647b575c88": 1798312237.5165951,
+  "read|core/app/styles/model.py|59cf7082c76bc2dbb8b9857b7b49a621bb3efb75": 1798631356.1265872,
   "read|core/pyproject.toml|0e7ca4fbccd1eaad3cdf614c2a0ebfc545e41b29": 1798312237.5165951,
   "read|core/tests/conftest.py|cc4193f482dd905f5406669be232e6bf3038fb87": 1798295170.7388942,
   "read|core/tests/test_analysis.py|579cd2a46edb78bb6a13aa5059fcd74b62808d07": 1798312237.5165951,
@@ -328,6 +366,7 @@
   "read|core/tests/test_migration_0335_self_erasure_ip.py|13d68695dab6153521db96e459a8e643fd0c6558": 1798312237.5165951,
   "read|core/tests/test_pipeline_ops_proximity.py|9a861ecc56464f6e8a803726279aa9c5a0b98f46": 1798312237.5165951,
   "read|core/tests/test_referentiels.py|479aaf6a8eb840b868b186608b635e14ff85ac6a": 1798312237.5165951,
+  "read|core/tests/test_styles.py|8be5c707b581772ff8af9f2ba879afa10f0a3832": 1798631356.1265872,
   "read|core/tests/test_supply_chain_guards.py|2bb7ec4edb87d6d93f5f1f1823a1dbc9a53a18b5": 1798295170.7388942,
   "read|deploy/helm/geostudio/Chart.yaml|aa910babcca90732bf392754784a95cef7522479": 1798312237.5165951,
   "read|deploy/oci/ansible/group_vars/all.yml|1772fbe2a06c8b25af2d2c25c7ba8564293e9d47": 1798312237.5165951,
