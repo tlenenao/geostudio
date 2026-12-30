@@ -110,6 +110,59 @@ def test_symbologie_invalide_retombe_sur_le_defaut(bad):
     assert style_from_symbology(bad, "polygon").rules == default_style("polygon").rules
 
 
+@pytest.mark.parametrize("breaks", [[0, 0, 10, 20], [0, 10, 10, 20], [0, 10, 20, 20, 20]])
+def test_bornes_adjacentes_identiques(breaks, sld_schema):
+    def style(edges):
+        color = {**CLASSED, "domain": {"kind": "numeric-classed", "breaks": edges}}
+        return style_from_symbology({"color": color}, "polygon")
+
+    st = style(breaks)
+    assert st == style([0, 10, 20])
+    assert [r.title for r in st.rules] == ["0 - 10", "10 - 20"]
+    assert [r.fill for r in st.rules] == list(model.SEQUENTIAL["sequential-warm"])
+    assert select_rule(st, {"pop": 10}) is st.rules[1]
+    sld_schema.validate(style_to_sld(st, layer_name="x"))
+
+
+@pytest.mark.parametrize(
+    "breaks",
+    [
+        [0, 0, 10],
+        [0, 10, 5, 20],
+        [0, 10, 0, 20],
+        [0, 10, float("inf"), 20],
+        [0, float("nan"), 10, 20],
+        [0, 10, "10", 20],
+        [0] * model.MAX_CLASSES + [10, 20],
+    ],
+)
+def test_bornes_invalides_ou_trop_nombreuses(breaks):
+    color = {**CLASSED, "domain": {"kind": "numeric-classed", "breaks": breaks}}
+    assert style_from_symbology({"color": color}, "polygon") == default_style("polygon")
+
+
+def test_domaine_continu_constant(sld_schema):
+    color = {
+        **CONTINUOUS,
+        "palette": "sequential-warm",
+        "domain": {"kind": "numeric", "min": 5, "max": 5},
+    }
+    st = style_from_symbology({"color": color}, "polygon")
+    (rule,) = st.rules
+    assert rule.test is None
+    assert rule.fill == model.SEQUENTIAL["sequential-warm"][0]
+    sld_schema.validate(style_to_sld(st, layer_name="x"))
+
+
+def test_couleur_constante_conserve_les_tailles_des_points():
+    size = {"field": "pop", "domain": {"min": 0, "max": 100}}
+    color = {**CONTINUOUS, "domain": {"kind": "numeric", "min": 5, "max": 5}}
+    sizes = style_from_symbology({"size": size}, "point")
+    st = style_from_symbology({"size": size, "color": color}, "point")
+    assert [(r.test, r.radius) for r in st.rules] == [(r.test, r.radius) for r in sizes.rules]
+    assert all(r.fill == model.SEQUENTIAL["sequential-blue"][0] for r in st.rules)
+
+
 def test_palettes_miroir_du_shell():
     ts = (REPO / "shell/src/builder/widgets/palette.ts").read_text()
     for name, cols in model.CATEGORICAL.items():
