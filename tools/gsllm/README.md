@@ -71,12 +71,12 @@ premier passage), `--checkout DIR` (défaut `.`). Codes de sortie : 0 ok, 2 usag
 
 ## Examen des modèles et contre-expertise
 
-`bench/cases.json` : 30 affirmations sur du code du dépôt, 15 vraies et 15 fausses, annotées à la lecture. À chaque
-passage, un modèle répond à un lot de 5. Il est admis à 24 bonnes réponses sur 30, dont 12 sur 15 de chaque côté :
+`bench/cases.json` : 30 affirmations sur du code du dépôt, 15 vraies et 15 fausses, annotées à la lecture. Un modèle
+répond par lots de 5, autant que le temps du passage et ses quotas le permettent. Il est admis à 24 bonnes réponses sur 30, dont 12 sur 15 de chaque côté :
 un modèle qui approuve ou réfute tout échoue. Une panne de fournisseur ne compte pas ; deux réponses illisibles de suite
 comptent faux. Changer un cas change la version de l'examen et tout le monde le repasse.
 
-Un modèle admis relit une issue `[Audit]` ouverte par passage, avec le code réel de `main`, et dit si elle tient. Son
+Un modèle admis relit les issues `[Audit]` ouvertes, une par une, avec le code réel de `main`, et dit si elle tient. Son
 avis reste dans l'état et le compte rendu : rien n'est écrit sur l'issue. Les catalogues sont relevés une fois par jour ;
 un modèle gratuit apparu est signalé, jamais activé.
 

@@ -94,7 +94,7 @@ def refutations(coverage: dict) -> list:
 
 
 def render(*, title: str, repo, target: str, trace: Trace, queue, router, coverage: dict, cases: list,
-           contested: int | None = None, catalogs=(), extra_errors=(), secrets=(), background: bool = True) -> list:
+           contested=(), catalogs=(), extra_errors=(), secrets=(), background: bool = True) -> list:
     """Markdown lines, already neutralised."""
     panel, rows = trace.panel, list(trace.rows.values())
     done = [r for r in rows if r["why"] is None]
@@ -137,7 +137,7 @@ def render(*, title: str, repo, target: str, trace: Trace, queue, router, covera
         if not exam.admitted(coverage, cases):
             out.append("En attente : aucun modèle admis à l'examen.")
         else:
-            out += [f"Issue examinée à ce passage : n°{contested}." if contested else "Aucune issue examinée à ce passage.",
+            out += [f"Issues examinées à ce passage : {', '.join(f'n°{n}' for n in contested)}." if contested else "Aucune issue examinée à ce passage.",
                     "Avis d'un modèle, jamais publié sur l'issue :", ""] + (refutations(coverage) or ["- aucun avis"])
         if catalogs:
             out += ["", "### Catalogues des fournisseurs (rien n'est activé tout seul)", ""]

@@ -79,11 +79,11 @@ class CliCase(unittest.TestCase):
         git(repo, "commit", "-q", "-m", "init")
         return repo
 
-    def run_cli(self, *argv, env=None, runner=None):
+    def run_cli(self, *argv, env=None, runner=None, sleep=lambda s: None):
         out, err = io.StringIO(), io.StringIO()
         base = ["--providers", str(self.prov), "--state", str(self.state)]
         code = main(base + list(argv), env=env if env is not None else {}, runner=runner or FakeRunner(),
-                    stdout=out, stderr=err, clock=lambda: NOW, sleep=lambda s: None)
+                    stdout=out, stderr=err, clock=lambda: NOW, sleep=sleep)
         return code, out.getvalue(), err.getvalue()
 
     def audit(self, *modules):
@@ -903,6 +903,21 @@ class JournalTests(CliCase):
         text, _ = self.tick("bla")
         self.assertIn("NON FAIT : réponse illisible du modèle", text)
         self.assertIn("a/a/m, relecture : réponse illisible (2 fois)", text)
+
+    def test_a_quiet_tick_spends_its_time_on_the_whole_exam_and_waits_out_a_minute_limit_once(self):
+        cases = json.loads((Path(__file__).resolve().parents[1] / "bench" / "cases.json").read_text())
+        repo, slept, rounds = self.make_repo(), [], []
+        manifest(self.prov, "a")
+
+        def sit(panel, coverage, cases, now, out_of_time):
+            rounds.append(1)
+            if len(rounds) not in (3, 5, 6):  # rounds without a call: a limit, then nothing left to do
+                panel.calls.append(["a/a/m", "examen", "ok"])
+        with mock.patch("gsllm.exam.load_cases", return_value=cases), mock.patch("gsllm.exam.sit", side_effect=sit):
+            code, _, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(self.root / "out"),
+                                        env={"A_KEY": SECRET}, runner=subprocess.run, sleep=slept.append)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((len(rounds), slept), (6, [61, 61]))
 
     def test_a_crash_of_the_exam_is_reported_and_keeps_the_review(self):
         text, _ = self.tick('{"findings": []}', extra=KeyError("sk-leak"))

@@ -4,7 +4,7 @@
 Exam: ``bench/cases.json`` holds 30 claims about frozen code of this repository, half true and half false, each
 annotated by reading the code. A route is admitted at >= PASS good answers, >= PASS_SIDE on each side: a model
 that always says "upheld" (or always "refuted") fails. ``unclear`` and a missing answer are wrong answers.
-Batches of BATCH claims, at most one batch per route and per tick, with the same prompt as the real contestation.
+Batches of BATCH claims, one batch per route and per round, rounds repeated while the tick has time, with the same prompt as the real contestation.
 Progress lives in coverage.json (public branch: public code only):
 - ``exam|<version>|<route>``: {"answers": {case id: verdict}, "tries": n, "at": epoch}. The version is a digest
   of the claims and code; correcting an annotation re-scores the stored answers without a call.
@@ -102,6 +102,14 @@ def sit(panel, coverage: dict, cases: list, now, out_of_time) -> None:
             continue
         entry["tries"] = 0
         entry["answers"].update({c["id"]: got[n][0] if n in got else UNREADABLE for n, c in enumerate(batch, 1)})
+
+
+def pending(router, coverage: dict, cases: list) -> bool:
+    """An enabled route still has exam questions, or an admitted one may still contest issues."""
+    head = f"exam|{version(cases)}|"
+    return bool(admitted(coverage, cases)) or any(
+        score(cases, coverage.get(f"{head}{p.id}/{m.id}"))["seen"] < len(cases)
+        for p in router.providers.values() if not router.provider_issues(p) for m in p.models)
 
 
 def admitted(coverage: dict, cases: list) -> set:

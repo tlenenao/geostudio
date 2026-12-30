@@ -96,6 +96,7 @@ Décision de Tanguy (« option B »), spec `docs/superpowers/specs/2026-12-30-gs
 - **Plus d'audit de module ni de triage automatique** : les agents d'audit externes les font mieux. Les types de job
   restent, à la demande seulement (`enqueue`).
 - **Examen** : un modèle n'est cru qu'après 24 bonnes réponses sur 30 cas annotés, dont 12 sur 15 de chaque côté.
+- **Tout le temps du passage sert** : examen et contre-expertise se répètent jusqu'à `--max-seconds` ou l'épuisement des quotas.
 - **Contre-expertise** : un modèle admis tente de réfuter les issues d'audit sur `main` ; aucun avis n'est publié.
 - **Catalogues** : les modèles gratuits apparus ou disparus sont signalés, jamais activés tout seuls.
 - **Jamais** de lecture du dépôt privé des journaux d'agents : il contient des alertes de sécurité privées, et les

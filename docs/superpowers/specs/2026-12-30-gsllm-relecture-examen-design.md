@@ -16,7 +16,7 @@ passage n'avait rien donné. Rien ne mesurait la fiabilité d'un modèle avant d
 3. **Examen** de 30 cas (15 vrais, 15 faux) annotés à la lecture du code. Admission : ≥ 24, dont ≥ 12 de chaque côté.
    Les deux versions d'un même cas (avant/après correctif) ne sont jamais dans le même lot.
 4. **Catalogues** : signaler les modèles gratuits apparus ou disparus, ne rien activer.
-5. **Contre-expertise** par un modèle admis : une issue `[Audit]` par passage, avec le code de `main`, sans rien publier.
+5. **Contre-expertise** par un modèle admis : les issues `[Audit]` une par une, avec le code de `main`, sans rien publier.
 
 ## Contraintes
 

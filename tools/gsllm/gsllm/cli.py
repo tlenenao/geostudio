@@ -452,7 +452,7 @@ def cmd_tick(c: Ctx) -> int:
     panel = Panel(router, ledger, c.env, repo.read_file)
     ctx = JobContext(panel, repo.read_file, repo.diff_files, repo.read_at, repo.git_log, issues.get, repo.module_files)
     trace = journal.Trace(panel, {k: t.run for k, t in JOB_TYPES.items()})
-    cases, contested, catalogs, broken = exam.load_cases(), None, [], []
+    cases, contested, catalogs, broken = exam.load_cases(), [], [], []
     start = c.clock()
 
     def checkpoint() -> None:
@@ -474,9 +474,17 @@ def cmd_tick(c: Ctx) -> int:
                 return c.clock() - start >= c.args.max_seconds
             try:
                 catalogs = watch.look(router, coverage, float(c.clock()))
-                if not out_of_time():
-                    contested = exam.refute(panel, repo, coverage, issues, cases, c.clock, review.BASE)
-                exam.sit(panel, coverage, cases, c.clock, out_of_time)
+                idle = 0
+                while idle < 2 and not out_of_time():  # one empty round may only be a per-minute limit: wait it out once
+                    before = len(panel.calls)
+                    if n := exam.refute(panel, repo, coverage, issues, cases, c.clock, review.BASE):
+                        contested.append(n)
+                    exam.sit(panel, coverage, cases, c.clock, out_of_time)
+                    idle = 0 if len(panel.calls) > before else idle + 1
+                    if idle == 1 and exam.pending(router, coverage, cases):
+                        c.sleep(61)
+                    elif idle:
+                        break
             except Exception as e:  # noqa: BLE001 - reported below; it must never hide the reviews already done
                 broken.append(f"examen ou veille interrompu : erreur interne ({type(e).__name__})")
     finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
