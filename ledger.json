@@ -2,8 +2,8 @@
   "blocks": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "fails": 1,
-      "reason": "quota",
-      "until": 1798586959.6280413
+      "reason": "format",
+      "until": 1798594345.2206693
     },
     "gemini/gemini-3.6-flash": {
       "fails": 4,
@@ -15,15 +15,10 @@
       "reason": "timeout",
       "until": 1798597339.8566616
     },
-    "groq/openai/gpt-oss-120b": {
-      "fails": 0,
-      "reason": "quota",
-      "until": 1798586947.809052
-    },
     "groq/openai/gpt-oss-20b": {
-      "fails": 1,
-      "reason": "quota",
-      "until": 1798586947.809158
+      "fails": 2,
+      "reason": "bad_response",
+      "until": 1798594409.178185
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
       "fails": 4,
@@ -34,14 +29,14 @@
   "obs": {
     "groq/openai/gpt-oss-120b": {
       "rpd": {
-        "at": 1798586878.6175225,
-        "remaining": 99,
-        "reset_at": 1798586938.6175199
+        "at": 1798594339.0250764,
+        "remaining": 97,
+        "reset_at": 1798594399.0250723
       },
       "tpm": {
-        "at": 1798586878.6175244,
-        "remaining": 2527,
-        "reset_at": 1798586938.6175199
+        "at": 1798594339.025079,
+        "remaining": 2504,
+        "reset_at": 1798594399.0250723
       }
     },
     "groq/openai/gpt-oss-20b": {
@@ -60,56 +55,56 @@
   "usage": {
     "cloudflare/@cf/zai-org/glm-4.7-flash": {
       "rpd": {
-        "start": 1798502400,
-        "used": 5
+        "start": 1798588800,
+        "used": 9
       },
       "rpm": {
-        "start": 1798586880,
-        "used": 1
+        "start": 1798594320,
+        "used": 2
       },
       "tpd": {
-        "start": 1798502400,
-        "used": 36388
+        "start": 1798588800,
+        "used": 44898
       },
       "tpm": {
-        "start": 1798586880,
-        "used": 9604
+        "start": 1798594320,
+        "used": 9174
       }
     },
     "gemini/gemini-3.1-flash-lite": {
       "rpd": {
         "start": 1798531200,
-        "used": 3
+        "used": 5
       },
       "rpm": {
-        "start": 1798586820,
+        "start": 1798594140,
         "used": 1
       },
       "tpd": {
         "start": 1798531200,
-        "used": 25003
+        "used": 39489
       },
       "tpm": {
-        "start": 1798586820,
-        "used": 7823
+        "start": 1798594140,
+        "used": 7012
       }
     },
     "gemini/gemini-3.5-flash-lite": {
       "rpd": {
         "start": 1798531200,
-        "used": 3
+        "used": 5
       },
       "rpm": {
-        "start": 1798566840,
+        "start": 1798594140,
         "used": 1
       },
       "tpd": {
         "start": 1798531200,
-        "used": 25942
+        "used": 36410
       },
       "tpm": {
-        "start": 1798566840,
-        "used": 8429
+        "start": 1798594140,
+        "used": 3052
       }
     },
     "gemini/gemini-3.6-flash": {
@@ -150,38 +145,38 @@
     },
     "groq/openai/gpt-oss-120b": {
       "rpd": {
-        "start": 1798502400,
-        "used": 2
+        "start": 1798588800,
+        "used": 3
       },
       "rpm": {
-        "start": 1798586820,
+        "start": 1798594320,
         "used": 1
       },
       "tpd": {
-        "start": 1798502400,
-        "used": 10750
+        "start": 1798588800,
+        "used": 14258
       },
       "tpm": {
-        "start": 1798586820,
-        "used": 5325
+        "start": 1798594320,
+        "used": 5723
       }
     },
     "groq/openai/gpt-oss-20b": {
       "rpd": {
-        "start": 1798502400,
-        "used": 4
+        "start": 1798588800,
+        "used": 1
       },
       "rpm": {
-        "start": 1798586820,
+        "start": 1798594080,
         "used": 1
       },
       "tpd": {
-        "start": 1798502400,
-        "used": 19979
+        "start": 1798588800,
+        "used": 7400
       },
       "tpm": {
-        "start": 1798586820,
-        "used": 5502
+        "start": 1798594080,
+        "used": 7400
       }
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {

@@ -251,6 +251,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "102d56a860e7dc82": {
+    "finding": {
+      "claim": "La suppression de CoverageTests dans tools/gsllm/tests/test_cli.py sans remplacement équivalent dans tools/gsllm/tests/test_exam.py laisse une lacune dans la vérification de la génération du rapport de couverture (dashboard/report).",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 1040,
+          "line_start": 1040,
+          "path": "tools/gsllm/tests/test_cli.py",
+          "quote": "class CoverageTests(CliCase):"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter la suite de tests après suppression de la classe CoverageTests.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/tests/test_cli.py:1040"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "10416904979fc0b0": {
     "finding": {
       "claim": "Le script expose le mot de passe administrateur Grafana via une variable d’environnement transmise au conteneur, ce qui peut être récupéré par tout processus pouvant lire les variables d’environnement du conteneur.",
@@ -642,6 +669,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "2b20d228175b0939": {
+    "finding": {
+      "claim": "La logique de mise à jour de la couverture (`coverage`) pour les jobs de type `audit_module` a été déplacée de la méthode privée `_covered` vers l'appel direct dans la méthode `run`. Cela rend la méthode `_covered` inutile et potentiellement obsolète.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 525,
+          "line_start": 525,
+          "path": "tools/gsllm/gsllm/jobs.py",
+          "quote": "self._covered(job)"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Vérifier l'utilisation de la méthode `_covered` dans le fichier.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/gsllm/jobs.py:525",
+      "citation introuvable : tools/gsllm/gsllm/jobs.py:466"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "2d2099929f655e71": {
     "finding": {
       "claim": "Le plafond de 32 Mio est contournable en chunked car le middleware ne compte pas les octets en flux et exige un Content-Length.",
@@ -715,6 +770,89 @@
     "reason": "",
     "status": "unverified"
   },
+  "2fb6b11807aa682d": {
+    "finding": {
+      "claim": "Dans la fonction `_subject`, la condition `if p['lot'] <= len(lots)` est utilisée pour vérifier si le lot existe. Cependant, `p['lot']` est un entier, et `len(lots)` est le nombre de lots. Si le lot demandé est supérieur au nombre de lots, la fonction retourne 'contenu introuvable'. Ce comportement est cohérent mais pourrait être plus explicite.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 67,
+          "line_start": 61,
+          "path": "tools/gsllm/gsllm/journal.py",
+          "quote": "def _subject(repo, job) -> str:\n    p = job.params\n    if job.type == \"challenge_change\":\n        lots = change_lots(repo.diff_files(p[\"range\"]))\n        base, _, head = p[\"range\"].partition(\"..\")\n        files = _paths(lots[p[\"lot\"] - 1][0]) if p[\"lot\"] <= len(lots) else \"contenu introuvable\"\n        return f\"changement {base[:12]} → {head.lstrip('.')[:12]}, lot {p['lot']} sur {len(lots)} : {files}\""
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `_subject(repo, job)` avec un job de type 'challenge_change' et un lot invalide.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Dans `_subject` (ligne 66) la condition `p[\"lot\"] <= len(lots)` vérifie correctement l’existence du lot ; si le lot demandé dépasse le nombre disponible, la fonction renvoie \"contenu introuvable\" comme indiqué."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
+  "3442d9306b172da6": {
+    "finding": {
+      "claim": "Le test `test_aborted_job_is_requeued_then_dropped` ne vérifie pas que la couverture est réinitialisée après un échec, alors que le test précédent (`test_aborted_job_is_requeued_without_coverage_then_dropped`) le faisait explicitement.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 432,
+          "line_start": 420,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "    def test_aborted_job_is_requeued_then_dropped(self):\n        def runner(job, ctx):\n            raise JobAborted(\"provider\")\n        tick, _ = self.make_tick([], runner=runner)\n        for attempt in range(1, 4):\n            report = tick.run()\n            self.assertEqual(report.jobs_run, 0)\n   "
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test suite `test_aborted_job_is_requeued_then_dropped`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/tests/test_jobs.py:420"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "37c124ed816e4e92": {
+    "finding": {
+      "claim": "Le test `test_runner_exception_drops_job_without_its_message_and_continues` ne vérifie pas que la couverture est réinitialisée après un échec, alors que le test précédent (`test_aborted_job_is_requeued_without_coverage_then_dropped`) le faisait explicitement.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 477,
+          "line_start": 463,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "    def test_runner_exception_drops_job_without_its_message_and_continues(self):\n        seen = []\n        def runner(job, ctx):\n            seen.append(job.id)\n            if job.id == \"audit:a\":\n                raise RuntimeError(\"sk-SECRET-in-message\")\n            return [\"v\"]\n        tick, _ = self.make_tick([], runner=runner, modules=\"ab\")\n        report = tick.run()\n        self.assertEqual(seen, [\"audit:a\", \"audit:b\"])\n        self.assertEqual(report.verdicts, [\"v\"])\n        (dropped,) = tick.queue.to_state()[\"dropped\"]\n        self.assertEqual(dropped[\"reason\"], \"erreur interne : RuntimeError\")\n        self.assertNotIn(\"SECRET\", json.dumps(tick.queue.to_state()))"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test suite `test_runner_exception_drops_job_without_its_message_and_continues`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Le test `test_runner_exception_drops_job_without_its_message_and_continues` (lignes 463‑477) ne contient aucune assertion concernant `tick.coverage` après l’exception. Il ne vérifie que la liste des jobs vus, le verdict du rapport et l’absence du secret dans l’état, donc il ne teste pas la réinitialisation de la couverture."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
   "39803b09afd2b757": {
     "finding": {
       "claim": "issue n°405 : valid",
@@ -760,6 +898,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "3c0e673397060f4d": {
+    "finding": {
+      "claim": "La fonction `_paths` tronque les chemins à 12 caractères pour l'affichage, mais la constante `MAX_PATHS` est définie à 12. Cela signifie que le premier chemin est toujours tronqué (ex: 'abc...' au lieu de 'abc123...'), ce qui rend l'affichage moins informatif.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 26,
+          "line_start": 26,
+          "path": "tools/gsllm/gsllm/journal.py",
+          "quote": "MAX_PATHS = 12"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `_paths(['abcdefghij123456'])`",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "La fonction `_paths` (ligne 55‑58) ne tronque pas les chemins à 12 caractères ; elle ne conserve que les 12 premiers chemins (limite de nombre) grâce à `paths[:MAX_PATHS]`. Aucun découpage de chaîne n’est effectué, donc le premier chemin n’est pas tronqué."
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "3c59f286cbbfeda6": {
     "finding": {
@@ -917,6 +1083,33 @@
     "reason": "",
     "status": "unverified"
   },
+  "46593cbd2153cd3b": {
+    "finding": {
+      "claim": "Le test `test_aborted_job_is_not_retried_in_the_same_tick` ne vérifie pas que la couverture est réinitialisée après un échec, alors que le test précédent (`test_aborted_job_is_requeued_without_coverage_then_dropped`) le faisait explicitement.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 443,
+          "line_start": 434,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "    def test_aborted_job_is_not_retried_in_the_same_tick(self):\n        def runner(job, ctx):\n            raise JobAborted(\"format\")\n        tick, _ = self.make_tick([], runner=runner)\n        self.assertEqual(tick.run().stopped, \"no-route\")\n        self.assertEqual(seen, [\"audit:core\"])"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test suite `test_aborted_job_is_not_retried_in_the_same_tick`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/tests/test_jobs.py:434"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "46a1e065035cbb97": {
     "finding": {
       "claim": "issue n°381 : valid",
@@ -934,6 +1127,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "46d022136572a160": {
+    "finding": {
+      "claim": "La fonction `render` utilise `repo.commit('HEAD')` sans vérifier si `repo.commit` peut retourner `None`. Si `repo.commit('HEAD')` retourne `None`, la sortie sera 'inconnue', ce qui est acceptable mais pourrait être géré plus explicitement.",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 102,
+          "line_start": 101,
+          "path": "tools/gsllm/gsllm/journal.py",
+          "quote": "f\"- Version de l'outil : {repo.commit('HEAD') or 'inconnue'}\""
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Appeler `render` avec un repo qui n'a pas de commit HEAD.",
+      "severity": "low"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Dans `render` (ligne 102) l’expression `repo.commit('HEAD') or 'inconnue'` gère déjà le cas où `repo.commit('HEAD')` retourne `None` ; la valeur « inconnue » est utilisée, donc il n’y a pas d’absence de vérification."
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "4b38fa02905c0806": {
     "finding": {
@@ -1591,6 +1812,88 @@
     "reason": "",
     "status": "unverified"
   },
+  "6ccacd0134ad2197": {
+    "finding": {
+      "claim": "Le test test_a_model_that_always_upholds_is_refused vérifie que le modèle est refusé, mais la logique de scoring dans exam.score semble dépendre d'un état interne (CASES) qui n'est pas isolé des autres tests, risquant une pollution d'état.",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 73,
+          "line_start": 65,
+          "path": "tools/gsllm/tests/test_exam.py",
+          "quote": "def test_a_model_that_always_upholds_is_refused(self):\n        coverage = {}\n        p = panel(\"a\", call=lambda *a, **k: answer([\"upheld\"] * 5))\n        self.sit(p, coverage, times=8)\n        self.assertEqual(len(p.calls), 6)  # one batch per pass, nothing left after six\n        (row,) = coverage.va"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter test_a_model_that_always_upholds_is_refused isolément vs avec la suite complète.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le test `test_a_model_that_always_upholds_is_refused` (lignes 65-73) passe avec succès, confirmant que la logique de scoring fonctionne correctement. L'objet `coverage` est initialisé à `{}` (ligne 66) et passé à `exam.score` (ligne 71). Le test vérifie explicitement que `exam.score(CASES, row)['admitted']` est `False` (ligne 72), ce qui prouve que le modèle est refusé. L'argument `CASES` est passé directement à `exam.score`, sans dépendance d'état externe, invalidant l'affirmation selon laquell"
+    ],
+    "reason": "",
+    "status": "refuted"
+  },
+  "6d22dd0d8a6c9da4": {
+    "finding": {
+      "claim": "Le test `test_tried_this_tick_is_not_a_skip` ne vérifie pas que la couverture est réinitialisée après un échec, alors que le test précédent (`test_aborted_job_is_requeued_without_coverage_then_dropped`) le faisait explicitement.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 583,
+          "line_start": 578,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "    def test_tried_this_tick_is_not_a_skip(self):\n        q = Queue({}, RULES)\n        q.push(audit(\"a\"))\n        def runner(job, ctx):\n            raise JobAborted(\"provider\")\n        t = Tick(runners={\"audit_module\": runner}, queue=q, coverage={}, modules=[\"core\"], themes=[\"bug\"],\n                "
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test suite `test_tried_this_tick_is_not_a_skip`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/tests/test_jobs.py:578"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "6f287d43fc247021": {
+    "finding": {
+      "claim": "La configuration de la file d'attente `q` est incomplète, ce qui empêche le test de vérifier correctement le comportement de la file d'attente.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 584,
+          "line_start": 584,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "t = Tick(runners={\"audit_module\": runner}, queue=q, clock=itertools.count().__next__, is_runnable=lambda j: True, max_seconds=100, max_jobs=3)"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter le test `test_jobs.py` avec le lot 13.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "6fafef723ad4da4e": {
     "finding": {
       "claim": "La fonction cmd_tick ne génère plus de rapport de revue si l'option --no-rotation est activée, alors que le code de la fonction _review_report reste présent.",
@@ -1697,6 +2000,33 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "7ba868f31aca168d": {
+    "finding": {
+      "claim": "La suppression de la méthode `idle_tick` supprime un cas de test critique : la vérification que le mode `--idle-jobs` fonctionne correctement et que les jobs inactifs sont bien exécutés indépendamment de la limite `--max-jobs`.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 816,
+          "line_start": 805,
+          "path": "tools/gsllm/tests/test_cli.py",
+          "quote": "    def test_no_rotation_runs_only_queued_jobs(self):\n        repo = self.make_repo()\n        manifest(self.prov, \"a\")\n        out_dir = self.root / \"out\"\n        inputs = self.root / \"inputs.json\"\n        inputs.write_text(json.dumps({\"issues\": [], \"pulls\": []}))\n        code, _, err = self.run_cli"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter les tests supprimés : `test_idle_tick_runs_idle_jobs_not_max_jobs`, `test_idle_tick_skips_pairs_audited_within_min_age`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/tests/test_cli.py:805"
     ],
     "reason": "",
     "status": "unverified"
@@ -1891,6 +2221,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "875885cdaca049d4": {
+    "finding": {
+      "claim": "Le test `test_no_route_abort_stops_the_tick` ne vérifie pas que la couverture est réinitialisée après un échec, alors que le test précédent (`test_aborted_job_is_requeued_without_coverage_then_dropped`) le faisait explicitement.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 453,
+          "line_start": 444,
+          "path": "tools/gsllm/tests/test_jobs.py",
+          "quote": "    def test_no_route_abort_stops_the_tick(self):\n        seen = []\n        def runner(job, ctx):\n            seen.append(job.id)\n            raise JobAborted(\"no-route\")\n        tick, _ = self.make_tick([], runner=runner, modules=\"abc\")\n        self.assertEqual(tick.run().stopped, \"no-route\")\n        self.assertEqual(len(seen), 1)"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter le test suite `test_no_route_abort_stops_the_tick`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Le test `test_no_route_abort_stops_the_tick` (lignes 444‑452) ne comporte aucune assertion sur l’état de `tick.coverage` après l’échec ; il ne vérifie que l’arrêt du tick et le nombre d’appels. Ainsi il ne teste pas la réinitialisation de la couverture."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
   "88d106f53c626838": {
     "finding": {
       "claim": "issue n°298 : valid",
@@ -2042,6 +2400,33 @@
     ],
     "notes": [
       "citation introuvable : deploy/backup/backup.sh:72"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "9c11daac0cb34022": {
+    "finding": {
+      "claim": "La suppression de la méthode `tick_with_inputs` et de ses helpers (`issue`) supprime un cas de test critique : la vérification du comportement du triage automatique pour les issues fermées, les issues avec labels spécifiques (llm-finding, needs-claude-triage) et les issues créées par des bots GitHub.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 803,
+          "line_start": 794,
+          "path": "tools/gsllm/tests/test_cli.py",
+          "quote": "    def test_the_tick_never_queues_an_issue_nor_a_module(self):\n        manifest(self.prov, \"a\")\n        inputs, out_dir = self.root / \"inputs.json\", self.root / \"out\"\n        inputs.write_text(json.dumps({\"pulls\": [], \"issues\": [\n            {\"number\": 1, \"title\": \"t\" * 50, \"body\": \"b\" * 50, \"label"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter les tests supprimés : `test_auto_triage_queues_only_open_human_uncovered_issues`, `test_auto_triage_skips_the_real_app_bot_but_not_a_forged_human`, `test_auto_triage_caps_three_per_tick`.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/tests/test_cli.py:794"
     ],
     "reason": "",
     "status": "unverified"
@@ -2220,6 +2605,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "a7b14d5cb87e89d1": {
+    "finding": {
+      "claim": "La fonction `_coverage_doc` a été supprimée, ce qui rend la fonction `cmd_report` incapable de calculer la couverture des audits et d'afficher les statistiques de couverture.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 188,
+          "line_start": 188,
+          "path": "tools/gsllm/gsllm/cli.py",
+          "quote": "            \"decision\": decision, \"cost_violations\": violations}"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer la commande `gsllm report` ou similaire qui dépend de `cmd_report`.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/gsllm/cli.py:253",
+      "citation introuvable : tools/gsllm/gsllm/cli.py:255"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "a81e3073b21b38aa": {
     "finding": {
       "claim": "La question longue est renvoyée jusqu'à trois fois dans la boucle de réparation SQL, amplifiant le risque de dépassement de quota.",
@@ -2298,6 +2711,34 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "b4bc66566cc51ee3": {
+    "finding": {
+      "claim": "La fonction `_coverage_doc` a été supprimée, ce qui rend la fonction `cmd_report` incapable de calculer la couverture des audits et d'afficher les statistiques de couverture.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 188,
+          "line_start": 188,
+          "path": "tools/gsllm/gsllm/cli.py",
+          "quote": "            \"decision\": decision, \"cost_violations\": violations}"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer la commande `gsllm report` ou similaire qui dépend de `cmd_report`.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/gsllm/cli.py:253",
+      "citation introuvable : tools/gsllm/gsllm/cli.py:255"
     ],
     "reason": "",
     "status": "unverified"
@@ -2382,6 +2823,64 @@
     ],
     "notes": [
       "verdict du contestataire illisible"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "b6a7e9e96ae61424": {
+    "finding": {
+      "claim": "La fonction `triage_candidates` a été supprimée, ce qui empêche le système de déterminer automatiquement les issues nécessitant un triage, rendant le système de triage inopérant.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 17,
+          "line_start": 15,
+          "path": "tools/gsllm/gsllm/runtime.py",
+          "quote": "entries lose ``notes``/``finding``; at most MAX_JUDGED judged entries (oldest dropped); then entries\nare evicted, oldest UNDECIDED first, then oldest judged, until the serialised size (same json.dumps\noptions as save_state) is <= FINDINGS_BUDGET (4 MiB, under state.MAX_BYTES).\n-: - auto-triage candi"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer le job `triage_issue` ou vérifier la logique de sélection des candidats dans le code appelant cette fonction.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/gsllm/runtime.py:15",
+      "citation introuvable : tools/gsllm/gsllm/runtime.py:31",
+      "citation introuvable : tools/gsllm/gsllm/runtime.py:48",
+      "citation introuvable : tools/gsllm/gsllm/runtime.py:241"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "b7d1f0dbca5873ab": {
+    "finding": {
+      "claim": "La fonction `rotation` est supprimée du code source, mais elle est toujours appelée par la méthode `run` de la classe `Tick` (ligne 491). Cela provoquera une erreur `NameError` à l'exécution.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 491,
+          "line_start": 491,
+          "path": "tools/gsllm/gsllm/jobs.py",
+          "quote": "for j in rotation(self.coverage, self.themes, self.modules, self.clock(), n, self.min_age):"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter le code après avoir appliqué le diff.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "citation introuvable : tools/gsllm/gsllm/jobs.py:491",
+      "citation introuvable : tools/gsllm/gsllm/jobs.py:228"
     ],
     "reason": "",
     "status": "unverified"
@@ -2493,6 +2992,33 @@
     "models": [],
     "notes": [
       "aucune preuve dans le code que l'issue soit périmée"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "bba78ca8face3bea": {
+    "finding": {
+      "claim": "Le correctif pour l'encodage de l'en-tête HTTP X-Skipped-Layers dans 'core/app/dataexport/map_gpkg.py' a été appliqué sur les cas d'erreur 'unsupported' et 'unavailable', mais a été omis pour le cas 'unsupported' situé dans la branche de condition 'if info is None or info.geometry_column is None'.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 152,
+          "line_start": 149,
+          "path": "core/app/dataexport/map_gpkg.py",
+          "quote": "149:             skipped.append(f\"{layer.id}:unsupported\")\n150:             continue"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Déclencher une exportation avec une couche dont l'identifiant contient des caractères non-ASCII et dont la géométrie est manquante ou invalide.",
+      "severity": "high"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : core/app/dataexport/map_gpkg.py:149"
     ],
     "reason": "",
     "status": "unverified"
@@ -3374,6 +3900,33 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "f24ed7d5f513a4c5": {
+    "finding": {
+      "claim": "La méthode `__init__` de la classe `Tick` a été modifiée pour supprimer les arguments `coverage`, `modules`, `themes` et `idle_jobs`. Cela nécessite une mise à jour de tous les appels à son constructeur dans le codebase.",
+      "confidence": 1.0,
+      "evidence": [
+        {
+          "line_end": 458,
+          "line_start": 454,
+          "path": "tools/gsllm/gsllm/jobs.py",
+          "quote": "def __init__(self, *, queue: Queue, is_runnable, max_seconds: float,\n                 max_jobs: int, clock=time.time, runners: dict | None = None, ctx: JobContext | None = None,\n                 checkpoint: Callable[[], None] | None = None,\n                 wait: Callable[[float], None] | None = Non"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Rechercher les appels à `Tick(...)` dans le codebase.",
+      "severity": "medium"
+    },
+    "first_seen": 1798594345.2805197,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "contestataire indisponible (bloqué ou épuisé)"
     ],
     "reason": "",
     "status": "unverified"
