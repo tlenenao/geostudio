@@ -57,7 +57,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     await page.keyboard.press("Tab");
     await page.keyboard.type("identifiant-inconnu");
     await page.keyboard.press("Tab");
-    expect(await focusDesc(page)).toContain("Anonymiser ce compte");
+    await expect.poll(() => focusDesc(page)).toContain("Anonymiser ce compte");
     await page.keyboard.press("Enter");
     await page
       .getByRole("alertdialog")

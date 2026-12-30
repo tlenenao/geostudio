@@ -27,7 +27,7 @@ test.describe("dialogues, menus et popovers (creator)", () => {
     }
     await s.page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    expect(await focusDesc(s.page)).toContain("Nouveau");
+    await expect.poll(() => focusDesc(s.page)).toContain("Nouveau");
   });
 
   test("palette de commandes : Ctrl+K met le focus sur le champ, Échap ferme", async () => {
@@ -102,7 +102,8 @@ test.describe("dialogues, menus et popovers (creator)", () => {
     await expect(s.page.getByRole("alertdialog")).toBeVisible();
     await s.page.keyboard.press("Escape");
     await expect(s.page.getByRole("alertdialog")).toBeHidden();
-    expect(await focusDesc(s.page)).not.toBe("body");
+    // Radix rend le focus dans un setTimeout après la fermeture : attendre, ne pas lire une fois.
+    await expect.poll(() => focusDesc(s.page)).not.toBe("body");
   });
 
   test("t01-012 : la confirmation destructive est un alertdialog décrit", async () => {
@@ -155,7 +156,7 @@ test.describe("SQL Lab (analyst)", () => {
       await s.page.keyboard.press("Tab");
       await s.page.keyboard.press("Escape");
       await s.page.keyboard.press("Tab");
-      expect(await focusDesc(s.page)).toContain("Exécuter");
+      await expect.poll(() => focusDesc(s.page)).toContain("Exécuter");
     } finally {
       await s.ctx.close();
     }

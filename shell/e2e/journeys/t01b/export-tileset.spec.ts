@@ -48,7 +48,7 @@ test.describe("t01b export d'app (appexport allumé)", () => {
     await expect(
       page.getByRole("status").filter({ hasText: /Export en cours|État de l'export/ }),
     ).toBeVisible();
-    expect(await focusDesc(page)).not.toBe("body");
+    await expect.poll(() => focusDesc(page)).not.toBe("body");
     await ctx.close();
   });
 });
