@@ -9147,3 +9147,16 @@ Spec `docs/superpowers/specs/2026-12-25-analyse-spatiale-carte-design.md`, plan
   filtre visant l'analyse elle-même est ignoré ; pas de calcul dans une app exportée.
 - **Non couvert en E2E** : le visiteur anonyme (l'authentification simulée fournit toujours un jeton), testé en unitaire.
 - **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
+
+## 2026-12-30 — gsllm : relire, examiner, contre-expertiser
+
+Spec `docs/superpowers/specs/2026-12-30-gsllm-relecture-examen-design.md`, plan
+`docs/superpowers/plans/2026-12-30-gsllm-relecture-examen.md`, sur `dev` sans PR (demande de Tanguy).
+
+- **Livré** : retrait de la rotation d'audits et du triage automatique ; compte rendu dans le résumé du job ; examen de
+  30 cas ; contre-expertise des issues `[Audit]` ; veille quotidienne des catalogues.
+- **Écarts assumés** : `--bot-login` reste accepté sans effet et `themes.toml` ne sert plus qu'aux audits demandés à la
+  main ; les anciennes clés `module|thème` et `triage|N` restent dans l'état, sans effet.
+- **Limites** : l'examen avance de 5 cas par passage et par modèle, donc plusieurs jours pour un modèle à petit quota ;
+  rien ne garantit qu'un modèle gratuit soit admis. Les cas sont annotés par Claude, sans second relecteur.
+- **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.

@@ -112,12 +112,13 @@ class Panel:
     def __init__(self, router, ledger, env, read_file, call=_client.chat):
         self.router, self.ledger, self.env, self.read_file, self.call = router, ledger, env, read_file, call
         self.calls_made = 0
+        self.calls: list = []  # [route, step, outcome] of every attempt, for the report of the tick
         self.kept = 0  # chars of context really sent by the last _fit
         self.errors: list = []  # "route : kind detail" (detail already scrubbed by client.chat)
         self.aborted, self.abort_reason = False, None
 
     # -- metered call ----------------------------------------------------
-    def _ask(self, route, messages, need: Need) -> str:
+    def _ask(self, route, messages, need: Need, step: str = "sonde") -> str:
         """One metered call. Raises QuotaExceeded (no call made) or ProviderError (ledger updated)."""
         p, m = route.provider, route.model
         est_out = min(need.est_output, m.max_output)
@@ -129,9 +130,11 @@ class Panel:
             raise
         try:
             self.calls_made += 1
+            self.calls.append([route.key, step, "ok"])
             try:
                 got = self.call(p, m, self.env, messages, max_tokens=est_out, json_mode=True)
             except ProviderError as e:
+                self.calls[-1][2] = e.kind
                 self._block(route, e)
                 if e.kind not in REFUSED:  # the provider may have spent it: charge it, never assume it was free
                     self.ledger.settle(token, {"rpm": 1, "rpd": 1, "tpm": tokens, "tpd": tokens})
@@ -160,6 +163,7 @@ class Panel:
 
     def _unusable(self, route, text: str) -> None:
         """The answer came but cannot be read: a failure in a row, without a pause before the format retry."""
+        self.calls[-1][2] = "illisible"
         self.ledger.block(route.key, self.router.clock(), "format", failed=True)
         self.router.record(route, ok=False)
         self.errors.append(f"{route.key} : réponse illisible ({len(text)} car.) {text[:100]!r} … {text[-100:]!r}")
@@ -202,7 +206,7 @@ class Panel:
         while route is not None and attempts < 2:
             attempts += 1
             try:
-                text = self._ask(route, messages, need)
+                text = self._ask(route, messages, need, "relecture")
             except (ProviderError, QuotaExceeded):
                 self.abort_reason = "provider"
                 if fallback_used:
@@ -286,7 +290,7 @@ class Panel:
         text, fallback_used = None, False
         while text is None:
             try:
-                text = self._ask(challenger, messages, need)
+                text = self._ask(challenger, messages, need, "contestation")
             except (ProviderError, QuotaExceeded):
                 nxt = None if fallback_used else self.router.pick(need, exclude_families=exclude)
                 fallback_used = True

@@ -71,10 +71,10 @@ de la frontière d'écriture dans `core/tests/test_supply_chain_guards.py` (14),
 Risques résiduels explicites :
 
 - le job `challenge` lit le ledger partagé au départ mais n'y écrit pas : le tick ne voit sa dépense que par un 429 ;
-- les audits et triages laissent la moitié du quota quotidien aux revues, sauf dans les deux dernières heures avant la
+- l'examen et la contre-expertise laissent la moitié du quota quotidien aux revues, sauf dans les deux dernières heures avant la
   remise à zéro ; un appel en échec est compté, sauf refus (clé, 429, modèle retiré) ; trois échecs d'affilée d'une
   route la limitent à un essai par jour ; les constats d'un même job sont contestés en un seul appel ;
-- `gsllm-tick` relit les commits de `dev` au fil de l'eau (`review.py`), avant les audits, une plage à la fois ; le job
+- `gsllm-tick` relit les commits de `dev` au fil de l'eau (`review.py`), avant l'examen, une plage à la fois ; le job
   `challenge` d'une PR ne relit que les versions de fichiers qui manquent et affiche les constats déjà relevés ;
 - la relecture d'une PR peut rester partielle (un appel par minute et par modèle gratuit) : le résumé du job donne la part
   relue et les fichiers non relus, ou « REVUE NON FAITE » si aucun modèle n'a répondu ;
@@ -87,4 +87,16 @@ Risques résiduels explicites :
 ## Critère de clôture
 
 7 jours en mode `dry-run`, précision des constats ≥ 50 % jugée par Claude (reproduction), puis
-`GSLLM_PUBLISH=on` et passage du statut à « acceptée ».
+`GSLLM_PUBLISH=true` et passage du statut à « acceptée ».
+
+## Amendement du 2026-12-30 — relire, examiner, contre-expertiser
+
+Décision de Tanguy (« option B »), spec `docs/superpowers/specs/2026-12-30-gsllm-relecture-examen-design.md`.
+
+- **Plus d'audit de module ni de triage automatique** : les agents d'audit externes les font mieux. Les types de job
+  restent, à la demande seulement (`enqueue`).
+- **Examen** : un modèle n'est cru qu'après 24 bonnes réponses sur 30 cas annotés, dont 12 sur 15 de chaque côté.
+- **Contre-expertise** : un modèle admis tente de réfuter les issues d'audit sur `main` ; aucun avis n'est publié.
+- **Catalogues** : les modèles gratuits apparus ou disparus sont signalés, jamais activés tout seuls.
+- **Jamais** de lecture du dépôt privé des journaux d'agents : il contient des alertes de sécurité privées, et les
+  fournisseurs gratuits peuvent conserver les prompts.

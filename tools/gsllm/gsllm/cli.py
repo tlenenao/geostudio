@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
 import re
 import subprocess
@@ -34,16 +33,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import client, review
-from .jobs import JOB_TYPES, REVIEW_PRIORITY, Job, JobContext, Queue, Tick, change_lots, git_range_resolves, load_rules, record_feedback, routable
+from . import client, exam, journal, review, watch
+from .jobs import BACKGROUND_FLOOR, JOB_TYPES, REVIEW_PRIORITY, Job, JobContext, Queue, Tick, change_lots, git_range_resolves, load_rules, record_feedback, routable
 from .ledger import Ledger, QuotaExceeded
 from .manifest import ManifestError, load_providers
 from .panel import Panel
 from .publish import (_REPO, MODES, SHA, apply_plan, count_published_today, existing_fingerprints_from,
                       plan_publication, verdict_to_record)
 from .router import Need, Route, Router
-from .runtime import (MAX_TRIAGE_PER_TICK, PUBLISHABLE, Repo, catalog_items, clean, compact_findings, load_inputs,
-                      looks_free, merge_findings, normalize_item, triage_candidates, write_json)
+from .runtime import (PUBLISHABLE, Repo, catalog_items, clean, compact_findings, load_inputs,
+                      looks_free, merge_findings, normalize_item, write_json)
 from .sanitize import defang, redact
 from .state import StateError, load_state, save_state
 
@@ -186,18 +185,7 @@ def _report_doc(st: dict, providers: dict, now: float) -> dict:
                 if len(judged) < MIN_JUDGED else "publish" if accepted / len(judged) >= MIN_ACCEPT_RATE
                 else "adjust_panel")
     return {"observed_days": days, "calls": calls, "judged": len(judged), "accepted": accepted, "accept_rate": rate,
-            "decision": decision, "cost_violations": violations, "coverage": _coverage_doc(st.get("coverage.json"))}
-
-
-def _coverage_doc(coverage) -> dict:
-    """G04: audited (module, theme) pairs of the closed catalogue; off-catalogue keys and triage are ignored."""
-    rules, cov = load_rules(), coverage if isinstance(coverage, dict) else {}
-    modules = {}
-    for m in rules.modules:
-        seen = [v for t in rules.themes if type(v := cov.get(f"{m}|{t}")) in (int, float) and math.isfinite(v)]
-        modules[m] = {"audited": len(seen), "last": max(seen, default=None)}
-    return {"pairs": len(rules.modules) * len(rules.themes), "themes": len(rules.themes),
-            "audited": sum(r["audited"] for r in modules.values()), "modules": modules}
+            "decision": decision, "cost_violations": violations}
 
 
 def cmd_report(c: Ctx) -> int:
@@ -210,9 +198,11 @@ def cmd_report(c: Ctx) -> int:
         c.say(*(clean(f"{pid} : {r['ok']} ok / {r['fail']} échec") for pid, r in sorted(doc["calls"].items())))
         c.say(f"constats acceptés : {doc['accepted']}/{doc['judged']}" + ("" if rate is None else f" ({rate:.0%})"))
         c.say(f"décision : {_DECISIONS[doc['decision']]}")
-        cov = doc["coverage"]
-        c.say(f"couverture : {cov['audited']}/{cov['pairs']} paires module × thème auditées ; jamais : "
-              + (", ".join(m for m, r in cov["modules"].items() if not r["audited"]) or "aucun module"))
+        coverage, cases = _state(c).get("coverage.json", {}), exam.load_cases()
+        c.say("examen des modèles :", *(clean(f"  {k} : {state}, {seen} cas passés, {good} bonnes réponses "
+                                              f"({true} vrais défauts, {false} fausses alertes)")
+                                        for k, seen, good, true, false, state in journal.exam_rows(coverage, cases)))
+        c.say("contre-expertise :", *(clean(ln) for ln in journal.refutations(coverage)))
         c.say("coût zéro : " + ("toutes les routes appelées sont derrière une porte économique" if not violations
                                 else "VIOLATION, fournisseur(s) sans porte économique : " + clean(", ".join(violations))))
     return 1 if violations else 0
@@ -263,11 +253,9 @@ def cmd_dashboard(c: Ctx) -> int:
                                   if not rep["cost_violations"] else
                                   "VIOLATION, " + _cell(", ".join(rep["cost_violations"]))),
               f"- file : {len(jobs) if isinstance(jobs, list) else 0} job(s)"]
-    cov = rep["coverage"]
-    lines += ["", "## Couverture des audits", "",
-              f"{cov['audited']}/{cov['pairs']} paires module × thème auditées au moins une fois.", "",
-              "| Module | Thèmes audités | Dernier audit |", "|---|---|---|"]
-    lines += [f"| {m} | {r['audited']}/{cov['themes']} | {_day(r['last'])} |" for m, r in cov["modules"].items()]
+    lines += ["", "## Examen des modèles", "",
+              f"Un modèle est admis à partir de {exam.PASS} bonnes réponses, dont {exam.PASS_SIDE} de chaque côté.", "",
+              *journal.exam_table(st.get("coverage.json") or {}, exam.load_cases(), _cell)]
     store = {fp: e for fp, e in (st.get("findings.json") or {}).items() if isinstance(e, dict) and _FP.match(fp)}
     kept = [(fp, e) for fp, e in store.items() if not _is_triage(e)]
     counts: dict[str, int] = {}
@@ -463,32 +451,34 @@ def cmd_tick(c: Ctx) -> int:
     verdicts_out = Path(c.args.verdicts_out) if c.args.verdicts_out else out / "verdicts" / "verdicts.json"
     panel = Panel(router, ledger, c.env, repo.read_file)
     ctx = JobContext(panel, repo.read_file, repo.diff_files, repo.read_at, repo.git_log, issues.get, repo.module_files)
+    trace = journal.Trace(panel, {k: t.run for k, t in JOB_TYPES.items()})
+    cases, contested, catalogs, broken = exam.load_cases(), None, [], []
+    start = c.clock()
 
     def checkpoint() -> None:
         _save(c, out, {"ledger.json": ledger.to_state(), "queue.json": queue.to_state()})
-    tick, added, added_lots = None, 0, 0
+    tick, added_lots = None, 0
     try:
         if c.args.no_rotation:
             repo.already = coverage
         else:
             added_lots = review.enqueue(repo, queue, coverage, float(c.clock()))
-        queued = {j["id"] for j in queue.to_state()["jobs"]}
-        for n in triage_candidates(issues, coverage, bot_login=c.args.bot_login, now=c.clock()):
-            if added >= MAX_TRIAGE_PER_TICK:
-                break
-            if f"triage:{n}" in queued:
-                continue
-            try:
-                queue.push(Job(f"triage:{n}", "triage_issue", {"number": n}, 20, float(c.clock())))
-                added += 1
-            except ValueError:
-                continue
-        tick = Tick(queue=queue, coverage=coverage, modules=() if c.args.no_rotation else rules.modules,
-                    themes=rules.themes, is_runnable=routable(router), max_seconds=c.args.max_seconds,
+        tick = Tick(queue=queue, is_runnable=routable(router), max_seconds=c.args.max_seconds,
                     max_jobs=c.args.max_jobs, clock=c.clock, ctx=ctx, checkpoint=checkpoint,
-                    idle_jobs=c.args.idle_jobs, min_age=c.args.rotation_min_age_hours * 3600,
-                    wait=c.sleep)
+                    runners=trace.runners, wait=c.sleep)
         tick.run()
+        if not c.args.no_rotation:  # after the reviews, with what the day can spare
+            router.floor = BACKGROUND_FLOOR
+
+            def out_of_time() -> bool:
+                return c.clock() - start >= c.args.max_seconds
+            try:
+                catalogs = watch.look(router, coverage, float(c.clock()))
+                if not out_of_time():
+                    contested = exam.refute(panel, repo, coverage, issues, cases, c.clock, review.BASE)
+                exam.sit(panel, coverage, cases, c.clock, out_of_time)
+            except Exception as e:  # noqa: BLE001 - reported below; it must never hide the reviews already done
+                broken.append(f"examen ou veille interrompu : erreur interne ({type(e).__name__})")
     finally:  # crash or Ctrl-C: spent quota, queue, perf, coverage, finished verdicts and findings are kept
         verdicts = tick.report.verdicts if tick is not None else []
         try:
@@ -505,9 +495,21 @@ def cmd_tick(c: Ctx) -> int:
     report = tick.report
     secrets = [v for k, v in c.env.items() if _SENSITIVE.search(k)]
     c.say(f"tick : {report.jobs_run} job(s), arrêt={report.stopped}, {len(report.verdicts)} verdict(s) dont "
-          f"{len(publishable)} publiable(s), {added} triage(s) mis en file, {panel.calls_made} appel(s), file={len(queue)}")
-    c.say(*(f"échec fournisseur : {clean(redact(e, secrets))}" for e in panel.errors))
+          f"{len(publishable)} publiable(s), {panel.calls_made} appel(s), file={len(queue)}")
     rng = c.env.get("GSLLM_RANGE") or ""
+    head = repo.commit("HEAD")
+    if c.args.no_rotation:
+        target = f"changement {rng}, jusqu'au commit {repo.commit(rng.split('..')[-1]) or 'inconnu'}" if rng else f"commit {head}"
+    else:
+        target = f"branche {repo.branch() or 'inconnue'}, commit {head}"
+    when = datetime.fromtimestamp(c.clock(), timezone.utc)
+    lines = journal.render(title=f"gsllm, passage du {when:%Y-%m-%d %H:%M} UTC", repo=repo, target=target, trace=trace,
+                           queue=queue, router=router, coverage=coverage, cases=cases, contested=contested,
+                           catalogs=catalogs, extra_errors=broken, secrets=secrets, background=not c.args.no_rotation)
+    c.say(*lines)
+    if summary := c.env.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n\n")
     if not c.args.no_rotation:
         left = sum(j["type"] == "challenge_change" for j in queue.to_state()["jobs"])
         read = sum(j.type == "challenge_change" for j in report.done)
@@ -669,13 +671,6 @@ def _positive(v: str, floor: int = 1) -> int:
     return n
 
 
-def _non_negative(v: str) -> float:
-    n = float(v)
-    if not math.isfinite(n) or n < 0:
-        raise argparse.ArgumentTypeError("nombre fini >= 0 attendu")
-    return n
-
-
 def _parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="gsllm", parents=[_common(True)])
     sub = root.add_subparsers(dest="command", required=True)
@@ -702,15 +697,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="répertoire de sortie de l'état (défaut : --state)")
     p.add_argument("--verdicts-out", help="fichier des verdicts publiables (défaut : <out>/verdicts/verdicts.json, "
                    "sous-répertoire jamais vu par validate-tree : persist ne copie que les STATE_FILES)")
-    p.add_argument("--bot-login", default="app/github-actions", help="auteur des issues du bot, jamais trié")
+    p.add_argument("--bot-login", default="app/github-actions", help="sans effet, gardé pour le workflow")
     p.add_argument("--max-seconds", type=_positive, default=1500)
     p.add_argument("--max-jobs", type=_positive, default=12)
-    p.add_argument("--idle-jobs", type=lambda v: _positive(v, 0), default=2,
-                   help="file vide : au plus N audits de rotation par tick (cadence adaptative)")
-    p.add_argument("--rotation-min-age-hours", type=_non_negative, default=24.0,
-                   help="un couple module|thème audité depuis moins de N heures n'est pas réaudité")
     p.add_argument("--no-rotation", action="store_true",
-                   help="aucun audit de rotation : seuls les jobs en file tournent (revue de PR)")
+                   help="seuls les jobs en file tournent : ni fil de dev, ni examen, ni veille (revue de PR)")
     fnd = sub.add_parser("findings").add_subparsers(dest="sub", required=True)
     p = add(fnd, "list", cmd_findings_list)
     p.add_argument("--status")

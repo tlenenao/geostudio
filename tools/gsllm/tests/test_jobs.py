@@ -7,7 +7,7 @@ from pathlib import Path
 from gsllm.client import Completion
 from gsllm.findings import Evidence, Finding, fingerprint
 from gsllm.jobs import (JOB_TYPES, LOT_CAP, Job, JobAborted, JobContext, Queue, Rules, Tick, change_lots,
-                        git_range_resolves, load_rules, number_diff, pitfalls_grid, record_feedback, rotation, routable)
+                        git_range_resolves, load_rules, number_diff, pitfalls_grid, record_feedback, routable)
 from gsllm.ledger import Ledger
 from gsllm.manifest import load_providers
 from gsllm.panel import Panel, Verdict
@@ -197,24 +197,6 @@ class GitTests(unittest.TestCase):
             self.assertFalse(git_range_resolves(root, "no-such-ref-zz..HEAD"))
 
 
-class RotationTests(unittest.TestCase):
-    def test_never_audited_first_then_oldest(self):
-        coverage = {"core|bug": 100.0, "shell|bug": 50.0}
-        jobs = rotation(coverage, ["bug"], ["core", "shell", "sdk"], now=200.0, n=2)
-        self.assertEqual([j.params["module"] for j in jobs], ["sdk", "shell"])
-        self.assertTrue(all(j.priority == 10 for j in jobs))
-
-    def test_ignores_bad_coverage_values_and_n_zero(self):
-        self.assertEqual(rotation({}, ["bug"], ["core"], now=1.0, n=0), [])
-        jobs = rotation({"core|bug": "x"}, ["bug"], ["core", "sdk"], now=5.0, n=1)
-        self.assertEqual(jobs[0].params["module"], "core")
-
-    def test_pairs_audited_within_min_age_are_skipped(self):
-        coverage = {"core|bug": 100.0, "shell|bug": 50.0}
-        jobs = rotation(coverage, ["bug"], ["core", "shell", "sdk"], now=200.0, n=3, min_age=120.0)
-        self.assertEqual([j.params["module"] for j in jobs], ["sdk", "shell"])
-
-
 class FakePanel:
     def __init__(self, out=(), aborted=False, reason=None):
         self.out, self.aborted_next, self.reason, self.calls = list(out), aborted, reason, []
@@ -381,44 +363,24 @@ class RunnerTests(unittest.TestCase):
 
 
 class TickTests(unittest.TestCase):
-    def make_tick(self, verdicts, runnable=True, runner=None, step=10):
+    def make_tick(self, verdicts, runnable=True, runner=None, step=10, modules=("core",)):
         now = itertools.count(0, step)
         calls = []
 
         def default(job, ctx):
             calls.append(job.id)
             return verdicts
-        tick = Tick(runners={"audit_module": runner or default}, queue=Queue({}, RULES), coverage={},
-                    modules=["core"], themes=["bug"], clock=lambda: next(now),
+        tick = Tick(runners={"audit_module": runner or default}, queue=Queue({}, RULES), clock=lambda: next(now),
                     is_runnable=lambda j: runnable, max_seconds=100, max_jobs=3)
+        for m in modules:
+            tick.queue.push(audit(f"audit:{m}", module=m))
         return tick, calls
 
-    def test_empty_queue_is_refilled_by_rotation(self):
+    def test_runs_the_queue_then_stops_and_nothing_refills_it(self):
         tick, calls = self.make_tick(["v"])
         report = tick.run()
-        self.assertEqual(report.jobs_run, 1)
-        self.assertEqual(report.verdicts, ["v"])
-        self.assertEqual(report.stopped, "queue-empty")
-        self.assertGreater(tick.coverage["core|bug"], 0)
-
-    def test_idle_refill_is_capped_by_idle_jobs(self):
-        tick, calls = self.make_tick(["v"])
-        tick.modules, tick.idle_jobs = ["a", "b", "c", "d", "e"], 1
-        report = tick.run()
-        self.assertEqual((len(calls), report.stopped), (1, "queue-empty"))
-
-    def test_idle_cap_never_limits_queued_jobs(self):
-        tick, calls = self.make_tick(["v"])
-        tick.idle_jobs = 0
-        tick.queue.push(audit("q1", 90, 1.0, module="sdk"))
-        tick.queue.push(audit("q2", 80, 2.0, module="shell"))
-        tick.run()
-        self.assertEqual(calls, ["q1", "q2"])
-
-    def test_recently_covered_rotation_makes_no_call(self):
-        tick, calls = self.make_tick(["v"])
-        tick.coverage, tick.min_age = {"core|bug": 0.0}, 1000.0
-        self.assertEqual((tick.run().stopped, calls), ("queue-empty", []))
+        self.assertEqual((report.jobs_run, report.verdicts, report.stopped), (1, ["v"], "queue-empty"))
+        self.assertEqual((tick.run().stopped, calls), ("queue-empty", ["audit:core"]))
 
     def test_stops_when_nothing_is_routable(self):
         tick, calls = self.make_tick([], runnable=False)
@@ -427,24 +389,14 @@ class TickTests(unittest.TestCase):
         self.assertEqual(len(tick.queue.to_state()["jobs"]), 1)  # kept for the next tick
 
     def test_stops_at_max_jobs(self):
-        tick, calls = self.make_tick(["v"])
-        tick.modules = ["a", "b", "c", "d", "e"]
+        tick, calls = self.make_tick(["v"], modules="abcde")
         self.assertEqual(tick.run().stopped, "max-jobs")
         self.assertEqual(len(calls), 3)
 
     def test_stops_on_time(self):
-        tick, calls = self.make_tick(["v"], step=40)
-        tick.modules = ["a", "b", "c", "d", "e"]
+        tick, calls = self.make_tick(["v"], step=40, modules="abcde")
         self.assertEqual(tick.run().stopped, "time")
         self.assertLess(len(calls), 3)
-
-    def test_explicit_jobs_run_before_rotation_and_no_refill_while_queue_not_empty(self):
-        tick, calls = self.make_tick(["v"])
-        tick.queue.push(audit("explicit", 90, 1.0, module="sdk"))
-        tick.max_jobs = 1
-        tick.run()
-        self.assertEqual(calls, ["explicit"])
-        self.assertEqual(tick.queue.to_state()["jobs"], [])
 
     def test_a_review_waits_for_the_minute_quota_then_gives_up(self):
         for free_after, ran, waits in ((2, ["c"], 2), (99, [], 5)):
@@ -456,8 +408,8 @@ class TickTests(unittest.TestCase):
                         raise JobAborted("no-route")
                     calls.append(job.id)
                     return []
-                tick, _ = self.make_tick([], runner=runner, step=0)
-                tick.modules, tick.wait = [], slept.append
+                tick, _ = self.make_tick([], runner=runner, step=0, modules=())
+                tick.wait = slept.append
                 if by_route:
                     tick.is_runnable = lambda j: len(slept) >= free_after
                 tick.queue.push(audit("c", 90, 1.0))
@@ -465,19 +417,18 @@ class TickTests(unittest.TestCase):
                 self.assertEqual((calls, len(slept)), (ran, waits))
                 self.assertEqual(report.stopped, "queue-empty" if ran else "no-route")
 
-    def test_aborted_job_is_requeued_without_coverage_then_dropped(self):
+    def test_aborted_job_is_requeued_then_dropped(self):
         def runner(job, ctx):
             raise JobAborted("provider")
         tick, _ = self.make_tick([], runner=runner)
         for attempt in range(1, 4):
             report = tick.run()
             self.assertEqual(report.jobs_run, 0)
-            self.assertEqual(tick.coverage, {})
             state = tick.queue.to_state()
             if attempt < 3:
                 self.assertEqual([j["attempts"] for j in state["jobs"]], [attempt])
         self.assertEqual(state["jobs"], [])
-        self.assertEqual(state["dropped"][-1]["id"], "audit:core:bug")
+        self.assertEqual(state["dropped"][-1]["id"], "audit:core")
         self.assertIn("provider", state["dropped"][-1]["reason"])
 
     def test_aborted_job_is_not_retried_in_the_same_tick(self):
@@ -488,7 +439,7 @@ class TickTests(unittest.TestCase):
             raise JobAborted("format")
         tick, _ = self.make_tick([], runner=runner)
         self.assertEqual(tick.run().stopped, "no-route")
-        self.assertEqual(seen, ["audit:core:bug"])
+        self.assertEqual(seen, ["audit:core"])
 
     def test_no_route_abort_stops_the_tick(self):
         seen = []
@@ -496,8 +447,7 @@ class TickTests(unittest.TestCase):
         def runner(job, ctx):
             seen.append(job.id)
             raise JobAborted("no-route")
-        tick, _ = self.make_tick([], runner=runner)
-        tick.modules = ["a", "b", "c"]
+        tick, _ = self.make_tick([], runner=runner, modules="abc")
         self.assertEqual(tick.run().stopped, "no-route")
         self.assertEqual(len(seen), 1)
 
@@ -509,52 +459,29 @@ class TickTests(unittest.TestCase):
         state = tick.queue.to_state()
         self.assertEqual(state["jobs"], [])
         self.assertEqual(len(state["dropped"]), 1)
-        self.assertIn("core|bug", tick.coverage)  # nothing to audit there: the rotation moves on
 
     def test_runner_exception_drops_job_without_its_message_and_continues(self):
         seen = []
 
         def runner(job, ctx):
             seen.append(job.id)
-            if job.id == "audit:a:bug":
+            if job.id == "audit:a":
                 raise RuntimeError("sk-SECRET-in-message")
             return ["v"]
-        tick, _ = self.make_tick([], runner=runner)
-        tick.modules = ["a", "b"]
+        tick, _ = self.make_tick([], runner=runner, modules="ab")
         report = tick.run()
-        self.assertEqual(seen, ["audit:a:bug", "audit:b:bug"])
+        self.assertEqual(seen, ["audit:a", "audit:b"])
         self.assertEqual(report.verdicts, ["v"])
         (dropped,) = tick.queue.to_state()["dropped"]
         self.assertEqual(dropped["reason"], "erreur interne : RuntimeError")
         self.assertNotIn("SECRET", json.dumps(tick.queue.to_state()))
-        self.assertIn("a|bug", tick.coverage)  # poison: the rotation moves on, no replay next tick
-        tick2 = Tick(runners={"audit_module": runner}, queue=Queue(tick.queue.to_state(), RULES), coverage=tick.coverage,
-                     modules=["a", "b", "c"], themes=["bug"], clock=lambda: 10**6, is_runnable=lambda j: True,
-                     max_seconds=100, max_jobs=1)
-        seen.clear()
-        tick2.run()
-        self.assertEqual(seen, ["audit:c:bug"])  # never-audited work first, the poison is not replayed
 
     def test_checkpoint_is_called_after_each_job(self):
         marks = []
-        tick, _ = self.make_tick(["v"])
-        tick.modules = ["a", "b"]
+        tick, _ = self.make_tick(["v"], modules="ab")
         tick.checkpoint = lambda: marks.append(len(tick.queue))
         tick.run()
         self.assertEqual(len(marks), 2)
-
-    def test_triage_coverage_recorded_on_success_only(self):
-        def runner(job, ctx):
-            if job.params["number"] == 2:
-                raise JobAborted("provider")
-            return []
-        q = Queue({}, RULES)
-        for n in (1, 2):
-            q.push(Job(f"triage:{n}", "triage_issue", {"number": n}, 20, 1.0))
-        tick = Tick(runners={"triage_issue": runner}, queue=q, coverage={}, modules=[], themes=[],
-                    clock=lambda: 77.0, is_runnable=lambda j: True, max_seconds=100, max_jobs=5)
-        tick.run()
-        self.assertEqual(tick.coverage, {"triage|1": 77.0})
 
 
 class RoutableTests(unittest.TestCase):
@@ -617,13 +544,13 @@ class RealManifestTests(unittest.TestCase):
         self.assertTrue(check(Job("c", "challenge_change", {"range": "a..b", "lot": 1}, 90, 1.0)))
 
     def test_tick_with_a_large_module_makes_calls(self):
-        tick = Tick(queue=Queue({}, load_rules()), coverage={}, modules=["core"], themes=["correctness"],
-                    is_runnable=routable(self.router), max_seconds=100, max_jobs=2, clock=lambda: self.now,
+        queue = Queue({}, load_rules())
+        queue.push(Job("a", "audit_module", {"module": "core", "theme": "correctness"}, 90, 1.0))
+        tick = Tick(queue=queue, is_runnable=routable(self.router), max_seconds=100, max_jobs=2, clock=lambda: self.now,
                     ctx=self.ctx)
         report = tick.run()
         self.assertEqual((report.jobs_run, report.stopped), (1, "queue-empty"))
         self.assert_fits()
-        self.assertIn("core|correctness", tick.coverage)
 
 
 class SkipTests(unittest.TestCase):
@@ -631,8 +558,7 @@ class SkipTests(unittest.TestCase):
         def runner(job, ctx):
             calls.append(job.id)
             return []
-        return Tick(runners={"audit_module": runner, "triage_issue": runner}, queue=queue, coverage={},
-                    modules=["core"], themes=["bug"], clock=itertools.count().__next__,
+        return Tick(runners={"audit_module": runner, "triage_issue": runner}, queue=queue, clock=itertools.count().__next__,
                     is_runnable=runnable, max_seconds=100, max_jobs=3)
 
     def test_never_runnable_job_is_dropped_after_six_ticks(self):
@@ -649,21 +575,13 @@ class SkipTests(unittest.TestCase):
         self.assertEqual(q.to_state()["dropped"][-1]["id"], "t")
         self.assertIn("never routable", q.to_state()["dropped"][-1]["reason"])
 
-    def test_unrunnable_queue_still_gets_the_rotation_refill(self):
-        q = Queue({}, RULES)
-        q.push(Job("t", "triage_issue", {"number": 1}, 90, 1.0))
-        calls = []
-        report = self.tick(q, lambda j: j.type != "triage_issue", calls).run()
-        self.assertEqual(calls, ["audit:core:bug"])
-        self.assertEqual(report.stopped, "no-route")  # t is still there, not runnable
-
     def test_tried_this_tick_is_not_a_skip(self):
         q = Queue({}, RULES)
+        q.push(audit("a"))
 
         def runner(job, ctx):
             raise JobAborted("provider")
-        t = Tick(runners={"audit_module": runner}, queue=q, coverage={}, modules=["core"], themes=["bug"],
-                 clock=itertools.count().__next__, is_runnable=lambda j: True, max_seconds=100, max_jobs=3)
+        t = Tick(runners={"audit_module": runner}, queue=q, clock=itertools.count().__next__, is_runnable=lambda j: True, max_seconds=100, max_jobs=3)
         t.run()
         self.assertEqual(q.to_state()["jobs"][0]["skips"], 0)
 

@@ -15,8 +15,6 @@ Contracts:
   entries lose ``notes``/``finding``; at most MAX_JUDGED judged entries (oldest dropped); then entries
   are evicted, oldest UNDECIDED first, then oldest judged, until the serialised size (same json.dumps
   options as save_state) is <= FINDINGS_BUDGET (4 MiB, under state.MAX_BYTES).
-- auto-triage candidates: open issues (never PRs) not authored by the bot (publish.author_is), without the llm-finding /
-  needs-claude-triage labels, not triaged in the last TRIAGE_EVERY seconds (coverage ``triage|<n>``).
 """
 from __future__ import annotations
 
@@ -32,7 +30,7 @@ from typing import Callable
 
 from .findings import _safe_path
 from .jobs import GIT_TIMEOUT, _range_parts
-from .publish import LABELS, author_is, verdict_to_record
+from .publish import verdict_to_record
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_GIT_CHARS = 200000
@@ -50,8 +48,6 @@ MAX_JUDGED = 2000
 HUMAN = ("accepted", "rejected")
 PUBLISHABLE = ("confirmed", "single-family")
 JUDGED_KEYS = ("status", "models", "first_seen", "human", "reason")
-TRIAGE_EVERY = 14 * 86400
-MAX_TRIAGE_PER_TICK = 3
 
 
 def write_json(path: Path, obj) -> None:
@@ -155,6 +151,11 @@ class Repo:
         """Full sha of ``rev``, "" when it does not resolve."""
         return self._git(["rev-parse", "--verify", "--quiet", "--end-of-options", f"{rev}^{{commit}}"]).strip()
 
+    def branch(self) -> str:
+        """Checked out branch; CI checks out a commit of dev, hence the second look; "" otherwise."""
+        return (self._git(["branch", "--show-current"]) or self._git(
+            ["for-each-ref", "--contains", "HEAD", "--format=%(refname:lstrip=3)", "refs/remotes/origin/dev"])).strip()
+
     def merge_base(self, a, b) -> str:
         return self._git(["merge-base", "--end-of-options", a, b]).strip()
 
@@ -235,22 +236,6 @@ def load_inputs(path: Path | None) -> dict:
             item = normalize_item(it)
             if item is not None:
                 out.setdefault(item["number"], {**item, "kind": kind[:-1]})  # "issue" | "pull"
-    return out
-
-
-def triage_candidates(items: dict, coverage: dict, *, bot_login: str | None, now: float) -> list:
-    """Issue numbers worth a triage_issue job, newest first (see module docstring)."""
-    out = []
-    for n in sorted(items, reverse=True):
-        it, seen = items[n], coverage.get(f"triage|{n}")
-        if it.get("kind") != "issue" or str(it.get("state")).upper() != "OPEN":
-            continue
-        by_bot = bool(bot_login) and author_is({"login": it.get("author"), "is_bot": it.get("author_is_bot")}, bot_login)
-        if by_bot or set(it.get("labels") or ()) & set(LABELS):
-            continue
-        if type(seen) in (int, float) and now - seen < TRIAGE_EVERY:
-            continue
-        out.append(n)
     return out
 
 

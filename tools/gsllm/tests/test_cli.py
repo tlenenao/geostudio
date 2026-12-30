@@ -63,6 +63,10 @@ class CliCase(unittest.TestCase):
         self.prov, self.state = self.root / "providers", self.root / "state"
         self.prov.mkdir()
         self.state.mkdir()
+        for target, value in (("exam.load_cases", []), ("watch.look", [])):  # their own tests turn them back on
+            p = mock.patch(f"gsllm.{target}", return_value=value)
+            p.start()
+            self.addCleanup(p.stop)
 
     def make_repo(self):
         repo = self.root / "repo"
@@ -81,6 +85,12 @@ class CliCase(unittest.TestCase):
         code = main(base + list(argv), env=env if env is not None else {}, runner=runner or FakeRunner(),
                     stdout=out, stderr=err, clock=lambda: NOW, sleep=lambda s: None)
         return code, out.getvalue(), err.getvalue()
+
+    def audit(self, *modules):
+        """A human's explicit audits: the only way these jobs ever enter the queue."""
+        for m in modules or ("core",):
+            code, _, err = self.run_cli("enqueue", "audit_module", "--param", f"module={m}", "--param", "theme=correctness")
+            self.assertEqual(code, 0, err)
 
     def fake(self, script=()):
         fp = FakeProvider(list(script))
@@ -713,6 +723,9 @@ class TickTests(CliCase):
         manifest(self.prov, "a")
         out_dir, repo = self.root / "out", self.make_repo()
         shutil.rmtree(self.state)  # first run: no state directory at all
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        (repo / "core" / "a.py").write_text("value = 2\n")
+        git(repo, "commit", "-q", "-am", "x")
         code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(out_dir), "--max-jobs", "2",
                                       env={"UNRELATED": SECRET}, runner=subprocess.run)
         self.assertEqual(code, 0, err)
@@ -720,7 +733,7 @@ class TickTests(CliCase):
         self.assertEqual(json.loads((out_dir / "verdicts" / "verdicts.json").read_text()), [])
         self.assertEqual(set(load_state(out_dir)), {"ledger.json", "queue.json", "perf.json", "coverage.json", "findings.json"})
         self.assertNotIn(SECRET, out + err)
-        self.assertEqual(len(out.strip().splitlines()), 1)
+        self.assertIn("aucun modèle disponible (quota ou blocage), 1 tâche(s) en attente", out)
 
     def test_refuted_verdict_never_reaches_verdicts_json(self):
         repo = self.make_repo()
@@ -734,6 +747,7 @@ class TickTests(CliCase):
                                       "usage": usage})] * 2)
         manifest(self.prov, "a", a.base_url)
         manifest(self.prov, "b", b.base_url)
+        self.audit()
         out_dir = self.root / "out"
         code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(out_dir), "--max-jobs", "1",
                                       env={"A_KEY": SECRET, "B_KEY": SECRET}, runner=subprocess.run)
@@ -765,6 +779,7 @@ class TickTests(CliCase):
         def crashing(job, ctx):
             ctx.panel.run("t", "contexte", "correctness")
             raise KeyError("sk-leak")
+        self.audit()
         out_dir = self.root / "out"
         with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(crashing, {"module": "module", "theme": "theme"})}):
             code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(out_dir), "--max-jobs", "1",
@@ -776,43 +791,16 @@ class TickTests(CliCase):
         self.assertEqual(st["queue.json"]["dropped"][-1]["reason"], "erreur interne : KeyError")
         self.assertNotIn("sk-leak", json.dumps(st))
 
-    def tick_with_inputs(self, issues, pulls=(), coverage=None, state=None, bot_login="github-actions[bot]"):
-        manifest(self.prov, "a")  # no key: nothing routable, jobs stay queued
-        repo, out_dir = self.make_repo(), self.root / "out"
-        if coverage is not None:
-            save_state(self.state, {"coverage.json": coverage})
-        inputs = self.root / "inputs.json"
-        inputs.write_text(json.dumps({"issues": list(issues), "pulls": list(pulls)}))
-        code, out, err = self.run_cli("--checkout", str(repo), "tick", "--inputs", str(inputs), "--out", str(out_dir),
-                                      "--bot-login", bot_login, runner=subprocess.run,
-                                      *([] if state is None else ["--state", str(state)]))
+    def test_the_tick_never_queues_an_issue_nor_a_module(self):
+        manifest(self.prov, "a")
+        inputs, out_dir = self.root / "inputs.json", self.root / "out"
+        inputs.write_text(json.dumps({"pulls": [], "issues": [
+            {"number": 1, "title": "t" * 50, "body": "b" * 50, "labels": [], "author": {"login": "human"},
+             "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": "OPEN"}]}))
+        code, _, err = self.run_cli("--checkout", str(self.make_repo()), "tick", "--inputs", str(inputs),
+                                    "--out", str(out_dir), "--bot-login", "app/github-actions", runner=subprocess.run)
         self.assertEqual(code, 0, err)
-        return out_dir, [j for j in load_state(out_dir)["queue.json"]["jobs"] if j["type"] == "triage_issue"]
-
-    @staticmethod
-    def issue(n, login="human", state="OPEN", labels=()):
-        return {"number": n, "title": "t", "body": "b", "labels": [{"name": x} for x in labels],
-                "author": {"login": login}, "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": state}
-
-    def test_auto_triage_queues_only_open_human_uncovered_issues(self):
-        issues = [self.issue(1), self.issue(2, login="github-actions[bot]"), self.issue(3), self.issue(4, state="CLOSED"),
-                  self.issue(5, labels=("llm-finding",)), self.issue(7, labels=("needs-claude-triage",))]
-        out_dir, triage = self.tick_with_inputs(issues, pulls=[self.issue(6)],
-                                                coverage={"triage|3": NOW - 86400, "triage|1": NOW - 20 * 86400})
-        self.assertEqual([(j["id"], j["priority"], j["params"]) for j in triage], [("triage:1", 20, {"number": 1})])
-        _, again = self.tick_with_inputs(issues, state=out_dir)  # second tick from the saved state
-        self.assertEqual([j["id"] for j in again], ["triage:1"])
-
-    def test_auto_triage_skips_the_real_app_bot_but_not_a_forged_human(self):
-        bot = dict(self.issue(1), author={"id": "", "is_bot": True, "login": "app/github-actions", "name": ""})
-        human = dict(self.issue(2), author={"login": "github-actions", "is_bot": False})
-        forged = dict(self.issue(3), author={"login": "app/github-actions", "is_bot": False})
-        _, triage = self.tick_with_inputs([bot, human, forged], bot_login="app/github-actions")
-        self.assertEqual(sorted(j["id"] for j in triage), ["triage:2", "triage:3"])
-
-    def test_auto_triage_caps_three_per_tick(self):
-        _, triage = self.tick_with_inputs([self.issue(n) for n in range(10, 16)])
-        self.assertEqual(len(triage), 3)
+        self.assertEqual(load_state(out_dir)["queue.json"], {"jobs": [], "dropped": []})
 
     def test_no_rotation_runs_only_queued_jobs(self):
         repo = self.make_repo()
@@ -826,40 +814,16 @@ class TickTests(CliCase):
         self.assertIn("queue-empty", out)
         self.assertEqual(load_state(self.root / "out")["coverage.json"], {})
 
-    def idle_tick(self, coverage, *args):
-        repo, ran = self.make_repo(), []
-
-        def runner(job, ctx):
-            ran.append(job.id)
-            return []
-        save_state(self.state, {"coverage.json": coverage})
-        with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(runner, {"module": "module", "theme": "theme"})}), \
-                mock.patch("gsllm.cli.routable", return_value=lambda job: True):
-            code, _, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(self.root / "out"), *args,
-                                        env={}, runner=subprocess.run)
-        self.assertEqual(code, 0, err)
-        return ran
-
-    def test_idle_tick_runs_idle_jobs_not_max_jobs(self):
-        self.assertEqual(len(self.idle_tick({})), 2)  # --idle-jobs 2 by default, not --max-jobs 12
-        self.assertEqual(len(self.idle_tick({}, "--idle-jobs", "5")), 5)
-
-    def test_idle_tick_skips_pairs_audited_within_min_age(self):
-        rules = jobs.load_rules()
-        recent = {f"{m}|{t}": NOW - 3600 for m in rules.modules for t in rules.themes}
-        recent["core|security"] = NOW - 25 * 3600
-        self.assertEqual(self.idle_tick(recent), ["audit:core:security"])
-        self.assertEqual(len(self.idle_tick(recent, "--rotation-min-age-hours", "0")), 2)
-
     def test_interrupt_after_a_job_keeps_its_findings_and_verdicts(self):
         repo = self.make_repo()
         v = Verdict(finding(), fingerprint(finding()), "confirmed", ("a/a/m", "b/b/m"), ())
 
         def one_then_interrupt(job, ctx):
-            if job.id.startswith("audit:core:correctness"):
+            if job.params["module"] == "core":
                 return [v]
             raise KeyboardInterrupt
         manifest(self.prov, "a", models=["a/m"])
+        self.audit("core", "shell")
         out_dir = self.root / "out"
         with mock.patch.dict(jobs.JOB_TYPES, {"audit_module": jobs.JobType(one_then_interrupt,
                                                                           {"module": "module", "theme": "theme"})}), \
@@ -888,6 +852,7 @@ class TickTests(CliCase):
         fp = fingerprint(f)
         save_state(self.state, {"findings.json": {fp: {"status": "unverified", "models": [], "notes": [],
                                                       "first_seen": 5.0, "human": "rejected", "reason": "non"}}})
+        self.audit()
         out_dir = self.root / "out"
         inputs = self.root / "inputs.json"
         inputs.write_text(json.dumps({"issues": [], "pulls": []}))
@@ -901,8 +866,49 @@ class TickTests(CliCase):
         st = load_state(out_dir)
         self.assertEqual((st["findings.json"][fp]["human"], st["findings.json"][fp]["first_seen"]), ("rejected", 5.0))
         self.assertEqual(st["findings.json"][fp]["status"], "single-family")
-        self.assertIn("core|correctness", st["coverage.json"])
+        self.assertIn("audit demandé de core (correctness) — 1 constat(s) (relecture par a/a/m)", out)
         self.assertNotIn(SECRET, out + err + json.dumps(st))
+
+
+class JournalTests(CliCase):
+    """The account of a tick is readable by a human, and its untrusted parts are inert."""
+
+    def tick(self, answer, *, status=200, extra=None):
+        repo, summary = self.make_repo(), self.root / "summary.md"
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        (repo / "core" / "a.py").write_text("value = compute(9, 9)\n")
+        git(repo, "commit", "-q", "-am", "x")
+        server = self.fake([Response(status, {"choices": [{"message": {"content": answer}}], "usage": {}})] * 3)
+        manifest(self.prov, "a", server.base_url)
+        with mock.patch("gsllm.exam.sit", side_effect=extra):
+            code, out, err = self.run_cli("--checkout", str(repo), "tick", "--out", str(self.root / "out"),
+                                          env={"A_KEY": SECRET, "GITHUB_STEP_SUMMARY": str(summary)}, runner=subprocess.run)
+        self.assertEqual(code, 0, err)
+        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        return summary.read_text(), head
+
+    def test_it_names_the_version_the_files_the_model_and_the_neutralised_findings(self):
+        claim = "voir [ici](http://evil.example) @someone " + SECRET
+        text, head = self.tick(json.dumps({"findings": [{
+            "kind": "bug", "severity": "high", "claim": claim, "reproduction": "r", "confidence": 0.9,
+            "evidence": [{"path": "core/a.py", "line_start": 1, "line_end": 1, "quote": "value = compute(9, 9)"}]}]}))
+        self.assertRegex(text, rf"Code relu : branche \S+, commit {head}")
+        self.assertIn(f"Version de l'outil : {head}", text)
+        self.assertIn("lot 1 sur 1 : core/a.py — 1 constat(s) (relecture par a/a/m)", text)
+        self.assertIn("non contesté (une seule famille de modèles)", text)
+        for bad in ("http://evil", "@someone", SECRET):
+            self.assertNotIn(bad, text)
+
+    def test_it_says_what_failed_and_why(self):
+        text, _ = self.tick("bla")
+        self.assertIn("NON FAIT : réponse illisible du modèle", text)
+        self.assertIn("a/a/m, relecture : réponse illisible (2 fois)", text)
+
+    def test_a_crash_of_the_exam_is_reported_and_keeps_the_review(self):
+        text, _ = self.tick('{"findings": []}', extra=KeyError("sk-leak"))
+        self.assertIn("1 lot(s) relu(s)", text)
+        self.assertIn("examen ou veille interrompu : erreur interne (KeyError)", text)
+        self.assertNotIn("sk-leak", text)
 
 
 class EndToEndTests(CliCase):
@@ -932,6 +938,7 @@ class EndToEndTests(CliCase):
                    "author": bot, "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": "OPEN"}]
         pulls = [{"number": 3, "title": "pr", "body": "", "labels": [], "author": {"login": "alice"},
                   "createdAt": "2026-12-01T00:00:00Z", "comments": [], "state": "OPEN"}]
+        self.audit()
         d = self.root / "run"
         gh = FakeRunner({("gh", "issue", "list"): (0, json.dumps(issues)), ("gh", "pr", "list"): (0, json.dumps(pulls))})
         code, _, err = self.run_cli("collect", "--out", str(d), runner=gh)
@@ -941,9 +948,6 @@ class EndToEndTests(CliCase):
                                       env={"A_KEY": SECRET, "B_KEY": SECRET}, runner=subprocess.run)
         self.assertEqual(code, 0, err)
         st = load_state(d / "out")
-        queued = {j["id"] for j in st["queue.json"]["jobs"]}
-        self.assertTrue("triage|1" in st["coverage.json"] or "triage:1" in queued)  # human issue: triaged
-        self.assertFalse("triage|2" in st["coverage.json"] or "triage:2" in queued)  # bot issue: never
         verdicts = json.loads((d / "out" / "verdicts" / "verdicts.json").read_text())
         self.assertEqual([(v["finding"]["claim"], v["status"]) for v in verdicts], [("nouveau défaut", "confirmed")])
         self.assertEqual(st["findings.json"][judged_fp]["human"], "rejected")
@@ -1032,38 +1036,6 @@ class ReportTests(CliCase):
         self.assertEqual(code, 0, err)
         for needle in ("free : 1 ok / 0 échec", "10/20", "GSLLM_PUBLISH --body true", "coût zéro"):
             self.assertIn(needle, out)
-
-
-class CoverageTests(CliCase):
-    """G04: audit coverage measured over the closed module x theme catalogue."""
-
-    def setUp(self):
-        super().setUp()
-        rules = jobs.load_rules()
-        self.pairs = len(rules.modules) * len(rules.themes)
-        cov = {f"docs/adr|{t}": NOW - 86400 for t in rules.themes}
-        cov |= {"core/alembic|security": NOW, "triage|12": NOW, "ghost|security": NOW, "core|nope": NOW,
-                "core|tests": "hier"}
-        save_state(self.state, {"coverage.json": cov})
-
-    def test_report_measures_audited_pairs_per_module(self):
-        code, out, err = self.run_cli("report", "--json")
-        cov = json.loads(out)["coverage"]
-        self.assertEqual((cov["pairs"], cov["audited"]), (self.pairs, 7))  # triage, off-catalogue, non-numeric ignored
-        self.assertEqual(cov["modules"]["docs/adr"], {"audited": 6, "last": NOW - 86400})
-        self.assertEqual(cov["modules"]["core/alembic"], {"audited": 1, "last": NOW})
-        self.assertEqual(cov["modules"][".github/workflows"], {"audited": 0, "last": None})
-        self.assertEqual(cov["modules"]["core"]["audited"], 0)
-        code, out, err = self.run_cli("report")
-        self.assertIn(f"couverture : 7/{self.pairs}", out)
-
-    def test_dashboard_lists_coverage_per_module(self):
-        out = self.root / "t.md"
-        self.run_cli("dashboard", "--out", str(out))
-        page = out.read_text(encoding="utf-8")
-        self.assertIn(f"7/{self.pairs}", page)
-        self.assertIn("| docs/adr | 6/6 |", page)
-        self.assertIn("| .github/workflows | 0/6 | - |", page)
 
 
 class DashboardTests(CliCase):
