@@ -11,9 +11,9 @@
       "until": 1798790091.1966722
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
-      "fails": 5,
+      "fails": 6,
       "reason": "bad_response",
-      "until": 1798717625.0025754
+      "until": 1798820351.7148478
     }
   },
   "obs": {
@@ -63,38 +63,38 @@
     },
     "gemini/gemini-3.1-flash-lite": {
       "rpd": {
-        "start": 1798617600,
-        "used": 5
+        "start": 1798704000,
+        "used": 1
       },
       "rpm": {
-        "start": 1798703700,
+        "start": 1798733880,
         "used": 1
       },
       "tpd": {
-        "start": 1798617600,
-        "used": 13068
+        "start": 1798704000,
+        "used": 2519
       },
       "tpm": {
-        "start": 1798703700,
-        "used": 2579
+        "start": 1798733880,
+        "used": 2519
       }
     },
     "gemini/gemini-3.5-flash-lite": {
       "rpd": {
-        "start": 1798617600,
-        "used": 5
+        "start": 1798704000,
+        "used": 2
       },
       "rpm": {
-        "start": 1798703700,
+        "start": 1798733940,
         "used": 1
       },
       "tpd": {
-        "start": 1798617600,
-        "used": 14097
+        "start": 1798704000,
+        "used": 5168
       },
       "tpm": {
-        "start": 1798703700,
-        "used": 2688
+        "start": 1798733940,
+        "used": 2552
       }
     },
     "gemini/gemini-3.6-flash": {
@@ -171,19 +171,19 @@
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
       "rpd": {
-        "start": 1798588800,
+        "start": 1798675200,
         "used": 1
       },
       "rpm": {
-        "start": 1798631160,
+        "start": 1798733880,
         "used": 1
       },
       "tpd": {
-        "start": 1798588800,
+        "start": 1798675200,
         "used": 4196
       },
       "tpm": {
-        "start": 1798631160,
+        "start": 1798733880,
         "used": 4196
       }
     }

@@ -8,13 +8,13 @@
   "gemini/gemini-3.1-flash-lite": {
     "accepted": 0,
     "fail": 3,
-    "ok": 37,
+    "ok": 38,
     "rejected": 3
   },
   "gemini/gemini-3.5-flash-lite": {
     "accepted": 0,
     "fail": 3,
-    "ok": 38,
+    "ok": 40,
     "rejected": 0
   },
   "gemini/gemini-3.6-flash": {
@@ -43,7 +43,7 @@
   },
   "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
     "accepted": 0,
-    "fail": 11,
+    "fail": 12,
     "ok": 4,
     "rejected": 0
   }
