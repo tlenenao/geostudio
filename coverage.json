@@ -266,43 +266,68 @@
   "exam|70428959|gemini/gemini-3.1-flash-lite": {
     "answers": {
       "antimeridien-a": "upheld",
+      "antimeridien-b": "refuted",
+      "champ-inconnu": "refuted",
+      "changements-tronques": "upheld",
+      "comptage-inverse": "upheld",
+      "content-length-a": "refuted",
+      "course-runs": "refuted",
+      "deconnexion-a": "upheld",
+      "deconnexion-b": "refuted",
+      "docker-arg": "refuted",
+      "entete-couches-a": "upheld",
+      "entete-couches-b": "refuted",
+      "etiquettes-sld-a": "upheld",
+      "etiquettes-sld-b": "refuted",
+      "horloge-a": "refuted",
+      "horloge-b": "upheld",
+      "idempotence": "refuted",
+      "jeton-illisible": "refuted",
+      "jeton-negatif": "refuted",
+      "mesures-negatives": "refuted",
+      "pgpassword": "refuted",
+      "pk-uuid": "upheld",
+      "rotation-secret-b": "upheld",
+      "stac-datetime": "upheld",
+      "timeout-ignore": "upheld"
+    },
+    "at": 1798703760.2517524,
+    "tries": 0
+  },
+  "exam|70428959|gemini/gemini-3.5-flash-lite": {
+    "answers": {
+      "antimeridien-a": "upheld",
+      "antimeridien-b": "refuted",
       "champ-inconnu": "refuted",
       "comptage-inverse": "upheld",
       "content-length-a": "refuted",
       "course-runs": "refuted",
       "deconnexion-a": "upheld",
       "entete-couches-a": "upheld",
+      "entete-couches-b": "refuted",
       "etiquettes-sld-a": "upheld",
       "horloge-a": "refuted",
+      "horloge-b": "refuted",
       "idempotence": "refuted",
       "jeton-illisible": "refuted",
       "jeton-negatif": "refuted",
       "mesures-negatives": "refuted",
+      "pgpassword": "refuted",
       "pk-uuid": "upheld",
-      "rotation-secret-b": "upheld"
+      "rotation-secret-b": "upheld",
+      "timeout-ignore": "upheld"
     },
-    "at": 1798631295.112554,
-    "tries": 0
-  },
-  "exam|70428959|gemini/gemini-3.5-flash-lite": {
-    "answers": {
-      "antimeridien-a": "upheld",
-      "champ-inconnu": "refuted",
-      "content-length-a": "refuted",
-      "course-runs": "refuted",
-      "deconnexion-a": "upheld",
-      "etiquettes-sld-a": "upheld",
-      "horloge-a": "refuted",
-      "idempotence": "refuted",
-      "jeton-illisible": "refuted",
-      "mesures-negatives": "refuted"
-    },
-    "at": 1798631293.1052032,
+    "at": 1798703758.8614123,
     "tries": 0
   },
   "exam|70428959|gemini/gemini-3.6-flash": {
     "answers": {},
     "at": 1798677566.5293813,
+    "tries": 1
+  },
+  "exam|70428959|gemini/gemini-3.8-flash": {
+    "answers": {},
+    "at": 1798703691.196682,
     "tries": 1
   },
   "exam|70428959|groq/openai/gpt-oss-120b": {
