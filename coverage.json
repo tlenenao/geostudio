@@ -1,11 +1,11 @@
 {
   ".github/workflows|correctness": 1798586887.8105597,
   "catalog|cloudflare": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": null
   },
   "catalog|gemini": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": [
       "models/antigravity-preview-05-2026",
       "models/antigravity-preview-09-2026",
@@ -85,15 +85,15 @@
     ]
   },
   "catalog|github-models": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": null
   },
   "catalog|groq": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": []
   },
   "catalog|kilo": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": [
       "google/lyria-3-clip-preview",
       "google/lyria-3-pro-preview",
@@ -109,7 +109,6 @@
       "recursive/flint-v1.1",
       "recursive/flint-v1.1:free",
       "reflection/beam-contributor",
-      "scaledown/toolcall",
       "scaledown/toolcall:free",
       "stealth/glyph-cluster",
       "upstage/solar-mini-4-5-free",
@@ -117,11 +116,11 @@
     ]
   },
   "catalog|mistral": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": null
   },
   "catalog|nvidia": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": [
       "bigcode/starcoder2-15b",
       "fastino/gliner2-pii",
@@ -159,7 +158,7 @@
     ]
   },
   "catalog|openrouter": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": [
       "google/gemma-4-26b-a4b-it:free",
       "google/gemma-4-31b-it:free",
@@ -182,7 +181,7 @@
     ]
   },
   "catalog|ovh": {
-    "at": 1798677530.5988712,
+    "at": 1798754943.8167105,
     "ids": [
       "Olala-v1.0-mini-7A1B",
       "Olala-v1.0-summarise",
