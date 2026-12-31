@@ -1,11 +1,11 @@
 {
   ".github/workflows|correctness": 1798586887.8105597,
   "catalog|cloudflare": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": null
   },
   "catalog|gemini": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": [
       "models/antigravity-preview-05-2026",
       "models/antigravity-preview-09-2026",
@@ -85,15 +85,15 @@
     ]
   },
   "catalog|github-models": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": null
   },
   "catalog|groq": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": []
   },
   "catalog|kilo": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": [
       "google/lyria-3-clip-preview",
       "google/lyria-3-pro-preview",
@@ -117,11 +117,11 @@
     ]
   },
   "catalog|mistral": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": null
   },
   "catalog|nvidia": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": [
       "bigcode/starcoder2-15b",
       "fastino/gliner2-pii",
@@ -159,7 +159,7 @@
     ]
   },
   "catalog|openrouter": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": [
       "google/gemma-4-26b-a4b-it:free",
       "google/gemma-4-31b-it:free",
@@ -182,7 +182,7 @@
     ]
   },
   "catalog|ovh": {
-    "at": 1798594339.0277336,
+    "at": 1798677530.5988712,
     "ids": [
       "Olala-v1.0-mini-7A1B",
       "Olala-v1.0-summarise",
@@ -228,9 +228,40 @@
   "docs|security": 1798419412.0945332,
   "docs|tests": 1798419436.3207932,
   "exam|70428959|cloudflare/@cf/zai-org/glm-4.7-flash": {
-    "answers": {},
-    "at": 1798594345.2206833,
-    "tries": 1
+    "answers": {
+      "antimeridien-a": "illisible",
+      "antimeridien-b": "refuted",
+      "champ-inconnu": "upheld",
+      "changements-tronques": "illisible",
+      "clamd": "refuted",
+      "comptage-inverse": "upheld",
+      "content-length-a": "upheld",
+      "content-length-b": "refuted",
+      "course-runs": "unclear",
+      "deconnexion-a": "illisible",
+      "deconnexion-b": "illisible",
+      "docker-arg": "illisible",
+      "entete-couches-a": "upheld",
+      "entete-couches-b": "refuted",
+      "etiquettes-sld-a": "illisible",
+      "etiquettes-sld-b": "illisible",
+      "horloge-a": "illisible",
+      "horloge-b": "upheld",
+      "idempotence": "illisible",
+      "jeton-illisible": "refuted",
+      "jeton-negatif": "refuted",
+      "mesures-negatives": "refuted",
+      "pgpassword": "upheld",
+      "pk-uuid": "unclear",
+      "rotation-secret-a": "unclear",
+      "rotation-secret-b": "upheld",
+      "stac-datetime": "illisible",
+      "timeout-ignore": "upheld",
+      "variable-indefinie": "refuted",
+      "webhook-corps": "unclear"
+    },
+    "at": 1798677656.5286212,
+    "tries": 0
   },
   "exam|70428959|gemini/gemini-3.1-flash-lite": {
     "answers": {
@@ -268,6 +299,11 @@
     },
     "at": 1798631293.1052032,
     "tries": 0
+  },
+  "exam|70428959|gemini/gemini-3.6-flash": {
+    "answers": {},
+    "at": 1798677566.5293813,
+    "tries": 1
   },
   "exam|70428959|groq/openai/gpt-oss-120b": {
     "answers": {
@@ -341,9 +377,7 @@
     "at": 1798596160.3665085,
     "tries": 0
   },
-  "head|7def8e34bf23bfb5e78bca05b93f9bf634fdadf3": 1798631211.6081433,
-  "lot|7def8e34bf23bfb5e78bca05b93f9bf634fdadf3|1": 1798631356.1265872,
-  "lot|7def8e34bf23bfb5e78bca05b93f9bf634fdadf3|2": 1798631356.1265872,
+  "head|3112279343be49723a7a854e6f988719b4e0ea5e": 1798677530.5927134,
   "read|.env.example|e9eb7b493c50053b2501ced0342d6d852cb70c64": 1798312237.5165951,
   "read|.github/workflows/e2e-flaky.yml|2f5f864575731e86e90617599c6c1d68d58b6361": 1798295170.7388942,
   "read|.github/workflows/gsllm-challenge.yml|3757df4c35c4f533b02c5c901decb83658220361": 1798295170.7388942,

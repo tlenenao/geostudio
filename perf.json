@@ -1,8 +1,8 @@
 {
   "cloudflare/@cf/zai-org/glm-4.7-flash": {
     "accepted": 0,
-    "fail": 20,
-    "ok": 36,
+    "fail": 23,
+    "ok": 40,
     "rejected": 7
   },
   "gemini/gemini-3.1-flash-lite": {
@@ -19,7 +19,7 @@
   },
   "gemini/gemini-3.6-flash": {
     "accepted": 0,
-    "fail": 20,
+    "fail": 21,
     "ok": 11,
     "rejected": 0
   },
