@@ -11,9 +11,9 @@
       "until": 1798890428.1579003
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
-      "fails": 6,
+      "fails": 7,
       "reason": "bad_response",
-      "until": 1798820351.7148478
+      "until": 1798919128.718267
     }
   },
   "obs": {
@@ -171,19 +171,19 @@
     },
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b": {
       "rpd": {
-        "start": 1798675200,
+        "start": 1798761600,
         "used": 1
       },
       "rpm": {
-        "start": 1798733880,
+        "start": 1798832700,
         "used": 1
       },
       "tpd": {
-        "start": 1798675200,
+        "start": 1798761600,
         "used": 4196
       },
       "tpm": {
-        "start": 1798733880,
+        "start": 1798832700,
         "used": 4196
       }
     }
