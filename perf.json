@@ -25,7 +25,7 @@
   },
   "gemini/gemini-3.8-flash": {
     "accepted": 0,
-    "fail": 19,
+    "fail": 20,
     "ok": 3,
     "rejected": 0
   },
