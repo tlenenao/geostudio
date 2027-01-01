@@ -438,15 +438,30 @@ GEOM_OPS = {
 }
 
 
+# Ops qui transforment des lignes : une géométrie NULL traverse telle quelle (#435). Les autres
+# extraient (triangles, trous) ou agrègent : une géométrie NULL n'y contribue rien.
+ROW_PRESERVING = {
+    "transform.removeVertices",
+    "transform.removeSpikes",
+    "transform.cleanAreaGapsOverlaps",
+    "transform.intersector",
+    "transform.chop",
+    "transform.coerceGeometry",
+    "transform.affineWarp",
+    "transform.rubberSheet",
+}
+
+
 @pytest.mark.parametrize("op", sorted(GEOM_OPS))
-def test_empty_and_all_null_input_yield_zero_rows_without_crash(conn, op):
+def test_empty_and_all_null_input_never_crash_and_never_lose_rows(conn, op):
     for wkts in ([], [None, None]):
         table(conn, wkts)
         conn.execute("DROP TABLE IF EXISTS o")
         OPERATIONS[op].execute(
             conn, input_view="src", view_name="o", params=_native(op, GEOM_OPS[op])
         )
-        assert conn.execute("SELECT count(*) FROM o").fetchone() == (0,)
+        expected = len(wkts) if op in ROW_PRESERVING else 0
+        assert conn.execute("SELECT count(*) FROM o").fetchone() == (expected,)
 
 
 def test_missing_geometry_column_is_an_error(conn):

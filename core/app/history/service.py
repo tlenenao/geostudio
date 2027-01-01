@@ -178,7 +178,13 @@ CHANGES_OVERLAP = timedelta(seconds=30)
 
 
 def list_changes_since(
-    session: Session, *, tenant_id: str, collection_id: str, since: datetime, limit: int
+    session: Session,
+    *,
+    tenant_id: str,
+    collection_id: str,
+    since: datetime,
+    limit: int,
+    after_id: int = 0,
 ) -> list[EntityHistory]:
     since = since - CHANGES_OVERLAP
     return list(
@@ -188,6 +194,7 @@ def list_changes_since(
                 EntityHistory.tenant_id == tenant_id,
                 EntityHistory.collection_id == collection_id,
                 EntityHistory.created_at > since,
+                EntityHistory.id > after_id,
             )
             .order_by(EntityHistory.id)
             .limit(limit)

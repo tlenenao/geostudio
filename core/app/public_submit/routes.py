@@ -27,6 +27,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from app import idempotency
 from app.antivirus import scan_or_reject
 from app.attachments import repository as attachments_repo
 from app.attachments.routes import (
@@ -121,7 +122,15 @@ def submit(
         raise _validation_error(
             [{"field": "clientOpId", "code": "invalid", "message": "clientOpId must be a UUID"}]
         )
-    if service.find_replay(session, row, clientOpId):
+    uploads = [f for f in ([file] if file is not None else []) + files if f.filename]
+    request_fp = idempotency.fingerprint(
+        {
+            "payload": payload,
+            "fieldKeys": fieldKeys or ([fieldKey] if fieldKey else []),
+            "files": [(f.filename, f.size) for f in uploads],
+        }
+    )
+    if service.find_replay(session, row, clientOpId, request_fp):
         return _ACCEPTED  # rejeu hors-ligne : déjà reçue, aucun slot ni fichier de plus
     if not collect_pow.disabled() and not collect_pow.verify(
         row.token_prefix, powChallenge or "", powNonce or ""
@@ -147,7 +156,6 @@ def submit(
     )
     if errors := validate_for_write(info, copy.deepcopy(feature)):
         raise _validation_error(errors)
-    uploads = [f for f in ([file] if file is not None else []) + files if f.filename]
     if len(uploads) > service.MAX_FILES:
         raise ApiError(400, ErrorCode.AT_MOST_FILES, f"at most {service.MAX_FILES} files")
     keys = list(fieldKeys or []) if fieldKeys else [fieldKey] * len(uploads)
@@ -188,6 +196,7 @@ def submit(
                 },
                 files=stored,
                 client_op_id=clientOpId,
+                fingerprint=request_fp,
             )
     except IntegrityError:
         for _meta, k in stored:

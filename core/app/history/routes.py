@@ -77,6 +77,9 @@ def collection_changes(
         "(transactions commitées tardivement) : dédoublonner par `id`",
     ),
     limit: int = Query(default=200, ge=1, le=MAX_CHANGES),
+    cursor: int | None = Query(
+        default=None, ge=0, description="`nextCursor` de la page précédente, à `since` constant"
+    ),
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     geo_limits=Depends(get_request_geo_limits),
@@ -86,8 +89,17 @@ def collection_changes(
     if since.tzinfo is not None:
         since = since.astimezone(UTC).replace(tzinfo=None)
     rows = service.list_changes_since(
-        session, tenant_id=col.tenant_id, collection_id=col.id, since=since, limit=limit
+        session,
+        tenant_id=col.tenant_id,
+        collection_id=col.id,
+        since=since,
+        limit=limit + 1,  # une ligne de plus : la troncature se voit (#406)
+        after_id=cursor or 0,
     )
+    more, rows = len(rows) > limit, rows[:limit]
     masked = masked_fields_for(session, user, col)
     names = _actors(session, rows)
-    return {"changes": [_row_json(r, names, masked) for r in rows]}
+    return {
+        "changes": [_row_json(r, names, masked) for r in rows],
+        "nextCursor": rows[-1].id if more else None,
+    }

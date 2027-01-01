@@ -345,3 +345,24 @@ def test_file_trigger_passes_only_declared_object_params(core_db, monkeypatch):
         assert n == 1 and t.last_error is None
         run = s.scalars(select(PipelineRun).where(PipelineRun.pipeline_item_id == item_id)).one()
         assert run.params == {"objectKey": "in/a.csv"}
+
+
+def test_webhook_idempotency_key_with_other_params_is_422(core_db, monkeypatch):
+    """#404 : même clé, autre demande -> refus, jamais l'ancien run en 202."""
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
+    item_id = _seed_webhook_pipeline(client)
+    _promote_owner_to_admin(client)
+    raw = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
+    with client.session_factory() as s:
+        s.add(
+            PipelineRun(
+                id="old", tenant_id=client.tenant.id, pipeline_item_id=item_id,
+                status="succeeded", idempotency_key="evt-9", params={"objectKey": "a.csv"},
+            )
+        )  # fmt: skip
+        s.commit()
+    deferred = _defer_collector(client)
+    h = {"Authorization": f"Bearer {raw}", "Idempotency-Key": "evt-9"}
+    r = client.post(f"/v1/pipelines/{item_id}/trigger", headers=h)
+    assert r.status_code == 422 and r.json()["code"] == "idempotency_key_reused"
+    assert deferred == []

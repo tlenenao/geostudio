@@ -217,3 +217,13 @@ def test_honeypot_and_invalid_token_still_behave(ready):
     assert _post(client, tok["token"], data={"website": "spam"}).status_code == 202
     assert _counts(Session)[0] == 0
     assert _submit(client, "gss_" + "1" * 12 + "_bad").status_code == 404
+
+
+def test_same_client_op_with_another_content_is_422(ready):
+    """#398, jumelle publique : un autre contenu n'est pas un rejeu."""
+    client, app, _a, Session, _s3, tok = ready
+    _anon(app)
+    assert _post(client, tok["token"], data={"clientOpId": OP}, files=_files(1)).status_code == 202
+    again = _post(client, tok["token"], data={"clientOpId": OP}, files=_files(2))
+    assert again.status_code == 422
+    assert _counts(Session) == (1, 1, 1)
