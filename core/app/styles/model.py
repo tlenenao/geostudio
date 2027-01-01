@@ -115,7 +115,7 @@ def _range_rules(field: str, edges: list[float]) -> list[tuple[str, tuple]]:
     ]
 
 
-def _color_classes(color: dict) -> list[tuple[str, tuple, str]]:
+def _color_classes(color: dict) -> list[tuple[str, tuple | None, str]]:
     """[(titre, test, couleur)] d'un encodage couleur classé ; [] si inutilisable
     (mêmes garde-fous que `normalizeDomain` côté shell : domaine vide/dégénéré)."""
     field = color.get("field")
@@ -140,18 +140,27 @@ def _color_classes(color: dict) -> list[tuple[str, tuple, str]]:
         return [*out, ("autres", ("else",), cols[0])]  # MapLibre `match` : défaut = 1re couleur
     if kind == "numeric-classed":
         raw = domain.get("breaks")
-        nums = [_num(b) for b in raw] if isinstance(raw, list) else []
-        if len(nums) < 3 or len(nums) > MAX_CLASSES + 1 or any(b is None for b in nums):
+        if not isinstance(raw, list) or not 3 <= len(raw) <= MAX_CLASSES + 1:
             return []
-        breaks = [b for b in nums if b is not None]
-        if any(b2 <= b1 for b1, b2 in zip(breaks, breaks[1:], strict=False)):
+        # Comme normalizeDomain côté shell, fusionner les bornes voisines à égalité.
+        breaks: list[float] = []
+        for value in raw:
+            b = _num(value)
+            if b is None or (breaks and b < breaks[-1]):
+                return []
+            if not breaks or b != breaks[-1]:
+                breaks.append(b)
+        if len(breaks) < 3:
             return []
         cols = _ramp(palette, len(breaks) - 1)
         return [(t, f, cols[i]) for i, (t, f) in enumerate(_range_rules(field, breaks))]
     if kind == "numeric":
         lo, hi = _num(domain.get("min")), _num(domain.get("max"))
-        if lo is None or hi is None or hi <= lo:
+        if lo is None or hi is None or hi < lo:
             return []
+        if lo == hi:
+            low, _ = SEQUENTIAL.get(palette, SEQUENTIAL["sequential-blue"])
+            return [(_fmt(lo), None, low)]
         edges = [lo + (hi - lo) * i / RAMP_CLASSES for i in range(RAMP_CLASSES + 1)]
         cols = _ramp(palette if palette in SEQUENTIAL else "sequential-blue", RAMP_CLASSES)
         return [(t, f, cols[i]) for i, (t, f) in enumerate(_range_rules(field, edges))]
@@ -182,9 +191,11 @@ def style_from_symbology(symbology: Any, geometry_kind: GeometryKind) -> Style:
 
     color = sym.get("color")
     classes = _color_classes(color) if isinstance(color, dict) else []
-    if classes:
+    if classes and classes[0][1] is not None:
         return Style(geometry_kind, tuple(rule(t, f, c) for t, f, c in classes))
 
+    # Une couleur constante peut aussi habiller les classes de taille.
+    title, _, fill = classes[0] if classes else ("default", None, DEFAULT_COLOR)
     size = sym.get("size")
     if geometry_kind == "point" and isinstance(size, dict):
         field, dom = size.get("field"), size.get("domain")
@@ -195,13 +206,11 @@ def style_from_symbology(symbology: Any, geometry_kind: GeometryKind) -> Style:
             return Style(
                 geometry_kind,
                 tuple(
-                    rule(
-                        t, f, DEFAULT_COLOR, RADIUS_MIN + (RADIUS_MAX - RADIUS_MIN) * (i + 0.5) / 5
-                    )
+                    rule(t, f, fill, RADIUS_MIN + (RADIUS_MAX - RADIUS_MIN) * (i + 0.5) / 5)
                     for i, (t, f) in enumerate(_range_rules(field, edges))
                 ),
             )
-    return Style(geometry_kind, (rule("default", None, DEFAULT_COLOR),))
+    return Style(geometry_kind, (rule(title, None, fill),))
 
 
 def default_style(geometry_kind: GeometryKind) -> Style:

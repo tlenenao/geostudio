@@ -96,6 +96,16 @@ publiables (`confirmed`, `single-family`) ou jugés ; les `unverified` et le tri
 (la page est un canal de publication, ADR 0041). Elle ne lit que l'état (aucune variable d'environnement, aucun réseau) : à régénérer et committer sur `dev`
 au fil des jugements, jamais à éditer à la main.
 
+## Lire un passage
+
+Ouvrir le run `gsllm-tick` dans GitHub Actions : le résumé du job `think` donne la branche et le commit relus, la version
+de l'outil, les fichiers et le modèle de chaque lot, les constats, les pannes et leur raison, l'état de chaque modèle,
+l'examen, la contre-expertise et les changements de catalogue. « Rien : aucun nouveau changement à relire » est un
+passage normal. « Aucun modèle disponible » dit que la file attend : la section « Modèles » donne la cause.
+
+Un modèle « refusé » à l'examen continue de relire les commits (ses constats restent des hypothèses) mais ne
+contre-expertise rien. Pour le faire repasser : corriger ou ajouter un cas dans `tools/gsllm/bench/cases.json`.
+
 ## Que faire d'un constat
 
 Un constat est une hypothèse. Reproduire sur `dev` (le SHA est dans l'issue). Si le défaut est réel : corriger, puis
@@ -107,8 +117,8 @@ worktree est détaché : `cd "$state" && git add -- findings.json perf.json && g
 && git push origin HEAD:automation/state`.
 
 Triage manuel : `enqueue triage_issue --param number=N` ne trie que les issues présentes dans `inputs.json` (les 50
-dernières collectées). Une issue plus ancienne est abandonnée « introuvable » et marquée couverte (`triage|N`) : elle
-ne sera pas retentée par le triage automatique avant 14 jours.
+dernières collectées). Une issue plus ancienne est abandonnée « introuvable ».
+Aucun triage ni audit n'est lancé tout seul depuis le 2026-12-30.
 
 ## Course au push de `persist`
 

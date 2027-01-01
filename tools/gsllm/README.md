@@ -54,13 +54,13 @@ premier passage), `--checkout DIR` (défaut `.`). Codes de sortie : 0 ok, 2 usag
 | Commande | Drapeaux | Effet |
 |---|---|---|
 | `status` | `[--json]` | état de chaque route (prêt, clé absente, consentement manquant, porte non confirmée, bloqué, budget épuisé), usage/limite, file, constats non jugés. Lecture seule, sans réseau |
-| `report` | `[--json]` | bilan du dry-run (G01) : jours observés depuis le premier constat, appels ok/échec par fournisseur, constats acceptés/jugés hors triage, décision de publication (≥ 7 jours, ≥ 20 jugés, ≥ 50 % acceptés), coût zéro structurel (tout fournisseur appelé est activé et derrière une porte économique, sinon code 1), couverture des audits (G04 : paires module × thème du catalogue `themes.toml` auditées au moins une fois, modules jamais audités). Lecture seule, sans réseau |
+| `report` | `[--json]` | bilan du dry-run (G01) : jours observés depuis le premier constat, appels ok/échec par fournisseur, constats acceptés/jugés hors triage, décision de publication (≥ 7 jours, ≥ 20 jugés, ≥ 50 % acceptés), coût zéro structurel (tout fournisseur appelé est activé et derrière une porte économique, sinon code 1), scores de l'examen et avis de contre-expertise. Lecture seule, sans réseau |
 | `providers check` | `[--live]` | valide les manifestes ; `--live` : un appel par route routable |
 | `providers sync ID` | | un GET `/models` ; propose les écarts, n'écrit rien |
 | `enqueue TYPE` | `--param k=v` (répétable) `[--priority N]` | met un job en file (`challenge_change`, `audit_module`, `triage_issue`) |
 | `challenge` | `--range A..B` | met en file une contestation de changement (priorité 90), un job par lot du diff (documentation et fichiers générés exclus) |
-| `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N] [--idle-jobs N] [--rotation-min-age-hours H] [--no-rotation]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables (jamais une empreinte déjà jugée) ; cadence adaptative (ADR 0041) : file vide, au plus `--idle-jobs` (2) audits de rotation, jamais un couple module\|thème audité depuis moins de `--rotation-min-age-hours` (24) ; `--no-rotation` : seuls les jobs en file tournent |
-| `dashboard` | `--out PAGE` | tableau de bord Markdown (G03) : quotas par route, bilan du dry-run, couverture des audits par module (G04), constats publiables ou jugés, `unverified` et triage seulement comptés (affirmations défangées). État seul : ni environnement, ni réseau ; page `docs/revue/gsllm-tableau-de-bord.md` |
+| `tick` | `[--inputs FILE] [--out DIR] [--verdicts-out FILE] [--bot-login LOGIN] [--max-seconds N] [--max-jobs N] [--no-rotation]` | un tick réel : appels LLM, écrit l'état et les verdicts publiables (jamais une empreinte déjà jugée) ; relit les nouveaux commits de `dev`, puis fait passer l'examen aux modèles, contre-expertise une issue d'audit et regarde les catalogues ; aucun audit ni triage automatique ; écrit un compte rendu lisible dans le journal et dans `GITHUB_STEP_SUMMARY` ; `--no-rotation` : seuls les jobs en file tournent (revue de PR) ; `--bot-login` est accepté sans effet |
+| `dashboard` | `--out PAGE` | tableau de bord Markdown (G03) : quotas par route, bilan du dry-run, examen des modèles, constats publiables ou jugés, `unverified` et triage seulement comptés (affirmations défangées). État seul : ni environnement, ni réseau ; page `docs/revue/gsllm-tableau-de-bord.md` |
 | `findings list` | `[--status S] [--json] [--all]` | constats défangés sur une ligne ; `--all` inclut les issues triées (`kind = triage`) |
 | `findings show FP` | | entrée complète (JSON) |
 | `findings accept FP` | `[--reason R]` | marque le constat exact et nourrit la précision des modèles (constat publiable seulement) |
@@ -68,5 +68,16 @@ premier passage), `--checkout DIR` (défaut `.`). Codes de sortie : 0 ok, 2 usag
 | `pause` / `resume` | | affiche la commande `gh variable set GSLLM_ENABLED --body false\|true`, ne l'exécute pas |
 | `collect` | `--out DIR [--limit N] [--repo OWNER/REPO]` | écrit `inputs.json` (issues et PR plafonnées) via `gh` |
 | `publish` | `--verdicts FILE --repo OWNER/REPO --bot-login LOGIN [--mode dry-run\|on] [--limit N] [--sha SHA]` | publie les constats confirmés ; `dry-run` par défaut ; `--sha` : commit vérifié, affiché dans l'issue |
+
+## Examen des modèles et contre-expertise
+
+`bench/cases.json` : 30 affirmations sur du code du dépôt, 15 vraies et 15 fausses, annotées à la lecture. Un modèle
+répond par lots de 5, autant que le temps du passage et ses quotas le permettent. Il est admis à 24 bonnes réponses sur 30, dont 12 sur 15 de chaque côté :
+un modèle qui approuve ou réfute tout échoue. Une panne de fournisseur ne compte pas ; deux réponses illisibles de suite
+comptent faux. Changer un cas change la version de l'examen et tout le monde le repasse.
+
+Un modèle admis relit les issues `[Audit]` ouvertes, une par une, avec le code réel de `main`, et dit si elle tient. Son
+avis reste dans l'état et le compte rendu : rien n'est écrit sur l'issue. Les catalogues sont relevés une fois par jour ;
+un modèle gratuit apparu est signalé, jamais activé.
 
 Tests : `python3 -m unittest discover -s tools/gsllm -t tools/gsllm` (depuis la racine, aucun réseau).

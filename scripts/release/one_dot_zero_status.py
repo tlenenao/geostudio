@@ -217,8 +217,15 @@ def g6(ctx: Ctx):
 def g7(ctx: Ctx):
     bad, ev = [], []
     alerts = ctx.gh(["api", "repos/{owner}/{repo}/code-scanning/alerts?state=open&per_page=100"])
-    ev.append(f"alertes CodeQL ouvertes : {len(alerts or [])}")
-    if alerts:
+    # Une alerte sans outil lisible compte comme CodeQL : le doute ne verdit pas la porte.
+    others = [
+        a for a in alerts or [] if a.get("tool", {}).get("name", "CodeQL").lower() != "codeql"
+    ]
+    codeql = len(alerts or []) - len(others)
+    ev.append(
+        f"alertes CodeQL ouvertes : {codeql} (autres outils, pour information : {len(others)})"
+    )
+    if codeql:
         bad.append("alertes CodeQL ouvertes")
     pvr = ctx.gh(["api", "repos/{owner}/{repo}/private-vulnerability-reporting"]) or {}
     ev.append(f"private-vulnerability-reporting : {pvr.get('enabled')}")

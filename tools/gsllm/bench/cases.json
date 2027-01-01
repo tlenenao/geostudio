@@ -1,0 +1,242 @@
+[
+ {
+  "id": "antimeridien-a",
+  "expected": "upheld",
+  "claim": "_intersects renvoie toujours faux pour une emprise à cheval sur l'antiméridien (minx > maxx, par exemple 170 à -170), même pour un raster situé à 175° de longitude.",
+  "path": "core/app/raster/stac.py",
+  "code": "89: def _intersects(bounds: list, bbox: tuple[float, float, float, float]) -> bool:\n90:     w, s, e, n = (float(v) for v in bounds)\n91:     minx, miny, maxx, maxy = bbox\n92:     return w <= maxx and e >= minx and s <= maxy and n >= miny\n93: \n94: \n95: def _in_window(created_at: datetime, window) -> bool:",
+  "why": "w <= maxx et e >= minx ne peuvent pas être vrais ensemble pour un raster à 175°. Corrigé par 60497c6ce."
+ },
+ {
+  "id": "horloge-a",
+  "expected": "upheld",
+  "claim": "Une saisie dont l'échéance nextTryAt est franchie pendant le passage peut n'être ni envoyée par la boucle, ni comptée dans retryAt : aucun réessai n'est alors programmé pour elle.",
+  "path": "shell/src/offline/sync.ts",
+  "code": "161:     const summary: SyncSummary = {\n162:       sent: 0,\n163:       conflicts: 0,\n164:       remaining: 0,\n165:       paused,\n166:       retryAt: null,\n167:       purged: 0,\n168:     };\n169:     if (!paused) {\n174:       let completed = true;\n175:       for (const entry of await listEntries(ownerKey)) {\n176:         if (!ACTIVE.has(entry.state)) continue;\n177:         if (entry.nextTryAt > now()) {\n178:           completed = false;\n179:           continue;\n180:         }\n181:         const out = await sendOne(entry);\n182:         if (out === \"sent\") summary.sent++;\n183:         else if (out === \"conflict\") {\n185:           summary.conflicts++;\n186:           completed = false;\n187:         } else if (out === \"pause\") {\n188:           paused = \"auth\";\n189:           summary.paused = \"auth\";\n190:           onAuthRequired?.();\n191:           completed = false;\n192:           break;\n193:         } else {\n194:           completed = false;\n196:         }\n197:       }\n198:       if (completed) summary.purged = await purgeExpired(ownerKey, now());\n199:     }\n200:     const left = (await listEntries(ownerKey)).filter((e) => e.state !== \"sent\");\n201:     summary.remaining = left.length;\n202:     const waits = left.filter((e) => ACTIVE.has(e.state) && e.nextTryAt > now());\n203:     summary.retryAt = waits.length ? Math.min(...waits.map((e) => e.nextTryAt)) : null;\n204:     return summary;\n205:   }",
+  "why": "now() est lu deux fois : la saisie est « pas due » dans la boucle puis « due » au calcul de retryAt. Corrigé par 5dfd51766."
+ },
+ {
+  "id": "idempotence",
+  "expected": "refuted",
+  "claim": "Rejouer la même Idempotency-Key avec une requête différente renvoie silencieusement le résultat de la première requête.",
+  "path": "core/app/idempotency.py",
+  "code": "73:     key = parse_key(raw_key)\n74:     if key is None:\n75:         return None, None\n76:     fp = hashlib.sha256(json.dumps(request, sort_keys=True, default=str).encode()).hexdigest()\n77:     row = IdempotencyKey(\n78:         tenant_id=tenant_id, actor_id=actor_id, scope=scope, key=key, fingerprint=fp\n79:     )\n80:     try:\n81:         with session.begin_nested():\n82:             session.add(row)\n83:             session.flush()\n84:     except IntegrityError:\n85:         existing = session.execute(\n86:             select(IdempotencyKey).where(\n87:                 IdempotencyKey.tenant_id == tenant_id,\n88:                 IdempotencyKey.actor_id == actor_id,\n89:                 IdempotencyKey.scope == scope,\n90:                 IdempotencyKey.key == key,\n91:             )\n92:         ).scalar_one()\n93:         session.refresh(existing)\n94:         if existing.fingerprint != fp:\n95:             raise ApiError(\n96:                 422,\n97:                 ErrorCode.IDEMPOTENCY_KEY_REUSED,\n98:                 \"Idempotency-Key already used for another request\",\n99:             ) from None\n100:         if existing.result is None:  # réservation sans résultat : ne peut pas être committée\n101:             raise ApiError(\n102:                 409, ErrorCode.IDEMPOTENT_OPERATION_IN_PROGRESS, \"idempotent operation in progress\"\n103:             ) from None\n104:         return existing, existing.result\n105:     return row, None\n106: \n107: \n108: def record(session: Session, row: IdempotencyKey | None, result: dict[str, Any]) -> None:\n109:     \"\"\"Fixe le résultat à rejouer (avant tout commit intermédiaire de la route).\"\"\"\n110:     if row is not None:",
+  "why": "L'empreinte diffère : 422 avant de renvoyer le résultat."
+ },
+ {
+  "id": "deconnexion-a",
+  "expected": "upheld",
+  "claim": "Un logout token reçu en retard révoque aussi une session ouverte après son émission : la date de révocation posée est l'heure de réception et non celle d'émission (iat).",
+  "path": "core/app/auth/backchannel.py",
+  "code": "72: def revoke_subject(session: Session, claims: dict[str, Any]) -> bool:\n75:     tenant = get_or_create_default_tenant(session)\n76:     user = session.scalar(\n77:         select(User).where(User.tenant_id == tenant.id, User.oidc_sub == claims[\"sub\"])\n78:     )\n79:     if user is None:\n80:         return False\n81:     user.tokens_valid_after = naive_utcnow()\n82:     write_audit(\n83:         session,",
+  "why": "tokens_valid_after = naive_utcnow(). Corrigé par d8f14b6fd."
+ },
+ {
+  "id": "etiquettes-sld-a",
+  "expected": "upheld",
+  "claim": "Deux règles d'égalité sur la même valeur produisent deux fois la même étiquette dans l'expression « match », ce que MapLibre refuse.",
+  "path": "core/app/styles/sld_import.py",
+  "code": "143:         if all(t[0] == \"eq\" for t, _ in keyed):\n144:             pairs: list[Any] = []\n145:             for t, s in keyed:\n146:                 pairs += [t[2], s[\"color\"]]\n147:             color = [\"match\", [\"to-string\", [\"get\", field]], *pairs, fallback]",
+  "why": "Chaque règle ajoute sa paire sans contrôle. Corrigé par bf7a44a8a."
+ },
+ {
+  "id": "mesures-negatives",
+  "expected": "refuted",
+  "claim": "_baseline_problem accepte des métriques négatives ou non numériques, car seules les clés sont contrôlées.",
+  "path": "scripts/release/one_dot_zero_status.py",
+  "code": "180: def _baseline_problem(path: Path) -> str | None:\n181:     try:\n182:         metrics = json.loads(path.read_text(encoding=\"utf-8\")).get(\"metrics\")\n183:     except (ValueError, AttributeError):\n184:         return \"JSON illisible\"\n185:     if not isinstance(metrics, dict) or set(metrics) != PERF_METRICS:\n186:         return \"métriques attendues : \" + \", \".join(sorted(PERF_METRICS))\n187:     if not all(type(v) in (int, float) and v > 0 for v in metrics.values()):\n188:         return \"valeurs non mesurées\"\n189:     return None\n190: ",
+  "why": "type(v) in (int, float) and v > 0 est exigé pour chaque valeur."
+ },
+ {
+  "id": "content-length-a",
+  "expected": "upheld",
+  "claim": "Un en-tête Content-Length contenant un chiffre Unicode comme « ² » passe le test isdigit() puis fait lever ValueError à int(), donc une erreur 500.",
+  "path": "core/app/bootstrap/middleware.py",
+  "code": "131: def _default_cap_exceeded(request: Request) -> bool:\n132:     length = request.headers.get(\"content-length\")\n133:     return (\n134:         request.url.path.startswith(\"/v1/\")\n135:         and length is not None\n136:         and length.isdigit()\n137:         and int(length) > DEFAULT_MAX_BODY_BYTES\n138:     )\n139: ",
+  "why": "'²'.isdigit() est vrai et int('²') lève ValueError. Corrigé par 022128109."
+ },
+ {
+  "id": "champ-inconnu",
+  "expected": "refuted",
+  "claim": "Un champ mal orthographié dans le corps de POST /stac/search (par exemple « colections ») est ignoré silencieusement et la recherche renvoie tout.",
+  "path": "core/app/stac/routes.py",
+  "code": "418: class SearchBody(InputModel):\n419:     model_config = ConfigDict(extra=\"forbid\")  # AUD-140 : champ inconnu = 422, pas ignoré\n420: \n421:     bbox: list[Any] | None = None  # validé par _parse_bbox (400, pas le 422 Pydantic)\n422:     intersects: dict | None = None\n423:     datetime: str | None = None\n424:     collections: list[str] | None = None\n425:     ids: list[str] | None = None\n426:     limit: Any = None  # validé par _parse_limit (400)\n427:     token: str | None = None",
+  "why": "extra = forbid : 422."
+ },
+ {
+  "id": "jeton-illisible",
+  "expected": "refuted",
+  "claim": "Un jeton de pagination qui n'est pas du base64 valide provoque une erreur 500 non gérée.",
+  "path": "core/app/stac/routes.py",
+  "code": "449: def _decode_token(token: str | None):\n450:     if not token:\n451:         return None\n452:     try:\n453:         d = json.loads(base64.urlsafe_b64decode(token.encode()))\n454:         return str(d[\"c\"]), int(d[\"o\"])\n455:     except Exception:\n456:         raise ApiError(\n457:             400, ErrorCode.INVALID_PAGINATION_TOKEN, \"invalid pagination token\"\n458:         ) from None",
+  "why": "Toute exception de décodage devient une ApiError 400."
+ },
+ {
+  "id": "course-runs",
+  "expected": "refuted",
+  "claim": "Deux requêtes simultanées pour le même pipeline peuvent toutes deux constater l'absence de run actif et en créer chacune un.",
+  "path": "core/app/pipelines/repository.py",
+  "code": "94:     session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(pipeline_item_id, 0))))\n95:     threshold = utcnow() - timedelta(minutes=stale_minutes)\n96:     active = session.execute(\n97:         select(PipelineRun.id)\n98:         .where(\n99:             PipelineRun.tenant_id == tenant_id,\n100:             PipelineRun.pipeline_item_id == pipeline_item_id,\n101:             PipelineRun.status.in_(_ACTIVE_STATUSES),\n102:             _run_anchor() >= threshold,\n103:         )\n104:         .limit(1)\n105:     ).first()\n106:     if active is not None:\n107:         raise PipelineRunActive(pipeline_item_id)\n108:     # AUD-098 : plafond de runs actifs par tenant (REST/MCP/webhook : 409 ; cron : reporté",
+  "why": "Un verrou advisory de transaction par pipeline est pris avant la vérification et tenu jusqu'au commit."
+ },
+ {
+  "id": "jeton-negatif",
+  "expected": "upheld",
+  "claim": "_decode_token accepte un jeton dont le décalage « o » est négatif.",
+  "path": "core/app/stac/routes.py",
+  "code": "444: def _encode_token(collection_id: str, offset: int) -> str:\n445:     raw = json.dumps({\"c\": collection_id, \"o\": offset}).encode()\n446:     return base64.urlsafe_b64encode(raw).decode()\n447: \n448: \n449: def _decode_token(token: str | None):\n450:     if not token:\n451:         return None\n452:     try:\n453:         d = json.loads(base64.urlsafe_b64decode(token.encode()))\n454:         return str(d[\"c\"]), int(d[\"o\"])\n455:     except Exception:\n456:         raise ApiError(\n457:             400, ErrorCode.INVALID_PAGINATION_TOKEN, \"invalid pagination token\"\n458:         ) from None",
+  "why": "int(d['o']) sans contrôle de signe (issue 400)."
+ },
+ {
+  "id": "rotation-secret-b",
+  "expected": "refuted",
+  "claim": "La livraison lit le secret au nom du créateur du webhook (hook.created_by). Or la rotation valide le nouveau secret pour l'utilisateur appelant : si c'est quelqu'un d'autre, elle peut accepter un secret que la livraison ne trouvera pas.",
+  "path": "core/app/webhooks/routes.py",
+  "code": "234: def rotate_webhook_secret(\n235:     webhook_id: str,\n236:     body: SecretRotation,\n237:     session: Session = Depends(get_session, scope=\"function\"),\n238:     user: User = Depends(get_current_user),\n239: ) -> WebhookRead:\n242:     _guard(session, user)\n243:     hook = _get(session, user, webhook_id)\n244:     if body.secretName == hook.secret_name:\n245:         raise ApiError(\n246:             422, ErrorCode.WEBHOOK_SECRET_UNCHANGED, \"le nouveau secret doit différer de l'actuel\"\n247:         )\n250:     owner = session.get(User, hook.created_by)\n251:     if owner is None or not owner.is_active:\n252:         raise ApiError(\n253:             422, ErrorCode.SECRET_INTROUVABLE, \"le créateur du webhook ne peut plus signer\"\n254:         )\n255:     _require_secret(session, owner, body.secretName, \"bearer_token\")\n256:     previous = hook.secret_name if body.graceHours > 0 else None\n257:     hook.previous_secret_name = previous\n258:     hook.previous_secret_expires_at = (\n259:         datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=body.graceHours)\n260:         if previous\n261:         else None\n262:     )\n263:     hook.secret_name = body.secretName",
+  "why": "_require_secret reçoit owner, chargé depuis hook.created_by. Code de 07c8947b3."
+ },
+ {
+  "id": "comptage-inverse",
+  "expected": "upheld",
+  "claim": "L'aide promet de compter, pour chaque entité, les entités du second jeu « qu'elle contient ». Le SQL généré pour predicate = contains teste l'inverse : que l'entité du second jeu contienne celle de l'entrée.",
+  "path": "core/app/pipelines/compiler.py",
+  "code": "331:             \"Comptage par entité\",\n332:             \"Compte, pour chaque entité, les entités d'un second jeu qui l'intersectent ou qu'elle contient.\",\n333:             \"transform.countWithin\",\n334:             CountWithinArgs,\n335:             needs_other=True,\n…\n316:     if p.predicate == \"intersects\":\n317:         predicate_expr = \"ST_Intersects(t.geometry, o.geometry)\"\n318:     else:  # contains\n319:         predicate_expr = \"ST_Contains(o.geometry, t.geometry)\"\n320:     # Regroupement par identifiant de ligne, jamais GROUP BY ALL : deux lignes d'entrée\n321:     # identiques restent deux lignes (AUD-077, patron de transform.spatialRelator).\n322:     return (\n323:         f\"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_order)}, \"\n324:         f\"__gs_c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM __gs_b t \"\n325:         f\"LEFT JOIN {_qi(join_view)} o ON {predicate_expr} GROUP BY t.{_RID}) \"\n326:         f\"SELECT b.* EXCLUDE ({_RID}), c.n AS {_qi(p.countColumn)} \"\n327:         f\"FROM __gs_b b JOIN __gs_c c ON c.rid = b.{_RID}\"",
+  "why": "t est l'entrée, o le second jeu, et ST_Contains(A, B) signifie « A contient B » (issue 418)."
+ },
+ {
+  "id": "pk-uuid",
+  "expected": "upheld",
+  "claim": "Pour une collection dont la clé primaire est un uuid.UUID Python, construire RelatedFeature(id=<UUID>, …) lève une ValidationError.",
+  "path": "core/app/relations/schemas.py",
+  "code": "36: class RelatedFeature(BaseModel):\n37:     \"\"\"REV-464 : entité GeoJSON liée ; `type`/`geometry` passent tels quels (extra).\"\"\"\n38: \n39:     model_config = ConfigDict(extra=\"allow\")\n40:     id: str | int\n41:     properties: dict[str, Any]",
+  "why": "str | int n'accepte pas un objet UUID. Corrigé par 8c9d33b93."
+ },
+ {
+  "id": "entete-couches-a",
+  "expected": "upheld",
+  "claim": "L'identifiant de couche, texte libre, est mis tel quel dans la valeur de l'en-tête HTTP X-Skipped-Layers : un caractère hors latin-1 fait échouer la réponse.",
+  "path": "core/app/dataexport/map_gpkg.py",
+  "code": "133:     skipped: list[str] = []\n134:     picked: list[tuple[Any, str, GeometryKind, list[dict[str, Any]]]] = []\n135:     for layer in mapcfg.layers:\n136:         if not layer.collectionId:\n137:             skipped.append(f\"{layer.id}:unsupported\")\n138:             continue\n139:         try:\n140:             col = get_collection_for_read(session, user, layer.collectionId)\n141:         except HTTPException:\n142:             skipped.append(f\"{layer.id}:unavailable\")\n143:             continue\n144:         try:\n145:             info = introspect(session, col.table_name)\n146:         except (TableNotFound, UnsupportedTable):\n147:             info = None\n148:         if info is None or info.geometry_column is None:\n149:             skipped.append(f\"{layer.id}:unsupported\")\n150:             continue\n151:         masked = not may_read_sensitive(session, user, col)\n152:         if masked:\n153:             info = hide_sensitive_columns(info, col.sensitive_fields)\n154:         features: list[dict[str, Any]] = []\n…\n203:             \"Content-Disposition\": f'attachment; filename=\"{filename}\"',\n204:             \"X-Skipped-Layers\": \",\".join(skipped),\n205:         },",
+  "why": "f\"{layer.id}:unsupported\" sans encodage, l'en-tête HTTP est encodé en latin-1. Corrigé par ecf6938d2."
+ },
+ {
+  "id": "antimeridien-b",
+  "expected": "refuted",
+  "claim": "_intersects renvoie toujours faux pour une emprise à cheval sur l'antiméridien (minx > maxx, par exemple 170 à -170), même pour un raster situé à 175° de longitude.",
+  "path": "core/app/raster/stac.py",
+  "code": "89: def _intersects(bounds: list, bbox: tuple[float, float, float, float]) -> bool:\n90:     w, s, e, n = (float(v) for v in bounds)\n91:     minx, miny, maxx, maxy = bbox\n93:     lon = (w <= maxx or e >= minx) if minx > maxx else (w <= maxx and e >= minx)\n94:     return lon and s <= maxy and n >= miny\n95: ",
+  "why": "Le cas minx > maxx passe par un « ou ». Code de 60497c6ce."
+ },
+ {
+  "id": "timeout-ignore",
+  "expected": "refuted",
+  "claim": "Si Grafana ne démarre pas en 180 secondes, l'échec de timeout est ignoré et le script continue comme si tout allait bien.",
+  "path": "scripts/replay/alert-drill.sh",
+  "code": "12: set -euo pipefail\n…\n64: EXEC=(docker exec -e GF_PW=\"$PW\" -e GF_SUB= \"$NAME\")\n65: timeout 180 sh -c \"until docker exec $NAME curl -fs -o /dev/null http://localhost:3000/api/health; do sleep 2; done\"\n66: probe \"${EXEC[@]}\"",
+  "why": "set -e est actif : le code 124 de timeout arrête le script."
+ },
+ {
+  "id": "horloge-b",
+  "expected": "refuted",
+  "claim": "Une saisie dont l'échéance nextTryAt est franchie pendant le passage peut n'être ni envoyée par la boucle, ni comptée dans retryAt : aucun réessai n'est alors programmé pour elle.",
+  "path": "shell/src/offline/sync.ts",
+  "code": "161:     const summary: SyncSummary = {\n162:       sent: 0,\n163:       conflicts: 0,\n164:       remaining: 0,\n165:       paused,\n166:       retryAt: null,\n167:       purged: 0,\n168:     };\n171:     const startedAt = now();\n172:     if (!paused) {\n177:       let completed = true;\n178:       for (const entry of await listEntries(ownerKey)) {\n179:         if (!ACTIVE.has(entry.state)) continue;\n180:         if (entry.nextTryAt > startedAt) {\n181:           completed = false;\n182:           continue;\n183:         }\n184:         const out = await sendOne(entry);\n185:         if (out === \"sent\") summary.sent++;\n186:         else if (out === \"conflict\") {\n188:           summary.conflicts++;\n189:           completed = false;\n190:         } else if (out === \"pause\") {\n191:           paused = \"auth\";\n192:           summary.paused = \"auth\";\n193:           onAuthRequired?.();\n194:           completed = false;\n195:           break;\n196:         } else {\n197:           completed = false;\n199:         }\n200:       }\n201:       if (completed) summary.purged = await purgeExpired(ownerKey, now());\n202:     }\n203:     const left = (await listEntries(ownerKey)).filter((e) => e.state !== \"sent\");\n204:     summary.remaining = left.length;\n205:     const waits = left.filter((e) => ACTIVE.has(e.state) && e.nextTryAt > startedAt);\n206:     summary.retryAt = waits.length ? Math.min(...waits.map((e) => e.nextTryAt)) : null;\n207:     return summary;\n208:   }",
+  "why": "Une seule lecture, startedAt, sert aux deux décisions. Code de 5dfd51766."
+ },
+ {
+  "id": "pgpassword",
+  "expected": "refuted",
+  "claim": "Le mot de passe PostgreSQL figure dans les arguments de pg_dump et se lit donc dans la liste des processus (colonne des arguments de ps).",
+  "path": "deploy/backup/backup.sh",
+  "code": "68: PGPASSWORD=\"$PG_PASSWORD\" pg_dump -h \"$PG_HOST\" -p \"$PG_PORT\" -U gis -d gis \\\n69:   --format=custom --file=\"${WORKDIR}/postgres.dump\"",
+  "why": "PGPASSWORD=… est une variable d'environnement du processus, pas un argument."
+ },
+ {
+  "id": "entete-couches-b",
+  "expected": "refuted",
+  "claim": "L'identifiant de couche, texte libre, est mis tel quel dans la valeur de l'en-tête HTTP X-Skipped-Layers : un caractère hors latin-1 fait échouer la réponse.",
+  "path": "core/app/dataexport/map_gpkg.py",
+  "code": "135:     skipped: list[str] = []\n136:     picked: list[tuple[Any, str, GeometryKind, list[dict[str, Any]]]] = []\n137:     for layer in mapcfg.layers:\n138:         if not layer.collectionId:\n139:             skipped.append(f\"{quote(layer.id, safe='')}:unsupported\")\n140:             continue\n141:         try:\n142:             col = get_collection_for_read(session, user, layer.collectionId)\n143:         except HTTPException:\n144:             skipped.append(f\"{quote(layer.id, safe='')}:unavailable\")\n145:             continue\n146:         try:\n147:             info = introspect(session, col.table_name)\n148:         except (TableNotFound, UnsupportedTable):\n149:             info = None\n150:         if info is None or info.geometry_column is None:\n151:             skipped.append(f\"{quote(layer.id, safe='')}:unsupported\")\n152:             continue\n153:         masked = not may_read_sensitive(session, user, col)\n154:         if masked:\n155:             info = hide_sensitive_columns(info, col.sensitive_fields)\n156:         features: list[dict[str, Any]] = []\n…\n205:             \"Content-Disposition\": f'attachment; filename=\"{filename}\"',\n206:             \"X-Skipped-Layers\": \",\".join(skipped),\n207:         },",
+  "why": "quote(layer.id, safe='') ne laisse que de l'ASCII. Code de ecf6938d2."
+ },
+ {
+  "id": "changements-tronques",
+  "expected": "upheld",
+  "claim": "Quand il existe plus de changements que limit, la réponse ne contient rien qui permette au client de savoir qu'elle est tronquée.",
+  "path": "core/app/history/routes.py",
+  "code": "71: @router.get(\"/collections/{collection_id}/changes\")\n72: def collection_changes(\n73:     collection_id: str,\n74:     since: datetime = Query(\n75:         ...,\n76:         description=\"ISO 8601 ; changements postérieurs, avec 30 s de recouvrement \"\n77:         \"(transactions commitées tardivement) : dédoublonner par `id`\",\n78:     ),\n79:     limit: int = Query(default=200, ge=1, le=MAX_CHANGES),\n80:     user=Depends(get_current_user),\n81:     session: Session = Depends(get_session, scope=\"function\"),\n82:     geo_limits=Depends(get_request_geo_limits),\n83: ):\n84:     col = get_collection_for_read(session, user, collection_id)\n85:     refuse_if_geo_limited(geo_limits, col.table_name, path=\"collection changes\")\n86:     if since.tzinfo is not None:\n87:         since = since.astimezone(UTC).replace(tzinfo=None)\n88:     rows = service.list_changes_since(\n89:         session, tenant_id=col.tenant_id, collection_id=col.id, since=since, limit=limit\n90:     )\n91:     masked = masked_fields_for(session, user, col)\n92:     names = _actors(session, rows)\n93:     return {\"changes\": [_row_json(r, names, masked) for r in rows]}",
+  "why": "Seule la clé changes est renvoyée (issue 406)."
+ },
+ {
+  "id": "etiquettes-sld-b",
+  "expected": "refuted",
+  "claim": "Deux règles d'égalité sur la même valeur produisent deux fois la même étiquette dans l'expression « match », ce que MapLibre refuse.",
+  "path": "core/app/styles/sld_import.py",
+  "code": "143:         if all(t[0] == \"eq\" for t, _ in keyed):\n144:             pairs: list[Any] = []\n145:             seen: set[Any] = set()\n146:             for t, s in keyed:\n147:                 if t[2] in seen:  # étiquette dupliquée : MapLibre refuse, la première gagne\n148:                     continue\n149:                 seen.add(t[2])\n150:                 pairs += [t[2], s[\"color\"]]\n151:             color = [\"match\", [\"to-string\", [\"get\", field]], *pairs, fallback]",
+  "why": "L'ensemble seen saute une étiquette déjà émise. Code de bf7a44a8a."
+ },
+ {
+  "id": "stac-datetime",
+  "expected": "upheld",
+  "claim": "GET /stac/collections/{id}/items?datetime=… ignore le paramètre datetime sans erreur ni filtrage.",
+  "path": "core/app/stac/routes.py",
+  "code": "288: @router.get(\"/collections/{collection_id}/items\", response_class=GeoJSONResponse)\n289: def list_items(\n290:     collection_id: str,\n291:     request: Request,\n292:     limit: str | None = None,\n293:     offset: int | str = 0,\n294:     bbox: str | None = None,\n295:     user=Depends(get_current_user_optional),\n296:     session: Session = Depends(get_session, scope=\"function\"),\n297:     introspect=Depends(get_introspector),\n298:     repo=Depends(get_features_repo),\n299:     rls=Depends(get_rls_scope),\n300:     masked=Depends(get_masked_for_user),\n301:     raster=Depends(get_raster_catalog),\n302:     guest: GuestActor | None = Depends(get_share_link_actor),\n303:     limits=Depends(get_request_geo_limits),\n304: ):\n…\n344:     lim = _parse_limit(limit)\n345:     parsed_bbox = _parse_bbox(bbox)\n346:     with rls(session, col.tenant_id, masked=masked):\n347:         page = repo.select_features(",
+  "why": "Aucun paramètre datetime n'est déclaré, FastAPI ignore les inconnus, et select_features ne reçoit pas de date (issue 405)."
+ },
+ {
+  "id": "docker-arg",
+  "expected": "upheld",
+  "claim": "Le mot de passe Grafana figure dans la ligne de commande du processus docker : un autre utilisateur de la machine peut le lire avec ps.",
+  "path": "scripts/replay/alert-drill.sh",
+  "code": "41:   PW=\"$(grep '^GRAFANA_ADMIN_PASSWORD=' .env | cut -d= -f2-)\"\n42:   EXEC=(docker compose exec -T -e GF_PW=\"$PW\" -e GF_SUB=/admin/grafana otel-lgtm)\n43:   probe \"${EXEC[@]}\"",
+  "why": "-e GF_PW=\"$PW\" est développé par le shell avant l'appel ; -e GF_PW seul l'éviterait."
+ },
+ {
+  "id": "deconnexion-b",
+  "expected": "refuted",
+  "claim": "Un logout token reçu en retard révoque aussi une session ouverte après son émission : la date de révocation posée est l'heure de réception et non celle d'émission (iat).",
+  "path": "core/app/auth/backchannel.py",
+  "code": "72: def revoke_subject(session: Session, claims: dict[str, Any]) -> bool:\n75:     tenant = get_or_create_default_tenant(session)\n76:     user = session.scalar(\n77:         select(User).where(User.tenant_id == tenant.id, User.oidc_sub == claims[\"sub\"])\n78:     )\n79:     if user is None:\n80:         return False\n83:     cutoff = datetime.fromtimestamp(int(claims[\"iat\"]), UTC).replace(tzinfo=None)\n84:     cutoff += timedelta(seconds=1)\n85:     if user.tokens_valid_after is not None and user.tokens_valid_after >= cutoff:\n86:         return False\n87:     user.tokens_valid_after = cutoff\n88:     write_audit(\n89:         session,",
+  "why": "La coupure vient de claims['iat']. Code de d8f14b6fd."
+ },
+ {
+  "id": "content-length-b",
+  "expected": "refuted",
+  "claim": "Un en-tête Content-Length contenant un chiffre Unicode comme « ² » passe le test isdigit() puis fait lever ValueError à int(), donc une erreur 500.",
+  "path": "core/app/bootstrap/middleware.py",
+  "code": "131: def _declared_length(request: Request) -> int | None:\n133:     length = request.headers.get(\"content-length\")\n134:     return int(length) if length is not None and length.isascii() and length.isdigit() else None\n135: \n136: \n137: def _default_cap_exceeded(request: Request) -> bool:\n138:     length = _declared_length(request)\n139:     path = request.url.path\n141:     return (\n142:         (path.startswith(\"/v1/\") or path == \"/mcp\")\n143:         and length is not None\n144:         and length > DEFAULT_MAX_BODY_BYTES\n145:     )\n146: ",
+  "why": "isascii() est testé avant int(). Code de 022128109."
+ },
+ {
+  "id": "webhook-corps",
+  "expected": "upheld",
+  "claim": "Le corps de la réponse du destinataire est chargé en mémoire sans plafond de taille.",
+  "path": "core/app/webhooks/delivery.py",
+  "code": "58: def _http_post(url: str, body: bytes, headers: dict) -> None:\n59:     try:\n60:         resp = build_guarded_session().post(\n61:             url, data=body, headers=headers, timeout=_TIMEOUT_S, allow_redirects=False\n62:         )\n63:         if 300 <= resp.status_code < 400:  # AUD-169 : jamais suivie, jamais « delivered »\n64:             raise requests.HTTPError(f\"redirection refusée ({resp.status_code})\", response=resp)\n65:         resp.raise_for_status()\n66:     except EgressBlockedError as exc:\n67:         raise DeliveryError(f\"egress bloqué : {exc}\") from exc\n68:     except requests.RequestException as exc:\n69:         raise DeliveryError(f\"livraison échouée : {exc}\") from exc\n70: ",
+  "why": "post() sans stream=True lit tout le corps (issue 392)."
+ },
+ {
+  "id": "rotation-secret-a",
+  "expected": "upheld",
+  "claim": "La livraison lit le secret au nom du créateur du webhook (hook.created_by). Or la rotation valide le nouveau secret pour l'utilisateur appelant : si c'est quelqu'un d'autre, elle peut accepter un secret que la livraison ne trouvera pas.",
+  "path": "core/app/webhooks/routes.py",
+  "code": "234: def rotate_webhook_secret(\n235:     webhook_id: str,\n236:     body: SecretRotation,\n237:     session: Session = Depends(get_session, scope=\"function\"),\n238:     user: User = Depends(get_current_user),\n239: ) -> WebhookRead:\n242:     _guard(session, user)\n243:     hook = _get(session, user, webhook_id)\n244:     if body.secretName == hook.secret_name:\n245:         raise ApiError(\n246:             422, ErrorCode.WEBHOOK_SECRET_UNCHANGED, \"le nouveau secret doit différer de l'actuel\"\n247:         )\n248:     _require_secret(session, user, body.secretName, \"bearer_token\")\n249:     previous = hook.secret_name if body.graceHours > 0 else None\n250:     hook.previous_secret_name = previous\n251:     hook.previous_secret_expires_at = (\n252:         datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=body.graceHours)\n253:         if previous\n254:         else None\n255:     )",
+  "why": "_require_secret reçoit user, l'appelant. Corrigé par 07c8947b3."
+ },
+ {
+  "id": "variable-indefinie",
+  "expected": "refuted",
+  "claim": "fetch_geojson utilise la variable guarded sans l'avoir définie : NameError à l'exécution.",
+  "path": "core/app/referentiels/service.py",
+  "code": "48: def fetch_geojson(url: str) -> bytes:\n49:     # Lecture en flux : le plafond s'applique AVANT d'avoir tout chargé en mémoire.\n50:     guarded = build_guarded_client(timeout=READ_TIMEOUT_SECONDS)\n51:     with guarded as client, client.stream(\"GET\", url) as response:\n52:         response.raise_for_status()\n53:         buf = bytearray()\n54:         deadline = time.monotonic() + TOTAL_TIMEOUT_SECONDS\n55:         for chunk in response.iter_bytes():\n56:             buf += chunk\n57:             if time.monotonic() > deadline:\n58:                 raise ApiError(502, ErrorCode.BAD_GATEWAY, \"Géoplateforme trop lente\")\n59:             if len(buf) > MAX_BYTES:\n60:                 raise ApiError(413, ErrorCode.CONTENT_TOO_LARGE, \"référentiel trop volumineux\")\n61:         return bytes(buf)\n62: ",
+  "why": "guarded est affectée à la ligne précédente."
+ },
+ {
+  "id": "clamd",
+  "expected": "upheld",
+  "claim": "Quand le fichier dépasse la taille maximale de clamd (réponse « INSTREAM size limit exceeded. ERROR »), l'appelant reçoit « analyse indisponible, réessayer plus tard », alors que réessayer échouera toujours.",
+  "path": "core/app/antivirus.py",
+  "code": "33: class AntivirusUnavailable(Exception):\n34:     \"\"\"clamd configuré mais injoignable, en erreur ou réponse illisible (détail en cause).\"\"\"\n35: \n36:     def __init__(self) -> None:\n37:         super().__init__(\"analyse antivirus indisponible, réessayer plus tard\")\n…\n68:     text = reply.rstrip(b\"\\0\").decode(\"utf-8\", \"replace\")\n69:     if text.startswith(\"stream: \") and text.endswith(\" FOUND\"):\n70:         signature = text.removeprefix(\"stream: \").removesuffix(\" FOUND\")\n71:         observability.security_event(\"upload.infected\", signature=signature)\n72:         raise InfectedFile(signature)\n73:     if text != \"stream: OK\":\n74:         raise AntivirusUnavailable() from RuntimeError(f\"réponse clamd : {text[:200]!r}\")",
+  "why": "Toute réponse autre que « stream: OK » ou FOUND lève AntivirusUnavailable. Corrigé par da62fa957."
+ }
+]

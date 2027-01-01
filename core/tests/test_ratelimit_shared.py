@@ -23,7 +23,7 @@ def engine(test_db_url):
     eng.dispose()
 
 
-def test_budget_is_shared_between_two_replicas(engine):
+def test_budget_is_shared_between_two_replicas(engine, frozen_clock):
     a, b = PgRateLimiter(engine), PgRateLimiter(engine)
     results = [(a if i % 2 else b).allow("Bearer tok", "sql") for i in range(12)]
     assert results == [True] * 10 + [False] * 2  # budget sql = 10, pas 10 par réplica
@@ -36,7 +36,7 @@ def test_keys_are_hashed_never_stored_raw(engine):
     assert keys and all("secret-token" not in k and len(k) == 64 for k in keys)
 
 
-def test_different_callers_independent(engine):
+def test_different_callers_independent(engine, frozen_clock):
     lim = PgRateLimiter(engine)
     for _ in range(10):
         lim.allow("Bearer a", "sql")
@@ -93,7 +93,7 @@ def test_local_fallback_is_thread_safe_under_concurrent_requests():
     assert errors == []
 
 
-def test_hourly_submit_limiter_is_shared_between_replicas(engine):
+def test_hourly_submit_limiter_is_shared_between_replicas(engine, frozen_clock):
     # REV-396 : deux « process » liés au même moteur partagent le budget horaire.
     from app.public_submit.service import HourlyLimiter
 
@@ -104,7 +104,7 @@ def test_hourly_submit_limiter_is_shared_between_replicas(engine):
     assert not a.has_room("k") and not b.has_room("k")
 
 
-def test_minute_purge_never_deletes_long_counters(engine):
+def test_minute_purge_never_deletes_long_counters(engine, frozen_clock):
     # Les compteurs `:long` (heure, seconde) ont des fenêtres d'une autre échelle : la purge à
     # fenêtre de 60 s ne doit pas les emporter (sinon le budget horaire se réinitialise).
     from app.public_submit.service import HourlyLimiter
@@ -180,7 +180,7 @@ def test_hourly_submit_limiter_falls_back_locally_when_db_is_down():
     assert [lim.allow("k") for _ in range(3)] == [True, True, False]
 
 
-def test_routing_budget_is_shared_between_processes(engine, test_db_url, monkeypatch):
+def test_routing_budget_is_shared_between_processes(engine, test_db_url, monkeypatch, frozen_clock):
     """Le budget routage (100/min/utilisateur) vaut pour core ET worker : deux _Window distincts
     (deux process) consomment le même compteur Postgres (repli du limiteur de la voie P)."""
     from app.routing import client as rc

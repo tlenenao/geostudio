@@ -145,7 +145,7 @@ def test_export_is_rate_limited_on_the_jobs_budget(one_job_per_minute, app_clien
 
 
 def test_jobs_budget_is_shared_with_rest_under_postgres(
-    one_job_per_minute, test_db_url, monkeypatch, request
+    one_job_per_minute, test_db_url, monkeypatch, request, frozen_clock
 ):
     """P6 : backend Postgres — un export REST (même clé `user:<id>`, même groupe, même table)
     épuise le budget de l'outil MCP."""

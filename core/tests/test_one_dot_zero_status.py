@@ -243,6 +243,14 @@ def test_g9_declaration_and_audit_files(tmp_path):
     assert S["evaluate"](S["Ctx"](tmp_path, World(), NOW), ["G9"])[0]["status"] == "✗"
 
 
+def test_g7_only_counts_codeql_alerts(tmp_path):
+    w = World()
+    w.alerts = [{"number": 1, "tool": {"name": "Scorecard"}}]
+    assert status("G7", w, tmp_path) == "✓"
+    w.alerts.append({"number": 2, "tool": {"name": "CodeQL"}})
+    assert status("G7", w, tmp_path) == "✗"
+
+
 def test_g10_missing_guard_fails(tmp_path):
     tree(tmp_path)
     (tmp_path / "core/tests/test_feature_inventory.py").unlink()

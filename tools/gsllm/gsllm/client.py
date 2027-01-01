@@ -60,14 +60,14 @@ MAX_RESPONSE_BYTES = 5 * 1024 * 1024  # a chat answer: bounded read, never the w
 MAX_ERROR_BYTES = 4096  # error detail is scrubbed and cut to 300 chars anyway
 
 
-def list_models(provider, env, *, timeout: float = 30):
-    """GET {base_url}/models (provider catalog), parsed JSON. Read-only; errors are scrubbed."""
-    key = env.get(provider.key_env, "")
-    if not key or any(not env.get(n) for n in provider.extra_env):
+def list_models(provider, env, *, timeout: float = 30, anonymous: bool = False):
+    """GET {base_url}/models (provider catalog), parsed JSON. Read-only; errors are scrubbed. ``anonymous``: no key sent."""
+    key = "" if anonymous else env.get(provider.key_env, "")
+    if not anonymous and (not key or any(not env.get(n) for n in provider.extra_env)):
         raise ProviderError("auth", f"{provider.id}: credentials not configured")
     secrets = [key] + [env.get(n, "") for n in provider.extra_env]
     req = urllib.request.Request(_base_url(provider, env) + "/models", method="GET",
-                                 headers={"User-Agent": USER_AGENT, "Authorization": f"Bearer {key}"})
+                                 headers={"User-Agent": USER_AGENT, **({"Authorization": f"Bearer {key}"} if key else {})})
     try:
         with _OPENER.open(req, timeout=timeout) as resp:
             raw = resp.read(MAX_CATALOG_BYTES + 1)

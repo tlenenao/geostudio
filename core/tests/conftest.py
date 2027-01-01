@@ -8,6 +8,7 @@ import json
 import os
 import re
 import statistics
+import time
 import weakref
 from pathlib import Path
 
@@ -240,6 +241,14 @@ def pytest_collection_modifyitems(config, items):
     kept = [i for i in items if shard[i.nodeid.split("::")[0]] == index - 1]
     config.hook.pytest_deselected(items=[i for i in items if i not in kept])
     items[:] = kept
+
+
+@pytest.fixture()
+def frozen_clock(monkeypatch):
+    """Les limiteurs comptent par fenêtre fixe (`time.time() // fenêtre`) : sans horloge figée,
+    un changement de minute entre deux appels remet le budget à zéro (rouge aléatoire en CI)."""
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
 
 
 @pytest.fixture(scope="session")

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Work queue, audit rotation, job runners and human feedback.
+"""Work queue, job runners and human feedback.
 
 Contracts:
 - Queue.push is the validation boundary: ``task``/``theme`` reach prompts unwrapped (Panel), so only
@@ -13,17 +13,14 @@ Contracts:
   challenge_change orders grid, commit messages, diff: a cut shortens the diff, never the grid.
 - Runners never touch the network or ``gh``: everything comes through ``JobContext`` callables.
 - Job.priority is clamped to [0, 100]. ``skips`` counts the ticks in which ``is_runnable`` rejected
-  the job; after MAX_SKIPS it is dropped ("never routable"). The rotation refill runs once per tick,
-  when the queue is empty OR none of its jobs is runnable (adaptive cadence, ADR 0041: at most
-  ``idle_jobs`` rotation jobs, and never a pair audited less than ``min_age`` seconds ago; queued jobs
-  are never capped by it). ``stopped="no-route"`` also covers jobs
+  the job; after MAX_SKIPS it is dropped ("never routable"). ``stopped="no-route"`` also covers jobs
   left in the queue only because they were already tried (aborted) in this tick.
+- Nothing refills the queue: ``audit_module`` and ``triage_issue`` run only when a human enqueues them (ADR 0041,
+  amended 2026-12-30: other agents audit, gsllm reviews changes).
 - A runner raises JobAborted when the panel aborted (or input is missing). Tick re-queues a retryable
-  abort with ``attempts + 1`` (not retried in the same tick), drops it after MAX_ATTEMPTS, never
-  updates coverage for it, and stops on a "no-route" abort. Any other exception drops the job with
-  ``erreur interne : <ExcType>`` (never the message) and marks it covered, so a poison job is not
-  replayed. ``checkpoint`` (optional) runs after each job. Coverage keys: ``module|theme`` (audit) and
-  ``triage|<number>`` (triage, recorded when it completes or is dropped for good).
+  abort with ``attempts + 1`` (not retried in the same tick), drops it after MAX_ATTEMPTS and stops on a
+  "no-route" abort. Any other exception drops the job with ``erreur interne : <ExcType>`` (never the
+  message). ``checkpoint`` (optional) runs after each job.
 - triage_issue: only ``stale-issue`` verdicts keep the Panel status; any other outcome is an
   ``unverified`` (never published) verdict with an explanatory note. ``duplicate`` is not produced
   (no issue index in the context yet).
@@ -46,11 +43,10 @@ from .panel import EST_OUTPUT, Verdict
 from .router import Need
 
 THEMES_PATH = Path(__file__).resolve().parent.parent / "themes.toml"
-ROTATION_PRIORITY = 10
 MAX_ATTEMPTS = 3
 MAX_SKIPS = 6
 MIN_PRIORITY, MAX_PRIORITY = 0, 100
-REVIEW_PRIORITY, BACKGROUND_FLOOR = 90, 0.5  # audits and triage leave half of each day's quota to reviews
+REVIEW_PRIORITY, BACKGROUND_FLOOR = 90, 0.5  # the rest leaves half of each day's quota to reviews
 MAX_NUMBER = 10**9
 MIN_USEFUL_CONTEXT = 6000  # chars: a route that cannot take this much is not worth a call
 MAX_DROPPED = 50
@@ -230,15 +226,6 @@ class Queue:
         return {"jobs": [asdict(j) for j in self._jobs], "dropped": list(self.dropped)}
 
 
-def rotation(coverage: dict, themes, modules, now: float, n: int, min_age: float = 0.0) -> list:
-    def last(m, t):
-        v = coverage.get(f"{m}|{t}")
-        return v if type(v) in (int, float) and math.isfinite(v) else -math.inf  # never audited first
-    pairs = sorted(((m, t) for m in modules for t in themes if now - last(m, t) >= min_age), key=lambda p: last(*p))
-    return [Job(f"audit:{m}:{t}", "audit_module", {"module": m, "theme": t}, ROTATION_PRIORITY, float(now))
-            for m, t in pairs[:max(n, 0)]]
-
-
 # -- runners -----------------------------------------------------------------------
 @dataclass(frozen=True)
 class JobContext:
@@ -372,7 +359,6 @@ def challenge_change(job: Job, ctx: JobContext) -> list:
 def audit_module(job: Job, ctx: JobContext) -> list:
     module, theme = job.params["module"], job.params["theme"]
     files = [p for p in ctx.module_files(module) if _safe_path(p) and p.startswith(module + "/")]
-    # ponytail: the window start drifts with job.created; a per-module cursor in state if coverage must be exhaustive
     start = int(job.created) % len(files) if files else 0
     parts, used = [], 0
     for p in (files[start:] + files[:start])[:MAX_SCANNED]:
@@ -466,27 +452,20 @@ class TickReport:
 
 
 class Tick:
-    def __init__(self, *, queue: Queue, coverage: dict, modules, themes, is_runnable, max_seconds: float,
+    def __init__(self, *, queue: Queue, is_runnable, max_seconds: float,
                  max_jobs: int, clock=time.time, runners: dict | None = None, ctx: JobContext | None = None,
-                 checkpoint: Callable[[], None] | None = None, idle_jobs: int | None = None, min_age: float = 0.0,
+                 checkpoint: Callable[[], None] | None = None,
                  wait: Callable[[float], None] | None = None):
         self.wait = wait  # None: stop at the first "no-route"
-        self.queue, self.coverage, self.modules, self.themes = queue, coverage, modules, themes
-        self.idle_jobs, self.min_age = idle_jobs, min_age  # adaptive cadence of the rotation refill
+        self.queue = queue
         self.is_runnable, self.max_seconds, self.max_jobs, self.clock = is_runnable, max_seconds, max_jobs, clock
         self.runners = runners if runners is not None else {k: t.run for k, t in JOB_TYPES.items()}
         self.ctx, self.checkpoint = ctx, checkpoint
         self.report = TickReport(0)  # live during run(): the caller keeps finished verdicts on a crash/Ctrl-C
 
-    def _covered(self, job: Job) -> None:
-        if job.type == "audit_module":
-            self.coverage[f"{job.params['module']}|{job.params['theme']}"] = self.clock()
-        elif job.type == "triage_issue":
-            self.coverage[f"triage|{job.params['number']}"] = self.clock()
-
     def run(self) -> TickReport:
         self.report = report = TickReport(0)
-        start, tried, rejected, refilled = self.clock(), set(), set(), False
+        start, tried, rejected = self.clock(), set(), set()
         idle = 0
 
         def waited() -> bool:
@@ -512,15 +491,6 @@ class Tick:
                 report.stopped = "time"
                 break
             job = self.queue.pop_best(ok)
-            if job is None and not refilled:  # empty queue, or nothing in it is runnable
-                refilled = True
-                n = self.max_jobs - report.jobs_run
-                if self.idle_jobs is not None:
-                    n = min(n, self.idle_jobs)
-                for j in rotation(self.coverage, self.themes, self.modules, self.clock(), n, self.min_age):
-                    if j.id not in tried:  # a job dropped this tick is not re-created by the refill
-                        self.queue.push(j)
-                job = self.queue.pop_best(ok)
             untried = any(j["id"] not in tried for j in self.queue.to_state()["jobs"])
             if job is None and untried and waited():
                 continue
@@ -539,15 +509,12 @@ class Tick:
                     self.queue.push(replace(job, attempts=job.attempts + 1))
                 else:
                     self.queue.drop(job, f"abandonné après {job.attempts + 1} tentative(s) : {e.reason}")
-                    if not e.retry:
-                        self._covered(job)  # nothing to audit there: let the rotation move on
                 if e.reason == "no-route":
                     report.stopped = "no-route"
                     break
                 continue
             except Exception as e:  # noqa: BLE001 - a poison job never stops the tick; its message may hold secrets
                 self.queue.drop(job, f"erreur interne : {type(e).__name__}")
-                self._covered(job)  # the rotation / auto-triage move on instead of replaying it every tick
                 continue
             finally:
                 if self.checkpoint is not None:
@@ -556,7 +523,6 @@ class Tick:
             report.jobs_run += 1
             report.done.append(job)
             report.verdicts.extend(out)
-            self._covered(job)
         self.queue.skip(rejected - tried)
         return report
 
