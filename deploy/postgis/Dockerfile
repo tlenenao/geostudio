@@ -10,7 +10,7 @@
 # SEC-11 : le gosu de l'image postgres:16-bookworm (1.20, go1.24.6) porte CVE-2025-68121 (stdlib
 # crypto/tls, corrigé en Go 1.24.13+/1.26) et l'image amont à jour l'embarque encore. On recompile
 # gosu 1.20 (même source, commit épinglé) avec la toolchain Go de l'image golang ci-dessous.
-FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS gosu
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS gosu
 ARG TARGETARCH
 ARG GOSU_COMMIT=29b939aa5bd4dc588af765b8248f6e39150d2565
 RUN git clone --depth 1 --branch 1.20 https://github.com/tianon/gosu /src \
