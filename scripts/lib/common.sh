@@ -16,10 +16,13 @@ set_env_var() {
     # awk + ENVIRON, jamais sed : la valeur (secret S3, TS_AUTHKEY…) peut
     # contenir `&`, `\`, `|` ou `/`, que sed interprète dans le remplacement
     # (P08.02). `cat >` préserve le mode/propriétaire de .env.
+    # La copie porte tous les secrets : mktemp la crée en 600, quel que soit l'umask (#391).
+    local tmp
+    tmp="$(mktemp .env.XXXXXX)"
     NAME="$1" VALUE="$2" awk 'BEGIN { n = ENVIRON["NAME"] "="; v = ENVIRON["VALUE"] }
-      index($0, n) == 1 { print n v; next } { print }' .env >.env.new
-    cat .env.new >.env
-    rm -f .env.new
+      index($0, n) == 1 { print n v; next } { print }' .env >"$tmp"
+    cat "$tmp" >.env
+    rm -f "$tmp"
   else
     printf '%s=%s\n' "${1}" "${2}" >>.env
   fi

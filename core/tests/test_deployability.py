@@ -2256,7 +2256,7 @@ def test_raster_capability_is_wired_by_value():
 # L'etl-worker (voie ETL, X1 : D8, ETL actif par défaut) en fait partie aussi.
 DEFAULT_SERVICES = {
     "postgis", "pgbouncer", "minio", "core", "worker", "etl-worker", "cdc-worker", "keycloak", "shell",
-    "traefik", "csp-dynamic-conf-init", "minio-data-init", "minio-init", "db-init",
+    "traefik", "docker-socket-proxy", "csp-dynamic-conf-init", "minio-data-init", "minio-init", "db-init",
     "keycloak-db-check",
 }
 
@@ -3180,18 +3180,56 @@ def test_release_tag_images_and_deployed_revision_move_together():
     assert "ci.yml" in steps
 
 
-def test_prod_traefik_reaches_docker_only_through_a_read_only_socket_proxy():
-    """P08.07 : seul le proxy monte docker.sock ; Traefik pointe dessus, le
-    proxy n'ouvre que CONTAINERS (jamais POST/EXEC/IMAGES) et ne publie rien."""
-    svcs = services(PROD)
-    traefik = svcs["traefik"]
-    assert not any("docker.sock" in str(v) for v in traefik["volumes"])
-    assert "--providers.docker.endpoint=tcp://docker-socket-proxy:2375" in traefik["command"]
-    proxy = svcs["docker-socket-proxy"]
+def test_traefik_reaches_docker_only_through_an_isolated_read_only_socket_proxy():
+    """P08.07 : seul le proxy monte docker.sock, dans le fichier de base comme en production ;
+    il n'est joignable que par Traefik (réseau interne dédié) : `inspect` expose l'environnement,
+    donc les secrets, de tous les conteneurs."""
+    base = services(BASE)
+    for path in (BASE, PROD):
+        for name, svc in services(path).items():
+            mounts = [v for v in svc.get("volumes", []) if "docker.sock" in str(v)]
+            assert not mounts or name == "docker-socket-proxy", f"{path.name}: {name}"
+    for path in (BASE, PROD):
+        command = services(path)["traefik"]["command"]
+        assert "--providers.docker.endpoint=tcp://docker-socket-proxy:2375" in command, path.name
+    proxy = base["docker-socket-proxy"]
     assert not proxy.get("ports")
     env = {k: str(v) for k, v in proxy["environment"].items()}
     assert env["CONTAINERS"] == "1" and env["POST"] == "0"
     assert not {"EXEC", "IMAGES", "VOLUMES", "NETWORKS", "SERVICES"} & env.keys()
+    assert proxy["networks"] == ["docker-api"]
+    members = {n for n, s in base.items() if "docker-api" in s.get("networks", [])}
+    assert members == {"docker-socket-proxy", "traefik"}
+    assert load_yaml(BASE)["networks"]["docker-api"]["internal"] is True
+    for name in members:  # l'overlay ne doit pas rouvrir le réseau
+        assert "networks" not in services(PROD).get(name, {})
+
+
+def test_every_base_host_port_is_closed_to_the_network_by_default():
+    """« Essayer en cinq minutes » tourne en auth mock avec des comptes de démo : rien ne doit
+    être joignable depuis le réseau sans choix explicite (GEOSTUDIO_BIND_ADDRESS)."""
+    closed = ("127.0.0.1:", "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:")
+    for name, svc in services(BASE).items():
+        for port in svc.get("ports", []):
+            assert str(port).startswith(closed), f"{name}: port {port!r} exposé sur 0.0.0.0"
+
+
+def test_env_file_copies_are_private_and_ignored_by_git(tmp_path):
+    """#391 : `.env` porte tous les secrets — ses copies temporaires aussi."""
+    for name in (".env.new", ".env.bak", ".env.Xy12ab"):
+        assert subprocess.run(["git", "check-ignore", "-q", name], cwd=REPO).returncode == 0, name
+    assert subprocess.run(["git", "check-ignore", "-q", ".env.example"], cwd=REPO).returncode == 1
+    (tmp_path / ".env").write_text("A=1\n")
+    script = (
+        f'umask 022; . "{REPO}/scripts/lib/common.sh"; '
+        'awk() { stat -Lc %a /proc/self/fd/1 >&2; command awk "$@"; }; set_env_var A 2'
+    )
+    run = subprocess.run(
+        ["bash", "-c", script], cwd=tmp_path, check=True, capture_output=True, text=True
+    )
+    assert run.stderr.strip() == "600"
+    assert (tmp_path / ".env").read_text() == "A=2\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".env"]
 
 
 def test_keycloak_realm_scopes_dynamic_client_registration_with_trusted_hosts():
