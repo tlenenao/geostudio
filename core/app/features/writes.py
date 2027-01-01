@@ -30,19 +30,17 @@ from app.sharing.authorization import can
 from app.users.models import User
 
 
-def _enforce_if_match(
+def _require_target(
     session: Session, repo: ModuleType, view_info: TableInfo, fid: str | int, if_match: str | None
 ) -> None:
-    """ARC-04 : `If-Match` optionnel. Verrouille la ligne puis compare l'ETag recalculé
-    (même vue que GET) : 404 si absente, 412 si périmé. À appeler dans le scope RLS, avant
-    l'écriture ; sans en-tête : aucun effet (rétro-compatible)."""
-    if if_match is None:
-        return
+    """Préconditions d'une écriture sur une entité existante : verrou, 404 si absente, puis
+    ARC-04 `If-Match` optionnel (ETag de la même vue que GET) : 412 si périmé. À appeler dans le
+    scope RLS, AVANT tout effet de bord, relations comprises (#440)."""
     repo.lock_feature(session, view_info, fid=fid)
     current = repo.get_feature(session, view_info, fid=fid)
     if current is None:
         raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
-    if not if_match_satisfied(if_match, feature_etag(current)):
+    if if_match is not None and not if_match_satisfied(if_match, feature_etag(current)):
         raise ApiError(
             412,
             ErrorCode.PRECONDITION_FAILED_THE_FEATURE_CHANGED_SINCE_IT_WAS_READ,
@@ -199,10 +197,10 @@ def replace_feature_core(
     if errors := validate_for_write(info, payload):
         raise _validation_error(errors)
     relations.check_write(session, user, col, sent, fid, rls)
+    with rls(session, col.tenant_id):
+        _require_target(session, repo, view_info, fid, if_match)
     relations.before_update(session, user, col, fid, sent, rls)  # AUD-166 : parent_key changé
     try:
-        with rls(session, col.tenant_id):
-            _enforce_if_match(session, repo, view_info, fid, if_match)
         before = _snapshot(session, repo, full_info, fid)
         with rls(session, col.tenant_id):
             ok = repo.replace_feature(
@@ -271,14 +269,11 @@ def delete_feature_core(
     masked = unmask_for_owner(masked, user, col)
     info = introspect(session, col.table_name)
     view_info = hide_sensitive_columns(info, col.sensitive_fields) if masked else info
-    if not check:
-        relations.before_delete(session, user, col, fid, rls, s3)  # ARC-21 : restrict / cascade
     with rls(session, col.tenant_id):
-        _enforce_if_match(session, repo, view_info, fid, if_match)
-        if check and repo.get_feature(session, view_info, fid=fid) is None:
-            raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
+        _require_target(session, repo, view_info, fid, if_match)
     if check:
         return
+    relations.before_delete(session, user, col, fid, rls, s3)  # ARC-21 : restrict / cascade
     before = _snapshot(session, repo, info, fid)
     with rls(session, col.tenant_id):
         ok = repo.delete_feature(session, info, fid=fid)

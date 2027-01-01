@@ -212,3 +212,33 @@ def test_untyped_field_still_accepts_other_documents(env):
     res = post()
     assert res.status_code == 201
     assert res.json()["contentType"] == "text/csv"
+
+
+def test_reconfirming_a_registered_key_destroys_nothing(env, monkeypatch):
+    """#439 : aucun rejet (quota, antivirus...) ne peut supprimer un objet déjà enregistré."""
+    c, s3, tenant_id, fid, engine = env
+    key, post = _confirm(c, tenant_id, fid, "abc-a.jpg")
+    s3.put(key, JPEG, "image/jpeg")
+    assert post().status_code == 201
+
+    def reject(chunks, *, discard=None):
+        discard()
+        raise AssertionError("analyse d'un objet déjà enregistré")
+
+    monkeypatch.setattr(attachments_routes, "scan_or_reject", reject)
+    assert post().status_code == 409
+    assert s3.deleted == [] and _count(engine) == 1
+
+
+def test_same_op_key_with_another_file_is_422_but_a_new_upload_key_replays(env):
+    """#398 : l'empreinte ignore la clé S3 (le shell represigne à chaque reprise)."""
+    c, s3, tenant_id, fid, engine = env
+    h = {"Idempotency-Key": OP}
+    key, post = _confirm(c, tenant_id, fid, "abc-a.jpg", **h)
+    s3.put(key, JPEG, "image/jpeg")
+    assert post().status_code == 201
+    key2, retry = _confirm(c, tenant_id, fid, "def-a.jpg", **h)
+    assert retry().status_code == 200
+    _key3, other = _confirm(c, tenant_id, fid, "ghi-b.jpg", name="b.jpg", **h)
+    assert other().status_code == 422
+    assert _count(engine) == 1

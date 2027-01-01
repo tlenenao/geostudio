@@ -10,6 +10,7 @@ from app import db
 from app.attachments import routes as attachments_routes
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import Base, make_session_factory, request_scoped_session
+from app.features.deps import get_relation_hooks
 from app.features.etag import feature_etag, if_match_satisfied
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
@@ -153,3 +154,27 @@ def test_etag_helpers():
     assert feature_etag(f) != feature_etag({**f, "properties": {"a": 2}})
     assert if_match_satisfied("*", feature_etag(f))
     assert not if_match_satisfied('W/"x"', feature_etag(f))
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+@pytest.mark.parametrize(("fid", "status"), [(1, 412), (999999, 404)])
+def test_preconditions_are_checked_before_relation_side_effects(client, method, fid, status):
+    """#440 : ni cascade ni refus restrict avant que la cible existe et que If-Match passe."""
+    calls = []
+
+    class _Relations:
+        def check_write(self, *a, **k):
+            pass
+
+        def before_update(self, *a, **k):
+            calls.append("update")
+
+        def before_delete(self, *a, **k):
+            calls.append("delete")
+
+    client.app.dependency_overrides[get_relation_hooks] = _Relations
+    headers = {"If-Match": '"perime"'} if status == 412 else {}
+    kwargs = {"json": _feat("z")} if method == "put" else {}
+    r = client.request(method.upper(), f"{BASE}/{fid}", headers=headers, **kwargs)
+    assert r.status_code == status
+    assert calls == []
