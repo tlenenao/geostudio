@@ -722,7 +722,7 @@ class TransformDensifyParams(BaseModel):
     déjà assez fine est rendue à l'identique ; sur une géométrie densifiée, les sommets
     d'origine peuvent bouger d'environ 1e-14° (aller-retour de projection)."""
 
-    maxSegmentLength: float
+    maxSegmentLength: float = Field(gt=0, allow_inf_nan=False)
     unit: DistanceUnit = Field(
         "meters",
         description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",

@@ -138,6 +138,9 @@ def _execute_triangulate(
     _write_geometry_rows(conn, out, view_name=view_name)
 
 
+MAX_DENSIFY_VERTICES = 5_000_000
+
+
 def _execute_densify(
     conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
 ) -> None:
@@ -146,13 +149,19 @@ def _execute_densify(
     p = TransformDensifyParams.model_validate(params)
     df = _read_geometry_rows(conn, input_view)
     if not df.empty:  # `assign(geometry=[])` fabriquerait une colonne float64 illisible par DuckDB
+        geoms = shapely.from_wkb([bytes(g) for g in df["geometry"]])
+        # #451 : estimée AVANT `segmentize`, qu'aucun délai n'interrompt une fois lancé.
+        estimate = (
+            shapely.get_num_coordinates(geoms).sum()
+            + (shapely.length(geoms) / p.maxSegmentLength).sum()
+        )
+        if estimate > MAX_DENSIFY_VERTICES:
+            raise PipelineRuntimeError(
+                f"transform.densify : la sortie dépasserait {MAX_DENSIFY_VERTICES} sommets "
+                "— augmenter maxSegmentLength"
+            )
         df = df.assign(
-            geometry=[
-                shapely.wkb.dumps(
-                    shapely.segmentize(shapely.wkb.loads(bytes(g)), p.maxSegmentLength)
-                )
-                for g in df["geometry"]
-            ]
+            geometry=[shapely.wkb.dumps(shapely.segmentize(g, p.maxSegmentLength)) for g in geoms]
         )
     _write_geometry_rows(conn, df, view_name=view_name)
     _reinsert_null_geometry(conn, input_view=input_view, view_name=view_name)

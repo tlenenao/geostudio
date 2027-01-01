@@ -11,14 +11,14 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app import observability
 from app.auth.dependency import is_appexport_enabled, is_read_only_mode
 from app.bootstrap.security_headers import SecurityHeadersMiddleware
 from app.error_codes import ErrorCode
-from app.errors import problem
+from app.errors import ApiError, problem
 from app.public_submit import service as submit_service
 from app.ratelimit.limiter import (
     PgRateLimiter,
@@ -145,12 +145,49 @@ def _default_cap_exceeded(request: Request) -> bool:
     )
 
 
+class _StreamedBodyCap:
+    """#396 : `body_limit` refuse sur la longueur ANNONCÉE ; ceci compte les octets REÇUS, donc
+    tient aussi sans Content-Length (chunked). ASGI pur : le corps est coupé pendant sa lecture."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
+            return await self.app(scope, receive, send)
+        path = scope["path"]
+        if not (path.startswith("/v1/") or path == "/mcp"):
+            return await self.app(scope, receive, send)
+        limit = next(
+            (
+                max_bytes
+                for pattern, max_bytes, _label in _BODY_LIMITS
+                if scope["method"] != "PATCH" and pattern.match(path)
+            ),
+            DEFAULT_MAX_BODY_BYTES,
+        )
+        received = 0
+
+        async def capped() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise ApiError(
+                    413, ErrorCode.BODY_TOO_LARGE, f"request too large (max {limit} bytes)"
+                )
+            return message
+
+        await self.app(scope, capped, send)
+
+
 def register_inner_middlewares(app: FastAPI, *, rate_limiter: RateLimiter) -> None:
     # REV-396 : compteurs horaires de la soumission publique partagés entre réplicas
     # (singletons de module : jamais liés hors backend Postgres, pas de fuite entre tests).
     _submit_engine = rate_limiter.engine if isinstance(rate_limiter, PgRateLimiter) else None
     submit_service.ip_limiter.bind(_submit_engine)
     submit_service.token_limiter.bind(_submit_engine)
+    app.add_middleware(_StreamedBodyCap)  # en premier : le plus interne
 
     @app.middleware("http")
     async def read_only_guard(request: Request, call_next):

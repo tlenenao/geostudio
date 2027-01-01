@@ -1383,7 +1383,8 @@
    "SecurityHeadersMiddleware",
    "BaseHTTPMiddleware:rate_limit_guard",
    "BaseHTTPMiddleware:body_limit",
-   "BaseHTTPMiddleware:read_only_guard"
+   "BaseHTTPMiddleware:read_only_guard",
+   "_StreamedBodyCap"
   ],
   "exception_handlers": [
    "app.analytics.aggregate.AggregateBusy",
@@ -3048,7 +3049,8 @@
    "BaseHTTPMiddleware:appexport_cors",
    "BaseHTTPMiddleware:rate_limit_guard",
    "BaseHTTPMiddleware:body_limit",
-   "BaseHTTPMiddleware:read_only_guard"
+   "BaseHTTPMiddleware:read_only_guard",
+   "_StreamedBodyCap"
   ],
   "exception_handlers": [
    "app.analytics.aggregate.AggregateBusy",

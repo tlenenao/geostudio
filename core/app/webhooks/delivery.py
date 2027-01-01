@@ -57,9 +57,16 @@ sign = sign_v1  # nom historique conservé
 
 def _http_post(url: str, body: bytes, headers: dict) -> None:
     try:
+        # stream + close : seul le statut compte, le corps (non borné) n'est jamais lu (#392).
         resp = build_guarded_session().post(
-            url, data=body, headers=headers, timeout=_TIMEOUT_S, allow_redirects=False
+            url,
+            data=body,
+            headers=headers,
+            timeout=_TIMEOUT_S,
+            allow_redirects=False,
+            stream=True,
         )
+        resp.close()
         if 300 <= resp.status_code < 400:  # AUD-169 : jamais suivie, jamais « delivered »
             raise requests.HTTPError(f"redirection refusée ({resp.status_code})", response=resp)
         resp.raise_for_status()

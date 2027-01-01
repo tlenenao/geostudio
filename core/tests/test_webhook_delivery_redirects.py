@@ -14,6 +14,9 @@ class _Resp:
         self.status_code = status
         self.is_redirect = 300 <= status < 400
 
+    def close(self):
+        pass
+
     def raise_for_status(self):
         if self.status_code >= 400:
             raise requests.HTTPError(str(self.status_code), response=self)
@@ -35,6 +38,7 @@ def test_redirect_is_a_delivery_failure_and_is_not_followed(monkeypatch, status)
     with pytest.raises(delivery.DeliveryError):
         delivery._http_post("https://hook.example/x", b"{}", {})
     assert seen["allow_redirects"] is False
+    assert seen["stream"] is True  # #392 : le corps de réponse n'est jamais chargé
 
 
 @pytest.mark.parametrize("status", [301, 307, 308])
@@ -54,3 +58,4 @@ def test_alert_webhook_2xx_still_delivers(monkeypatch):
     monkeypatch.setattr(notify, "build_guarded_session", lambda: _session(204, seen))
     notify.send_webhook(AlertChannelWebhook(url="https://h.example/"), payload={})
     assert seen["allow_redirects"] is False
+    assert seen["stream"] is True
