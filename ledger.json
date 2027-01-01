@@ -1,9 +1,9 @@
 {
   "blocks": {
     "gemini/gemini-3.6-flash": {
-      "fails": 5,
-      "reason": "format",
-      "until": 1798763966.5293705
+      "fails": 6,
+      "reason": "server",
+      "until": 1798859427.8641376
     },
     "gemini/gemini-3.8-flash": {
       "fails": 6,
@@ -99,20 +99,20 @@
     },
     "gemini/gemini-3.6-flash": {
       "rpd": {
-        "start": 1798617600,
+        "start": 1798704000,
         "used": 1
       },
       "rpm": {
-        "start": 1798677540,
+        "start": 1798773000,
         "used": 1
       },
       "tpd": {
-        "start": 1798617600,
-        "used": 2429
+        "start": 1798704000,
+        "used": 4196
       },
       "tpm": {
-        "start": 1798677540,
-        "used": 2429
+        "start": 1798773000,
+        "used": 4196
       }
     },
     "gemini/gemini-3.8-flash": {
