@@ -51,6 +51,8 @@ class TableInfo:
     domains: dict[str, Any] = field(default_factory=dict)
     subtypes: dict[str, Any] = field(default_factory=dict)
     rules: list[Any] = field(default_factory=list)
+    # #434 : un trigger d'insertion peut remplir n'importe quelle colonne, la base tranche.
+    insert_trigger: bool = False
     # L8 : géométrie obligatoire à l'écriture (XLSForm `required` sur geopoint/geotrace/geoshape).
     geometry_required: bool = False
     # ADR 0038 option 5 : faux = le formulaire ne met rien en file locale (`offline: false`).

@@ -32,7 +32,7 @@ from app.collections.introspection import ColumnInfo, TableInfo
 from app.collections.introspection_pg import introspect_table
 from app.features.repository import _geojson_out, _geometry_sql, insert_features
 from app.features.rls import rls_scope
-from app.features.validation import validate_for_write
+from app.features.validation import validate_for_write, write_blockers
 from app.history import service as history
 from app.history.models import EntityHistory
 from app.pipelines.errors import PipelineCancelledError, PipelineRuntimeError
@@ -436,6 +436,13 @@ def write_rows(
         for c in info.columns
         if c.required and c.name not in cols and c.name not in (info.pk_column, "tenant_id")
     )
+    # #434 : colonnes que personne ne peut fournir. Rien à créer sans elles : on s'arrête avant
+    # toute écriture (`replace` purgerait puis rejetterait tout) ; `upsert` met à jour l'existant.
+    blocked = [e["field"] for e in write_blockers(info)]
+    unwritable = f"writer.collection : colonne obligatoire impossible à renseigner : {blocked}"
+    if blocked and mode in ("append", "replace"):
+        raise PipelineRuntimeError(unwritable)
+    missing = [name for name in missing if name not in blocked]
     if missing and mode not in ("delete", "update"):
         raise PipelineRuntimeError(
             f"writer.collection : colonne(s) obligatoire(s) absente(s) de l'entrée : {missing}"
@@ -501,11 +508,12 @@ def write_rows(
                     res.unchanged += status == "unchanged"
                     continue
             if mode != "delete":
-                # `update` ne vise que des lignes existantes, comme un PUT (#434).
+                # `update` et `upsert` se valident comme un PUT (#434) ; les lignes que
+                # l'upsert créerait sont refusées au rapprochement.
                 errors = validate_for_write(
                     info,
                     {"type": "Feature", "properties": row, "geometry": geometry},
-                    update=mode == "update",
+                    update=mode in ("update", "upsert"),
                 )
                 if errors:
                     if p.onInvalid == "fail":
@@ -577,6 +585,8 @@ def write_rows(
                     else None
                 ),
                 reject=reject,
+                insert_refusal=unwritable if blocked else None,
+                fail=p.onInvalid == "fail",
             )
         _journal(session, collection, journal, user.id)  # hors rls_scope (cf. docstring history)
         if on_progress is not None:
@@ -643,6 +653,8 @@ def _match_and_write(
     tenant_id: str,
     veto=None,
     reject=None,
+    insert_refusal: str | None = None,
+    fail: bool = False,
 ) -> list[tuple[Any, ...]]:
     """Un lot : lectures en propriétaire (clés, avant/après), écritures sous `scope()` (RLS).
     Renvoie les lignes de journal ARC-15 (écrites par l'appelant, hors RLS)."""
@@ -673,6 +685,12 @@ def _match_and_write(
             )
         res.deleted += len(gone)
         journal += [(pk, "delete", before.get(pk), None) for pk in gone]
+    if to_insert and insert_refusal:
+        if fail:
+            raise PipelineRuntimeError(insert_refusal)
+        for b in to_insert:
+            reject(b["source"], "unwritable_required", insert_refusal)
+        to_insert = []
     if to_insert:
         with scope():
             insert_features(session, info, [(b["props"], b["geom"]) for b in to_insert])

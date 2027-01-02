@@ -192,3 +192,46 @@ def test_cache_is_bounded_lru_and_forgets_dropped_tables(pg_session, pg_engine, 
     with pytest.raises(TableNotFound):
         introspect_table(pg_session, "t_incidents")
     assert (url, "t_incidents") not in introspection_pg._cache
+
+
+def test_columns_the_database_fills_are_not_required(pg_session, pg_engine):
+    """#434 : défaut de domaine et colonne générée ne sont pas à fournir par le client ; un
+    trigger d'insertion rend la réponse inconnaissable, la base tranche alors."""
+    drop = (
+        "DROP TABLE IF EXISTS t_filled, t_trig; DROP DOMAIN IF EXISTS t_auto_uuid; "
+        "DROP FUNCTION IF EXISTS t_fill()"
+    )
+    with pg_engine.begin() as conn:
+        conn.execute(text(drop))
+        conn.execute(text("CREATE DOMAIN t_auto_uuid AS uuid DEFAULT gen_random_uuid()"))
+        conn.execute(
+            text(
+                "CREATE TABLE t_filled (id t_auto_uuid PRIMARY KEY, n int NOT NULL, "
+                "double int GENERATED ALWAYS AS (n * 2) STORED NOT NULL)"
+            )
+        )
+        conn.execute(text("CREATE TABLE t_trig (code text PRIMARY KEY)"))
+        conn.execute(
+            text(
+                "CREATE FUNCTION t_fill() RETURNS trigger LANGUAGE plpgsql AS "
+                "$$ BEGIN NEW.code := 'x'; RETURN NEW; END $$"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE TRIGGER fill BEFORE INSERT ON t_trig FOR EACH ROW EXECUTE FUNCTION t_fill()"
+            )
+        )
+    try:
+        filled = introspect_table(pg_session, "t_filled")
+        assert {c.name: c.required for c in filled.columns} == {
+            "id": False,
+            "n": True,
+            "double": False,
+        }
+        assert filled.insert_trigger is False
+        assert introspect_table(pg_session, "t_trig").insert_trigger is True
+        pg_session.rollback()
+    finally:
+        with pg_engine.begin() as conn:
+            conn.execute(text(drop))

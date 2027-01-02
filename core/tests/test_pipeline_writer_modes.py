@@ -593,12 +593,10 @@ def test_quarantine_ddl_receives_target_tenant(setup, monkeypatch):
     assert ("k1_target__rejected", tenant.id) in seen
 
 
-@pytest.mark.postgis
-def test_update_mode_preserves_a_required_read_only_column(setup, monkeypatch):
-    """#434, jumelle du PUT : `update` ne vise que des lignes existantes, une colonne
-    `unsupported` obligatoire (préservée par l'UPDATE) ne doit pas les faire rejeter."""
-    s = setup[0]
-    _run(setup, [("c1", "a", 1)], _UPSERT)
+def _with_read_only_column(ctx, monkeypatch):
+    """Cible dont une colonne `unsupported` obligatoire ne peut être fournie par personne."""
+    s = ctx[0]
+    _run(ctx, [("c1", "a", 1)], _UPSERT)
     s.execute(text("ALTER TABLE k1_target ADD COLUMN extra interval NOT NULL DEFAULT '1 day'"))
     s.commit()
     extra = ColumnInfo(name="extra", type="unsupported", required=True)
@@ -608,6 +606,36 @@ def test_update_mode_preserves_a_required_read_only_column(setup, monkeypatch):
         "_table_info_for_collection",
         lambda session, cid: info if cid == "k1_target" else INFO,
     )
-    st = _run(setup, [("c1", "b", 2)], {"mode": "update", "keyColumns": ["code"]})
+    return s
+
+
+@pytest.mark.postgis
+@pytest.mark.parametrize("mode", ["update", "upsert"])
+def test_existing_rows_keep_a_required_read_only_column(setup, monkeypatch, mode):
+    """#434, jumelle du PUT : la colonne est préservée par l'UPDATE."""
+    s = _with_read_only_column(setup, monkeypatch)
+    st = _run(setup, [("c1", "b", 2)], {"mode": mode, "keyColumns": ["code"]})
     assert (st.extra["updated"], st.extra["rejected"]) == (1, 0)
     assert s.execute(text("SELECT name, extra::text FROM k1_target")).one() == ("b", "1 day")
+
+
+@pytest.mark.postgis
+def test_upsert_rejects_only_the_rows_it_would_create(setup, monkeypatch):
+    s = _with_read_only_column(setup, monkeypatch)
+    params = {**_UPSERT, "onInvalid": "reject"}
+    st = _run(setup, [("c1", "b", 2), ("c2", "n", 3)], params)
+    assert (st.extra["updated"], st.extra["inserted"], st.extra["rejected"]) == (1, 0, 1)
+    assert _count(s) == 1
+    with pytest.raises(PipelineRuntimeError, match="impossible à renseigner"):
+        _run(setup, [("c3", "n", 3)], _UPSERT, run_id="run-2")
+
+
+@pytest.mark.postgis
+@pytest.mark.parametrize("mode", ["append", "replace"])
+def test_modes_that_only_create_stop_before_touching_the_target(setup, monkeypatch, mode):
+    """Surtout `replace` + `reject` : purger puis tout rejeter viderait la collection."""
+    s = _with_read_only_column(setup, monkeypatch)
+    with pytest.raises(PipelineRuntimeError, match="impossible à renseigner"):
+        _run(setup, [("c2", "b", 2)], {"mode": mode, "onInvalid": "reject"})
+    s.rollback()
+    assert s.execute(text("SELECT code FROM k1_target")).scalars().all() == ["c1"]

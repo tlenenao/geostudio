@@ -95,7 +95,9 @@ _FINGERPRINT_SQL = (
     "coalesce((SELECT string_agg(a.xmin::text, ',' ORDER BY a.attnum) "
     "FROM pg_attribute a WHERE a.attrelid = c.oid), '') || ':' || "
     "coalesce((SELECT string_agg(i.xmin::text, ',' ORDER BY i.indexrelid) "
-    "FROM pg_index i WHERE i.indrelid = c.oid), '') "
+    "FROM pg_index i WHERE i.indrelid = c.oid), '') || ':' || "
+    "coalesce((SELECT string_agg(t.xmin::text, ',' ORDER BY t.oid) "
+    "FROM pg_trigger t WHERE t.tgrelid = c.oid), '') "
     "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
     "WHERE n.nspname = 'public' AND c.relname = :t"
 )
@@ -173,13 +175,26 @@ def _introspect_table_uncached(session: Session, table_name: str) -> TableInfo:
 
     col_rows = session.execute(
         text(
-            "SELECT column_name, data_type, udt_name, udt_schema, is_nullable, column_default, "
-            "character_maximum_length, is_identity "
-            "FROM information_schema.columns "
-            "WHERE table_schema = 'public' AND table_name = :t ORDER BY ordinal_position"
+            "SELECT c.column_name, c.data_type, c.udt_name, c.udt_schema, c.is_nullable, "
+            "COALESCE(c.column_default, d.domain_default), c.character_maximum_length, "
+            "c.is_identity, c.is_generated "
+            "FROM information_schema.columns c "
+            "LEFT JOIN information_schema.domains d "
+            "ON d.domain_schema = c.domain_schema AND d.domain_name = c.domain_name "
+            "WHERE c.table_schema = 'public' AND c.table_name = :t ORDER BY c.ordinal_position"
         ),
         {"t": table_name},
     ).all()
+
+    # tgtype 1 = par ligne, 2 = BEFORE, 4 = INSERT.
+    insert_trigger = session.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM pg_trigger "
+            "WHERE tgrelid = ('public.' || quote_ident(:t))::regclass "
+            "AND NOT tgisinternal AND tgtype & 7 = 7)"
+        ),
+        {"t": table_name},
+    ).scalar_one()
 
     columns: list[ColumnInfo] = []
     for (
@@ -191,6 +206,7 @@ def _introspect_table_uncached(session: Session, table_name: str) -> TableInfo:
         default,
         max_len,
         is_identity,
+        is_generated,
     ) in col_rows:
         if name == geometry_column:
             continue
@@ -220,7 +236,13 @@ def _introspect_table_uncached(session: Session, table_name: str) -> TableInfo:
             list_item_type = item_type
         else:
             ftype = _TYPE_MAP.get(data_type, "unsupported")
-        required = is_nullable == "NO" and default is None and is_identity != "YES"
+        # Obligatoire = à fournir par le client : la base ne la remplit pas elle-même.
+        required = (
+            is_nullable == "NO"
+            and default is None
+            and is_identity != "YES"
+            and is_generated != "ALWAYS"
+        )
         columns.append(
             ColumnInfo(
                 name=name,
@@ -238,5 +260,6 @@ def _introspect_table_uncached(session: Session, table_name: str) -> TableInfo:
         geometry_column=geometry_column,
         geometry_type=geometry_type,
         srid=srid,
+        insert_trigger=insert_trigger,
         columns=columns,
     )

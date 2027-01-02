@@ -54,7 +54,12 @@ from app.errors import ApiError
 from app.features.deps import get_features_repo, get_rls_scope
 from app.features.params import _validation_error
 from app.features.validation import validate_for_write
-from app.features.writes import _get_writable, _raise_if_outside_geo_limit, _snapshot
+from app.features.writes import (
+    _get_writable,
+    _raise_if_outside_geo_limit,
+    _snapshot,
+    integrity_error,
+)
 from app.history import service as history
 from app.ingestion.storage import ensure_uploads_bucket
 from app.input_model import InputModel
@@ -572,11 +577,7 @@ def approve_submission(
             )
         after = _snapshot(session, repo, info, fid)
     except IntegrityError as exc:
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
+        raise integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise

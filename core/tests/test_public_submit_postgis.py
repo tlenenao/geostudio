@@ -4,16 +4,19 @@
 import io
 import json
 import pathlib
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 
 from app import db
 from app.attachments import routes as attachments_routes
 from app.audit.models import AuditLog
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import Base, make_session_factory, request_scoped_session
+from app.features import repository as features_repository
 from app.main import create_app
 from app.notifications.models import Notification
 from app.public_submit import service
@@ -337,6 +340,14 @@ def test_attachment_type_is_controlled_by_content_and_size_capped(ready):
         assert s.scalar(select(SubmissionToken.submission_count)) == 1
 
 
+def _post_photo(client, tok):
+    return client.post(
+        f"/v1/public/submit/{tok['token']}",
+        data={"payload": _payload(), "fieldKey": "photo"},
+        files={"file": ("photo.png", PNG, "image/png")},
+    )
+
+
 def test_moderators_are_notified_and_approve_inserts_with_audit(ready):
     client, app, admin, Session, s3, tok = ready
     _anon(app)
@@ -500,3 +511,19 @@ def test_an_infected_attachment_is_refused_and_nothing_is_stored(ready, fake_cla
     assert len(s3.objects) == 0
     with Session() as s:
         assert s.scalar(select(SubmissionToken.submission_count)) == 0
+
+
+def test_missing_value_at_approval_is_not_reported_as_a_conflict(ready, monkeypatch):
+    """#434, jumelle du POST : 23502 à l'approbation = 422, pas 409."""
+    client, app, admin, _session, _s3, tok = ready
+    _anon(app)
+    assert _post_photo(client, tok).status_code == 202
+    _as(app, admin)
+    sid = client.get("/v1/collections/demo_sub/submissions").json()["submissions"][0]["id"]
+
+    def insert_feature(*_args, **_kwargs):
+        raise IntegrityError("stmt", None, SimpleNamespace(sqlstate="23502"))
+
+    monkeypatch.setattr(features_repository, "insert_feature", insert_feature)
+    r = client.post(f"/v1/collections/demo_sub/submissions/{sid}/approve")
+    assert r.status_code == 422, r.text

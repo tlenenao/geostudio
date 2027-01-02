@@ -56,7 +56,7 @@ def _set_etag(
         response.headers["ETag"] = feature_etag(feature)
 
 
-def _integrity_error(exc: IntegrityError) -> ApiError:
+def integrity_error(exc: IntegrityError) -> ApiError:
     """23502 (valeur obligatoire absente) n'est pas un conflit avec une ligne existante (#434)."""
     if getattr(exc.orig, "sqlstate", None) == "23502":
         return ApiError(
@@ -142,7 +142,7 @@ def insert_feature_core(
                 _set_etag(response, session, repo, info, fid)
         after = _snapshot(session, repo, full_info, fid)
     except IntegrityError as exc:
-        raise _integrity_error(exc) from exc
+        raise integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise
@@ -226,7 +226,7 @@ def replace_feature_core(
     except IntegrityError as exc:
         # Même réponse qu'à la création : une collision avec une ligne cachée par une
         # limite géographique est indiscernable d'une collision avec une ligne visible.
-        raise _integrity_error(exc) from exc
+        raise integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise

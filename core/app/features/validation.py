@@ -98,8 +98,9 @@ def write_blockers(info: TableInfo, *, update: bool = False) -> list[dict[str, A
     naturelle sans défaut/identité (refusée en `properties`, `id` GeoJSON ignoré
     à l'insertion) et colonne `unsupported` NOT NULL sans défaut (lecture seule).
     En mise à jour, aucune des deux ne bloque : la PK identifie la ligne et la
-    colonne `unsupported` est préservée telle quelle par `replace_feature`."""
-    if update:
+    colonne `unsupported` est préservée telle quelle par `replace_feature`.
+    Avec un trigger d'insertion, rien n'est sûr d'avance : la base tranche."""
+    if update or info.insert_trigger:
         return []
     blockers = []
     for col in info.columns:

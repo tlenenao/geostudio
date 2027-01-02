@@ -2,7 +2,7 @@
 from dataclasses import replace
 
 from app.collections.introspection import ColumnInfo, TableInfo
-from app.features.validation import validate_feature
+from app.features.validation import validate_feature, write_blockers
 
 INFO = TableInfo(
     table_name="incidents",
@@ -181,3 +181,8 @@ def test_434_identity_pk_and_optional_unsupported_unchanged():
     assert validate_feature(info, _f({"titre": "x"})) == []
     # Une colonne requise ordinaire reste missing_required.
     assert ("titre", "missing_required") in _codes(validate_feature(info, _f({})))
+
+
+def test_434_insert_trigger_leaves_the_decision_to_the_database():
+    info = replace(_info_434(), insert_trigger=True)
+    assert write_blockers(info) == []
