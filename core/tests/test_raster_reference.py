@@ -3,11 +3,9 @@
 d'enregistrement, tuiles/point/téléchargement/zonal sur la source distante revalidée."""
 
 import pytest
-from pytest_httpserver import HTTPServer
 from rio_cogeo.cogeo import cog_translate
 from rio_cogeo.profiles import cog_profiles
 from sqlalchemy import select
-from werkzeug import Response
 
 from app.audit.models import AuditLog
 from app.raster import ingest, service
@@ -17,22 +15,18 @@ from app.raster.service import RasterReferenceError, check_reference_url
 from app.roles.repository import ensure_built_in_roles
 from app.users.repository import set_user_role
 from tests import test_raster_routes
+from tests.range_server import RangeServer
 from tests.raster_fixtures import write_tif
 
 env = test_raster_routes.env  # fixture partagée (base, faux S3/TiTiler)
 PUBLIC = "https://1.1.1.1/ortho.tif"  # IP publique littérale : aucune résolution DNS
 
 
-def _serve(httpserver: HTTPServer, path: str, data: bytes) -> str:
-    """Sert `data` avec prise en charge des requêtes Range (ce que fait /vsicurl/)."""
-
-    def handler(req):
-        return Response(data, mimetype="image/tiff").make_conditional(
-            req, accept_ranges=True, complete_length=len(data)
-        )
-
-    httpserver.expect_request(path).respond_with_handler(handler)
-    return httpserver.url_for(path)
+@pytest.fixture()
+def files(tmp_path):
+    server = RangeServer(tmp_path / "served")
+    yield server
+    server.close()
 
 
 def _cog_bytes(tmp_path, *, size: int = 64, cog: bool = True) -> bytes:
@@ -80,27 +74,27 @@ def test_reference_url_accepted(monkeypatch):
 # --- lecture Range des métadonnées -----------------------------------------------------------
 
 
-def test_reference_metadata_read_by_range_without_copy(httpserver, tmp_path):
-    url = _serve(httpserver, "/c.tif", _cog_bytes(tmp_path))
+def test_reference_metadata_read_by_range_without_copy(files, tmp_path):
+    url = files.serve("c.tif", _cog_bytes(tmp_path))
     meta = ingest.read_reference_metadata(url)
     assert meta.srid == 4326 and (meta.width, meta.height) == (64, 64)
     assert meta.bounds == pytest.approx([2.0, 48.36, 2.64, 49.0])
     assert meta.bands[0]["max"] == 4095.0
     # GDAL a lu par plages (206), jamais le fichier entier d'un bloc
-    assert any(r.headers.get("Range") for r, _ in httpserver.log)
+    assert files.ranges()
 
 
-def test_reference_metadata_refuses_non_cog_and_non_tiff(httpserver, tmp_path):
-    not_cog = _serve(httpserver, "/big.tif", _cog_bytes(tmp_path, size=600, cog=False))
+def test_reference_metadata_refuses_non_cog_and_non_tiff(files, tmp_path):
+    not_cog = files.serve("big.tif", _cog_bytes(tmp_path, size=600, cog=False))
     with pytest.raises(ingest.RasterIngestError, match="COG"):
         ingest.read_reference_metadata(not_cog)
-    vrt = _serve(httpserver, "/x.tif", b"<VRTDataset rasterXSize='1'></VRTDataset>")
+    vrt = files.serve("x.tif", b"<VRTDataset rasterXSize='1'></VRTDataset>")
     with pytest.raises(ingest.RasterIngestError):
         ingest.read_reference_metadata(vrt)
 
 
-def test_open_asset_revalidates_then_reads_reference(httpserver, tmp_path, monkeypatch):
-    url = _serve(httpserver, "/c.tif", _cog_bytes(tmp_path))
+def test_open_asset_revalidates_then_reads_reference(files, tmp_path, monkeypatch):
+    url = files.serve("c.tif", _cog_bytes(tmp_path))
     asset = RasterAsset(source_key=url)
     monkeypatch.setenv("CORE_RASTER_REFERENCE_ALLOWLIST", "127.0.0.1,localhost")
     with pytest.raises(RasterReferenceError):  # http + loopback : revalidation à l'usage
@@ -114,8 +108,8 @@ def test_open_asset_revalidates_then_reads_reference(httpserver, tmp_path, monke
 # --- route d'enregistrement et lectures --------------------------------------------------------
 
 
-def test_register_reference_creates_item_without_copy_and_audits(env, tmp_path):
-    url = _serve(env.httpserver, "/c.tif", _cog_bytes(tmp_path))
+def test_register_reference_creates_item_without_copy_and_audits(env, files, tmp_path):
+    url = files.serve("c.tif", _cog_bytes(tmp_path))
     env.app.dependency_overrides[raster_routes.get_reference_reader] = lambda: (
         ingest.read_reference_metadata
     )
@@ -201,3 +195,12 @@ def test_reads_refused_when_reference_no_longer_allowed(env, monkeypatch):
         r = env.client.get(f"/v1/raster/{env.ids.raster}/{path}")
         assert r.status_code == 502 and r.json()["code"] == "invalid_raster_reference", path
     assert env.httpserver.log == []  # TiTiler jamais appelé
+
+
+def test_remote_file_replaced_at_the_same_url_is_read_again(files, tmp_path):
+    """Le cache /vsicurl/ de GDAL est global au processus : sans désactivation, un fichier
+    remplacé gardait ses anciennes métadonnées jusqu'au redémarrage."""
+    url = files.serve("swap.tif", _cog_bytes(tmp_path, size=64))
+    assert ingest.read_reference_metadata(url).width == 64
+    files.serve("swap.tif", _cog_bytes(tmp_path, size=128))
+    assert ingest.read_reference_metadata(url).width == 128

@@ -38,6 +38,9 @@ REFERENCE_GDAL_ENV = {
     "GDAL_HTTP_NETRC": "NO",
     "GDAL_HTTP_TIMEOUT": "20",
     "GDAL_HTTP_CONNECTTIMEOUT": "10",
+    # Le cache /vsicurl/ est global au processus : un fichier distant remplacé à la même URL
+    # garderait ses anciens octets. Rien n'est conservé après la fermeture du jeu de données.
+    "CPL_VSIL_CURL_NON_CACHED": "/vsicurl/",
 }
 
 

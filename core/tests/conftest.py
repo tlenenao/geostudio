@@ -4,6 +4,7 @@ ce conftest porte aussi l'infra PostGIS (`pg_engine`…) et la clé de test fixe
 de secrets (SP-15e, ci-dessous)."""
 
 import gc
+import http.client
 import json
 import os
 import re
@@ -241,6 +242,21 @@ def pytest_collection_modifyitems(config, items):
     kept = [i for i in items if shard[i.nodeid.split("::")[0]] == index - 1]
     config.hook.pytest_deselected(items=[i for i in items if i not in kept])
     items[:] = kept
+
+
+@pytest.fixture()
+def httpserver(make_httpserver):
+    """Remplace la fixture de pytest-httpserver : le serveur est partagé par la session et un
+    gestionnaire lent d'un test précédent (client parti sur délai) inscrivait sa requête dans le
+    journal du test suivant. Serveur mono-thread : obtenir une réponse prouve qu'il a fini."""
+    connection = http.client.HTTPConnection(make_httpserver.host, make_httpserver.port, timeout=30)
+    try:
+        connection.request("GET", "/__drain__")
+        connection.getresponse().read()
+    finally:
+        connection.close()
+    make_httpserver.clear()
+    return make_httpserver
 
 
 @pytest.fixture()
