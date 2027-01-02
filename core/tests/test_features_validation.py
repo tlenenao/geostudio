@@ -145,3 +145,39 @@ def test_reserved_not_null_columns_are_never_required():
     assert ("tenant_id", "missing_required") not in _codes(
         validate_feature(info, _f({"titre": "x"}))
     )
+
+
+# geostudio#434 : PK naturelle / colonne unsupported NOT NULL sans défaut.
+def _info_434(pk_required=True, unsupported_required=True):
+    return TableInfo(
+        table_name="parcelles",
+        pk_column="code",
+        geometry_column="geom",
+        geometry_type="Point",
+        srid=4326,
+        columns=[
+            ColumnInfo(name="code", type="string", required=pk_required),
+            ColumnInfo(name="titre", type="string", required=True),
+            ColumnInfo(name="payload", type="unsupported", required=unsupported_required),
+        ],
+    )
+
+
+def test_434_natural_pk_and_unsupported_required_named_on_create():
+    errors = validate_feature(_info_434(), _f({"titre": "x"}))
+    assert ("code", "unwritable_required") in _codes(errors)
+    assert ("payload", "unwritable_required") in _codes(errors)
+    # Jamais un missing_required impossible à satisfaire pour l'unsupported.
+    assert ("payload", "missing_required") not in _codes(errors)
+
+
+def test_434_update_not_blocked_by_pk_or_unsupported_required():
+    # PUT : la PK identifie la ligne, l'unsupported est préservée en base.
+    assert validate_feature(_info_434(), _f({"titre": "x"}), update=True) == []
+
+
+def test_434_identity_pk_and_optional_unsupported_unchanged():
+    info = _info_434(pk_required=False, unsupported_required=False)
+    assert validate_feature(info, _f({"titre": "x"})) == []
+    # Une colonne requise ordinaire reste missing_required.
+    assert ("titre", "missing_required") in _codes(validate_feature(info, _f({})))

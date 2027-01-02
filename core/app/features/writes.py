@@ -56,6 +56,19 @@ def _set_etag(
         response.headers["ETag"] = feature_etag(feature)
 
 
+def _integrity_error(exc: IntegrityError) -> ApiError:
+    """23502 (valeur obligatoire absente) n'est pas un conflit avec une ligne existante (#434)."""
+    if getattr(exc.orig, "sqlstate", None) == "23502":
+        return ApiError(
+            422, ErrorCode.VALIDATION_FAILED, "a required column has no value and no default"
+        )
+    return ApiError(
+        409,
+        ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+        "feature conflicts with an existing row",
+    )
+
+
 def _raise_if_outside_geo_limit(exc: DBAPIError) -> None:
     """WITH CHECK de la policy `geo_limit` (GAP-27) : SQLSTATE 42501 sur une
     écriture dont la géométrie sort de la limite de l'appelant → 403 explicite."""
@@ -129,11 +142,7 @@ def insert_feature_core(
                 _set_etag(response, session, repo, info, fid)
         after = _snapshot(session, repo, full_info, fid)
     except IntegrityError as exc:
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
+        raise _integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise
@@ -194,7 +203,7 @@ def replace_feature_core(
     info = hide_sensitive_columns(
         info, [f for f in col.sensitive_fields if masked or f not in sent]
     )
-    if errors := validate_for_write(info, payload):
+    if errors := validate_for_write(info, payload, update=True):
         raise _validation_error(errors)
     relations.check_write(session, user, col, sent, fid, rls)
     with rls(session, col.tenant_id):
@@ -217,11 +226,7 @@ def replace_feature_core(
     except IntegrityError as exc:
         # Même réponse qu'à la création : une collision avec une ligne cachée par une
         # limite géographique est indiscernable d'une collision avec une ligne visible.
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
+        raise _integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise

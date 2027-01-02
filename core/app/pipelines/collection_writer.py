@@ -51,6 +51,7 @@ _FR = {
     "out_of_domain": "valeur hors du domaine autorisé",
     "missing_required": "valeur obligatoire manquante",
     "unsupported_type": "colonne en lecture seule",
+    "unwritable_required": "colonne obligatoire impossible à renseigner",
 }
 
 
@@ -500,8 +501,11 @@ def write_rows(
                     res.unchanged += status == "unchanged"
                     continue
             if mode != "delete":
+                # `update` ne vise que des lignes existantes, comme un PUT (#434).
                 errors = validate_for_write(
-                    info, {"type": "Feature", "properties": row, "geometry": geometry}
+                    info,
+                    {"type": "Feature", "properties": row, "geometry": geometry},
+                    update=mode == "update",
                 )
                 if errors:
                     if p.onInvalid == "fail":

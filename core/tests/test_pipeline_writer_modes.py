@@ -4,6 +4,7 @@
 import json
 import os
 import time
+from dataclasses import replace
 from types import SimpleNamespace
 
 import geopandas as gpd
@@ -590,3 +591,23 @@ def test_quarantine_ddl_receives_target_tenant(setup, monkeypatch):
     s, tenant, _, _ = setup
     _run(setup, [(None, "n", 1)], {**_UPSERT, "onInvalid": "reject"})
     assert ("k1_target__rejected", tenant.id) in seen
+
+
+@pytest.mark.postgis
+def test_update_mode_preserves_a_required_read_only_column(setup, monkeypatch):
+    """#434, jumelle du PUT : `update` ne vise que des lignes existantes, une colonne
+    `unsupported` obligatoire (préservée par l'UPDATE) ne doit pas les faire rejeter."""
+    s = setup[0]
+    _run(setup, [("c1", "a", 1)], _UPSERT)
+    s.execute(text("ALTER TABLE k1_target ADD COLUMN extra interval NOT NULL DEFAULT '1 day'"))
+    s.commit()
+    extra = ColumnInfo(name="extra", type="unsupported", required=True)
+    info = replace(INFO, columns=[*INFO.columns, extra])
+    monkeypatch.setattr(
+        runtime,
+        "_table_info_for_collection",
+        lambda session, cid: info if cid == "k1_target" else INFO,
+    )
+    st = _run(setup, [("c1", "b", 2)], {"mode": "update", "keyColumns": ["code"]})
+    assert (st.extra["updated"], st.extra["rejected"]) == (1, 0)
+    assert s.execute(text("SELECT name, extra::text FROM k1_target")).one() == ("b", "1 day")
