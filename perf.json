@@ -14,7 +14,7 @@
   "gemini/gemini-3.5-flash-lite": {
     "accepted": 0,
     "fail": 3,
-    "ok": 40,
+    "ok": 41,
     "rejected": 0
   },
   "gemini/gemini-3.6-flash": {

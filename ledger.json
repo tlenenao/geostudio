@@ -81,20 +81,20 @@
     },
     "gemini/gemini-3.5-flash-lite": {
       "rpd": {
-        "start": 1798704000,
-        "used": 2
+        "start": 1798790400,
+        "used": 1
       },
       "rpm": {
-        "start": 1798733940,
+        "start": 1798852260,
         "used": 1
       },
       "tpd": {
-        "start": 1798704000,
-        "used": 5168
+        "start": 1798790400,
+        "used": 3438
       },
       "tpm": {
-        "start": 1798733940,
-        "used": 2552
+        "start": 1798852260,
+        "used": 3438
       }
     },
     "gemini/gemini-3.6-flash": {
