@@ -397,3 +397,36 @@ def test_stored_legacy_revision_is_upgraded_on_read_and_rollback(session):
     stored = session.query(ConfigRevision).filter_by(config_id=created.id, version=4).one().data
     assert stored["schemaVersion"] == 2
     assert "version" not in stored
+
+
+def test_latest_revision_and_revision_list_do_not_load_history():
+    """#461 : lecture courante bornée à 1 révision, liste sans colonne data."""
+
+    class _Result:
+        def all(self):
+            return []
+
+    class _Session:
+        def __init__(self):
+            self.statements = []
+
+        def scalar(self, stmt):
+            self.statements.append(stmt)
+            return None
+
+        def scalars(self, stmt):
+            self.statements.append(stmt)
+            return _Result()
+
+        def execute(self, stmt):
+            self.statements.append(stmt)
+            return _Result()
+
+    session = _Session()
+    assert repo._latest_revision(session, "cfg-1") is None
+    latest_sql = str(session.statements[-1].compile(compile_kwargs={"literal_binds": True}))
+    assert "LIMIT 1" in latest_sql
+
+    assert repo.list_revisions(session, "cfg-1") == []
+    list_sql = str(session.statements[-1].compile(compile_kwargs={"literal_binds": True}))
+    assert "config_revisions.data" not in list_sql
