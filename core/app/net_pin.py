@@ -9,10 +9,13 @@ le contrat de couches empêche de s'importer entre elles.
 adresse interne lève l'exception de la garde. Le nom d'hôte d'origine
 reste utilisé pour `Host:` et pour le SNI/la vérification du certificat."""
 
+import socket
+import threading
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 import httpx
+from requests import PreparedRequest, Response
 from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
@@ -46,6 +49,14 @@ def candidate_ips(ip: str | None) -> tuple[str, ...]:
     return addresses or (str(ip),)
 
 
+def _abort(sock: socket.socket, fired: threading.Event) -> None:
+    fired.set()
+    try:  # `socket.socket.shutdown` : celui de SSLSocket défait l'état TLS sous le lecteur
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 def pinned_adapter(base: type[HTTPAdapter], resolve: Resolve) -> type[HTTPAdapter]:
     """Sous-classe de `base` dont les connexions TCP visent `resolve(host)`.
 
@@ -58,7 +69,11 @@ def pinned_adapter(base: type[HTTPAdapter], resolve: Resolve) -> type[HTTPAdapte
     à sa création.
     Chaque adresse validée est essayée tour à tour (repli sur un échec de
     connexion seulement).
-    ponytail: ProxyManager (variables HTTP(S)_PROXY) non épinglé, la garde
+    La réponse est bornée ici aussi, pour toute session gardée (#392) :
+    - en-têtes reçus en deux délais de lecture au plus (un goutte-à-goutte réarme le délai) ;
+    - corps d'une redirection jamais lu (`requests` le lit en entier pour calculer `_next`,
+      même avec `stream=True`).
+    ponytail: ProxyManager (variables HTTP(S)_PROXY) non épinglé ni borné, la garde
     de send() y reste la seule protection."""
 
     def _pin(conn_cls: type[HTTPConnection]) -> type[HTTPConnection]:
@@ -80,6 +95,22 @@ def pinned_adapter(base: type[HTTPAdapter], resolve: Resolve) -> type[HTTPAdapte
                 assert last is not None
                 raise last
 
+            def getresponse(self) -> Any:
+                sock, timeout = self.sock, self.timeout
+                if sock is None or not isinstance(timeout, int | float):
+                    return super().getresponse()
+                fired = threading.Event()
+                deadline = threading.Timer(2 * timeout, _abort, (sock, fired))
+                deadline.daemon = True
+                deadline.start()
+                try:
+                    response = super().getresponse()
+                finally:
+                    deadline.cancel()
+                if fired.is_set():  # http.client prend la coupure pour la fin des en-têtes
+                    raise TimeoutError("response headers exceeded the total deadline")
+                return response
+
         return Pinned
 
     class _HTTPPool(HTTPConnectionPool):
@@ -92,6 +123,14 @@ def pinned_adapter(base: type[HTTPAdapter], resolve: Resolve) -> type[HTTPAdapte
         def init_poolmanager(self, *args: Any, **kwargs: Any) -> None:
             super().init_poolmanager(*args, **kwargs)
             self.poolmanager.pool_classes_by_scheme = {"http": _HTTPPool, "https": _HTTPSPool}
+
+        def send(self, request: PreparedRequest, *args: Any, **kwargs: Any) -> Response:
+            response: Response = super().send(request, *args, **kwargs)
+            if response.is_redirect:
+                response.raw.close()
+                response._content = b""
+                response._content_consumed = True
+            return response
 
     return PinnedAdapter
 
