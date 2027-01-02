@@ -9176,3 +9176,9 @@ Sur `dev`, sans spec ni plan : corrections d'issues d'audit, chacune traitée pa
   visible** : les dates de l'API portent désormais toutes le suffixe `Z`, y compris le jeton de concurrence
   `updatedAt` des items (un onglet resté ouvert pendant la mise à jour verra un conflit).
 - **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
+
+Vague 2 (même PR) : #434, première étape seulement. Une colonne obligatoire que personne ne
+peut fournir est nommée (`unwritable_required`), sauf si la base peut la remplir (domaine avec
+défaut, colonne générée, trigger d'insertion) ; 23502 répond 422, plus 409 ; pipeline `append`
+et `replace` s'arrêtent avant toute écriture. Le support des clés naturelles reste ouvert.
+Revue : quatre défauts (dont `replace` vidant la collection) trouvés avant le push.
