@@ -9,6 +9,8 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from app.clock import iso_z
+
 
 class RunRegistry:
     def __init__(self) -> None:
@@ -70,7 +72,7 @@ class InMemoryRunTracker:
             self._run_id,
             "queued",
             status="running",
-            startedAt=datetime.now(UTC).isoformat(),
+            startedAt=iso_z(datetime.now(UTC)),
         )
 
     def mark_succeeded(self, node_stats: dict[str, Any]) -> None:
@@ -78,7 +80,7 @@ class InMemoryRunTracker:
             self._item_id,
             self._run_id,
             status="succeeded",
-            finishedAt=datetime.now(UTC).isoformat(),
+            finishedAt=iso_z(datetime.now(UTC)),
             nodeStats=node_stats,
         )
 
@@ -87,7 +89,7 @@ class InMemoryRunTracker:
             self._item_id,
             self._run_id,
             status="failed",
-            finishedAt=datetime.now(UTC).isoformat(),
+            finishedAt=iso_z(datetime.now(UTC)),
             error=error,
             failedNodeId=failed_node_id,
         )
@@ -98,7 +100,7 @@ class InMemoryRunTracker:
             self._item_id,
             self._run_id,
             status="cancelled",
-            finishedAt=datetime.now(UTC).isoformat(),
+            finishedAt=iso_z(datetime.now(UTC)),
         )
 
     def is_cancel_requested(self) -> bool:

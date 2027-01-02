@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
@@ -8,6 +7,7 @@ from app.apikeys import service
 from app.apikeys.models import ApiKey
 from app.apikeys.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyRead
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -18,20 +18,15 @@ from app.users.models import User
 router = APIRouter()
 
 
-def _iso(value: datetime | None) -> str | None:
-    # Base : UTC naïf ; "Z" explicite pour que le navigateur ne le lise pas en local.
-    return value.isoformat() + "Z" if value else None
-
-
 def _read(key: ApiKey) -> ApiKeyRead:
     return ApiKeyRead(
         id=key.id,
         name=key.name,
         prefix=key.key_prefix,
-        createdAt=_iso(key.created_at) or "",
-        expiresAt=_iso(key.expires_at) or "",
-        revokedAt=_iso(key.revoked_at),
-        lastUsedAt=_iso(key.last_used_at),
+        createdAt=iso_z(key.created_at) or "",
+        expiresAt=iso_z(key.expires_at) or "",
+        revokedAt=iso_z(key.revoked_at),
+        lastUsedAt=iso_z(key.last_used_at),
         scopes=key.scopes,
         readOnly=key.read_only,
     )

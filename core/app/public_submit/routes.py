@@ -39,6 +39,7 @@ from app.attachments.routes import (
 )
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collect import pow as collect_pow
 from app.collect.kit import build_kit, if_none_match_hits
 from app.collections.deps import get_introspector
@@ -327,20 +328,16 @@ class TokenCreate(InputModel):
     maxSubmissions: int = Field(ge=1, le=100_000)  # noqa: N815
 
 
-def _iso(dt: datetime | None) -> str | None:
-    return dt.replace(tzinfo=None).isoformat() + "Z" if dt else None
-
-
 def _token_json(t: SubmissionToken) -> dict:
     return {
         "id": t.id,
         "name": t.name,
         "prefix": t.token_prefix,
-        "expiresAt": _iso(t.expires_at),
+        "expiresAt": iso_z(t.expires_at),
         "maxSubmissions": t.max_submissions,
         "submissionCount": t.submission_count,
-        "revokedAt": _iso(t.revoked_at),
-        "createdAt": _iso(t.created_at),
+        "revokedAt": iso_z(t.revoked_at),
+        "createdAt": iso_z(t.created_at),
     }
 
 
@@ -437,9 +434,9 @@ def _submission_json(s: Submission, files: list[SubmissionFile] | None = None) -
         "attachment": s.attachment
         or next((f.attachment for f in files or [] if f.attachment), None),
         "files": [_file_json(f) for f in files or [] if f.attachment],
-        "createdAt": _iso(s.created_at),
+        "createdAt": iso_z(s.created_at),
         "moderatedBy": s.moderated_by,
-        "moderatedAt": _iso(s.moderated_at),
+        "moderatedAt": iso_z(s.moderated_at),
         "rejectReason": s.reject_reason,
         "featureId": s.feature_id,
     }

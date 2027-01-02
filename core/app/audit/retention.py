@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.audit.chain import audit_maintenance, seal_all
 from app.audit.models import AuditLog
 from app.audit.store import put_object
+from app.clock import iso_z
 from app.settings import get_settings
 
 MAX_ROWS_PER_PASS = 5000
@@ -35,7 +36,7 @@ def row_to_dict(row: AuditLog) -> dict:
         "payload": row.payload,
         "requestId": row.request_id,
         "ip": row.ip,
-        "createdAt": row.created_at.isoformat(),
+        "createdAt": iso_z(row.created_at),
         "chainSeq": row.chain_seq,
         "prevHash": row.prev_hash,
         "hash": row.hash,

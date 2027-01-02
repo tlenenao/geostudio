@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.clock import iso_z
 from app.outbox.models import OutboundWebhook, OutboxEvent
 
 EVENT_TYPES = (
@@ -57,7 +58,7 @@ def emit(
     body = {
         "event": event_type,
         "tenantId": tenant_id,
-        "occurredAt": datetime.now(UTC).isoformat(),
+        "occurredAt": iso_z(datetime.now(UTC)),
         **payload,
     }
     n = 0

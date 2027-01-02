@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collections.access import get_collection_for_read
 from app.collections.repository import get_access_facts
 from app.collections.sensitive import may_read_sensitive
@@ -47,8 +48,8 @@ def _out(r) -> QualityReportOut:
         summary=r.summary,
         violations=r.violations,
         error=r.error,
-        createdAt=r.created_at.isoformat(),
-        finishedAt=r.finished_at.isoformat() if r.finished_at else None,
+        createdAt=iso_z(r.created_at),
+        finishedAt=iso_z(r.finished_at),
     )
 
 
@@ -92,7 +93,7 @@ def get_quality_score(
         trend=quality_trend(scores),
         history=[
             QualityScorePoint(
-                reportId=r.id, createdAt=r.created_at.isoformat(), score=s, checked=r.checked
+                reportId=r.id, createdAt=iso_z(r.created_at), score=s, checked=r.checked
             )
             for r, s in zip(rows, scores, strict=True)
         ],

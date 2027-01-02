@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -36,8 +37,8 @@ def _to_response(secret: ConnectorSecret) -> ConnectorSecretOut:
         id=secret.id,
         name=secret.name,
         kind=secret.kind,
-        createdAt=secret.created_at.isoformat(),
-        updatedAt=secret.updated_at.isoformat(),
+        createdAt=iso_z(secret.created_at),
+        updatedAt=iso_z(secret.updated_at),
     )
 
 

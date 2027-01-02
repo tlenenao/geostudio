@@ -6,6 +6,7 @@ réutilisables côté client agent. Aucune écriture."""
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
+from app.clock import iso_z
 from app.configs import repository as configs_repo
 from app.db import request_scoped_session
 from app.mcp.tools.identity import require_access, resolve_actor
@@ -36,7 +37,7 @@ def register(server: FastMCP, session_factory) -> None:
             if config is None:
                 raise ValueError("config not found")
             return [
-                {"version": r.version, "createdAt": r.created_at.isoformat()}
+                {"version": r.version, "createdAt": iso_z(r.created_at)}
                 for r in configs_repo.list_revisions(session, config.id)
             ]
 

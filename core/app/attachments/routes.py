@@ -34,6 +34,7 @@ from app.attachments.schemas import (
 )
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
+from app.clock import iso_z
 from app.collect import repository as collect_ops
 from app.collections.access import get_collection_for_read, get_readable_collection
 from app.collections.introspection import TableNotFound
@@ -178,7 +179,7 @@ def _attachment_json(a: Attachment) -> AttachmentRead:
         filename=a.filename,
         contentType=a.content_type,
         byteSize=a.byte_size,
-        createdAt=a.created_at.isoformat(),
+        createdAt=iso_z(a.created_at),
     )
 
 

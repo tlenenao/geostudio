@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app import sse
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
@@ -47,8 +48,8 @@ def _notification_json(notification: Notification) -> NotificationRead:
         itemResourceType=cast(ResourceType | None, notification.item_resource_type),
         itemTitle=notification.item_title,
         errorMessage=notification.error_message,
-        createdAt=notification.created_at.isoformat(),
-        readAt=notification.read_at.isoformat() if notification.read_at is not None else None,
+        createdAt=iso_z(notification.created_at),
+        readAt=iso_z(notification.read_at),
     )
 
 

@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, defer
 from sqlalchemy.sql import ColumnElement, Select
 
+from app.clock import iso_z
 from app.items.models import Item
 from app.items.schemas import (
     ItemFacets,
@@ -158,8 +159,8 @@ def _to_read(
         abstract=item.abstract,
         owner=owner_username,
         thumbnailUrl=f"/items/{item.id}/thumbnail" if item.thumbnail_key else None,
-        date=item.created_at.isoformat(),
-        updatedAt=item.updated_at.isoformat(),
+        date=iso_z(item.created_at),
+        updatedAt=iso_z(item.updated_at),
         configId=None,
         isPublished=item.is_published,
         keywords=item.keywords or [],
@@ -761,8 +762,8 @@ def update_item(
     if item is None:
         return None
     # Pas de colonne `version` sur items : `updatedAt` (déjà exposé) sert d'ETag.
-    if expected_updated_at is not None and expected_updated_at != item.updated_at.isoformat():
-        raise StaleItemVersion(item.updated_at.isoformat())
+    if expected_updated_at is not None and expected_updated_at != iso_z(item.updated_at):
+        raise StaleItemVersion(iso_z(item.updated_at))
     if title is not None:
         item.title = title
     if abstract is not None:

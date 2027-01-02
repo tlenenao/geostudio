@@ -29,7 +29,7 @@ from app.auth.dependency import (
     is_terrain3d_enabled,
     is_tileset3d_enabled,
 )
-from app.clock import naive_utcnow
+from app.clock import iso_z, naive_utcnow
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -227,9 +227,9 @@ def _user_json(user: User, role_slug: str) -> dict[str, Any]:
         "email": user.email,
         "firstName": user.first_name,
         "lastName": user.last_name,
-        "createdAt": user.created_at.isoformat(),
-        "erasedAt": user.erased_at.isoformat() if user.erased_at else None,
-        "disabledAt": user.disabled_at.isoformat() if user.disabled_at else None,
+        "createdAt": iso_z(user.created_at),
+        "erasedAt": iso_z(user.erased_at),
+        "disabledAt": iso_z(user.disabled_at),
     }
 
 

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.alerts.egress import EgressBlockedError, assert_egress_allowed
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -49,10 +50,6 @@ MAX_WEBHOOKS_PER_TENANT = 50
 
 def _guard(session: Session, user: User) -> None:
     require_privilege(session, user, Privilege.AUTOMATION_MANAGE.value)
-
-
-def _iso(d: datetime | None) -> str | None:
-    return d.replace(tzinfo=UTC).isoformat() if d else None
 
 
 class WebhookCreate(InputModel):
@@ -109,11 +106,11 @@ def _read(h: OutboundWebhook) -> WebhookRead:
         eventTypes=list(h.event_types),
         secretName=h.secret_name,
         previousSecretName=h.previous_secret_name,
-        previousSecretExpiresAt=_iso(h.previous_secret_expires_at),
+        previousSecretExpiresAt=iso_z(h.previous_secret_expires_at),
         enabled=h.enabled,
         consecutiveFailures=h.consecutive_failures,
         disabledReason=h.disabled_reason,
-        createdAt=_iso(h.created_at),
+        createdAt=iso_z(h.created_at),
     )
 
 
@@ -326,9 +323,9 @@ def list_deliveries(
             status=e.status,
             attempts=e.attempts,
             lastError=e.last_error,
-            nextAttemptAt=_iso(e.next_attempt_at),
-            createdAt=_iso(e.created_at),
-            deliveredAt=_iso(e.delivered_at),
+            nextAttemptAt=iso_z(e.next_attempt_at),
+            createdAt=iso_z(e.created_at),
+            deliveredAt=iso_z(e.delivered_at),
         )
         for e in rows
     ]
@@ -400,7 +397,7 @@ def _trigger_read(t: FileTrigger) -> FileTriggerRead:
         prefix=t.prefix,
         enabled=t.enabled,
         lastError=t.last_error,
-        createdAt=_iso(t.created_at),
+        createdAt=iso_z(t.created_at),
     )
 
 

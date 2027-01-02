@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collect.kit import build_kit, if_none_match_hits
 from app.collections.access import get_collection_for_read, get_readable_collection
 from app.collections.deps import get_ddl_applier, get_introspector
@@ -182,7 +183,7 @@ def my_entries(
         "entries": [
             {
                 "fid": r.fid,
-                "at": r.created_at.replace(tzinfo=None).isoformat() + "Z",
+                "at": iso_z(r.created_at),
                 "properties": (history.mask_snapshot(r.after, masked) or {}).get("properties", {}),
             }
             for r in rows

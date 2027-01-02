@@ -16,6 +16,7 @@ from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
@@ -29,7 +30,6 @@ from app.pipelines.routes import (
     _node_stats_for,
     _shows_lake_lag,
     get_task_deferrer,
-    iso_utc,
 )
 from app.pipelines.service import (
     require_pipeline_access,
@@ -189,9 +189,9 @@ def _status_info(v1: str, run: PipelineRun) -> dict[str, Any]:
         "processID": run.pipeline_item_id,
         "type": "process",
         "status": status,
-        "created": iso_utc(run.created_at),
-        "started": iso_utc(run.started_at),
-        "finished": iso_utc(run.finished_at),
+        "created": iso_z(run.created_at),
+        "started": iso_z(run.started_at),
+        "finished": iso_z(run.finished_at),
         "links": links,
     }
     if run.error:

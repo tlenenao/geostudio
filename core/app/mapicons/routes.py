@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
+from app.clock import iso_z
 from app.configs.guest_access import GuestActor, get_share_link_actor, read_tenant_id
 from app.db import get_session
 from app.error_codes import ErrorCode
@@ -71,7 +72,7 @@ def _to_response(icon: MapIcon) -> MapIconOut:
         title=icon.title,
         category=icon.category,
         contentType=icon.content_type,
-        createdAt=icon.created_at.isoformat(),
+        createdAt=iso_z(icon.created_at),
     )
 
 

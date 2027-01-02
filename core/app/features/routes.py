@@ -14,6 +14,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.clock import iso_z
 from app.collections.access import get_collection_for_read
 from app.collections.deps import get_introspector
 from app.collections.introspection import Introspector, hide_sensitive_columns
@@ -313,7 +314,7 @@ def list_features(
     if page.number_matched_lower_bound:
         body["numberMatchedLowerBound"] = True
     body["numberReturned"] = page.number_returned
-    body["timeStamp"] = datetime.now(UTC).isoformat()
+    body["timeStamp"] = iso_z(datetime.now(UTC))
     body["links"] = _page_links(request, limit=limit, offset=offset, page=page, cursor=cursor)
     return body
 

@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.clock import iso_z
 from app.configs.guest_access import can_read_item, read_tenant_id
 from app.items.models import Item
 from app.raster.models import RasterAsset
@@ -23,11 +24,6 @@ STAC_EXTENSIONS = [
     "https://stac-extensions.github.io/projection/v1.1.0/schema.json",
     "https://stac-extensions.github.io/raster/v1.1.0/schema.json",
 ]
-
-
-def _rfc3339(dt: datetime) -> str:
-    dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def raster_item(
@@ -55,7 +51,7 @@ def raster_item(
         "collection": RASTER_COLLECTION_ID,
         "geometry": {"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]},
         "bbox": [w, s, e, n],
-        "properties": {"datetime": _rfc3339(created_at), "title": title, "proj:epsg": asset.srid},
+        "properties": {"datetime": iso_z(created_at), "title": title, "proj:epsg": asset.srid},
         "assets": {
             "cog": {
                 "href": f"{base}/raster/{item_id}/cog",

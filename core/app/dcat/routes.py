@@ -5,7 +5,6 @@ permission existantes (list_visible_collections, get_readable_collection,
 aucun nouveau calcul d'emprise, aucune écriture, aucune surface shell/MCP."""
 
 import logging
-from datetime import UTC
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -13,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.clock import iso_z
 from app.collections.access import get_readable_collection
 from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable
@@ -45,12 +45,6 @@ def _base(request: Request) -> str:
     # tous les hrefs construits à partir de cette base (serializers.py)
     # référencent des routes désormais sous /v1.
     return str(request.base_url).rstrip("/") + "/v1"
-
-
-def _rfc3339(dt) -> str:
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _resolve_tenant(session: Session, user) -> Tenant:
@@ -102,8 +96,8 @@ def _dataset_doc(*, base, col, bbox, publisher_name):
         collection_id=col.id,
         title=col.title,
         description=col.description,
-        created_at=_rfc3339(col.created_at),
-        updated_at=_rfc3339(col.updated_at),
+        created_at=iso_z(col.created_at),
+        updated_at=iso_z(col.updated_at),
         is_public=col.is_public,
         publisher_name=col.producer or publisher_name,
         bbox=bbox,

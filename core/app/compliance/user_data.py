@@ -17,6 +17,7 @@ from datetime import datetime
 from sqlalchemy import Table, delete, select
 from sqlalchemy.orm import Session
 
+from app.clock import iso_z
 from app.db import Base, core_table_names
 
 DELETE, REVOKE, DETACH, KEEP = "delete", "revoke", "detach", "keep"
@@ -119,7 +120,7 @@ def delete_user_rows(session: Session, *, tenant_id: str, user_id: str) -> None:
 
 
 def _plain(value: object) -> object:
-    return value.isoformat() if isinstance(value, datetime) else value
+    return iso_z(value) if isinstance(value, datetime) else value
 
 
 def export_user_records(

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional, read_post
 from app.bbox import parse_bbox_floats
+from app.clock import iso_z
 from app.collections.access import get_readable_collection
 from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable, hide_sensitive_columns
@@ -85,12 +86,6 @@ def _base(request: Request) -> str:
     return str(request.base_url).rstrip("/") + "/v1"
 
 
-def _rfc3339(dt) -> str:
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
-
-
 def _visible_collections(session: Session, user):
     if user is not None:
         tenant_id = user.tenant_id
@@ -119,7 +114,7 @@ def _collection_doc(request: Request, col, bbox) -> dict:
         temporal_start=(
             f"{col.temporal_start.isoformat()}T00:00:00Z"
             if col.temporal_start
-            else _rfc3339(col.created_at)
+            else iso_z(col.created_at)
         ),
         temporal_end=(f"{col.temporal_end.isoformat()}T23:59:59Z" if col.temporal_end else None),
         license=col.license,
@@ -134,7 +129,7 @@ def _item_datetimes(col) -> tuple[str, str | None]:
     if col.temporal_start:
         end = f"{col.temporal_end.isoformat()}T23:59:59Z" if col.temporal_end else None
         return f"{col.temporal_start.isoformat()}T00:00:00Z", end
-    return _rfc3339(col.updated_at), None
+    return iso_z(col.updated_at), None
 
 
 @router.get("")

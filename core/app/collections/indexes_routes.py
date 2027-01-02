@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collections.deps import get_introspector
 from app.collections.geo_limits_routes import admin_collection
 from app.collections.introspection import Introspector
@@ -81,7 +82,7 @@ def _read(row: CollectionIndex) -> IndexRead:
         kind=cast(IndexKind, row.kind),  # colonne String ; valeurs bornées par l'écriture
         status=cast(IndexStatus, row.status),
         error=row.error,
-        createdAt=ts.isoformat(),
+        createdAt=iso_z(ts),
     )
 
 
