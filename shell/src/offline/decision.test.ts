@@ -81,3 +81,8 @@ test("409 : conflit d'unicité, sauf « opération en cours » (course d'idempot
 test("autre 4xx inattendu : conflit, jamais rejoué en boucle", () => {
   expect(decide(new ApiError(418), 0)).toMatchObject({ action: "conflict", reason: "other" });
 });
+
+it("saisie corrigée après une première version déjà reçue : motif explicite", () => {
+  const err = new ApiError(422, { code: "idempotency_key_reused" });
+  expect(decide(err, 0)).toMatchObject({ action: "conflict", reason: "already_received" });
+});

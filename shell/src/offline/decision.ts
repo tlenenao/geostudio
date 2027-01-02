@@ -20,6 +20,7 @@ export type FailureReason =
   | "invalid"
   | "unique"
   | "quota"
+  | "already_received"
   | "other";
 
 export type Decision =
@@ -60,6 +61,10 @@ export function decide(err: unknown, attempts: number): Decision {
     // Défi de preuve de travail périmé ou refusé (page publique) : un nouveau défi suffit.
     if (/proof of work/i.test(detail ?? "")) return retry("pow");
     return { action: "conflict", reason: "forbidden", detail };
+  }
+  // Même opération, contenu différent : le serveur a déjà la première version.
+  if (err.code === "idempotency_key_reused") {
+    return { action: "conflict", reason: "already_received", detail };
   }
   if (status === 404 || status === 410) return { action: "conflict", reason: "gone", detail };
   if (status === 409) {

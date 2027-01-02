@@ -286,6 +286,8 @@ export const misc = {
   "outbox.reasonInvalid": "saisie refusée par le serveur",
   "outbox.reasonUnique": "valeur déjà utilisée",
   "outbox.reasonQuota": "quota épuisé",
+  "outbox.reasonAlreadyReceived":
+    "une première version a déjà été reçue : supprimez cette saisie, ou refaites-en une nouvelle",
   "outbox.details": "Détails de l'erreur",
   "outbox.edit": "Modifier",
   "outbox.export": "Exporter en JSON",
