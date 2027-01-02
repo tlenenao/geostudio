@@ -80,15 +80,18 @@ def _reinsert_null_geometry(conn: DuckDBPyConnection, *, input_view: str, view_n
         for name, kind, *_ in conn.execute(f"DESCRIBE {_qi(input_view)}").fetchall()
         if name != "geometry"
     }
+    casts = []
     for name, kind, *_ in conn.execute(f"DESCRIBE {_qi(view_name)}").fetchall():
         if types.get(name, kind) == kind:
             continue
         (filled,) = fetch_row(conn, f"SELECT count({_qi(name)}) FROM {_qi(view_name)}")
         if not filled:
-            conn.execute(
-                f"ALTER TABLE {_qi(view_name)} ALTER COLUMN {_qi(name)} "
-                f"SET DATA TYPE {types[name]} USING NULL"
-            )
+            casts.append(f"CAST(NULL AS {types[name]}) AS {_qi(name)}")
+    if casts:
+        conn.execute(
+            f"CREATE OR REPLACE TEMP TABLE {_qi(view_name)} AS "
+            f"SELECT * REPLACE ({', '.join(casts)}) FROM {_qi(view_name)}"
+        )
     conn.execute(
         f"INSERT INTO {_qi(view_name)} BY NAME "
         f"SELECT * FROM {_qi(input_view)} WHERE geometry IS NULL"

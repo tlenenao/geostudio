@@ -73,9 +73,9 @@ class Operations:
         """GET /v1/collections/{collection_id}/collect-kit : Collect Kit"""
         return self._request('GET', '/v1/collections/{collection_id}/collect-kit', path={'collection_id': collection_id})
 
-    def collection_changes_v1_collections__collection_id__changes_get(self, collection_id: str, *, since: str, limit: int | None = None, x_share_link_token: str | None = None) -> Any:
+    def collection_changes_v1_collections__collection_id__changes_get(self, collection_id: str, *, since: str, limit: int | None = None, cursor: int | None = None, x_share_link_token: str | None = None) -> Any:
         """GET /v1/collections/{collection_id}/changes : Collection Changes"""
-        return self._request('GET', '/v1/collections/{collection_id}/changes', path={'collection_id': collection_id}, query={'since': since, 'limit': limit}, header={'X-Share-Link-Token': x_share_link_token})
+        return self._request('GET', '/v1/collections/{collection_id}/changes', path={'collection_id': collection_id}, query={'since': since, 'limit': limit, 'cursor': cursor}, header={'X-Share-Link-Token': x_share_link_token})
 
     def collection_impact_v1_collections__collection_id__impact_get(self, collection_id: str) -> Any:
         """GET /v1/collections/{collection_id}/impact : Collection Impact"""
