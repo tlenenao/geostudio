@@ -72,7 +72,9 @@ def make_fake_write_repo():
         raise AssertionError("read path should not be called")
 
     def get_feature(session, info, *, fid):
-        return None
+        if int(fid) not in state["rows"]:
+            return None
+        return {"type": "Feature", "id": fid, "properties": state["rows"][int(fid)]}
 
     return SimpleNamespace(
         insert_feature=insert_feature,
@@ -80,6 +82,7 @@ def make_fake_write_repo():
         delete_feature=delete_feature,
         select_features=select_features,
         get_feature=get_feature,
+        lock_feature=lambda *_args, **_kwargs: None,
         state=state,
     )
 

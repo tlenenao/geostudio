@@ -421,7 +421,7 @@ def test_sql_lab_says_when_each_queried_collection_dates_from(env_with_analyst):
     resp = client.post("/v1/analytics/sql", json={"sql": f"SELECT count(*) FROM {col['id']}"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["asOf"] == {col["id"]: "1970-01-01T00:00:01+00:00"}  # _ts = 1.0 dans la fixture
+    assert body["asOf"] == {col["id"]: "1970-01-01T00:00:01Z"}  # _ts = 1.0 dans la fixture
     assert body["lagBytes"] is None  # analyste : retard slot-global non exposé
 
 

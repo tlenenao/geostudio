@@ -3,6 +3,7 @@ import procrastinate
 import pytest
 from sqlalchemy import text
 
+from app.clock import iso_z
 from app.db import Base, make_session_factory
 from app.items import repository as repo
 from app.search.providers import FakeProvider
@@ -1369,7 +1370,7 @@ def test_update_item_if_match_is_checked_under_a_row_lock(
         pg_session, tenant_id=tenant.id, owner_id=user.id, resource_type="app", title="v0"
     )
     pg_session.commit()
-    old_version = item.updated_at.isoformat()
+    old_version = iso_z(item.updated_at)
     item_id, tenant_id = item.id, tenant.id
 
     Session = make_session_factory(pg_engine)

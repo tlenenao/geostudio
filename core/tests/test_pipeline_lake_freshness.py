@@ -67,7 +67,7 @@ def test_reader_stat_carries_the_lake_as_of(tmp_path, monkeypatch):
     _mock_collections(monkeypatch)
     stats = _run(tmp_path, _payload())
     reader = next(s for s in stats if s.nodeId == "r1").to_dict()
-    assert reader["lakeAsOf"] == "1970-01-01T00:00:01+00:00"
+    assert reader["lakeAsOf"] == "1970-01-01T00:00:01Z"
     assert reader.get("lakeLagBytes") is None  # pas d'utilisateur exploitant
 
 
@@ -104,7 +104,7 @@ def test_join_from_lake_carries_its_own_as_of(tmp_path, monkeypatch):
         }
     )
     stats = {s.nodeId: s.to_dict() for s in _run(tmp_path, payload)}
-    assert stats["t1"]["joinLakeAsOf"] == "1970-01-01T00:00:01+00:00"
+    assert stats["t1"]["joinLakeAsOf"] == "1970-01-01T00:00:01Z"
     assert "lakeAsOf" not in stats["t1"]
 
 
