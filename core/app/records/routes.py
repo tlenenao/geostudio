@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
 from app.bbox import parse_bbox_floats
+from app.clock import iso_z
 from app.collections.access import get_readable_collection
 from app.collections.deps import get_introspector
 from app.collections.introspection import TableNotFound, UnsupportedTable
@@ -17,7 +18,6 @@ from app.db import get_session
 from app.dcat.routes import (
     _resolve_bbox_degrading,
     _resolve_tenant,
-    _rfc3339,
     _visible_collections,
     get_bbox_provider,
 )
@@ -57,8 +57,8 @@ def _dataset_record(request: Request, col, bbox) -> dict:
         base=_base(request),
         col=col,
         bbox=bbox,
-        created=_rfc3339(col.created_at),
-        updated=_rfc3339(col.updated_at),
+        created=iso_z(col.created_at),
+        updated=iso_z(col.updated_at),
     )
 
 

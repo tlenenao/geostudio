@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -45,8 +46,8 @@ def _read(q: SavedQuery) -> SavedQueryRead:
         id=q.id,
         name=q.name,
         sql=q.sql,
-        createdAt=q.created_at.isoformat(),
-        updatedAt=q.updated_at.isoformat(),
+        createdAt=iso_z(q.created_at),
+        updatedAt=iso_z(q.updated_at),
     )
 
 

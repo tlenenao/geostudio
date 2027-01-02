@@ -14,6 +14,7 @@ from datetime import timedelta
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
+from app import idempotency
 from app.audit.writer import write_audit
 from app.clock import naive_utcnow
 from app.collections.models import Collection
@@ -199,6 +200,7 @@ def create_submission(
     attachment_key: str | None = None,
     files: list[tuple[dict, str]] | None = None,
     client_op_id: str | None = None,
+    fingerprint: str | None = None,
 ) -> Submission:
     sub = Submission(
         id=str(uuid.uuid4()),
@@ -210,6 +212,7 @@ def create_submission(
         attachment=attachment,
         attachment_key=attachment_key,
         client_op_id=client_op_id,
+        fingerprint=fingerprint,
     )
     session.add(sub)
     session.flush()
@@ -280,15 +283,19 @@ def notify_moderators(session: Session, col: Collection) -> None:
         logger.warning("notification de soumission non écrite", exc_info=True)
 
 
-def find_replay(session: Session, token: SubmissionToken, client_op_id: str | None) -> bool:
-    """Vrai si ce `clientOpId` a déjà produit une soumission pour ce jeton (rejeu hors-ligne)."""
+def find_replay(
+    session: Session, token: SubmissionToken, client_op_id: str | None, request_fp: str
+) -> bool:
+    """Vrai si ce `clientOpId` a déjà produit une soumission pour ce jeton (rejeu hors-ligne).
+    Même `clientOpId`, autre contenu : 422."""
     if not client_op_id:
         return False
-    return (
-        session.scalar(
-            select(Submission.id).where(
-                Submission.token_id == token.id, Submission.client_op_id == client_op_id
-            )
+    row = session.execute(
+        select(Submission.fingerprint).where(
+            Submission.token_id == token.id, Submission.client_op_id == client_op_id
         )
-        is not None
-    )
+    ).first()
+    if row is None:
+        return False
+    idempotency.check_replay(row.fingerprint, request_fp)
+    return True

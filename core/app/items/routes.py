@@ -18,7 +18,7 @@ from app.antivirus import scan_or_reject
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
 from app.bbox import parse_bbox_floats
-from app.clock import naive_utcnow
+from app.clock import iso_z, naive_utcnow
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -350,7 +350,7 @@ def _share_link_created(link: ShareLink, item_id: str, ttl_seconds: int) -> Shar
     base_url = (get_settings().public_base_url or "http://localhost:8300").rstrip("/")
     return ShareLinkCreated(
         url=f"{base_url}/embed/{token}",
-        expiresAt=link.expires_at.isoformat(),
+        expiresAt=iso_z(link.expires_at),
         token=token,
     )
 
@@ -367,9 +367,9 @@ def list_share_links_route(
     return [
         ShareLinkListItem(
             id=link.id,
-            expiresAt=link.expires_at.isoformat(),
+            expiresAt=iso_z(link.expires_at),
             revoked=link.revoked_at is not None,
-            createdAt=link.created_at.isoformat(),
+            createdAt=iso_z(link.created_at),
             createdBy=names.get(link.created_by, ""),
             allowedOrigins=list(link.allowed_origins or []),
         )
@@ -456,5 +456,5 @@ def resolve_share_link_route(
         tenantId=claims.tenant_id,
         title=item.title,
         resourceType=item.resourceType,
-        expiresAt=link.expires_at.isoformat(),
+        expiresAt=iso_z(link.expires_at),
     )

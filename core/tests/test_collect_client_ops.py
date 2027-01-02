@@ -11,6 +11,7 @@ from app.collect import repository as ops
 from app.collect.models import CollectClientOp
 from app.collections.models import Collection
 from app.db import init_db, make_engine, make_session_factory
+from app.errors import ApiError
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
@@ -47,7 +48,12 @@ def env(core_db):
 
 def _claim(s, tenant, actor, **kw):
     args = dict(
-        tenant_id=tenant, collection_id="c1", actor_id=actor, kind="feature", client_op_id="op-1"
+        tenant_id=tenant,
+        collection_id="c1",
+        actor_id=actor,
+        kind="feature",
+        client_op_id="op-1",
+        request={"v": 1},
     )
     args.update(kw)
     return ops.claim(s, **args)
@@ -79,3 +85,11 @@ def test_purge_expired_keeps_recent_rows(env):
     s.flush()
     assert ops.purge_expired(s) == 1
     assert s.scalar(select(func.count()).select_from(CollectClientOp)) == 1
+
+
+def test_same_operation_with_another_request_is_refused(env):
+    s, tenant, actor = env
+    _claim(s, tenant, actor)
+    with pytest.raises(ApiError) as refused:
+        _claim(s, tenant, actor, request={"v": 2})
+    assert refused.value.status_code == 422

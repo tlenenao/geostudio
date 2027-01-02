@@ -165,3 +165,20 @@ def test_unicode_digit_content_length_is_ignored_not_a_crash():
     scope = {"type": "http", "method": "POST", "path": "/v1/items", "query_string": b""}
     bad = Request({**scope, "headers": [(b"content-length", "²".encode("latin-1"))]})
     assert _default_cap_exceeded(bad) is False
+
+
+@pytest.mark.postgis
+@pytest.mark.parametrize("method,path", [("POST", "/v1/collections"), ("PATCH", "/v1/items/nope")])
+def test_body_cap_holds_without_content_length(core_db, monkeypatch, method, path):
+    """#396 : le plafond se mesure sur les octets reçus, pas sur la longueur annoncée."""
+    monkeypatch.setattr("app.bootstrap.middleware.DEFAULT_MAX_BODY_BYTES", 1024)
+    client = TestClient(_app())
+    r = client.request(
+        method,
+        path,
+        content=iter([b'{"a":"', b"x" * 4096, b'"}']),
+        headers={"Content-Type": "application/json"},
+    )
+    assert "content-length" not in r.request.headers
+    assert r.status_code == 413, r.text
+    assert r.json()["code"] == "body_too_large"

@@ -27,6 +27,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from app import idempotency
 from app.antivirus import scan_or_reject
 from app.attachments import repository as attachments_repo
 from app.attachments.routes import (
@@ -38,6 +39,7 @@ from app.attachments.routes import (
 )
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collect import pow as collect_pow
 from app.collect.kit import build_kit, if_none_match_hits
 from app.collections.deps import get_introspector
@@ -52,7 +54,12 @@ from app.errors import ApiError
 from app.features.deps import get_features_repo, get_rls_scope
 from app.features.params import _validation_error
 from app.features.validation import validate_for_write
-from app.features.writes import _get_writable, _raise_if_outside_geo_limit, _snapshot
+from app.features.writes import (
+    _get_writable,
+    _raise_if_outside_geo_limit,
+    _snapshot,
+    integrity_error,
+)
 from app.history import service as history
 from app.ingestion.storage import ensure_uploads_bucket
 from app.input_model import InputModel
@@ -121,7 +128,18 @@ def submit(
         raise _validation_error(
             [{"field": "clientOpId", "code": "invalid", "message": "clientOpId must be a UUID"}]
         )
-    if service.find_replay(session, row, clientOpId):
+    uploads = [f for f in ([file] if file is not None else []) + files if f.filename]
+    names = fieldKeys or [fieldKey or ""] * len(uploads)
+    # Triés : l'envoi direct suit l'ordre de choix, la file hors ligne trie par champ.
+    request_fp = idempotency.fingerprint(
+        {
+            "payload": payload,
+            "files": sorted(
+                (name, f.filename, f.size) for name, f in zip(names, uploads, strict=False)
+            ),
+        }
+    )
+    if service.find_replay(session, row, clientOpId, request_fp):
         return _ACCEPTED  # rejeu hors-ligne : déjà reçue, aucun slot ni fichier de plus
     if not collect_pow.disabled() and not collect_pow.verify(
         row.token_prefix, powChallenge or "", powNonce or ""
@@ -147,7 +165,6 @@ def submit(
     )
     if errors := validate_for_write(info, copy.deepcopy(feature)):
         raise _validation_error(errors)
-    uploads = [f for f in ([file] if file is not None else []) + files if f.filename]
     if len(uploads) > service.MAX_FILES:
         raise ApiError(400, ErrorCode.AT_MOST_FILES, f"at most {service.MAX_FILES} files")
     keys = list(fieldKeys or []) if fieldKeys else [fieldKey] * len(uploads)
@@ -188,11 +205,16 @@ def submit(
                 },
                 files=stored,
                 client_op_id=clientOpId,
+                fingerprint=request_fp,
             )
     except IntegrityError:
         for _meta, k in stored:
             _delete_object(s3, k)
-        return _ACCEPTED  # course sur le même clientOpId : l'autre requête a gagné
+        # Course sur le même clientOpId : « accepté » seulement si la gagnante portait la même
+        # demande (sinon 422) ; toute autre violation remonte, rien n'a été écrit.
+        if not service.find_replay(session, row, clientOpId, request_fp):
+            raise
+        return _ACCEPTED
     except Exception:
         for _meta, k in stored:
             _delete_object(s3, k)
@@ -318,20 +340,16 @@ class TokenCreate(InputModel):
     maxSubmissions: int = Field(ge=1, le=100_000)  # noqa: N815
 
 
-def _iso(dt: datetime | None) -> str | None:
-    return dt.replace(tzinfo=None).isoformat() + "Z" if dt else None
-
-
 def _token_json(t: SubmissionToken) -> dict:
     return {
         "id": t.id,
         "name": t.name,
         "prefix": t.token_prefix,
-        "expiresAt": _iso(t.expires_at),
+        "expiresAt": iso_z(t.expires_at),
         "maxSubmissions": t.max_submissions,
         "submissionCount": t.submission_count,
-        "revokedAt": _iso(t.revoked_at),
-        "createdAt": _iso(t.created_at),
+        "revokedAt": iso_z(t.revoked_at),
+        "createdAt": iso_z(t.created_at),
     }
 
 
@@ -428,9 +446,9 @@ def _submission_json(s: Submission, files: list[SubmissionFile] | None = None) -
         "attachment": s.attachment
         or next((f.attachment for f in files or [] if f.attachment), None),
         "files": [_file_json(f) for f in files or [] if f.attachment],
-        "createdAt": _iso(s.created_at),
+        "createdAt": iso_z(s.created_at),
         "moderatedBy": s.moderated_by,
-        "moderatedAt": _iso(s.moderated_at),
+        "moderatedAt": iso_z(s.moderated_at),
         "rejectReason": s.reject_reason,
         "featureId": s.feature_id,
     }
@@ -559,11 +577,7 @@ def approve_submission(
             )
         after = _snapshot(session, repo, info, fid)
     except IntegrityError as exc:
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
+        raise integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise

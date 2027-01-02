@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -93,7 +94,7 @@ def list_usage_tasks(
                 objectType=r.object_type,
                 objectId=r.object_id,
                 objectTitle=titles.get(r.object_id),
-                createdAt=r.created_at.isoformat(),
+                createdAt=iso_z(r.created_at),
             )
             for r in rows
         ],
@@ -142,6 +143,6 @@ def get_usage_summary(
             for r in summary.by_resource
         ],
         totalActions=summary.total_actions,
-        windowStart=since_dt.isoformat(),
-        windowEnd=until_dt.isoformat(),
+        windowStart=iso_z(since_dt),
+        windowEnd=iso_z(until_dt),
     )

@@ -438,15 +438,30 @@ GEOM_OPS = {
 }
 
 
+# Ops qui transforment des lignes : une géométrie NULL traverse telle quelle (#435). Les autres
+# extraient (triangles, trous) ou agrègent : une géométrie NULL n'y contribue rien.
+ROW_PRESERVING = {
+    "transform.removeVertices",
+    "transform.removeSpikes",
+    "transform.cleanAreaGapsOverlaps",
+    "transform.intersector",
+    "transform.chop",
+    "transform.coerceGeometry",
+    "transform.affineWarp",
+    "transform.rubberSheet",
+}
+
+
 @pytest.mark.parametrize("op", sorted(GEOM_OPS))
-def test_empty_and_all_null_input_yield_zero_rows_without_crash(conn, op):
+def test_empty_and_all_null_input_never_crash_and_never_lose_rows(conn, op):
     for wkts in ([], [None, None]):
         table(conn, wkts)
         conn.execute("DROP TABLE IF EXISTS o")
         OPERATIONS[op].execute(
             conn, input_view="src", view_name="o", params=_native(op, GEOM_OPS[op])
         )
-        assert conn.execute("SELECT count(*) FROM o").fetchone() == (0,)
+        expected = len(wkts) if op in ROW_PRESERVING else 0
+        assert conn.execute("SELECT count(*) FROM o").fetchone() == (expected,)
 
 
 def test_missing_geometry_column_is_an_error(conn):
@@ -682,3 +697,23 @@ def test_dem_generator_errors_and_output_cap(conn, monkeypatch):
             {"cellSize": 1},
             ["POINT Z (0 0 0)", "POINT Z (10 0 0)", "POINT Z (0 10 0)"],
         )
+
+
+@pytest.mark.parametrize(
+    "op,params",
+    [
+        ("transform.removeSpikes", {}),
+        ("transform.removeVertices", {"indices": [1], "mode": "remove"}),
+        ("transform.chop", {"maxVertices": 4}),
+    ],
+)
+@pytest.mark.parametrize("with_geometry", [True, False])
+def test_null_geometry_rows_keep_sparse_column_types(conn, op, params, with_geometry):
+    """#435 : une colonne vide sur les lignes traitées garde son type, la réinsertion passe."""
+    geometry = "ST_GeomFromText('LINESTRING (0 0, 1 1, 2 0)')" if with_geometry else "NULL"
+    conn.execute("CREATE TABLE src (id INTEGER, err VARCHAR, day DATE, geometry GEOMETRY)")
+    conn.execute(f"INSERT INTO src VALUES (0, NULL, NULL, {geometry})")
+    conn.execute("INSERT INTO src VALUES (1, 'not found', DATE '2027-01-02', NULL)")
+    OPERATIONS[op].execute(conn, input_view="src", view_name="out", params=_native(op, params))
+    rows = conn.execute("SELECT id, err, CAST(day AS VARCHAR) FROM out ORDER BY id").fetchall()
+    assert rows == [(0, None, None), (1, "not found", "2027-01-02")]

@@ -13345,6 +13345,8 @@ export interface operations {
                 /** @description ISO 8601 ; changements postérieurs, avec 30 s de recouvrement (transactions commitées tardivement) : dédoublonner par `id` */
                 since: string;
                 limit?: number;
+                /** @description `nextCursor` de la page précédente, à `since` constant */
+                cursor?: number | null;
             };
             header?: {
                 "X-Share-Link-Token"?: string | null;

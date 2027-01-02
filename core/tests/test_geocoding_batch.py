@@ -183,7 +183,7 @@ def test_pacer_is_global_across_batches(monkeypatch):
 
     monkeypatch.setattr(batch, "_PACER", _Pacer(50, clock=lambda: now[0], sleep=sleep))
     for _ in range(2):  # deux lots successifs, même pacer
-        geocode_batch(_ban(_handler), ["1 rue de pontoise"] * 51)
+        geocode_batch(_ban(_handler), [f"{i} rue de pontoise" for i in range(51)])
     assert now[0] >= 101 / 50 - 1e-9  # 102 appels >= ~2 s, pas 1 s
 
 
@@ -249,3 +249,19 @@ def test_sync_batch_announces_its_deprecation(app_and_client):
 def test_sync_batch_is_deprecated_in_openapi(app_and_client):
     app, _ = app_and_client
     assert app.openapi()["paths"]["/v1/geocode/batch"]["post"]["deprecated"] is True
+
+
+def test_batch_deduplicates_identical_addresses():
+    """#462 : N occurrences d'une même adresse = 1 appel amont, N lignes."""
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.params.get("q", ""))
+        return _handler(request)
+
+    addresses = ["1 rue de pontoise", "panne ici", "1 rue de pontoise", "panne ici"]
+    rows = geocode_batch(_ban(handler), addresses, per_second=1e6)
+    assert sorted(calls) == ["1 rue de pontoise", "panne ici"]
+    assert [r.address for r in rows] == addresses
+    assert [r.status for r in rows] == ["trouvé", "erreur", "trouvé", "erreur"]
+    assert rows[0].lon == rows[2].lon == 2.0628

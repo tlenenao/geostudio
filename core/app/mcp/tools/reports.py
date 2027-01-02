@@ -6,6 +6,7 @@ MCP pure) — pas de couche de service à créer."""
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
+from app.clock import iso_z
 from app.configs import repository as configs_repo
 from app.db import request_scoped_session
 from app.items import repository as items_repo
@@ -48,5 +49,5 @@ def register(server: FastMCP, session_factory) -> None:
                 "collectionId": payload.collectionId,  # K04 : source d'un rapport XLSX
                 "refreshPolicy": payload.refreshPolicy.model_dump(),
                 "channels": [c.kind for c in payload.channels],
-                "lastRunAt": latest.created_at.isoformat() if latest else None,
+                "lastRunAt": iso_z(latest.created_at) if latest else None,
             }

@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, statement_timeout
 from app.analytics.snapshot import cut_seconds, latest_per_key, latest_snapshot
+from app.clock import iso_z
 from app.collections.introspection import TableInfo
 from app.filter_values import split_in_values
 from app.input_model import InputModel
@@ -1016,7 +1017,7 @@ def lake_as_of(
         return None
     if not row or row[0] is None:
         return None
-    as_of = datetime.fromtimestamp(float(row[0]), UTC).isoformat()
+    as_of = iso_z(datetime.fromtimestamp(float(row[0]), UTC))
     with _cache_lock:
         _as_of_cache[files] = as_of
         while len(_as_of_cache) > _CACHE_MAX_ENTRIES:

@@ -34,6 +34,7 @@ from app.attachments.schemas import (
 )
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
+from app.clock import iso_z
 from app.collect import repository as collect_ops
 from app.collections.access import get_collection_for_read, get_readable_collection
 from app.collections.introspection import TableNotFound
@@ -178,7 +179,7 @@ def _attachment_json(a: Attachment) -> AttachmentRead:
         filename=a.filename,
         contentType=a.content_type,
         byteSize=a.byte_size,
-        createdAt=a.created_at.isoformat(),
+        createdAt=iso_z(a.created_at),
     )
 
 
@@ -288,6 +289,8 @@ def confirm_attachment(
             actor_id=user.id,
             kind="attachment",
             client_op_id=op_key,
+            # Sans `key` : le client represigne à chaque reprise, la clé S3 change.
+            request={"fid": fid, **body.model_dump(mode="json", exclude={"key"})},
         )
         if replay:
             prior_id = (claimed.result or {}).get("attachmentId")
@@ -309,6 +312,17 @@ def confirm_attachment(
     # même tenant (devinée ou réutilisée depuis un autre upload).
     if not body.key.startswith(f"{col.tenant_id}/{collection_id}/{fid}/"):
         raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
+    # Un objet S3 ne porte qu'une pièce jointe (M1). Vérifié AVANT tout rejet ci-dessous : chacun
+    # supprime l'objet, ce qui détruirait le fichier d'une pièce jointe confirmée (#439).
+    already = session.scalar(
+        select(Attachment.id).where(
+            Attachment.tenant_id == col.tenant_id, Attachment.s3_key == body.key
+        )
+    )
+    if already is not None:
+        raise ApiError(
+            409, ErrorCode.ATTACHMENT_ALREADY_REGISTERED, "attachment already registered"
+        )
     bucket = get_attachments_bucket()
     try:
         head = s3.head_object(Bucket=bucket, Key=body.key)
@@ -343,15 +357,6 @@ def confirm_attachment(
     # plafond par fichier ci-dessus — un rejet de quota ne doit jamais
     # laisser un objet orphelin en S3.
     enforce_storage_quota(session, s3, tenant_id=col.tenant_id, bucket=bucket, key=body.key)
-    already = session.scalar(
-        select(Attachment.id).where(
-            Attachment.tenant_id == col.tenant_id, Attachment.s3_key == body.key
-        )
-    )
-    if already is not None:  # un objet S3 ne porte qu'une pièce jointe (M1)
-        raise ApiError(
-            409, ErrorCode.ATTACHMENT_ALREADY_REGISTERED, "attachment already registered"
-        )
     try:
         attachment = _create_attachment(
             session, col, collection_id, fid, body, content_type, size, user

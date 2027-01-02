@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collections.access import get_collection_for_read
 from app.collections.sensitive import masked_fields_for
 from app.configs.geo_limits_dep import get_request_geo_limits
@@ -21,10 +22,6 @@ from app.users.models import User
 router = APIRouter()
 
 MAX_CHANGES = 1000
-
-
-def _iso(dt: datetime) -> str:
-    return dt.replace(tzinfo=None).isoformat() + "Z"
 
 
 def _actors(session: Session, rows: list[EntityHistory]) -> dict[str, str]:
@@ -40,7 +37,7 @@ def _row_json(r: EntityHistory, names: dict[str, str], masked: frozenset[str]) -
         "id": r.id,
         "fid": r.fid,
         "op": r.op,
-        "at": _iso(r.created_at),
+        "at": iso_z(r.created_at),
         "actor": (
             {"id": r.actor_id, "username": names.get(r.actor_id, "")} if r.actor_id else None
         ),
@@ -77,6 +74,9 @@ def collection_changes(
         "(transactions commitées tardivement) : dédoublonner par `id`",
     ),
     limit: int = Query(default=200, ge=1, le=MAX_CHANGES),
+    cursor: int | None = Query(
+        default=None, ge=0, description="`nextCursor` de la page précédente, à `since` constant"
+    ),
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     geo_limits=Depends(get_request_geo_limits),
@@ -86,8 +86,17 @@ def collection_changes(
     if since.tzinfo is not None:
         since = since.astimezone(UTC).replace(tzinfo=None)
     rows = service.list_changes_since(
-        session, tenant_id=col.tenant_id, collection_id=col.id, since=since, limit=limit
+        session,
+        tenant_id=col.tenant_id,
+        collection_id=col.id,
+        since=since,
+        limit=limit + 1,  # une ligne de plus : la troncature se voit (#406)
+        after_id=cursor or 0,
     )
+    more, rows = len(rows) > limit, rows[:limit]
     masked = masked_fields_for(session, user, col)
     names = _actors(session, rows)
-    return {"changes": [_row_json(r, names, masked) for r in rows]}
+    return {
+        "changes": [_row_json(r, names, masked) for r in rows],
+        "nextCursor": rows[-1].id if more else None,
+    }

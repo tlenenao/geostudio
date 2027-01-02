@@ -79,6 +79,7 @@ class Submission(Base):
     reject_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     feature_id: Mapped[str | None] = mapped_column(String, nullable=True)
     client_op_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class SubmissionFile(Base):

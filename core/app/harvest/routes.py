@@ -24,6 +24,7 @@ from app.analytics.export import (
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, read_post
 from app.bbox import parse_bbox_floats
+from app.clock import iso_z
 from app.configs import repository as configs_repo
 from app.db import get_session
 from app.error_codes import ErrorCode
@@ -127,7 +128,7 @@ def _source_json(source, counts: tuple[int, int] | None = None) -> dict:
         "mode": source.mode,
         "enabled": source.enabled,
         "intervalMinutes": source.interval_minutes,
-        "lastRunAt": source.last_run_at.isoformat() if source.last_run_at else None,
+        "lastRunAt": iso_z(source.last_run_at),
         "lastStatus": source.last_status,
         "lastError": source.last_error,
         "recordCount": total,
@@ -344,7 +345,7 @@ def list_source_records(
                 "itemId": r.item_id,
                 "collectionId": r.collection_id,
                 "state": "stale" if r.is_stale else "ok",
-                "harvestedAt": r.harvested_at.isoformat() if r.harvested_at else None,
+                "harvestedAt": iso_z(r.harvested_at),
                 "externalUrl": r.external_url,
             }
             for r in records
@@ -501,7 +502,7 @@ def get_dataset_arcgis_items(
         "type": "FeatureCollection",
         "features": features,
         "numberReturned": len(features),
-        "timeStamp": datetime.now(UTC).isoformat(),
+        "timeStamp": iso_z(datetime.now(UTC)),
         "links": [],
     }
     # REV-364 e : `offset + len` n'est le total que sur la dernière page ; si le

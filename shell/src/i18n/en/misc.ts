@@ -247,6 +247,8 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "outbox.reasonInvalid": "entry rejected by the server",
   "outbox.reasonUnique": "value already used",
   "outbox.reasonQuota": "quota exhausted",
+  "outbox.reasonAlreadyReceived":
+    "a first version was already received: delete this entry, or create a new one",
   "outbox.details": "Error details",
   "outbox.edit": "Edit",
   "outbox.export": "Export as JSON",

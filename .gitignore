@@ -1,5 +1,7 @@
 certs/
 .env
+.env.*
+!.env.example
 *.pmtiles
 .worktrees/
 .superpowers/

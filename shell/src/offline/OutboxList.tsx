@@ -28,6 +28,7 @@ const REASON_LABEL: Record<string, () => string> = {
   invalid: () => t("outbox.reasonInvalid"),
   unique: () => t("outbox.reasonUnique"),
   quota: () => t("outbox.reasonQuota"),
+  already_received: () => t("outbox.reasonAlreadyReceived"),
 };
 
 const BAD = new Set(["conflict", "failed_permanent"]);

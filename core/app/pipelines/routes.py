@@ -4,7 +4,7 @@ CORE_ETL_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête : cf. design §3.2 et ce plan, Global Constraints)."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.analytics.sql_sandbox import SqlSandboxError
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.clock import iso_z
 from app.collections.deps import get_ddl_applier, get_introspector
 from app.collections.introspection import Introspector
 from app.collections.provisioning import create_empty_collection
@@ -51,14 +52,6 @@ from app.sql_ident import is_reserved_column
 from app.users.models import User
 
 router = APIRouter()
-
-
-def iso_utc(dt: datetime | None) -> str | None:
-    """AUD-088 F11 : les colonnes sont des DateTime naïfs en UTC ; sans suffixe, le
-    navigateur les lit en heure locale (décalage d'1-2 h affiché)."""
-    if dt is None:
-        return None
-    return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).isoformat()
 
 
 class RunResponse(BaseModel):
@@ -232,13 +225,13 @@ def _run_status(r: PipelineRun, *, show_lag: bool) -> RunStatus:
         id=r.id,
         # Colonne texte ; ses valeurs sont celles du Literal (REV-464), revalidées par pydantic.
         status=cast(PipelineRunStatus, r.status),
-        startedAt=iso_utc(r.started_at),
-        finishedAt=iso_utc(r.finished_at),
+        startedAt=iso_z(r.started_at),
+        finishedAt=iso_z(r.finished_at),
         error=r.error,
         nodeStats=_node_stats_for(r.node_stats, show_lag),
         params=r.params,
         attempt=r.attempt,
-        nextRetryAt=iso_utc(r.next_retry_at),
+        nextRetryAt=iso_z(r.next_retry_at),
         resumeOf=r.resume_of,
         resumable=r.status == "failed" and r.resumable,
         failedNodeId=r.failed_node_id,
@@ -528,7 +521,7 @@ def create_webhook_token_route(
     user: User = Depends(get_current_user),
 ) -> WebhookTokenCreated:
     token, raw = create_webhook_token_service(session, user=user, item_id=item_id)
-    return WebhookTokenCreated(id=token.id, token=raw, createdAt=iso_utc(token.created_at) or "")
+    return WebhookTokenCreated(id=token.id, token=raw, createdAt=iso_z(token.created_at) or "")
 
 
 @router.get("/pipelines/{item_id}/webhook-tokens", response_model=list[WebhookTokenSummary])
@@ -544,8 +537,8 @@ def list_webhook_tokens_route(
     return [
         WebhookTokenSummary(
             id=r.id,
-            createdAt=iso_utc(r.created_at) or "",
-            lastUsedAt=iso_utc(r.last_used_at),
+            createdAt=iso_z(r.created_at) or "",
+            lastUsedAt=iso_z(r.last_used_at),
         )
         for r in rows
     ]

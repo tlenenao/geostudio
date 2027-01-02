@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.apikeys.models import ApiKey
 from app.audit.writer import write_audit
-from app.clock import naive_utcnow
+from app.clock import iso_z, naive_utcnow
 from app.users.models import User
 
 TOKEN_PREFIX = "gsk_"
@@ -77,7 +77,7 @@ def create_api_key(
         payload={
             "prefix": prefix,
             "name": name,
-            "expiresAt": key.expires_at.isoformat(),
+            "expiresAt": iso_z(key.expires_at),
             "scopes": scopes,
             "readOnly": read_only,
         },

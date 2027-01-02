@@ -72,7 +72,9 @@ def make_fake_write_repo():
         raise AssertionError("read path should not be called")
 
     def get_feature(session, info, *, fid):
-        return None
+        if int(fid) not in state["rows"]:
+            return None
+        return {"type": "Feature", "id": fid, "properties": state["rows"][int(fid)]}
 
     return SimpleNamespace(
         insert_feature=insert_feature,
@@ -80,6 +82,7 @@ def make_fake_write_repo():
         delete_feature=delete_feature,
         select_features=select_features,
         get_feature=get_feature,
+        lock_feature=lambda *_args, **_kwargs: None,
         state=state,
     )
 
@@ -377,3 +380,20 @@ def test_delete_feature_cascades_to_its_attachments(env):
         )
         assert remaining == []
     assert len(s3.deleted) == 1
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "status"),
+    [("23502", 422), ("23505", 409)],
+)
+def test_only_a_real_conflict_is_reported_as_409(env, sqlstate, status):
+    """#434 : une valeur obligatoire manquante n'est pas un conflit avec une ligne existante."""
+
+    def insert_feature(*_args, **_kwargs):
+        raise IntegrityError("stmt", None, SimpleNamespace(sqlstate=sqlstate))
+
+    app, client, _session, admin, _regular, repo = env
+    _register(app, client, admin)
+    _as(app, admin)
+    repo.insert_feature = insert_feature
+    assert client.post("/v1/collections/incidents/items", json=VALID).status_code == status

@@ -93,14 +93,54 @@ def _domain_message(domain: dict[str, Any]) -> str:
     return f"value outside range [{domain.get('min')}, {domain.get('max')}]"
 
 
-def validate_for_write(info: TableInfo, feature: dict[str, Any]) -> list[dict[str, Any]]:
+def write_blockers(info: TableInfo, *, update: bool = False) -> list[dict[str, Any]]:
+    """Colonnes requises qu'aucun payload ne peut fournir (geostudio#434) : PK
+    naturelle sans défaut/identité (refusée en `properties`, `id` GeoJSON ignoré
+    à l'insertion) et colonne `unsupported` NOT NULL sans défaut (lecture seule).
+    En mise à jour, aucune des deux ne bloque : la PK identifie la ligne et la
+    colonne `unsupported` est préservée telle quelle par `replace_feature`.
+    Avec un trigger d'insertion, rien n'est sûr d'avance : la base tranche."""
+    if update or info.insert_trigger:
+        return []
+    blockers = []
+    for col in info.columns:
+        if not col.required:
+            continue
+        if col.name == info.pk_column:
+            blockers.append(
+                _err(
+                    col.name,
+                    "unwritable_required",
+                    f"'{col.name}' is a required primary key with no default and "
+                    "cannot be supplied when creating a feature",
+                )
+            )
+        elif col.type == "unsupported" and col.name not in ("tenant_id", info.geometry_column):
+            blockers.append(
+                _err(
+                    col.name,
+                    "unwritable_required",
+                    f"'{col.name}' is required but read-only (unsupported type) "
+                    "and cannot be supplied when creating a feature",
+                )
+            )
+    return blockers
+
+
+def validate_for_write(
+    info: TableInfo, feature: dict[str, Any], *, update: bool = False
+) -> list[dict[str, Any]]:
     """Point d'entrée de TOUS les chemins d'écriture (REST, pipeline, import) : défauts de
-    sous-type puis calculs (ARC-13/14, mutent `feature`), puis validation."""
+    sous-type puis calculs (ARC-13/14, mutent `feature`), puis validation.
+    `update=True` : remplacement d'une ligne existante (PUT) — les colonnes
+    requises non fournissables ne bloquent pas (voir `write_blockers`)."""
     apply_write_rules(info, feature)
-    return validate_feature(info, feature)
+    return validate_feature(info, feature, update=update)
 
 
-def validate_feature(info: TableInfo, feature: dict[str, Any]) -> list[dict[str, Any]]:
+def validate_feature(
+    info: TableInfo, feature: dict[str, Any], *, update: bool = False
+) -> list[dict[str, Any]]:
     if not isinstance(feature, dict) or feature.get("type") != "Feature":
         return [_err("", "invalid_feature", "payload must be a GeoJSON Feature")]
     props_raw = feature.get("properties", {})
@@ -134,8 +174,17 @@ def validate_feature(info: TableInfo, feature: dict[str, Any]) -> list[dict[str,
                 errors.append(_err(name, "out_of_domain", _domain_message(dom)))
 
     for col in info.columns:
-        if col.required and col.name not in reserved and props.get(col.name) is None:
+        # `unsupported` requise : jamais `missing_required` (le client ne peut pas
+        # la fournir) — à la création, `write_blockers` la nomme ; en PUT, elle
+        # est préservée en base.
+        if (
+            col.required
+            and col.type != "unsupported"
+            and col.name not in reserved
+            and props.get(col.name) is None
+        ):
             errors.append(_err(col.name, "missing_required", f"'{col.name}' is required"))
+    errors.extend(write_blockers(info, update=update))
 
     geometry = feature.get("geometry")
     if geometry is None and info.geometry_required and info.geometry_column:

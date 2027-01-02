@@ -56,6 +56,24 @@ def parse_key(raw: str | None) -> str | None:
     return raw
 
 
+def fingerprint(request: object) -> str:
+    """Empreinte d'une requête JSON-sérialisable, indépendante de l'ordre des clés."""
+    return hashlib.sha256(json.dumps(request, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def reused() -> ApiError:
+    return ApiError(
+        422, ErrorCode.IDEMPOTENCY_KEY_REUSED, "Idempotency-Key already used for another request"
+    )
+
+
+def check_replay(stored: str | None, request_fp: str) -> None:
+    """Invariant de tout rejeu : même clé + autre demande = 422, jamais un succès sans écriture.
+    `stored` NULL : ligne antérieure à l'empreinte, rejouée telle quelle (purge à 30 j)."""
+    if stored is not None and stored != request_fp:
+        raise reused()
+
+
 def begin(
     session: Session,
     *,
@@ -73,7 +91,7 @@ def begin(
     key = parse_key(raw_key)
     if key is None:
         return None, None
-    fp = hashlib.sha256(json.dumps(request, sort_keys=True, default=str).encode()).hexdigest()
+    fp = fingerprint(request)
     row = IdempotencyKey(
         tenant_id=tenant_id, actor_id=actor_id, scope=scope, key=key, fingerprint=fp
     )
@@ -91,12 +109,7 @@ def begin(
             )
         ).scalar_one()
         session.refresh(existing)
-        if existing.fingerprint != fp:
-            raise ApiError(
-                422,
-                ErrorCode.IDEMPOTENCY_KEY_REUSED,
-                "Idempotency-Key already used for another request",
-            ) from None
+        check_replay(existing.fingerprint, fp)
         if existing.result is None:  # réservation sans résultat : ne peut pas être committée
             raise ApiError(
                 409, ErrorCode.IDEMPOTENT_OPERATION_IN_PROGRESS, "idempotent operation in progress"

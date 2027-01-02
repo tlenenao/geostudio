@@ -80,7 +80,11 @@ def send_webhook(
 
     session_http = build_guarded_session()
     try:
-        resp = session_http.post(channel.url, timeout=10, allow_redirects=False, **request_kwargs)
+        # stream + close : seul le statut compte, le corps (non borné) n'est jamais lu (#392).
+        resp = session_http.post(
+            channel.url, timeout=10, allow_redirects=False, stream=True, **request_kwargs
+        )
+        resp.close()
         if 300 <= resp.status_code < 400:  # AUD-169 : jamais suivie, jamais « délivrée »
             raise requests.HTTPError(f"redirect refused ({resp.status_code})", response=resp)
         resp.raise_for_status()

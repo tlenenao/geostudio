@@ -1,6 +1,11 @@
 networks:
   gis-net:
     driver: bridge
+  # Réservé à Traefik et au proxy de l'API Docker : `inspect` expose l'environnement (donc les
+  # secrets) de tous les conteneurs, aucun autre service ne doit pouvoir le joindre.
+  docker-api:
+    driver: bridge
+    internal: true
 
 volumes:
   pg-data:
@@ -151,8 +156,8 @@ services:
       minio-data-init:
         condition: service_completed_successfully
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:9000:9000"
+      - "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:9001:9001"
     command: server /data --console-address ":9001"
     networks: [gis-net]
     healthcheck:
@@ -1276,7 +1281,7 @@ services:
       KC_HEALTH_ENABLED: "true"
     command: start-dev --import-realm
     ports:
-      - "8180:8080"
+      - "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:8180:8080"
     networks: [gis-net]
     volumes:
       - keycloak-data:/opt/keycloak/data
@@ -1322,7 +1327,7 @@ services:
       SHELL_CORE_INTERNAL_URL: ${SHELL_CORE_INTERNAL_URL:-http://core:8200}
       NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
     ports:
-      - "8300:8300"
+      - "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:8300:8300"
     networks: [gis-net]
     restart: unless-stopped
     # Attend que `core` ait fini ses migrations et réponde : le shell sans
@@ -1390,6 +1395,20 @@ services:
 
   # ─── Ingress ───────────────────────────────────────────
 
+  docker-socket-proxy:
+    # Seul porteur de docker.sock. Défauts de l'image (vérifiés par
+    # `docker image inspect`, 0.3.0) : tout à 0 sauf EVENTS/PING/VERSION ;
+    # CONTAINERS=1 est le strict nécessaire au provider Docker de Traefik.
+    # Aucun port publié : joignable par Traefik seul (réseau docker-api).
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+    environment:
+      CONTAINERS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker-api]
+    restart: unless-stopped
+
   traefik:
     # v3.0.4 embarquait un client Docker interne câblé sur l'API 1.24, que
     # les Docker Engine récents (API >= 1.40 minimum, ex. 1.56 installé via
@@ -1404,6 +1423,9 @@ services:
     image: traefik:v3.8.2@sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968
     command:
       - --providers.docker=true
+      # P08.07 : Traefik ne monte pas docker.sock (même :ro, l'API Docker reste pilotable) ; il
+      # passe par un proxy qui n'expose que GET /containers et /events.
+      - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
       - --providers.docker.exposedbydefault=false
       # SP-48/GAP-72 : provider fichier additif au provider Docker —
       # permet à refresh_csp_dynamic_conf_task (worker) de pousser une CSP
@@ -1424,13 +1446,14 @@ services:
       - --certificatesresolvers.letsencrypt.acme.storage=/certs/acme.json
       - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
     ports:
-      - "80:80"
-      - "443:443"
+      - "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:80:80"
+      - "${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:443:443"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./certs:/certs
       - csp-dynamic-conf:/csp-dynamic
-    networks: [gis-net]
+    networks: [gis-net, docker-api]
+    depends_on:
+      - docker-socket-proxy
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]

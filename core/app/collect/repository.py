@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.collect.models import CollectClientOp
+from app.idempotency import check_replay, fingerprint
 from app.idempotency import parse_key as parse_key  # Z04 : validation unique de la clé
 
 RETENTION_DAYS = 30
@@ -21,18 +22,22 @@ def claim(
     actor_id: str,
     kind: str,
     client_op_id: str,
+    request: object,
 ) -> tuple[CollectClientOp, bool]:
     """Réserve (tenant, collection, acteur, kind, op). Retourne `(ligne, rejeu)`.
 
     `rejeu=True` : l'op existait déjà, `ligne.result` donne le résultat d'origine et l'appelant
     n'écrit rien. Course : la contrainte unique tranche (la perdante attend la fin de la
-    gagnante, puis relit) ; si la gagnante annule, la perdante réussit son insertion."""
+    gagnante, puis relit) ; si la gagnante annule, la perdante réussit son insertion.
+    `request` est la demande : un rejeu qui en diffère lève 422."""
+    fp = fingerprint(request)
     row = CollectClientOp(
         tenant_id=tenant_id,
         collection_id=collection_id,
         actor_id=actor_id,
         kind=kind,
         client_op_id=client_op_id,
+        fingerprint=fp,
     )
     try:
         with session.begin_nested():
@@ -49,6 +54,7 @@ def claim(
             )
         ).scalar_one()
         session.refresh(existing)
+        check_replay(existing.fingerprint, fp)
         return existing, True
     return row, False
 

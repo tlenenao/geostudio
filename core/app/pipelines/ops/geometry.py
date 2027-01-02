@@ -36,6 +36,7 @@ from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.execute import (
     _apply_per_group,
     _read_geometry_rows,
+    _reinsert_null_geometry,
     _write_geometry_rows,
 )
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
@@ -111,10 +112,17 @@ def _parts(g: Any) -> list[Any]:
 
 
 def _rowwise(
-    conn: DuckDBPyConnection, input_view: str, view_name: str, op: str, fn: Callable[..., Any]
+    conn: DuckDBPyConnection,
+    input_view: str,
+    view_name: str,
+    op: str,
+    fn: Callable[..., Any],
+    *,
+    keep_null: bool = True,
 ) -> None:
     """Applique `fn(geom) -> list[geom]` à chaque ligne : 0 sortie = ligne écartée, n sorties =
-    n lignes aux attributs recopiés."""
+    n lignes aux attributs recopiés. Une géométrie NULL traverse telle quelle (#435), sauf pour
+    les ops qui EXTRAIENT des objets dérivés (`keep_null=False` : NULL n'en contient aucun)."""
     df = _read_geometry_rows(conn, input_view)
     b = _Budget(op)
     geoms = _loads(df) if not df.empty else []
@@ -131,6 +139,8 @@ def _rowwise(
     if idx:
         res_df["geometry"] = out
     _write_geometry_rows(conn, res_df, view_name=view_name)
+    if keep_null:
+        _reinsert_null_geometry(conn, input_view=input_view, view_name=view_name)
 
 
 # --------------------------------------------------------------------------------------
@@ -160,7 +170,7 @@ def _exec_triangulate_polygon(
         except shapely.errors.GEOSException as exc:
             raise PipelineRuntimeError(f"{op}: polygone non triangulable ({exc})") from exc
 
-    _rowwise(conn, input_view, view_name, op, fn)
+    _rowwise(conn, input_view, view_name, op, fn, keep_null=False)
 
 
 # --------------------------------------------------------------------------------------
@@ -418,6 +428,7 @@ def _exec_clean_gaps_overlaps(
 
     out = _apply_per_group(df, p.groupBy, one, list(df.columns))
     _write_geometry_rows(conn, out, view_name=view_name)
+    _reinsert_null_geometry(conn, input_view=input_view, view_name=view_name)
 
 
 # --------------------------------------------------------------------------------------
@@ -580,7 +591,7 @@ def _exec_extract_donut_holes(
         _require(op, [g], {"Polygon"})
         return [Polygon(r) for q in _parts(g) for r in q.interiors]
 
-    _rowwise(conn, input_view, view_name, op, fn)
+    _rowwise(conn, input_view, view_name, op, fn, keep_null=False)
 
 
 # --------------------------------------------------------------------------------------
@@ -752,6 +763,7 @@ def _exec_coerce_geometry(
     if idx:
         res["geometry"] = out
     _write_geometry_rows(conn, res, view_name=view_name)
+    _reinsert_null_geometry(conn, input_view=input_view, view_name=view_name)
 
 
 # --------------------------------------------------------------------------------------
@@ -849,6 +861,7 @@ def _exec_intersector(
 
     out = _apply_per_group(df, p.groupBy, one, list(df.columns))
     _write_geometry_rows(conn, out, view_name=view_name)
+    _reinsert_null_geometry(conn, input_view=input_view, view_name=view_name)
 
 
 class TransformLineOnAreaOverlayerParams(_Strict):

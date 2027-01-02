@@ -13,6 +13,7 @@ import json
 
 from sqlalchemy.orm import Session
 
+from app.clock import iso_z
 from app.collections.domains import strip_hidden, strip_hidden_rules, with_attribute_rules
 from app.collections.introspection import Introspector, hide_sensitive_columns
 from app.collections.models import Collection
@@ -54,9 +55,7 @@ def build_kit(
         "schema": schema,
         "rules": rules,
         "geometryRequired": bool(info.geometry_required and info.geometry_column),
-        "updatedAt": col.updated_at.replace(tzinfo=None).isoformat() + "Z"
-        if col.updated_at
-        else None,
+        "updatedAt": iso_z(col.updated_at),
     }
     if public:
         schema.pop("collection", None)  # nom de table

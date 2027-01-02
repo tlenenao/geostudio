@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collections.routes import get_collection_for_read
 from app.db import get_session
 from app.error_codes import ErrorCode
@@ -97,8 +98,8 @@ def get_report_runs_route(
                     status="error",
                     resultUrl=None,
                     error="déclenchement échoué (voir le journal d'audit)",
-                    notifiedAt=run.notified_at.isoformat() if run.notified_at else None,
-                    createdAt=run.created_at.isoformat(),
+                    notifiedAt=iso_z(run.notified_at),
+                    createdAt=iso_z(run.created_at),
                 )
             )
             continue
@@ -118,8 +119,8 @@ def get_report_runs_route(
                 status=cast(ExportStatus, job.status) if job is not None else "unknown",
                 resultUrl=result_url,
                 error=job.error if job is not None else None,
-                notifiedAt=run.notified_at.isoformat() if run.notified_at else None,
-                createdAt=run.created_at.isoformat(),
+                notifiedAt=iso_z(run.notified_at),
+                createdAt=iso_z(run.created_at),
             )
         )
     return result

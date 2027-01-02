@@ -19354,6 +19354,25 @@
             }
           },
           {
+            "description": "`nextCursor` de la page pr\u00e9c\u00e9dente, \u00e0 `since` constant",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`nextCursor` de la page pr\u00e9c\u00e9dente, \u00e0 `since` constant",
+              "title": "Cursor"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Share-Link-Token",
             "required": false,

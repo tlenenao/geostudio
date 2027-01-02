@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.apikeys.models import ApiKey
 from app.audit.models import AuditLog
+from app.clock import iso_z
 from app.collections.models import Collection
 from app.compliance.user_data import export_user_records
 from app.history.models import EntityHistory
@@ -24,10 +25,6 @@ from app.sharing.models import Group, GroupMember
 from app.users.models import User
 
 MAX_PER_SECTION = 10_000
-
-
-def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value else None
 
 
 def _section(session: Session, stmt, to_dict, truncated: list[str], name: str) -> list[dict]:
@@ -48,7 +45,7 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
     )
     truncated.extend(records_truncated)
     return {
-        "generatedAt": _iso(datetime.now(UTC)),
+        "generatedAt": iso_z(datetime.now(UTC)),
         "profile": {
             "id": user.id,
             "username": user.username,
@@ -56,8 +53,8 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             "firstName": user.first_name,
             "lastName": user.last_name,
             "roleId": user.role_id,
-            "createdAt": _iso(user.created_at),
-            "erasedAt": _iso(user.erased_at),
+            "createdAt": iso_z(user.created_at),
+            "erasedAt": iso_z(user.erased_at),
             "locale": user.locale,
             "timezone": user.timezone,
         },
@@ -75,7 +72,7 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             select(Item.id, Item.resource_type, Item.title, Item.created_at)
             .where(Item.owner_id == user_id, Item.tenant_id == tenant_id)
             .order_by(Item.created_at),
-            lambda i, t, title, c: {"id": i, "type": t, "title": title, "createdAt": _iso(c)},
+            lambda i, t, title, c: {"id": i, "type": t, "title": title, "createdAt": iso_z(c)},
             truncated,
             "items",
         ),
@@ -96,9 +93,9 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             lambda i, n, c, e, r: {
                 "id": i,
                 "name": n,
-                "createdAt": _iso(c),
-                "expiresAt": _iso(e),
-                "revokedAt": _iso(r),
+                "createdAt": iso_z(c),
+                "expiresAt": iso_z(e),
+                "revokedAt": iso_z(r),
             },
             truncated,
             "apiKeys",
@@ -110,7 +107,7 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             )
             .where(Notification.recipient_user_id == user_id, Notification.tenant_id == tenant_id)
             .order_by(Notification.created_at),
-            lambda i, k, t, c: {"id": i, "kind": k, "itemTitle": t, "createdAt": _iso(c)},
+            lambda i, k, t, c: {"id": i, "kind": k, "itemTitle": t, "createdAt": iso_z(c)},
             truncated,
             "notifications",
         ),
@@ -119,7 +116,7 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
             select(SavedQuery.id, SavedQuery.name, SavedQuery.sql, SavedQuery.created_at)
             .where(SavedQuery.owner_id == user_id, SavedQuery.tenant_id == tenant_id)
             .order_by(SavedQuery.created_at),
-            lambda i, n, s, c: {"id": i, "name": n, "sql": s, "createdAt": _iso(c)},
+            lambda i, n, s, c: {"id": i, "name": n, "sql": s, "createdAt": iso_z(c)},
             truncated,
             "savedQueries",
         ),
@@ -141,7 +138,7 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
                 "objectType": ot,
                 "objectId": oi,
                 "payload": p,
-                "createdAt": _iso(c),
+                "createdAt": iso_z(c),
             },
             truncated,
             "auditLog",
@@ -160,7 +157,7 @@ def export_user_data(session: Session, *, tenant_id: str, user_id: str) -> dict:
                 "collectionId": col,
                 "fid": fid,
                 "op": op,
-                "createdAt": _iso(c),
+                "createdAt": iso_z(c),
             },
             truncated,
             "entityHistory",

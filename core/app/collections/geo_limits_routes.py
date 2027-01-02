@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.collections import repository as repo
 from app.collections.ddl import ensure_geo_limit_policy
 from app.collections.models import Collection
@@ -55,7 +56,7 @@ def _read(row: CollectionGeoLimit) -> GeoLimitRead:
         targetType=cast(TargetType, row.target_type),
         targetId=row.target_id,
         geometry=row.geometry,
-        updatedAt=ts.isoformat(),
+        updatedAt=iso_z(ts),
     )
 
 

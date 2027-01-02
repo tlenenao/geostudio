@@ -98,6 +98,10 @@ autorise cette origine précise (`CORE_CORS_ALLOWED_ORIGINS`, défaut
 (`127.0.0.1`, IP du poste), ajoutez cette origine à la variable dans `.env`.
 L'API se découvre sur http://localhost:8200/docs.
 
+Ces ports n'écoutent que sur la boucle locale. Pour y accéder depuis un autre
+poste, posez `GEOSTUDIO_BIND_ADDRESS=0.0.0.0` dans `.env`, uniquement avec une
+authentification réelle (`CORE_AUTH_MODE=oidc`) et des mots de passe changés.
+
 Par défaut, le mode d'authentification est `mock` (`mockuser` promu
 administrateur dès la première requête, aucun accès réseau à Keycloak
 nécessaire). Pour peupler des données de démonstration (collections

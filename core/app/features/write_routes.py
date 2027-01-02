@@ -67,6 +67,7 @@ def create_feature(
             actor_id=user.id,
             kind="feature",
             client_op_id=op_key,
+            request=payload,
         )
         if replay:
             fid = (claimed.result or {}).get("fid")

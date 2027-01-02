@@ -20,6 +20,7 @@ from app.audit.models import AuditLog
 from app.audit.retention import row_to_dict
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.clock import iso_z
 from app.compliance.accounts import (
     AccountErasedError,
     AccountLockoutError,
@@ -98,7 +99,7 @@ def erase_user(
 def _account_state(target: User) -> dict[str, str | None]:
     return {
         "id": target.id,
-        "disabledAt": target.disabled_at.isoformat() if target.disabled_at else None,
+        "disabledAt": iso_z(target.disabled_at),
     }
 
 
@@ -305,8 +306,8 @@ def get_purge_status(
         id=receipt.id,
         tenantSlug=receipt.tenant_slug,
         requestedByUserId=receipt.requested_by_user_id,
-        requestedAt=receipt.requested_at.isoformat(),
-        completedAt=receipt.completed_at.isoformat() if receipt.completed_at else None,
+        requestedAt=iso_z(receipt.requested_at),
+        completedAt=iso_z(receipt.completed_at),
         counts=receipt.counts,
         status=cast(Literal["pending", "running", "done", "failed"], receipt.status),
         error=receipt.error,

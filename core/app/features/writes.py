@@ -30,19 +30,17 @@ from app.sharing.authorization import can
 from app.users.models import User
 
 
-def _enforce_if_match(
+def _require_target(
     session: Session, repo: ModuleType, view_info: TableInfo, fid: str | int, if_match: str | None
 ) -> None:
-    """ARC-04 : `If-Match` optionnel. Verrouille la ligne puis compare l'ETag recalculé
-    (même vue que GET) : 404 si absente, 412 si périmé. À appeler dans le scope RLS, avant
-    l'écriture ; sans en-tête : aucun effet (rétro-compatible)."""
-    if if_match is None:
-        return
+    """Préconditions d'une écriture sur une entité existante : verrou, 404 si absente, puis
+    ARC-04 `If-Match` optionnel (ETag de la même vue que GET) : 412 si périmé. À appeler dans le
+    scope RLS, AVANT tout effet de bord, relations comprises (#440)."""
     repo.lock_feature(session, view_info, fid=fid)
     current = repo.get_feature(session, view_info, fid=fid)
     if current is None:
         raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
-    if not if_match_satisfied(if_match, feature_etag(current)):
+    if if_match is not None and not if_match_satisfied(if_match, feature_etag(current)):
         raise ApiError(
             412,
             ErrorCode.PRECONDITION_FAILED_THE_FEATURE_CHANGED_SINCE_IT_WAS_READ,
@@ -56,6 +54,19 @@ def _set_etag(
     feature = repo.get_feature(session, view_info, fid=str(fid))
     if feature is not None:
         response.headers["ETag"] = feature_etag(feature)
+
+
+def integrity_error(exc: IntegrityError) -> ApiError:
+    """23502 (valeur obligatoire absente) n'est pas un conflit avec une ligne existante (#434)."""
+    if getattr(exc.orig, "sqlstate", None) == "23502":
+        return ApiError(
+            422, ErrorCode.VALIDATION_FAILED, "a required column has no value and no default"
+        )
+    return ApiError(
+        409,
+        ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+        "feature conflicts with an existing row",
+    )
 
 
 def _raise_if_outside_geo_limit(exc: DBAPIError) -> None:
@@ -131,11 +142,7 @@ def insert_feature_core(
                 _set_etag(response, session, repo, info, fid)
         after = _snapshot(session, repo, full_info, fid)
     except IntegrityError as exc:
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
+        raise integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise
@@ -196,13 +203,13 @@ def replace_feature_core(
     info = hide_sensitive_columns(
         info, [f for f in col.sensitive_fields if masked or f not in sent]
     )
-    if errors := validate_for_write(info, payload):
+    if errors := validate_for_write(info, payload, update=True):
         raise _validation_error(errors)
     relations.check_write(session, user, col, sent, fid, rls)
+    with rls(session, col.tenant_id):
+        _require_target(session, repo, view_info, fid, if_match)
     relations.before_update(session, user, col, fid, sent, rls)  # AUD-166 : parent_key changé
     try:
-        with rls(session, col.tenant_id):
-            _enforce_if_match(session, repo, view_info, fid, if_match)
         before = _snapshot(session, repo, full_info, fid)
         with rls(session, col.tenant_id):
             ok = repo.replace_feature(
@@ -219,11 +226,7 @@ def replace_feature_core(
     except IntegrityError as exc:
         # Même réponse qu'à la création : une collision avec une ligne cachée par une
         # limite géographique est indiscernable d'une collision avec une ligne visible.
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
+        raise integrity_error(exc) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise
@@ -271,14 +274,11 @@ def delete_feature_core(
     masked = unmask_for_owner(masked, user, col)
     info = introspect(session, col.table_name)
     view_info = hide_sensitive_columns(info, col.sensitive_fields) if masked else info
-    if not check:
-        relations.before_delete(session, user, col, fid, rls, s3)  # ARC-21 : restrict / cascade
     with rls(session, col.tenant_id):
-        _enforce_if_match(session, repo, view_info, fid, if_match)
-        if check and repo.get_feature(session, view_info, fid=fid) is None:
-            raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
+        _require_target(session, repo, view_info, fid, if_match)
     if check:
         return
+    relations.before_delete(session, user, col, fid, rls, s3)  # ARC-21 : restrict / cascade
     before = _snapshot(session, repo, info, fid)
     with rls(session, col.tenant_id):
         ok = repo.delete_feature(session, info, fid=fid)

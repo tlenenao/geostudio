@@ -267,3 +267,21 @@ def test_snapshot_serializes_dates_and_numerics():
     )
     assert snap["properties"]["quand"].startswith("2026-01-02")
     assert snap["properties"]["prix"] == 1.5
+
+
+def test_changes_beyond_limit_are_reachable_through_a_cursor(seeded):
+    """#406 : un lot plein le dit et se poursuit, même si tout tient dans le recouvrement."""
+    client, _app, _admin, _limited, _S, fid = seeded
+    client.put(f"/v1/collections/demo_hist/items/{fid}", json=_feature("C", 300))
+    url = "/v1/collections/demo_hist/changes"
+    params = {"since": "2000-01-01T00:00:00Z", "limit": 2}
+    everything = client.get(url, params={"since": "2000-01-01T00:00:00Z"}).json()
+    assert everything["nextCursor"] is None
+    ids, cursor = [], None
+    for _ in range(10):
+        page = client.get(url, params={**params, **({"cursor": cursor} if cursor else {})}).json()
+        ids += [c["id"] for c in page["changes"]]
+        cursor = page["nextCursor"]
+        if cursor is None:
+            break
+    assert ids == [c["id"] for c in everything["changes"]] and len(ids) == 3

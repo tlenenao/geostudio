@@ -71,7 +71,27 @@ def _write_geometry_rows(conn: DuckDBPyConnection, df: pd.DataFrame, *, view_nam
 
 def _reinsert_null_geometry(conn: DuckDBPyConnection, *, input_view: str, view_name: str) -> None:
     """Op n→n : réinsère les lignes à géométrie NULL écartées par `_read_geometry_rows`
-    (AUD-077) — perte silencieuse sinon."""
+    (AUD-077) — perte silencieuse sinon.
+
+    Une colonne vide sur les lignes traitées perd son type en passant par pandas (INTEGER) :
+    elle reprend celui de l'entrée, sans quoi l'insertion échoue sur les lignes réinsérées."""
+    types = {
+        name: kind
+        for name, kind, *_ in conn.execute(f"DESCRIBE {_qi(input_view)}").fetchall()
+        if name != "geometry"
+    }
+    casts = []
+    for name, kind, *_ in conn.execute(f"DESCRIBE {_qi(view_name)}").fetchall():
+        if types.get(name, kind) == kind:
+            continue
+        (filled,) = fetch_row(conn, f"SELECT count({_qi(name)}) FROM {_qi(view_name)}")
+        if not filled:
+            casts.append(f"CAST(NULL AS {types[name]}) AS {_qi(name)}")
+    if casts:
+        conn.execute(
+            f"CREATE OR REPLACE TEMP TABLE {_qi(view_name)} AS "
+            f"SELECT * REPLACE ({', '.join(casts)}) FROM {_qi(view_name)}"
+        )
     conn.execute(
         f"INSERT INTO {_qi(view_name)} BY NAME "
         f"SELECT * FROM {_qi(input_view)} WHERE geometry IS NULL"
@@ -138,6 +158,9 @@ def _execute_triangulate(
     _write_geometry_rows(conn, out, view_name=view_name)
 
 
+MAX_DENSIFY_VERTICES = 5_000_000
+
+
 def _execute_densify(
     conn: DuckDBPyConnection, *, input_view: str, view_name: str, params: dict[str, Any]
 ) -> None:
@@ -146,13 +169,19 @@ def _execute_densify(
     p = TransformDensifyParams.model_validate(params)
     df = _read_geometry_rows(conn, input_view)
     if not df.empty:  # `assign(geometry=[])` fabriquerait une colonne float64 illisible par DuckDB
+        geoms = shapely.from_wkb([bytes(g) for g in df["geometry"]])
+        # #451 : estimée AVANT `segmentize`, qu'aucun délai n'interrompt une fois lancé.
+        estimate = (
+            shapely.get_num_coordinates(geoms).sum()
+            + (shapely.length(geoms) / p.maxSegmentLength).sum()
+        )
+        if estimate > MAX_DENSIFY_VERTICES:
+            raise PipelineRuntimeError(
+                f"transform.densify : la sortie dépasserait {MAX_DENSIFY_VERTICES} sommets "
+                "— augmenter maxSegmentLength"
+            )
         df = df.assign(
-            geometry=[
-                shapely.wkb.dumps(
-                    shapely.segmentize(shapely.wkb.loads(bytes(g)), p.maxSegmentLength)
-                )
-                for g in df["geometry"]
-            ]
+            geometry=[shapely.wkb.dumps(shapely.segmentize(g, p.maxSegmentLength)) for g in geoms]
         )
     _write_geometry_rows(conn, df, view_name=view_name)
     _reinsert_null_geometry(conn, input_view=input_view, view_name=view_name)

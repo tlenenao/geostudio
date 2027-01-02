@@ -11,6 +11,7 @@ from app.alerts import repository as alerts_repo
 from app.alerts.models import AlertEvaluation
 from app.alerts.service import acknowledge_alert_service, evaluate_alert_now_service
 from app.auth.dependency import get_current_user
+from app.clock import iso_z
 from app.configs import repository as configs_repo
 from app.db import get_session
 from app.error_codes import ErrorCode
@@ -54,8 +55,8 @@ def _evaluation_status(r: AlertEvaluation) -> EvaluationStatus:
         notifyError=r.notify_error,
         conditionMet=r.condition_met,
         acknowledgedBy=r.acknowledged_by,
-        acknowledgedAt=r.acknowledged_at.isoformat() if r.acknowledged_at else None,
-        createdAt=r.created_at.isoformat(),
+        acknowledgedAt=iso_z(r.acknowledged_at),
+        createdAt=iso_z(r.created_at),
     )
 
 

@@ -170,6 +170,10 @@ def test_management_routes_create_list_revoke_and_secret_shown_once(env):
     listed = client.get("/v1/api-keys", headers=h)
     assert listed.status_code == 200
     assert body["token"] not in listed.text and "token" not in listed.json()[0]
+    # #471 : même champ, même format à la création (date « aware ») et à la relecture (naïve)
+    for field in ("createdAt", "expiresAt"):
+        assert body[field] == listed.json()[0][field] and body[field].endswith("Z")
+        assert "+00:00" not in body[field]
     # le secret n'est ni en base en clair ni dans l'audit
     with Session() as s:
         assert body["token"] not in s.scalars(select(ApiKey.key_hash)).all()

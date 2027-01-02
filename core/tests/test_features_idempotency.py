@@ -180,3 +180,13 @@ def test_offline_created_at_is_recorded_in_the_audit_payload(env):
         )
         == "2026-10-18T10:00:00Z"
     )
+
+
+def test_same_key_with_another_payload_is_422_and_writes_nothing(env):
+    """#398 : jamais de 200 pour une écriture qui n'a pas eu lieu."""
+    _app, c, _u, engine = env
+    assert c.post(BASE, json=_feat("a"), headers={"Idempotency-Key": KEY}).status_code == 201
+    other = c.post(BASE, json=_feat("b"), headers={"Idempotency-Key": KEY})
+    assert other.status_code == 422
+    assert other.json()["code"] == "idempotency_key_reused"
+    assert _scalar(engine, "SELECT count(*) FROM demo_idem") == 3

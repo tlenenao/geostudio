@@ -263,3 +263,23 @@ def test_densify_keeps_rows_when_all_geometries_are_null(conn):
     conn.execute("CREATE TABLE src AS SELECT 1 AS id, NULL::GEOMETRY AS geometry")
     _execute_densify(conn, input_view="src", view_name="out", params={"maxSegmentLength": 5})
     assert conn.execute("SELECT count(*) FROM out").fetchone() == (1,)
+
+
+def test_densify_refuses_an_unbounded_amplification_before_producing_it(conn):
+    """#451 : la sortie est estimée avant d'être allouée."""
+    from pydantic import ValidationError
+
+    from app.pipelines.errors import PipelineRuntimeError
+    from app.pipelines.ops.execute import _execute_densify
+
+    conn.execute("CREATE TABLE line (id INTEGER, geometry GEOMETRY)")
+    conn.execute("INSERT INTO line VALUES (1, ST_GeomFromText('LINESTRING (0 0, 10 0)'))")
+    with pytest.raises(PipelineRuntimeError, match="sommets"):
+        _execute_densify(
+            conn, input_view="line", view_name="out", params={"maxSegmentLength": 1e-9}
+        )
+    for bad in (0, -1, float("nan"), float("inf")):
+        with pytest.raises(ValidationError):
+            _execute_densify(
+                conn, input_view="line", view_name="o2", params={"maxSegmentLength": bad}
+            )

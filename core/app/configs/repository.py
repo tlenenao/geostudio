@@ -61,6 +61,7 @@ def _latest_revision(session: Session, config_id: str) -> ConfigRevision | None:
         select(ConfigRevision)
         .where(ConfigRevision.config_id == config_id)
         .order_by(ConfigRevision.version.desc())
+        .limit(1)
     )
 
 
@@ -369,12 +370,12 @@ def update_config(
 
 
 def list_revisions(session: Session, config_id: str) -> list[RevisionInfo]:
-    revisions = session.scalars(
-        select(ConfigRevision)
+    rows = session.execute(
+        select(ConfigRevision.version, ConfigRevision.created_at)
         .where(ConfigRevision.config_id == config_id)
         .order_by(ConfigRevision.version.asc())
     ).all()
-    return [RevisionInfo(version=r.version, created_at=r.created_at) for r in revisions]
+    return [RevisionInfo(version=version, created_at=created_at) for version, created_at in rows]
 
 
 def rollback_config(

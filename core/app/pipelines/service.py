@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import idempotency
 from app.audit.writer import write_audit
 from app.configs import repository as configs_repo
 from app.configs.pipeline_params import PipelineParamError, resolve_params
@@ -28,7 +29,7 @@ from app.jobs.common import resolve_owner_user
 from app.jobs.enqueue import enqueue
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.jobs import run_pipeline_task
-from app.pipelines.models import PipelineWebhookToken
+from app.pipelines.models import PipelineRun, PipelineWebhookToken
 from app.roles.guards import require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
@@ -101,6 +102,20 @@ def _defer_or_fail(
         raise
 
 
+def _replayed_run(
+    session: Session, tenant_id: str, item_id: str, key: str, values: dict[str, Any]
+) -> str | None:
+    """Run déjà créé pour cette clé ; 422 si la demande n'est pas la même (#404)."""
+    run_id = pipelines_repo.find_run_by_idempotency_key(
+        session, tenant_id=tenant_id, pipeline_item_id=item_id, key=key
+    )
+    if run_id is not None:
+        stored = session.get(PipelineRun, run_id)
+        if stored is not None and (stored.params or {}) != values:
+            raise idempotency.reused()
+    return run_id
+
+
 def run_pipeline_service(
     session: Session,
     *,
@@ -126,9 +141,7 @@ def run_pipeline_service(
         raise ApiError(422, ErrorCode.INVALID_PIPELINE_PARAMS, str(exc)) from exc
     if idempotency_key is not None:
         # AUD-084 : un événement rejoué (même clé) renvoie le run déjà créé, avant le garde 409.
-        existing = pipelines_repo.find_run_by_idempotency_key(
-            session, tenant_id=user.tenant_id, pipeline_item_id=item_id, key=idempotency_key
-        )
+        existing = _replayed_run(session, user.tenant_id, item_id, idempotency_key, values)
         if existing is not None:
             return existing
     try:
@@ -146,9 +159,7 @@ def run_pipeline_service(
         # Revue L5 : le doublon concurrent d'un événement rejoué renvoie le run déjà créé
         # (la 1re requête a pu committer pendant que celle-ci attendait le verrou).
         if idempotency_key is not None:
-            existing = pipelines_repo.find_run_by_idempotency_key(
-                session, tenant_id=user.tenant_id, pipeline_item_id=item_id, key=idempotency_key
-            )
+            existing = _replayed_run(session, user.tenant_id, item_id, idempotency_key, values)
             if existing is not None:
                 return existing
         if isinstance(exc, IntegrityError):

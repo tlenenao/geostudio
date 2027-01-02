@@ -217,3 +217,52 @@ def test_honeypot_and_invalid_token_still_behave(ready):
     assert _post(client, tok["token"], data={"website": "spam"}).status_code == 202
     assert _counts(Session)[0] == 0
     assert _submit(client, "gss_" + "1" * 12 + "_bad").status_code == 404
+
+
+def test_same_client_op_with_another_content_is_422(ready):
+    """#398, jumelle publique : un autre contenu n'est pas un rejeu."""
+    client, app, _a, Session, _s3, tok = ready
+    _anon(app)
+    assert _post(client, tok["token"], data={"clientOpId": OP}, files=_files(1)).status_code == 202
+    again = _post(client, tok["token"], data={"clientOpId": OP}, files=_files(2))
+    assert again.status_code == 422
+    assert _counts(Session) == (1, 1, 1)
+
+
+def test_replay_with_the_files_in_another_order_is_still_a_replay(ready):
+    """La page envoie dans l'ordre de choix, la file hors ligne trie : même demande."""
+    client, app, _a, Session, _s3, tok = ready
+    _anon(app)
+    b, a = ("files", ("b.png", PNG, "image/png")), ("files", ("a.png", PNG + b"0", "image/png"))
+    first = _post(
+        client,
+        tok["token"],
+        data={"clientOpId": OP, "fieldKeys": ["photo"] * 2},
+        files=[b, a],
+    )
+    again = _post(
+        client,
+        tok["token"],
+        data={"clientOpId": OP, "fieldKeys": ["photo"] * 2},
+        files=[a, b],
+    )
+    assert first.status_code == 202, first.text
+    assert again.status_code == 202, again.text
+    assert _counts(Session)[0] == 1
+
+
+def test_concurrent_same_client_op_with_two_contents_refuses_the_losers(ready):
+    """#398 : aucune demande différente ne reçoit « accepté » sans être écrite."""
+    client, app, _a, Session, _s3, tok = ready
+    _anon(app)
+    codes = []
+
+    def go(n):
+        r = _post(client, tok["token"], data={"clientOpId": OP}, files=_files(n))
+        codes.append(r.status_code)
+
+    threads = [threading.Thread(target=go, args=(1 + i % 2,)) for i in range(6)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(codes) == [202] * 3 + [422] * 3
+    assert _counts(Session)[0] == 1

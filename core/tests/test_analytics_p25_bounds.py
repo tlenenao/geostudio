@@ -145,7 +145,7 @@ def test_empty_export_keeps_the_header_row():
 def test_lake_as_of_reports_latest_flush_or_none(tmp_path, conn):
     assert lake_as_of(conn, str(tmp_path), "t1", "c1") is None
     _lake(tmp_path, SMALL)
-    assert lake_as_of(conn, str(tmp_path), "t1", "c1") == "1970-01-01T00:00:05+00:00"
+    assert lake_as_of(conn, str(tmp_path), "t1", "c1") == "1970-01-01T00:00:05Z"
 
 
 def test_lake_as_of_is_read_once_per_file_list(tmp_path, conn, monkeypatch):
@@ -158,7 +158,7 @@ def test_lake_as_of_is_read_once_per_file_list(tmp_path, conn, monkeypatch):
     assert lake_as_of(conn, str(tmp_path), "t1", "c1") == first
     old = next(tmp_path.rglob("*.parquet"))
     old.with_name("zz-nouveau.parquet").write_bytes(old.read_bytes())
-    assert lake_as_of(conn, str(tmp_path), "t1", "c1") == "1970-01-01T00:00:09+00:00"
+    assert lake_as_of(conn, str(tmp_path), "t1", "c1") == "1970-01-01T00:00:09Z"
 
 
 def test_shell_contains_filter_form_is_case_insensitive_with_literal_wildcards():
@@ -198,4 +198,4 @@ def test_lake_as_of_times_out_to_none(tmp_path, conn, monkeypatch):
     _lake(tmp_path, SMALL)
     monkeypatch.setenv("CORE_DUCKDB_STATEMENT_TIMEOUT_S", "0")
     # budget épuisé : jamais d'exception, juste « inconnu »
-    assert lake_as_of(conn, str(tmp_path), "t1", "c1") in (None, "1970-01-01T00:00:05+00:00")
+    assert lake_as_of(conn, str(tmp_path), "t1", "c1") in (None, "1970-01-01T00:00:05Z")

@@ -155,9 +155,10 @@
       ]
     },
     {
-      "sql": "SELECT config_revisions.id, config_revisions.tenant_id, config_revisions.config_id, config_revisions.version, config_revisions.data, config_revisions.created_at FROM config_revisions WHERE config_revisions.config_id = %(config_id_1)s::VARCHAR ORDER BY config_revisions.version DESC",
+      "sql": "SELECT config_revisions.id, config_revisions.tenant_id, config_revisions.config_id, config_revisions.version, config_revisions.data, config_revisions.created_at FROM config_revisions WHERE config_revisions.config_id = %(config_id_1)s::VARCHAR ORDER BY config_revisions.version DESC LIMIT %(param_1)s::INTEGER",
       "plan": [
-        "Index Scan on config_revisions using ix_config_revisions_config_version"
+        "Limit",
+        "  Index Scan on config_revisions using ix_config_revisions_config_version"
       ]
     }
   ],

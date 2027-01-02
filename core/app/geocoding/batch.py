@@ -107,5 +107,9 @@ def _run(geocoder: Geocoder, addresses: list[str], pacer: _Pacer) -> list[BatchR
             address=address, status="trouvé", label=h.label, lon=h.lon, lat=h.lat, score=h.score
         )
 
+    # #462 : une seule résolution par adresse exacte distincte ; la ligne est
+    # répliquée sur chaque occurrence, ordre d'entrée conservé.
+    unique = list(dict.fromkeys(addresses))
     with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
-        return list(pool.map(one, addresses))
+        resolved = dict(zip(unique, pool.map(one, unique), strict=True))
+    return [resolved[address].model_copy() for address in addresses]

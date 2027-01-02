@@ -30,6 +30,7 @@ from app.analytics.duckdb_conn import open_local_connection
 from app.appexport.manifest import read_manifest
 from app.appexport.miniserver.items import MissingGeometryColumn, get_feature, select_features
 from app.bbox import parse_bbox_floats
+from app.clock import iso_z
 
 DATA_DIR = Path(os.environ.get("APPEXPORT_STANDALONE_DATA_DIR", "/data"))
 RUNTIME_DIR = Path(os.environ.get("APPEXPORT_STANDALONE_RUNTIME_DIR", "/runtime"))
@@ -132,7 +133,7 @@ def list_items(
         "features": page.features,
         "numberMatched": page.number_matched,
         "numberReturned": page.number_returned,
-        "timeStamp": datetime.now(UTC).isoformat(),
+        "timeStamp": iso_z(datetime.now(UTC)),
         "links": [{"rel": "self", "type": "application/geo+json", "href": str(request.url)}],
     }
 

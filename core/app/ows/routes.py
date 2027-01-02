@@ -17,6 +17,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user_optional
+from app.clock import iso_z
 from app.collections.access import get_collection_for_read
 from app.collections.deps import get_introspector
 from app.collections.introspection import hide_sensitive_columns
@@ -275,7 +276,7 @@ def _get_feature(request, q, session, user, guest, introspect, repo, rls, masked
             "features": features,
             "numberMatched": matched,
             "numberReturned": len(features),
-            "timeStamp": datetime.now(UTC).isoformat(),
+            "timeStamp": iso_z(datetime.now(UTC)),
         }
         return Response(
             content=json.dumps(body, default=str),
@@ -287,7 +288,7 @@ def _get_feature(request, q, session, user, guest, introspect, repo, rls, masked
         features=features,
         matched=matched,
         returned=len(features),
-        timestamp=datetime.now(UTC).isoformat(),
+        timestamp=iso_z(datetime.now(UTC)),
         srs=CRS84_URN if srid == 4326 and not latlon else f"urn:ogc:def:crs:EPSG::{srid}",
         swap=latlon,
         next_url=_next_url(request, start + count, count) if more else None,

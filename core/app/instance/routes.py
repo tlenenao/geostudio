@@ -21,6 +21,7 @@ from app.auth.dependency import (
     is_terrain3d_enabled,
     is_tileset3d_enabled,
 )
+from app.clock import iso_z
 from app.db import get_session
 from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
@@ -130,7 +131,7 @@ def get_instance_status(
         "jobs": _probe(session, jobs),
     }
     return {
-        "checkedAt": datetime.now(UTC).isoformat(),
+        "checkedAt": iso_z(datetime.now(UTC)),
         # Console MinIO atteignable seulement si son port est publié sur
         # l'hôte (base: oui ; overlay prod: non) — P17.04, j08b-009. Ici et
         # non sur /instance : celui-ci est miroir de /me.capabilities.
