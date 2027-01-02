@@ -71,7 +71,24 @@ def _write_geometry_rows(conn: DuckDBPyConnection, df: pd.DataFrame, *, view_nam
 
 def _reinsert_null_geometry(conn: DuckDBPyConnection, *, input_view: str, view_name: str) -> None:
     """Op n→n : réinsère les lignes à géométrie NULL écartées par `_read_geometry_rows`
-    (AUD-077) — perte silencieuse sinon."""
+    (AUD-077) — perte silencieuse sinon.
+
+    Une colonne vide sur les lignes traitées perd son type en passant par pandas (INTEGER) :
+    elle reprend celui de l'entrée, sans quoi l'insertion échoue sur les lignes réinsérées."""
+    types = {
+        name: kind
+        for name, kind, *_ in conn.execute(f"DESCRIBE {_qi(input_view)}").fetchall()
+        if name != "geometry"
+    }
+    for name, kind, *_ in conn.execute(f"DESCRIBE {_qi(view_name)}").fetchall():
+        if types.get(name, kind) == kind:
+            continue
+        (filled,) = fetch_row(conn, f"SELECT count({_qi(name)}) FROM {_qi(view_name)}")
+        if not filled:
+            conn.execute(
+                f"ALTER TABLE {_qi(view_name)} ALTER COLUMN {_qi(name)} "
+                f"SET DATA TYPE {types[name]} USING NULL"
+            )
     conn.execute(
         f"INSERT INTO {_qi(view_name)} BY NAME "
         f"SELECT * FROM {_qi(input_view)} WHERE geometry IS NULL"

@@ -697,3 +697,23 @@ def test_dem_generator_errors_and_output_cap(conn, monkeypatch):
             {"cellSize": 1},
             ["POINT Z (0 0 0)", "POINT Z (10 0 0)", "POINT Z (0 10 0)"],
         )
+
+
+@pytest.mark.parametrize(
+    "op,params",
+    [
+        ("transform.removeSpikes", {}),
+        ("transform.removeVertices", {"indices": [1], "mode": "remove"}),
+        ("transform.chop", {"maxVertices": 4}),
+    ],
+)
+@pytest.mark.parametrize("with_geometry", [True, False])
+def test_null_geometry_rows_keep_sparse_column_types(conn, op, params, with_geometry):
+    """#435 : une colonne vide sur les lignes traitées garde son type, la réinsertion passe."""
+    geometry = "ST_GeomFromText('LINESTRING (0 0, 1 1, 2 0)')" if with_geometry else "NULL"
+    conn.execute("CREATE TABLE src (id INTEGER, err VARCHAR, day DATE, geometry GEOMETRY)")
+    conn.execute(f"INSERT INTO src VALUES (0, NULL, NULL, {geometry})")
+    conn.execute("INSERT INTO src VALUES (1, 'not found', DATE '2027-01-02', NULL)")
+    OPERATIONS[op].execute(conn, input_view="src", view_name="out", params=_native(op, params))
+    rows = conn.execute("SELECT id, err, CAST(day AS VARCHAR) FROM out ORDER BY id").fetchall()
+    assert rows == [(0, None, None), (1, "not found", "2027-01-02")]
