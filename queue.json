@@ -31,5 +31,42 @@
       "type": "audit_module"
     }
   ],
-  "jobs": []
+  "jobs": [
+    {
+      "attempts": 1,
+      "created": 1798904818.4971855,
+      "id": "review:04edb59a82da:5",
+      "params": {
+        "lot": 5,
+        "range": "e9c4e022c7e8807ab15e73aafa91a8d23b9a15fb..04edb59a82da3db901b34aacdb2984593d4de9b5"
+      },
+      "priority": 90,
+      "skips": 0,
+      "type": "challenge_change"
+    },
+    {
+      "attempts": 1,
+      "created": 1798904818.4971855,
+      "id": "review:04edb59a82da:11",
+      "params": {
+        "lot": 11,
+        "range": "e9c4e022c7e8807ab15e73aafa91a8d23b9a15fb..04edb59a82da3db901b34aacdb2984593d4de9b5"
+      },
+      "priority": 90,
+      "skips": 0,
+      "type": "challenge_change"
+    },
+    {
+      "attempts": 1,
+      "created": 1798904818.4971855,
+      "id": "review:04edb59a82da:9",
+      "params": {
+        "lot": 9,
+        "range": "e9c4e022c7e8807ab15e73aafa91a8d23b9a15fb..04edb59a82da3db901b34aacdb2984593d4de9b5"
+      },
+      "priority": 90,
+      "skips": 0,
+      "type": "challenge_change"
+    }
+  ]
 }

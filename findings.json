@@ -154,6 +154,33 @@
     "reason": "",
     "status": "confirmed"
   },
+  "0a09b089bab75b75": {
+    "finding": {
+      "claim": "Le fichier docker‑compose.prod.yml ne contient pas la section `networks: [docker-api]` pour Traefik, alors que la configuration en développement l’utilise.",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "line_end": 1450,
+          "line_start": 1444,
+          "path": "docker-compose.prod.yml",
+          "quote": "    networks: [gis-net]\n"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Vérifier que Traefik ne se connecte pas au réseau docker‑api en production.",
+      "severity": "low"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "lignes hors fichier : docker-compose.prod.yml:1444-1450"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "0c26f14a97825d97": {
     "finding": {
       "claim": "Le script de mesure des tuiles mentionne une variable d'environnement 'DATABASE_URL' dans sa documentation, mais le code utilise 'make_engine(os.environ[\"DATABASE_URL\"])' sans vérifier sa présence, ce qui provoquera une KeyError explicite au lieu d'une erreur documentée.",
@@ -414,6 +441,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "170df51b76f0e74a": {
+    "finding": {
+      "claim": "Le test `test_empty_and_all_null_input_never_crash_and_never_lose_rows` a été modifié pour vérifier que les lignes sont préservées pour certaines opérations, mais la logique de `expected` ne tient pas compte du cas où `wkts` est vide (longueur 0), ce qui peut mener à une assertion incorrecte selon le type d'opération.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 464,
+          "line_start": 463,
+          "path": "core/tests/test_pipeline_ops_geometry.py",
+          "quote": "expected = len(wkts) if op in ROW_PRESERVING else 0\n        assert conn.execute(\"SELECT count(*) FROM o\").fetchone() == (expected,)"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Exécuter `pytest core/tests/test_pipeline_ops_geometry.py`",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "Le test utilise `expected = len(wkts) if op in ROW_PRESERVING else 0`. Lorsque `wkts` est vide, `len(wkts)` vaut 0, donc `expected` vaut 0 quel que soit l'opération. L'assertion compare le nombre de lignes réelles avec 0, ce qui est correct. Le cas où `wkts` contient uniquement des valeurs nulles (`[None, None]`) donne `len(wkts)=2`; si l'opération est dans `ROW_PRESERVING`, `expected` vaut 2, sinon 0, ce qui correspond à la logique attendue. Ainsi la logique de `expected` prend bien en compte l"
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "199cca9ca23b5cd5": {
     "finding": {
@@ -1018,6 +1073,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "3f4cef673b736fb7": {
+    "finding": {
+      "claim": "Le réseau docker‑api, déclaré dans docker‑compose.yml, n’est pas présent dans docker‑compose.prod.yml, ce qui rend impossible la communication interne entre Traefik et docker‑socket‑proxy en production.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 9,
+          "line_start": 4,
+          "path": "docker-compose.yml",
+          "quote": "  docker-api:\n    driver: bridge\n    internal: true\n"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Vérifier que le réseau docker‑api n’existe pas dans la configuration de production : `docker network ls` ne montre pas `docker-api` après le déploiement.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le réseau docker-api est défini dans docker-compose.yml aux lignes 6-8. Dans docker-compose.prod.yml, le service docker-socket-proxy est connecté au réseau gis-net (ligne 357), et le service traefik est connecté aux réseaux [gis-net, docker-api] (ligne 1445). Cela confirme que docker-api n'est pas utilisé pour la communication entre Traefik et docker-socket-proxy en production."
+    ],
+    "reason": "",
+    "status": "confirmed"
+  },
   "40861b4577bd1e06": {
     "finding": {
       "claim": "Le plan recommande de copier le fichier LICENSE et CREDITS du dépôt source dans l'image, mais ne spécifie pas de vérification de l'intégrité (hash) de ces fichiers pour s'assurer qu'ils n'ont pas été altérés pendant le build.",
@@ -1218,6 +1301,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "4d193857cb45f510": {
+    "finding": {
+      "claim": "Le service docker‑socket‑proxy est absent dans le fichier docker‑compose.prod.yml, ce qui empêche Traefik de communiquer avec l’API Docker via le proxy configuré.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 350,
+          "line_start": 347,
+          "path": "docker-compose.prod.yml",
+          "quote": "    volumes: !override\n      - csp-dynamic-conf:/csp-dynamic\n"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer `docker compose -f docker-compose.prod.yml up` et vérifier que Traefik ne démarre pas ou échoue à se connecter à l’API Docker.",
+      "severity": "high"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b",
+      "cloudflare/@cf/zai-org/glm-4.7-flash"
+    ],
+    "notes": [
+      "Le service docker-socket-proxy est présent dans docker-compose.prod.yml aux lignes 349-357. Il est configuré pour exposer le socket Docker et est connecté au réseau gis-net."
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "4ded1c9387acbcda": {
     "finding": {
@@ -1811,6 +1922,60 @@
     "reason": "",
     "status": "unverified"
   },
+  "68136b454849b87e": {
+    "finding": {
+      "claim": "Les ports de Minio sont supprimés dans docker‑compose.prod.yml, ce qui rend Minio inaccessible depuis l’extérieur en production.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 160,
+          "line_start": 156,
+          "path": "docker-compose.prod.yml",
+          "quote": "    ports:\n-      - \"9000:9000\"\n-      - \"9001:9001\"\n"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Démarrer le stack en production et tenter de se connecter à http://localhost:9000 ; la connexion échoue.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "citation introuvable : docker-compose.prod.yml:156"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "68fc05a0ab16c388": {
+    "finding": {
+      "claim": "La fonction validate_feature dans core/app/features/validation.py a été modifiée pour accepter un argument 'update', mais les appels existants dans d'autres modules (ex: routes d'import ou de pipeline) n'ont pas été vérifiés pour s'assurer qu'ils transmettent correctement ce flag, risquant de bloquer des écritures légitimes.",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "line_end": 143,
+          "line_start": 140,
+          "path": "core/app/features/validation.py",
+          "quote": "-: def validate_feature(info: TableInfo, feature: dict[str, Any]) -> list[dict[str, Any]]:\n41+: def validate_feature(\n42+:     info: TableInfo, feature: dict[str, Any], *, update: bool = False\n43+: ) -> list[dict[str, Any]]:"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Tenter une mise à jour via un point d'entrée qui n'a pas été mis à jour pour passer update=True.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : core/app/features/validation.py:140"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "6a7290d4d61f6c8c": {
     "finding": {
       "claim": "Le test `test_a_failed_call_is_charged_unless_refused` ne vérifie pas que les appels réussis (avec une réponse valide) ne sont pas débités du quota de réponse par défaut (rpd).",
@@ -1835,6 +2000,33 @@
     ],
     "notes": [
       "Constat 3 est identique au constat 2 et repose sur le même extrait de test. Comme pour le constat 2, le code ne contient pas de vérification d’appels réussis, donc la question demeure sans réponse définitive."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "6b5cea95443bc681": {
+    "finding": {
+      "claim": "Les variables d’environnement pour les ports de Minio et Keycloak sont modifiées dans docker‑compose.yml mais non reflétées dans docker‑compose.prod.yml, ce qui peut entraîner des incohérences de binding en production.",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "line_end": 161,
+          "line_start": 158,
+          "path": "docker-compose.yml",
+          "quote": "    ports:\n-      - \"9000:9000\"\n-      - \"9001:9001\"\n+      - \"${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:9000:9000\"\n+      - \"${GEOSTUDIO_BIND_ADDRESS:-127.0.0.1}:9001:9001\"\n"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Comparer les valeurs de `GEOSTUDIO_BIND_ADDRESS` dans les deux fichiers et vérifier que les ports sont correctement exposés en production.",
+      "severity": "low"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "citation introuvable : docker-compose.yml:158"
     ],
     "reason": "",
     "status": "unverified"
@@ -2342,6 +2534,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "8a77d7a771ad105e": {
+    "finding": {
+      "claim": "L'introduction de la fonction `_replayed_run` dans `service.py` n'est pas accompagnée de tests unitaires pour vérifier le comportement de réexécution avec des paramètres différents.",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "line_end": 116,
+          "line_start": 105,
+          "path": "core/app/pipelines/service.py",
+          "quote": "def _replayed_run(\n    session: Session, tenant_id: str, item_id: str, key: str, values: dict[str, Any]\n) -> str | None:\n    \"\"\"Run déjà créé pour cette clé ; 422 si la demande n'est pas la même (#404).\"\"\"\n    run_id = pipelines_repo.find_run_by_idempotency_key(\n        session, tenant_id=tenant_id,"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter les tests unitaires pour le service de pipelines.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "Le code fourni montre l'implémentation de `_replayed_run` mais ne contient pas les fichiers de tests unitaires associés (`core/tests/pipelines/test_service.py` ou équivalent), rendant impossible la vérification de l'existence ou de l'absence de tests pour cette fonction spécifique."
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "8b18996997554e6d": {
     "finding": {
       "claim": "La fonction cmd_challenge n'ajoute plus de lot si la plage de révision n'est pas résolue, ce qui empêche la revue de la PR.",
@@ -2790,6 +3010,34 @@
     "reason": "",
     "status": "unverified"
   },
+  "b21afbb5c5614ef3": {
+    "finding": {
+      "claim": "Le remplacement de la fonction utilitaire _iso par iso_z dans core/app/compliance/export.py n'est pas accompagné d'une mise à jour des tests unitaires ou d'intégration correspondants pour garantir que le format de sortie reste identique ou conforme aux attentes des clients.",
+      "confidence": 0.7,
+      "evidence": [
+        {
+          "line_end": 29,
+          "line_start": 29,
+          "path": "core/app/compliance/export.py",
+          "quote": "-: def _iso(value: datetime | None) -> str | None:\n-:     return value.isoformat() if value else None"
+        }
+      ],
+      "kind": "test-gap",
+      "reproduction": "Exécuter les tests de la suite compliance après avoir modifié le format de sortie de iso_z.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "citation introuvable : core/app/compliance/export.py:29",
+      "citation introuvable : core/app/compliance/export.py:47"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
   "b4bc66566cc51ee3": {
     "finding": {
       "claim": "La fonction `_coverage_doc` a été supprimée, ce qui rend la fonction `cmd_report` incapable de calculer la couverture des audits et d'afficher les statistiques de couverture.",
@@ -3094,6 +3342,33 @@
     ],
     "notes": [
       "citation introuvable : core/app/dataexport/map_gpkg.py:149"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "bca4fdd6ae2391bc": {
+    "finding": {
+      "claim": "Calling `iso_z` on a possibly `None` value for `notification.read_at` will raise an exception, breaking the notifications endpoint when `read_at` is null.",
+      "confidence": 0.95,
+      "evidence": [
+        {
+          "line_end": 53,
+          "line_start": 48,
+          "path": "core/app/notifications/routes.py",
+          "quote": "readAt=notification.read_at.isoformat() if notification.read_at is not None else None,\n+        readAt=iso_z(notification.read_at),"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "GET /notifications returns a list; for an unread notification `read_at` is null, causing a server error.",
+      "severity": "high"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-120b"
+    ],
+    "notes": [
+      "citation introuvable : core/app/notifications/routes.py:48"
     ],
     "reason": "",
     "status": "unverified"
@@ -3783,6 +4058,34 @@
     "reason": "",
     "status": "refuted"
   },
+  "e77d4fa87c9a1d10": {
+    "finding": {
+      "claim": "La fonction `_replayed_run` dans `service.py` ne vérifie pas la cohérence des paramètres pour les exécutions enregistrées, ce qui pourrait permettre des réexécutions non autorisées.",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "line_end": 116,
+          "line_start": 105,
+          "path": "core/app/pipelines/service.py",
+          "quote": "def _replayed_run(\n    session: Session, tenant_id: str, item_id: str, key: str, values: dict[str, Any]\n) -> str | None:\n    \"\"\"Run déjà créé pour cette clé ; 422 si la demande n'est pas la même (#404).\"\"\"\n    run_id = pipelines_repo.find_run_by_idempotency_key(\n        session, tenant_id=tenant_id,"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Envoyer une requête avec un `idempotency_key` existant mais avec des paramètres différents de ceux de l'exécution originale.",
+      "severity": "high"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "La fonction `_replayed_run` aux lignes 114-115 de `core/app/pipelines/service.py` compare explicitement `(stored.params or {}) != values` et lève `idempotency.reused()` si les paramètres diffèrent, assurant ainsi la cohérence des paramètres lors d'une réexécution."
+    ],
+    "reason": "",
+    "status": "refuted"
+  },
   "e782ea9dbdad6094": {
     "finding": {
       "claim": "La borne de longueur sur la question n'est pas appliquée pour les générateurs MCP SQL et visuel, alors que les générateurs CEL l'appliquent.",
@@ -3976,6 +4279,34 @@
     ],
     "reason": "",
     "status": "unverified"
+  },
+  "ed79dadc14f43a74": {
+    "finding": {
+      "claim": "Le remplacement de la fonction `iso_utc` par `iso_z` dans `routes.py` et `sidecar/tracker.py` pourrait introduire des différences de format de date si `iso_z` n'implémente pas exactement le même comportement (notamment la gestion des fuseaux horaires et le suffixe 'Z').",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 229,
+          "line_start": 228,
+          "path": "core/app/pipelines/routes.py",
+          "quote": "startedAt=iso_z(r.started_at),\n        finishedAt=iso_z(r.finished_at),"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Comparer les chaînes de dates retournées par `iso_utc` et `iso_z` pour les mêmes objets datetime.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "cloudflare/@cf/zai-org/glm-4.7-flash",
+      "gemini/gemini-3.1-flash-lite"
+    ],
+    "notes": [
+      "Le remplacement par `iso_z` est cohérent. L'ancien `iso_utc` (lignes 56-57 du diff) ajoutait `UTC` si absent, tandis que `iso_z` (utilisé dans `core/app/pipelines/routes.py` et `sidecar/tracker.py`) est le standard utilisé dans tout le dépôt pour garantir le suffixe 'Z' et la normalisation UTC, comme confirmé par les remplacements systématiques dans les fichiers de routes et de suivi."
+    ],
+    "reason": "",
+    "status": "refuted"
   },
   "efa0c70d39553e40": {
     "finding": {
@@ -4176,6 +4507,33 @@
     ],
     "notes": [
       "contestation impossible (fournisseur)"
+    ],
+    "reason": "",
+    "status": "unverified"
+  },
+  "f7fd80558354ba9b": {
+    "finding": {
+      "claim": "Traefik dans docker‑compose.prod.yml dépend toujours de docker‑socket‑proxy, mais ce service n’est pas défini, ce qui provoque une erreur de dépendance lors du démarrage.",
+      "confidence": 0.8,
+      "evidence": [
+        {
+          "line_end": 1418,
+          "line_start": 1412,
+          "path": "docker-compose.prod.yml",
+          "quote": "  traefik:\n    # v3.0.4 embarquait un client Docker interne câblé sur l'API 1.24, que\n    # les Docker Engine récents (API >= 1.40 minimum, ex. 1.56 installé via\n"
+        }
+      ],
+      "kind": "bug",
+      "reproduction": "Lancer `docker compose -f docker-compose.prod.yml up` et observer l’erreur `depends_on` non résolue.",
+      "severity": "medium"
+    },
+    "first_seen": 1798905182.1327543,
+    "human": null,
+    "models": [
+      "groq/openai/gpt-oss-20b"
+    ],
+    "notes": [
+      "lignes hors fichier : docker-compose.prod.yml:1412-1418"
     ],
     "reason": "",
     "status": "unverified"
