@@ -9160,3 +9160,19 @@ Spec `docs/superpowers/specs/2026-12-30-gsllm-relecture-examen-design.md`, plan
 - **Ajusté le même jour** : examen et contre-expertise se répètent tant que le passage a du temps et du quota.
 - **Limites** : GitHub ne lance que 3 à 5 passages planifiés par jour au lieu de 48 ; rien ne garantit qu'un modèle gratuit soit admis. Les cas sont annotés par Claude, sans second relecteur.
 - **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
+
+## 2027-01-02 — Correctifs avant 1.0, vague 1
+
+Sur `dev`, sans spec ni plan : corrections d'issues d'audit, chacune traitée par son invariant commun.
+
+- **Préconditions avant effet destructeur** : #439, #440.
+- **Rien de perdu en silence** : #398, #404, #406, #435. Migration 0336 (empreinte de requête), montée et descente
+  vérifiées sur tables peuplées ; `/collections/{id}/changes` devient paginé (`cursor`, `nextCursor`).
+- **Bornes pendant le traitement** : #396, #392, #451.
+- **Fermé par défaut** : #388, #391. Les ports du compose de base passent sur la boucle locale
+  (`GEOSTUDIO_BIND_ADDRESS` pour ouvrir au réseau) ; **changement visible** pour qui accédait à la pile depuis un
+  autre poste.
+- **Dossiers préparés par les agents** : #461, #462, et #471 élargi à tous les horodatages émis. **Changement
+  visible** : les dates de l'API portent désormais toutes le suffixe `Z`, y compris le jeton de concurrence
+  `updatedAt` des items (un onglet resté ouvert pendant la mise à jour verra un conflit).
+- **GAP** : aucune entrée de `docs/revue/2026-09-04-analyse-gaps.md` ne change d'état.
