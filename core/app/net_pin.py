@@ -127,7 +127,8 @@ def pinned_adapter(base: type[HTTPAdapter], resolve: Resolve) -> type[HTTPAdapte
         def send(self, request: PreparedRequest, *args: Any, **kwargs: Any) -> Response:
             response: Response = super().send(request, *args, **kwargs)
             if response.is_redirect:
-                response.raw.close()
+                if response.raw is not None:  # None : réponse fabriquée sans flux
+                    response.raw.close()
                 response._content = b""
                 response._content_consumed = True
             return response
