@@ -366,3 +366,37 @@ def test_webhook_idempotency_key_with_other_params_is_422(core_db, monkeypatch):
     r = client.post(f"/v1/pipelines/{item_id}/trigger", headers=h)
     assert r.status_code == 422 and r.json()["code"] == "idempotency_key_reused"
     assert deferred == []
+
+
+def test_webhook_idempotency_key_of_a_run_without_params_refuses_params(core_db, monkeypatch):
+    """#404 : un premier run sans paramètre est aussi une demande."""
+    from app.configs import repository as configs_repo
+    from app.configs.schemas import BuilderConfig
+
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
+    item_id = _seed_webhook_pipeline(client)
+    _promote_owner_to_admin(client)
+    with client.session_factory() as s:
+        cfg = configs_repo.get_config_by_item(s, item_id)
+        body = cfg.config.model_dump(by_alias=True)
+        body["pipeline"]["parameters"] = [{"name": "objectKey"}]
+        configs_repo.update_config(
+            s, cfg.id, BuilderConfig.model_validate(body), tenant_id=client.tenant.id
+        )
+        s.commit()
+    raw = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
+    with client.session_factory() as s:
+        s.add(
+            PipelineRun(
+                id="old", tenant_id=client.tenant.id, pipeline_item_id=item_id,
+                status="succeeded", idempotency_key="evt-9", params=None,
+            )
+        )  # fmt: skip
+        s.commit()
+    deferred = _defer_collector(client)
+    h = {"Authorization": f"Bearer {raw}", "Idempotency-Key": "evt-9"}
+    r = client.post(
+        f"/v1/pipelines/{item_id}/trigger", headers=h, json={"params": {"objectKey": "b.csv"}}
+    )
+    assert r.status_code == 422 and r.json()["code"] == "idempotency_key_reused"
+    assert deferred == []

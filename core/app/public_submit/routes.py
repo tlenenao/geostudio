@@ -124,11 +124,14 @@ def submit(
             [{"field": "clientOpId", "code": "invalid", "message": "clientOpId must be a UUID"}]
         )
     uploads = [f for f in ([file] if file is not None else []) + files if f.filename]
+    names = fieldKeys or [fieldKey or ""] * len(uploads)
+    # Triés : l'envoi direct suit l'ordre de choix, la file hors ligne trie par champ.
     request_fp = idempotency.fingerprint(
         {
             "payload": payload,
-            "fieldKeys": fieldKeys or ([fieldKey] if fieldKey else []),
-            "files": [(f.filename, f.size) for f in uploads],
+            "files": sorted(
+                (name, f.filename, f.size) for name, f in zip(names, uploads, strict=False)
+            ),
         }
     )
     if service.find_replay(session, row, clientOpId, request_fp):
@@ -202,7 +205,11 @@ def submit(
     except IntegrityError:
         for _meta, k in stored:
             _delete_object(s3, k)
-        return _ACCEPTED  # course sur le même clientOpId : l'autre requête a gagné
+        # Course sur le même clientOpId : « accepté » seulement si la gagnante portait la même
+        # demande (sinon 422) ; toute autre violation remonte, rien n'a été écrit.
+        if not service.find_replay(session, row, clientOpId, request_fp):
+            raise
+        return _ACCEPTED
     except Exception:
         for _meta, k in stored:
             _delete_object(s3, k)

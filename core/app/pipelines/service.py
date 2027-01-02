@@ -111,7 +111,7 @@ def _replayed_run(
     )
     if run_id is not None:
         stored = session.get(PipelineRun, run_id)
-        if stored is not None and stored.params is not None and stored.params != values:
+        if stored is not None and (stored.params or {}) != values:
             raise idempotency.reused()
     return run_id
 
