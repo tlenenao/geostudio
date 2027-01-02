@@ -19,7 +19,7 @@
   },
   "gemini/gemini-3.6-flash": {
     "accepted": 0,
-    "fail": 22,
+    "fail": 23,
     "ok": 11,
     "rejected": 0
   },

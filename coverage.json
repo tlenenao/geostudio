@@ -336,9 +336,15 @@
     "tries": 0
   },
   "exam|70428959|gemini/gemini-3.6-flash": {
-    "answers": {},
-    "at": 1798677566.5293813,
-    "tries": 1
+    "answers": {
+      "antimeridien-a": "illisible",
+      "deconnexion-a": "illisible",
+      "etiquettes-sld-a": "illisible",
+      "horloge-a": "illisible",
+      "idempotence": "illisible"
+    },
+    "at": 1798878450.204248,
+    "tries": 0
   },
   "exam|70428959|gemini/gemini-3.8-flash": {
     "answers": {},
